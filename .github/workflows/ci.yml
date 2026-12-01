@@ -40,13 +40,27 @@ jobs:
         run: npm ci
 
       - name: Type-check
+        # CI-HEAP-1 (2026-12): the refreshed ubuntu-latest/Node image OOM'd tsc
+        # at the default heap (exit 134) — same project, same tsc; only the
+        # runner changed. Give the type-checker explicit headroom like the
+        # build already has via package.json.
         run: npm run typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
 
       - name: Tenancy guard
         run: npm run tenancy:guard
 
+      # CI-FULL-SUITE-1 — the WHOLE unit suite is the gate (previously only the
+      # 2 money files ran; ~6100 healthy assertions provided zero protection).
+      # Known-stale stage-era files are quarantined in tests/ci-stale-baseline.json
+      # (shrink-only ratchet — see scripts/run-unit-tests.mjs). The money tests
+      # keep their own explicit step so a money regression is named in the UI.
       - name: Money-correctness tests
         run: npx tsx --test tests/owner-statement-net.test.ts tests/statement-cron-replay.test.ts
+
+      - name: Unit suite (full, minus stale baseline)
+        run: node scripts/run-unit-tests.mjs
 
       - name: Lint
         run: npm run lint
