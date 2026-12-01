@@ -40,7 +40,13 @@ jobs:
         run: npm ci
 
       - name: Type-check
+        # CI-HEAP-1 (2026-12): the refreshed ubuntu-latest/Node image OOM'd tsc
+        # at the default heap (exit 134) — same project, same tsc; only the
+        # runner changed. Give the type-checker explicit headroom like the
+        # build already has via package.json.
         run: npm run typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
 
       - name: Tenancy guard
         run: npm run tenancy:guard
