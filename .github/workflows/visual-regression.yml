@@ -31,7 +31,10 @@ concurrency:
 
 jobs:
   visual:
-    runs-on: ubuntu-latest
+    # CI-RUNNER-PIN-1 (2026-12): ubuntu-latest moved to 26.04, which the
+    # pinned Playwright (1.5x) cannot install Chromium on ("does not support
+    # chromium on ubuntu26.04-x64"). Pin 24.04 until Playwright is upgraded.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       NEXT_PUBLIC_ENABLE_DEMO_MODE: "true"
