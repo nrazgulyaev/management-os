@@ -80,13 +80,15 @@ const EMPTY: ProjectManagerCabinetData = {
 };
 
 export async function loadProjectManagerCabinet(): Promise<ProjectManagerCabinetData> {
+  // SEC-2b — org scope for the raw SQL below.
+  const orgId = await requireOrgId();
   const db = getDb();
   if (!db) return EMPTY;
 
   const projRows = await db.execute<{ id: string; name: string; status: string }>(sql`
     SELECT id::text, name, status
       FROM projects
-     WHERE status NOT IN ('completed', 'paused', 'archived')
+     WHERE projects.organization_id = ${orgId} AND (status NOT IN ('completed', 'paused', 'archived'))
      ORDER BY created_at DESC
      LIMIT 12
   `);
@@ -99,10 +101,10 @@ export async function loadProjectManagerCabinet(): Promise<ProjectManagerCabinet
     cos: string;
   }>(sql`
     SELECT
-      (SELECT COUNT(*)::text FROM projects WHERE status NOT IN ('completed','paused','archived')) AS active,
-      (SELECT COUNT(*)::text FROM qa_qc_issues WHERE status NOT IN ('closed','resolved')) AS qaqc,
+      (SELECT COUNT(*)::text FROM projects WHERE projects.organization_id = ${orgId} AND (status NOT IN ('completed','paused','archived'))) AS active,
+      (SELECT COUNT(*)::text FROM qa_qc_issues WHERE qa_qc_issues.organization_id = ${orgId} AND (status NOT IN ('closed','resolved'))) AS qaqc,
       (SELECT COUNT(*)::text FROM risk_register WHERE status NOT IN ('closed','mitigated')) AS risks,
-      (SELECT COUNT(*)::text FROM change_orders WHERE status = 'pending') AS cos
+      (SELECT COUNT(*)::text FROM change_orders WHERE change_orders.organization_id = ${orgId} AND (status = 'pending')) AS cos
   `);
   const totals = rowsOf<{
     active: string; qaqc: string; risks: string; cos: string;
@@ -121,16 +123,16 @@ export async function loadProjectManagerCabinet(): Promise<ProjectManagerCabinet
       p.id::text,
       p.name,
       p.status,
-      COALESCE((SELECT COUNT(*) FROM qa_qc_issues q WHERE q.project_id = p.id AND q.status NOT IN ('closed','resolved')), 0)::text AS qaqc,
+      COALESCE((SELECT COUNT(*) FROM qa_qc_issues q WHERE q.organization_id = ${orgId} AND (q.project_id = p.id AND q.status NOT IN ('closed','resolved'))), 0)::text AS qaqc,
       COALESCE((SELECT COUNT(*) FROM risk_register r WHERE r.project_id = p.id AND r.status NOT IN ('closed','mitigated')), 0)::text AS risks,
-      COALESCE((SELECT COUNT(*) FROM change_orders co WHERE co.project_id = p.id AND co.status = 'pending'), 0)::text AS cos,
+      COALESCE((SELECT COUNT(*) FROM change_orders co WHERE co.organization_id = ${orgId} AND (co.project_id = p.id AND co.status = 'pending')), 0)::text AS cos,
       COALESCE((SELECT SUM(budgeted_amount_usd_minor)::text FROM dev_budget_lines b WHERE b.project_id = p.id AND b.superseded_at IS NULL), NULL) AS budget
     FROM projects p
-   WHERE p.status NOT IN ('completed','paused','archived')
+   WHERE p.organization_id = ${orgId} AND (p.status NOT IN ('completed','paused','archived'))
    ORDER BY (
-     COALESCE((SELECT COUNT(*) FROM qa_qc_issues q WHERE q.project_id = p.id AND q.status NOT IN ('closed','resolved')), 0)
+     COALESCE((SELECT COUNT(*) FROM qa_qc_issues q WHERE q.organization_id = ${orgId} AND (q.project_id = p.id AND q.status NOT IN ('closed','resolved'))), 0)
      + COALESCE((SELECT COUNT(*) FROM risk_register r WHERE r.project_id = p.id AND r.status NOT IN ('closed','mitigated')), 0)
-     + COALESCE((SELECT COUNT(*) FROM change_orders co WHERE co.project_id = p.id AND co.status = 'pending'), 0)
+     + COALESCE((SELECT COUNT(*) FROM change_orders co WHERE co.organization_id = ${orgId} AND (co.project_id = p.id AND co.status = 'pending')), 0)
    ) DESC
    LIMIT 5
   `);
@@ -162,18 +164,18 @@ export async function loadProjectManagerCabinet(): Promise<ProjectManagerCabinet
 
   const dailyRow = await db.execute<{ output_code: string }>(sql`
     SELECT output_code FROM agent_outputs
-     WHERE agent_key = 'daily_digest'
+     WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'daily_digest')
      ORDER BY created_at DESC LIMIT 1
   `);
   const weeklyRow = await db.execute<{ output_code: string }>(sql`
     SELECT output_code FROM agent_outputs
-     WHERE agent_key = 'weekly_plan'
+     WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'weekly_plan')
      ORDER BY created_at DESC LIMIT 1
   `);
   const memRow = await db.execute<{ n: string }>(sql`
     SELECT COUNT(*)::text AS n FROM project_ai_memory
-     WHERE is_active = TRUE
-       AND last_observed_at >= CURRENT_DATE - INTERVAL '14 days'
+     WHERE project_ai_memory.organization_id = ${orgId} AND (is_active = TRUE
+       AND last_observed_at >= CURRENT_DATE - INTERVAL '14 days')
   `);
 
   const activityRows = await db.execute<{
@@ -183,10 +185,10 @@ export async function loadProjectManagerCabinet(): Promise<ProjectManagerCabinet
     SELECT to_char(d::date, 'YYYY-MM-DD') AS iso_date, COUNT(*)::text AS count
       FROM (
         SELECT created_at AS d FROM qa_qc_issues
-         WHERE created_at >= (now() - INTERVAL '7 days')
+         WHERE qa_qc_issues.organization_id = ${orgId} AND (created_at >= (now() - INTERVAL '7 days'))
         UNION ALL
         SELECT requested_at::timestamptz AS d FROM change_orders
-         WHERE requested_at >= (CURRENT_DATE - INTERVAL '7 days')
+         WHERE change_orders.organization_id = ${orgId} AND (requested_at >= (CURRENT_DATE - INTERVAL '7 days'))
       ) events
      GROUP BY 1
      ORDER BY 1 ASC
@@ -201,13 +203,13 @@ export async function loadProjectManagerCabinet(): Promise<ProjectManagerCabinet
   }>(sql`
     SELECT agent_key, output_code, title, summary, created_at::text
       FROM agent_outputs
-     WHERE agent_key IN (
+     WHERE agent_outputs.organization_id = ${orgId} AND (agent_key IN (
        'daily_construction_digest',
        'daily_digest',
        'weekly_construction_plan',
        'weekly_plan',
        'executive_business'
-     )
+     ))
      ORDER BY created_at DESC LIMIT 3
   `);
 

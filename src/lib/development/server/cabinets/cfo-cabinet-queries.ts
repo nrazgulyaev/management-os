@@ -171,22 +171,22 @@ export async function loadCfoCabinet(): Promise<CfoCabinetData> {
       }>(sql`
         SELECT output_code, title, summary, status, created_at::text
           FROM agent_outputs
-         WHERE agent_key = 'tax_assistant'
+         WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'tax_assistant')
          ORDER BY created_at DESC LIMIT 3
       `);
       const qsRow = await cdb.execute<{ output_code: string }>(sql`
         SELECT output_code FROM agent_outputs
-         WHERE agent_key = 'qs_cost_analyst'
+         WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'qs_cost_analyst')
          ORDER BY created_at DESC LIMIT 1
       `);
       const pendingRow = await cdb.execute<{ n: string }>(sql`
         SELECT COUNT(*)::text AS n FROM agent_outputs
-         WHERE agent_key = 'tax_assistant'
-           AND status = 'awaiting_review'
+         WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'tax_assistant'
+           AND status = 'awaiting_review')
       `);
       const invRow = await cdb.execute<{ n: string }>(sql`
         SELECT COUNT(*)::text AS n FROM dev_invoices
-         WHERE status IN ('issued', 'sent')
+         WHERE dev_invoices.organization_id = ${orgId} AND (status IN ('issued', 'sent'))
       `);
       return {
         snapRows: rowsOf<SnapshotRow>(snapsRow),

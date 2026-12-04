@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export interface SalesCabinetData {
   hotLeadsCount: number;
   activeConversationsCount: number;
@@ -31,6 +32,8 @@ export interface SalesCabinetData {
 export async function loadSalesCabinet(
   managerId: string | null,
 ): Promise<SalesCabinetData> {
+  // SEC-2b — org scope for the raw SQL below.
+  const orgId = await requireOrgId();
   const db = getDb();
   if (!db) {
     return {
@@ -68,8 +71,8 @@ export async function loadSalesCabinet(
         WHERE lifecycle_status = 'hot'
           ${mgrLeadFilter}) AS hot,
       (SELECT COUNT(*)::text FROM sales_conversation_threads
-        WHERE (outcome IS NULL OR outcome IN ('still_active', 'on_hold'))
-          ${mgrConvFilter}) AS active_conv,
+        WHERE sales_conversation_threads.organization_id = ${orgId} AND ((outcome IS NULL OR outcome IN ('still_active', 'on_hold'))
+          ${mgrConvFilter})) AS active_conv,
       (SELECT COUNT(*)::text FROM leads
         WHERE lifecycle_status = 'reservation'
           AND lifecycle_status_changed_at >= date_trunc('month', now())
@@ -79,9 +82,9 @@ export async function loadSalesCabinet(
           AND lifecycle_status_changed_at >= date_trunc('month', now())
           ${mgrLeadFilter}) AS cont_month,
       (SELECT COUNT(*)::text FROM sales_conversation_threads
-        WHERE (outcome IS NULL OR outcome IN ('still_active', 'on_hold'))
+        WHERE sales_conversation_threads.organization_id = ${orgId} AND ((outcome IS NULL OR outcome IN ('still_active', 'on_hold'))
           AND last_message_at < now() - INTERVAL '5 days'
-          ${mgrConvFilter}) AS overdue
+          ${mgrConvFilter})) AS overdue
   `);
   const s =
     rowsOf<{
@@ -102,7 +105,7 @@ export async function loadSalesCabinet(
                average_response_time_minutes::text AS resp,
                ai_quality_score::text AS score
           FROM manager_performance_metrics
-         WHERE manager_id = ${managerId}::uuid AND period_type = 'weekly'
+         WHERE manager_performance_metrics.organization_id = ${orgId} AND (manager_id = ${managerId}::uuid AND period_type = 'weekly')
          ORDER BY period_start DESC LIMIT 1
       `)
     : { rows: [] };
@@ -138,8 +141,8 @@ export async function loadSalesCabinet(
     SELECT to_char(date_trunc('day', last_message_at), 'YYYY-MM-DD') AS iso_date,
            COUNT(*)::text AS count
       FROM sales_conversation_threads
-     WHERE last_message_at >= (now() - INTERVAL '7 days')
-       ${mgrConvFilter}
+     WHERE sales_conversation_threads.organization_id = ${orgId} AND (last_message_at >= (now() - INTERVAL '7 days')
+       ${mgrConvFilter})
      GROUP BY 1
      ORDER BY 1 ASC
   `);

@@ -139,6 +139,8 @@ type QsAnalystOutputRow = {
  * so the page renders its empty-state band.
  */
 export async function getQsCostAnalystOutputs(limit = 3): Promise<QsAnalystOutput[]> {
+  // SEC-2b — org scope for the raw SQL below.
+  const orgId = await requireOrgId();
   const db = getDb();
   if (!db) return [];
   const rows = await db.execute<QsAnalystOutputRow>(sql`
@@ -149,7 +151,7 @@ export async function getQsCostAnalystOutputs(limit = 3): Promise<QsAnalystOutpu
            confidence_level,
            created_at::text AS created_at
       FROM agent_outputs
-     WHERE agent_key = 'qs_cost_analyst'
+     WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'qs_cost_analyst')
      ORDER BY created_at DESC
      LIMIT ${limit}
   `);

@@ -45,6 +45,8 @@ export interface ProcurementCabinetData {
 }
 
 export async function loadProcurementCabinet(): Promise<ProcurementCabinetData> {
+  // SEC-2b — org scope for the raw SQL below.
+  const orgId = await requireOrgId();
   const db = getDb();
   if (!db) {
     return {
@@ -67,13 +69,13 @@ export async function loadProcurementCabinet(): Promise<ProcurementCabinetData> 
   }>(sql`
     SELECT
       (SELECT COUNT(*)::text FROM dev_os_purchase_requests
-        WHERE status IN ('submitted', 'awaiting_approval')) AS pending,
+        WHERE dev_os_purchase_requests.organization_id = ${orgId} AND (status IN ('submitted', 'awaiting_approval'))) AS pending,
       (SELECT COUNT(*)::text FROM procurement_quotations
-        WHERE status = 'pending_comparison') AS quotes,
+        WHERE procurement_quotations.organization_id = ${orgId} AND (status = 'pending_comparison')) AS quotes,
       (SELECT COUNT(*)::text FROM material_purchase_orders
-        WHERE status NOT IN ('completed', 'cancelled')) AS pos_open,
+        WHERE material_purchase_orders.organization_id = ${orgId} AND (status NOT IN ('completed', 'cancelled'))) AS pos_open,
       (SELECT COUNT(*)::text FROM material_deliveries
-        WHERE actual_delivery_date >= CURRENT_DATE - INTERVAL '7 days') AS recent_deliveries
+        WHERE material_deliveries.organization_id = ${orgId} AND (actual_delivery_date >= CURRENT_DATE - INTERVAL '7 days')) AS recent_deliveries
   `);
   const s =
     rowsOf<{
@@ -85,7 +87,7 @@ export async function loadProcurementCabinet(): Promise<ProcurementCabinetData> 
 
   const latest = await db.execute<{ output_code: string }>(sql`
     SELECT output_code FROM agent_outputs
-     WHERE agent_key = 'procurement_analyst'
+     WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'procurement_analyst')
      ORDER BY created_at DESC LIMIT 1
   `);
 
@@ -97,7 +99,7 @@ export async function loadProcurementCabinet(): Promise<ProcurementCabinetData> 
   }>(sql`
     SELECT output_code, title, summary, created_at::text
       FROM agent_outputs
-     WHERE agent_key = 'procurement_analyst'
+     WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'procurement_analyst')
      ORDER BY created_at DESC LIMIT 3
   `);
 
@@ -108,7 +110,7 @@ export async function loadProcurementCabinet(): Promise<ProcurementCabinetData> 
     SELECT to_char(date_trunc('day', submitted_at), 'YYYY-MM-DD') AS iso_date,
            COUNT(*)::text AS count
       FROM dev_os_purchase_requests
-     WHERE submitted_at >= (now() - INTERVAL '7 days')
+     WHERE dev_os_purchase_requests.organization_id = ${orgId} AND (submitted_at >= (now() - INTERVAL '7 days'))
      GROUP BY 1
      ORDER BY 1 ASC
   `);
@@ -123,7 +125,7 @@ export async function loadProcurementCabinet(): Promise<ProcurementCabinetData> 
     SELECT id::text, request_code, material_name, status,
            submitted_at::text
       FROM dev_os_purchase_requests
-     WHERE status IN ('submitted', 'awaiting_approval')
+     WHERE dev_os_purchase_requests.organization_id = ${orgId} AND (status IN ('submitted', 'awaiting_approval'))
      ORDER BY submitted_at DESC NULLS LAST
      LIMIT 5
   `);
@@ -131,7 +133,7 @@ export async function loadProcurementCabinet(): Promise<ProcurementCabinetData> 
   const spend = await db.execute<{ spend: string }>(sql`
     SELECT COALESCE(SUM(total_amount_usd_minor), 0)::text AS spend
       FROM material_purchase_orders
-     WHERE order_date >= date_trunc('month', now())::date
+     WHERE material_purchase_orders.organization_id = ${orgId} AND (order_date >= date_trunc('month', now())::date)
   `);
 
   return {

@@ -364,6 +364,8 @@ export async function getDevPortfolioKpis(): Promise<PortfolioKpis> {
 }
 
 export async function getLatestQsAnomaly(): Promise<LatestAnomalyRow | null> {
+  // SEC-2b — org scope for the raw SQL below.
+  const orgId = await requireOrgId();
   const db = getDb();
   if (!db) return null;
   // agent_outputs is global (no org_id) — gate by agent_key only.
@@ -375,7 +377,7 @@ export async function getLatestQsAnomaly(): Promise<LatestAnomalyRow | null> {
   }>(sql`
     SELECT output_code, title, summary, created_at::text
       FROM agent_outputs
-     WHERE agent_key = 'qs_cost_analyst'
+     WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'qs_cost_analyst')
      ORDER BY created_at DESC LIMIT 1
   `);
   const r = rowsOf<{
