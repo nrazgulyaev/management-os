@@ -1,10 +1,12 @@
 import "server-only";
 
 import { cache } from "react";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db/client";
 import { organizations } from "@/lib/db/schema/saas";
+import { appUserRoles } from "@/lib/db/schema/role-cabinets";
+import { getCurrentAuthUser } from "@/lib/supabase/server";
 import {
   coerceProductSlugs,
   PRODUCT_HOME,
@@ -107,10 +109,25 @@ export async function canUseAppSwitcher(): Promise<boolean> {
 export async function enforceProductAccess(product: ProductSlug): Promise<void> {
   const ctx = await getCurrentUserContext();
 
-  // Pass-through when there's no signed-in user — the existing
-  // dashboard / dev-os layouts surface the sign-in CTA themselves;
-  // we don't want to short-circuit that with a redirect from the guard.
-  if (!ctx.appUser) return;
+  // SEC-1 (Stage 10.7 audit) — anonymous visitors used to pass through
+  // here and the pages rendered the internal org's data via the
+  // requireOrgId() fallback. Now: no session → /login; a session without
+  // an app user (deleted / never provisioned) → /no-product-access so the
+  // login page cannot loop. Demo mode (no DB) keeps passing through.
+  if (!ctx.appUser) {
+    if (ctx.mode === "demo") return;
+    const authUser = await getCurrentAuthUser();
+    if (authUser) redirect(`/no-product-access?from=${product}&reason=no_account`);
+    redirect("/login");
+  }
+
+  // SEC-3 — investor / owner portal accounts live in the same org as the
+  // staff, and the gate below only checks the org's products. Require an
+  // actual staff role: an internal role (user_roles) or an active cabinet
+  // role (app_user_roles). Portal-only accounts have neither.
+  if (!ctx.isSuperAdmin && !ctx.isInternal && !(await hasActiveCabinetRole(ctx.appUser.id))) {
+    redirect(`/no-product-access?from=${product}&reason=no_staff_role`);
+  }
 
   const productsEnabled = await getProductsEnabledForCurrentUser();
   const decision = decideProductAccess({
@@ -136,3 +153,34 @@ export async function enforceProductAccess(product: ProductSlug): Promise<void> 
   redirect(`/no-product-access?from=${product}`);
 }
 
+
+/**
+ * SEC-3 — does this app user hold any active cabinet (staff) role?
+ * Cabinet-only staff (e.g. cfo_accountant, qs_analyst, site_supervisor,
+ * self-signup tenant admins) have no `user_roles` row, so `isInternal`
+ * alone would lock them out.
+ */
+const hasActiveCabinetRole = cache(async (appUserId: string): Promise<boolean> => {
+  const db = getDb();
+  if (!db) return true;
+  const rows = await db
+    .select({ id: appUserRoles.id })
+    .from(appUserRoles)
+    .where(and(eq(appUserRoles.userId, appUserId), eq(appUserRoles.isActive, true)))
+    .limit(1);
+  return rows.length > 0;
+});
+
+/**
+ * SEC-1 / SEC-3 — true when the signed-in user is staff of their org
+ * (super admin, an internal role, or an active cabinet role). API routes
+ * that serve org data use this instead of trusting the requireOrgId()
+ * anonymous fallback.
+ */
+export async function currentUserIsStaff(): Promise<boolean> {
+  const ctx = await getCurrentUserContext();
+  if (ctx.mode === "demo") return true;
+  if (!ctx.appUser) return false;
+  if (ctx.isSuperAdmin || ctx.isInternal) return true;
+  return hasActiveCabinetRole(ctx.appUser.id);
+}

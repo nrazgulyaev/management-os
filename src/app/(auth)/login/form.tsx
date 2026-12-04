@@ -30,12 +30,15 @@ function Submit({ disabled }: { disabled?: boolean }) {
 export function LoginForm({
   supabaseReady,
   product,
+  next,
   sso,
 }: {
   supabaseReady: boolean;
   /** `x-product` value — threaded as a hidden input so the server action
    *  can pick the post-login redirect target. Auth logic unchanged. */
   product?: string;
+  /** SEC-1 — validated post-login destination from `?next=`. */
+  next?: string;
   /** Whether to show the "Continue with SSO" affordance (per mockup). */
   sso?: boolean;
 }) {
@@ -44,6 +47,7 @@ export function LoginForm({
   return (
     <form action={action} className="auth-stack">
       {product ? <input type="hidden" name="product" value={product} /> : null}
+      {next ? <input type="hidden" name="next" value={next} /> : null}
 
       {state && !state.ok && (
         <div className="auth-notice auth-notice-danger">

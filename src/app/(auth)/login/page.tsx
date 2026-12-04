@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { safeNextPath } from "@/features/auth/session-gate-pure";
 import { CheckCircle2 } from "lucide-react";
 import { AuthShell, AuthHead } from "@/components/auth/auth-shell";
 import { resolveAuthPlatform, resolveTokenProduct } from "@/components/auth/auth-copy";
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reset?: string; onboarded?: string }>;
+  searchParams: Promise<{ reset?: string; onboarded?: string; next?: string }>;
 }) {
   const { isSupabaseAuthConfigured } = await import("@/lib/env");
   const supabaseReady = isSupabaseAuthConfigured();
@@ -66,6 +67,7 @@ export default async function LoginPage({
       <LoginForm
         supabaseReady={supabaseReady}
         product={product}
+        next={safeNextPath(sp.next) ?? undefined}
         sso={plat.sso}
       />
 

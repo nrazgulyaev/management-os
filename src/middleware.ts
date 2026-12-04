@@ -44,6 +44,11 @@
  */
 
 import { type NextRequest, NextResponse } from "next/server";
+import {
+  hasSupabaseSessionCookie,
+  isProtectedAppPath,
+  loginRedirectPath,
+} from "@/features/auth/session-gate-pure";
 
 // ============================================================================
 // Product subdomain configuration
@@ -334,6 +339,26 @@ export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   const isApiRoute = pathname === "/api" || pathname.startsWith("/api/");
+
+  // ---- Layer 0: auth wall (SEC-1, Stage 10.7 audit) ----
+  // /dashboard, /development-os and /platform used to render for anonymous
+  // visitors (the internal org's data leaked to plain `curl`). Without a
+  // Supabase session cookie, send the visitor to /login and remember where
+  // they were going. Cookie presence is only the fast first gate — the
+  // route-group layouts validate the session itself (enforceProductAccess /
+  // the platform gate). Skipped when Supabase is not configured (local demo
+  // mode has no login).
+  if (
+    !isApiRoute &&
+    isProtectedAppPath(pathname) &&
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+    !hasSupabaseSessionCookie(request.cookies.getAll().map((c) => c.name))
+  ) {
+    return NextResponse.redirect(
+      new URL(loginRedirectPath(pathname, request.nextUrl.search), request.url),
+      { status: 307 },
+    );
+  }
 
   // ---- Layer 1: product subdomain ----
   const product = detectProductSubdomain(hostname);
