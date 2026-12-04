@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { redirect } from "next/navigation";
+import { safeNextPath } from "@/features/auth/session-gate-pure";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -30,6 +31,8 @@ const credSchema = z.object({
   product: z
     .enum(["management", "development", "subscription", "platform"])
     .optional(),
+  /** SEC-1 — where to return after sign-in (validated by safeNextPath). */
+  next: z.string().max(2048).optional(),
 });
 
 /**
@@ -214,7 +217,13 @@ export async function signInAction(
   // to their product, dual-product orgs to /dashboard, zero-product
   // orgs to /no-product-access).
   let landingPath: string;
-  if (parsed.data.product) {
+  const nextPath = safeNextPath(parsed.data.next);
+  if (nextPath) {
+    // SEC-1 — the auth wall sends visitors to /login?next=<path>; return
+    // them there (same-origin paths only). The destination layout still
+    // enforces product access, so this cannot widen anyone's reach.
+    landingPath = nextPath;
+  } else if (parsed.data.product) {
     landingPath = PRODUCT_LANDING[parsed.data.product];
   } else {
     landingPath = "/dashboard";
@@ -227,7 +236,7 @@ export async function signInAction(
     }
   }
 
-  revalidatePath(landingPath);
+  revalidatePath(landingPath.split("?")[0] || "/");
   redirect(landingPath);
 }
 
