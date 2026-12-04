@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export interface WarehouseCabinetData {
   totalSkuCount: number;
   lowStockItemsCount: number;
@@ -24,6 +25,8 @@ export interface WarehouseCabinetData {
 }
 
 export async function loadWarehouseCabinet(): Promise<WarehouseCabinetData> {
+  // SEC-2b — org scope for the raw SQL below.
+  const orgId = await requireOrgId();
   const db = getDb();
   if (!db) {
     return {
@@ -46,18 +49,18 @@ export async function loadWarehouseCabinet(): Promise<WarehouseCabinetData> {
     pending_deliveries: string;
   }>(sql`
     SELECT
-      (SELECT COUNT(*)::text FROM dev_os_inventory_items WHERE is_active = TRUE) AS total_sku,
+      (SELECT COUNT(*)::text FROM dev_os_inventory_items WHERE dev_os_inventory_items.organization_id = ${orgId} AND (is_active = TRUE)) AS total_sku,
       (SELECT COUNT(*)::text FROM dev_os_inventory_stock_balances b
          JOIN dev_os_inventory_items i ON i.id = b.item_id
-        WHERE b.quantity_on_hand <= COALESCE(i.reorder_point, 0) AND i.is_active = TRUE) AS low,
+        WHERE b.organization_id = ${orgId} AND (b.quantity_on_hand <= COALESCE(i.reorder_point, 0) AND i.is_active = TRUE)) AS low,
       (SELECT COUNT(*)::text FROM dev_os_inventory_stock_balances
-        WHERE quantity_on_hand = 0) AS zero,
+        WHERE dev_os_inventory_stock_balances.organization_id = ${orgId} AND (quantity_on_hand = 0)) AS zero,
       (SELECT COUNT(*)::text FROM dev_os_inventory_movements
-        WHERE movement_date::date = CURRENT_DATE) AS today_movements,
+        WHERE dev_os_inventory_movements.organization_id = ${orgId} AND (movement_date::date = CURRENT_DATE)) AS today_movements,
       (SELECT COUNT(*)::text FROM qa_qc_issues
-        WHERE related_entity_type = 'material') AS qaqc_materials,
+        WHERE qa_qc_issues.organization_id = ${orgId} AND (related_entity_type = 'material')) AS qaqc_materials,
       (SELECT COUNT(*)::text FROM material_purchase_orders
-        WHERE status IN ('ordered', 'partially_delivered')) AS pending_deliveries
+        WHERE material_purchase_orders.organization_id = ${orgId} AND (status IN ('ordered', 'partially_delivered'))) AS pending_deliveries
   `);
   const s =
     rowsOf<{
@@ -76,7 +79,7 @@ export async function loadWarehouseCabinet(): Promise<WarehouseCabinetData> {
     SELECT to_char(movement_date, 'YYYY-MM-DD') AS iso_date,
            COUNT(*)::text AS count
       FROM dev_os_inventory_movements
-     WHERE movement_date >= (CURRENT_DATE - INTERVAL '7 days')
+     WHERE dev_os_inventory_movements.organization_id = ${orgId} AND (movement_date >= (CURRENT_DATE - INTERVAL '7 days'))
      GROUP BY 1
      ORDER BY 1 ASC
   `);
@@ -91,7 +94,7 @@ export async function loadWarehouseCabinet(): Promise<WarehouseCabinetData> {
     SELECT m.id::text, m.movement_type, i.display_name AS item_name,
            m.quantity::text, m.movement_date::text
       FROM dev_os_inventory_movements m
-      LEFT JOIN dev_os_inventory_items i ON i.id = m.item_id
+      LEFT JOIN dev_os_inventory_items i ON i.id = m.item_id WHERE m.organization_id = ${orgId}
      ORDER BY m.movement_date DESC, m.created_at DESC
      LIMIT 8
   `);

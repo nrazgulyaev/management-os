@@ -22,6 +22,8 @@ export interface SiteSupervisorCabinetData {
 export async function loadSiteSupervisorCabinet(
   userId: string,
 ): Promise<SiteSupervisorCabinetData> {
+  // SEC-2b — org scope for the raw SQL below.
+  const orgId = await requireOrgId();
   const db = getDb();
   if (!db) {
     return {
@@ -43,15 +45,15 @@ export async function loadSiteSupervisorCabinet(
   }>(sql`
     SELECT
       (SELECT COUNT(*)::text FROM site_reports
-        WHERE report_date = CURRENT_DATE) AS today_reports,
+        WHERE site_reports.organization_id = ${orgId} AND (report_date = CURRENT_DATE)) AS today_reports,
       (SELECT COUNT(*)::text FROM qa_qc_issues
-        WHERE assigned_to = ${userId}::uuid
-          AND status IN ('open', 'in_progress', 'assigned')) AS qaqc_assigned,
+        WHERE qa_qc_issues.organization_id = ${orgId} AND (assigned_to = ${userId}::uuid
+          AND status IN ('open', 'in_progress', 'assigned'))) AS qaqc_assigned,
       (SELECT COUNT(*)::text FROM material_deliveries
-        WHERE expected_delivery_date = CURRENT_DATE) AS materials_today,
+        WHERE material_deliveries.organization_id = ${orgId} AND (expected_delivery_date = CURRENT_DATE)) AS materials_today,
       (SELECT COUNT(*)::text FROM site_report_photos srp
          JOIN site_reports sr ON sr.id = srp.site_report_id
-        WHERE sr.report_date = CURRENT_DATE - INTERVAL '1 day') AS yest_photos,
+        WHERE srp.organization_id = ${orgId} AND (sr.report_date = CURRENT_DATE - INTERVAL '1 day')) AS yest_photos,
       (SELECT COUNT(*)::text FROM site_report_workforce srw
          JOIN site_reports sr ON sr.id = srw.site_report_id
         WHERE sr.report_date = CURRENT_DATE - INTERVAL '1 day') AS yest_workforce
@@ -71,7 +73,7 @@ export async function loadSiteSupervisorCabinet(
   }>(sql`
     SELECT id::text, report_date::text, project_id::text
       FROM site_reports
-     WHERE created_by = ${userId}::uuid
+     WHERE site_reports.organization_id = ${orgId} AND (created_by = ${userId}::uuid)
      ORDER BY report_date DESC
      LIMIT 5
   `);

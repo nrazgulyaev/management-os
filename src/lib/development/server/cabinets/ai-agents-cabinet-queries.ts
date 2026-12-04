@@ -159,6 +159,8 @@ export interface AgentInboxRow {
 }
 
 export async function getRecentAgentOutputs(limit = 8): Promise<AgentInboxRow[]> {
+  // SEC-2b — org scope for the raw SQL below.
+  const orgId = await requireOrgId();
   const db = getDb();
   if (!db) return [];
   // agent_outputs is the cross-agent inbox source. Gate by the dev-
@@ -173,10 +175,10 @@ export async function getRecentAgentOutputs(limit = 8): Promise<AgentInboxRow[]>
   }>(sql`
     SELECT output_code, agent_key, title, summary, status, created_at::text
       FROM agent_outputs
-     WHERE agent_key IN (
+     WHERE agent_outputs.organization_id = ${orgId} AND (agent_key IN (
        'qs_cost_analyst','procurement_analyst','daily_digest','weekly_plan',
        'tax_assistant','marketing_assistant','executive_business','inbox','memory'
-     )
+     ))
      ORDER BY created_at DESC
      LIMIT ${limit}
   `);

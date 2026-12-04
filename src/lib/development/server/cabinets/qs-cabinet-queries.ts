@@ -28,6 +28,8 @@ export interface QsCabinetData {
 }
 
 export async function loadQsCabinet(): Promise<QsCabinetData> {
+  // SEC-2b — org scope for the raw SQL below.
+  const orgId = await requireOrgId();
   const db = getDb();
   if (!db) {
     return {
@@ -53,18 +55,18 @@ export async function loadQsCabinet(): Promise<QsCabinetData> {
   }>(sql`
     SELECT
       (SELECT COUNT(*)::text FROM boq_documents
-        WHERE status NOT IN ('archived')) AS active_boqs,
+        WHERE boq_documents.organization_id = ${orgId} AND (status NOT IN ('archived'))) AS active_boqs,
       (SELECT COUNT(*)::text FROM agent_outputs
-        WHERE agent_key = 'qs_cost_analyst' AND status = 'awaiting_review') AS awaiting_qs,
+        WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'qs_cost_analyst' AND status = 'awaiting_review')) AS awaiting_qs,
       (SELECT COUNT(*)::text FROM specifications
-        WHERE created_at >= now() - INTERVAL '30 days') AS spec_recent,
+        WHERE specifications.organization_id = ${orgId} AND (created_at >= now() - INTERVAL '30 days')) AS spec_recent,
       (SELECT COUNT(*)::text FROM boq_documents
-        WHERE status = 'under_review') AS boqs_under_review,
+        WHERE boq_documents.organization_id = ${orgId} AND (status = 'under_review')) AS boqs_under_review,
       (SELECT COUNT(*)::text FROM change_orders
-        WHERE status IN ('requested', 'under_review')) AS open_cos,
+        WHERE change_orders.organization_id = ${orgId} AND (status IN ('requested', 'under_review'))) AS open_cos,
       (SELECT COUNT(*)::text FROM agent_outputs
-        WHERE agent_key = 'qs_cost_analyst'
-          AND created_at >= now() - INTERVAL '7 days') AS anomalies_week
+        WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'qs_cost_analyst'
+          AND created_at >= now() - INTERVAL '7 days')) AS anomalies_week
   `);
   const s =
     rowsOf<{
@@ -77,12 +79,12 @@ export async function loadQsCabinet(): Promise<QsCabinetData> {
       }>(summary)[0] ?? null;
 
   const recentBoqs = await db.execute<{ id: string; title: string; status: string }>(sql`
-    SELECT id::text, title, status FROM boq_documents
+    SELECT id::text, title, status FROM boq_documents WHERE boq_documents.organization_id = ${orgId}
      ORDER BY created_at DESC LIMIT 8
   `);
   const latestQs = await db.execute<{ output_code: string }>(sql`
     SELECT output_code FROM agent_outputs
-     WHERE agent_key = 'qs_cost_analyst'
+     WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'qs_cost_analyst')
      ORDER BY created_at DESC LIMIT 1
   `);
 
@@ -93,8 +95,8 @@ export async function loadQsCabinet(): Promise<QsCabinetData> {
     SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS iso_date,
            COUNT(*)::text AS count
       FROM agent_outputs
-     WHERE agent_key = 'qs_cost_analyst'
-       AND created_at >= (now() - INTERVAL '7 days')
+     WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'qs_cost_analyst'
+       AND created_at >= (now() - INTERVAL '7 days'))
      GROUP BY 1
      ORDER BY 1 ASC
   `);
@@ -107,7 +109,7 @@ export async function loadQsCabinet(): Promise<QsCabinetData> {
   }>(sql`
     SELECT output_code, title, summary, created_at::text
       FROM agent_outputs
-     WHERE agent_key = 'qs_cost_analyst'
+     WHERE agent_outputs.organization_id = ${orgId} AND (agent_key = 'qs_cost_analyst')
      ORDER BY created_at DESC LIMIT 3
   `);
 
