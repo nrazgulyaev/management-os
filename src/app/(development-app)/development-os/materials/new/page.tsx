@@ -15,6 +15,8 @@ import {
   COMMON_UNITS_OF_MEASURE,
 } from "@/lib/development/constants/material-constants";
 
+import { eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "New PO · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -41,11 +43,11 @@ export default async function NewMaterialPoPage({
   }
   const projectList = await db
     .select({ id: projects.id, name: projects.name })
-    .from(projects)
+    .from(projects).where(eq(projects.organizationId, await requireOrgId()))
     .orderBy(projects.name);
   const vendorList = await db
     .select({ id: vendors.id, code: vendors.vendorCode, name: vendors.legalName })
-    .from(vendors)
+    .from(vendors).where(eq(vendors.organizationId, await requireOrgId()))
     .orderBy(vendors.vendorCode);
 
   async function handleSubmit(formData: FormData) {

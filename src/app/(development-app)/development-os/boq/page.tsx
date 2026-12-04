@@ -11,6 +11,8 @@ import { projects } from "@/lib/db/schema/projects";
 import { NoItemsYet } from "@/components/ui/primitives";
 import { AddBoqButton } from "@/components/development/boq/boq-add-buttons";
 
+import { eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "BOQ · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -59,7 +61,7 @@ export default async function BoqListPage() {
   const docs = await safeQuery("listBoqDocuments", listBoqDocuments(), [], 4000);
   const projectRows = await safeQuery(
     "boqListProjects",
-    db.select({ id: projects.id, name: projects.name }).from(projects),
+    db.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.organizationId, await requireOrgId())),
     [] as Array<{ id: string; name: string }>,
     4000,
   );

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -12,6 +12,7 @@ import { siteZones } from "@/lib/db/schema/site-operations";
 import { getMaterialPO } from "@/lib/development/server/materials";
 import { recordMaterialDelivery } from "@/lib/development/server/material-actions";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "Record delivery · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export default async function NewDeliveryPage({
       name: siteZones.zoneName,
     })
     .from(siteZones)
-    .where(eq(siteZones.projectId, po.projectId))
+    .where(and(eq(siteZones.projectId, po.projectId), eq(siteZones.organizationId, await requireOrgId())))
     .orderBy(siteZones.displayOrder);
 
   async function handleSubmit(formData: FormData) {

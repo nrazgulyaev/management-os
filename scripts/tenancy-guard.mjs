@@ -37,10 +37,14 @@ import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ROOTS = ["src/features", "src/lib"];
+// SEC-2 (Stage 10.7) — src/app added: 47 Dev OS page.tsx files read across
+// tenants and the guard never walked them.
+const ROOTS = ["src/features", "src/lib", "src/app"];
 // Drizzle queries only — `db.`/`tx.` prefixed, so crypto `.update()`, `Array.from()`,
 // `Buffer.from()` etc. don't false-positive.
-const DB_RE = /\b(?:db|tx)\.(?:select|insert|update|delete)\(/;
+// SEC-2 — allow whitespace/newlines between `db` and `.select(`: the old
+// pattern missed every multi-line builder chain (`db\n  .select(`).
+const DB_RE = /\b(?:db|tx)\s*\.\s*(?:select|insert|update|delete)\(/;
 const ORG_RE = /requireOrgId|requireInternalUser|organizationId|organization_id/;
 const FORM_ORG_RE = /formData\.get\(["']organizationId["']\)/;
 const SKIP_DIR = /(^|\/)(db|__tests__|node_modules)(\/|$)/; // db = schema/migrate, not app queries

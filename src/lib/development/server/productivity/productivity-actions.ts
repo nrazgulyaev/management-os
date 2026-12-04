@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db/client";
 import { productivityLogs } from "@/lib/db/schema/schedule-sophistication";
 import { requireOrgId } from "@/features/auth/require-org";
 
+import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
 const logSchema = z.object({
   projectId: z.string().uuid(),
   taskId: z.string().uuid().optional(),
@@ -38,6 +39,8 @@ export async function recordProductivityLog(input: z.input<typeof logSchema>) {
   if (!db) return { ok: false as const, error: "DB not configured" };
   // HF-5: productivity_logs is multi-tenant (migration 0072).
   const organizationId = await requireOrgId();
+  // SEC-2 — the chosen project must belong to this org.
+  await assertRefsInOrg(db, organizationId, { projectId: parsed.data.projectId });
   await db.insert(productivityLogs).values({
     organizationId,
     projectId: parsed.data.projectId,

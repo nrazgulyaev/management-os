@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, THead, TBody, TR, TH, TD, TDNum } from "@/components/ui/table";
@@ -33,6 +33,7 @@ import {
   type BankAccountChoice,
 } from "../_controls";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "Commitment detail · Development OS",
 };
@@ -86,26 +87,26 @@ export default async function CommitmentLedgerDetailPage({
   const [commitment] = await db
     .select()
     .from(devCommitmentsLedger)
-    .where(eq(devCommitmentsLedger.id, id))
+    .where(and(eq(devCommitmentsLedger.id, id), eq(devCommitmentsLedger.organizationId, await requireOrgId())))
     .limit(1);
   if (!commitment) notFound();
 
   const [project] = await db
     .select({ name: projects.name })
     .from(projects)
-    .where(eq(projects.id, commitment.projectId))
+    .where(and(eq(projects.id, commitment.projectId), eq(projects.organizationId, await requireOrgId())))
     .limit(1);
   const [category] = await db
     .select({ name: devCostCategories.displayName })
     .from(devCostCategories)
-    .where(eq(devCostCategories.id, commitment.categoryId))
+    .where(and(eq(devCostCategories.id, commitment.categoryId), eq(devCostCategories.organizationId, await requireOrgId())))
     .limit(1);
   const vendor = commitment.vendorContactId
     ? (
         await db
           .select({ name: contacts.fullName })
           .from(contacts)
-          .where(eq(contacts.id, commitment.vendorContactId))
+          .where(and(eq(contacts.id, commitment.vendorContactId), eq(contacts.organizationId, await requireOrgId())))
           .limit(1)
       )[0]
     : null;
@@ -114,7 +115,7 @@ export default async function CommitmentLedgerDetailPage({
   const txns = await db
     .select()
     .from(devTransactions)
-    .where(eq(devTransactions.relatedCommitmentId, commitment.id))
+    .where(and(eq(devTransactions.relatedCommitmentId, commitment.id), eq(devTransactions.organizationId, await requireOrgId())))
     .orderBy(desc(devTransactions.transactionDate));
 
   const paidUsdMinor = txns

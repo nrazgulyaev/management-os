@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/dashboard/primitives";
@@ -17,6 +17,7 @@ import {
   type SupportedCurrency,
 } from "@/lib/development/constants/investor-constants";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "New commitment · Development OS",
 };
@@ -43,14 +44,14 @@ export default async function NewCommitmentLedgerPage({
   }
 
   const [projectList, categoryList, vendorList] = await Promise.all([
-    db.select({ id: projects.id, name: projects.name }).from(projects).orderBy(asc(projects.name)),
+    db.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.organizationId, await requireOrgId())).orderBy(asc(projects.name)),
     db
       .select({ id: devCostCategories.id, name: devCostCategories.displayName })
-      .from(devCostCategories)
+      .from(devCostCategories).where(eq(devCostCategories.organizationId, await requireOrgId()))
       .orderBy(asc(devCostCategories.displayOrder), asc(devCostCategories.categoryCode)),
     db
       .select({ id: contacts.id, name: contacts.fullName })
-      .from(contacts)
+      .from(contacts).where(eq(contacts.organizationId, await requireOrgId()))
       .orderBy(asc(contacts.fullName)),
   ]);
 

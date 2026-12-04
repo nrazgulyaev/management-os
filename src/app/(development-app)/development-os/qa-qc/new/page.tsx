@@ -9,6 +9,8 @@ import { listQaQcCategories } from "@/lib/development/server/qa-qc/qa-qc-queries
 import { projects, villas } from "@/lib/db/schema/projects";
 import { QaQcCreateForm } from "@/components/development/qa-qc/qa-qc-create-form";
 
+import { eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "New QA/QC issue · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -27,14 +29,16 @@ export default async function QaQcCreatePage() {
     );
   }
   const [projectRows, villaRows, categories] = await Promise.all([
-    db.select({ id: projects.id, name: projects.name }).from(projects),
+    db.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.organizationId, await requireOrgId())),
     db
       .select({
         id: villas.id,
         unitCode: villas.unitCode,
         projectId: villas.projectId,
       })
-      .from(villas),
+      .from(villas)
+      .innerJoin(projects, eq(projects.id, villas.projectId))
+      .where(eq(projects.organizationId, await requireOrgId())),
     listQaQcCategories(),
   ]);
 

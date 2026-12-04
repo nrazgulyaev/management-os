@@ -22,6 +22,7 @@ import {
   getSalesSchemes,
 } from "@/lib/development/server/contracts";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "Reservations · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -54,7 +55,7 @@ export default async function ReservationsPage() {
           "contacts list",
           db
             .select({ id: contacts.id, fullName: contacts.fullName, email: contacts.email })
-            .from(contacts)
+            .from(contacts).where(eq(contacts.organizationId, await requireOrgId()))
             .orderBy(contacts.fullName),
           [],
           4000,
@@ -73,6 +74,7 @@ export default async function ReservationsPage() {
             })
             .from(villas)
             .innerJoin(projects, eq(projects.id, villas.projectId))
+            .where(eq(projects.organizationId, await requireOrgId()))
             .orderBy(villas.unitCode),
           [],
           4000,

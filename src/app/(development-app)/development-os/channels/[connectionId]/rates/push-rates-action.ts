@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { requireInternalUser } from "@/features/auth/permissions";
 import {
@@ -12,6 +12,7 @@ import { decryptConnectionCredentials } from "@/lib/channel-manager/actions";
 import { selectChannelProvider } from "@/lib/channel-manager/select-provider";
 import type { RatesInput } from "@/lib/channel-manager/types";
 
+import { requireOrgId } from "@/features/auth/require-org";
 /**
  * Stage 6.P1.E.3 — Server action backing the rate calendar's
  * "Push to {channel}" button.
@@ -54,10 +55,13 @@ export async function pushRatesForConnection(
   }
 
   const db = requireDb();
+  // SEC-2 — scope the connection to the caller's org (was fetched by id only;
+  // a foreign connection only failed later at credential decrypt).
+  const organizationId = await requireOrgId();
   const [row] = await db
     .select()
     .from(channelConnections)
-    .where(eq(channelConnections.id, connectionId))
+    .where(and(eq(channelConnections.id, connectionId), eq(channelConnections.organizationId, organizationId)))
     .limit(1);
   if (!row) {
     return { ok: false, error: "connection not found" };

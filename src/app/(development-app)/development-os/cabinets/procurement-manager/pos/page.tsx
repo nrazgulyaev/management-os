@@ -21,6 +21,7 @@ import {
 } from "@/lib/development/constants/material-constants";
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
 
+import { requireOrgId } from "@/features/auth/require-org";
 /**
  * Procurement — purchase orders list. Real reads against
  * `material_purchase_orders` (was a hardcoded MOCK_POS array before P0
@@ -82,7 +83,7 @@ export default async function PoListPage() {
     })
     .from(materialPurchaseOrders)
     .leftJoin(vendors, eq(vendors.id, materialPurchaseOrders.vendorId))
-    .leftJoin(projects, eq(projects.id, materialPurchaseOrders.projectId))
+    .leftJoin(projects, eq(projects.id, materialPurchaseOrders.projectId)).where(eq(materialPurchaseOrders.organizationId, await requireOrgId()))
     .orderBy(desc(materialPurchaseOrders.orderDate));
 
   return (

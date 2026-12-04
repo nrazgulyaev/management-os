@@ -14,6 +14,8 @@ import { projects } from "@/lib/db/schema/projects";
 import { safeQuery } from "@/lib/development/safe-query";
 import { MovementDevAddButton } from "@/components/development/inventory/movement-dev-add-button";
 
+import { eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "Movements · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -78,7 +80,7 @@ export default async function InventoryMovementsPage({
     ),
     safeQuery(
       "movements.projects",
-      db.select({ id: projects.id, name: projects.name }).from(projects),
+      db.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.organizationId, await requireOrgId())),
       [] as Array<{ id: string; name: string }>,
       4000,
     ),

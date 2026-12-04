@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
@@ -9,6 +9,7 @@ import { safeQuery } from "@/lib/development/safe-query";
 import { getDevelopmentProjects } from "@/lib/development/server/projects";
 import { MemoryManager } from "./_memory-client";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "Project memory · AI agents" };
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export default async function MemoryPage() {
     db
       .select()
       .from(projectAiMemory)
-      .where(eq(projectAiMemory.isActive, true))
+      .where(and(eq(projectAiMemory.isActive, true), eq(projectAiMemory.organizationId, await requireOrgId())))
       .orderBy(desc(projectAiMemory.lastObservedAt))
       .limit(200),
     [],

@@ -8,6 +8,8 @@ import { getDb } from "@/lib/db/client";
 import { projects } from "@/lib/db/schema/projects";
 import { DrawingForm } from "@/components/development/drawings/drawing-form";
 
+import { eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "New drawing · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -27,7 +29,7 @@ export default async function NewDrawingPage() {
   }
   const projectRows = await db
     .select({ id: projects.id, name: projects.name })
-    .from(projects);
+    .from(projects).where(eq(projects.organizationId, await requireOrgId()));
 
   return (
     <DevelopmentShell>

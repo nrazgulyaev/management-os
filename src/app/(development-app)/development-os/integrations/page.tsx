@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, AlertTriangle, ArrowUpRight } from "lucide-react";
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Kpi, Card } from "@/components/dashboard/primitives";
 import { DevelopmentShell } from "@/components/development/development-shell";
@@ -12,6 +12,7 @@ import {
 } from "@/lib/db/schema/channel-manager";
 import { safeQuery } from "@/lib/development/safe-query";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "Integrations · Development OS",
 };
@@ -58,7 +59,7 @@ export default async function IntegrationsHubPage() {
           paused: sql<number>`count(*) FILTER (WHERE ${channelConnections.status} = 'paused')::int`,
           total: sql<number>`count(*)::int`,
         })
-        .from(channelConnections)
+        .from(channelConnections).where(eq(channelConnections.organizationId, await requireOrgId()))
         .then((rows) => rows[0] ?? statusFallback),
       statusFallback,
       4000,
@@ -68,9 +69,9 @@ export default async function IntegrationsHubPage() {
       db
         .select({ c: sql<number>`count(*)::int` })
         .from(channelSyncLog)
-        .where(
-          sql`${channelSyncLog.status} = 'failed' AND ${channelSyncLog.triggeredAt} >= ${sevenDaysAgo}`,
-        )
+        .where(and(
+          sql`${channelSyncLog.status} = 'failed' AND ${channelSyncLog.triggeredAt} >= ${sevenDaysAgo}`
+        , eq(channelSyncLog.organizationId, await requireOrgId())))
         .then((rows) => Number(rows[0]?.c ?? 0)),
       0,
       4000,
@@ -82,7 +83,7 @@ export default async function IntegrationsHubPage() {
           c: sql<number>`coalesce(sum(${channelSyncLog.apiCallsCount}), 0)::int`,
         })
         .from(channelSyncLog)
-        .where(sql`${channelSyncLog.triggeredAt} >= ${sevenDaysAgo}`)
+        .where(and(sql`${channelSyncLog.triggeredAt} >= ${sevenDaysAgo}`, eq(channelSyncLog.organizationId, await requireOrgId())))
         .then((rows) => Number(rows[0]?.c ?? 0)),
       0,
       4000,

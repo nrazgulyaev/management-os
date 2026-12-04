@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -16,6 +16,7 @@ import { getVendors } from "@/lib/development/server/vendors";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { AddQuotationModal } from "@/components/development/procurement/add-quotation-modal";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "Purchase request · Development OS",
 };
@@ -97,7 +98,7 @@ export default async function PurchaseRequestDetailPage({
   const [pr] = await db
     .select()
     .from(devOsPurchaseRequests)
-    .where(eq(devOsPurchaseRequests.requestCode, decodeURIComponent(code)))
+    .where(and(eq(devOsPurchaseRequests.requestCode, decodeURIComponent(code)), eq(devOsPurchaseRequests.organizationId, await requireOrgId())))
     .limit(1);
   if (!pr) notFound();
   const data = await getPurchaseRequest(pr.id);

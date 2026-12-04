@@ -9,7 +9,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
@@ -24,6 +24,7 @@ import {
   type InventoryLocationOption,
 } from "./quick-entry-form";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "Movements quick entry · Development OS",
 };
@@ -56,7 +57,7 @@ export default async function MovementsQuickEntryPage() {
           displayName: devOsInventoryItems.displayName,
         })
         .from(devOsInventoryItems)
-        .where(eq(devOsInventoryItems.isActive, true))
+        .where(and(eq(devOsInventoryItems.isActive, true), eq(devOsInventoryItems.organizationId, await requireOrgId())))
         .orderBy(asc(devOsInventoryItems.sku)),
       [] as Array<{ sku: string; displayName: string }>,
     ),
@@ -68,7 +69,7 @@ export default async function MovementsQuickEntryPage() {
           locationCode: devOsInventoryLocations.locationCode,
           displayName: devOsInventoryLocations.displayName,
         })
-        .from(devOsInventoryLocations)
+        .from(devOsInventoryLocations).where(eq(devOsInventoryLocations.organizationId, await requireOrgId()))
         .orderBy(asc(devOsInventoryLocations.locationCode)),
       [] as Array<{ id: string; locationCode: string; displayName: string }>,
     ),
