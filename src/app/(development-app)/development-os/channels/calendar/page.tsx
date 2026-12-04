@@ -5,13 +5,14 @@ import { HandoffBadge } from "@/components/dashboard/primitives";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
-import { villas as villasTable } from "@/lib/db/schema/projects";
-import {} from "drizzle-orm";
+import { projects, villas as villasTable } from "@/lib/db/schema/projects";
+import { eq } from "drizzle-orm";
 import { listChannelReservations } from "@/lib/channel-manager/queries";
 import { CHANNEL_LABELS } from "@/components/development/channels/connect-channel-modal";
 import { CalendarBlockAddButton } from "@/components/availability/block-add-button";
 import type { ChannelName } from "@/lib/db/schema/channel-manager";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "Cross-channel calendar · Channels" };
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,8 @@ export default async function ChannelCalendarPage({
       unitCode: villasTable.unitCode,
     })
     .from(villasTable)
+    .innerJoin(projects, eq(projects.id, villasTable.projectId))
+    .where(eq(projects.organizationId, await requireOrgId()))
     .orderBy(villasTable.unitCode);
 
   const villaId =

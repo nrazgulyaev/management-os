@@ -19,6 +19,7 @@ import {
 } from "@/lib/development/constants/site-constants";
 import { requireOrgId } from "@/features/auth/require-org";
 
+import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
 /**
  * Site report write actions. The submission flow is **atomic** — the
  * `createSiteReport` action accepts the parent + child rows
@@ -87,6 +88,9 @@ export async function createSiteReport(
   const parsed = createReportSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
+  // SEC-2 — zones were already checked against the project; also check the
+  // project itself belongs to this org.
+  await assertRefsInOrg(db, organizationId, { projectId: parsed.projectId });
 
   return await db.transaction(async (tx) => {
     // 1. Parent row. UNIQUE (project_id, report_date) — duplicate raises.

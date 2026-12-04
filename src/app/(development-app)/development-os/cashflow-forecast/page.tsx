@@ -7,9 +7,10 @@ import { getDb } from "@/lib/db/client";
 import { listCashflowForecasts } from "@/lib/development/server/cashflow/cashflow-queries";
 import { safeQuery } from "@/lib/development/safe-query";
 import { projects } from "@/lib/db/schema/projects";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { GenerateForecastForm, CashflowTransition } from "./_controls";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "Cashflow forecast · Development OS",
 };
@@ -93,7 +94,7 @@ export default async function CashflowForecastPage({
       "cashflow projects",
       db
         .select({ id: projects.id, name: projects.name })
-        .from(projects)
+        .from(projects).where(eq(projects.organizationId, await requireOrgId()))
         .orderBy(asc(projects.name)),
       [],
       4000,

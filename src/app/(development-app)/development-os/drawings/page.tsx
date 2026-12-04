@@ -10,6 +10,8 @@ import { projects } from "@/lib/db/schema/projects";
 import { NoItemsYet } from "@/components/ui/primitives";
 import { AddDrawingButton } from "@/components/development/drawings/drawings-add-buttons";
 
+import { eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "Drawings · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -25,7 +27,7 @@ export default async function DrawingsListPage() {
   const rows = await safeQuery("listDrawings", listDrawings(), [], 4000);
   const projectRows = await safeQuery(
     "drawingsListProjects",
-    db.select({ id: projects.id, name: projects.name }).from(projects),
+    db.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.organizationId, await requireOrgId())),
     [] as Array<{ id: string; name: string }>,
     4000,
   );

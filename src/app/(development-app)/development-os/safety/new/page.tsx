@@ -56,7 +56,7 @@ export default async function NewSafetyIncidentPage({
 
   const projectList = await db
     .select({ id: projects.id, name: projects.name })
-    .from(projects)
+    .from(projects).where(eq(projects.organizationId, await requireOrgId()))
     .orderBy(projects.name);
 
   const selectedProjectId = sp.projectId ?? projectList[0]?.id;
@@ -68,7 +68,7 @@ export default async function NewSafetyIncidentPage({
           name: siteZones.zoneName,
         })
         .from(siteZones)
-        .where(eqProjectFilter(selectedProjectId))
+        .where(and(eqProjectFilter(selectedProjectId), eq(siteZones.organizationId, await requireOrgId())))
         .orderBy(siteZones.displayOrder)
     : [];
 
@@ -345,7 +345,8 @@ function Field({
 }
 
 // Wrapped to keep the imports clean.
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
 function eqProjectFilter(projectId: string) {
   return eq(siteZones.projectId, projectId);
 }

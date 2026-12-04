@@ -13,6 +13,7 @@ import { villas } from "@/lib/db/schema/projects";
 import { devCostCategories } from "@/lib/db/schema/dev-finance";
 import { WorkPackageForm } from "@/components/development/work-packages/work-package-form";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "Cut a work zone · Development OS",
 };
@@ -78,7 +79,7 @@ export default async function NewWorkPackagePage({
         id: devCostCategories.id,
         displayName: devCostCategories.displayName,
       })
-      .from(devCostCategories),
+      .from(devCostCategories).where(eq(devCostCategories.organizationId, await requireOrgId())),
   ]);
 
   const suggestedCode = suggestNextCode(parents.map((p) => p.packageCode));

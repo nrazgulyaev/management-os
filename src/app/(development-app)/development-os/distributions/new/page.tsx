@@ -18,6 +18,8 @@ import {
   formatUsdMinor,
 } from "@/lib/development/constants/investor-constants";
 
+import { eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "Declare distribution · Development OS",
 };
@@ -64,7 +66,7 @@ export default async function NewDistributionPage({
 
   const projectList = await db
     .select({ id: projects.id, name: projects.name, slug: projects.slug })
-    .from(projects)
+    .from(projects).where(eq(projects.organizationId, await requireOrgId()))
     .orderBy(projects.name);
 
   // Compute preview if all required fields are set.

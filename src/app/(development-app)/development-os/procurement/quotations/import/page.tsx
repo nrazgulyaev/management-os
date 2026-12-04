@@ -15,7 +15,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { asc, desc, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
@@ -28,6 +28,7 @@ import {
   type QuotationPrOption,
 } from "./import-wizard";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "Quotation import · Development OS",
 };
@@ -70,7 +71,7 @@ export default async function QuotationImportPage({
           status: devOsPurchaseRequests.status,
         })
         .from(devOsPurchaseRequests)
-        .where(inArray(devOsPurchaseRequests.status, PR_OPEN_STATUSES))
+        .where(and(inArray(devOsPurchaseRequests.status, PR_OPEN_STATUSES), eq(devOsPurchaseRequests.organizationId, await requireOrgId())))
         .orderBy(desc(devOsPurchaseRequests.submittedAt)),
       [] as Array<{
         id: string;
@@ -87,7 +88,7 @@ export default async function QuotationImportPage({
           vendorCode: vendors.vendorCode,
           legalName: vendors.legalName,
         })
-        .from(vendors)
+        .from(vendors).where(eq(vendors.organizationId, await requireOrgId()))
         .orderBy(asc(vendors.legalName)),
       [] as Array<{ vendorCode: string; legalName: string }>,
     ),

@@ -9,6 +9,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { recordAuditEvent } from "@/features/audit/services";
 
+import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
 const createSchema = z.object({
   projectId: z.string().uuid(),
   categoryId: z.string().uuid(),
@@ -52,6 +53,12 @@ export async function createCommitmentLedger(
   const parsed = createSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
+  // SEC-2 — the chosen project / category / vendor contact must belong to this org.
+  await assertRefsInOrg(db, organizationId, {
+    projectId: parsed.projectId,
+    categoryId: parsed.categoryId,
+    contactId: parsed.vendorContactId ?? null,
+  });
   const amount = toBig(parsed.amountOriginalMinor);
   const fx = Number(parsed.fxRateAtCommit);
   if (!(fx > 0)) throw new Error("fxRateAtCommit must be > 0");

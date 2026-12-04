@@ -16,6 +16,7 @@ import { projects, villas } from "@/lib/db/schema/projects";
 import { safeQuery } from "@/lib/development/safe-query";
 import { ExportButton } from "@/components/development/bulk-import/export-button";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "QA/QC · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -65,7 +66,7 @@ export default async function QaQcListPage({
   const [addProjects, addVillas, addCategories] = await Promise.all([
     safeQuery(
       "qa-qc.projects",
-      db.select({ id: projects.id, name: projects.name }).from(projects).orderBy(asc(projects.name)),
+      db.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.organizationId, await requireOrgId())).orderBy(asc(projects.name)),
       [] as Array<{ id: string; name: string }>,
     ),
     safeQuery(
@@ -74,6 +75,7 @@ export default async function QaQcListPage({
         .select({ id: villas.id, unitCode: villas.unitCode, projectId: villas.projectId })
         .from(villas)
         .innerJoin(projects, eq(projects.id, villas.projectId))
+        .where(eq(projects.organizationId, await requireOrgId()))
         .orderBy(asc(villas.unitCode)),
       [] as Array<{ id: string; unitCode: string; projectId: string }>,
     ),

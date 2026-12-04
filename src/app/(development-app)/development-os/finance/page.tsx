@@ -22,6 +22,7 @@ import {
 } from "@/lib/development/constants/investor-constants";
 import { safeQuery } from "@/lib/development/safe-query";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "Finance · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -60,7 +61,7 @@ export default async function FinancePage() {
     .leftJoin(
       developmentProjectMeta,
       eq(developmentProjectMeta.projectId, projects.id),
-    );
+    ).where(eq(projects.organizationId, await requireOrgId()));
 
   const [bankAccounts, recentTx, companyTotal, latestFx] = await Promise.all([
     safeQuery("getBankAccounts", getBankAccounts(), [], 4000),

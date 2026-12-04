@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { AgentOutputDetail } from "@/components/development/agent-output-detail";
 import { getDb } from "@/lib/db/client";
 import { agentOutputs } from "@/lib/db/schema/ai-agents";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "Tax Assistant output · AI agents" };
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export default async function OutputDetail({
   const rows = await db
     .select()
     .from(agentOutputs)
-    .where(eq(agentOutputs.outputCode, code))
+    .where(and(eq(agentOutputs.outputCode, code), eq(agentOutputs.organizationId, await requireOrgId())))
     .limit(1);
   const output = rows[0];
   if (!output) notFound();

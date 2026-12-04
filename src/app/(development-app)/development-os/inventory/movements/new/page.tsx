@@ -12,6 +12,8 @@ import {
 import { projects } from "@/lib/db/schema/projects";
 import { InventoryMovementForm } from "@/components/development/inventory/movement-form";
 
+import { eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "New movement · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -32,7 +34,7 @@ export default async function NewInventoryMovementPage() {
   const [items, locations, projectRows] = await Promise.all([
     listInventoryItems({ activeOnly: true }),
     listInventoryLocations(),
-    db.select({ id: projects.id, name: projects.name }).from(projects),
+    db.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.organizationId, await requireOrgId())),
   ]);
 
   return (

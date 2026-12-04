@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -19,6 +19,7 @@ import {
   WORKFORCE_ROLE_LABEL,
 } from "@/lib/development/constants/site-constants";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "New site report · Development OS",
 };
@@ -78,7 +79,7 @@ export default async function NewSiteReportPage({
   // Projects with at least one active engagement (or any project if none).
   const projectList = await db
     .select({ id: projects.id, name: projects.name, slug: projects.slug })
-    .from(projects)
+    .from(projects).where(eq(projects.organizationId, await requireOrgId()))
     .orderBy(projects.name);
 
   const selectedProjectId = sp.projectId ?? projectList[0]?.id;
@@ -96,7 +97,7 @@ export default async function NewSiteReportPage({
           scope: vendorEngagements.scopeDescription,
         })
         .from(vendorEngagements)
-        .where(eq(vendorEngagements.projectId, selectedProjectId))
+        .where(and(eq(vendorEngagements.projectId, selectedProjectId), eq(vendorEngagements.organizationId, await requireOrgId())))
         .orderBy(vendorEngagements.engagementCode)
     : [];
 

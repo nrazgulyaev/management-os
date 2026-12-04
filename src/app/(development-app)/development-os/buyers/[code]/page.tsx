@@ -26,6 +26,7 @@ import {
   ReportTransitionControls,
 } from "./_controls";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "Buyer · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -92,6 +93,7 @@ export default async function BuyerDetailPage({
         })
         .from(villas)
         .innerJoin(projects, eq(villas.projectId, projects.id))
+        .where(eq(projects.organizationId, await requireOrgId()))
         .orderBy(asc(projects.name), asc(villas.unitCode)),
       [],
       4000,
@@ -100,7 +102,7 @@ export default async function BuyerDetailPage({
       "buyer-detail projects",
       db
         .select({ id: projects.id, name: projects.name })
-        .from(projects)
+        .from(projects).where(eq(projects.organizationId, await requireOrgId()))
         .orderBy(asc(projects.name)),
       [],
       4000,

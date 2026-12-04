@@ -7,6 +7,8 @@ import { getDb } from "@/lib/db/client";
 import { projects } from "@/lib/db/schema/projects";
 import { BoqForm } from "@/components/development/boq/boq-form";
 
+import { eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "New BOQ · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -27,7 +29,7 @@ export default async function NewBoqPage() {
   }
   const projectRows = await db
     .select({ id: projects.id, name: projects.name })
-    .from(projects);
+    .from(projects).where(eq(projects.organizationId, await requireOrgId()));
 
   if (projectRows.length === 0) {
     // 8.A.6 — without at least one project the form's hidden projectId

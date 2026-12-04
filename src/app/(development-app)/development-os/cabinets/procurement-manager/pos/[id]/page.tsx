@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { Kpi, Card } from "@/components/dashboard/primitives";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +36,7 @@ import {
   type BankAccountChoice,
 } from "./_controls";
 
+import { requireOrgId } from "@/features/auth/require-org";
 /**
  * Procurement — purchase order detail. Real reads against
  * `material_purchase_orders` (+ lines, deliveries) with the procure-to-pay
@@ -63,7 +64,7 @@ export async function generateMetadata({
   const [po] = await db
     .select({ poCode: materialPurchaseOrders.poCode })
     .from(materialPurchaseOrders)
-    .where(eq(materialPurchaseOrders.id, id))
+    .where(and(eq(materialPurchaseOrders.id, id), eq(materialPurchaseOrders.organizationId, await requireOrgId())))
     .limit(1);
   return { title: po ? `${po.poCode} · Development OS` : "Purchase order" };
 }
@@ -106,31 +107,31 @@ export default async function PoDetailPage({
   const [po] = await db
     .select()
     .from(materialPurchaseOrders)
-    .where(eq(materialPurchaseOrders.id, id))
+    .where(and(eq(materialPurchaseOrders.id, id), eq(materialPurchaseOrders.organizationId, await requireOrgId())))
     .limit(1);
   if (!po) notFound();
 
   const [project] = await db
     .select({ name: projects.name })
     .from(projects)
-    .where(eq(projects.id, po.projectId))
+    .where(and(eq(projects.id, po.projectId), eq(projects.organizationId, await requireOrgId())))
     .limit(1);
   const [vendor] = await db
     .select({ name: vendors.legalName })
     .from(vendors)
-    .where(eq(vendors.id, po.vendorId))
+    .where(and(eq(vendors.id, po.vendorId), eq(vendors.organizationId, await requireOrgId())))
     .limit(1);
 
   const lines = await db
     .select()
     .from(materialPoLines)
-    .where(eq(materialPoLines.poId, po.id))
+    .where(and(eq(materialPoLines.poId, po.id), eq(materialPoLines.organizationId, await requireOrgId())))
     .orderBy(asc(materialPoLines.lineNumber));
 
   const deliveries = await db
     .select()
     .from(materialDeliveries)
-    .where(eq(materialDeliveries.poId, po.id))
+    .where(and(eq(materialDeliveries.poId, po.id), eq(materialDeliveries.organizationId, await requireOrgId())))
     .orderBy(desc(materialDeliveries.deliveryDate));
 
   const currency = po.totalAmountCurrency as SupportedCurrency;

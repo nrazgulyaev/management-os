@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { AgentOutputsTable } from "@/components/development/agent-outputs-table";
@@ -9,6 +9,7 @@ import { agentOutputs } from "@/lib/db/schema/ai-agents";
 import { safeQuery } from "@/lib/development/safe-query";
 import { RunAgentButton } from "@/components/ai-agents/run-agent-button";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "QS Cost Analyst · AI agents" };
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export default async function QsCostAnalystPage() {
     db
       .select()
       .from(agentOutputs)
-      .where(eq(agentOutputs.agentKey, "qs_cost_analyst"))
+      .where(and(eq(agentOutputs.agentKey, "qs_cost_analyst"), eq(agentOutputs.organizationId, await requireOrgId())))
       .orderBy(desc(agentOutputs.createdAt))
       .limit(100),
     [],

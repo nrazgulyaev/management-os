@@ -10,6 +10,8 @@ import { projects } from "@/lib/db/schema/projects";
 import { recordProductivityLog } from "@/lib/development/server/productivity/productivity-actions";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 
+import { eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "Log productivity · Schedule" };
 export const dynamic = "force-dynamic";
 
@@ -57,7 +59,7 @@ export default async function NewProductivityLogPage({
 
   const projectList = await db
     .select({ id: projects.id, name: projects.name })
-    .from(projects)
+    .from(projects).where(eq(projects.organizationId, await requireOrgId()))
     .orderBy(projects.name);
 
   const today = new Date().toISOString().slice(0, 10);

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { eq, desc } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { EmptyState } from "@/components/ui/empty-state";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { DevelopmentShell } from "@/components/development/development-shell";
@@ -8,6 +8,7 @@ import { getDb } from "@/lib/db/client";
 import { agentOutputs } from "@/lib/db/schema/ai-agents";
 import { safeQuery } from "@/lib/development/safe-query";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "AI agents inbox · Development OS",
 };
@@ -56,7 +57,7 @@ export default async function AgentsInboxPage() {
     db
       .select()
       .from(agentOutputs)
-      .where(eq(agentOutputs.status, "awaiting_review"))
+      .where(and(eq(agentOutputs.status, "awaiting_review"), eq(agentOutputs.organizationId, await requireOrgId())))
       .orderBy(desc(agentOutputs.createdAt))
       .limit(200),
     [],

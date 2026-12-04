@@ -10,11 +10,13 @@ import {
   listChannelConnections,
   getPerChannelSummary,
 } from "@/lib/channel-manager/queries";
-import { villas as villasTable } from "@/lib/db/schema/projects";
+import { projects, villas as villasTable } from "@/lib/db/schema/projects";
 import { ConnectionsGrid } from "@/components/development/channels/connections-grid";
 import { CHANNEL_LABELS } from "@/components/development/channels/connect-channel-modal";
 import type { ChannelName } from "@/lib/db/schema/channel-manager";
 
+import { eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "Channels · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -56,6 +58,8 @@ export default async function ChannelsPage() {
           unitCode: villasTable.unitCode,
         })
         .from(villasTable)
+        .innerJoin(projects, eq(projects.id, villasTable.projectId))
+        .where(eq(projects.organizationId, await requireOrgId()))
         .orderBy(villasTable.unitCode)
         .then((rows) =>
           rows.map((v) => ({

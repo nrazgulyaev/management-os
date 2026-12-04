@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, THead, TBody, TR, TH, TD, TDNum } from "@/components/ui/table";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -21,6 +21,7 @@ import {
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
 import { safeQuery } from "@/lib/development/safe-query";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "Commitments (PO) · Development OS",
 };
@@ -66,7 +67,7 @@ export default async function CommitmentsLedgerPage() {
           ? db
               .select({ id: projects.id, name: projects.name })
               .from(projects)
-              .where(inArray(projects.id, projectIds))
+              .where(and(inArray(projects.id, projectIds), eq(projects.organizationId, await requireOrgId())))
           : Promise.resolve([] as { id: string; name: string }[]),
         categoryIds.length
           ? db
@@ -75,13 +76,13 @@ export default async function CommitmentsLedgerPage() {
                 name: devCostCategories.displayName,
               })
               .from(devCostCategories)
-              .where(inArray(devCostCategories.id, categoryIds))
+              .where(and(inArray(devCostCategories.id, categoryIds), eq(devCostCategories.organizationId, await requireOrgId())))
           : Promise.resolve([] as { id: string; name: string }[]),
         vendorIds.length
           ? db
               .select({ id: contacts.id, name: contacts.fullName })
               .from(contacts)
-              .where(inArray(contacts.id, vendorIds))
+              .where(and(inArray(contacts.id, vendorIds), eq(contacts.organizationId, await requireOrgId())))
           : Promise.resolve([] as { id: string; name: string }[]),
         commitmentIds.length
           ? db
@@ -90,9 +91,9 @@ export default async function CommitmentsLedgerPage() {
                 paidUsdMinor: devTransactions.amountUsdMinor,
               })
               .from(devTransactions)
-              .where(
-                inArray(devTransactions.relatedCommitmentId, commitmentIds),
-              )
+              .where(and(
+                inArray(devTransactions.relatedCommitmentId, commitmentIds)
+              , eq(devTransactions.organizationId, await requireOrgId())))
           : Promise.resolve(
               [] as { commitmentId: string | null; paidUsdMinor: bigint }[],
             ),

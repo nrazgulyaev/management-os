@@ -24,6 +24,7 @@ import {
   type SafeQueryTiming,
 } from "@/lib/development/safe-query";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = { title: "Sales · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -48,12 +49,12 @@ async function getPendingDraftCountsByRole(): Promise<Record<string, number>> {
       count: sql<number>`count(*)::int`,
     })
     .from(contactInteractions)
-    .where(
+    .where(and(
       and(
         eq(contactInteractions.reviewStatus, "pending"),
         isNotNull(contactInteractions.relatedRoleId),
-      ),
-    )
+      )
+    , eq(contactInteractions.organizationId, await requireOrgId())))
     .groupBy(contactInteractions.relatedRoleId);
   const out: Record<string, number> = {};
   for (const r of rows) {
@@ -63,6 +64,8 @@ async function getPendingDraftCountsByRole(): Promise<Record<string, number>> {
 }
 
 export default async function SalesPage() {
+  // SEC-2 — resolved once; the per-section loaders below are sync closures.
+  const orgId = await requireOrgId();
   const db = getDb();
   const timings: SafeQueryTiming[] = [];
   const onTiming = (t: SafeQueryTiming) => timings.push(t);
@@ -106,7 +109,7 @@ export default async function SalesPage() {
           "projects select",
           db
             .select({ id: projects.id, name: projects.name })
-            .from(projects)
+            .from(projects).where(eq(projects.organizationId, orgId))
             .orderBy(projects.name),
           [] as { id: string; name: string }[],
           SECONDARY_TIMEOUT_MS,
@@ -145,7 +148,7 @@ export default async function SalesPage() {
               contactName: contacts.fullName,
             })
             .from(agents)
-            .innerJoin(contacts, eq(contacts.id, agents.contactId))
+            .innerJoin(contacts, eq(contacts.id, agents.contactId)).where(eq(agents.organizationId, orgId))
             .orderBy(contacts.fullName)
             .then((rows) =>
               rows.map((a) => ({

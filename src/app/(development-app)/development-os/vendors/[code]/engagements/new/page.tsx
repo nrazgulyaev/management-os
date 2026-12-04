@@ -11,6 +11,8 @@ import { devCommitmentsLedger } from "@/lib/db/schema/dev-finance";
 import { getVendor } from "@/lib/development/server/vendors";
 import { createVendorEngagement } from "@/lib/development/server/vendor-actions";
 
+import { eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "New engagement · Development OS",
 };
@@ -43,7 +45,7 @@ export default async function NewEngagementPage({
 
   const projectList = await db
     .select({ id: projects.id, name: projects.name })
-    .from(projects)
+    .from(projects).where(eq(projects.organizationId, await requireOrgId()))
     .orderBy(projects.name);
 
   const commitments = await db
@@ -52,7 +54,7 @@ export default async function NewEngagementPage({
       code: devCommitmentsLedger.commitmentCode,
       desc: devCommitmentsLedger.description,
     })
-    .from(devCommitmentsLedger)
+    .from(devCommitmentsLedger).where(eq(devCommitmentsLedger.organizationId, await requireOrgId()))
     .orderBy(devCommitmentsLedger.commitmentCode);
 
   async function handleSubmit(formData: FormData) {

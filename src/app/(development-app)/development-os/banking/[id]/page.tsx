@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { Card, HandoffBadge, Kpi } from "@/components/dashboard/primitives";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -10,6 +10,7 @@ import { getDb } from "@/lib/db/client";
 import { bankConnections } from "@/lib/db/schema/banking";
 import { BankConnectionActions } from "@/components/banking/connection-actions-buttons";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "Bank connection · Development OS",
 };
@@ -47,7 +48,7 @@ export default async function BankConnectionDetailPage({
   const [conn] = await db
     .select()
     .from(bankConnections)
-    .where(eq(bankConnections.id, id))
+    .where(and(eq(bankConnections.id, id), eq(bankConnections.organizationId, await requireOrgId())))
     .limit(1);
   if (!conn) notFound();
 

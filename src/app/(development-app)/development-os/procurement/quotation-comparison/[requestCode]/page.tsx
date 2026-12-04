@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -12,6 +12,7 @@ import { vendors } from "@/lib/db/schema/site-operations";
 import { getPurchaseRequest } from "@/lib/development/server/procurement/procurement-actions";
 import { QuotationSelectButton } from "@/components/development/procurement/quotation-select-button";
 
+import { requireOrgId } from "@/features/auth/require-org";
 export const metadata: Metadata = {
   title: "Quotation comparison · Development OS",
 };
@@ -40,7 +41,7 @@ export default async function QuotationComparisonPage({
   const [pr] = await db
     .select()
     .from(devOsPurchaseRequests)
-    .where(eq(devOsPurchaseRequests.requestCode, decodeURIComponent(requestCode)))
+    .where(and(eq(devOsPurchaseRequests.requestCode, decodeURIComponent(requestCode)), eq(devOsPurchaseRequests.organizationId, await requireOrgId())))
     .limit(1);
   if (!pr) notFound();
   const data = await getPurchaseRequest(pr.id);
@@ -57,7 +58,7 @@ export default async function QuotationComparisonPage({
           onTimeRate: vendors.onTimeDeliveryRate,
           qualityRating: vendors.qualityRating,
         })
-        .from(vendors)
+        .from(vendors).where(eq(vendors.organizationId, await requireOrgId()))
     : [];
   const vendorById = new Map(vendorRows.map((v) => [v.id, v]));
 

@@ -11,6 +11,7 @@ import {
 } from "@/lib/db/schema/site-operations";
 import { requireOrgId } from "@/features/auth/require-org";
 
+import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
 /**
  * Material PO + delivery flow. Both `createMaterialPO` and
  * `recordMaterialDelivery` are atomic — parent + line items in a
@@ -60,6 +61,12 @@ export async function createMaterialPO(
   const parsed = poCreateSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
+  // SEC-2 — the chosen project / vendor / commitment must belong to this org.
+  await assertRefsInOrg(db, organizationId, {
+    projectId: parsed.projectId,
+    vendorId: parsed.vendorId,
+    commitmentLedgerId: parsed.commitmentLedgerId ?? null,
+  });
   const fx = Number(parsed.fxRateAtOrder);
   if (!(fx > 0)) throw new Error("fxRateAtOrder must be > 0");
 

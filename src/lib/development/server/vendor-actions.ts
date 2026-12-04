@@ -14,6 +14,7 @@ import {
 } from "@/lib/development/constants/vendor-constants";
 import { requireOrgId } from "@/features/auth/require-org";
 
+import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
 const vendorCreateSchema = z.object({
   vendorCode: z
     .string()
@@ -170,6 +171,12 @@ export async function createVendorEngagement(
   const parsed = engagementCreateSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
+  // SEC-2 — the chosen project / vendor / commitment must belong to this org.
+  await assertRefsInOrg(db, organizationId, {
+    projectId: parsed.projectId,
+    vendorId: parsed.vendorId,
+    commitmentLedgerId: parsed.commitmentLedgerId ?? null,
+  });
 
   return await db.transaction(async (tx) => {
     const [row] = await tx
