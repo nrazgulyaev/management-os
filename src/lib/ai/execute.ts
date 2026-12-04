@@ -454,7 +454,10 @@ export async function aiExecute(
         assistantKey: input.assistantKey,
         runType: "manual",
         status: "failed",
-        model: input.model ?? provider.defaultModel,
+        // Record the model that was actually requested (tier/org-resolved),
+        // not the provider's fallback default — otherwise failed runs on
+        // e.g. claude-opus-4-7 were logged under the retired default id.
+        model: resolvedModel ?? provider.defaultModel,
         errorMessage: message,
         inputSummary: input.inputSummary ?? null,
         createdBy: input.triggeredByUserId ?? null,
