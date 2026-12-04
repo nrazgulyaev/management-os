@@ -93,7 +93,7 @@ export async function listConciergeSessionsForCabinet(limit = 6): Promise<Concie
     SELECT s.id::text                                                   AS id,
            s.status                                                       AS status,
            s.last_message_at::text                                        AS last_message_at,
-           s.language                                                     AS language,
+           NULL::text                                                     AS language, /* PROD-10: sessions have no language column */
            b.booking_code                                                 AS booking_code,
            v.unit_code                                                    AS villa_code,
            b.notes                                                        AS guest_name,
@@ -153,15 +153,15 @@ export async function listConciergeHandoffsForCabinet(limit = 5): Promise<Concie
     created_at: string;
   }>(sql`
     SELECT h.id::text                          AS id,
-           h.session_id::text                  AS session_id,
+           h.guest_ai_concierge_session_id::text AS session_id,
            v.unit_code                          AS villa_code,
            b.notes                              AS guest_name,
-           h.summary                            AS summary,
+           h.guest_summary                      AS summary,
            h.priority                           AS priority,
            h.status                             AS status,
            h.created_at::text                   AS created_at
       FROM guest_ai_handoffs h
-      LEFT JOIN guest_ai_concierge_sessions s ON s.id = h.session_id
+      LEFT JOIN guest_ai_concierge_sessions s ON s.id = h.guest_ai_concierge_session_id
       LEFT JOIN bookings b ON b.id = s.booking_id
       LEFT JOIN villas v ON v.id = b.villa_id
      WHERE h.organization_id = ${organizationId}::uuid
@@ -216,7 +216,7 @@ export async function listSafetyEventsForCabinet(limit = 5): Promise<SafetyEvent
            v.unit_code                          AS villa_code,
            m.safety_status                      AS safety_status,
            m.created_at::text                   AS created_at,
-           m.body                               AS body
+           m.content                            AS body
       FROM guest_ai_concierge_messages m
       LEFT JOIN guest_ai_concierge_sessions s ON s.id = m.session_id
       LEFT JOIN bookings b ON b.id = s.booking_id

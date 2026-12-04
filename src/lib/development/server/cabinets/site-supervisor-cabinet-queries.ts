@@ -50,13 +50,13 @@ export async function loadSiteSupervisorCabinet(
         WHERE qa_qc_issues.organization_id = ${orgId} AND (assigned_to = ${userId}::uuid
           AND status IN ('open', 'in_progress', 'assigned'))) AS qaqc_assigned,
       (SELECT COUNT(*)::text FROM material_deliveries
-        WHERE material_deliveries.organization_id = ${orgId} AND (expected_delivery_date = CURRENT_DATE)) AS materials_today,
+        WHERE material_deliveries.organization_id = ${orgId} AND (delivery_date = CURRENT_DATE)) AS materials_today,
       (SELECT COUNT(*)::text FROM site_report_photos srp
          JOIN site_reports sr ON sr.id = srp.site_report_id
         WHERE srp.organization_id = ${orgId} AND (sr.report_date = CURRENT_DATE - INTERVAL '1 day')) AS yest_photos,
-      (SELECT COUNT(*)::text FROM site_report_workforce srw
+      (SELECT COUNT(*)::text FROM site_workforce_logs srw
          JOIN site_reports sr ON sr.id = srw.site_report_id
-        WHERE sr.report_date = CURRENT_DATE - INTERVAL '1 day') AS yest_workforce
+        WHERE srw.organization_id = ${orgId} AND sr.report_date = CURRENT_DATE - INTERVAL '1 day') AS yest_workforce
   `);
   const summaryRow = rowsOf<{
     today_reports: string;
@@ -73,7 +73,7 @@ export async function loadSiteSupervisorCabinet(
   }>(sql`
     SELECT id::text, report_date::text, project_id::text
       FROM site_reports
-     WHERE site_reports.organization_id = ${orgId} AND (created_by = ${userId}::uuid)
+     WHERE site_reports.organization_id = ${orgId} AND (reported_by = ${userId}::uuid)
      ORDER BY report_date DESC
      LIMIT 5
   `);
@@ -138,7 +138,7 @@ export async function listRecentSiteReports(limit = 5): Promise<SiteReportRow[]>
   }>(sql`
     SELECT sr.id::text                                    AS id,
            sr.report_date::text                            AS report_date,
-           p.project_code                                  AS project_code,
+           p.slug                                  AS project_code,
            u.full_name                                     AS reporter_name,
            sr.reporter_role                                AS reporter_role,
            sr.summary                                      AS summary,
@@ -196,7 +196,7 @@ export async function listRecentSitePhotos(limit = 10): Promise<SitePhotoRow[]> 
   }>(sql`
     SELECT srp.id::text                          AS id,
            sr.report_date::text                   AS report_date,
-           p.project_code                          AS project_code,
+           p.slug                          AS project_code,
            srp.caption                             AS caption,
            COALESCE(srp.photo_taken_at::text,
                     srp.created_at::text)         AS captured_at
@@ -251,7 +251,7 @@ export async function listVoiceNotes(limit = 8): Promise<VoiceNoteRow[]> {
     created_at: string;
   }>(sql`
     SELECT vn.id::text                            AS id,
-           p.project_code                          AS project_code,
+           p.slug                          AS project_code,
            u.full_name                             AS reporter_name,
            vn.duration_seconds                     AS duration_seconds,
            vn.transcript_text                      AS transcript_text,
@@ -371,7 +371,7 @@ export async function listSafetyIncidents(limit = 8): Promise<SafetyIncidentRow[
   }>(sql`
     SELECT si.id::text                AS id,
            si.incident_code            AS incident_code,
-           p.project_code              AS project_code,
+           p.slug              AS project_code,
            si.incident_date::text      AS incident_date,
            si.severity                 AS severity,
            si.category                 AS category,

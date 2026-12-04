@@ -75,7 +75,7 @@ export async function loadProcurementCabinet(): Promise<ProcurementCabinetData> 
       (SELECT COUNT(*)::text FROM material_purchase_orders
         WHERE material_purchase_orders.organization_id = ${orgId} AND (status NOT IN ('completed', 'cancelled'))) AS pos_open,
       (SELECT COUNT(*)::text FROM material_deliveries
-        WHERE material_deliveries.organization_id = ${orgId} AND (actual_delivery_date >= CURRENT_DATE - INTERVAL '7 days')) AS recent_deliveries
+        WHERE material_deliveries.organization_id = ${orgId} AND (delivery_date >= CURRENT_DATE - INTERVAL '7 days')) AS recent_deliveries
   `);
   const s =
     rowsOf<{
@@ -233,7 +233,7 @@ export async function listOpenPurchaseRequests(): Promise<ProcurementPrRow[]> {
     SELECT pr.id::text                          AS id,
            pr.request_code                       AS request_code,
            pr.material_name                      AS material_name,
-           p.project_code                        AS project_code,
+           p.slug                        AS project_code,
            u.full_name                           AS requester_name,
            pr.estimated_cost_minor::text         AS estimated_minor,
            pr.estimated_currency                 AS currency,
@@ -308,7 +308,7 @@ export async function listPosInTransit(): Promise<ProcurementPoRow[]> {
     SELECT po.id::text                                                AS id,
            po.po_code                                                  AS po_code,
            v.legal_name                                                AS vendor_name,
-           p.project_code                                              AS project_code,
+           p.slug                                              AS project_code,
            po.expected_delivery_date::text                             AS expected_delivery,
            po.total_amount_usd_minor::text                             AS total_minor,
            'USD'                                                       AS currency,

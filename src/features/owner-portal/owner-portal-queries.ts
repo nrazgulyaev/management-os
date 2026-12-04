@@ -663,7 +663,8 @@ export async function getOwnerStayQuota(
     peak_rules: unknown;
   }>(sql`
     WITH owner_villas AS (
-      SELECT villa_id, project_id
+      -- PROD-10: both tables have project_id → was "ambiguous"; use the villa's.
+      SELECT os.villa_id, v.project_id
         FROM ownership_shares os
         JOIN villas v ON v.id = os.villa_id
        WHERE os.owner_id = ${ownerId}::uuid
