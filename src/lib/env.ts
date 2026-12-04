@@ -224,7 +224,10 @@ export function isAiConfigured(): boolean {
 }
 
 export function aiModel(): string {
-  return env.server.ANTHROPIC_MODEL || "claude-3-5-haiku-latest";
+  // claude-3-5-haiku-* was retired by Anthropic on 2026-02-19 (404).
+  // claude-haiku-4-5 is the current small model already used by the
+  // tier router (tier 1) and the platform connection probe.
+  return env.server.ANTHROPIC_MODEL || "claude-haiku-4-5";
 }
 
 // Stage 6.P6 — additional AI providers.

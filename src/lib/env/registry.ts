@@ -287,7 +287,7 @@ export const ENV_REGISTRY: ReadonlyArray<EnvVarSpec> = [
     public: false,
     requirement: "optional",
     description: "Claude model id.",
-    usage: "Default `claude-3-5-haiku-latest`.",
+    usage: "Default `claude-haiku-4-5` (claude-3-5-haiku was retired 2026-02-19).",
   },
 
   // --------------------------------------------------------------------------

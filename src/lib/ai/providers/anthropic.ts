@@ -1,6 +1,7 @@
 import "server-only";
 
 import { aiModel, env, isAiConfigured, isAiDryRun } from "@/lib/env";
+import { anthropicModelAcceptsSampling } from "./anthropic-sampling";
 import {
   AIProviderError,
   AIProviderUnavailableError,
@@ -84,7 +85,11 @@ export class AnthropicProvider implements AIProvider {
     }
     const model = req.model ?? this.defaultModel;
     const maxTokens = req.maxTokens ?? DEFAULT_MAX_TOKENS;
-    const temperature = req.temperature ?? 0.3;
+    // Newer Claude models (Opus 4.7+, Sonnet 5+, Fable/Mythos) reject
+    // `temperature` with a 400; only legacy models still accept it.
+    const temperature = anthropicModelAcceptsSampling(model)
+      ? (req.temperature ?? 0.3)
+      : undefined;
     const timeoutMs = req.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
     const systems = req.messages
@@ -116,9 +121,9 @@ export class AnthropicProvider implements AIProvider {
     const payload: Record<string, unknown> = {
       model,
       max_tokens: maxTokens,
-      temperature,
       messages: conversation,
     };
+    if (temperature !== undefined) payload.temperature = temperature;
     if (systems.length > 0) payload.system = systems.join("\n\n");
 
     const controller = new AbortController();
