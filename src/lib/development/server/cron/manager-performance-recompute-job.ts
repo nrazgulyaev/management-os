@@ -1,3 +1,4 @@
+import { runJobPerOrganization } from "@/features/jobs/per-org";
 import "server-only";
 
 import { sql } from "drizzle-orm";
@@ -14,8 +15,16 @@ import { persistManagerPerformanceSnapshot } from "../conversation-review/manage
  *
  * Conservative: empty conversations array → snapshot has zeroed metrics.
  */
+/** SEC-3b — manager snapshots per organization (cron: every active org). */
 export async function runDevOsManagerPerformanceRecompute(
   handle: JobRunHandle,
+): Promise<JobOutcome> {
+  return runJobPerOrganization(handle, runDevOsManagerPerformanceRecomputeForOrg);
+}
+
+async function runDevOsManagerPerformanceRecomputeForOrg(
+  handle: JobRunHandle,
+  organizationId: string,
 ): Promise<JobOutcome> {
   const db = getDb();
   if (!db) {
@@ -34,6 +43,7 @@ export async function runDevOsManagerPerformanceRecompute(
     SELECT assigned_manager_id::text AS id, COUNT(*)::text AS n
       FROM leads
      WHERE assigned_manager_id IS NOT NULL
+       AND organization_id = ${organizationId}
        AND created_at >= ${weekStart.toISOString()}
      GROUP BY assigned_manager_id
   `);

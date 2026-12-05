@@ -2,6 +2,7 @@ import "server-only";
 
 import { getDb } from "@/lib/db/client";
 
+import { runJobPerOrganization } from "./per-org";
 import { listLowStockItems } from "@/features/inventory/services";
 import { queueNotification } from "@/features/notifications/services";
 import { recordAuditEvent } from "@/features/audit/services";
@@ -15,7 +16,15 @@ const ALERT_ROLE_RECIPIENTS = ["operations_manager", "procurement_manager"];
 // keep working.
 export { lowStockDedupeKey };
 
+/** SEC-3b — scan + alert per organization (cron: every active org). */
 export async function runLowStockScanJob(handle: JobRunHandle): Promise<JobOutcome> {
+  return runJobPerOrganization(handle, runLowStockScanForOrg);
+}
+
+async function runLowStockScanForOrg(
+  handle: JobRunHandle,
+  organizationId: string,
+): Promise<JobOutcome> {
   if (!getDb()) {
     return {
       status: "failed",
@@ -60,9 +69,10 @@ export async function runLowStockScanJob(handle: JobRunHandle): Promise<JobOutco
   let queued = 0;
   let deduped = 0;
   for (const role of ALERT_ROLE_RECIPIENTS) {
-    const dedupeKey = lowStockDedupeKey(role);
+    // Per-org key: one alert per org per role per day.
+    const dedupeKey = `${lowStockDedupeKey(role)}:${organizationId}`;
     const result = await queueNotification({
-      // org not derivable: cron scan aggregates low-stock items across ALL orgs into one digest per role (listLowStockItems is unscoped)
+      organizationId,
       recipientType: "role",
       recipientId: undefined,
       channel: "in_app",
