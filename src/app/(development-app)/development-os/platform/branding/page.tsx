@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { isSuperAdminContext } from "@/features/auth/require-super-admin";
 import Link from "next/link";
 import { Card } from "@/components/dashboard/primitives";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -15,6 +17,12 @@ export const metadata: Metadata = { title: "Branding · Platform" };
 export const dynamic = "force-dynamic";
 
 export default async function BrandingPage() {
+  // PROD-9 — platform-admin tool (edits any org's branding). Non-admins used
+  // to get a misleading "Seed at least ARCONIQUE_DEFAULT" empty state; send
+  // them to Platform OS, whose gate explains access.
+  const { ok: isPlatformAdmin } = await isSuperAdminContext();
+  if (!isPlatformAdmin) redirect("/platform");
+
   const orgs = await safeQuery(
     "platform-branding.listOrganizations",
     listOrganizations(),

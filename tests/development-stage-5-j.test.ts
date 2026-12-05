@@ -1162,8 +1162,10 @@ for (const page of UI_PAGES) {
   });
 }
 
-test("nav.ts adds Platform group", () => {
-  assert.match(read("src/lib/development/navigation.ts"), /label:\s*"Platform"/);
+test("nav.ts: Platform group moved to Platform OS; API docs kept under Settings (PROD-9)", () => {
+  const nav = read("src/lib/development/navigation.ts");
+  assert.doesNotMatch(nav, /label:\s*"Platform"/);
+  assert.match(nav, /platform\/api-docs/);
 });
 
 test("nav.ts adds Settings → API keys link", () => {

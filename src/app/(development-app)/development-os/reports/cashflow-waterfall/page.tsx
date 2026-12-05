@@ -11,6 +11,7 @@ import {
 } from "@/lib/development/server/visual-reports/cashflow-waterfall-helpers";
 import { sql } from "drizzle-orm";
 import { requireOrgId } from "@/features/auth/require-org";
+import { asJsonArray } from "@/lib/json/as-json-array";
 
 export const metadata: Metadata = {
   title: "Cashflow waterfall · Development OS",
@@ -47,7 +48,11 @@ export default async function CashflowWaterfallPage() {
      ORDER BY created_at DESC
      LIMIT 1
   `);
-  const proj = rowsOf<{ projections: Array<{ inflow: number; outflow: number; cumulativeCash: number }> }>(row)[0]?.projections;
+  // PROD-9 — tolerate a double-encoded jsonb value (a JSON string holding
+  // the array; the 2026-06-17 seed wrote it that way, repaired by 0189).
+  const proj = asJsonArray<{ inflow: number; outflow: number; cumulativeCash: number }>(
+    rowsOf<{ projections: unknown }>(row)[0]?.projections,
+  );
 
   let bars: WaterfallBar[] = [];
   if (proj && proj.length > 0) {
