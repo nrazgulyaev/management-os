@@ -11,6 +11,7 @@ import {
   computeNextRetryDelay,
 } from "./webhook-helpers";
 import { assertPublicUrl } from "@/lib/net/safe-url";
+import { openSigningSecret } from "./signing-secret-crypto";
 
 /** Subscriptions get auto-disabled after this many consecutive failures. */
 const AUTO_DISABLE_AFTER_FAILURES = 10;
@@ -107,7 +108,7 @@ export async function dispatchWebhookDelivery(args: {
   const timestamp = Math.floor(Date.now() / 1000);
   const signature = buildSignatureHeader({
     payload,
-    secret: sub.signingSecret,
+    secret: openSigningSecret(sub.signingSecret),
     timestamp,
   });
 

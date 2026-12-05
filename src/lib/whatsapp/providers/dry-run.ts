@@ -65,7 +65,11 @@ export class DryRunWhatsAppProvider implements WhatsAppProvider {
   async verifyWebhookSignature(
     _args: VerifyWebhookArgs,
   ): Promise<boolean> {
-    return true;
+    // SEC-4: the dry-run provider is selected whenever Twilio env is unset —
+    // including production. Accepting every POST there let anyone inject
+    // inbound WhatsApp messages (and, via the processor, site reports).
+    // Unsigned webhooks are accepted only in local/dev/test.
+    return process.env.NODE_ENV !== "production";
   }
 
   parseInboundMessage(
