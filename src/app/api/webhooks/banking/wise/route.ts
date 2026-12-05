@@ -15,6 +15,5 @@ export async function POST(request: NextRequest) {
   return handleBankingWebhook(request, {
     provider: "wise",
     signatureHeader: "x-signature-sha256",
-    secretFromEnv: () => process.env.WISE_WEBHOOK_PUBLIC_KEY ?? null,
   });
 }

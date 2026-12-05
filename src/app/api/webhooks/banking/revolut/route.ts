@@ -9,6 +9,5 @@ export async function POST(request: NextRequest) {
     provider: "revolut",
     signatureHeader: "revolut-signature",
     timestampHeader: "revolut-request-timestamp",
-    secretFromEnv: () => process.env.REVOLUT_WEBHOOK_SECRET ?? null,
   });
 }

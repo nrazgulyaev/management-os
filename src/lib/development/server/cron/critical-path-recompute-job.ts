@@ -3,7 +3,8 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
-import { recomputeProjectCriticalPath } from "../schedule/schedule-actions";
+import { recomputeCriticalPathForProject } from "../schedule/critical-path-service";
+import { listJobOrganizationIds } from "@/features/jobs/per-org";
 
 /**
  * Stage 4.C.2 — Critical path recompute (daily 03:30).
@@ -30,20 +31,29 @@ export async function runDevOsCriticalPathRecompute(
   }
 
   // Pull projects that have at least one task (via work_packages).
-  const result = await db.execute<{ project_id: string }>(sql`
-    SELECT DISTINCT wp.project_id::text AS project_id
-      FROM work_packages wp
+  // PROD-8 — carry each project's org: the recompute is org-scoped and runs
+  // without a session (it used to call requireInternalUser() and fail).
+  const result = await db.execute<{ project_id: string; organization_id: string }>(sql`
+    SELECT DISTINCT p.id::text AS project_id, p.organization_id::text AS organization_id
+      FROM projects p
+      JOIN work_packages wp ON wp.project_id = p.id
       JOIN project_tasks t ON t.work_package_id = wp.id
   `);
-  const rows =
-    rowsOf<{ project_id: string }>(result);
+  // Run now = the caller's org only; cron = every active org (SEC-3b).
+  const orgIds = new Set(await listJobOrganizationIds());
+  const rows = rowsOf<{ project_id: string; organization_id: string }>(result).filter(
+    (r) => orgIds.has(r.organization_id),
+  );
 
   let recomputed = 0;
   let failed = 0;
 
   for (const row of rows) {
     try {
-      await recomputeProjectCriticalPath({ projectId: row.project_id });
+      await recomputeCriticalPathForProject({
+        projectId: row.project_id,
+        organizationId: row.organization_id,
+      });
       recomputed++;
     } catch (err) {
       failed++;

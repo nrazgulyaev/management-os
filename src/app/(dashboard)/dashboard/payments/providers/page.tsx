@@ -57,9 +57,10 @@ export default async function ProvidersPage() {
           <h1>Payment providers</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
             Provider configuration. Xendit (Indonesia rails — QRIS, e-wallets,
-            virtual accounts) and Stripe are wired live today; Wise + PayPal
-            default to DryRun until each implementation lands. Private credentials
-            live encrypted and never surface here.
+            virtual accounts) collects buyer installments online and settles them
+            automatically once connected. Stripe webhooks are verified and recorded
+            but do not settle payments yet; Wise + PayPal run in DryRun. Private
+            credentials live encrypted and never surface here.
           </p>
         </div>
         <div className="actions">

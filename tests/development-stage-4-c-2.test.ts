@@ -387,11 +387,12 @@ test("schedule-actions: recomputeProjectCriticalPath wraps in db.transaction", (
   assert.match(src, /db\.transaction/);
 });
 
-test("schedule-actions: refuses to recompute when graph has cycles", () => {
+test("critical-path recompute refuses when the graph has cycles (moved to critical-path-service in PROD-8)", () => {
   const src = read(
-    "src/lib/development/server/schedule/schedule-actions.ts",
+    "src/lib/development/server/schedule/critical-path-service.ts",
   );
-  assert.match(src, /cannot compute critical path.*cycle/);
+  assert.match(src, /Cannot compute the critical path.*loop/);
+  assert.match(src, /throw new CriticalPathCycleError\(/);
 });
 
 // ===========================================================================
