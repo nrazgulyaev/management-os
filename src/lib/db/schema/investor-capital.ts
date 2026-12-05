@@ -432,6 +432,11 @@ export const walletTransactions = pgTable(
   "wallet_transactions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // DATA-1: column added NOT NULL by migration 0072; Drizzle never declared it,
+    // so every insert failed with 23502. Callers must stamp the org.
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
     walletId: uuid("wallet_id")
       .notNull()
       .references(() => investorWallets.id, { onDelete: "restrict" }),

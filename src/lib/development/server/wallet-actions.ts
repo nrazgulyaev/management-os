@@ -102,6 +102,7 @@ export async function withdrawFromWallet(
     const [walletTx] = await tx
       .insert(walletTransactions)
       .values({
+        organizationId,
         walletId: w.id,
         commitmentId: w.commitmentId,
         transactionType: "wallet_withdrawal",
@@ -245,6 +246,7 @@ export async function reinvestFromWallet(
     const [outTx] = await tx
       .insert(walletTransactions)
       .values({
+        organizationId,
         walletId: source.id,
         commitmentId: source.commitmentId,
         transactionType: "wallet_reinvest_out",
@@ -285,6 +287,7 @@ export async function reinvestFromWallet(
     const [inTx] = await tx
       .insert(walletTransactions)
       .values({
+        organizationId,
         walletId: target.id,
         commitmentId: target.commitmentId,
         transactionType: "wallet_reinvest_in",
@@ -367,6 +370,7 @@ export async function setWalletHold(
     const [walletTx] = await tx
       .insert(walletTransactions)
       .values({
+        organizationId,
         walletId: w.id,
         commitmentId: w.commitmentId,
         transactionType: "wallet_hold_set",
@@ -440,6 +444,7 @@ export async function releaseWalletHold(
     const [walletTx] = await tx
       .insert(walletTransactions)
       .values({
+        organizationId,
         walletId: w.id,
         commitmentId: w.commitmentId,
         transactionType: "wallet_hold_release",
@@ -524,6 +529,7 @@ export async function walletAdjustment(
     const [walletTx] = await tx
       .insert(walletTransactions)
       .values({
+        organizationId,
         walletId: w.id,
         commitmentId: w.commitmentId,
         transactionType: "adjustment",

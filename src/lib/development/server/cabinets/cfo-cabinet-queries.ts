@@ -468,7 +468,8 @@ export interface TaxTypeRow {
 export async function getActiveTaxTypes(): Promise<TaxTypeRow[]> {
   const db = getDb();
   if (!db) return [];
-  // tax_types is country-scoped reference data; no org_id filter.
+  // DATA-1: platform seed tax types (org NULL) + the caller's own.
+  const orgId = await requireOrgId();
   const rows = await db.execute<{
     type_key: string;
     display_name: string;
@@ -479,7 +480,8 @@ export async function getActiveTaxTypes(): Promise<TaxTypeRow[]> {
     SELECT type_key, display_name, rate_percentage::text AS rate_percentage,
            reporting_period, country_code
       FROM tax_types
-     WHERE is_active = true
+     WHERE (tax_types.organization_id IS NULL OR tax_types.organization_id = ${orgId})
+       AND is_active = true
        AND (effective_until IS NULL OR effective_until >= CURRENT_DATE)
      ORDER BY country_code NULLS LAST, display_name
      LIMIT 12

@@ -51,8 +51,8 @@ export async function listHolidays(calendarId: string) {
   const db = getDb();
   if (!db) return [];
   const organizationId = await requireOrgId();
-  // holiday_calendar has no organization_id; anchor org via the parent
-  // working_calendars row (nullable org → allow shared NULL-org calendars).
+  // Anchor org via the parent working_calendars row (nullable org → allow
+  // shared NULL-org calendars) and, DATA-1, on the holiday row itself.
   return db
     .select({ holiday: holidayCalendar })
     .from(holidayCalendar)
@@ -63,6 +63,10 @@ export async function listHolidays(calendarId: string) {
     .where(
       and(
         eq(holidayCalendar.calendarId, calendarId),
+        or(
+          eq(holidayCalendar.organizationId, organizationId),
+          isNull(holidayCalendar.organizationId),
+        ),
         or(
           eq(workingCalendars.organizationId, organizationId),
           isNull(workingCalendars.organizationId),

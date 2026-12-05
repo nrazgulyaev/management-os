@@ -3,6 +3,19 @@ import "server-only";
 import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
 import { devFxSnapshots } from "@/lib/db/schema/dev-finance";
+import { getOrganizationByCode } from "@/lib/development/server/organizations/organization-queries";
+
+/**
+ * DATA-1: FX snapshots are platform reference data — `snapshot_date` is
+ * UNIQUE across all orgs, so every tenant reads the same daily rate. The
+ * NOT NULL `organization_id` (migration 0072) is stamped with the platform
+ * org (ARCONIQUE_DEFAULT), never the caller's org.
+ */
+export async function fxSnapshotOwnerOrgId(): Promise<string> {
+  const org = await getOrganizationByCode("ARCONIQUE_DEFAULT");
+  if (!org) throw new Error("ARCONIQUE_DEFAULT organization missing — cannot record FX snapshot");
+  return org.id;
+}
 
 const recordSchema = z.object({
   snapshotDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -38,9 +51,11 @@ export async function recordFXSnapshot(
 ): Promise<{ id: string; snapshotDate: string }> {
   const parsed = recordSchema.parse(input);
   const db = requireDb();
+  const organizationId = await fxSnapshotOwnerOrgId();
   const [row] = await db
     .insert(devFxSnapshots)
     .values({
+      organizationId,
       snapshotDate: parsed.snapshotDate,
       baseCurrency: parsed.baseCurrency,
       rateIdr: parsed.rateIdr,

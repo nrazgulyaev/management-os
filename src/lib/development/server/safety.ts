@@ -44,7 +44,7 @@ export async function getSafetyIncidents(
 ): Promise<SafetyIncidentListItem[]> {
   const db = getDb();
   if (!db) return [];
-  // safety_incidents has no organization_id; anchor org via projects.
+  // safety_incidents.organization_id is stamped since DATA-1, but older code; anchor org via projects.
   const organizationId = await requireOrgId();
   const conditions = [eq(projects.organizationId, organizationId)];
   if (filters.projectId)
@@ -191,7 +191,7 @@ export async function getSafetyMetrics(
       affectedWorkersTotal: 0,
     };
   }
-  // safety_incidents has no organization_id; anchor org via projects.
+  // safety_incidents.organization_id is stamped since DATA-1, but older code; anchor org via projects.
   const organizationId = await requireOrgId();
   const projClause = projectId ? sql`AND project_id = ${projectId}` : sql``;
   const fromClause = fromDate ? sql`AND incident_date >= ${fromDate}` : sql``;

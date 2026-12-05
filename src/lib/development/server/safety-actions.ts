@@ -41,7 +41,7 @@ const incidentCreateSchema = z.object({
 });
 
 /**
- * safety_incidents has no organization_id; it anchors org through its
+ * safety_incidents.organization_id is stamped since DATA-1, but older code; it anchors org through its
  * project. Verify the incident exists AND its project belongs to the
  * caller's org before any mutation, so a client cannot flip / resolve
  * another tenant's incident by posting its raw id. Throws on mismatch.
@@ -80,7 +80,7 @@ export async function recordSafetyIncident(
   const parsed = incidentCreateSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
-  // safety_incidents has no org column; anchor via the project. Reject a
+  // safety_incidents.organization_id is stamped since DATA-1, but older code; anchor via the project. Reject a
   // client-supplied projectId that is not in the caller's org.
   const [proj] = await db
     .select({ id: projects.id })
@@ -98,6 +98,7 @@ export async function recordSafetyIncident(
   const [row] = await db
     .insert(safetyIncidents)
     .values({
+      organizationId,
       incidentCode: parsed.incidentCode,
       projectId: parsed.projectId,
       zoneId: parsed.zoneId ?? null,

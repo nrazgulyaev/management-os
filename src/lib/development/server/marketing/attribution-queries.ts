@@ -49,11 +49,9 @@ export async function loadTopAttributedSource(
   if (!db) return null;
   const organizationId = await requireOrgId();
 
-  // `leads.organization_id` exists in the DB (NOT NULL, migration 0072) but
-  // is not declared on the Drizzle table object, so reference it via raw SQL.
   const filters = [
     isNotNull(leads.leadSourceKey),
-    sql`${leads}.organization_id = ${organizationId}`,
+    eq(leads.organizationId, organizationId),
   ];
   if (options.managerId) {
     filters.push(eq(leads.assignedManagerId, options.managerId));

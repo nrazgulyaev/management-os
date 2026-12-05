@@ -3,6 +3,7 @@ import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { devFxSnapshots } from "@/lib/db/schema/dev-finance";
+import { fxSnapshotOwnerOrgId } from "@/lib/development/server/fx-actions";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
 
 /**
@@ -66,7 +67,10 @@ export async function runDevOsFxSnapshot(
   }
 
   const p = prior[0];
+  // DATA-1: was missing → every run since 2026-04-24 failed with 23502.
+  const organizationId = await fxSnapshotOwnerOrgId();
   await db.insert(devFxSnapshots).values({
+    organizationId,
     snapshotDate: today,
     baseCurrency: p.baseCurrency,
     rateIdr: String(p.rateIdr),

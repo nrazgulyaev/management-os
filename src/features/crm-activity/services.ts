@@ -22,7 +22,6 @@ import { crmActivities } from "@/lib/db/schema/crm-activities";
 import { contacts } from "@/lib/db/schema/contacts";
 import { buyers } from "@/lib/db/schema/buyers";
 import { leads } from "@/lib/db/schema/marketing";
-import { projects } from "@/lib/db/schema/projects";
 import { ownershipShares } from "@/lib/db/schema/ownership";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getCurrentUserContext } from "@/features/auth/permissions";
@@ -92,26 +91,13 @@ async function subjectBelongsToOrg(
       return Boolean(r);
     }
     case "lead": {
-      // leads has no direct org column — anchor via its contact, else its
-      // project. A lead in-org by either anchor passes.
-      const [byContact] = await db
+      // DATA-1: leads.organization_id (NOT NULL since 0072) is now declared.
+      const [r] = await db
         .select({ id: leads.id })
         .from(leads)
-        .innerJoin(contacts, eq(contacts.id, leads.contactId))
-        .where(
-          and(eq(leads.id, subjectId), eq(contacts.organizationId, organizationId)),
-        )
+        .where(and(eq(leads.id, subjectId), eq(leads.organizationId, organizationId)))
         .limit(1);
-      if (byContact) return true;
-      const [byProject] = await db
-        .select({ id: leads.id })
-        .from(leads)
-        .innerJoin(projects, eq(projects.id, leads.projectId))
-        .where(
-          and(eq(leads.id, subjectId), eq(projects.organizationId, organizationId)),
-        )
-        .limit(1);
-      return Boolean(byProject);
+      return Boolean(r);
     }
     case "owner": {
       // owners has no direct org column — the anchor is on ownership_shares.

@@ -738,6 +738,11 @@ export const safetyIncidents = pgTable(
   "safety_incidents",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // DATA-1: column added NOT NULL by migration 0072; Drizzle never declared it,
+    // so every insert failed with 23502. Callers must stamp the org.
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
     incidentCode: text("incident_code").notNull().unique(),
     projectId: uuid("project_id")
       .notNull()

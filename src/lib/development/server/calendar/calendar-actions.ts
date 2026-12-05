@@ -11,6 +11,7 @@ import {
 import { projects } from "@/lib/db/schema/projects";
 import { vendors } from "@/lib/db/schema/site-operations";
 import { requireOrgId } from "@/features/auth/require-org";
+import { requireInternalUser } from "@/features/auth/permissions";
 
 const createCalendarSchema = z.object({
   calendarCode: z
@@ -35,6 +36,7 @@ export async function createCalendar(input: z.input<typeof createCalendarSchema>
   }
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
+  await requireInternalUser();
   const organizationId = await requireOrgId();
 
   // Verify any client-supplied FK belongs to the caller's org before insert.
@@ -105,13 +107,13 @@ export async function addHoliday(input: z.input<typeof addHolidaySchema>) {
   }
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
+  const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
 
   // Verify the target calendar belongs to the caller's org (or is a shared
-  // NULL-org calendar) before inserting. holiday_calendar has no
-  // organization_id column — org is anchored via working_calendars.
+  // NULL-org calendar) before inserting.
   const [calendar] = await db
-    .select({ id: workingCalendars.id })
+    .select({ id: workingCalendars.id, organizationId: workingCalendars.organizationId })
     .from(workingCalendars)
     .where(
       and(
@@ -124,10 +126,21 @@ export async function addHoliday(input: z.input<typeof addHolidaySchema>) {
     )
     .limit(1);
   if (!calendar) return { ok: false as const, error: "Calendar not found" };
+  // DATA-1: shared calendars (BALI_STANDARD, COMPANY_DEFAULT) feed every
+  // org's schedule — a tenant adding a holiday there changed everyone's
+  // working days. Only a super admin may edit a shared calendar.
+  const shared = calendar.organizationId === null;
+  if (shared && !ctx.isSuperAdmin) {
+    return {
+      ok: false as const,
+      error: "Shared calendars are read-only. Create your own calendar to add holidays.",
+    };
+  }
 
   await db
     .insert(holidayCalendar)
     .values({
+      organizationId: shared ? null : organizationId,
       calendarId: parsed.data.calendarId,
       holidayDate: parsed.data.holidayDate,
       holidayName: parsed.data.holidayName,

@@ -37,7 +37,7 @@ export async function getBudgetVsActual(
   const organizationId = await requireOrgId();
 
   // Verify the project belongs to the caller's org before running any
-  // aggregate. dev_budget_lines has no organization_id column, so the bud
+  // aggregate. dev_budget_lines.organization_id is stamped since DATA-1, but older code, so the bud
   // CTE is anchored solely via project_id — an org-foreign projectId must
   // produce nothing.
   const [proj] = await db
@@ -122,7 +122,7 @@ export async function getBudgetLine(
   const db = getDb();
   if (!db) return null;
   const organizationId = await requireOrgId();
-  // dev_budget_lines has no organization_id; anchor org via project_id →
+  // dev_budget_lines.organization_id is stamped since DATA-1, but older code; anchor org via project_id →
   // projects. Return null (page notFound) when the line is org-foreign.
   const [row] = await db
     .select({ line: devBudgetLines })
@@ -149,7 +149,7 @@ export async function getBudgetHistory(
   const conditions = [
     eq(devBudgetLines.projectId, projectId),
     eq(devBudgetLines.categoryId, categoryId),
-    // dev_budget_lines has no organization_id; anchor org via projects.
+    // dev_budget_lines.organization_id is stamped since DATA-1, but older code; anchor org via projects.
     eq(projects.organizationId, organizationId),
   ];
   if (unitId) {

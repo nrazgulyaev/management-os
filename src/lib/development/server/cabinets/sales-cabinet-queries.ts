@@ -118,7 +118,7 @@ export async function loadSalesCabinet(
     lifecycle_status: string;
   }>(sql`
     SELECT id::text, lead_code, lifecycle_status FROM leads
-     WHERE lifecycle_status IN ('hot', 'qualified')
+     WHERE leads.organization_id = ${orgId} AND lifecycle_status IN ('hot', 'qualified')
        ${mgrLeadFilter}
      ORDER BY lifecycle_status_changed_at DESC LIMIT 5
   `);
@@ -129,7 +129,7 @@ export async function loadSalesCabinet(
   }>(sql`
     SELECT lifecycle_status, COUNT(*)::text AS count
       FROM leads
-     WHERE lifecycle_status IS NOT NULL
+     WHERE leads.organization_id = ${orgId} AND lifecycle_status IS NOT NULL
        ${mgrLeadFilter}
      GROUP BY lifecycle_status
   `);
