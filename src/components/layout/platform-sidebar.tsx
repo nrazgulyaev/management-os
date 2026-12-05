@@ -55,6 +55,7 @@ const NAV: NavGroup[] = [
       { href: "/platform/billing", label: "Billing" },
       { href: "/platform/agents", label: "AI agents" },
       { href: "/platform/feature-flags", label: "Feature flags" },
+      { href: "/development-os/platform/branding", label: "Branding" },
       { href: "/platform/users", label: "Users" },
       { href: "/platform/audit", label: "Audit log" },
       { href: "/platform/system-health", label: "System health" },

@@ -14,7 +14,6 @@ import {
   Cloud,
   Code,
   Download,
-  Globe,
   Coins,
   Compass,
   FileBarChart,
@@ -669,30 +668,12 @@ export const developmentAppNav: NavGroup[] = [
         label: "Data export",
         icon: Download,
       },
-    ],
-  },
-  {
-    label: "Platform",
-    items: [
-      {
-        href: `${DEVELOPMENT_APP_PATH}/platform/organizations`,
-        label: "Organizations",
-        icon: Building2,
-      },
-      {
-        href: `${DEVELOPMENT_APP_PATH}/platform/usage`,
-        label: "Usage metrics",
-        icon: Gauge,
-      },
+      // PROD-9 — the "Platform" group (organizations / usage / branding)
+      // duplicated Platform OS; only the tenant-facing API docs stay here.
       {
         href: `${DEVELOPMENT_APP_PATH}/platform/api-docs`,
         label: "API docs",
         icon: Code,
-      },
-      {
-        href: `${DEVELOPMENT_APP_PATH}/platform/branding`,
-        label: "Branding",
-        icon: Globe,
       },
     ],
   },
