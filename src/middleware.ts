@@ -49,6 +49,7 @@ import {
   isProtectedAppPath,
   loginRedirectPath,
 } from "@/features/auth/session-gate-pure";
+import { uiProductForPath } from "@/features/auth/ui-product-pure";
 
 // ============================================================================
 // Product subdomain configuration
@@ -452,8 +453,13 @@ export function middleware(request: NextRequest) {
 
   // ---- Layer 2: reserved pass-through (no tenant context) ----
   const firstLabel = hostname.toLowerCase().split(":")[0].split(".")[0];
+  // PROD-2: app.arconique.com (reserved) and tenant hosts get the same
+  // `x-product` stamp as product subdomains, derived from the path, so
+  // <html data-product> is set and portalled dialogs are styled.
+  const pathUiProduct = isApiRoute ? null : uiProductForPath(pathname);
   if (RESERVED_SUBDOMAINS.has(firstLabel)) {
     const response = NextResponse.next();
+    if (pathUiProduct) response.headers.set("x-product", pathUiProduct);
     response.headers.set("x-reserved", "true");
     response.headers.set("x-tenant-host", hostname);
     return response;
@@ -465,6 +471,7 @@ export function middleware(request: NextRequest) {
   if (tenantSlug) {
     response.headers.set("x-tenant-slug", tenantSlug);
   }
+  if (pathUiProduct) response.headers.set("x-product", pathUiProduct);
   response.headers.set("x-tenant-host", hostname);
   return response;
 }
