@@ -2,7 +2,6 @@ import "server-only";
 
 import { getDb } from "@/lib/db/client";
 import { executiveMetricsSnapshots } from "@/lib/db/schema/executive";
-import { getOrganizationByCode } from "../organizations/organization-queries";
 import {
   composeExecutiveSnapshot,
   type ComposeSnapshotInput,
@@ -16,6 +15,8 @@ import {
  * Stage 4–5.B tables) — this function is the write path.
  */
 export async function persistExecutiveSnapshot(args: {
+  /** SEC-3c — the org the snapshot was computed for (its data only). */
+  organizationId: string;
   snapshotType: "daily" | "weekly_summary" | "monthly_summary" | "on_demand";
   composed: ComposeSnapshotInput;
   computationDurationMs: number;
@@ -24,18 +25,11 @@ export async function persistExecutiveSnapshot(args: {
   if (!db) return { ok: false, error: "DB not configured" };
 
   const c = composeExecutiveSnapshot(args.composed);
-  // TENANT-1: cron caller has no auth session; fall back to ARCONIQUE_DEFAULT
-  // until cron is refactored to iterate per-org and pass organizationId.
-  const defaultOrg = await getOrganizationByCode("ARCONIQUE_DEFAULT");
-  if (!defaultOrg) {
-    return { ok: false, error: "ARCONIQUE_DEFAULT organization missing" };
-  }
-
   try {
     const inserted = await db
       .insert(executiveMetricsSnapshots)
       .values({
-        organizationId: defaultOrg.id,
+        organizationId: args.organizationId,
         snapshotType: args.snapshotType,
         scope: c.scope,
         projectId: c.projectId,

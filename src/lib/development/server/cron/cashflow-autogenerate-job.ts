@@ -3,9 +3,9 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
+import { runJobPerOrganization } from "@/features/jobs/per-org";
 import { computeMonthlyCashflowProjection } from "../cashflow/cashflow-helpers";
 import { cashflowForecasts } from "@/lib/db/schema/profitability-cashflow";
-import { getOrganizationByCode } from "../organizations/organization-queries";
 
 /**
  * Stage 5.B.4 — Cashflow auto-generate (1st of month 03:00).
@@ -17,8 +17,16 @@ import { getOrganizationByCode } from "../organizations/organization-queries";
  *
  * Idempotent — running twice creates two draft rows; that's intended.
  */
+/** SEC-3c — one 12-month forecast per organization (cron: every active org). */
 export async function runDevOsCashflowAutoGenerate(
   handle: JobRunHandle,
+): Promise<JobOutcome> {
+  return runJobPerOrganization(handle, runDevOsCashflowAutoGenerateForOrg);
+}
+
+async function runDevOsCashflowAutoGenerateForOrg(
+  handle: JobRunHandle,
+  organizationId: string,
 ): Promise<JobOutcome> {
   const db = getDb();
   if (!db) {
@@ -35,6 +43,7 @@ export async function runDevOsCashflowAutoGenerate(
     SELECT COALESCE(SUM(current_balance_usd_minor), 0)::text AS cash
       FROM dev_bank_accounts
      WHERE is_active = TRUE
+       AND organization_id = ${organizationId}
   `);
   const startingCash = Number(
     rowsOf<{ cash: string }>(cashRow)[0]?.cash ?? "0",
@@ -45,6 +54,7 @@ export async function runDevOsCashflowAutoGenerate(
     SELECT total_payroll_amount_minor::text AS amount
       FROM payroll_periods
      WHERE period_type = 'monthly'
+       AND organization_id = ${organizationId}
      ORDER BY period_start DESC
      LIMIT 1
   `);
@@ -71,20 +81,8 @@ export async function runDevOsCashflowAutoGenerate(
     expectedLandPaymentsByMonth: [],
   });
 
-  // TENANCY-FINANCE-DOCS — company-wide cron with no session/project;
-  // anchor to the platform default org (mirrors migration 0151 backfill).
-  const defaultOrg = await getOrganizationByCode("ARCONIQUE_DEFAULT");
-  if (!defaultOrg) {
-    return {
-      status: "failed",
-      summary: "No ARCONIQUE_DEFAULT org — cannot scope the forecast.",
-      metrics: { generated: 0 },
-      error: "default org missing",
-    };
-  }
-
   await db.insert(cashflowForecasts).values({
-    organizationId: defaultOrg.id,
+    organizationId,
     forecastLabel: `Auto ${now.toISOString().slice(0, 7)} — 12 months`,
     scope: "company_wide",
     projectId: null,
