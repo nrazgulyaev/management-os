@@ -2,9 +2,8 @@ import "server-only";
 
 import { eq, and, sql, gte } from "drizzle-orm";
 import { z } from "zod";
-import { requireDb, getDb } from "@/lib/db/client";
+import { requireDb, getDb, rowsOf } from "@/lib/db/client";
 import { appUsers, roles } from "@/lib/db/schema/identity";
-import { organizations } from "@/lib/db/schema/saas";
 import { investors } from "@/lib/db/schema/investor-capital";
 import { devNotificationDeliveryLog } from "@/lib/db/schema/sales";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
@@ -180,29 +179,42 @@ export async function grantInvestorPortalAccess(
     dryRun = true;
   }
 
-  // 6. Upsert the app_users row — atomic with the user_roles link.
-  // Stage 9.0 third attempt — app_users.organization_id is NOT NULL.
-  // Investors are tied to ARCONIQUE_DEFAULT (Stage 5.J seed). For
-  // multi-tenant investor portals later, this would resolve from the
-  // investor's parent org instead.
-  const [arconiqueDefault] = await db
-    .select({ id: organizations.id })
-    .from(organizations)
-    .where(eq(organizations.organizationCode, "ARCONIQUE_DEFAULT"))
+  // 6. Upsert the app_users row — atomic with the user_roles link and the
+  // portal grant.
+  // PROD-3: the investor's org is the caller's org (the lookup above is
+  // org-scoped). This used to hard-code ARCONIQUE_DEFAULT, so a second
+  // tenant's investor was provisioned into Arconique's org.
+  const investorOrgId = callerOrgId;
+
+  // PROD-3: app_users.email is globally unique and the upsert below
+  // overwrites on conflict. Refuse to turn an existing account that is not
+  // a portal user of this org (e.g. a staff member, or a user of another
+  // tenant) into an investor login.
+  const [existingUser] = await db
+    .select({ id: appUsers.id, organizationId: appUsers.organizationId })
+    .from(appUsers)
+    .where(eq(appUsers.email, parsed.email))
     .limit(1);
-  if (!arconiqueDefault) {
-    throw new Error(
-      "ARCONIQUE_DEFAULT organization is missing — apply migration 0071 before granting investor access.",
-    );
+  if (existingUser) {
+    const otherRoles = await db.execute<{ n: number }>(sql`
+      SELECT count(*)::int AS n
+        FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+       WHERE ur.user_id = ${existingUser.id} AND r.key <> 'investor_viewer'
+    `);
+    const hasOtherRoles = Number(rowsOf<{ n: number }>(otherRoles)[0]?.n ?? 0) > 0;
+    if (existingUser.organizationId !== investorOrgId || hasOtherRoles) {
+      throw new Error(
+        "This email already belongs to another account. Use a different email for the investor's portal login.",
+      );
+    }
   }
-  const arconiqueOrgId = arconiqueDefault.id;
   const result = await db.transaction(async (tx) => {
     const [up] = await tx
       .insert(appUsers)
       .values({
         email: parsed.email,
         fullName: investor.legalName,
-        organizationId: arconiqueOrgId,
+        organizationId: investorOrgId,
         status: authUserId ? "active" : "invited",
         investorId: parsed.investorId,
         authUserId: authUserId ?? null,
@@ -226,6 +238,20 @@ export async function grantInvestorPortalAccess(
       WHERE NOT EXISTS (
         SELECT 1 FROM user_roles
         WHERE user_id = ${up.id} AND role_id = ${investorRole.id}
+      )
+    `);
+
+    // PROD-3: the portal layout resolves investors through an ACTIVE
+    // app_users_investors grant; the grant flow never wrote one, so every
+    // provisioned investor bounced off the portal.
+    await tx.execute(sql`
+      INSERT INTO app_users_investors
+        (app_user_id, investor_id, organization_id, grant_type, status, granted_by)
+      SELECT ${up.id}, ${parsed.investorId}, ${investorOrgId}, 'investor_portal', 'active', ${staffUserId}
+      WHERE NOT EXISTS (
+        SELECT 1 FROM app_users_investors
+         WHERE app_user_id = ${up.id} AND investor_id = ${parsed.investorId}
+           AND grant_type = 'investor_portal' AND status = 'active'
       )
     `);
 
@@ -266,7 +292,7 @@ export async function grantInvestorPortalAccess(
   // 8. Audit-log the grant action itself (the rate-limit counter
   // reads this row).
   await db.insert(devNotificationDeliveryLog).values({
-    organizationId: arconiqueOrgId,
+    organizationId: investorOrgId,
     triggerEntityType: "investor_portal_access",
     triggerEntityId: parsed.investorId,
     recipientUserId: staffUserId,
@@ -386,6 +412,16 @@ export async function revokeInvestorPortalAccess(
         eq(appUsers.organizationId, organizationId),
       ),
     );
+
+  // PROD-3: the portal now honours app_users_investors grants, so revoke
+  // must close them too — otherwise a revoked investor keeps portal access.
+  await db.execute(sql`
+    UPDATE app_users_investors
+       SET status = 'revoked', revoked_at = now(), revoked_by = ${staffUserId}, updated_at = now()
+     WHERE app_user_id = ${user.id}
+       AND investor_id = ${parsed.investorId}
+       AND status = 'active'
+  `);
 
   await db.insert(devNotificationDeliveryLog).values({
     organizationId,

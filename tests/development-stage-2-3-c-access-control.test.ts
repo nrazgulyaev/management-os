@@ -339,6 +339,8 @@ test("getInvestorSession requires authUser + active + investor_viewer + investor
   assert.match(src, /eq\(appUsers\.status, "active"\)/);
   assert.match(src, /eq\(roles\.key, INVESTOR_ROLE_KEY\)/);
   assert.match(src, /INVESTOR_ROLE_KEY = "investor_viewer"/);
-  // And final null-checks return null when investor link is missing
-  assert.match(src, /if \(!r\.investorId.*\) return null/);
+  // PROD-3: a missing legacy investor link falls back to an ACTIVE portal
+  // grant (never to a session without an investor).
+  assert.match(src, /if \(!r \|\| !r\.investorId[^)]*\) \{\s*return getInvestorSessionFromGrant\(db, auth\.id\);/);
+  assert.match(src, /if \(!g\) return null;/);
 });

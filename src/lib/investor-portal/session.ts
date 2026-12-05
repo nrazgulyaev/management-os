@@ -4,6 +4,7 @@ import { eq, and } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { appUsers, roles, userRoles } from "@/lib/db/schema/identity";
 import { investors } from "@/lib/db/schema/investor-capital";
+import { appUsersInvestors } from "@/lib/db/schema/access-grants";
 import { getCurrentAuthUser } from "@/lib/supabase/server";
 import type { ReportingLanguage } from "@/lib/development/constants/investor-constants";
 
@@ -31,6 +32,12 @@ export interface InvestorSession {
  *   2. has an app_users row with status='active',
  *   3. is assigned the `investor_viewer` role,
  *   4. has a non-null `investor_id` linking to a real investor.
+ *
+ * …OR (PROD-3) holds an ACTIVE `app_users_investors` grant
+ * (grant_type='investor_portal'). That is what the portal LAYOUT checks
+ * (`getCurrentInvestorContext`), while 14 pages called this resolver, which
+ * only knew the legacy link above — so a granted investor passed the layout
+ * and bounced off most pages. Both paths now resolve the same investor.
  *
  * The DB-level RLS migration 0039 also enforces this — the function
  * mirrors that gate at the application layer for clearer 401 handling
@@ -68,9 +75,10 @@ export async function getInvestorSession(): Promise<InvestorSession | null> {
     )
     .limit(1);
 
-  if (rows.length === 0) return null;
   const r = rows[0];
-  if (!r.investorId || !r.investorCode || !r.investorLegalName) return null;
+  if (!r || !r.investorId || !r.investorCode || !r.investorLegalName) {
+    return getInvestorSessionFromGrant(db, auth.id);
+  }
 
   return {
     authUserId: r.authUserId!,
@@ -81,6 +89,46 @@ export async function getInvestorSession(): Promise<InvestorSession | null> {
     reportingLanguage: r.reportingLanguage as ReportingLanguage,
     contactId: r.contactId,
     email: r.email,
+  };
+}
+
+async function getInvestorSessionFromGrant(
+  db: NonNullable<ReturnType<typeof getDb>>,
+  authUserId: string,
+): Promise<InvestorSession | null> {
+  const [g] = await db
+    .select({
+      appUserId: appUsers.id,
+      authUserId: appUsers.authUserId,
+      email: appUsers.email,
+      investorId: investors.id,
+      investorCode: investors.investorCode,
+      investorLegalName: investors.legalName,
+      reportingLanguage: investors.reportingLanguage,
+      contactId: investors.contactId,
+    })
+    .from(appUsers)
+    .innerJoin(appUsersInvestors, eq(appUsersInvestors.appUserId, appUsers.id))
+    .innerJoin(investors, eq(investors.id, appUsersInvestors.investorId))
+    .where(
+      and(
+        eq(appUsers.authUserId, authUserId),
+        eq(appUsers.status, "active"),
+        eq(appUsersInvestors.status, "active"),
+        eq(appUsersInvestors.grantType, "investor_portal"),
+      ),
+    )
+    .limit(1);
+  if (!g) return null;
+  return {
+    authUserId: g.authUserId!,
+    appUserId: g.appUserId,
+    investorId: g.investorId,
+    investorCode: g.investorCode,
+    investorLegalName: g.investorLegalName,
+    reportingLanguage: g.reportingLanguage as ReportingLanguage,
+    contactId: g.contactId,
+    email: g.email,
   };
 }
 
