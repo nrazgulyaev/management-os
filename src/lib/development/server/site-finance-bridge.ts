@@ -255,7 +255,8 @@ export async function convertMaterialDeliveryToTransaction(
       SELECT
         coalesce(sum(dl.quantity_received * pl.unit_price_usd_minor), 0)::bigint AS usd_total,
         coalesce(sum(dl.quantity_received * pl.unit_price_original_minor), 0)::bigint AS orig_total,
-        max(po.project_id) AS project_id,
+        -- PROD-10: max() is not defined for uuid in Postgres (the bridge always failed).
+        max(po.project_id::text)::uuid AS project_id,
         max(po.total_amount_currency) AS po_currency
       FROM material_delivery_lines dl
       JOIN material_po_lines pl ON pl.id = dl.po_line_id

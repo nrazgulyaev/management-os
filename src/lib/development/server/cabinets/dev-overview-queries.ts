@@ -52,7 +52,7 @@ export async function getActiveProjectsRollup(): Promise<OverviewProjectRow[]> {
         villa_count: string;
       }>(sql`
         SELECT p.id::text                                AS id,
-               p.project_code                             AS project_code,
+               p.slug                             AS project_code,
                p.name                                     AS name,
                p.status                                   AS status,
                p.management_status                        AS management_status,
@@ -61,8 +61,8 @@ export async function getActiveProjectsRollup(): Promise<OverviewProjectRow[]> {
           LEFT JOIN villas v ON v.project_id = p.id
          WHERE p.organization_id = ${orgId}
            AND p.status IN ('active','planning','under_construction','managed')
-         GROUP BY p.id, p.project_code, p.name, p.status, p.management_status
-         ORDER BY p.project_code
+         GROUP BY p.id, p.slug, p.name, p.status, p.management_status
+         ORDER BY p.slug
          LIMIT 12
       `);
       return rowsOf<{
@@ -197,7 +197,7 @@ export async function getRiskRadar(limit = 5): Promise<RiskRadarRow[]> {
            r.risk_code             AS risk_code,
            r.title                 AS title,
            p.name                  AS project_name,
-           p.project_code          AS project_code,
+           p.slug          AS project_code,
            r.category              AS category,
            r.probability           AS probability,
            r.impact                AS impact,
@@ -262,7 +262,7 @@ export async function getSiteActivityFeed(limit = 6): Promise<SiteActivityRow[]>
     workers: string;
   }>(sql`
     SELECT sr.report_date::text                AS report_date,
-           p.project_code                       AS project_code,
+           p.slug                       AS project_code,
            sr.summary                           AS summary,
            u.full_name                          AS reporter_name,
            sr.total_workers_present::text       AS workers

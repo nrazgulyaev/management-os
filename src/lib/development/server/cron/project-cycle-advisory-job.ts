@@ -63,8 +63,8 @@ export async function runDevOsProjectCycleAdvisory(
     SELECT
       p.id::text,
       p.organization_id::text AS organization_id,
-      p.expected_handover::text AS expected_completion,
-      p.construction_progress_pct::text AS progress_pct,
+      p.target_handover_date::text AS expected_completion,
+      NULL::text AS progress_pct, /* PROD-10: projects has no progress column */
       0::text AS monthly_burn
     FROM projects p
     WHERE p.status IN ('planning', 'under_construction', 'active')

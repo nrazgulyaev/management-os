@@ -112,7 +112,7 @@ export async function runDevOsVendorPerformance(
           coalesce(sum(amount_usd_minor), 0) AS commitments_total
         FROM dev_commitments_ledger l
         JOIN vendors vv ON vv.id = ${v.id}
-        WHERE l.vendor_contact_id = vv.contact_id
+        WHERE l.vendor_contact_id = vv.primary_contact_id
       ) c ON TRUE
     `);
 

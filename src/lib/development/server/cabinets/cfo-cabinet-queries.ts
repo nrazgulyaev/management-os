@@ -376,7 +376,7 @@ export async function getPnlByProject(): Promise<PnlByProjectRow[]> {
     fin: string;
   }>(sql`
     SELECT p.id::text                                        AS project_id,
-           p.project_code                                     AS project_code,
+           p.slug                                     AS project_code,
            p.name                                             AS project_name,
            COALESCE(SUM(CASE WHEN cc.category_type = 'capex'
                         THEN t.amount_usd_minor ELSE 0 END), 0)::text AS hard,
@@ -393,8 +393,8 @@ export async function getPnlByProject(): Promise<PnlByProjectRow[]> {
       LEFT JOIN dev_cost_categories cc
              ON cc.id = t.category_id
      WHERE p.organization_id = ${orgId}
-     GROUP BY p.id, p.project_code, p.name
-     ORDER BY p.project_code
+     GROUP BY p.id, p.slug, p.name
+     ORDER BY p.slug
   `);
   const out: PnlByProjectRow[] = rowsOf<{
     project_id: string;

@@ -103,7 +103,7 @@ export async function loadProjectManagerCabinet(): Promise<ProjectManagerCabinet
     SELECT
       (SELECT COUNT(*)::text FROM projects WHERE projects.organization_id = ${orgId} AND (status NOT IN ('completed','paused','archived'))) AS active,
       (SELECT COUNT(*)::text FROM qa_qc_issues WHERE qa_qc_issues.organization_id = ${orgId} AND (status NOT IN ('closed','resolved'))) AS qaqc,
-      (SELECT COUNT(*)::text FROM risk_register WHERE status NOT IN ('closed','mitigated')) AS risks,
+      (SELECT COUNT(*)::text FROM project_risks WHERE project_risks.organization_id = ${orgId} AND closed_at IS NULL) AS risks,
       (SELECT COUNT(*)::text FROM change_orders WHERE change_orders.organization_id = ${orgId} AND (status = 'pending')) AS cos
   `);
   const totals = rowsOf<{
@@ -124,14 +124,14 @@ export async function loadProjectManagerCabinet(): Promise<ProjectManagerCabinet
       p.name,
       p.status,
       COALESCE((SELECT COUNT(*) FROM qa_qc_issues q WHERE q.organization_id = ${orgId} AND (q.project_id = p.id AND q.status NOT IN ('closed','resolved'))), 0)::text AS qaqc,
-      COALESCE((SELECT COUNT(*) FROM risk_register r WHERE r.project_id = p.id AND r.status NOT IN ('closed','mitigated')), 0)::text AS risks,
+      COALESCE((SELECT COUNT(*) FROM project_risks r WHERE r.organization_id = ${orgId} AND r.project_id = p.id AND r.closed_at IS NULL), 0)::text AS risks,
       COALESCE((SELECT COUNT(*) FROM change_orders co WHERE co.organization_id = ${orgId} AND (co.project_id = p.id AND co.status = 'pending')), 0)::text AS cos,
       COALESCE((SELECT SUM(budgeted_amount_usd_minor)::text FROM dev_budget_lines b WHERE b.project_id = p.id AND b.superseded_at IS NULL), NULL) AS budget
     FROM projects p
    WHERE p.organization_id = ${orgId} AND (p.status NOT IN ('completed','paused','archived'))
    ORDER BY (
      COALESCE((SELECT COUNT(*) FROM qa_qc_issues q WHERE q.organization_id = ${orgId} AND (q.project_id = p.id AND q.status NOT IN ('closed','resolved'))), 0)
-     + COALESCE((SELECT COUNT(*) FROM risk_register r WHERE r.project_id = p.id AND r.status NOT IN ('closed','mitigated')), 0)
+     + COALESCE((SELECT COUNT(*) FROM project_risks r WHERE r.organization_id = ${orgId} AND r.project_id = p.id AND r.closed_at IS NULL), 0)
      + COALESCE((SELECT COUNT(*) FROM change_orders co WHERE co.organization_id = ${orgId} AND (co.project_id = p.id AND co.status = 'pending')), 0)
    ) DESC
    LIMIT 5
@@ -324,7 +324,7 @@ export async function listWorkPackagesByStatus(): Promise<
            w.package_code                                AS package_code,
            w.name                                        AS name,
            w.project_id::text                            AS project_id,
-           p.project_code                                AS project_code,
+           p.slug                                AS project_code,
            p.slug                                        AS project_slug,
            w.status                                      AS status,
            w.progress_percentage::text                   AS progress_percentage,
@@ -410,7 +410,7 @@ export async function listAtRiskPackages(limit = 5): Promise<AtRiskRow[]> {
     SELECT w.id::text                                                 AS id,
            w.package_code                                              AS package_code,
            w.name                                                      AS name,
-           p.project_code                                              AS project_code,
+           p.slug                                              AS project_code,
            (CURRENT_DATE - w.planned_finish)::text                     AS days_overdue,
            u.full_name                                                 AS responsible_name
       FROM work_packages w
@@ -503,7 +503,7 @@ export async function getSevenDaySchedule(): Promise<ScheduleDayBucket[]> {
            t.status                             AS status,
            t.progress_percentage::text          AS progress,
            w.name                               AS wp_name,
-           p.project_code                       AS project_code,
+           p.slug                       AS project_code,
            u.full_name                          AS responsible_name
       FROM project_tasks t
       LEFT JOIN work_packages w ON w.id = t.work_package_id

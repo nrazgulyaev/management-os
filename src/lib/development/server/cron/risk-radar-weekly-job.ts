@@ -44,7 +44,7 @@ export async function runDevOsRiskRadarWeekly(
     SELECT id::text AS transaction_id,
            ABS(amount_usd_minor)::text AS amount_minor,
            EXTRACT(DAY FROM (now() - transaction_date))::text AS age_days,
-           CASE WHEN tax_classification IS NOT NULL THEN '1' ELSE '0' END AS has_tax
+           CASE WHEN tax_type_id IS NOT NULL THEN '1' ELSE '0' END AS has_tax
       FROM dev_transactions
      WHERE transaction_date >= now() - INTERVAL '60 days'
      LIMIT 500

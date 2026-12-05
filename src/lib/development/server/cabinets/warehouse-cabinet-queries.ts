@@ -57,8 +57,7 @@ export async function loadWarehouseCabinet(): Promise<WarehouseCabinetData> {
         WHERE dev_os_inventory_stock_balances.organization_id = ${orgId} AND (quantity_on_hand = 0)) AS zero,
       (SELECT COUNT(*)::text FROM dev_os_inventory_movements
         WHERE dev_os_inventory_movements.organization_id = ${orgId} AND (movement_date::date = CURRENT_DATE)) AS today_movements,
-      (SELECT COUNT(*)::text FROM qa_qc_issues
-        WHERE qa_qc_issues.organization_id = ${orgId} AND (related_entity_type = 'material')) AS qaqc_materials,
+      '0' AS qaqc_materials /* PROD-1: qa_qc_issues has no material link (related_entity_type never existed); was failing the whole summary */,
       (SELECT COUNT(*)::text FROM material_purchase_orders
         WHERE material_purchase_orders.organization_id = ${orgId} AND (status IN ('ordered', 'partially_delivered'))) AS pending_deliveries
   `);

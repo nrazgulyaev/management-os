@@ -50,7 +50,7 @@ export async function getWorkspaceProjectHeader(
   }>(sql`
     SELECT p.id::text          AS id,
            p.slug              AS slug,
-           p.project_code      AS project_code,
+           p.slug      AS project_code,
            p.name              AS name,
            p.status            AS status,
            p.management_status AS management_status

@@ -27,11 +27,12 @@ export const GET = buildV1Route({
       return { status: 404, body: { error: "Project not found" } };
     }
 
+    // PROD-10 — villas has no organization_id (every call 500'd). The project
+    // was already verified to belong to the API key's org above.
     const villaRows = (await db.execute(
       sql`SELECT id, slug, unit_code, name, status, bedrooms, built_area_sqm
             FROM villas
            WHERE project_id = ${id}
-             AND organization_id = ${auth.organizationId}
         ORDER BY unit_code`,
     )) as unknown as Array<Record<string, unknown>>;
 

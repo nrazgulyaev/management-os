@@ -154,7 +154,7 @@ export async function listActiveZones(): Promise<ZoneChip[]> {
   const orgId = await requireOrgId();
   const rows = await db.execute<{ id: string; label: string }>(sql`
     SELECT z.id::text AS id,
-           (COALESCE(p.project_code || ' · ', '') || z.zone_name) AS label
+           (COALESCE(p.slug || ' · ', '') || z.zone_name) AS label
       FROM site_zones z
       LEFT JOIN projects p ON p.id = z.project_id
      WHERE z.organization_id = ${orgId}
