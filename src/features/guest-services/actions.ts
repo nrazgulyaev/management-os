@@ -11,6 +11,7 @@ import {
   guestServices,
   type GuestServiceOrder,
 } from "@/lib/db/schema/guest-services";
+import { projects, villas } from "@/lib/db/schema/projects";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
@@ -23,6 +24,7 @@ import type { ActionResult } from "@/features/projects/actions";
 import {
   addOrderNoteSchema,
   bridgeOrderToFinanceSchema,
+  formDataToInput,
   submitGuestOrderSchema,
   transitionOrderSchema,
   upsertCategorySchema,
@@ -72,7 +74,7 @@ export async function upsertCategoryAction(
     };
   }
   const parsed = upsertCategorySchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    formDataToInput(formData),
   );
   if (!parsed.success) {
     return {
@@ -136,7 +138,7 @@ export async function upsertServiceAction(
   formData: FormData,
 ): Promise<ActionResult & { id?: string }> {
   await requirePermission("guest_services.write");
-  const raw = Object.fromEntries(formData.entries());
+  const raw = formDataToInput(formData);
   const parsed = upsertServiceSchema.safeParse(raw);
   if (!parsed.success) {
     return {
@@ -149,6 +151,37 @@ export async function upsertServiceAction(
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
   const v = parsed.data;
+
+  // PROD-4 — the chosen category / project / villa must be one the caller
+  // can use: categories are platform-shared, projects and villas are org-owned.
+  if (v.categoryId) {
+    const [cat] = await db
+      .select({ id: guestServiceCategories.id })
+      .from(guestServiceCategories)
+      .where(eq(guestServiceCategories.id, v.categoryId))
+      .limit(1);
+    if (!cat) return { ok: false, error: "Category not found." };
+  }
+  if (v.projectId) {
+    const [proj] = await db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.id, v.projectId), eq(projects.organizationId, organizationId)))
+      .limit(1);
+    if (!proj) return { ok: false, error: "Project not found." };
+  }
+  if (v.villaId) {
+    const [villa] = await db
+      .select({ id: villas.id, projectId: villas.projectId })
+      .from(villas)
+      .innerJoin(projects, eq(projects.id, villas.projectId))
+      .where(and(eq(villas.id, v.villaId), eq(projects.organizationId, organizationId)))
+      .limit(1);
+    if (!villa) return { ok: false, error: "Villa not found." };
+    if (v.projectId && villa.projectId !== v.projectId) {
+      return { ok: false, error: "That villa is not in the selected project." };
+    }
+  }
 
   const values = {
     categoryId: v.categoryId,
@@ -236,7 +269,7 @@ export async function upsertServiceOptionAction(
 ): Promise<ActionResult & { id?: string }> {
   await requirePermission("guest_services.write");
   const parsed = upsertServiceOptionSchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    formDataToInput(formData),
   );
   if (!parsed.success) {
     return {
