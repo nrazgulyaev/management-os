@@ -24,6 +24,7 @@ import {
 } from "./schema";
 import { detectBookingConflicts } from "./services";
 import { parseIcsCalendar, type IcsRawEvent } from "./ical";
+import { externalBookingCode, isUniqueViolation } from "./external-booking-code";
 import type { ActionResult } from "@/features/projects/actions";
 
 // -----------------------------------------------------------------------------
@@ -663,34 +664,56 @@ export async function materialiseCalendarEventAsBooking(
       1,
       differenceInCalendarDays(new Date(ev.checkOut), new Date(ev.checkIn)),
     );
-    const bookingCode = `EXT-${ev.externalUid.slice(0, 16)}`;
-    const [row] = await db
-      .insert(bookings)
-      .values({
-        organizationId,
-        villaId: feed.villaId,
-        channelId: feed.bookingChannelId,
-        guestId: null,
-        bookingCode,
-        sourceReference: ev.externalUid,
-        status: "confirmed",
-        checkIn: ev.checkIn,
-        checkOut: ev.checkOut,
-        nights,
-        currency: "USD",
-        // Channel iCal feeds rarely include money. Leave amounts at zero —
-        // we never invent financial values.
-        grossAmount: "0",
-        cleaningFeeAmount: "0",
-        channelFeeAmount: "0",
-        paymentFeeAmount: "0",
-        netExpectedAmount: "0",
-        notes: ev.externalSummary
-          ? `Imported from calendar feed: ${ev.externalSummary}`
-          : `Imported from calendar feed (${feed.feedName})`,
-      })
-      .returning({ id: bookings.id });
-    bookingId = row.id;
+    const bookingCode = externalBookingCode(feed.id, ev.externalUid);
+    let inserted: { id: string } | undefined;
+    try {
+      [inserted] = await db
+        .insert(bookings)
+        .values({
+          organizationId,
+          villaId: feed.villaId,
+          channelId: feed.bookingChannelId,
+          guestId: null,
+          bookingCode,
+          sourceReference: ev.externalUid,
+          status: "confirmed",
+          checkIn: ev.checkIn,
+          checkOut: ev.checkOut,
+          nights,
+          currency: "USD",
+          // Channel iCal feeds rarely include money. Leave amounts at zero —
+          // we never invent financial values.
+          grossAmount: "0",
+          cleaningFeeAmount: "0",
+          channelFeeAmount: "0",
+          paymentFeeAmount: "0",
+          netExpectedAmount: "0",
+          notes: ev.externalSummary
+            ? `Imported from calendar feed: ${ev.externalSummary}`
+            : `Imported from calendar feed (${feed.feedName})`,
+        })
+        .returning({ id: bookings.id });
+    } catch (err) {
+      // PROD-5 — a concurrent click (or a legacy row) already holds this code:
+      // link to that booking instead of crashing the page.
+      if (!isUniqueViolation(err)) throw err;
+      const [dupe] = await db
+        .select({ id: bookings.id, villaId: bookings.villaId })
+        .from(bookings)
+        .where(
+          and(
+            eq(bookings.bookingCode, bookingCode),
+            eq(bookings.organizationId, organizationId),
+          ),
+        )
+        .limit(1);
+      if (!dupe || dupe.villaId !== feed.villaId) {
+        return { error: "A booking with this reference already exists." };
+      }
+      inserted = dupe;
+    }
+    if (!inserted) return { error: "Booking could not be created." };
+    bookingId = inserted.id;
   }
 
   await db

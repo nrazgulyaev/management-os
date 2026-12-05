@@ -1,11 +1,27 @@
 import { z } from "zod";
 
-const optionalUuid = z
-  .string()
-  .uuid()
-  .optional()
-  .nullable()
-  .transform((v) => v ?? null);
+// PROD-4 — an empty <select> ("Uncategorized" / "Global" / "All villas")
+// posts "", which is "none", not an invalid uuid.
+const optionalUuid = z.preprocess(
+  (v) => (v === "" ? null : v),
+  z
+    .string()
+    .uuid()
+    .optional()
+    .nullable()
+    .transform((v) => v ?? null),
+);
+
+// PROD-4 — form checkbox: the editor posts a hidden "false" followed by the
+// checkbox's "true" when ticked (last value wins). z.coerce.boolean() read
+// "false" as true and an unticked box (absent) as the default, so a ticked-by-
+// default box (Requires date, Guest visible…) could never be switched off.
+const formBool = (fallback: boolean) =>
+  z.preprocess((v) => {
+    if (v === undefined || v === null || v === "") return fallback;
+    if (typeof v === "boolean") return v;
+    return v === "true" || v === "on" || v === "1";
+  }, z.boolean());
 
 const moneyMinor = z
   .union([z.string().regex(/^-?\d+$/), z.number().int(), z.bigint()])
@@ -76,16 +92,16 @@ export const upsertServiceSchema = z.object({
   basePriceMinor: moneyMinor.default(0n as unknown as bigint),
   internalCostMinor: optionalMoneyMinor,
   currency: z.string().min(3).max(8).default("USD"),
-  requiresDate: z.coerce.boolean().default(true),
-  requiresTime: z.coerce.boolean().default(false),
-  requiresGuestCount: z.coerce.boolean().default(false),
-  requiresAdminConfirmation: z.coerce.boolean().default(true),
-  allowMultipleDays: z.coerce.boolean().default(false),
+  requiresDate: formBool(true),
+  requiresTime: formBool(false),
+  requiresGuestCount: formBool(false),
+  requiresAdminConfirmation: formBool(true),
+  allowMultipleDays: formBool(false),
   minQuantity: z.coerce.number().int().min(1).max(999).default(1),
   maxQuantity: z.coerce.number().int().min(1).max(999).optional().nullable(),
   leadTimeHours: z.coerce.number().int().min(0).max(720).optional().nullable(),
   cancellationPolicyMd: z.string().max(4000).optional().nullable(),
-  guestVisible: z.coerce.boolean().default(true),
+  guestVisible: formBool(true),
   status: z.enum(["active", "paused", "archived"]).default("active"),
   sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
 });
@@ -166,3 +182,14 @@ export const bridgeOrderToFinanceSchema = z.object({
   reason: z.string().max(400).optional().nullable(),
 });
 export type BridgeOrderToFinanceInput = z.infer<typeof bridgeOrderToFinanceSchema>;
+
+/**
+ * PROD-4 — FormData → parser input. Empty fields post "", which made
+ * optional uuids/urls fail and coerced optional numbers to 0 (`maxQuantity`
+ * then failed min(1)). An empty field means "not set": drop it.
+ */
+export function formDataToInput(formData: FormData): Record<string, FormDataEntryValue> {
+  return Object.fromEntries(
+    [...formData.entries()].filter(([, v]) => !(typeof v === "string" && v.trim() === "")),
+  );
+}

@@ -346,6 +346,9 @@ function Toggle({
 }) {
   return (
     <label className="inline-flex items-center gap-2 text-xs text-ink-secondary">
+      {/* PROD-4 — an unticked checkbox posts nothing; send "false" first so
+          switching a default-on option off is saved (the tick's "true" wins). */}
+      <input type="hidden" name={name} value="false" />
       <input
         type="checkbox"
         name={name}
