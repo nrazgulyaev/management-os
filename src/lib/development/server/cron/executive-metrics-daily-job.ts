@@ -3,19 +3,28 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
+import { runJobPerOrganization } from "@/features/jobs/per-org";
 import { persistExecutiveSnapshot } from "../executive/metrics-actions";
 
 /**
  * Stage 5.C — Daily executive metrics snapshot (04:00).
  *
- * Computes a company-wide aggregation across Stages 4.A–5.B and persists
+ * Computes a company-wide aggregation (one per organization, SEC-3c) across Stages 4.A–5.B and persists
  * to `executive_metrics_snapshots`. Designed for sub-second dashboard
  * load: page reads the latest row only.
  *
  * Idempotent — safe to run twice in a day; produces two snapshot rows.
  */
+/** SEC-3c — one company snapshot per organization (cron: every active org). */
 export async function runDevOsExecutiveMetricsDaily(
   handle: JobRunHandle,
+): Promise<JobOutcome> {
+  return runJobPerOrganization(handle, runDevOsExecutiveMetricsDailyForOrg);
+}
+
+async function runDevOsExecutiveMetricsDailyForOrg(
+  handle: JobRunHandle,
+  organizationId: string,
 ): Promise<JobOutcome> {
   const db = getDb();
   if (!db) {
@@ -41,6 +50,7 @@ export async function runDevOsExecutiveMetricsDaily(
            currency
       FROM dev_bank_accounts
      WHERE is_active = TRUE
+       AND organization_id = ${organizationId}
   `);
   const cashRows =
     rowsOf<{
@@ -54,6 +64,7 @@ export async function runDevOsExecutiveMetricsDaily(
   const projRow = await db.execute<{ status: string; n: string }>(sql`
     SELECT status, COUNT(*)::text AS n
       FROM projects
+     WHERE organization_id = ${organizationId}
      GROUP BY status
   `);
   const projRows =
@@ -100,6 +111,7 @@ export async function runDevOsExecutiveMetricsDaily(
            COALESCE(jsonb_array_length(identified_cash_gaps), 0)::text AS gap_count
       FROM cashflow_forecasts
      WHERE status = 'active'
+       AND organization_id = ${organizationId}
      ORDER BY created_at DESC
      LIMIT 1
   `);
@@ -113,6 +125,7 @@ export async function runDevOsExecutiveMetricsDaily(
       }>(cf)[0] ?? null;
 
   const persistResult = await persistExecutiveSnapshot({
+    organizationId,
     snapshotType: "daily",
     composed: {
       scope: "company_wide",
