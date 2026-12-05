@@ -8,6 +8,5 @@ export async function POST(request: NextRequest) {
   return handlePaymentWebhook(request, {
     provider: "stripe",
     signatureHeader: "stripe-signature",
-    secretFromEnv: () => process.env.STRIPE_WEBHOOK_SECRET ?? null,
   });
 }

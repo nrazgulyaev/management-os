@@ -12,6 +12,7 @@ import {
   listTaskDependenciesForTasks,
 } from "@/lib/development/server/schedule/schedule-queries";
 import { GanttChart } from "@/components/development/schedule/gantt-chart";
+import { RecomputeCriticalPathButton } from "@/components/development/schedule/recompute-critical-path-button";
 
 export const metadata: Metadata = { title: "Schedule · Development OS" };
 export const dynamic = "force-dynamic";
@@ -67,13 +68,14 @@ export default async function ProjectSchedulePage({
           </div>
           <h1>Schedule (Gantt)</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Critical path is recomputed nightly by
-            dev_os_critical_path_recompute. Manual recompute via the schedule
-            actions.
+            Red bars are on the critical path. It is recomputed whenever tasks
+            or dependencies change, nightly by dev_os_critical_path_recompute,
+            or on demand with “Recompute critical path”.
           </p>
         </div>
         <div className="actions">
           <div className="flex gap-2">
+            <RecomputeCriticalPathButton projectId={project.realProjectId} />
             <Button asChild variant="secondary">
               <Link href={`/development-os/projects/${slug}/schedule/lookahead`}>
                 Lookahead

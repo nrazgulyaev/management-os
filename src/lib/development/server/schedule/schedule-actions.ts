@@ -19,6 +19,11 @@ import {
   type DependencyInput,
   type TaskInput,
 } from "./critical-path-helpers";
+import {
+  CriticalPathCycleError,
+  recomputeCriticalPathAfterEdit,
+  recomputeCriticalPathForProject,
+} from "./critical-path-service";
 
 const createTaskSchema = z.object({
   taskCode: z.string().min(1),
@@ -43,6 +48,18 @@ export async function createProjectTask(
     throw new Error("plannedFinish must be >= plannedStart");
   }
   const db = requireDb();
+  // PROD-8 — the work package must be the caller's org's.
+  const [wp] = await db
+    .select({ id: workPackages.id })
+    .from(workPackages)
+    .where(
+      and(
+        eq(workPackages.id, parsed.workPackageId),
+        eq(workPackages.organizationId, organizationId),
+      ),
+    )
+    .limit(1);
+  if (!wp) throw new Error("Work package not found.");
   const [row] = await db
     .insert(projectTasks)
     .values({
@@ -59,6 +76,7 @@ export async function createProjectTask(
       notes: parsed.notes ?? null,
     })
     .returning();
+  await recomputeCriticalPathAfterEdit(row.id, organizationId);
   return row;
 }
 
@@ -89,7 +107,7 @@ export async function setTaskDependency(
   }
   const db = requireDb();
 
-  return db.transaction(async (tx) => {
+  const edge = await db.transaction(async (tx) => {
     // Pull all tasks + existing deps for the project containing these tasks.
     // TENANCY — scope every lookup to the caller's org so a foreign
     // predecessorId / work package cannot be wired into a dependency edge.
@@ -174,6 +192,9 @@ export async function setTaskDependency(
       .returning();
     return row;
   });
+  // PROD-8 — keep the critical path current as the network changes.
+  await recomputeCriticalPathAfterEdit(parsed.successorId, organizationId);
+  return edge;
 }
 
 /**
@@ -185,86 +206,55 @@ export async function recomputeProjectCriticalPath(input: {
   projectId: string;
 }) {
   await requireInternalUser();
-  // TENANT-1: called from both auth context (user trigger) and cron
-  // (critical-path-recompute-job). When invoked from cron there is no
-  // user session, so requireOrgId throws. The cron caller iterates
-  // every project in the DB, so we cannot disambiguate org safely here.
-  // TODO(cron): refactor cron path to either (a) pass projects scoped
-  // to a single org per invocation, or (b) accept an explicit
-  // organizationId argument. For now, scope updates with id-only WHERE
-  // when no session exists; the read-only project_id filter still
-  // limits the blast radius. Otherwise add org filter.
   const organizationId = await requireOrgId();
-  const db = requireDb();
-
-  return db.transaction(async (tx) => {
-    const tasks = await tx
-      .select({
-        id: projectTasks.id,
-        plannedStart: projectTasks.plannedStart,
-        plannedFinish: projectTasks.plannedFinish,
-        durationDays: projectTasks.durationDays,
-      })
-      .from(projectTasks)
-      .innerJoin(
-        workPackages,
-        eq(workPackages.id, projectTasks.workPackageId),
-      )
-      .where(eq(workPackages.projectId, input.projectId));
-    const taskIds = tasks.map((t) => t.id);
-    const deps = await tx
-      .select()
-      .from(taskDependencies)
-      .where(inArray(taskDependencies.predecessorId, taskIds));
-
-    const taskInputs: TaskInput[] = tasks.map((t) => ({
-      id: t.id,
-      plannedStart: new Date(t.plannedStart),
-      plannedFinish: new Date(t.plannedFinish),
-      durationDays: t.durationDays ?? 1,
-    }));
-    const depInputs: DependencyInput[] = deps.map((d) => ({
-      predecessorId: d.predecessorId,
-      successorId: d.successorId,
-      type: d.dependencyType as DependencyType,
-      lagDays: d.lagDays,
-    }));
-    const cp = computeCriticalPath(taskInputs, depInputs);
-
-    if (cp.detectedCycles.length > 0) {
-      throw new Error(
-        `cannot compute critical path — graph has cycle(s) involving ${cp.detectedCycles[0].length} tasks`,
-      );
-    }
-
-    const now = new Date();
-    for (const r of cp.results) {
-      await tx
-        .update(projectTasks)
-        .set({
-          isOnCriticalPath: r.isOnCriticalPath,
-          earlyStart: r.earlyStart.toISOString().slice(0, 10),
-          earlyFinish: r.earlyFinish.toISOString().slice(0, 10),
-          lateStart: r.lateStart.toISOString().slice(0, 10),
-          lateFinish: r.lateFinish.toISOString().slice(0, 10),
-          totalFloatDays: r.totalFloatDays,
-          cpLastComputedAt: now,
-        })
-        .where(
-          and(
-            eq(projectTasks.id, r.taskId),
-            eq(projectTasks.organizationId, organizationId),
-          ),
-        );
-    }
-
-    return {
-      taskCount: cp.results.length,
-      criticalPathDuration: cp.criticalPathDuration,
-      projectStart: cp.projectStartDate,
-      projectEnd: cp.projectEndDate,
-    };
+  const out = await recomputeCriticalPathForProject({
+    projectId: input.projectId,
+    organizationId,
   });
+  if (!out) throw new Error("Project not found.");
+  return out;
+}
+
+/**
+ * PROD-8 — "Recompute critical path" button on the project schedule. The
+ * page promised a manual recompute that did not exist.
+ */
+export async function recomputeProjectCriticalPathAction(
+  _prev: { ok: boolean; error?: string; message?: string } | null,
+  formData: FormData,
+): Promise<{ ok: boolean; error?: string; message?: string }> {
+  await requireInternalUser();
+  const organizationId = await requireOrgId();
+  const projectId = String(formData.get("projectId") ?? "");
+  if (!z.string().uuid().safeParse(projectId).success) {
+    return { ok: false, error: "Missing project." };
+  }
+  try {
+    const out = await recomputeCriticalPathForProject({ projectId, organizationId });
+    if (!out) return { ok: false, error: "Project not found." };
+    const db = requireDb();
+    const [p] = await db
+      .select({ slug: projects.slug })
+      .from(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.organizationId, organizationId)))
+      .limit(1);
+    if (p?.slug) {
+      revalidatePath(`/development-os/projects/${p.slug}/schedule`);
+      revalidatePath(`/development-os/projects/${p.slug}/schedule/lookahead`);
+      revalidatePath(`/development-os/projects/${p.slug}/schedule/tasks`);
+    }
+    revalidatePath("/development-os/schedule");
+    return {
+      ok: true,
+      message:
+        out.taskCount === 0
+          ? "No tasks to schedule yet."
+          : `${out.criticalCount} of ${out.taskCount} task(s) on the critical path · ${out.criticalPathDuration} day(s).`,
+    };
+  } catch (err) {
+    if (err instanceof CriticalPathCycleError) return { ok: false, error: err.message };
+    throw err;
+  }
 }
 
 // =========================================================================
@@ -395,6 +385,9 @@ export async function updateProjectTask(
       ),
     )
     .returning();
+  if (parsed.plannedStart !== undefined || parsed.plannedFinish !== undefined) {
+    await recomputeCriticalPathAfterEdit(row.id, organizationId);
+  }
   await revalidateTask(row.taskCode, organizationId, row.id);
   return row;
 }
