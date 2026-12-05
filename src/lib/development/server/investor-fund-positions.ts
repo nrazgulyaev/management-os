@@ -55,7 +55,7 @@ const toStr = (v: unknown): string =>
  * its LP positions and pre-computed pct-of-fund. Ordered by project
  * name; LPs ordered by committed size (largest first).
  */
-export async function getFundPositions(): Promise<FundPosition[]> {
+export async function getFundPositions(organizationId: string): Promise<FundPosition[]> {
   const db = getDb();
   if (!db) return [];
 
@@ -77,10 +77,15 @@ export async function getFundPositions(): Promise<FundPosition[]> {
       SELECT commitment_id, sum(amount_usd_minor)::bigint AS drawn_usd_minor
       FROM capital_drawdowns
       WHERE status = 'received'
+        AND organization_id = ${organizationId}
       GROUP BY commitment_id
     ) d ON d.commitment_id = cc.id
     WHERE cc.status = 'active'
       AND cc.project_id IS NOT NULL
+      -- SEC-7: org-scoped (was every tenant's LPs on /investors/waterfall).
+      AND cc.organization_id = ${organizationId}
+      AND i.organization_id = ${organizationId}
+      AND p.organization_id = ${organizationId}
     ORDER BY p.name ASC, cc.committed_amount_usd_minor DESC
   `);
 

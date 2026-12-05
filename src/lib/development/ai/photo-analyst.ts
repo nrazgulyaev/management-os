@@ -89,6 +89,7 @@ export async function analyzePhoto(
       photoId: siteReportPhotos.id,
       reportId: siteReportPhotos.siteReportId,
       reportDate: siteReports.reportDate,
+      organizationId: siteReports.organizationId,
       caption: siteReportPhotos.caption,
       analyzedAt: siteReportPhotos.aiAnalyzedAt,
       bucket: documents.storageBucket,
@@ -119,6 +120,7 @@ export async function analyzePhoto(
     const [run] = await db
       .insert(aiAssistantRuns)
       .values({
+        organizationId: row.organizationId,
         assistantKey: PHOTO_ANALYST_KEY,
         runType: "scheduled",
         status: "budget_exceeded",
@@ -139,6 +141,7 @@ export async function analyzePhoto(
   const [run] = await db
     .insert(aiAssistantRuns)
     .values({
+      organizationId: row.organizationId,
       assistantKey: PHOTO_ANALYST_KEY,
       runType: "scheduled",
       status: "running",

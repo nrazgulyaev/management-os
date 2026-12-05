@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
+import { listJobOrganizationIds } from "@/features/jobs/per-org";
 
 /**
  * Stage 5.H.3 — Resource conflict detector (daily 04:00).
@@ -25,30 +26,46 @@ export async function runDevOsResourceConflictDetector(
     };
   }
 
+  // SEC-7: risk_radar_alerts.organization_id is NOT NULL, and this insert
+  // never set it — every detected conflict failed the whole statement.
+  // Alerts now carry the resource pool's org, assignments must belong to
+  // the same org, only active orgs are scanned, and the alert code is
+  // unique per org (two orgs can share a resource code).
+  const orgIds = await listJobOrganizationIds();
+  if (orgIds.length === 0) {
+    return { status: "success", summary: "No active organizations.", metrics: { inserted: 0 } };
+  }
+  const orgList = sql.join(orgIds.map((id) => sql`${id}::uuid`), sql`, `);
+
   const result = await db.execute<{ inserted: string }>(sql`
     WITH conflicts AS (
       SELECT a.resource_id,
+             p.organization_id,
              p.resource_code,
              p.display_name,
              SUM(a.allocated_capacity_per_day) AS total_alloc,
              p.total_capacity_per_day AS capacity
         FROM task_resource_assignments a
-        JOIN resource_pools p ON p.id = a.resource_id
-       WHERE a.allocation_start <= CURRENT_DATE + INTERVAL '30 days'
+        JOIN resource_pools p
+          ON p.id = a.resource_id
+         AND p.organization_id = a.organization_id
+       WHERE p.organization_id IN (${orgList})
+         AND a.allocation_start <= CURRENT_DATE + INTERVAL '30 days'
          AND a.allocation_end >= CURRENT_DATE
          AND a.status NOT IN ('completed', 'cancelled')
-       GROUP BY a.resource_id, p.resource_code, p.display_name, p.total_capacity_per_day
+       GROUP BY a.resource_id, p.organization_id, p.resource_code, p.display_name, p.total_capacity_per_day
       HAVING p.total_capacity_per_day IS NOT NULL
          AND SUM(a.allocated_capacity_per_day) > p.total_capacity_per_day
     ),
     inserted AS (
       INSERT INTO risk_radar_alerts (
-        alert_code, detection_source, detection_method,
+        organization_id, alert_code, detection_source, detection_method,
         alert_category, severity, title, description,
         detected_pattern, affected_entities, supporting_data,
         recommended_action, status, confidence_level
       )
-      SELECT 'ALERT-RESCONFLICT-' || c.resource_code,
+      SELECT c.organization_id,
+             'ALERT-RESCONFLICT-' || c.resource_code || '-' || left(c.organization_id::text, 8),
              'rule_based', 'rule:resource-over-allocation',
              'team_capacity',
              CASE WHEN c.total_alloc / c.capacity >= 1.5 THEN 'high' ELSE 'medium' END,

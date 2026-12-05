@@ -5,6 +5,7 @@ import { HandoffBadge } from "@/components/dashboard/primitives";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
+import { requireOrgId } from "@/features/auth/require-org";
 import { getFundPositions } from "@/lib/development/server/investor-fund-positions";
 import {
   FundWaterfallPanel,
@@ -18,7 +19,8 @@ export const dynamic = "force-dynamic";
 
 export default async function InvestorWaterfallPage() {
   const db = getDb();
-  const funds = db ? await getFundPositions() : [];
+  const organizationId = await requireOrgId();
+  const funds = db ? await getFundPositions(organizationId) : [];
 
   const fundsForClient: FundForClient[] = funds.map((f) => ({
     projectId: f.projectId,

@@ -199,6 +199,7 @@ export async function createLead(formData: FormData): Promise<CreateLeadResult> 
   let aiDraftQueued = false;
   try {
     aiDraftQueued = await maybeQueueAIDraft({
+      organizationId: await requireOrgId(),
       role,
       contact,
       projectId: data.projectId ?? null,
@@ -269,6 +270,8 @@ export async function createLead(formData: FormData): Promise<CreateLeadResult> 
 }
 
 async function maybeQueueAIDraft(args: {
+  /** SEC-7: stamped on the ai_assistant_runs row (was NULL → visible to every org). */
+  organizationId: string;
   role: ContactRole;
   contact: {
     id: string;
@@ -293,7 +296,7 @@ async function maybeQueueAIDraft(args: {
     const [p] = await db
       .select({ name: projects.name, location: projects.location, slug: projects.slug })
       .from(projects)
-      .where(eq(projects.id, args.projectId))
+      .where(and(eq(projects.id, args.projectId), eq(projects.organizationId, args.organizationId)))
       .limit(1);
     if (p) projectInfo = p;
   }
@@ -312,6 +315,7 @@ async function maybeQueueAIDraft(args: {
   const [run] = await db
     .insert(aiAssistantRuns)
     .values({
+      organizationId: args.organizationId,
       assistantKey: SALES_ASSISTANT_KEY,
       runType: "draft",
       status: "running",
