@@ -6,6 +6,7 @@ import { jobRuns } from "@/lib/db/schema/jobs";
 import { bookingConflicts } from "@/lib/db/schema/integrations";
 import { operationTasks } from "@/lib/db/schema/operations";
 import { taskMaterialUsage } from "@/lib/db/schema/inventory";
+import { forEachJobOrganization } from "./per-org";
 import { listLowStockItems } from "@/features/inventory/services";
 import { queueNotification } from "@/features/notifications/services";
 import { recordAuditEvent } from "@/features/audit/services";
@@ -64,13 +65,16 @@ async function buildSnapshot(): Promise<DigestSnapshot> {
     .from(taskMaterialUsage)
     .where(eq(taskMaterialUsage.financeBridgeStatus, "pending"));
 
-  const lowStockItems = await listLowStockItems();
+  // SEC-3b — low stock is org-scoped; this platform-wide digest sums it
+  // over every active org.
+  const perOrgLowStock = await forEachJobOrganization(async () => (await listLowStockItems()).length);
+  const lowStockCount = perOrgLowStock.reduce((n, r) => n + (r.result ?? 0), 0);
 
   return {
     openConflicts: Number(conflicts?.c ?? 0),
     failedJobs24h: Number(failed?.c ?? 0),
     urgentTasks: Number(urgent?.c ?? 0),
-    lowStock: lowStockItems.length,
+    lowStock: lowStockCount,
     pendingBridge: Number(pendingBridge?.c ?? 0),
   };
 }

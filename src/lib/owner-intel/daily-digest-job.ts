@@ -2,8 +2,8 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { ownershipShares } from "@/lib/db/schema/ownership";
 import { projects, villas } from "@/lib/db/schema/projects";
+import { forEachJobOrganization } from "@/features/jobs/per-org";
 import { listOwnerIntel, type OwnerIntelRow } from "@/features/owners/owner-intel-service";
 import { listOwnerVillaHealthSnapshots } from "@/features/owner-intelligence/health-services";
 import type { VillaHealthSnapshot } from "@/lib/db/schema/owner-intelligence";
@@ -23,9 +23,8 @@ import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
  *
  * What it does, PER ORG:
  *   1. Owners at churn risk — `listOwnerIntel()` rows whose riskLevel is
- *      `flag` or `watch` (the same read the cabinet renders), attributed
- *      to an org via active ownership_shares (share.organization_id, else
- *      villa → project.organization_id, else project.organization_id).
+ *      `flag` or `watch` (the same read the cabinet renders), read once
+ *      per org inside that org's scope (SEC-3b) and attributed to it.
  *   2. Villas needing attention — latest villa_health_snapshots per villa
  *      whose health_status is `attention` or `watch`, attributed via
  *      snapshot.organization_id, else villa → project.organization_id.
@@ -115,8 +114,11 @@ export async function runOwnerIntelDailyDigestJob(
   // ------------------------------------------------------------------ //
   // 1. Reads — reuse the cabinet's own services + org-attribution maps. //
   // ------------------------------------------------------------------ //
-  const [ownerRows, snapshots, villaRows, projectRows, shareRows] = await Promise.all([
-    listOwnerIntel().catch(() => [] as Awaited<ReturnType<typeof listOwnerIntel>>),
+  // SEC-3b — listOwnerIntel() is org-scoped (requireOrgId); with no session
+  // it used to resolve to the internal org only. Read it once per org, and
+  // attribute each owner to the org it was read for.
+  const ownerRowsByOrg = await forEachJobOrganization(() => listOwnerIntel());
+  const [snapshots, villaRows] = await Promise.all([
     listOwnerVillaHealthSnapshots(),
     db
       .select({
@@ -126,35 +128,10 @@ export async function runOwnerIntelDailyDigestJob(
       })
       .from(villas)
       .innerJoin(projects, eq(projects.id, villas.projectId)),
-    db.select({ id: projects.id, organizationId: projects.organizationId }).from(projects),
-    db
-      .select({
-        ownerId: ownershipShares.ownerId,
-        organizationId: ownershipShares.organizationId,
-        villaId: ownershipShares.villaId,
-        projectId: ownershipShares.projectId,
-      })
-      .from(ownershipShares)
-      .where(eq(ownershipShares.status, "active")),
   ]);
 
   const villaOrg = new Map(villaRows.map((v) => [v.id, v.organizationId]));
   const villaCode = new Map(villaRows.map((v) => [v.id, v.unitCode]));
-  const projectOrg = new Map(projectRows.map((p) => [p.id, p.organizationId]));
-
-  // owner → set of org ids (an owner's shares may span orgs).
-  const ownerOrgs = new Map<string, Set<string>>();
-  for (const s of shareRows) {
-    const orgId =
-      s.organizationId ??
-      (s.villaId ? villaOrg.get(s.villaId) ?? null : null) ??
-      (s.projectId ? projectOrg.get(s.projectId) ?? null : null);
-    if (!orgId) continue;
-    const set = ownerOrgs.get(s.ownerId) ?? new Set<string>();
-    set.add(orgId);
-    ownerOrgs.set(s.ownerId, set);
-  }
-
   // ------------------------------------------------------------------ //
   // 2. Bucket the morning insight set per org.                          //
   // ------------------------------------------------------------------ //
@@ -167,21 +144,27 @@ export async function runOwnerIntelDailyDigestJob(
     return fresh;
   };
 
-  let unattributedOwners = 0;
-  const atRiskOwners = ownerRows
-    .filter((o) => o.riskLevel !== "ok")
-    .sort(
-      (a, b) =>
-        RISK_ORDER[a.riskLevel] - RISK_ORDER[b.riskLevel] ||
-        b.riskSignalCount - a.riskSignalCount,
-    );
-  for (const o of atRiskOwners) {
-    const orgs = ownerOrgs.get(o.id);
-    if (!orgs || orgs.size === 0) {
-      unattributedOwners += 1;
+  const unattributedOwners = 0;
+  const atRiskOwners: OwnerIntelRow[] = [];
+  for (const { organizationId, result, error } of ownerRowsByOrg) {
+    if (error) {
+      await handle.event("warning", "Owner intel read failed for organization", {
+        organizationId,
+        error,
+      });
       continue;
     }
-    for (const orgId of orgs) orgDigest(orgId).ownersAtRisk.push(o);
+    const orgAtRisk = (result ?? [])
+      .filter((o) => o.riskLevel !== "ok")
+      .sort(
+        (a, b) =>
+          RISK_ORDER[a.riskLevel] - RISK_ORDER[b.riskLevel] ||
+          b.riskSignalCount - a.riskSignalCount,
+      );
+    for (const o of orgAtRisk) {
+      atRiskOwners.push(o);
+      orgDigest(organizationId).ownersAtRisk.push(o);
+    }
   }
 
   // Latest snapshot per villa (rows arrive newest-first), attention/watch only.

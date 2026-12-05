@@ -1,3 +1,4 @@
+import { runJobPerOrganization } from "@/features/jobs/per-org";
 import "server-only";
 
 import {} from "drizzle-orm";
@@ -15,7 +16,14 @@ import { getLatestCompanySnapshot } from "../executive/metrics-queries";
  * Idempotent — `digest_code` is UNIQUE per month, so a second run is
  * a no-op (insert ... on conflict do nothing).
  */
+/** SEC-3b — one monthly digest per organization (cron: every active org). */
 export async function runDevOsExecutiveDigestMonthly(
+  handle: JobRunHandle,
+): Promise<JobOutcome> {
+  return runJobPerOrganization(handle, runDevOsExecutiveDigestMonthlyForOrg);
+}
+
+async function runDevOsExecutiveDigestMonthlyForOrg(
   handle: JobRunHandle,
 ): Promise<JobOutcome> {
   const db = getDb();

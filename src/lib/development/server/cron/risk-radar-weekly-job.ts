@@ -1,3 +1,4 @@
+import { runJobPerOrganization } from "@/features/jobs/per-org";
 import "server-only";
 
 import { sql } from "drizzle-orm";
@@ -21,8 +22,16 @@ import { runAiRiskRadar } from "../risk-radar/risk-radar-ai-agent";
  *
  * Idempotent — same patterns won't re-create open alerts.
  */
+/** SEC-3b — risk radar per organization (cron: every active org). */
 export async function runDevOsRiskRadarWeekly(
   handle: JobRunHandle,
+): Promise<JobOutcome> {
+  return runJobPerOrganization(handle, runDevOsRiskRadarWeeklyForOrg);
+}
+
+async function runDevOsRiskRadarWeeklyForOrg(
+  handle: JobRunHandle,
+  organizationId: string,
 ): Promise<JobOutcome> {
   const db = getDb();
   if (!db) {
@@ -47,6 +56,7 @@ export async function runDevOsRiskRadarWeekly(
            CASE WHEN tax_type_id IS NOT NULL THEN '1' ELSE '0' END AS has_tax
       FROM dev_transactions
      WHERE transaction_date >= now() - INTERVAL '60 days'
+       AND organization_id = ${organizationId}
      LIMIT 500
   `);
   const txInputs =

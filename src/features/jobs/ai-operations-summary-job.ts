@@ -2,6 +2,7 @@ import "server-only";
 
 import { getDb } from "@/lib/db/client";
 
+import { runJobPerOrganization } from "./per-org";
 import { generateOperationsCopilotSummary } from "@/features/ai/operations-copilot/service";
 import type { JobOutcome, JobRunHandle } from "./runner";
 
@@ -14,7 +15,14 @@ import type { JobOutcome, JobRunHandle } from "./runner";
  * returns *some* summary (deterministic fallback when AI is off / fails),
  * so the worst-case outcome is "fallback" status with an error message.
  */
+/** SEC-3b — one summary per organization (cron: every active org). */
 export async function runAiOperationsSummaryJob(
+  handle: JobRunHandle,
+): Promise<JobOutcome> {
+  return runJobPerOrganization(handle, runAiOperationsSummaryForOrg);
+}
+
+async function runAiOperationsSummaryForOrg(
   handle: JobRunHandle,
 ): Promise<JobOutcome> {
   if (!getDb()) {
