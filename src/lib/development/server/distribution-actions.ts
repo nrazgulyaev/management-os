@@ -346,6 +346,7 @@ export async function executeDistribution(distributionId: string): Promise<{
         const [txRow] = await tx
           .insert(walletTransactions)
           .values({
+            organizationId,
             walletId,
             commitmentId: a.commitmentId,
             transactionType: "capital_return",
@@ -364,6 +365,7 @@ export async function executeDistribution(distributionId: string): Promise<{
         const [txRow] = await tx
           .insert(walletTransactions)
           .values({
+            organizationId,
             walletId,
             commitmentId: a.commitmentId,
             transactionType: "profit_distribution",

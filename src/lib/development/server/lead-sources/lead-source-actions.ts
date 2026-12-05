@@ -1,10 +1,25 @@
 "use server";
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { marketingLeadSources } from "@/lib/db/schema/marketing";
+import { requireInternalUser } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { editableByOrg } from "@/lib/development/server/reference-scope";
+
+// DATA-1: these server actions had no auth and wrote rows shared by every
+// org. Now: staff only; new sources belong to the caller's org; platform
+// seed sources (org NULL) can only be changed by a super admin.
+async function leadSourceWriteScope(sourceKey: string) {
+  const ctx = await requireInternalUser();
+  const organizationId = await requireOrgId();
+  return and(
+    eq(marketingLeadSources.sourceKey, sourceKey),
+    editableByOrg(marketingLeadSources.organizationId, organizationId, ctx.isSuperAdmin),
+  );
+}
 
 const createSchema = z.object({
   sourceKey: z
@@ -28,7 +43,10 @@ export async function createLeadSource(input: z.input<typeof createSchema>) {
   }
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
+  await requireInternalUser();
+  const organizationId = await requireOrgId();
   await db.insert(marketingLeadSources).values({
+    organizationId,
     sourceKey: parsed.data.sourceKey,
     displayName: parsed.data.displayName,
     channelType: parsed.data.channelType,
@@ -42,10 +60,12 @@ export async function createLeadSource(input: z.input<typeof createSchema>) {
 export async function deactivateLeadSource(sourceKey: string) {
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
-  await db
+  const updated = await db
     .update(marketingLeadSources)
     .set({ isActive: false })
-    .where(eq(marketingLeadSources.sourceKey, sourceKey));
+    .where(await leadSourceWriteScope(sourceKey))
+    .returning({ id: marketingLeadSources.id });
+  if (updated.length === 0) return { ok: false as const, error: "Lead source not found or not editable" };
   return { ok: true as const };
 }
 
@@ -67,7 +87,7 @@ export async function updateLeadSource(
   }
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
-  await db
+  const updated = await db
     .update(marketingLeadSources)
     .set({
       displayName: parsed.data.displayName,
@@ -76,6 +96,8 @@ export async function updateLeadSource(
       isPaid: parsed.data.isPaid,
       defaultAttributionModel: parsed.data.defaultAttributionModel ?? null,
     })
-    .where(eq(marketingLeadSources.sourceKey, sourceKey));
+    .where(await leadSourceWriteScope(sourceKey))
+    .returning({ id: marketingLeadSources.id });
+  if (updated.length === 0) return { ok: false as const, error: "Lead source not found or not editable" };
   return { ok: true as const };
 }

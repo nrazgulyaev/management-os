@@ -44,7 +44,7 @@ export async function createBudgetLine(
   const db = requireDb();
   const orgId = await requireOrgId();
 
-  // dev_budget_lines has no organization_id column — org is anchored
+  // dev_budget_lines.organization_id is stamped since DATA-1, but older code — org is anchored
   // through the project. Verify the client-supplied projectId belongs to
   // the caller's org BEFORE any insert/supersession, so a tenant cannot
   // write a budget line against (or supersede) another org's project.
@@ -83,6 +83,7 @@ export async function createBudgetLine(
     const [row] = await tx
       .insert(devBudgetLines)
       .values({
+        organizationId: orgId,
         projectId: parsed.projectId,
         categoryId: parsed.categoryId,
         unitId: parsed.unitId ?? null,
@@ -133,7 +134,7 @@ export async function updateBudgetLine(
   const parsed = updateSchema.parse(input);
   const db = requireDb();
   const orgId = await requireOrgId();
-  // dev_budget_lines has no organization_id — anchor org via the line's
+  // dev_budget_lines.organization_id is stamped since DATA-1, but older code — anchor org via the line's
   // project; reject if the line's project is not in the caller's org.
   const [old] = await db
     .select({
@@ -180,7 +181,7 @@ export async function updateBudgetLine(
 export async function deleteBudgetLine(id: string): Promise<void> {
   const db = requireDb();
   const orgId = await requireOrgId();
-  // dev_budget_lines has no organization_id — anchor org via the line's
+  // dev_budget_lines.organization_id is stamped since DATA-1, but older code — anchor org via the line's
   // project so a tenant cannot delete another org's budget line by id.
   const [line] = await db
     .select({

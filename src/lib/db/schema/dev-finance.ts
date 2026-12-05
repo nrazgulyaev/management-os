@@ -156,6 +156,11 @@ export const devBudgetLines = pgTable(
   "dev_budget_lines",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // DATA-1: column added NOT NULL by migration 0072; Drizzle never declared it,
+    // so every insert failed with 23502. Callers must stamp the org.
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
     projectId: uuid("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "restrict" }),
@@ -403,6 +408,11 @@ export const devCorporateEvents = pgTable(
   "dev_corporate_events",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // DATA-1: column added NOT NULL by migration 0072; Drizzle never declared it,
+    // so every insert failed with 23502. Callers must stamp the org.
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
     eventCode: text("event_code").notNull().unique(),
     /**
      * 'director_loan_in' | 'director_loan_repayment'
@@ -459,6 +469,11 @@ export const devFxSnapshots = pgTable(
   "dev_fx_snapshots",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // DATA-1: column added NOT NULL by migration 0072; Drizzle never declared it,
+    // so every insert failed with 23502. Callers must stamp the org.
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
     snapshotDate: date("snapshot_date").notNull().unique(),
     baseCurrency: text("base_currency").notNull().default("USD"),
 

@@ -257,6 +257,7 @@ export async function confirmDrawdownReceipt(
     const [walletTx] = await tx
       .insert(walletTransactions)
       .values({
+        organizationId,
         walletId: wallet.id,
         commitmentId: drawdown.commitmentId,
         transactionType: "drawdown_received",

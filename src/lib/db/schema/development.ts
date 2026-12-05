@@ -140,6 +140,9 @@ export const unitTypes = pgTable(
   "unit_types",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // DATA-1: nullable since migration 0072 (shared reference table).
+    // NULL = platform-wide seed row, visible to every org, editable by none.
+    organizationId: uuid("organization_id").references(() => organizations.id),
     projectId: uuid("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),

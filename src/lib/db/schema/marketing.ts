@@ -39,6 +39,9 @@ export const marketingLeadSources = pgTable(
   "marketing_lead_sources",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // DATA-1: nullable since migration 0072 (shared reference table).
+    // NULL = platform-wide seed row, visible to every org, editable by none.
+    organizationId: uuid("organization_id").references(() => organizations.id),
     sourceKey: text("source_key").notNull().unique(),
     displayName: text("display_name").notNull(),
     description: text("description"),
@@ -163,6 +166,11 @@ export const leads = pgTable(
   "leads",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // DATA-1: column added NOT NULL by migration 0072; Drizzle never declared it,
+    // so every insert failed with 23502. Callers must stamp the org.
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
     leadCode: text("lead_code").notNull().unique(),
     contactId: uuid("contact_id").references(() => contacts.id),
     projectId: uuid("project_id").references(() => projects.id),

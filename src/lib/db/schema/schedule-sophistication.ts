@@ -78,6 +78,9 @@ export const holidayCalendar = pgTable(
   "holiday_calendar",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // DATA-1: nullable since migration 0072 (shared reference table).
+    // NULL = platform-wide seed row, visible to every org, editable by none.
+    organizationId: uuid("organization_id").references(() => organizations.id),
     calendarId: uuid("calendar_id")
       .notNull()
       .references(() => workingCalendars.id, { onDelete: "cascade" }),

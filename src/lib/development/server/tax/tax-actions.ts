@@ -1,6 +1,7 @@
 "use server";
 
 import { and, desc, eq, isNull, lte, sql } from "drizzle-orm";
+import { editableByOrg, visibleToOrg } from "@/lib/development/server/reference-scope";
 import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
 import { taxTypes, taxPeriodReports } from "@/lib/db/schema/tax";
@@ -42,11 +43,29 @@ export async function upsertTaxType(
   input: z.input<typeof upsertTypeSchema>,
 ): Promise<{ id: string }> {
   const parsed = upsertTypeSchema.parse(input);
-  await requireInternalUser();
+  const ctx = await requireInternalUser();
   const db = requireDb();
+  const organizationId = await requireOrgId();
+  // DATA-1: type_key is UNIQUE across all orgs, and this upsert used to
+  // overwrite whichever row held the key — any org's staff could change
+  // the platform PPN rate for everyone. Refuse unless the existing row is
+  // the caller's own (or a platform row and the caller is a super admin).
+  const [existing] = await db
+    .select({ id: taxTypes.id, organizationId: taxTypes.organizationId })
+    .from(taxTypes)
+    .where(eq(taxTypes.typeKey, parsed.typeKey))
+    .limit(1);
+  if (
+    existing &&
+    existing.organizationId !== organizationId &&
+    !(existing.organizationId === null && ctx.isSuperAdmin)
+  ) {
+    throw new Error(`Tax type "${parsed.typeKey}" already exists and is not editable by your organization.`);
+  }
   const [row] = await db
     .insert(taxTypes)
     .values({
+      organizationId,
       typeKey: parsed.typeKey,
       displayName: parsed.displayName,
       ratePercentage: String(parsed.ratePercentage),
@@ -84,12 +103,20 @@ export async function upsertTaxType(
  * never hard-delete.
  */
 export async function archiveTaxType(input: { id: string }): Promise<void> {
-  await requireInternalUser();
+  const ctx = await requireInternalUser();
   const db = requireDb();
-  await db
+  const organizationId = await requireOrgId();
+  const archived = await db
     .update(taxTypes)
     .set({ isActive: false, updatedAt: new Date() })
-    .where(eq(taxTypes.id, input.id));
+    .where(
+      and(
+        eq(taxTypes.id, input.id),
+        editableByOrg(taxTypes.organizationId, organizationId, ctx.isSuperAdmin),
+      ),
+    )
+    .returning({ id: taxTypes.id });
+  if (archived.length === 0) throw new Error("Tax type not found or not editable by your organization.");
 }
 
 const classifyTxnSchema = z.object({
@@ -262,7 +289,12 @@ export async function generateTaxPeriodReport(
       displayName: taxTypes.displayName,
     })
     .from(taxTypes)
-    .where(eq(taxTypes.id, parsed.taxTypeId))
+    .where(
+      and(
+        eq(taxTypes.id, parsed.taxTypeId),
+        visibleToOrg(taxTypes.organizationId, organizationId),
+      ),
+    )
     .limit(1);
   if (!taxType) throw new Error("Tax type not found.");
 
@@ -432,10 +464,13 @@ export async function generateTaxReportsForPeriod(
       };
     }
     const db = requireDb();
+    const organizationId = await requireOrgId();
     const types = await db
       .select({ id: taxTypes.id })
       .from(taxTypes)
-      .where(eq(taxTypes.isActive, true));
+      .where(
+        and(eq(taxTypes.isActive, true), visibleToOrg(taxTypes.organizationId, organizationId)),
+      );
     if (types.length === 0) {
       return { ok: false, error: "No active tax types are configured." };
     }
@@ -465,16 +500,22 @@ export async function generateTaxReportsForPeriod(
 
 export async function listActiveTaxTypes() {
   const db = requireDb();
+  const organizationId = await requireOrgId();
   return await db
     .select()
     .from(taxTypes)
-    .where(eq(taxTypes.isActive, true))
+    .where(and(eq(taxTypes.isActive, true), visibleToOrg(taxTypes.organizationId, organizationId)))
     .orderBy(taxTypes.typeKey);
 }
 
 export async function listAllTaxTypes() {
   const db = requireDb();
-  return await db.select().from(taxTypes).orderBy(taxTypes.typeKey);
+  const organizationId = await requireOrgId();
+  return await db
+    .select()
+    .from(taxTypes)
+    .where(visibleToOrg(taxTypes.organizationId, organizationId))
+    .orderBy(taxTypes.typeKey);
 }
 
 export async function findUnclassifiedTransactions(opts?: {

@@ -1,20 +1,21 @@
 import "server-only";
 
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { marketingLeadSources } from "@/lib/db/schema/marketing";
+import { requireOrgId } from "@/features/auth/require-org";
+import { visibleToOrg } from "@/lib/development/server/reference-scope";
 
 export async function listLeadSources(opts: { activeOnly?: boolean } = {}) {
   const db = getDb();
   if (!db) return [];
-  const q = db
+  // DATA-1: platform seeds (org NULL) + the caller's own sources only.
+  const visible = visibleToOrg(marketingLeadSources.organizationId, await requireOrgId());
+  return db
     .select()
     .from(marketingLeadSources)
+    .where(opts.activeOnly ? and(visible, eq(marketingLeadSources.isActive, true)) : visible)
     .orderBy(desc(marketingLeadSources.isActive), marketingLeadSources.displayName);
-  if (opts.activeOnly) {
-    return q.where(eq(marketingLeadSources.isActive, true));
-  }
-  return q;
 }
 
 export async function getLeadSourceByKey(sourceKey: string) {
@@ -23,7 +24,12 @@ export async function getLeadSourceByKey(sourceKey: string) {
   const rows = await db
     .select()
     .from(marketingLeadSources)
-    .where(eq(marketingLeadSources.sourceKey, sourceKey))
+    .where(
+      and(
+        eq(marketingLeadSources.sourceKey, sourceKey),
+        visibleToOrg(marketingLeadSources.organizationId, await requireOrgId()),
+      ),
+    )
     .limit(1);
   return rows[0] ?? null;
 }
