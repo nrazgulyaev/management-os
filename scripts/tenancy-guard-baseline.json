@@ -65,8 +65,6 @@
     "src/lib/buyer-portal/units.ts",
     "src/lib/channel-manager/webhook-handler.ts",
     "src/lib/development/ai/investor-relations.ts",
-    "src/lib/development/ai/photo-analyst.ts",
-    "src/lib/development/ai/translator.ts",
     "src/lib/development/ai/whatsapp-intent-classifier.ts",
     "src/lib/development/pdf/render-invoice-pdf.ts",
     "src/lib/development/server/ai-memory/memory-loader.ts",

@@ -14,6 +14,7 @@ import {
 import { Kpi, HandoffBadge } from "@/components/dashboard/primitives";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
+import { requireOrgId } from "@/features/auth/require-org";
 import {
   getAiAgentBudgets,
   getAiSpendWindows,
@@ -140,13 +141,13 @@ export default async function AiUsagePage() {
     safeQuery("getAiAgentBudgets", getAiAgentBudgets(), [], 4000),
   ]);
 
-  // Stage 7.0 retrofit — org-quota + plan + JSONB breakdowns for the
-  // first active org. (Multi-org switcher lands with Stage 7.E tenant
-  // routing.) Falls back gracefully if any of these queries return null.
+  // Org-quota + plan + JSONB breakdowns for the CALLER's org (SEC-7: was
+  // "first active org" — every tenant saw the same org's quota and usage).
+  const callerOrgId = await requireOrgId();
   const [defaultOrg] = await db
     .select({ id: organizations.id, name: organizations.name })
     .from(organizations)
-    .where(eq(organizations.isActive, true))
+    .where(eq(organizations.id, callerOrgId))
     .limit(1);
 
   const orgQuotaRow = defaultOrg

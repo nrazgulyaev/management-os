@@ -50,7 +50,7 @@ test("a tampered envelope fails closed (throws, never returns plaintext)", async
   );
   const sealed = sealCredentials({ provider: "stripe", secretKey: "sk_live_x" });
   // Flip a character in the ciphertext — auth tag must reject it.
-  const tampered = { ...sealed, c: sealed.c.slice(0, -2) + (sealed.c.endsWith("A") ? "B" : "A") + sealed.c.slice(-1) };
+  const tampered = { ...sealed, c: sealed.c.slice(0, -2) + (sealed.c.at(-2) === "A" ? "B" : "A") + sealed.c.slice(-1) };
   assert.throws(() =>
     decryptCredentials(
       tampered,

@@ -36,6 +36,8 @@ const TranslateInput = z.object({
   sourceLanguage: z.enum(["en", "id", "ru", "zh", "auto"]).optional(),
   targetLanguage: z.enum(["en", "id", "ru", "zh"]),
   context: z.string().max(200).optional(),
+  /** SEC-7: org the run is billed to / visible in (stamped on ai_assistant_runs). */
+  organizationId: z.string().uuid().optional(),
 });
 
 export interface TranslateResult {
@@ -98,6 +100,7 @@ export async function translateText(
       const err = new Error(`Translation budget exceeded: ${budget.reason}`);
       // Record a budget-blocked run so the dashboard can show it.
       await db.insert(aiAssistantRuns).values({
+        organizationId: parsed.organizationId ?? null,
         assistantKey: TRANSLATOR_KEY,
         runType: "manual",
         status: "budget_exceeded",
@@ -130,6 +133,7 @@ export async function translateText(
   } catch (err) {
     if (db) {
       await db.insert(aiAssistantRuns).values({
+        organizationId: parsed.organizationId ?? null,
         assistantKey: TRANSLATOR_KEY,
         runType: "manual",
         status: "failed",
@@ -166,6 +170,7 @@ export async function translateText(
 
   if (db) {
     await db.insert(aiAssistantRuns).values({
+      organizationId: parsed.organizationId ?? null,
       assistantKey: TRANSLATOR_KEY,
       runType: "manual",
       status: isLive ? "succeeded" : "dry_run",
@@ -224,6 +229,7 @@ export async function translateSiteReportSummary(
       id: siteReports.id,
       summary: siteReports.summary,
       existing: siteReports.summaryTranslations,
+      organizationId: siteReports.organizationId,
     })
     .from(siteReports)
     .where(eq(siteReports.id, reportId))
@@ -248,6 +254,7 @@ export async function translateSiteReportSummary(
       sourceLanguage: "auto",
       targetLanguage: lang,
       context: "Daily construction site report from a Bali villa project",
+      organizationId: report.organizationId,
     });
     next[lang] = out.translatedText;
     if (out.fromCache) cached.push(lang);

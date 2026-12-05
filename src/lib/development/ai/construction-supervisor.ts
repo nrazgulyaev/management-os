@@ -112,6 +112,7 @@ export async function analyzeSiteReport(
       workersPresent: siteReports.totalWorkersPresent,
       workersPlanned: siteReports.totalWorkersPlanned,
       projectId: siteReports.projectId,
+      organizationId: siteReports.organizationId,
     })
     .from(siteReports)
     .where(eq(siteReports.id, reportId))
@@ -161,6 +162,7 @@ export async function analyzeSiteReport(
     const [run] = await db
       .insert(aiAssistantRuns)
       .values({
+        organizationId: report.organizationId,
         assistantKey: CONSTRUCTION_SUPERVISOR_KEY,
         runType: "scheduled",
         status: "budget_exceeded",
@@ -258,6 +260,7 @@ export async function analyzeSiteReport(
   const [run] = await db
     .insert(aiAssistantRuns)
     .values({
+      organizationId: report.organizationId,
       assistantKey: CONSTRUCTION_SUPERVISOR_KEY,
       runType: "scheduled",
       status: "running",

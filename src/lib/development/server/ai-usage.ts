@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { aiAgentBudgets, aiAssistantRuns } from "@/lib/db/schema/ai";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -51,10 +51,7 @@ export async function getAiUsageByAssistant(opts?: {
     .where(
       and(
         gte(aiAssistantRuns.createdAt, since),
-        or(
-          eq(aiAssistantRuns.organizationId, orgId),
-          isNull(aiAssistantRuns.organizationId),
-        ),
+        eq(aiAssistantRuns.organizationId, orgId),
       ),
     )
     .groupBy(aiAssistantRuns.assistantKey)
@@ -90,10 +87,7 @@ export async function getRecentAiRuns(opts?: {
   const orgId = await requireOrgId();
   const limit = opts?.limit ?? 100;
 
-  const orgPredicate = or(
-    eq(aiAssistantRuns.organizationId, orgId),
-    isNull(aiAssistantRuns.organizationId),
-  );
+  const orgPredicate = eq(aiAssistantRuns.organizationId, orgId);
 
   const rows = await db
     .select({
@@ -146,10 +140,7 @@ export async function getAiSpendWindows(
   if (!db) return { todayUsd: 0, monthUsd: 0 };
   const orgId = await requireOrgId();
 
-  const orgPredicate = or(
-    eq(aiAssistantRuns.organizationId, orgId),
-    isNull(aiAssistantRuns.organizationId),
-  );
+  const orgPredicate = eq(aiAssistantRuns.organizationId, orgId);
 
   const now = new Date();
   const startOfDay = new Date(now);
