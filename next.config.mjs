@@ -1,5 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -199,4 +200,30 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * INT-2 — Sentry. The runtime SDK loads through src/instrumentation.ts and
+ * src/instrumentation-client.ts with no build plugin, so the build is
+ * unchanged until SENTRY_AUTH_TOKEN is set on Vercel. Then the plugin
+ * uploads source maps (readable production stack traces) and tags the
+ * release. Build-time auto-instrumentation stays OFF: the Vercel builder
+ * is already at its 8 GB ceiling (HF-16), and onRequestError covers
+ * server-side errors without code injection.
+ */
+const sentryBuildOptions = {
+  org: "klnr",
+  project: "arconique-management",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+  useRunAfterProductionCompileHook: true,
+  webpack: {
+    autoInstrumentServerFunctions: false,
+    autoInstrumentMiddleware: false,
+    autoInstrumentAppDirectory: false,
+    treeshake: { removeDebugLogging: true },
+  },
+};
+
+export default process.env.SENTRY_AUTH_TOKEN
+  ? withSentryConfig(nextConfig, sentryBuildOptions)
+  : nextConfig;

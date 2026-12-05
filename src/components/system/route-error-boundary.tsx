@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import * as Sentry from "@sentry/nextjs";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,10 +16,10 @@ import { Button } from "@/components/ui/button";
  * branded, on-token fallback with a "Try again" (calls `reset()`) and a
  * "Back to <portal>" link, plus the error digest for support correlation.
  *
- * It is a client component (required for error boundaries). We log to the
- * browser console only — we deliberately do NOT import the server logger,
- * which would ship Sentry/Logtail tokens to the client. Server-side render
- * errors are already captured by Next.js + Vercel's own error reporting.
+ * It is a client component (required for error boundaries). The error is
+ * reported to Sentry from the browser SDK (INT-2): React error boundaries
+ * swallow render errors, so the SDK's global handler would never see them.
+ * Server-side render errors are captured by `onRequestError`.
  */
 
 export interface RouteErrorBoundaryProps {
@@ -40,9 +41,8 @@ export function RouteErrorBoundary({
   homeLabel,
 }: RouteErrorBoundaryProps) {
   useEffect(() => {
-    // Surface in the browser console for local debugging; production capture
-    // is handled by Next.js/Vercel server-side error reporting.
     console.error(`[${portalLabel}] route render error`, error);
+    Sentry.captureException(error, { tags: { portal: portalLabel } });
   }, [error, portalLabel]);
 
   return (

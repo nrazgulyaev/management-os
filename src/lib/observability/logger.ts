@@ -9,6 +9,8 @@
  * fields before serialising.
  */
 
+import * as Sentry from "@sentry/nextjs";
+
 const REDACTED_KEYS = new Set([
   // Auth / token / secret-shaped keys.
   "password",
@@ -102,45 +104,13 @@ function emit(level: LogLevel, message: string, fields?: LogFields): void {
 // at call time so an operator can wire it up by setting one var on Vercel
 // without a redeploy of new code:
 //
-//   · SENTRY_DSN     — standard Sentry DSN; we derive the store endpoint +
-//                      auth key from it and POST a minimal event envelope.
+//   · Sentry         — via the @sentry/nextjs SDK (Sentry Logs).
 //   · LOGTAIL_TOKEN  — Logtail (Better Stack) source token; POST the JSON
 //                      record straight to the ingest host.
 //
 // When neither is set this is a no-op. We only forward `warn` + `error`
 // (info/debug stay local) to keep the external bill + noise bounded.
 // -----------------------------------------------------------------------------
-
-interface SentryTarget {
-  storeUrl: string;
-  publicKey: string;
-}
-
-let sentryTargetCache: SentryTarget | null | undefined;
-
-function resolveSentryTarget(): SentryTarget | null {
-  if (sentryTargetCache !== undefined) return sentryTargetCache;
-  const dsn = process.env.SENTRY_DSN ?? process.env.NEXT_PUBLIC_SENTRY_DSN;
-  if (!dsn) {
-    sentryTargetCache = null;
-    return null;
-  }
-  try {
-    // DSN shape: https://<publicKey>@<host>/<projectId>
-    const url = new URL(dsn);
-    const publicKey = url.username;
-    const projectId = url.pathname.replace(/^\//, "");
-    if (!publicKey || !projectId) {
-      sentryTargetCache = null;
-      return null;
-    }
-    const storeUrl = `${url.protocol}//${url.host}/api/${projectId}/store/`;
-    sentryTargetCache = { storeUrl, publicKey };
-  } catch {
-    sentryTargetCache = null;
-  }
-  return sentryTargetCache;
-}
 
 function forwardToSink(level: LogLevel, record: Record<string, unknown>): void {
   // Only escalate warn/error to the external sink; info/debug stay local.
@@ -161,24 +131,15 @@ function forwardToSink(level: LogLevel, record: Record<string, unknown>): void {
     });
   }
 
-  const sentry = resolveSentryTarget();
-  if (sentry) {
-    const event = {
-      level: level === "warn" ? "warning" : "error",
-      message: typeof record.message === "string" ? record.message : "log",
-      timestamp:
-        typeof record.timestamp === "string" ? record.timestamp : new Date().toISOString(),
-      environment: typeof record.env === "string" ? record.env : undefined,
-      extra: record,
-    };
-    safeFetch(sentry.storeUrl, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-sentry-auth": `Sentry sentry_version=7, sentry_key=${sentry.publicKey}, sentry_client=arconique-logger/1.0`,
-      },
-      body: JSON.stringify(event),
-    });
+  // INT-2: Sentry goes through the SDK (initialised in src/instrumentation.ts)
+  // as Sentry Logs, so warn/error lines sit next to the errors and traces of
+  // the same request. No-op when the SDK is not initialised (tests, scripts).
+  const message = typeof record.message === "string" ? record.message : "log";
+  try {
+    if (level === "error") Sentry.logger.error(message, record);
+    else Sentry.logger.warn(message, record);
+  } catch {
+    /* swallow — logging must never throw */
   }
 }
 
@@ -200,10 +161,8 @@ function safeFetch(url: string, init: RequestInit): void {
   }
 }
 
-/** Test seam — clears the memoised Sentry target so env changes re-resolve. */
-export function __resetLoggerSinks(): void {
-  sentryTargetCache = undefined;
-}
+/** Test seam — kept for callers; the Sentry sink no longer memoises state. */
+export function __resetLoggerSinks(): void {}
 
 export const logger = {
   debug(message: string, fields?: LogFields) {
