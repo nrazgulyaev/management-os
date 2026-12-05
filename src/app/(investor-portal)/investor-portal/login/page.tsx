@@ -89,18 +89,15 @@ export default async function LoginPage() {
               />
             </span>
             <span>
-              <strong>Demo:</strong> dev seed creates portal access for{" "}
-              <span className="font-mono">andrey.demo@example.com</span> and{" "}
-              <span className="font-mono">singapore.demo@example.com</span>.
-              Use the existing Supabase Auth flow at{" "}
-              <Link href="/login" className="auth-link">
-                /login
-              </Link>{" "}
-              and you will be redirected here on success.
+              Sign in with the email and password from your Arconique welcome
+              email. You will return to the investor portal after sign-in.
             </span>
           </div>
           <div className="auth-stack auth-stack-tight">
-            <Link href="/login" className="btn btn-accent btn-lg auth-submit">
+            <Link
+              href="/login?next=/investor-portal"
+              className="btn btn-accent btn-lg auth-submit"
+            >
               {strings.loginSubmit}{" "}
               <ArrowRight className="w-4 h-4" strokeWidth={1.8} />
             </Link>

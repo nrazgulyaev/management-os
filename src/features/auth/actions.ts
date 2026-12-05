@@ -223,6 +223,10 @@ export async function signInAction(
     // them there (same-origin paths only). The destination layout still
     // enforces product access, so this cannot widen anyone's reach.
     landingPath = nextPath;
+  } else if (await isPortalOnlyInvestor()) {
+    // PROD-3 — investors are not staff; /dashboard would only bounce them
+    // to /no-product-access. Send them to their portal.
+    landingPath = "/investor-portal";
   } else if (parsed.data.product) {
     landingPath = PRODUCT_LANDING[parsed.data.product];
   } else {
@@ -366,4 +370,16 @@ export async function updatePasswordAction(
 
   await supabase.auth.signOut();
   redirect("/login?reset=1");
+}
+
+/** PROD-3 — signed-in user resolves to an investor and holds no staff role. */
+async function isPortalOnlyInvestor(): Promise<boolean> {
+  try {
+    const { getInvestorSession } = await import("@/lib/investor-portal/session");
+    if (!(await getInvestorSession())) return false;
+    const { currentUserIsStaff } = await import("@/features/auth/products-access");
+    return !(await currentUserIsStaff());
+  } catch {
+    return false;
+  }
 }
