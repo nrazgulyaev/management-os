@@ -209,13 +209,9 @@ test("DryRun provider is always available + always sandbox", () => {
   assert.match(src, /isSandbox\(\): boolean \{\s*return true;/);
 });
 
-test("DryRun verifyWebhookSignature ALWAYS returns true (dev only)", () => {
-  // This is a critical safety claim — verify in source.
+test("DryRun verifyWebhookSignature accepts unsigned POSTs outside production only (SEC-4)", () => {
   const src = read("src/lib/whatsapp/providers/dry-run.ts");
-  assert.match(
-    src,
-    /verifyWebhookSignature\(\s*_args[\s\S]*?\)[\s\S]*?Promise<boolean>[\s\S]*?return true;/,
-  );
+  assert.match(src, /return process\.env\.NODE_ENV !== "production";/);
 });
 
 test("DryRun parseInboundMessage accepts both Twilio form + test JSON shapes", () => {

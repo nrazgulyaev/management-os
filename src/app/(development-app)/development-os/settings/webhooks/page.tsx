@@ -6,7 +6,6 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { requireOrgId } from "@/features/auth/require-org";
 import { listWebhookSubscriptions } from "@/lib/development/server/webhooks/webhook-queries";
 import { safeQuery } from "@/lib/development/safe-query";
-import { getCurrentAppUser } from "@/features/auth/current-user";
 import { WebhookModalForm } from "@/components/development/platform/webhook-modal-form";
 import { WebhookRowActions } from "./_row-actions";
 
@@ -14,7 +13,6 @@ export const metadata: Metadata = { title: "Webhooks · Settings" };
 export const dynamic = "force-dynamic";
 
 export default async function WebhooksPage() {
-  const me = await getCurrentAppUser();
   const orgId = await requireOrgId();
   const subs = await safeQuery(
     "settings-webhooks.listWebhookSubscriptions",
@@ -39,7 +37,7 @@ export default async function WebhooksPage() {
           </p>
         </div>
         <div className="actions">
-          <WebhookModalForm organizationId={orgId} currentUserId={me?.id} />
+          <WebhookModalForm />
         </div>
       </div>
 
@@ -49,7 +47,7 @@ export default async function WebhooksPage() {
           <Card padding="default">
             <EmptyState
               title="No webhook subscriptions"
-              description="Use the subscribeWebhook server action or POST /api/v1/webhooks/test to register an endpoint."
+              description="Use “Subscribe webhook” above to register an endpoint."
             />
           </Card>
         ) : (

@@ -3,7 +3,7 @@ import { eq, and } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { webhookSubscriptions } from "@/lib/db/schema/saas";
 import { buildV1Route } from "@/lib/development/server/api/v1-route-handler";
-import { testFireWebhook } from "@/lib/development/server/webhooks/webhook-actions";
+import { testFireWebhookForOrg } from "@/lib/development/server/webhooks/webhook-core";
 
 export const dynamic = "force-dynamic";
 
@@ -42,8 +42,9 @@ export const POST = buildV1Route({
     if (subRows.length === 0) {
       return { status: 404, body: { error: "Subscription not found" } };
     }
-    const result = await testFireWebhook({
+    const result = await testFireWebhookForOrg({
       subscriptionId: parsed.data.subscriptionId,
+      organizationId: auth.organizationId,
     });
     if (!result.ok) {
       return { status: 400, body: { error: result.error } };

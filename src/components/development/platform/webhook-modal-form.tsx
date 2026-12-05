@@ -20,13 +20,7 @@ import { subscribeWebhook } from "@/lib/development/server/webhooks/webhook-acti
  * Workflow verb: "Subscribe webhook".
  */
 
-export function WebhookModalForm({
-  organizationId,
-  currentUserId,
-}: {
-  organizationId: string;
-  currentUserId?: string;
-}) {
+export function WebhookModalForm() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -56,8 +50,6 @@ export function WebhookModalForm({
     startTransition(async () => {
       try {
         const result = await subscribeWebhook({
-          organizationId,
-          createdBy: currentUserId,
           webhookLabel,
           endpointUrl,
           subscribedEvents: events,
