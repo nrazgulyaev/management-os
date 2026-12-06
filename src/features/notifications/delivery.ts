@@ -494,6 +494,9 @@ export interface DeliverPendingMetrics {
   retriesScheduled: number;
 }
 
+/** How long a claimed queue row is hidden from other workers. */
+const CLAIM_LEASE_MS = 10 * 60 * 1000;
+
 export async function deliverPendingNotifications(
   limit = 100,
 ): Promise<DeliverPendingMetrics> {
@@ -512,12 +515,15 @@ export async function deliverPendingNotifications(
 
   const now = new Date();
   // Prompt 111 — claim queued rows with `FOR UPDATE SKIP LOCKED` so
-  // parallel workers cannot pick the same row.  Status is flipped to
-  // `processing` inside the same transaction; the row is then released
-  // when the transaction commits but `processing` keeps any other
-  // worker from re-selecting it.  Each row's actual delivery (provider
-  // call) happens outside the transaction so the lock window stays
-  // short.
+  // parallel workers cannot pick the same row. The claim is a LEASE:
+  // `next_attempt_at` is pushed CLAIM_LEASE_MS ahead inside the same
+  // transaction, so other workers skip the row until this worker writes its
+  // final status (or the lease lapses after a crash and the row is retried).
+  //
+  // It used to flip status to 'processing', which the table's CHECK
+  // constraint (queued/suppressed/sent/failed/cancelled) rejects — every
+  // run since the job was scheduled failed with 23514 and in-app
+  // notifications never left the queue.
   const rows = await db.transaction(async (tx) => {
     const claimed = await tx.execute<{ id: string }>(
       sql`SELECT id FROM "notification_queue"
@@ -532,7 +538,8 @@ export async function deliverPendingNotifications(
     if (claimedRows.length > 0) {
       await tx.execute(
         sql`UPDATE "notification_queue"
-              SET status = 'processing', updated_at = ${now}
+              SET next_attempt_at = ${new Date(now.getTime() + CLAIM_LEASE_MS)},
+                  updated_at = ${now}
             WHERE id IN (${sql.join(
               claimedRows.map((r) => sql`${r.id}::uuid`),
               sql`, `,
