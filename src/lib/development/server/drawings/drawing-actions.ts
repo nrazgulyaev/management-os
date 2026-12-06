@@ -9,6 +9,7 @@ import {
   drawingDistributionLog,
 } from "@/lib/db/schema/drawings";
 import { vendors } from "@/lib/db/schema/site-operations";
+import { documents } from "@/lib/db/schema/documents";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
@@ -129,6 +130,21 @@ export async function addDrawingRevision(
     .limit(1);
   if (!parentDrawing) {
     throw new Error("drawing not found");
+  }
+  // PROD-6 (F3): the documentId is client-supplied too — it must exist in the
+  // caller's org (was an uncaught FK error / cross-tenant reference).
+  const [doc] = await db
+    .select({ id: documents.id })
+    .from(documents)
+    .where(
+      and(
+        eq(documents.id, parsed.documentId),
+        eq(documents.organizationId, organizationId),
+      ),
+    )
+    .limit(1);
+  if (!doc) {
+    throw new Error("document not found in your organization");
   }
 
   const [row] = await db

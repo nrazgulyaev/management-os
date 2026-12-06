@@ -48,6 +48,31 @@ const createSchema = z.object({
   notes: z.string().nullable().optional(),
 });
 
+function specificationValues(
+  parsed: z.infer<typeof createSchema>,
+  organizationId: string,
+  createdBy: string | null,
+): typeof specifications.$inferInsert {
+  return {
+    organizationId,
+    specCode: parsed.specCode,
+    specName: parsed.specName,
+    description: parsed.description,
+    specCategory: parsed.specCategory,
+    brand: parsed.brand ?? null,
+    modelNumber: parsed.modelNumber ?? null,
+    colorCode: parsed.colorCode ?? null,
+    dimensions: parsed.dimensions ?? null,
+    finishType: parsed.finishType ?? null,
+    applicableStandards: parsed.applicableStandards ?? null,
+    toleranceSpecifications: parsed.toleranceSpecifications ?? null,
+    preferredVendorId: parsed.preferredVendorId ?? null,
+    alternativeVendorIds: parsed.alternativeVendorIds,
+    notes: parsed.notes ?? null,
+    createdBy,
+  };
+}
+
 export async function createSpecification(
   input: z.input<typeof createSchema>,
 ) {
@@ -57,24 +82,7 @@ export async function createSpecification(
   const db = requireDb();
   const [row] = await db
     .insert(specifications)
-    .values({
-      organizationId,
-      specCode: parsed.specCode,
-      specName: parsed.specName,
-      description: parsed.description,
-      specCategory: parsed.specCategory,
-      brand: parsed.brand ?? null,
-      modelNumber: parsed.modelNumber ?? null,
-      colorCode: parsed.colorCode ?? null,
-      dimensions: parsed.dimensions ?? null,
-      finishType: parsed.finishType ?? null,
-      applicableStandards: parsed.applicableStandards ?? null,
-      toleranceSpecifications: parsed.toleranceSpecifications ?? null,
-      preferredVendorId: parsed.preferredVendorId ?? null,
-      alternativeVendorIds: parsed.alternativeVendorIds,
-      notes: parsed.notes ?? null,
-      createdBy: ctx.appUser?.id ?? null,
-    })
+    .values(specificationValues(parsed, organizationId, ctx.appUser?.id ?? null))
     .returning();
   return row;
 }
@@ -153,22 +161,33 @@ const supersedeSchema = z.object({
 export async function supersedeSpecification(
   input: z.input<typeof supersedeSchema>,
 ) {
-  await requireInternalUser();
+  const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = supersedeSchema.parse(input);
   const db = requireDb();
+  // PROD-6 (F5): the replacement used to be inserted through the OUTER db
+  // handle (createSpecification), so a failed retire left an orphan active
+  // spec. Both writes now run on the transaction, and the old spec must be
+  // in the caller's org.
   return db.transaction(async (tx) => {
-    const newRow = await createSpecification(parsed.newSpecInput);
-    await tx
+    const [newRow] = await tx
+      .insert(specifications)
+      .values(specificationValues(parsed.newSpecInput, organizationId, ctx.appUser?.id ?? null))
+      .returning();
+    const retired = await tx
       .update(specifications)
-      .set({ isActive: false, supersededBy: newRow.id })
+      .set({ isActive: false, supersededBy: newRow!.id })
       .where(
         and(
           eq(specifications.id, parsed.oldSpecificationId),
           eq(specifications.organizationId, organizationId),
         ),
-      );
-    return newRow;
+      )
+      .returning({ id: specifications.id });
+    if (retired.length === 0) {
+      throw new Error("specification to supersede not found in your organization");
+    }
+    return newRow!;
   });
 }
 

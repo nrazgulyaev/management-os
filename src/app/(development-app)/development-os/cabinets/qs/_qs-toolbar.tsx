@@ -73,7 +73,7 @@ export function QsToolbar({ revisions }: { revisions: QsRevisionOption[] }) {
         aria-disabled={!hasRevisions}
         title={hasRevisions ? "Download the latest revision as CSV" : "No BOQ revisions yet"}
       >
-        Export XLSX ↓
+        Export CSV ↓
       </a>
       <button
         type="button"

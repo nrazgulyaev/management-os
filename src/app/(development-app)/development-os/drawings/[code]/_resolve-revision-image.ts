@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { documents } from "@/lib/db/schema/documents";
 import { getStorageProvider } from "@/lib/storage";
@@ -38,6 +38,7 @@ const SIGNED_URL_TTL_SECONDS = 60 * 30; // 30 minutes
 
 export async function resolveRevisionImage(
   documentId: string,
+  organizationId: string,
 ): Promise<ResolvedRevisionImage | null> {
   const db = getDb();
   if (!db) return null;
@@ -51,7 +52,9 @@ export async function resolveRevisionImage(
       fileName: documents.fileName,
     })
     .from(documents)
-    .where(eq(documents.id, documentId))
+    // TENANCY (PROD-6): a revision's documentId must never mint a signed URL
+    // for another org's file.
+    .where(and(eq(documents.id, documentId), eq(documents.organizationId, organizationId)))
     .limit(1);
 
   if (!doc) return null;

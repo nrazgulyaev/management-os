@@ -283,8 +283,11 @@ export function TakeoffWorkbench({
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium text-ink">
-          Plan image
+        <label
+          className="text-sm font-medium text-ink"
+          title="Local preview only — the file is not saved. To keep a plan, upload it as a drawing revision (Drawings → Add revision) and pick that revision above."
+        >
+          Plan image (preview only)
           <input
             type="file"
             accept="image/*"

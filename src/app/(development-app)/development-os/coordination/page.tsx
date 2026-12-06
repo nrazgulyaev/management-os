@@ -7,6 +7,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { getDevelopmentProjects } from "@/lib/development/server/projects";
 import { safeQuery } from "@/lib/development/safe-query";
+import { requireOrgId } from "@/features/auth/require-org";
 import {
   listProjectDrawingRevisions,
   getRevisionOption,
@@ -166,7 +167,7 @@ export default async function CoordinationPage({
   const [image, items, qaQcCategories] = await Promise.all([
     safeQuery(
       "coordination.image",
-      resolveRevisionImage(activeOption.documentId),
+      requireOrgId().then((orgId) => resolveRevisionImage(activeOption.documentId, orgId)),
       null,
       6000,
     ),
