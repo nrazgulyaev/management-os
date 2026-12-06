@@ -1,5 +1,6 @@
 import "server-only";
 
+import { allowDateParamsInRawSql } from "./date-serializers";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
@@ -52,6 +53,7 @@ export function getDb(): DB | null {
   }
   if (!global.__arconique_db__) {
     global.__arconique_db__ = drizzle(global.__arconique_pg__, { schema });
+    allowDateParamsInRawSql(global.__arconique_pg__);
   }
   return global.__arconique_db__;
 }
@@ -93,3 +95,5 @@ export { schema };
 export function rowsOf<T>(execResult: unknown): T[] {
   return Array.isArray(execResult) ? (execResult as T[]) : [];
 }
+
+export { allowDateParamsInRawSql };

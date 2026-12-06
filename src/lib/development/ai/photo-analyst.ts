@@ -1,5 +1,6 @@
 import "server-only";
 
+import { parseModelJson } from "@/lib/ai/parse-model-json";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
@@ -223,7 +224,7 @@ export async function analyzePhoto(
   // 5) Parse + validate.
   let parsed;
   try {
-    parsed = ResponseSchema.parse(JSON.parse(providerResp.content));
+    parsed = ResponseSchema.parse(parseModelJson(providerResp.content));
   } catch (err) {
     const message = err instanceof Error ? err.message : "parse failed";
     await markRunFailed(runId, `parse: ${message}`, providerResp);
@@ -306,6 +307,15 @@ export async function findUnanalyzedPhotos(limit = 25): Promise<string[]> {
       and(
         isNull(siteReportPhotos.aiAnalyzedAt),
         sql`${siteReports.status} IN ('submitted','reviewed')`,
+        // PLAT-1: failed photos stay unanalyzed → back off 24 h instead of
+        // re-paying every 15-minute tick.
+        sql`NOT EXISTS (
+          SELECT 1 FROM ${aiAssistantRuns} r
+           WHERE r.assistant_key = ${PHOTO_ANALYST_KEY}
+             AND r.status = 'failed'
+             AND r.created_at > now() - interval '24 hours'
+             AND r.input_summary LIKE 'photo=' || ${siteReportPhotos.id}::text || ' %'
+        )`,
       ),
     )
     .orderBy(siteReportPhotos.createdAt)

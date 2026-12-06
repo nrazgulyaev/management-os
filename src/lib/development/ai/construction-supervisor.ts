@@ -1,5 +1,6 @@
 import "server-only";
 
+import { parseModelJson } from "@/lib/ai/parse-model-json";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
@@ -306,7 +307,7 @@ export async function analyzeSiteReport(
   // 7) Parse + validate.
   let parsed;
   try {
-    const raw = JSON.parse(providerResp.content);
+    const raw = parseModelJson(providerResp.content);
     parsed = ResponseSchema.parse(isLive ? raw : synthesizeDryRun(raw, report));
   } catch (err) {
     const message = err instanceof Error ? err.message : "parse failed";
@@ -402,6 +403,15 @@ export async function findReportsNeedingAnalysis(
       and(
         sql`${siteReports.status} IN ('submitted','reviewed')`,
         isNull(aiConstructionAnalyses.id),
+        // PLAT-1: a failed analysis is not "active", so the 30-minute cron
+        // re-ran (and re-paid for) the same report forever. Back off 24 h.
+        sql`NOT EXISTS (
+          SELECT 1 FROM ${aiAssistantRuns} r
+           WHERE r.assistant_key = ${CONSTRUCTION_SUPERVISOR_KEY}
+             AND r.status = 'failed'
+             AND r.created_at > now() - interval '24 hours'
+             AND r.input_summary LIKE 'report=' || ${siteReports.id}::text || ' %'
+        )`,
       ),
     )
     .orderBy(siteReports.submittedAt)

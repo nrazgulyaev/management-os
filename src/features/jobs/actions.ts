@@ -1,5 +1,6 @@
 "use server";
 
+import { dbErrorText } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentAppUser } from "@/features/auth/current-user";
@@ -692,7 +693,7 @@ export async function executeAllJobs(
       results.push({ jobKey, jobRunId, status: outcome.status, summary: outcome.summary });
     } catch (e) {
       // Per spec: run-all must NOT throw if one job fails.
-      const message = e instanceof Error ? e.message : "unknown error";
+      const message = dbErrorText(e); // underlying cause, not drizzle's "Failed query: …" wrapper
       logger.error("Job threw during run-all", {
         area: "jobs.run-all",
         jobKey,
@@ -737,7 +738,7 @@ export async function runJobManuallyAction(
       summary: outcome.summary,
     };
   } catch (e) {
-    const message = e instanceof Error ? e.message : "unknown error";
+    const message = dbErrorText(e); // underlying cause, not drizzle's "Failed query: …" wrapper
     return { ok: false, error: message };
   }
 }

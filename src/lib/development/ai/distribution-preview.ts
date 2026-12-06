@@ -1,5 +1,6 @@
 import "server-only";
 
+import { parseModelJson } from "@/lib/ai/parse-model-json";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
@@ -174,6 +175,7 @@ export async function suggestDistribution(input: {
     const [run] = await db
       .insert(aiAssistantRuns)
       .values({
+        organizationId: proj.organizationId,
         assistantKey: DISTRIBUTION_PREVIEW_KEY,
         runType: triggeredBy === "cron_check" ? "scheduled" : "manual",
         status: "budget_exceeded",
@@ -192,6 +194,7 @@ export async function suggestDistribution(input: {
   const [run] = await db
     .insert(aiAssistantRuns)
     .values({
+        organizationId: proj.organizationId,
       assistantKey: DISTRIBUTION_PREVIEW_KEY,
       runType: triggeredBy === "cron_check" ? "scheduled" : "manual",
       status: "running",
@@ -229,7 +232,7 @@ export async function suggestDistribution(input: {
   // 8) Parse + validate + apply CONSERVATIVE CLAMPS in code.
   let parsed;
   try {
-    const raw = JSON.parse(providerResp.content);
+    const raw = parseModelJson(providerResp.content);
     parsed = ResponseSchema.parse(isLive ? raw : synthesizeDryRun(raw, snapshot));
   } catch (err) {
     const message = err instanceof Error ? err.message : "parse failed";

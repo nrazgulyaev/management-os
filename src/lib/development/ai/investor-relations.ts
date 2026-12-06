@@ -91,6 +91,7 @@ export async function draftInvestorResponse(
   const [investor] = await db
     .select({
       id: investors.id,
+      organizationId: investors.organizationId,
       legalName: investors.legalName,
       reportingLanguage: investors.reportingLanguage,
       primaryCurrency: investors.primaryCurrency,
@@ -266,6 +267,7 @@ export async function draftInvestorResponse(
   const [run] = await db
     .insert(aiAssistantRuns)
     .values({
+      organizationId: investor.organizationId,
       assistantKey: INVESTOR_RELATIONS_KEY,
       runType: "manual",
       status: "running",

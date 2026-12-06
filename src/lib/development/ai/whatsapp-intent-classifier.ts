@@ -1,5 +1,6 @@
 import "server-only";
 
+import { parseModelJson } from "@/lib/ai/parse-model-json";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
@@ -66,6 +67,8 @@ export interface ClassifyInput {
   senderEntityName?: string;
   /** Body text. May be the voice transcript. */
   body: string;
+  /** Org the inbound message resolved to (stamped on ai_assistant_runs). */
+  organizationId?: string | null;
   /** Whether the source was voice. */
   isVoice: boolean;
   /** Whether the message included media (photo / document). */
@@ -94,6 +97,7 @@ export async function classifyMessage(
     const [run] = await db
       .insert(aiAssistantRuns)
       .values({
+        organizationId: input.organizationId ?? null,
         assistantKey: WHATSAPP_INTENT_KEY,
         runType: "scheduled",
         status: "budget_exceeded",
@@ -116,6 +120,7 @@ export async function classifyMessage(
   const [run] = await db
     .insert(aiAssistantRuns)
     .values({
+      organizationId: input.organizationId ?? null,
       assistantKey: WHATSAPP_INTENT_KEY,
       runType: "scheduled",
       status: "running",
@@ -161,7 +166,7 @@ export async function classifyMessage(
   // 4) Parse + Zod validate.
   let parsed;
   try {
-    const raw = JSON.parse(providerResp.content);
+    const raw = parseModelJson(providerResp.content);
     parsed = ResponseSchema.parse(
       isLive ? raw : synthesizeDryRun(raw, input),
     );
