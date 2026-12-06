@@ -134,7 +134,7 @@ async function main() {
       await client`
         INSERT INTO _arconique_migrations (filename, applied_by)
         VALUES (${file}, ${"migrate.ts"})
-        ON CONFLICT (filename) DO UPDATE SET applied_at = now()
+        ON CONFLICT (filename) DO UPDATE SET applied_at = now(), applied_by = EXCLUDED.applied_by
       `;
       console.log(`  ✓ ${file} (${Date.now() - startedAt}ms)`);
     }

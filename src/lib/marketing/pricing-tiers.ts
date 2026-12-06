@@ -322,7 +322,7 @@ export interface FaqEntry {
 export const PRICING_FAQ: FaqEntry[] = [
   {
     q: "How does the 14-day free trial work?",
-    a: "Sign up with email + password. No credit card. After 14 days the workspace becomes read-only unless you choose a plan; we never delete data without your action.",
+    a: "Sign up with email + password. No credit card. The trial includes every Scale feature — all cabinets, AI agents and the investor portal — for up to 3 villas, 2 projects and 5 seats. After 14 days the workspace becomes read-only unless you choose a plan; we never delete data without your action.",
   },
   {
     q: "What counts as an AI invocation?",

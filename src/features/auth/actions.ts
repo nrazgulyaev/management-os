@@ -7,6 +7,7 @@ import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { getSupabaseServer } from "@/lib/supabase/server";
+import { passwordRecoveryRedirectUrl } from "@/lib/auth/email-link-origin";
 import {
   getProductsEnabledForCurrentUser,
   landingPathFor,
@@ -262,17 +263,6 @@ const forgotSchema = z.object({ email: z.string().email() });
 /** Resolve the public origin of the current request so the recovery
  *  email links back to the same host the user is signing in from
  *  (works across the management/development/subscription subdomains). */
-async function requestOrigin(): Promise<string> {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "arconique.com";
-  const proto =
-    h.get("x-forwarded-proto") ??
-    (host.startsWith("localhost") || host.startsWith("127.0.0.1")
-      ? "http"
-      : "https");
-  return `${proto}://${host}`;
-}
-
 /**
  * Forgot-password step 1 — email the user a recovery link.
  *
@@ -299,13 +289,12 @@ export async function requestPasswordResetAction(
     };
   }
 
-  const origin = await requestOrigin();
   // The recovery email's redirect target. `/auth/confirm` handles both the
   // PKCE `code` (default Supabase template) and the `token_hash` OTP
   // (cross-device template — see that route's header for the email-template
   // snippet) before forwarding to `next`.
   await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${origin}/auth/confirm?next=/reset-password`,
+    redirectTo: await passwordRecoveryRedirectUrl(),
   });
 
   // Generic success regardless of whether the address exists.
