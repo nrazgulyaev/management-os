@@ -15,7 +15,9 @@
   border-bottom: 1px solid var(--line-soft, var(--line));
   margin-bottom: 22px;
 }
-[data-product] .page-header .left { flex: 1; min-width: 0; }
+/* min-width keeps the title column from being squeezed to one word per line
+   on a phone when the action cluster is wide — the row wraps instead. */
+[data-product] .page-header .left { flex: 1 1 280px; min-width: min(100%, 280px); }
 [data-product] .page-header .crumb {
   display: flex;
   align-items: center;
@@ -33,10 +35,11 @@
   margin: 0;
   font-family: var(--display-font);
   font-weight: 400;
-  font-size: 34px;
+  font-size: clamp(26px, 6.5vw, 34px);
   letter-spacing: -0.02em;
   line-height: 1.05;
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 [data-product="development"] .page-header h1 { font-weight: 500; }
 [data-product] .page-header .actions {

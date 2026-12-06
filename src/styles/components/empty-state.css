@@ -43,7 +43,7 @@
 }
 [data-product="development"] .empty .glyph.accent {
   background: color-mix(in oklab, var(--amber) 14%, transparent);
-  color: var(--amber);
+  color: var(--amber-ink, var(--amber));
   border: 0;
 }
 [data-product] .empty .glyph.ok {

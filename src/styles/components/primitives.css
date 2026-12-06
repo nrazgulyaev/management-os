@@ -117,7 +117,7 @@
 [data-product="management"] .badge-info   { background: color-mix(in oklab, var(--info) 12%, transparent); color: var(--info); border-color: color-mix(in oklab, var(--info) 35%, transparent); }
 [data-product="management"] .badge-soft   { background: var(--cream-warm); color: var(--ink-2); border-color: var(--line-soft); }
 [data-product="development"] .badge-ok    { color: var(--ok); border-color: rgba(79,138,93,0.4); background: rgba(79,138,93,0.10); }
-[data-product="development"] .badge-amber { color: var(--amber); border-color: rgba(255,107,53,0.4); background: rgba(255,107,53,0.10); }
+[data-product="development"] .badge-amber { color: var(--amber-ink, var(--amber)); border-color: rgba(255,107,53,0.4); background: rgba(255,107,53,0.10); }
 [data-product="development"] .badge-warn  { color: var(--warn); border-color: rgba(230,162,60,0.4); background: rgba(230,162,60,0.10); }
 [data-product="development"] .badge-danger{ color: var(--danger); border-color: rgba(215,70,77,0.4); background: rgba(215,70,77,0.10); }
 [data-product="development"] .badge-steel { color: var(--steel-soft); border-color: rgba(125,157,191,0.4); background: rgba(125,157,191,0.10); }

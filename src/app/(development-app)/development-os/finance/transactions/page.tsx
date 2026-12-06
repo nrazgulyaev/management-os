@@ -216,7 +216,7 @@ export default async function TransactionsPage({
           </div>
           <h1>
             Transactions &amp; profit.{" "}
-            <span className="text-[var(--amber)]">One signed ledger.</span>
+            <span className="text-[var(--amber-ink,var(--amber))]">One signed ledger.</span>
           </h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
             Actual money movements with income, expense and profit computed

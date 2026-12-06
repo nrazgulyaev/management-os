@@ -138,7 +138,7 @@ export default async function FinancePage() {
           </div>
           <h1>
             Three-state cost ledger.{" "}
-            <span className="text-[var(--amber)]">One source of truth.</span>
+            <span className="text-[var(--amber-ink,var(--amber))]">One source of truth.</span>
           </h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
             Budget vs committed vs actual + bank balances + self-sustaining

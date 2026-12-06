@@ -155,7 +155,7 @@
   opacity: 1; color: var(--terra);
 }
 [data-product="development"] .ck-item.on .arrow {
-  opacity: 1; color: var(--amber);
+  opacity: 1; color: var(--amber-ink, var(--amber));
 }
 
 [data-product] .ck-foot {

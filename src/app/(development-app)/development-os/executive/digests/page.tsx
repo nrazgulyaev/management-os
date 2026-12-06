@@ -66,7 +66,7 @@ export default async function ExecutiveDigestArchivePage() {
             <Link href="/development-os/executive">Executive</Link> / Digests
           </div>
           <h1>
-            Digest <span className="text-[var(--amber)]">archive.</span>
+            Digest <span className="text-[var(--amber-ink,var(--amber))]">archive.</span>
           </h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
             Every executive summary on record — auto-drafted per period,

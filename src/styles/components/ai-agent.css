@@ -62,7 +62,7 @@
 }
 [data-product="development"] .agent-card .glyph {
   background: color-mix(in oklab, var(--amber) 14%, transparent);
-  color: var(--amber);
+  color: var(--amber-ink, var(--amber));
 }
 [data-product] .agent-card .glyph.gold {
   background: color-mix(in oklab, var(--gold, var(--amber)) 14%, transparent);

@@ -70,7 +70,7 @@
 }
 [data-product="development"] .modal-head .glyph.accent {
   background: color-mix(in oklab, var(--amber) 14%, transparent);
-  color: var(--amber);
+  color: var(--amber-ink, var(--amber));
 }
 [data-product] .modal-head .glyph.ok {
   background: color-mix(in oklab, var(--ok) 14%, transparent);

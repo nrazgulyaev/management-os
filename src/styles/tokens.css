@@ -44,6 +44,17 @@
   --ink-secondary: var(--ink-2, #4a4a46);
   --ink-tertiary: var(--ink-3, #7a7670);
   --ink-inverse: var(--cream-warm, #f6f3ed);
+  /* Foreground on an --ink (dark) fill: active chips, checked boxes, dark
+     pills. Was defined only in the platform theme, so on management /
+     development / owner / guest the text resolved to the fill colour and the
+     label vanished ("black buttons with invisible labels"). Platform keeps
+     its own value below. */
+  --inverted-fg: var(--paper, #FFFCF7);
+  /* Used by component CSS but never defined (resolved to nothing): pills
+     rendered square, popovers had no shadow, font fell back to inherit. */
+  --r-pill: 999px;
+  --shadow-pop: 0 20px 60px -20px rgba(15, 17, 16, 0.22), 0 0 0 1px var(--line-soft);
+  --sans-font: var(--font-inter), system-ui, -apple-system, sans-serif;
 
   /* Brand */
   --accent: var(--forest, #0e3b2e);
@@ -283,7 +294,7 @@
   --color-steel:           var(--steel, #3D5A7A);
   --color-steel-soft:      var(--steel-soft, #7E9DBF);
   --color-lime:            var(--lime, #C9DC4A);
-  --color-ok:              var(--ok, #4F7A5D);
+  --color-ok:              var(--ok, #476E54);
 
   /* Olive / sea / sand — no Layer B equivalent. Used by chart
      visualisations (area-chart-card, donut-ratio-card), the score
@@ -326,7 +337,7 @@
   --ink:          #14201C;
   --ink-2:        #2A3934;
   --ink-3:        #4A5A55;
-  --ink-4:        #7E8A85;
+  --ink-4:        #646E6A; /* AA ≥4.5:1 (was #7E8A85) */
   --forest:       #1F3A33;
   --forest-deep:  #122621;
   --forest-fade:  #2E4F47;
@@ -338,8 +349,8 @@
   --line:         #DAD2C0;
   --line-soft:    #E5DECC;
   --line-strong:  #C2B89E;
-  --ok:           #4F7A5D;
-  --warn:         #C58A2E;
+  --ok:           #476E54; /* AA on tinted + paper bgs (was #4F7A5D) */
+  --warn:         #8B6120; /* AA on tinted + paper bgs (was #C58A2E) */
   --danger:       #B14132;
 
   --mint:         #D8E8D6;
@@ -378,18 +389,19 @@
   --ink:        #14130E;
   --ink-2:      #3D3B33;
   --ink-3:      #6E6B5E;
-  --ink-4:      #95917F;
+  --ink-4:      #6D6A5A; /* AA ≥4.5:1 (was #95917F) */
   --carbon:     #14130E;
   --carbon-2:   #22211B;
   --amber:      #FF6B35;
+  --amber-ink: #C43400; /* amber as TEXT: #FF6B35 is 2.4:1 on cream */
   --amber-soft: #FFB088;
   --amber-deep: #D8541F;
   --steel:      #3D5A7A;
   --steel-soft: #7E9DBF;
   --lime:       #C9DC4A;
-  --warn:       #C58A2E;
+  --warn:       #8B6120; /* AA on tinted + paper bgs (was #C58A2E) */
   --danger:     #C2474E;
-  --ok:         #4F8A5D;
+  --ok:         #42734E; /* AA on cream + tint (was #4F8A5D) */
 
   --pastel-peach:  #F6D2BC;
   --pastel-sky:    #C9DCEA;
@@ -426,8 +438,8 @@
   --sand:         #FAF6EE;
   --ink:          #1B2A25;
   --ink-2:        #3A4D47;
-  --ink-3:        #6B7B75;
-  --ink-4:        #9AA7A1;
+  --ink-3:        #62706B; /* AA ≥4.5:1 (was #6B7B75) */
+  --ink-4:        #62716A; /* AA ≥4.5:1 (was #9AA7A1) */
   --forest:       #1F3A33;
   --forest-deep:  #132621;
   --forest-fade:  #2E4F47;
@@ -439,8 +451,8 @@
   --line:         #E7DECB;
   --line-soft:    #F0E9D9;
   --line-strong:  #D7CAB0;
-  --ok:           #4F7A5D;
-  --warn:         #C58A2E;
+  --ok:           #476E54; /* AA on tinted + paper bgs (was #4F7A5D) */
+  --warn:         #8B6120; /* AA on tinted + paper bgs (was #C58A2E) */
   --danger:       #B14132;
   --info:         #3D5A7A;
 
@@ -487,15 +499,15 @@
   --line-strong:   #D7CAB0;
   --ink:           #1B2A25;
   --ink-secondary: #3A4D47;
-  --ink-tertiary:  #6B7B75;
+  --ink-tertiary:  #62706B; /* AA ≥4.5:1 (was #6B7B75) */
   --ink-inverse:   #F4EFE6;
   --accent:        var(--terra);
   --accent-weak:   color-mix(in srgb, var(--terra) 12%, transparent);
   --accent-contrast: #F4EFE6;
   --gold:          #BC9A5C;
   --gold-weak:     color-mix(in srgb, var(--gold) 16%, transparent);
-  --success:       #4F7A5D;
-  --warning:       #C58A2E;
+  --success:       #476E54; /* AA on tinted + paper bgs (was #4F7A5D) */
+  --warning:       #8B6120; /* AA on tinted + paper bgs (was #C58A2E) */
   --danger:        #B14132;
   --info:          #3D5A7A;
   --success-weak:  color-mix(in srgb, var(--ok) 12%, transparent);
@@ -521,7 +533,7 @@
   --ink:          #0F1A1F;
   --ink-2:        #2A3B41;
   --ink-3:        #5C6C70;
-  --ink-4:        #8B9295;
+  --ink-4:        #666D70; /* AA ≥4.5:1 (was #8B9295) */
   --line:         #D5CFB8;
   --line-soft:    #E4DFC9;
   --line-strong:  #B3AB8E;
@@ -533,9 +545,10 @@
   --emerald:      #2F5A4E;
   --emerald-soft: #D6E5DD;
   --amber:        #FF6B35;
+  --amber-ink: #C43400; /* amber as TEXT: #FF6B35 is 2.4:1 on cream */
   --amber-soft:   #FFD3BC;
   --steel:        #3D5A7A;
-  --ok:           #4F7A5D;
+  --ok:           #476E54; /* AA on tinted + paper bgs (was #4F7A5D) */
 }
 
 /* ============================================================
@@ -566,7 +579,7 @@
   --ink:          #E7ECF2;
   --ink-2:        #B7C0CC;
   --ink-3:        #8591A0;
-  --ink-4:        #5E6A78;
+  --ink-4:        #778595; /* AA ≥4.5:1 (was #5E6A78) */
   --carbon:       #E7ECF2;
 
   /* Lines — cool slate */
@@ -694,16 +707,17 @@
   --ink:        #14130E;
   --ink-2:      #3D3B33;
   --ink-3:      #6E6B5E;
-  --ink-4:      #95917F;
+  --ink-4:      #6D6A5A; /* AA ≥4.5:1 (was #95917F) */
   --carbon:     #14130E;
   --carbon-2:   #22211B;
   --amber:      #FF6B35;
+  --amber-ink: #C43400; /* amber as TEXT: #FF6B35 is 2.4:1 on cream */
   --amber-soft: #FFB088;
   --amber-deep: #D8541F;
   --steel:      #3D5A7A;
   --steel-soft: #7E9DBF;
   --lime:       #C9DC4A;
-  --warn:       #C58A2E;
+  --warn:       #8B6120; /* AA on tinted + paper bgs (was #C58A2E) */
   --danger:     #C2474E;
   --ok:         #4F8A5D;
   --accent:       var(--amber);
@@ -736,7 +750,7 @@
   --ink-tertiary:  #6E6B5E;
   --ink-inverse:   #F4EFE6;
   --success:       #4F8A5D;
-  --warning:       #C58A2E;
+  --warning:       #8B6120; /* AA on tinted + paper bgs (was #C58A2E) */
   --danger:        #C2474E;
   --info:          #3D5A7A;
 }
@@ -760,7 +774,7 @@
   --ink-tertiary:   #6E6B5E;
   --ink-inverse:    #F4EFE6;
   --success:        #4F8A5D;
-  --warning:        #C58A2E;
+  --warning:        #8B6120; /* AA on tinted + paper bgs (was #C58A2E) */
   --danger:         #C2474E;
   --info:           #3D5A7A;
   /* Soft fills aligned to the amber/semantic accents so badges + chips
