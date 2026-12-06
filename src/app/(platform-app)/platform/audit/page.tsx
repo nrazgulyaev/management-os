@@ -77,8 +77,7 @@ export default async function PlatformAuditPage() {
             {entries.length === 0 ? (
               <TR>
                 <TD colSpan={4} className="text-center py-12 text-sm text-ink-tertiary">
-                  No platform-admin events recorded yet. The 10.6.E.2.5
-                  impersonation flow will populate this view.
+                  No platform-admin events recorded yet.
                 </TD>
               </TR>
             ) : (

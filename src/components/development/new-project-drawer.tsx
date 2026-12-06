@@ -97,9 +97,9 @@ export function NewProjectDrawer({
           className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-5"
         >
           <p className="text-sm text-ink-secondary leading-relaxed">
-            Stage 2.1 minimal create. Fills <code className="font-mono text-xs">projects</code>,{" "}
-            <code className="font-mono text-xs">development_project_meta</code>, and seeds a{" "}
-            <code className="font-mono text-xs">land_sourcing</code> phase. Full setup wizard ships in 2.2.
+            Creates the project with its development details and a first
+            land-sourcing phase. Budget, team and schedule are set up on the
+            project page afterwards.
           </p>
 
           <Field

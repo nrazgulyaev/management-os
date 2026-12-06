@@ -16,12 +16,18 @@ documented here.
 |---|---|---|---|---|---|---|---|---|---|
 | `task-attachments` | **private** | Field app — operation-task photos, damage reports, material usage. | `image/jpeg`, `image/png`, `image/heic`, `image/webp` (re-encoded server-side) | 12 MiB / file | yes (server mints signed PUT) | yes (short-lived signed GET) | none — task lifecycle owns the row | yes — server strips EXIF GPS before persisting metadata | Internal only.  Owners may see redacted metadata via `owner_visible_events`; guests + vendors cannot read. |
 | `guest-request-attachments` | **private** | Guest concierge — guest-uploaded photos / docs sent with a service request or AI handoff. | `image/jpeg`, `image/png`, `image/heic`, `image/webp`, `application/pdf` | 8 MiB / file | yes (server mints signed PUT bound to a stay token) | yes (short-lived signed GET) | yes — `/api/cron/guest-request-attachments-cleanup` removes orphaned + abandoned uploads daily | yes — EXIF strip on completed uploads | Guest reads via stay-token bound signed URL; staff reads via permission-gated server route.  Owners + vendors cannot read. |
+| `arconique-documents` | **private** | Documents module, knowledge-base drawings, buyer-portal PDFs. | PDF, images, office docs | 25–50 MiB / file | no (server upload) | yes (short-lived signed GET) | none | no | Internal; buyers/owners only via permission-gated signed URL. |
+| `dev-os-site-photos` | **private** | Dev OS site progress, safety and QA/QC photos. | `image/*` | 10 MiB / file | yes | yes | none | no | Internal only. |
+| `dev-os-voice-notes` | **private** | Dev OS site-supervisor voice notes. | `audio/*` | 25 MiB / file | yes | yes | none | no | Internal only. |
+| `owner-bundles` | **private** | Owner portal generated statement / document bundles. | `application/zip`, PDF | — | no (server writes) | yes | none | no | Owner reads own bundle via signed URL. |
+| `agent-knowledge-docs` | **private** | AI agent knowledge uploads. | PDF, text, office docs | 50 MiB / file | no (server upload) | no (server reads) | none | no | Internal only. |
+| `villa-photos` | **public (by design)** | Villa photo gallery rendered with plain `<img>` in owner portal / guest pages. | `image/jpeg`, `image/png`, `image/webp` | 10 MiB / file | no (server upload) | public URL | none | no | Marketing imagery only — never upload documents or people's data here. |
 
 ## Required configuration
 
 For each bucket above:
 
-1. **Create the bucket as private** in Supabase Studio →
+1. **Create the bucket as private** (except `villa-photos`, public by design) in Supabase Studio →
    `Storage → New bucket`.  Toggle "Public bucket" OFF.
 2. Set the file-size limit to the value above.
 3. Set the allowed MIME types via Supabase RLS policies on

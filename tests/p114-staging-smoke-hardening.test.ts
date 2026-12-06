@@ -184,12 +184,13 @@ test("auth helper retains its production gate (source-grep)", () => {
 // 3) Storage descriptors
 // -----------------------------------------------------------------------------
 
-test("every documented bucket is private", async () => {
-  const { listBuckets } = await import(
+test("every documented bucket is private unless intentionally public", async () => {
+  const { listBuckets, INTENTIONALLY_PUBLIC_BUCKETS } = await import(
     "../src/features/system/storage-overview"
   );
   for (const b of listBuckets()) {
-    assert.equal(b.privacy, "private", `${b.name} must be private`);
+    const expected = INTENTIONALLY_PUBLIC_BUCKETS.includes(b.name) ? "public" : "private";
+    assert.equal(b.privacy, expected, `${b.name} must be ${expected}`);
   }
 });
 

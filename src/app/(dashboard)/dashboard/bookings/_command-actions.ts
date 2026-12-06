@@ -22,12 +22,11 @@ export const commandActions: CommandAction[] = [
     id: "export-bookings",
     label: "Export current view",
     kbd: "⌘E",
-    meta: "CSV · respects active filters",
+    meta: "CSV download",
     run: () => {
-      // PR 3 proof-of-life — wired to a download endpoint in 2.2.
-      // Today the export button is disabled on the page itself.
+      // Same endpoint as the page's Export button.
       if (typeof window !== "undefined") {
-        window.alert("Export wires to /api/bookings/export.csv in Phase 2.2");
+        window.location.assign("/dashboard/bookings/export");
       }
     },
   },

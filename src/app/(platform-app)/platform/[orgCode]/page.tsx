@@ -254,8 +254,8 @@ export default async function OrgDetailPage({
               follow-up that pairs with RLS policy review.
             </p>
             <p className="text-xs text-ink-secondary leading-relaxed">
-              Stripe Customer Portal per-org link ships once 10.6.D.2.2
-              (Stripe Connect per-org UI) lands.
+              No Stripe customer portal link — Stripe billing is not
+              connected yet.
             </p>
           </div>
         </aside>

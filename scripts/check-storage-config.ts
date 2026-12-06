@@ -16,6 +16,12 @@ const KNOWN_BUCKETS = [
   // Add new bucket constants here as the platform grows.
   "task-attachments",
   "guest-request-attachments",
+  "arconique-documents",
+  "dev-os-site-photos",
+  "dev-os-voice-notes",
+  "owner-bundles",
+  "agent-knowledge-docs",
+  "villa-photos",
 ];
 
 function scanForBucketReferences(): Set<string> {

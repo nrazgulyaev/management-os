@@ -28,6 +28,7 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getLastScheduledJobRunAt } from "@/features/jobs/runner";
 import { env } from "@/lib/env";
+import { getStorageBucketHealth } from "@/features/system/storage-health";
 import {
   resolvePlatformIntegrationTrust,
   type PlatformIntegrationKey,
@@ -37,7 +38,12 @@ export type PlatformTestResult =
   | {
       ok: true;
       /** "live" = a real upstream call succeeded/failed; the others are honest stubs. */
-      mode: "live" | "dry_run" | "not_configured";
+      /**
+       * "live" = a real upstream call succeeded/failed; "configured" = the
+       * env is present but there is no live probe (never shown as Verified);
+       * the others are honest stubs.
+       */
+      mode: "live" | "configured" | "dry_run" | "not_configured";
       connected: boolean;
       detail: string;
     }
@@ -126,6 +132,8 @@ async function runProbe(key: PlatformIntegrationKey): Promise<PlatformTestResult
       return probeResend();
     case "twilio":
       return probeTwilio();
+    case "storage":
+      return probeStorage();
     case "none":
       // No network probe — report the honest resolved tier.
       if (trust.simulated) {
@@ -137,11 +145,13 @@ async function runProbe(key: PlatformIntegrationKey): Promise<PlatformTestResult
         };
       }
       if (trust.tier === "real") {
+        // Env is present but nothing was called — say so instead of
+        // reporting a verified live connection.
         return {
           ok: true,
-          mode: "live",
+          mode: "configured",
           connected: true,
-          detail: trust.reason,
+          detail: `${trust.reason} (Configuration check only — no live call.)`,
         };
       }
       return {
@@ -326,4 +336,34 @@ async function probeTwilio(): Promise<PlatformTestResult> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Real storage probe — lists buckets with the service-role key and checks
+ * every bucket the code uses exists with the expected privacy. Never reads
+ * or writes objects.
+ */
+async function probeStorage(): Promise<PlatformTestResult> {
+  const health = await getStorageBucketHealth();
+  if (!health.ok) {
+    return { ok: true, mode: "live", connected: false, detail: health.error };
+  }
+  const total = health.buckets.length;
+  if (health.missing.length === 0 && health.misconfigured.length === 0) {
+    return {
+      ok: true,
+      mode: "live",
+      connected: true,
+      detail: `All ${total} buckets exist in Supabase with the expected privacy.`,
+    };
+  }
+  const parts: string[] = [];
+  if (health.missing.length) parts.push(`missing: ${health.missing.join(", ")}`);
+  if (health.misconfigured.length) parts.push(`wrong privacy: ${health.misconfigured.join(", ")}`);
+  return {
+    ok: true,
+    mode: "live",
+    connected: false,
+    detail: `${total - health.missing.length} of ${total} buckets exist — ${parts.join("; ")}.`,
+  };
 }

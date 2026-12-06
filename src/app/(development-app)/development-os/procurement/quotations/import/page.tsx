@@ -123,10 +123,9 @@ export default async function QuotationImportPage({
             </div>
             <h1>Quotation import</h1>
             <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-              Paste vendor quote rows from a spreadsheet, upload an XLSX file, or
-              — in Sprint 4.5 — connect Google Sheets. The wizard groups rows by
-              vendor and creates one procurement_quotations row per (PR, vendor)
-              pair.
+              Paste vendor quote rows from a spreadsheet or upload an XLSX file.
+              The wizard groups rows by vendor and creates one quotation per
+              purchase request and vendor.
             </p>
           </div>
           <div className="actions">

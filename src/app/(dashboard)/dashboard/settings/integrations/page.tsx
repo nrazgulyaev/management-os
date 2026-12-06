@@ -66,7 +66,7 @@ const CATALOG_META: Record<
   ai_anthropic: {
     name: "AI providers",
     description:
-      "Anthropic / OpenAI / Gemini. Per-org per-agent keys, encrypted at rest, with a real test-connection.",
+      "Platform Anthropic key (Test connection calls Anthropic). Optional per-agent keys per workspace, encrypted at rest.",
     icon: <Sparkles className="w-5 h-5" />,
     scope: "per-org",
     configureHref: "/dashboard/settings/ai-agents",
@@ -94,11 +94,11 @@ const CATALOG_META: Record<
     scope: "platform",
   },
   stripe_billing: {
-    name: "Stripe Connect / PSP",
+    name: "Stripe billing / card payments",
     description:
-      "Subscription billing + payment capture. Deferred until launch — manual mark-paid only today.",
+      "Platform subscription billing and online card capture. Deferred until launch — manual mark-paid only today.",
     icon: <CreditCard className="w-5 h-5" />,
-    scope: "per-org",
+    scope: "platform",
     configureHref: "/dashboard/payments/providers",
   },
   ota_push: {
@@ -117,8 +117,8 @@ const CATALOG_META: Record<
     configureHref: "/dashboard/system/storage",
   },
   supabase_auth: {
-    name: "Auth (Supabase + Google OAuth)",
-    description: "Sign-in, magic links, MFA, Google sign-in. Platform-wide.",
+    name: "Auth (Supabase)",
+    description: "E-mail + password sign-in, password reset, MFA. Platform-wide.",
     icon: <KeyRound className="w-5 h-5" />,
     scope: "platform",
   },

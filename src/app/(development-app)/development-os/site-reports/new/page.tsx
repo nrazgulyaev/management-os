@@ -508,7 +508,7 @@ export default async function NewSiteReportPage({
             <textarea
               name="summary"
               rows={4}
-              placeholder="Operator's narrative for the day. AI translation pipeline (Stage 3) auto-translates this for non-English speakers."
+              placeholder="Operator's narrative for the day."
               className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm"
             />
           </Field>
