@@ -447,7 +447,6 @@ test("capital-account page surfaces all 6 balance buckets", () => {
 
 const BUYER_PORTAL_ROUTES = [
   "src/app/(buyer-portal)/layout.tsx",
-  "src/app/(buyer-portal)/buyer-portal/page.tsx",
   "src/app/(buyer-portal)/buyer-portal/login/page.tsx",
   "src/app/(buyer-portal)/buyer-portal/dashboard/page.tsx",
   "src/app/(buyer-portal)/buyer-portal/units/page.tsx",

@@ -91,7 +91,7 @@ test("signup: trial tenant is tier 'starter' with an audit event; admin label; b
   assert.match(signup, /action: "organization\.signup"/);
   assert.equal(humaniseRole("super_admin"), "Workspace admin");
   assert.equal(humaniseRole("property_manager"), "Property Manager");
-  assert.match(read("src/app/(dashboard)/dashboard/billing/page.tsx"), /redirect\("\/dashboard\/billing\/upgrade"\)/);
+  assert.match(read("next.config.mjs"), /source: "\/dashboard\/billing", destination: "\/dashboard\/billing\/upgrade"/);
   const css = read("src/styles/components/forms.css");
   assert.match(css, /\.check \.box \{\n  width: 18px; height: 18px; flex: none;/);
   assert.match(css, /\.check input \{[^}]*position: absolute; opacity: 0;/);

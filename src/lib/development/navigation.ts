@@ -262,7 +262,7 @@ export const developmentAppNav: NavGroup[] = [
         icon: MessageSquare,
       },
       {
-        href: `${DEVELOPMENT_APP_PATH}/marketing/manager-performance`,
+        href: `${DEVELOPMENT_APP_PATH}/marketing/performance`,
         label: "Manager performance",
         icon: Gauge,
       },
@@ -542,7 +542,7 @@ export const developmentAppNav: NavGroup[] = [
     label: "Roadmap",
     items: [
       {
-        href: `${DEVELOPMENT_APP_PATH}/quantity-surveying`,
+        href: `${DEVELOPMENT_APP_PATH}/cabinets/qs`,
         label: "Quantity surveying",
         icon: Calculator,
         badge: "soon",

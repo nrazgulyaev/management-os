@@ -1073,7 +1073,7 @@ test("sidebar nav has 6 MARKETING entries", () => {
     "/marketing/campaigns",
     "/marketing/content",
     "/marketing/conversations",
-    "/marketing/manager-performance",
+    "/marketing/performance",
   ]) {
     assert.ok(src.includes(href), `nav missing ${href}`);
   }
@@ -1089,8 +1089,12 @@ test("marketing dashboard page exists", () => {
   );
 });
 
-test("lead sources pages exist (list + detail + new)", () => {
-  for (const path of ["page.tsx", "[key]/page.tsx", "new/page.tsx"]) {
+const cfgRedirect = (src: string, dest: string) =>
+  read("next.config.mjs").includes(`source: "${src}", destination: "${dest}"`);
+
+test("lead sources pages exist (list + detail; /new redirects to the list)", () => {
+  assert.ok(cfgRedirect("/development-os/marketing/lead-sources/new", "/development-os/marketing/lead-sources"));
+  for (const path of ["page.tsx", "[key]/page.tsx"]) {
     assert.ok(
       exists(`src/app/(development-app)/development-os/marketing/lead-sources/${path}`),
       `lead-sources/${path} missing`,
@@ -1098,12 +1102,12 @@ test("lead sources pages exist (list + detail + new)", () => {
   }
 });
 
-test("campaigns pages exist (list + detail + costs + new)", () => {
+test("campaigns pages exist (list + detail + costs; /new redirects to the list)", () => {
+  assert.ok(cfgRedirect("/development-os/marketing/campaigns/new", "/development-os/marketing/campaigns"));
   for (const path of [
     "page.tsx",
     "[code]/page.tsx",
     "[code]/costs/page.tsx",
-    "new/page.tsx",
   ]) {
     assert.ok(
       exists(`src/app/(development-app)/development-os/marketing/campaigns/${path}`),
@@ -1135,8 +1139,9 @@ test("conversations pages exist (list + detail)", () => {
   }
 });
 
-test("manager performance pages exist (list + detail)", () => {
-  for (const path of ["page.tsx", "[managerId]/page.tsx"]) {
+test("manager performance: index redirects to /marketing/performance; detail page exists", () => {
+  assert.ok(cfgRedirect("/development-os/marketing/manager-performance", "/development-os/marketing/performance"));
+  for (const path of ["[managerId]/page.tsx"]) {
     assert.ok(
       exists(
         `src/app/(development-app)/development-os/marketing/manager-performance/${path}`,

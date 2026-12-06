@@ -405,7 +405,7 @@ test("Cabinets sidebar group precedes Marketing group", () => {
 test("my-cabinet redirect page exists", () => {
   assert.ok(
     exists(
-      "src/app/(development-app)/development-os/cabinets/my-cabinet/page.tsx",
+      "src/app/(development-app)/development-os/cabinets/my-cabinet/route.ts",
     ),
   );
 });
@@ -995,7 +995,7 @@ test("users-and-roles admin page selects from app_user_roles", () => {
 
 test("my-cabinet redirect uses resolveLandingPageForUserId server-side", () => {
   const src = read(
-    "src/app/(development-app)/development-os/cabinets/my-cabinet/page.tsx",
+    "src/app/(development-app)/development-os/cabinets/my-cabinet/route.ts",
   );
   assert.match(src, /resolveLandingPageForUserId/);
   assert.match(src, /redirect\(/);

@@ -36,9 +36,10 @@ test("migration 0189 unwraps only string values whose text is a JSON object/arra
 });
 
 test("duplicated Dev OS platform pages redirect to Platform OS", () => {
-  assert.match(read(`${DEV}/page.tsx`), /redirect\("\/platform"\)/);
-  assert.match(read(`${DEV}/usage/page.tsx`), /redirect\("\/platform\/usage"\)/);
-  assert.match(read(`${DEV}/organizations/page.tsx`), /redirect\("\/platform\/organizations"\)/);
+  const cfg = read("next.config.mjs");
+  assert.match(cfg, /source: "\/development-os\/platform", destination: "\/platform"/);
+  assert.match(cfg, /source: "\/development-os\/platform\/usage", destination: "\/platform\/usage"/);
+  assert.match(cfg, /source: "\/development-os\/platform\/organizations", destination: "\/platform\/organizations"/);
   assert.match(read(`${DEV}/organizations/[code]/page.tsx`), /redirect\(`\/platform\/\$\{encodeURIComponent\(code\)\}`\)/);
 });
 
