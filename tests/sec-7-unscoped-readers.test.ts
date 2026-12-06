@@ -11,7 +11,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 const read = (p: string) => readFileSync(p, "utf8");
 
@@ -36,21 +36,26 @@ test("SEC-7: AI usage is the caller's org only — no first-active-org, no NULL-
   assert.equal((usage.match(/eq\(aiAssistantRuns\.organizationId, orgId\)/g) ?? []).length, 3);
 });
 
-test("SEC-7: every AI run writer stamps the organisation", () => {
-  const files: Array<[string, number]> = [
-    ["src/lib/development/ai/translator.ts", 3],
-    ["src/lib/development/ai/construction-supervisor.ts", 2],
-    ["src/lib/development/ai/photo-analyst.ts", 2],
-    ["src/lib/development/server/lead-actions.ts", 2],
-  ];
-  for (const [f, n] of files) {
-    const s = read(f);
-    const blocks = s.split(/\.insert\(aiAssistantRuns\)/).slice(1);
-    assert.equal(blocks.length, n, f);
-    for (const b of blocks) {
-      assert.match(b.slice(0, 200), /organizationId/, `${f}: run insert without organizationId`);
+test("SEC-7: every AI run writer stamps the organisation (whole src/ scan)", () => {
+  const missing: string[] = [];
+  let writers = 0;
+  const walk = (dir: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = `${dir}/${e.name}`;
+      if (e.isDirectory()) walk(p);
+      else if (/\.(ts|tsx)$/.test(e.name)) {
+        const s = read(p);
+        for (const m of s.matchAll(/\.insert\(\s*aiAssistantRuns\s*\)/g)) {
+          writers += 1;
+          const block = s.slice(m.index! + m[0].length, m.index! + m[0].length + 300).split(".returning")[0]!;
+          if (!block.includes("organizationId")) missing.push(`${p}:${s.slice(0, m.index).split("\n").length}`);
+        }
+      }
     }
-  }
+  };
+  walk("src");
+  assert.ok(writers >= 17, `found only ${writers} writers`);
+  assert.deepEqual(missing, []);
 });
 
 test("SEC-7: resource-conflict alerts carry the pool's org and are unique per org", () => {

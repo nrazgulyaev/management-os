@@ -1,5 +1,6 @@
 import "server-only";
 
+import { parseModelJson } from "@/lib/ai/parse-model-json";
 import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -306,7 +307,7 @@ function safeParseJson(s: string): {
   source_language?: string;
 } | null {
   try {
-    return JSON.parse(s);
+    return parseModelJson(s) as ReturnType<typeof safeParseJson>;
   } catch {
     return null;
   }

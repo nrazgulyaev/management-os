@@ -118,6 +118,7 @@ export async function processInboundMessage(
   let classification: ClassificationResult;
   try {
     classification = await classifyMessage({
+      organizationId: resolvedOrgId,
       senderEntityType: sender.entityType,
       senderEntityName: sender.entityName,
       body: bodyForClassifier,

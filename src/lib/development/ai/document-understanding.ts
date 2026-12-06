@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { parseModelJson } from "@/lib/ai/parse-model-json";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { documents } from "@/lib/db/schema/documents";
@@ -144,6 +145,7 @@ export async function extractFromDocument(input: {
     const [run] = await db
       .insert(aiAssistantRuns)
       .values({
+        organizationId: doc.organizationId,
         assistantKey: DOCUMENT_UNDERSTANDING_KEY,
         runType: "scheduled",
         status: "budget_exceeded",
@@ -162,6 +164,7 @@ export async function extractFromDocument(input: {
   const [run] = await db
     .insert(aiAssistantRuns)
     .values({
+      organizationId: doc.organizationId,
       assistantKey: DOCUMENT_UNDERSTANDING_KEY,
       runType: "scheduled",
       status: "running",
@@ -234,7 +237,7 @@ export async function extractFromDocument(input: {
   // 7) Parse + Zod validate.
   let parsed;
   try {
-    const raw = JSON.parse(providerResp.content);
+    const raw = parseModelJson(providerResp.content);
     parsed = ResponseSchema.parse(
       isLive ? raw : synthesizeDryRun(raw, input.documentType),
     );
@@ -368,6 +371,18 @@ export async function findDocumentsNeedingExtraction(
       and(
         sql`${documents.documentType} IN ('receipt','invoice','delivery_note','contract')`,
         isNull(aiDocumentExtractions.id),
+        // PLAT-1: once scheduled, documents that can never be read were
+        // retried (and the run marked failed) every 30 minutes forever.
+        // No file → never a target; a failed attempt → back off 24 h.
+        isNotNull(documents.storageBucket),
+        isNotNull(documents.storagePath),
+        sql`NOT EXISTS (
+          SELECT 1 FROM ${aiAssistantRuns} r
+           WHERE r.assistant_key = ${DOCUMENT_UNDERSTANDING_KEY}
+             AND r.status = 'failed'
+             AND r.created_at > now() - interval '24 hours'
+             AND r.input_summary LIKE 'document=' || ${documents.id}::text || ' %'
+        )`,
       ),
     )
     .orderBy(documents.createdAt)

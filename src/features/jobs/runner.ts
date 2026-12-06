@@ -1,5 +1,6 @@
 import "server-only";
 
+import { dbErrorText } from "@/lib/db/errors";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
@@ -189,7 +190,7 @@ export async function withJobRun(
     );
     return { jobRunId: handle.id, outcome };
   } catch (e) {
-    const message = e instanceof Error ? e.message : "unknown error";
+    const message = dbErrorText(e); // underlying cause, not drizzle's "Failed query: …" wrapper
     logger.error("Job threw inside withJobRun", {
       area: "jobs.runner",
       jobKey,

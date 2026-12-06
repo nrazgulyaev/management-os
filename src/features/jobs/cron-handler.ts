@@ -1,5 +1,6 @@
 import "server-only";
 
+import { dbErrorText } from "@/lib/db/errors";
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronAuthFromRequest } from "./auth";
 import { executeAllJobs, executeJob, type JobKey } from "./actions";
@@ -42,7 +43,7 @@ export async function handleCronJobRequest(
       metrics: outcome.metrics,
     });
   } catch (e) {
-    const message = e instanceof Error ? e.message : "uncaught error";
+    const message = dbErrorText(e); // underlying cause, not drizzle's "Failed query: …" wrapper
     logger.error("Cron job threw an uncaught error", {
       area: "cron.handler",
       jobKey,
