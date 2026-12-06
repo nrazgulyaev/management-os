@@ -42,7 +42,10 @@ test("0191: repeats 0098–0102 verbatim and idempotently", () => {
 });
 
 test("migrate.ts records who actually executed a forced re-run", () => {
-  assert.match(read("scripts/migrate.ts"), /ON CONFLICT \(filename\) DO UPDATE SET applied_at = now\(\), applied_by = EXCLUDED\.applied_by/);
+  const m = read("scripts/migrate.ts");
+  assert.match(m, /client.unsafe\(PIN_SEARCH_PATH \+ sqlText\)/);
+  assert.match(m, /SET search_path TO "\$user", public, extensions;/);
+  assert.match(m, /ON CONFLICT \(filename\) DO UPDATE SET applied_at = now\(\), applied_by = EXCLUDED\.applied_by/);
 });
 
 test("AUTH-1: both recovery senders use the APP_BASE_URL-based helper", () => {

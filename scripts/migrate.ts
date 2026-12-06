@@ -1,6 +1,6 @@
 /**
  * Apply migrations against `DIRECT_URL` (preferred) or `DATABASE_URL` in
- * lexical order, tracking applied files in `_arconique_migrations`.
+ * lexical order, tracking applied files in `public._arconique_migrations`.
  *
  *   npx tsx scripts/migrate.ts          # apply all pending
  *   npx tsx scripts/migrate.ts 0037     # only files starting with "0037"
@@ -9,11 +9,11 @@
  *
  * Each migration is hand-authored and idempotent. Re-running with no
  * pending migrations completes in < 2 seconds: a single SELECT against
- * `_arconique_migrations`.
+ * `public._arconique_migrations`.
  *
  * The first time this runner sees a database that already has
  * migrations 0000..NNNN applied (the legacy state — Stage 2.2.B and
- * earlier), it backfills those names into `_arconique_migrations` so
+ * earlier), it backfills those names into `public._arconique_migrations` so
  * the next run sees them as applied. Detection: the legacy schema
  * always has `app_users` (created in 0000); when present without a
  * registry row, we backfill every `.sql` file whose lexical prefix is
@@ -47,6 +47,14 @@ async function main() {
     process.exit(1);
   }
 
+  // The Supabase pooler (transaction mode, :6543) hands each transaction to
+  // a shared backend. A session-level `SET search_path` left behind by
+  // another client (pg_dump does `set_config('search_path', '', false)`)
+  // makes every unqualified CREATE fail with 3F000 "no schema has been
+  // selected to create in". Pin the path in the same simple-query batch as
+  // each migration so it always runs against public.
+  const PIN_SEARCH_PATH = `SET search_path TO "$user", public, extensions;\n`;
+
   const client = postgres(url!, {
     max: 1,
     prepare: false,
@@ -57,8 +65,8 @@ async function main() {
   try {
     // 1) Ensure the registry exists. The registry is a tiny table and is
     // intentionally NOT under RLS (operational metadata only).
-    await client.unsafe(`
-      CREATE TABLE IF NOT EXISTS _arconique_migrations (
+    await client.unsafe(PIN_SEARCH_PATH + `
+      CREATE TABLE IF NOT EXISTS public._arconique_migrations (
         filename TEXT PRIMARY KEY,
         applied_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         applied_by TEXT
@@ -71,7 +79,7 @@ async function main() {
     // can prove is applied (we use 0036 as the Stage 2.2.B marker via
     // `dev_notification_rules` table).
     const [{ count: registered }] = await client.unsafe<{ count: number }[]>(
-      `SELECT count(*)::int AS count FROM _arconique_migrations`,
+      `SELECT count(*)::int AS count FROM public._arconique_migrations`,
     );
     if (registered === 0) {
       const [{ exists: hasAppUsers }] = await client.unsafe<{ exists: boolean }[]>(
@@ -99,7 +107,7 @@ async function main() {
           );
           for (const file of backfill) {
             await client`
-              INSERT INTO _arconique_migrations (filename, applied_by)
+              INSERT INTO public._arconique_migrations (filename, applied_by)
               VALUES (${file}, ${"legacy_backfill"})
               ON CONFLICT (filename) DO NOTHING
             `;
@@ -112,7 +120,7 @@ async function main() {
     const applied = new Set(
       (
         await client.unsafe<{ filename: string }[]>(
-          `SELECT filename FROM _arconique_migrations`,
+          `SELECT filename FROM public._arconique_migrations`,
         )
       ).map((r) => r.filename),
     );
@@ -130,9 +138,9 @@ async function main() {
       const startedAt = Date.now();
       console.log(`  → ${file}`);
       const sqlText = await readFile(path, "utf8");
-      await client.unsafe(sqlText);
+      await client.unsafe(PIN_SEARCH_PATH + sqlText);
       await client`
-        INSERT INTO _arconique_migrations (filename, applied_by)
+        INSERT INTO public._arconique_migrations (filename, applied_by)
         VALUES (${file}, ${"migrate.ts"})
         ON CONFLICT (filename) DO UPDATE SET applied_at = now(), applied_by = EXCLUDED.applied_by
       `;
