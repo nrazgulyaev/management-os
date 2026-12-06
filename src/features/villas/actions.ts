@@ -13,6 +13,7 @@ import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { createVillaSchema } from "./schema";
 import type { ActionResult } from "@/features/projects/actions";
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 
 const idSchema = z.string().uuid();
 
@@ -95,10 +96,10 @@ export async function createVillaAction(
       .returning({ id: villas.id });
     id = row.id;
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Insert failed";
+    const msg = dbErrorText(err);
     return {
       ok: false,
-      error: msg.includes("unique") ? "Unit code already exists in this project." : msg,
+      error: isUniqueViolation(err) ? "Unit code already exists in this project." : msg,
     };
   }
 
@@ -182,10 +183,10 @@ export async function updateVillaAction(
       })
       .where(eq(villas.id, id.data));
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Update failed";
+    const msg = dbErrorText(err);
     return {
       ok: false,
-      error: msg.includes("unique") ? "Unit code already exists in this project." : msg,
+      error: isUniqueViolation(err) ? "Unit code already exists in this project." : msg,
     };
   }
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
@@ -113,8 +114,8 @@ export async function createDevelopmentProject(
 
     return { ok: true, slug: project.slug };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Unknown error";
-    if (msg.includes("projects_slug_key") || msg.includes("duplicate key")) {
+    const msg = dbErrorText(err);
+    if (isUniqueViolation(err)) {
       return {
         ok: false,
         error: `A project with the slug "${slug}" already exists. Pick a different name.`,

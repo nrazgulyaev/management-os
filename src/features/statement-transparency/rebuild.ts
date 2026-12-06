@@ -1,3 +1,4 @@
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import "server-only";
 
 import { and, between, eq, gte, inArray, lte } from "drizzle-orm";
@@ -624,11 +625,8 @@ async function upsertOpenWarnings(
       });
       inserted += 1;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (
-        msg.includes("statement_reconciliation_warnings_open_unique") ||
-        msg.includes("unique")
-      ) {
+      const msg = dbErrorText(err);
+      if (isUniqueViolation(err)) {
         skipped += 1;
         continue;
       }

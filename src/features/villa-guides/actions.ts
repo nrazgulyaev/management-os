@@ -1,5 +1,6 @@
 "use server";
 
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
@@ -164,8 +165,8 @@ export async function upsertGuideSectionAction(
       sectionId = row?.id;
     }
   } catch (err) {
-    const raw = err instanceof Error ? err.message : String(err);
-    if (raw.includes("23505")) {
+    const raw = dbErrorText(err);
+    if (isUniqueViolation(err)) {
       return {
         ok: false,
         error: "A section with this key already exists for this villa or project.",

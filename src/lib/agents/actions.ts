@@ -16,6 +16,7 @@
  * fingerprint.
  */
 
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
@@ -113,8 +114,8 @@ export async function createPlatformAgent(
       .returning({ id: platformAgentConfigs.id });
     agentId = row.id;
   } catch (err) {
-    const raw = err instanceof Error ? err.message : String(err);
-    if (raw.includes("23505")) {
+    const raw = dbErrorText(err);
+    if (isUniqueViolation(err)) {
       return {
         ok: false,
         error: `Agent code "${parsed.data.agentCode}" already exists.`,

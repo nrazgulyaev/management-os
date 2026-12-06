@@ -1,5 +1,6 @@
 "use server";
 
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -109,10 +110,10 @@ export async function createBookingByTypeAction(
       .returning({ id: bookings.id });
     id = row.id;
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Insert failed";
+    const msg = dbErrorText(err);
     return {
       ok: false,
-      error: msg.includes("unique") ? "Booking code collided — try again." : msg,
+      error: isUniqueViolation(err) ? "Booking code collided — try again." : msg,
     };
   }
 

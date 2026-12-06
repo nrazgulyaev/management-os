@@ -7,6 +7,7 @@ import {
 } from "@/lib/db/schema/whatsapp";
 import { getWhatsAppProvider} from "@/lib/whatsapp/providers";
 import { resolveOrgFromReceivingNumber } from "@/lib/development/whatsapp/phone-resolver";
+import { isUniqueViolation } from "@/lib/db/errors";
 
 /**
  * WhatsApp inbound webhook endpoint.
@@ -165,10 +166,7 @@ export async function POST(request: NextRequest) {
     messageId = inserted.id;
   } catch (err) {
     // Unique-violation = replay.
-    if (
-      err instanceof Error &&
-      /unique|duplicate/i.test(err.message)
-    ) {
+    if (isUniqueViolation(err)) {
       isReplay = true;
     } else {
       await db

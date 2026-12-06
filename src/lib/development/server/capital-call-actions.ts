@@ -1,5 +1,6 @@
 "use server";
 
+import { isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -245,10 +246,8 @@ export async function issueCapitalCallAction(
       // SQLSTATE 23505); rethrow anything else immediately. The pg error
       // carries `.code === "23505"` and its message also includes it — match
       // both for robustness (mirrors the 23505 handling elsewhere in src).
-      const code = (err as { code?: unknown } | null)?.code;
-      const message = err instanceof Error ? err.message : String(err);
-      const isUniqueViolation = code === "23505" || message.includes("23505");
-      if (isUniqueViolation && attempt < MAX_REF_ATTEMPTS - 1) {
+      const isUnique = isUniqueViolation(err);
+      if (isUnique && attempt < MAX_REF_ATTEMPTS - 1) {
         continue;
       }
       throw err;

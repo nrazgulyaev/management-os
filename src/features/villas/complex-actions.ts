@@ -11,6 +11,7 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requireOrgId } from "@/features/auth/require-org";
 import { canManageEntity } from "@/features/auth/permissions";
 import type { ActionResult } from "@/features/projects/actions";
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 
 /**
  * Create a villa complex in one shot: a project, then villa TYPES
@@ -136,10 +137,10 @@ export async function createComplexAction(
       totalVillas += t.count;
     }
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Insert failed";
+    const msg = dbErrorText(err);
     return {
       ok: false,
-      error: msg.includes("unique")
+      error: isUniqueViolation(err)
         ? "A code or slug collided — try a slightly different complex name."
         : msg,
     };
