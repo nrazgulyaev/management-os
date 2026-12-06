@@ -84,14 +84,28 @@ export async function createVillaAction(
         assetTypeId: villaType.id,
         status: d.status,
         bedrooms: d.bedrooms,
-        bathrooms: d.bathrooms !== undefined ? String(d.bathrooms) : null,
-        builtAreaSqm: d.builtAreaSqm !== undefined ? String(d.builtAreaSqm) : null,
-        landAreaSqm: d.landAreaSqm !== undefined ? String(d.landAreaSqm) : null,
-        poolAreaSqm: d.poolAreaSqm !== undefined ? String(d.poolAreaSqm) : null,
-        viewType: d.viewType && d.viewType !== "" ? d.viewType : null,
+        // Only columns whose input was submitted are written: the row
+        // quick-edit omits bathrooms / areas / view and must not wipe them.
+        ...(formData.has("bathrooms") && {
+          bathrooms: d.bathrooms !== undefined ? String(d.bathrooms) : null,
+        }),
+        ...(formData.has("builtAreaSqm") && {
+          builtAreaSqm: d.builtAreaSqm !== undefined ? String(d.builtAreaSqm) : null,
+        }),
+        ...(formData.has("landAreaSqm") && {
+          landAreaSqm: d.landAreaSqm !== undefined ? String(d.landAreaSqm) : null,
+        }),
+        ...(formData.has("poolAreaSqm") && {
+          poolAreaSqm: d.poolAreaSqm !== undefined ? String(d.poolAreaSqm) : null,
+        }),
+        ...(formData.has("viewType") && {
+          viewType: d.viewType && d.viewType !== "" ? d.viewType : null,
+        }),
         managementModel: d.managementModel,
-        currentNightlyRateUsd:
-          d.currentNightlyRateUsd !== undefined ? String(d.currentNightlyRateUsd) : null,
+        ...(formData.has("currentNightlyRateUsd") && {
+          currentNightlyRateUsd:
+            d.currentNightlyRateUsd !== undefined ? String(d.currentNightlyRateUsd) : null,
+        }),
       })
       .returning({ id: villas.id });
     id = row.id;

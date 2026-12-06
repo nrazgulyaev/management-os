@@ -8,6 +8,7 @@ import {
   ResumeRuleButton,
 } from "@/components/guest-journey/journey-buttons";
 import { EditGuestJourneyRuleForm } from "@/components/guest-journey/edit-rule-form";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Journey rule" };
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export default async function JourneyRuleDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const rule = await getGuestJourneyRule(id);
   if (!rule) notFound();
   return (

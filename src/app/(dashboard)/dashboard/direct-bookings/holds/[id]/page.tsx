@@ -5,6 +5,7 @@ import { getHoldById } from "@/features/direct-booking/services";
 import { adminHoldStatusLabel } from "@/features/direct-booking/hold-pure";
 import { CancelHoldButton } from "@/components/direct-booking/admin-buttons";
 import { requireOrgId } from "@/features/auth/require-org";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Hold detail" };
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function HoldDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const organizationId = await requireOrgId();
   const hold = await getHoldById(id, organizationId);
   if (!hold) notFound();

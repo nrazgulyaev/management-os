@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { paymentProcessorConnections } from "@/lib/db/schema/payment-processors";
 import { PaymentConnectionActions } from "@/components/payments/connection-actions-buttons";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Payment processor connection" };
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function PaymentConnectionDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) {
     return <p className="p-6">Database not configured.</p>;

@@ -26,6 +26,7 @@ import { RealtimeHandoffAdminClient } from "@/components/guest-ai/realtime-hando
 import { hasPermission } from "@/features/auth/permission-matrix";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Concierge AI handoff" };
 export const dynamic = "force-dynamic";
@@ -63,6 +64,7 @@ export default async function HandoffDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const organizationId = await requireOrgId();
   const detail = await getHandoffDetail(id);
   if (!detail) notFound();

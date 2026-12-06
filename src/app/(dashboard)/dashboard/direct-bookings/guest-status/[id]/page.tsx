@@ -7,6 +7,7 @@ import {
   RebuildSnapshotButton,
   AdminQueueNotificationForm,
 } from "@/components/direct-booking/guest-status-buttons";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Guest status detail" };
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ export default async function GuestStatusDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const s = await getAdminSnapshotById(id);
   if (!s) notFound();
   return (

@@ -9,6 +9,7 @@ import { listVillaCalendarBlocks } from "@/features/availability/services";
 import { getCurrentVillaReadiness } from "@/features/readiness/services";
 import { quoteForRange } from "@/features/pricing/services";
 import { quoteDynamicCalendar } from "@/features/dynamic-pricing/services";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Villa availability" };
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ export default async function VillaAvailabilityPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) notFound();
 

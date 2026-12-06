@@ -45,7 +45,6 @@ test("10.E.4: 3 new archive actions shipped (contact / place / wifi)", () => {
   for (const fn of [
     "archiveEmergencyContactAction",
     "archiveNeighborhoodPlaceAction",
-    "archiveWifiCredentialAction",
   ]) {
     assert.match(src, new RegExp(`export async function ${fn}\\b`));
   }
@@ -69,7 +68,6 @@ test("10.E.4: every new archive action gates on villa_guide.write + soft-deletes
   for (const fn of [
     "archiveEmergencyContactAction",
     "archiveNeighborhoodPlaceAction",
-    "archiveWifiCredentialAction",
   ]) {
     const body = src.match(
       new RegExp(`export async function ${fn}\\b[\\s\\S]*?return \\{ ok: true \\};`),
@@ -81,12 +79,26 @@ test("10.E.4: every new archive action gates on villa_guide.write + soft-deletes
   }
 });
 
+test("10.E.4: Wi-Fi archive/restore share one gated, org-checked, audited status writer", () => {
+  const src = read(ACTIONS);
+  const body = src.match(
+    /async function setWifiCredentialStatus\b[\s\S]*?return \{ ok: true \};/,
+  )?.[0];
+  assert.ok(body, "setWifiCredentialStatus body not found");
+  assert.match(body!, /requirePermission\("villa_guide\.write"\)/);
+  assert.match(body!, /anchorBelongsToOrg/);
+  assert.match(body!, /\.set\(\{ status, /);
+  assert.match(body!, /recordAuditEvent/);
+  assert.match(body!, /if \(!row\)\s*return \{\s*ok:\s*false/);
+  assert.match(src, /export async function archiveWifiCredentialAction[\s\S]{0,160}setWifiCredentialStatus\(formData, "archived"\)/);
+  assert.match(src, /export async function restoreWifiCredentialAction[\s\S]{0,160}setWifiCredentialStatus\(formData, "active"\)/);
+});
+
 test("10.E.4: archive actions return 'not found' when row missing", () => {
   const src = read(ACTIONS);
   for (const fn of [
     "archiveEmergencyContactAction",
     "archiveNeighborhoodPlaceAction",
-    "archiveWifiCredentialAction",
   ]) {
     const body = src.match(
       new RegExp(`export async function ${fn}\\b[\\s\\S]*?return \\{ ok: true \\};`),

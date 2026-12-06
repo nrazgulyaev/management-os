@@ -20,6 +20,7 @@ import {
 } from "@/features/utilities/rollup-pure";
 import { RecordReadingForm } from "@/components/utilities/record-reading-form";
 import { CreateReminderForm } from "@/components/utilities/create-reminder-form";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Utility account" };
 export const dynamic = "force-dynamic";
@@ -40,6 +41,7 @@ export default async function UtilityAccountDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const [account, readings, reminders] = await Promise.all([
     getUtilityAccountById(id),
     // 400 covers >12 months of history for the trend; the table below

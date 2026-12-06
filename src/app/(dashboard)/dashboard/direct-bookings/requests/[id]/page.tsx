@@ -34,6 +34,7 @@ import {
   directBookingGuestNotifications,
   directBookingGuestMessageThreads,
 } from "@/lib/db/schema/direct-booking-guest";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Direct booking request" };
 export const dynamic = "force-dynamic";
@@ -69,6 +70,7 @@ export default async function DirectBookingRequestDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   // TENANCY: resolve the caller's org up front and AND it into the request load
   // so a cross-org request id → notFound(). Reused below to scope the deposit
   // read and the inline guest-status selects.

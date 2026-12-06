@@ -6,6 +6,7 @@ import { payrollRuns } from "@/lib/db/schema/payroll";
 import { requireOrgId } from "@/features/auth/require-org";
 import { Card, Kpi, HandoffBadge } from "@/components/dashboard/primitives";
 import { listRunExpenseLines, listRunPayslips } from "@/features/payroll/services";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Payroll run · payslips" };
 export const dynamic = "force-dynamic";
@@ -33,6 +34,7 @@ async function getRun(id: string) {
 
 export default async function PayrollRunPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const run = await getRun(id);
   if (!run) notFound();
 

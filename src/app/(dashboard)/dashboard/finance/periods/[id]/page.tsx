@@ -4,6 +4,7 @@ import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { PeriodPill } from "@/components/finance/period-pill";
 import { getStatementPeriodById, listOwnerStatements } from "@/features/finance/services";
 import { setPeriodStatusAction } from "@/features/finance/actions";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Period" };
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export default async function PeriodDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const period = await getStatementPeriodById(id);
   if (!period) notFound();
 

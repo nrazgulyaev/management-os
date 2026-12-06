@@ -19,6 +19,7 @@ import {
 import { landingPathFor } from "@/features/auth/products-access-pure";
 import { sendEmail, welcomeEmailTemplate } from "@/features/email";
 import { recordSecurityEvent } from "@/features/security-baseline/security-events";
+import { recordAuditEvent } from "@/features/audit/services";
 
 /**
  * Stage 10.I.5 — Public signup flow.
@@ -199,6 +200,11 @@ export async function signupAction(
       trialStartedAt: now,
       trialEndsAt,
       trialStatus: "active",
+      // Display tier for platform lists (legacy CHECK set); the canonical
+      // plan is org_subscriptions.plan_code = 'trial'. Same mapping as the
+      // onboarding API (trial → starter). The column defaults to 'internal',
+      // which made every self-serve tenant look like the house org.
+      subscriptionTier: "starter",
     })
     .returning({ id: organizations.id });
 
@@ -275,6 +281,23 @@ export async function signupAction(
       trialEndsAt,
     });
   }
+
+  // 5d) Audit trail for the tenant's creation (platform + tenant views).
+  await recordAuditEvent({
+    actorUserId: appUser.id,
+    organizationId: createdOrg.id,
+    action: "organization.signup",
+    entityType: "organization",
+    entityId: createdOrg.id,
+    after: {
+      organizationCode: orgCode,
+      products,
+      planCode: "trial",
+      trialEndsAt: trialEndsAt.toISOString(),
+    },
+  }).catch(() => {
+    /* an audit write must never fail a completed signup */
+  });
 
   // 6) Welcome email (no-op until 10.L wires Resend).
   await sendEmail(emailLower, welcomeEmailTemplate, {

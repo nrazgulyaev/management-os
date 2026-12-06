@@ -25,6 +25,7 @@ import {
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { listAppUsers } from "@/features/auth/users-service";
 import { TaskAssignControl } from "@/components/operations/task-assign-control";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Operations · Task" };
@@ -35,6 +36,7 @@ export default async function OperationTaskDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const task = await getOperationTaskById(id);
   if (!task) notFound();
   const ctx = await getCurrentUserContext();

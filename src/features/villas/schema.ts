@@ -9,7 +9,19 @@ export const villaStatusEnum = z.enum([
   "maintenance_blocked",
   "owner_stay",
   "out_of_service",
+  // DB CHECK (villas_status_check) also allows these; the form offers them
+  // and Archive writes "archived", so the schema must accept them or an
+  // archived villa can never be re-saved.
+  "available",
+  "archived",
 ]);
+/** An empty numeric input means "no value", not 0 (z.coerce turns "" into 0). */
+const optionalNumber = (max: number) =>
+  z.preprocess(
+    (v) => (v === "" || v === null ? undefined : v),
+    z.coerce.number().min(0).max(max).optional(),
+  );
+
 export const villaModelEnum = z.enum(["individual", "pooled", "hybrid"]);
 
 export const createVillaSchema = z.object({
@@ -23,13 +35,13 @@ export const createVillaSchema = z.object({
   name: z.string().max(160).optional().or(z.literal("")),
   status: villaStatusEnum.default("ready"),
   bedrooms: z.coerce.number().int().min(0).max(20).default(0),
-  bathrooms: z.coerce.number().min(0).max(20).optional(),
-  builtAreaSqm: z.coerce.number().min(0).max(5000).optional(),
-  landAreaSqm: z.coerce.number().min(0).max(50000).optional(),
-  poolAreaSqm: z.coerce.number().min(0).max(2000).optional(),
+  bathrooms: optionalNumber(20),
+  builtAreaSqm: optionalNumber(5000),
+  landAreaSqm: optionalNumber(50000),
+  poolAreaSqm: optionalNumber(2000),
   viewType: z.string().max(64).optional().or(z.literal("")),
   managementModel: villaModelEnum.default("individual"),
-  currentNightlyRateUsd: z.coerce.number().min(0).max(20000).optional(),
+  currentNightlyRateUsd: optionalNumber(20000),
 });
 
 export type CreateVillaInput = z.infer<typeof createVillaSchema>;

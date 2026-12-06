@@ -10,6 +10,7 @@ import {
   getCalendarFeedById,
   listCalendarEvents,
 } from "@/features/integrations/calendar-sync/services";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Calendar feed" };
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function CalendarFeedDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const feed = await getCalendarFeedById(id);
   if (!feed) notFound();
   const events = await listCalendarEvents({ feedId: id, limit: 200 });

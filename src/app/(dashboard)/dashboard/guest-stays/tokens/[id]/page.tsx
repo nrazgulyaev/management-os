@@ -7,6 +7,7 @@ import {
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { RevokeTokenButton } from "@/components/guest-stays/revoke-token-button";
 import { ConciergeVerificationCode } from "@/components/guest-stays/concierge-verification-code";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Guest stay token" };
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export default async function TokenDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const t = await getGuestStayTokenById(id);
   if (!t) notFound();
   const ctx = await getCurrentUserContext();

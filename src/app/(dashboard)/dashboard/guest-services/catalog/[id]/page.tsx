@@ -14,6 +14,7 @@ import {
   formatMinorMoney,
   type PricingModel,
 } from "@/features/guest-services/pricing";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Edit service" };
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export default async function EditServicePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const [service, categories, projects, villas] = await Promise.all([
     getServiceById(id),
     listCategories(),

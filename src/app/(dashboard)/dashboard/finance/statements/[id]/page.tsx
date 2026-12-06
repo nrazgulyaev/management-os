@@ -21,6 +21,7 @@ import { DetailHeader } from "@/components/dashboard/detail/detail-header";
 import { DetailActionBar } from "@/components/dashboard/detail/detail-actionbar";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { ownerStateMgmtLabel } from "@/features/owner-statements/state-machine";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 /**
  * Phase 2.1 PR 2 — Statement detail uses bricks B1 + B3 + B8 only.
@@ -70,6 +71,7 @@ export default async function StatementDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const statement = await getOwnerStatementById(id);
   if (!statement) notFound();
   const lines = await listStatementLines(id);

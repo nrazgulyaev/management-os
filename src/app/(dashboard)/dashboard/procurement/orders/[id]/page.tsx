@@ -9,6 +9,7 @@ import { getPurchaseOrderById } from "@/features/procurement/services";
 import { listInventoryLocations, listInventoryItems } from "@/features/inventory/services";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { formatMoneyMinor } from "@/lib/money";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Purchase order" };
 export const dynamic = "force-dynamic";
@@ -41,6 +42,7 @@ export default async function PurchaseOrderDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const po = await getPurchaseOrderById(id);
   if (!po) notFound();
   const locations = await listInventoryLocations();

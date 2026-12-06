@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getCategoryById } from "@/features/guest-services/services";
 import { isSuperAdminContext } from "@/features/auth/require-super-admin";
 import { CategoryEditorForm } from "@/components/guest-services/category-editor";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Edit category" };
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export default async function EditCategoryPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   // Shared catalog (no organization_id) → PLATFORM super-admin (allowlist) only.
   const [category, { ok: canManage }] = await Promise.all([
     getCategoryById(id),

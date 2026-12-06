@@ -40,6 +40,7 @@ import {
 } from "@/features/booking-automation/services";
 import type { WithSource } from "@/features/types";
 import { mapPoolAll } from "@/lib/db/map-pool";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Booking" };
 export const dynamic = "force-dynamic";
@@ -557,6 +558,7 @@ export default async function BookingDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const b = await getBookingDetail(id);
   if (!b) notFound();
 

@@ -12,6 +12,7 @@ import {
   reactivateOwnerAccessGrantAction,
   revokeOwnerAccessGrantAction,
 } from "@/features/access-grants/actions";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Owner access" };
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export default async function OwnerAccessPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const owner = await getOwnerById(id);
   if (!owner) notFound();
   const grants = await listAccessGrantsForOwner(id);

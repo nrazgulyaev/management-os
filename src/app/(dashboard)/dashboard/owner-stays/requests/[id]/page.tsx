@@ -6,6 +6,7 @@ import { listRelocationCandidates } from "@/features/owner-stays/relocation";
 import { OwnerStayDecisionBar } from "@/components/owner-stays/decision-bar";
 import { OwnerStayLifecycleBar } from "@/components/owner-stays/lifecycle-bar";
 import { RelocationCandidateRow } from "@/components/owner-stays/relocation-candidate-row";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Owner stay request" };
 export const dynamic = "force-dynamic";
@@ -41,6 +42,7 @@ export default async function OwnerStayRequestDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const [request, candidates] = await Promise.all([
     getOwnerStayRequestByIdForOrg(id),
     listRelocationCandidates(id),

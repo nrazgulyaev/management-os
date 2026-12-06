@@ -1,6 +1,7 @@
 "use server";
 
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
+import { MAX_BOOKING_AMOUNT } from "@/features/bookings/schema";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -35,7 +36,7 @@ const schema = z.object({
   guestName: z.string().max(160).optional().or(z.literal("")),
   channelId: z.string().uuid().optional().or(z.literal("")),
   currency: z.string().length(3).toUpperCase().default("USD"),
-  grossAmount: z.coerce.number().min(0).max(1_000_000),
+  grossAmount: z.coerce.number().min(0).max(MAX_BOOKING_AMOUNT),
   adults: z.coerce.number().int().min(0).max(40).optional(),
   children: z.coerce.number().int().min(0).max(20).optional(),
 });

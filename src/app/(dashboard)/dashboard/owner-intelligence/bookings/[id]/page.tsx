@@ -19,6 +19,7 @@ import { formatMoneyMinor } from "@/lib/money";
 import { requireOrgId } from "@/features/auth/require-org";
 import { requireCabinetAccess } from "@/features/keystone/access";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Owner booking projection — detail" };
 export const dynamic = "force-dynamic";
@@ -48,6 +49,7 @@ export default async function AdminOwnerBookingDetail({
   const { allowed } = await requireCabinetAccess("owners");
   if (!allowed) return <CabinetGate cabinet="Owner intelligence" />;
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const organizationId = await requireOrgId();
   const s = await getOwnerBookingSummaryById(id, { organizationId });
   if (!s) notFound();

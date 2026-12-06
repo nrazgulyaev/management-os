@@ -5,6 +5,7 @@ import { getDisputeThread } from "@/features/finance/dispute-queries";
 import { DisputeReplyForm } from "@/components/finance/dispute-reply-form";
 import { resolveDisputeAndReissue } from "@/features/finance/statement-actions";
 import { formatMoneyMinor } from "@/lib/money";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Dispute" };
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export default async function DisputeThreadPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const t = await getDisputeThread(id);
   if (!t) notFound();
 

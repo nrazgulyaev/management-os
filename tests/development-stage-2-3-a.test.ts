@@ -491,7 +491,7 @@ test("migrate.ts uses _arconique_migrations registry", () => {
     "utf8",
   );
   assert.match(src, /_arconique_migrations/);
-  assert.match(src, /CREATE TABLE IF NOT EXISTS _arconique_migrations/);
+  assert.match(src, /CREATE TABLE IF NOT EXISTS (public\.)?_arconique_migrations/);
 });
 
 test("migrate.ts has --force flag for re-running already-applied files", () => {

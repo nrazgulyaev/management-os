@@ -6,6 +6,7 @@ import { getBookingById, listBookings } from "@/features/bookings/services";
 import { listVillas } from "@/features/villas/services";
 import { listBookingChannels } from "@/features/channels/services";
 import { listGuests } from "@/features/guests/services";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Edit booking" };
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ export default async function EditBookingPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const [b, villas, channels, guests] = await Promise.all([
     getBookingById(id),
     listVillas(),

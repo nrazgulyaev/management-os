@@ -8,6 +8,7 @@ import {
 import { listVillas } from "@/features/villas/services";
 import { listProjects } from "@/features/projects/services";
 import { RatePlanEditButton } from "@/components/pricing/rate-plan-edit-button";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Rate plan" };
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export default async function RatePlanDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const plan = await getRatePlanById(id);
   if (!plan) notFound();
   const [seasons, villas, projects] = await Promise.all([

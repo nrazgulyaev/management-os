@@ -44,11 +44,14 @@ function fmtTime(iso: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
+  // Fixed zone: server (UTC) and browser must render the same string or
+  // React reports hydration error #418. Operations run on Bali time.
   return d.toLocaleString("en-GB", {
     day: "numeric",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "Asia/Makassar",
   });
 }
 
