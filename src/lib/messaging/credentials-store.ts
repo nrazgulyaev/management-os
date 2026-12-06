@@ -3,6 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { appUsers } from "@/lib/db/schema/identity";
@@ -13,14 +14,6 @@ import {
   MESSAGING_CHANNELS,
   type MessagingChannel,
 } from "@/lib/db/schema/messaging";
-import {
-  encryptCredentials,
-  decryptCredentials,
-  isEncryptedBlob,
-  redactCredentials,
-} from "@/lib/channel-manager/credentials-crypto";
-import { stayLinkKmsSecret, isProduction } from "@/lib/env";
-import type { MessagingCredentials } from "./types";
 
 /**
  * Stage 6.P2.F — Messaging credentials store + write actions for
@@ -36,68 +29,11 @@ import type { MessagingCredentials } from "./types";
  * keyed by channel + user_id.
  */
 
-const DEV_FALLBACK_SECRET =
-  "arconique:DEV-ONLY:do-not-use-in-prod:32-bytes-minimum";
-
-function resolveSecret(): string {
-  const s = stayLinkKmsSecret();
-  if (s) return s;
-  if (isProduction()) {
-    throw new Error(
-      "Messaging credentials encryption refused: STAY_LINK_KMS_SECRET missing in production.",
-    );
-  }
-  return DEV_FALLBACK_SECRET;
-}
-
-// ---------------------------------------------------------------------------
-// Credential round-trip helpers (encrypt → store → decrypt at runtime)
-// ---------------------------------------------------------------------------
-
-/**
- * Encrypt a credentials object for storage. Caller persists the
- * resulting blob to oauth_connections.access_token (the column accepts
- * a JSON string of the encrypted envelope shape).
- */
-export async function encryptMessagingCredentials(
-  credentials: MessagingCredentials,
-): Promise<string> {
-  await requireInternalUser();
-  const enc = encryptCredentials(JSON.stringify(credentials), resolveSecret());
-  return JSON.stringify(enc);
-}
-
-/**
- * Decrypt back to a MessagingCredentials object. Returns null on
- * legacy / malformed input rather than throwing — service-layer
- * callers degrade to DryRun on null.
- */
-export async function decryptMessagingCredentials(
-  storedBlob: string | null | undefined,
-): Promise<MessagingCredentials | null> {
-  if (!storedBlob) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(storedBlob);
-  } catch {
-    return null;
-  }
-  if (!isEncryptedBlob(parsed)) return null;
-  try {
-    const json = decryptCredentials(parsed, resolveSecret());
-    return JSON.parse(json) as MessagingCredentials;
-  } catch {
-    return null;
-  }
-}
-
-export async function getRedactedMessagingCredentials(
-  storedBlob: string | null | undefined,
-): Promise<Record<string, unknown>> {
-  const creds = await decryptMessagingCredentials(storedBlob);
-  if (!creds) return {};
-  return redactCredentials(creds as unknown as Record<string, unknown>);
-}
+// PROD-7: the credential encrypt/decrypt helpers that lived here were
+// exported from this "use server" module, i.e. callable as RPCs —
+// decryptMessagingCredentials turned any stolen envelope into plaintext
+// secrets for an anonymous caller. Credential handling now lives in the
+// server-only ./org-credentials module.
 
 // ---------------------------------------------------------------------------
 // Thread management
@@ -267,10 +203,11 @@ export async function createMessageTemplate(
       .returning({ id: messageTemplates.id });
     return { ok: true, templateId: row.id };
   } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "insert failed",
-    };
+    if (isUniqueViolation(err)) {
+      return { ok: false, error: `A template with code "${parsed.data.code}" already exists` };
+    }
+    console.error("createMessageTemplate failed:", dbErrorText(err));
+    return { ok: false, error: "Could not save the template" };
   }
 }
 

@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 import { and, desc, eq, sql } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
@@ -10,7 +10,6 @@ import {
   type MessagingChannel,
 } from "@/lib/db/schema/messaging";
 import { selectMessagingProvider } from "./select-provider";
-import { decryptMessagingCredentials } from "./credentials-store";
 import { evaluateAutoResponseRules } from "./rule-evaluator";
 import type {
   IncomingMessage,
@@ -535,4 +534,3 @@ export async function getInboxMetrics(orgId: string): Promise<{
 }
 
 void autoResponseRules; // referenced indirectly via rule-evaluator import
-void decryptMessagingCredentials;

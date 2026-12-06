@@ -128,7 +128,16 @@ export function platformTierTone(
  * missing in production every per-org credential silently falls back to
  * plaintext, so it is the one platform integration that can be in "error".
  */
-export function resolvePlatformIntegrationTrust(): PlatformIntegrationTrust[] {
+export function resolvePlatformIntegrationTrust(
+  opts: {
+    /**
+     * Most recent job_runs.started_at (null = never ran). When omitted the
+     * cron row reports "not checked" rather than a green it can't back up.
+     */
+    lastCronRunAt?: Date | null;
+    now?: Date;
+  } = {},
+): PlatformIntegrationTrust[] {
   const kmsReady = isStayLinkKmsConfigured();
   const resendReady = isResendConfigured();
   const twilioReady = isTwilioConfigured();
@@ -251,10 +260,9 @@ export function resolvePlatformIntegrationTrust(): PlatformIntegrationTrust[] {
   // ── Cron ─────────────────────────────────────────────────────────────
   out.push({
     key: "cron_jobs",
-    tier: cronReady ? "real" : "ignored",
-    reason: cronReady
-      ? "CRON_SECRET set. Last-run telemetry at /dashboard/jobs."
-      : "Set CRON_SECRET to enable scheduled jobs.",
+    // PROD-7: keyed off the LAST RUN, not CRON_SECRET presence — the card
+    // said "connected" while nothing had run for six months.
+    ...cronTrust(cronReady, opts.lastCronRunAt, opts.now ?? new Date()),
     probe: "none",
     encryptedAtRest: false,
     simulated: false,
@@ -276,6 +284,30 @@ export function resolvePlatformIntegrationTrust(): PlatformIntegrationTrust[] {
   });
 
   return out;
+}
+
+const CRON_STALE_MS = 24 * 60 * 60 * 1000;
+
+function cronTrust(
+  cronReady: boolean,
+  lastRunAt: Date | null | undefined,
+  now: Date,
+): Pick<PlatformIntegrationTrust, "tier" | "reason"> {
+  if (!cronReady) {
+    return { tier: "ignored", reason: "Set CRON_SECRET to enable scheduled jobs." };
+  }
+  if (lastRunAt === undefined) {
+    return { tier: "dry_run", reason: "CRON_SECRET set; last run not checked. See /dashboard/jobs." };
+  }
+  if (lastRunAt === null) {
+    return { tier: "error", reason: "CRON_SECRET set, but no scheduled job has ever run." };
+  }
+  const age = now.getTime() - lastRunAt.getTime();
+  const when = lastRunAt.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  if (age > CRON_STALE_MS) {
+    return { tier: "error", reason: `No scheduled job has run since ${when}.` };
+  }
+  return { tier: "real", reason: `Last scheduled run ${when}. Details at /dashboard/jobs.` };
 }
 
 /** Convenience: count tiers for the page header summary. */

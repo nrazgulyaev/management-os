@@ -43,6 +43,7 @@ import {
 import { requireOrgId } from "@/features/auth/require-org";
 import { loadOrgWhatsAppCredentials } from "@/lib/whatsapp/org-credentials";
 import { isStayLinkKmsConfigured } from "@/lib/env";
+import { getLastScheduledJobRunAt } from "@/features/jobs/runner";
 import { ConnectedIntegrations } from "./_connected-integrations";
 import { PlatformIntegrationCard } from "./_platform-integration-card";
 
@@ -139,7 +140,9 @@ const CATALOG_META: Record<
 };
 
 export default async function IntegrationsHubPage() {
-  const trust = resolvePlatformIntegrationTrust();
+  const trust = resolvePlatformIntegrationTrust({
+    lastCronRunAt: await getLastScheduledJobRunAt().catch(() => undefined),
+  });
   const counts = summarizePlatformTrust(trust);
 
   // Per-org messaging credentials — surface whether THIS org has saved

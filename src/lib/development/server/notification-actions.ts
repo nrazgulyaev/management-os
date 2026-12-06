@@ -4,88 +4,21 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { contacts } from "@/lib/db/schema/contacts";
 import {
-  devNotificationDeliveryLog,
   devNotificationRules,
 } from "@/lib/db/schema/sales";
 import { DEVELOPMENT_APP_PATH } from "@/lib/development/constants";
-import { env, isResendConfigured } from "@/lib/env";
 import { requireOrgId } from "@/features/auth/require-org";
+import { requireInternalUser } from "@/features/auth/permissions";
+import { sendDevOsEmail } from "./email";
+import {
+  getWhatsAppProviderForOrg,
+  loadOrgWhatsAppCredentials,
+} from "@/lib/whatsapp/org-credentials";
 import {
   getNotificationTemplateByName,
   interpolateTemplate,
 } from "./notifications";
-
-interface EmailSendResult {
-  status: "sent" | "skipped" | "failed";
-  externalMessageId?: string;
-  errorMessage?: string;
-}
-
-/**
- * Direct Resend dispatch. Mirrors the existing
- * `lib/features/notifications/providers/resend.ts` pattern so we don't
- * depend on the queue-shaped `DeliveryInput`. Fails closed when env is
- * missing.
- */
-async function sendEmailViaResend(args: {
-  to: string;
-  subject: string;
-  text: string;
-  html?: string;
-}): Promise<EmailSendResult> {
-  if (!isResendConfigured()) {
-    return { status: "skipped", errorMessage: "resend_not_configured" };
-  }
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.server.RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: env.server.RESEND_FROM_EMAIL,
-        to: [args.to],
-        subject: args.subject,
-        text: args.text,
-        html: args.html,
-      }),
-    });
-    if (!res.ok) {
-      let msg = `resend_http_${res.status}`;
-      try {
-        const body = (await res.json()) as { message?: string };
-        if (body.message) msg = body.message;
-      } catch {
-        // ignore
-      }
-      return { status: "failed", errorMessage: msg };
-    }
-    const body = (await res.json()) as { id?: string };
-    return { status: "sent", externalMessageId: body.id };
-  } catch (err) {
-    return {
-      status: "failed",
-      errorMessage: err instanceof Error ? err.message : "resend_unknown_error",
-    };
-  }
-}
-
-/**
- * Notification rules CRUD + dispatch.
- *
- * Stage 2.2.B implements `email` and `in_app` channels. WhatsApp / SMS
- * land in Stage 3 — for those rows we mark `status='queued'` and
- * `error_reason='channel_not_yet_implemented'` instead of failing.
- *
- * Every external send writes to `dev_notification_delivery_log` first as
- * `queued`, then transitions to `sent` / `failed` based on the provider
- * response. Resend is reused via the existing
- * `lib/features/notifications/providers` abstraction so we share the env
- * gating + dry-run behavior with Management OS.
- */
 
 const upsertRuleSchema = z.object({
   id: z.string().uuid().optional(),
@@ -139,6 +72,7 @@ async function upsertNotificationRule(
   formData: FormData,
   requireId: boolean,
 ): Promise<UpsertRuleResult> {
+  await requireInternalUser();
   const parsed = upsertRuleSchema.safeParse({
     id: formData.get("id") || undefined,
     ruleName: formData.get("ruleName"),
@@ -215,226 +149,127 @@ async function upsertNotificationRule(
   return { ok: true, ruleId: inserted[0]?.id ?? "" };
 }
 
-export interface DispatchInput {
-  ruleId: string;
-  triggerEntityType: string;
-  triggerEntityId: string;
-  recipientContactId?: string;
-  recipientUserId?: string;
-  /** When omitted, the dispatcher resolves the address from the contact record. */
-  recipientAddress?: string;
-  templateVariables: Record<string, string | number | null | undefined>;
-}
-
-export interface DispatchResult {
+export interface TestSendResult {
   ok: boolean;
-  deliveryId: string;
-  status: "sent" | "queued" | "failed" | "skipped";
+  /** sent = handed to the provider; dry_run = provider not configured (logged, not sent). */
+  status: "sent" | "dry_run" | "failed" | "preview";
+  subject?: string;
+  body?: string;
   error?: string;
 }
 
-/**
- * Dispatches a single notification through the rule pipeline.
- *
- * Pure side effects: writes one `dev_notification_delivery_log` row,
- * dispatches via the matching provider when the channel is implemented,
- * never throws (errors land on the row).
- */
-export async function dispatchNotification(
-  input: DispatchInput,
-): Promise<DispatchResult> {
-  const db = getDb();
-  if (!db) {
-    return {
-      ok: false,
-      deliveryId: "",
-      status: "failed",
-      error: "Database is not configured.",
-    };
-  }
-  const organizationId = await requireOrgId();
+const testSendSchema = z.object({
+  ruleId: z.string().uuid(),
+  /** Email address or WhatsApp number (E.164) depending on the rule channel. */
+  to: z.string().trim().min(3).max(200),
+});
 
-  const ruleRows = await db
+/**
+ * PROD-7 — "Test send" tab. Renders the rule's template with sample values
+ * and sends it ONCE to an address the operator types (their own inbox/phone).
+ * Replaces the never-called `dispatchNotification` RPC, which accepted an
+ * arbitrary recipient with no internal-user check.
+ */
+export async function sendTestNotification(
+  input: z.input<typeof testSendSchema>,
+): Promise<TestSendResult> {
+  await requireInternalUser();
+  const organizationId = await requireOrgId();
+  const parsed = testSendSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, status: "failed", error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+  const db = getDb();
+  if (!db) return { ok: false, status: "failed", error: "Database is not configured." };
+
+  const [rule] = await db
     .select()
     .from(devNotificationRules)
     .where(
       and(
-        eq(devNotificationRules.id, input.ruleId),
+        eq(devNotificationRules.id, parsed.data.ruleId),
         eq(devNotificationRules.organizationId, organizationId),
       ),
     )
     .limit(1);
-  const rule = ruleRows[0];
-  if (!rule) {
-    return {
-      ok: false,
-      deliveryId: "",
-      status: "failed",
-      error: "Rule not found.",
-    };
-  }
+  if (!rule) return { ok: false, status: "failed", error: "Rule not found." };
 
-  const template = await getNotificationTemplateByName(rule.templateName);
+  const template = await getNotificationTemplateByName(rule.templateName, organizationId);
   if (!template) {
-    return {
-      ok: false,
-      deliveryId: "",
-      status: "failed",
-      error: `Template not found: ${rule.templateName}`,
-    };
+    return { ok: false, status: "failed", error: `Template not found: ${rule.templateName}` };
+  }
+  const subject = interpolateTemplate(template.subject, TEST_VARIABLES);
+  const body = interpolateTemplate(template.bodyText, TEST_VARIABLES);
+  const bodyHtml = interpolateTemplate(template.bodyHtml, TEST_VARIABLES);
+  const to = parsed.data.to;
+
+  if (rule.channel === "in_app") {
+    return { ok: true, status: "preview", subject, body };
+  }
+  if (rule.channel === "sms") {
+    return { ok: false, status: "failed", subject, body, error: "SMS delivery is not available yet." };
   }
 
-  // Resolve recipient address.
-  let recipientAddress = input.recipientAddress ?? null;
-  if (!recipientAddress && input.recipientContactId) {
-    const c = await db
-      .select({ email: contacts.email, whatsapp: contacts.whatsapp })
-      .from(contacts)
-      .where(eq(contacts.id, input.recipientContactId))
-      .limit(1);
-    if (c[0]) {
-      recipientAddress =
-        rule.channel === "whatsapp" ? (c[0].whatsapp ?? null) : (c[0].email ?? null);
+  if (rule.channel === "whatsapp") {
+    const creds = await loadOrgWhatsAppCredentials(organizationId);
+    const provider = await getWhatsAppProviderForOrg(organizationId);
+    if (!creds || provider.name === "dry_run") {
+      return {
+        ok: false,
+        status: "dry_run",
+        subject,
+        body,
+        error: "WhatsApp is not connected for this workspace (Settings → WhatsApp).",
+      };
+    }
+    try {
+      const sent = await provider.sendMessage({ fromPhone: creds.fromNumber, toPhone: to, body });
+      return sent.status === "failed"
+        ? { ok: false, status: "failed", subject, body, error: sent.errorReason ?? "WhatsApp send failed" }
+        : { ok: true, status: "sent", subject, body };
+    } catch (e) {
+      return { ok: false, status: "failed", subject, body, error: e instanceof Error ? e.message : "WhatsApp send failed" };
     }
   }
 
-  const subject = interpolateTemplate(template.subject, input.templateVariables);
-  const body = interpolateTemplate(template.bodyText, input.templateVariables);
-  const bodyHtml = interpolateTemplate(template.bodyHtml, input.templateVariables);
-
-  // Insert as queued first.
-  const [logRow] = await db
-    .insert(devNotificationDeliveryLog)
-    .values({
+  if (!z.string().email().safeParse(to).success) {
+    return { ok: false, status: "failed", error: "Enter a valid email address." };
+  }
+  const result = await sendDevOsEmail({
+    to,
+    subject: `[TEST] ${subject}`,
+    bodyText: body,
+    bodyHtml,
+    metadata: {
       organizationId,
+      triggerEntityType: "test_send",
+      triggerEntityId: rule.id,
       ruleId: rule.id,
-      triggerEntityType: input.triggerEntityType,
-      triggerEntityId: input.triggerEntityId,
-      recipientContactId: input.recipientContactId ?? null,
-      recipientUserId: input.recipientUserId ?? null,
-      recipientAddress,
-      channel: rule.channel,
       templateName: template.templateName,
+    },
+  });
+  revalidatePath(`${DEVELOPMENT_APP_PATH}/settings/notifications`);
+  if (result.status === "sent") return { ok: true, status: "sent", subject, body };
+  if (result.status === "dry_run") {
+    return {
+      ok: false,
+      status: "dry_run",
       subject,
       body,
-      status: "queued",
-    })
-    .returning({ id: devNotificationDeliveryLog.id });
-  const deliveryId = logRow?.id ?? "";
-
-  // Channel routing.
-  if (rule.channel === "in_app") {
-    await db
-      .update(devNotificationDeliveryLog)
-      .set({ status: "sent", sentAt: new Date() })
-      .where(
-        and(
-          eq(devNotificationDeliveryLog.id, deliveryId),
-          eq(devNotificationDeliveryLog.organizationId, organizationId),
-        ),
-      );
-    return { ok: true, deliveryId, status: "sent" };
-  }
-
-  if (rule.channel === "whatsapp" || rule.channel === "sms") {
-    await db
-      .update(devNotificationDeliveryLog)
-      .set({
-        status: "failed",
-        errorReason: "channel_not_yet_implemented",
-      })
-      .where(
-        and(
-          eq(devNotificationDeliveryLog.id, deliveryId),
-          eq(devNotificationDeliveryLog.organizationId, organizationId),
-        ),
-      );
-    return {
-      ok: false,
-      deliveryId,
-      status: "failed",
-      error: "WhatsApp / SMS dispatch ships in Stage 3.",
+      error: "Email provider is not configured (or dry-run is on) — logged, not sent.",
     };
   }
-
-  // Email — route through the existing provider abstraction.
-  if (!recipientAddress) {
-    await db
-      .update(devNotificationDeliveryLog)
-      .set({ status: "failed", errorReason: "missing_recipient_address" })
-      .where(
-        and(
-          eq(devNotificationDeliveryLog.id, deliveryId),
-          eq(devNotificationDeliveryLog.organizationId, organizationId),
-        ),
-      );
-    return {
-      ok: false,
-      deliveryId,
-      status: "failed",
-      error: "Recipient address not available.",
-    };
-  }
-
-  const sendResult = await sendEmailViaResend({
-    to: recipientAddress,
-    subject,
-    text: body,
-    html: bodyHtml,
-  });
-
-  if (sendResult.status === "skipped") {
-    await db
-      .update(devNotificationDeliveryLog)
-      .set({
-        status: "queued",
-        errorReason: sendResult.errorMessage ?? "provider_skipped",
-      })
-      .where(
-        and(
-          eq(devNotificationDeliveryLog.id, deliveryId),
-          eq(devNotificationDeliveryLog.organizationId, organizationId),
-        ),
-      );
-    return {
-      ok: false,
-      deliveryId,
-      status: "skipped",
-      error: sendResult.errorMessage,
-    };
-  }
-  if (sendResult.status === "sent") {
-    await db
-      .update(devNotificationDeliveryLog)
-      .set({
-        status: "sent",
-        sentAt: new Date(),
-        externalMessageId: sendResult.externalMessageId ?? null,
-      })
-      .where(
-        and(
-          eq(devNotificationDeliveryLog.id, deliveryId),
-          eq(devNotificationDeliveryLog.organizationId, organizationId),
-        ),
-      );
-    return { ok: true, deliveryId, status: "sent" };
-  }
-  await db
-    .update(devNotificationDeliveryLog)
-    .set({
-      status: "failed",
-      errorReason: sendResult.errorMessage ?? "provider_failure",
-    })
-    .where(
-      and(
-        eq(devNotificationDeliveryLog.id, deliveryId),
-        eq(devNotificationDeliveryLog.organizationId, organizationId),
-      ),
-    );
-  return {
-    ok: false,
-    deliveryId,
-    status: "failed",
-    error: sendResult.errorMessage,
-  };
+  return { ok: false, status: "failed", subject, body, error: result.errorReason ?? "Email send failed" };
 }
+
+const TEST_VARIABLES: Record<string, string | number> = {
+  milestoneName: "Milestone 2 — Structure",
+  unitCode: "A-101",
+  dueDate: new Date().toISOString().slice(0, 10),
+  daysOverdue: 5,
+  daysUntilDue: 3,
+  amountFormatted: "USD 25,000",
+  villaCode: "A-101",
+  daysUntilExpiry: 3,
+  expiryDate: new Date().toISOString().slice(0, 10),
+};

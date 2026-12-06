@@ -42,10 +42,24 @@ export const CHANNEL_LABEL: Record<NotificationChannel, string> = {
   in_app: "In-app",
 };
 
-/** Channels actually wired up for dispatch in 2.2.B. */
+/** Channels the dispatch job can deliver on (WhatsApp via the org's own connection). */
 export const ACTIVE_CHANNELS: ReadonlyArray<NotificationChannel> = [
   "email",
+  "whatsapp",
   "in_app",
+];
+
+/**
+ * Trigger events the scheduled dispatch job (dev-os-notification-dispatch)
+ * actually evaluates. A rule on any other trigger never fires — the rules
+ * tab labels it "Not evaluated" instead of looking live (PROD-7).
+ */
+export const EVALUATED_TRIGGER_EVENTS: ReadonlyArray<string> = [
+  "milestone_pre_invoice_due",
+  "milestone_invoice_due",
+  "milestone_overdue",
+  "milestone_overdue_critical",
+  "reservation_expiring",
 ];
 
 export const RECIPIENT_TYPES: NotificationRecipientType[] = [
