@@ -148,8 +148,8 @@ export function ChangeOrderForm({
       </Button>
       {error && <p className="text-xs text-danger">{error}</p>}
       <p className="text-[11px] text-ink-tertiary">
-        Lands in 'requested' status — operator review + approval flow uses
-        Stage 4.A approval_thresholds matrix.
+        Saved as “requested”. Approval follows your approval-threshold
+        settings.
       </p>
     </form>
   );

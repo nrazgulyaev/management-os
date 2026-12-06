@@ -403,7 +403,7 @@ function SheetsLivePlaceholder() {
   return (
     <section className="rounded-3xl border border-line-soft bg-gradient-gold-soft shadow-soft-card p-6 md:p-8 flex flex-col gap-3">
       <h3 className="text-display text-[22px] md:text-[26px] leading-tight font-medium text-ink">
-        Live Google Sheets sync — coming after Sprint 4.5
+        Live Google Sheets sync — not available yet
       </h3>
       <p className="text-sm text-ink-secondary leading-relaxed max-w-2xl">
         The existing

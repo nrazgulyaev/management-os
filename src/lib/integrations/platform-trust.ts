@@ -77,6 +77,7 @@ export type ProbeKind =
   | "anthropic" // live Anthropic Messages ping
   | "resend" // live Resend domains ping
   | "twilio" // live Twilio account fetch
+  | "storage" // live Supabase Storage bucket list vs. expected buckets
   | "none"; // honest "no probe — reports configured/dry-run/not-configured"
 
 export interface PlatformIntegrationTrust {
@@ -238,9 +239,9 @@ export function resolvePlatformIntegrationTrust(
     key: "document_storage",
     tier: dbReady ? "real" : "ignored",
     reason: dbReady
-      ? "Supabase Storage active. Bucket health visible at /system/storage."
+      ? "Supabase Storage. Check status lists the buckets in Supabase and compares them with the 8 the app uses."
       : "Set DATABASE_URL / Supabase env to enable document storage.",
-    probe: "none",
+    probe: "storage",
     encryptedAtRest: false,
     simulated: false,
   });
@@ -250,7 +251,7 @@ export function resolvePlatformIntegrationTrust(
     key: "supabase_auth",
     tier: authReady ? "real" : "ignored",
     reason: authReady
-      ? "Supabase Auth wired (sign-in, magic links, MFA, Google OAuth)."
+      ? "Supabase Auth: e-mail + password sign-in, password reset, MFA. No social sign-in."
       : "Set NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_ANON_KEY.",
     probe: "none",
     encryptedAtRest: false,

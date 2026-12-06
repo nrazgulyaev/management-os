@@ -215,7 +215,7 @@ function AIDraftReviewCard({ draft }: { draft: InteractionListItem }) {
               type="button"
               onClick={() => submit("approved")}
               disabled={pending}
-              title="Approves the draft as a reference; sending happens in Stage 2.2.B"
+              title="Approves the draft as a reference. Nothing is sent — copy it to send it yourself."
             >
               Approve as reference
             </Button>

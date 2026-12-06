@@ -149,8 +149,8 @@ function RulesTab({
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-ink-secondary">
-          Active rules drive the notification dispatch cron. WhatsApp / SMS
-          rows are persisted but not delivered until Stage 3.
+          Active rules drive the notification dispatch job. WhatsApp / SMS
+          rules can be saved but are not delivered yet.
         </p>
         <Button onClick={onCreate}>
           <Plus className="w-4 h-4" strokeWidth={1.75} />
@@ -565,7 +565,7 @@ function RuleDrawer({
               value: c,
               label: ACTIVE_CHANNELS.includes(c)
                 ? CHANNEL_LABEL[c] ?? c
-                : `${CHANNEL_LABEL[c] ?? c} (Stage 3)`,
+                : `${CHANNEL_LABEL[c] ?? c} (not available yet)`,
               disabled: !ACTIVE_CHANNELS.includes(c),
             }))}
           />

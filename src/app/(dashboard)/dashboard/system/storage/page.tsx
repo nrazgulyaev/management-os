@@ -2,6 +2,7 @@ import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { listBuckets } from "@/features/system/storage-overview";
+import { getStorageBucketHealth } from "@/features/system/storage-health";
 import { requireCabinetAccess } from "@/features/keystone/access";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
 
@@ -12,6 +13,8 @@ export default async function StorageOverviewPage() {
   const { allowed } = await requireCabinetAccess("system");
   if (!allowed) return <CabinetGate cabinet="System" />;
   const buckets = listBuckets();
+  const health = await getStorageBucketHealth();
+  const live = new Map(health.ok ? health.buckets.map((b) => [b.name, b]) : []);
 
   return (
     <div className="flex flex-col gap-10">
@@ -23,15 +26,34 @@ export default async function StorageOverviewPage() {
           </div>
           <h1>Storage health overview</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Every Supabase Storage bucket the platform expects, its privacy
-            classification, and the deep-link to its dedicated health page where
-            applicable.
+            Every Supabase Storage bucket the app uses ({buckets.length}), its
+            expected privacy, and whether it actually exists in Supabase right
+            now.
           </p>
         </div>
       </div>
 
       <div>
         <div className="label mb-2.5">Bucket inventory</div>
+        {health.ok ? (
+          <p className="text-[13px] mb-2.5 max-w-[680px]">
+            {health.missing.length === 0 && health.misconfigured.length === 0 ? (
+              <HandoffBadge tone="ok">
+                Live check: all {health.buckets.length} buckets exist
+              </HandoffBadge>
+            ) : (
+              <HandoffBadge tone="danger">
+                Live check: {health.missing.length} missing ·{" "}
+                {health.misconfigured.length} wrong privacy
+              </HandoffBadge>
+            )}
+          </p>
+        ) : (
+          <p className="text-[13px] mb-2.5 max-w-[680px]">
+            <HandoffBadge tone="warn">Live check unavailable</HandoffBadge>{" "}
+            <span className="text-ink-3">{health.error}</span>
+          </p>
+        )}
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           Cross-reference with docs/STORAGE-BUCKETS-CHECKLIST.md. The static
           check `npm run check:storage` keeps this list in sync with the docs.
@@ -40,6 +62,7 @@ export default async function StorageOverviewPage() {
           <THead>
             <TR>
               <TH>Bucket</TH>
+              <TH>In Supabase</TH>
               <TH>Privacy</TH>
               <TH>Used by</TH>
               <TH>Max size</TH>
@@ -53,7 +76,20 @@ export default async function StorageOverviewPage() {
               <TR key={b.name}>
                 <TD className="font-mono text-xs">{b.name}</TD>
                 <TD>
-                  <HandoffBadge tone={b.privacy === "private" ? "ok" : "danger"}>
+                  {!health.ok ? (
+                    <span className="text-xs text-ink-tertiary">—</span>
+                  ) : live.get(b.name)?.exists ? (
+                    live.get(b.name)?.privacyMatches === false ? (
+                      <HandoffBadge tone="danger">wrong privacy</HandoffBadge>
+                    ) : (
+                      <HandoffBadge tone="ok">exists</HandoffBadge>
+                    )
+                  ) : (
+                    <HandoffBadge tone="danger">missing</HandoffBadge>
+                  )}
+                </TD>
+                <TD>
+                  <HandoffBadge tone={b.privacy === "private" ? "ok" : "warn"}>
                     {b.privacy}
                   </HandoffBadge>
                 </TD>
@@ -85,7 +121,7 @@ export default async function StorageOverviewPage() {
                     </Link>
                   ) : (
                     <span className="text-xs text-ink-tertiary">
-                      No live check yet
+                      —
                     </span>
                   )}
                 </TD>

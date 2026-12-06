@@ -395,7 +395,7 @@ export default async function AiUsagePage() {
             Org quota · {defaultOrg?.name ?? "default"}
           </div>
           <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-            Stage 7.0 — per-org quota enforcement. Daily resets at 00:00 UTC;
+            Per-workspace quota enforcement. Daily resets at 00:00 UTC;
             monthly resets on the 1st.
           </p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">

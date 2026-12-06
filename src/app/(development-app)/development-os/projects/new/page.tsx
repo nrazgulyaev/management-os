@@ -30,9 +30,9 @@ export default function NewProjectPage() {
           </div>
           <h1>New project</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Stage 2.1 minimal create — seeds the projects row, development
-            meta, and a land-sourcing phase scoped to your organization. The
-            full setup wizard ships in 2.2.
+            Creates the project with its development details and a first
+            land-sourcing phase. Budget, team and schedule are set up on the
+            project page afterwards.
           </p>
         </div>
         <div className="actions">

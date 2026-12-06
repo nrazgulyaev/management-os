@@ -393,13 +393,17 @@ function TestResultLine({ result }: { result: PlatformTestResult }) {
       ? "bg-success-weak/40 text-ok"
       : result.mode === "live"
         ? "bg-danger-weak/40 text-danger"
-        : "bg-warning-weak/40 text-warn";
+        : result.mode === "configured"
+          ? "bg-cream-deep text-ink-2"
+          : "bg-warning-weak/40 text-warn";
   const label =
     result.mode === "live"
       ? result.connected
         ? "Verified ✓"
         : "Live probe failed"
-      : result.mode === "dry_run"
+      : result.mode === "configured"
+        ? "Configured"
+        : result.mode === "dry_run"
         ? "Dry-run"
         : "Not configured";
   return (
