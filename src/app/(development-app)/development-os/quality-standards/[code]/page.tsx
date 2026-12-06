@@ -7,7 +7,11 @@ import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
-import { getQualityStandardByCode } from "@/lib/development/server/quality-standards/quality-standard-queries";
+import {
+  getQualityStandardByCode,
+  getQualityStandardPhotos,
+} from "@/lib/development/server/quality-standards/quality-standard-queries";
+import { QualityStandardActions, ReferencePhotos } from "./_standard-actions";
 
 export const metadata: Metadata = {
   title: "Quality standard · Development OS",
@@ -43,6 +47,17 @@ export default async function QualityStandardDetailPage({
   if (!q) notFound();
 
   const tolerance = q.toleranceSpecification as ToleranceSpec | null;
+  const photoMap = await getQualityStandardPhotos([
+    ...q.referencePhotosAcceptable,
+    ...q.referencePhotosUnacceptable,
+  ]);
+  const tiles = (ids: string[]) =>
+    ids.flatMap((id) => {
+      const p = photoMap.get(id);
+      return p ? [p] : [];
+    });
+  const acceptable = tiles(q.referencePhotosAcceptable);
+  const unacceptable = tiles(q.referencePhotosUnacceptable);
 
   return (
     <DevelopmentShell>
@@ -53,7 +68,14 @@ export default async function QualityStandardDetailPage({
             <Link href="/development-os/quality-standards">Quality standards</Link> /{" "}
             <span>{q.standardCode}</span>
           </div>
-          <h1>{q.title}</h1>
+          <h1>
+            {q.title}
+            {!q.isActive && (
+              <span className="ml-2 align-middle">
+                <HandoffBadge tone="soft">Retired</HandoffBadge>
+              </span>
+            )}
+          </h1>
           {q.description && (
             <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
               {q.description}
@@ -61,6 +83,18 @@ export default async function QualityStandardDetailPage({
           )}
         </div>
         <div className="actions">
+          <QualityStandardActions
+            standard={{
+              id: q.id,
+              title: q.title,
+              description: q.description,
+              category: q.category,
+              acceptanceCriteria: q.acceptanceCriteria,
+              measurementMethod: q.measurementMethod,
+              notes: q.notes,
+              isActive: q.isActive,
+            }}
+          />
           <Button asChild variant="secondary">
             <Link href="/development-os/quality-standards">
               <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
@@ -137,32 +171,16 @@ export default async function QualityStandardDetailPage({
             <div>
               <div className="text-sm font-medium text-success flex items-center gap-1 mb-2">
                 <CheckCircle className="w-4 h-4" />
-                Acceptable ({q.referencePhotosAcceptable.length})
+                Acceptable ({acceptable.length})
               </div>
-              {q.referencePhotosAcceptable.length === 0 ? (
-                <p className="text-xs text-ink-tertiary">No reference photos.</p>
-              ) : (
-                <ul className="space-y-1 text-xs font-mono">
-                  {q.referencePhotosAcceptable.map((id) => (
-                    <li key={id}>{id.slice(0, 8)}</li>
-                  ))}
-                </ul>
-              )}
+              <ReferencePhotos standardId={q.id} kind="acceptable" photos={acceptable} />
             </div>
             <div>
               <div className="text-sm font-medium text-danger flex items-center gap-1 mb-2">
                 <XCircle className="w-4 h-4" />
-                Unacceptable ({q.referencePhotosUnacceptable.length})
+                Unacceptable ({unacceptable.length})
               </div>
-              {q.referencePhotosUnacceptable.length === 0 ? (
-                <p className="text-xs text-ink-tertiary">No reference photos.</p>
-              ) : (
-                <ul className="space-y-1 text-xs font-mono">
-                  {q.referencePhotosUnacceptable.map((id) => (
-                    <li key={id}>{id.slice(0, 8)}</li>
-                  ))}
-                </ul>
-              )}
+              <ReferencePhotos standardId={q.id} kind="unacceptable" photos={unacceptable} />
             </div>
           </div>
         </Card>

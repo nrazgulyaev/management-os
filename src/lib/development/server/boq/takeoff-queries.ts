@@ -254,5 +254,5 @@ export async function resolveTakeoffRevisionImage(
     )
     .limit(1);
   if (!rev) return null;
-  return resolveRevisionImage(rev.documentId);
+  return resolveRevisionImage(rev.documentId, orgId);
 }

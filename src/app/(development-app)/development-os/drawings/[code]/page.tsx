@@ -11,6 +11,7 @@ import { getDrawingByCode } from "@/lib/development/server/drawings/drawing-quer
 import { RevisionActions } from "./_revision-actions";
 import { AddRevisionButton } from "./_add-revision-button";
 import { resolveRevisionImage } from "./_resolve-revision-image";
+import { requireOrgId } from "@/features/auth/require-org";
 import { RevisionImageViewer } from "./_revision-image-viewer";
 
 export const metadata: Metadata = { title: "Drawing · Development OS" };
@@ -54,7 +55,7 @@ export default async function DrawingDetailPage({
   // the most recent revision (revisions are ordered by revisionDate desc).
   const previewRevision = ifc ?? revisions[0] ?? null;
   const previewImage = previewRevision
-    ? await resolveRevisionImage(previewRevision.documentId)
+    ? await resolveRevisionImage(previewRevision.documentId, await requireOrgId())
     : null;
 
   return (
@@ -130,11 +131,24 @@ export default async function DrawingDetailPage({
             imageUrl={previewImage.url}
             imageAlt={`${drawing.drawingCode} — Rev ${previewRevision.revisionLabel}`}
           />
-        ) : previewImage?.isPdf ? (
-          <EmptyState
-            title="PDF revision"
-            description="This revision's document is a PDF. Inline preview is not yet supported — image revisions render here. (Follow-up: rasterise PDF pages.)"
-          />
+        ) : previewImage?.isPdf && previewImage.url ? (
+          <Card padding="default">
+            <div className="flex items-center gap-3 text-sm">
+              <FileText className="w-5 h-5 text-ink-tertiary" strokeWidth={1.75} />
+              <span className="flex-1">
+                Rev {previewRevision.revisionLabel} is a PDF — open it in a new tab
+                (inline preview renders image revisions).
+              </span>
+              <a
+                href={previewImage.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-secondary btn-sm"
+              >
+                Open PDF
+              </a>
+            </div>
+          </Card>
         ) : (
           <EmptyState
             title="No drawing image available"
