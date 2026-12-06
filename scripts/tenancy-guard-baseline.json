@@ -88,7 +88,6 @@
     "src/lib/development/server/cron/pricing-apply-job.ts",
     "src/lib/development/server/cron/reservation-expiry-job.ts",
     "src/lib/development/server/cron/self-sustaining-check-job.ts",
-    "src/lib/development/server/cron/tax-period-report-job.ts",
     "src/lib/development/server/cron/vendor-performance-job.ts",
     "src/lib/development/server/cron/wallet-recompute-job.ts",
     "src/lib/development/server/fx.ts",

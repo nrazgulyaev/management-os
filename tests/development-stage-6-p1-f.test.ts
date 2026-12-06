@@ -386,10 +386,17 @@ test("bookingCode: strips spreadsheet-unfriendly characters", () => {
 // 7) Service file shape (orchestration + conflict resolution actions)
 // ===========================================================================
 
-test("service: file exists with use server + load-bearing exports", () => {
+test("service: server-only (not an RPC surface) + load-bearing exports", () => {
   assert.ok(exists(F_SERVICE));
   const src = read(F_SERVICE);
-  assert.match(src, /^"use server";/);
+  // Was "use server": every export — incl. unauthenticated cron/webhook
+  // orchestration — was a potential RPC. Operator actions now live in
+  // conflict-actions.ts behind requireInternalUser().
+  assert.match(src, /^import "server-only";/);
+  assert.doesNotMatch(src, /^"use server";/m);
+  const ui = read("src/lib/channel-manager/conflict-actions.ts");
+  assert.match(ui, /^"use server";/);
+  assert.equal((ui.match(/await requireInternalUser\(\);/g) ?? []).length, 2);
   for (const fn of [
     "handleIncomingReservation",
     "resolveConflictByConfirmingNew",

@@ -15,13 +15,11 @@ import {
 import { requireOrgId } from "@/features/auth/require-org";
 import {
   encryptCredentials,
-  isEncryptedBlob,
-  decryptCredentials,
   redactCredentials,
 } from "./credentials-crypto";
 import { selectChannelProvider } from "./select-provider";
+import { channelCredentialsSecret, openConnectionCredentials } from "./credentials";
 import type { ChannelCredentials } from "./types";
-import { stayLinkKmsSecret, isProduction } from "@/lib/env";
 
 /**
  * Stage 6.P1.E — server actions for the channel manager UI.
@@ -38,52 +36,10 @@ import { stayLinkKmsSecret, isProduction } from "@/lib/env";
  * ship that to production.
  */
 
-const DEV_FALLBACK_SECRET =
-  "arconique:DEV-ONLY:do-not-use-in-prod:32-bytes-minimum";
-
-function resolveSecret(): string {
-  const s = stayLinkKmsSecret();
-  if (s) return s;
-  if (isProduction()) {
-    throw new Error(
-      "Channel credentials encryption refused: STAY_LINK_KMS_SECRET missing in production.",
-    );
-  }
-  return DEV_FALLBACK_SECRET;
-}
+const resolveSecret = channelCredentialsSecret;
 
 async function resolveActiveOrgId(): Promise<string> {
   return requireOrgId();
-}
-
-/**
- * Decrypt the JSONB credentials column on a connection row. Used by
- * server actions that need to invoke a provider method (testConnection
- * etc.). Returns null if the column is empty (DryRun connection).
- */
-export async function decryptConnectionCredentials(
-  connectionId: string,
-): Promise<ChannelCredentials | null> {
-  await requireInternalUser();
-  const orgId = await resolveActiveOrgId();
-  const db = requireDb();
-  const [row] = await db
-    .select({ credentials: channelConnections.credentials })
-    .from(channelConnections)
-    .where(
-      and(
-        eq(channelConnections.id, connectionId),
-        eq(channelConnections.organizationId, orgId),
-      ),
-    )
-    .limit(1);
-  if (!row?.credentials) return null;
-  if (!isEncryptedBlob(row.credentials)) {
-    // Legacy / dev — never expected in production.
-    return row.credentials as unknown as ChannelCredentials;
-  }
-  const json = decryptCredentials(row.credentials, resolveSecret());
-  return JSON.parse(json) as ChannelCredentials;
 }
 
 // ===========================================================================
@@ -228,7 +184,7 @@ export async function testChannelConnection(
   if (!row) {
     return { ok: false, connected: false, details: { error: "not found" } };
   }
-  const creds = await decryptConnectionCredentials(connectionId);
+  const creds = await openConnectionCredentials(connectionId, orgId);
   const provider = selectChannelProvider(row.channel as ChannelName, creds);
   const result = await provider.testConnection();
   return { ok: true, connected: result.connected, details: result.details };
@@ -325,7 +281,7 @@ export async function triggerManualReservationsPull(
       error: "Connection not found",
     };
   }
-  const creds = await decryptConnectionCredentials(connectionId);
+  const creds = await openConnectionCredentials(connectionId, orgId);
   const provider = selectChannelProvider(row.channel as ChannelName, creds);
 
   const startedAt = new Date();
@@ -402,7 +358,8 @@ export async function triggerManualReservationsPull(
 export async function getRedactedCredentials(
   connectionId: string,
 ): Promise<Record<string, unknown>> {
-  const creds = await decryptConnectionCredentials(connectionId);
+  await requireInternalUser();
+  const creds = await openConnectionCredentials(connectionId, await resolveActiveOrgId());
   if (!creds) return {};
   return redactCredentials(creds as unknown as Record<string, unknown>);
 }

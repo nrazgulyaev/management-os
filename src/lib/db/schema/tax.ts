@@ -156,7 +156,10 @@ export const taxPeriodReports = pgTable(
     // 0164: replaces the 0046 UNIQUE (tax_type_id, period_start, period_end)
     // constraint — COALESCE keeps direction-less rows unique per type+period
     // while allowing the output/input split for VAT-class types.
-    uniqueIndex("tax_period_reports_type_period_direction_unique").on(
+    // 0190: + organization_id — tax types are shared platform-wide, so the
+    // identity must be per org (else one org owned each period slot).
+    uniqueIndex("tax_period_reports_org_type_period_direction_unique").on(
+      t.organizationId,
       t.taxTypeId,
       t.periodStart,
       t.periodEnd,
