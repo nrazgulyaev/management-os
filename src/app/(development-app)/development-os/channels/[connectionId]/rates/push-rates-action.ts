@@ -8,7 +8,7 @@ import {
   channelSyncLog,
   type ChannelName,
 } from "@/lib/db/schema/channel-manager";
-import { decryptConnectionCredentials } from "@/lib/channel-manager/actions";
+import { openConnectionCredentials } from "@/lib/channel-manager/credentials";
 import { selectChannelProvider } from "@/lib/channel-manager/select-provider";
 import type { RatesInput } from "@/lib/channel-manager/types";
 
@@ -67,7 +67,7 @@ export async function pushRatesForConnection(
     return { ok: false, error: "connection not found" };
   }
 
-  const creds = await decryptConnectionCredentials(connectionId);
+  const creds = await openConnectionCredentials(connectionId, organizationId);
   const provider = selectChannelProvider(row.channel as ChannelName, creds);
 
   const ratesPerDay = new Map<

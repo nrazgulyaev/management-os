@@ -18,9 +18,8 @@
  * overdue, reservation/deposit expiry), client messaging, AI agents and
  * subscription/trial lifecycle.
  *
- * Not scheduled (see SCHEDULE_EXCLUDED): jobs that cannot run without a
- * signed-in user today, and the run-all fan-out (it would double-run jobs
- * that have their own schedule).
+ * Not scheduled (see SCHEDULE_EXCLUDED): the run-all fan-out (it would
+ * double-run jobs that have their own schedule) and the public health probe.
  */
 
 export const SCHEDULE_TIMEZONE = "Asia/Makassar";
@@ -35,6 +34,9 @@ export type ScheduleEntry = {
 export const SCHEDULES: Record<string, ScheduleEntry> = {
   // ── Frequent operational sweeps ─────────────────────────────────────────
   "direct-booking-expiry": { path: "/api/cron/direct-booking-expiry", cron: "*/5 * * * *" },
+  "channel-reservations-pull": { path: "/api/cron/channel-reservations-pull", cron: "*/5 * * * *" },
+  "channel-inventory-sync": { path: "/api/cron/channel-inventory-sync", cron: "*/15 * * * *" },
+  "channel-rates-sync": { path: "/api/cron/channel-rates-sync", cron: "*/30 * * * *" },
   "direct-booking-deposit-expiry": { path: "/api/cron/direct-booking-deposit-expiry", cron: "*/5 * * * *" },
   "dev-os-push-notification-dispatch": { path: "/api/cron/dev-os-push-notification-dispatch", cron: "*/5 * * * *" },
   "dev-os-whatsapp-inbound-processor": { path: "/api/cron/dev-os-whatsapp-inbound-processor", cron: "*/5 * * * *" },
@@ -149,6 +151,9 @@ export const SCHEDULES: Record<string, ScheduleEntry> = {
   "statements-monthly": { path: "/api/cron/statements-monthly", cron: "0 6 1 * *" },
   "dev-os-executive-digest-monthly": { path: "/api/cron/dev-os-executive-digest-monthly", cron: "15 6 1 * *" },
   "dev-os-project-cycle-advisory": { path: "/api/cron/dev-os-project-cycle-advisory", cron: "30 6 1 * *" },
+  // 09:00 Bali = 01:00 UTC on the 1st — the job derives "prior month" from
+  // the UTC date, so it must run after UTC midnight.
+  "dev-os-tax-period-report": { path: "/api/cron/dev-os-tax-period-report", cron: "0 9 1 * *" },
   "ai-stripe-sync": { path: "/api/cron/ai-stripe-sync", cron: "0 11 1 * *" },
 };
 
@@ -156,12 +161,4 @@ export const SCHEDULES: Record<string, ScheduleEntry> = {
 export const SCHEDULE_EXCLUDED: Record<string, string> = {
   "health": "public uptime probe for external monitors, not a job",
   "run-all": "fan-out over jobs that already have their own schedule — would double-run them",
-  "channel-inventory-sync":
-    "decryptConnectionCredentials() calls requireInternalUser() — fails without a signed-in user once a channel is connected (follow-up)",
-  "channel-rates-sync":
-    "decryptConnectionCredentials() calls requireInternalUser() — fails without a signed-in user once a channel is connected (follow-up)",
-  "channel-reservations-pull":
-    "decryptConnectionCredentials() calls requireInternalUser() — fails without a signed-in user once a channel is connected (follow-up)",
-  "dev-os-tax-period-report":
-    "generateTaxPeriodReport() calls requireInternalUser() + requireOrgId() — fails without a signed-in user (follow-up)",
 };

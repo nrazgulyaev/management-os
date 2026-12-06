@@ -90,11 +90,16 @@ test("actions: file exists with create + status + sync exports", () => {
     "testChannelConnection",
     "updateChannelConnectionStatus",
     "triggerManualReservationsPull",
-    "decryptConnectionCredentials",
     "getRedactedCredentials",
   ]) {
     assert.match(src, new RegExp(`export async function ${fn}`));
   }
+  // Credential decryption is NOT an RPC: it moved to the server-only
+  // credentials module and takes the owning org (cron/webhook-safe).
+  assert.doesNotMatch(src, /export async function decryptConnectionCredentials/);
+  const creds = read("src/lib/channel-manager/credentials.ts");
+  assert.match(creds, /^import "server-only";/);
+  assert.match(creds, /export async function openConnectionCredentials\(\s*connectionId: string,\s*organizationId: string,/);
 });
 
 test("actions: createChannelConnection encrypts before insert + tests connection", () => {
@@ -127,7 +132,9 @@ test("actions: getRedactedCredentials never returns raw secret-bearing fields", 
 });
 
 test("actions: production-mode encryption refuses if STAY_LINK_KMS_SECRET missing", () => {
-  const src = read(F_ACTIONS);
+  // The secret resolver is shared from the server-only credentials module.
+  assert.match(read(F_ACTIONS), /channelCredentialsSecret/);
+  const src = read("src/lib/channel-manager/credentials.ts");
   assert.match(src, /isProduction\(\)/);
   assert.match(src, /STAY_LINK_KMS_SECRET missing in production/);
 });
@@ -357,9 +364,9 @@ test("push-rates action: calls provider.pushRates + logs to channel_sync_log", (
   assert.match(src, /db\.insert\(channelSyncLog\)/);
 });
 
-test("push-rates action: uses decryptConnectionCredentials (never plaintext from URL)", () => {
+test("push-rates action: decrypts server-side for the caller's org (never plaintext from URL)", () => {
   const src = read(F_PUSH_RATES_ACTION);
-  assert.match(src, /decryptConnectionCredentials/);
+  assert.match(src, /openConnectionCredentials\(connectionId, organizationId\)/);
 });
 
 // ===========================================================================

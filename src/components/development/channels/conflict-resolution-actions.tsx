@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import {
   resolveConflictByConfirmingNew,
   resolveConflictByRejectingNew,
-} from "@/lib/channel-manager/service";
+} from "@/lib/channel-manager/conflict-actions";
 
 /**
  * Stage 6.P1.F.2 — Conflict resolution actions.

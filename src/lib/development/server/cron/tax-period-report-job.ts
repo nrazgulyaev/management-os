@@ -1,9 +1,11 @@
 import "server-only";
 
-import { eq} from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { taxTypes } from "@/lib/db/schema/tax";
-import { generateTaxPeriodReport } from "@/lib/development/server/tax/tax-actions";
+import { generateTaxPeriodReportForOrg } from "@/lib/development/server/tax/tax-report-generator";
+import { visibleToOrg } from "@/lib/development/server/reference-scope";
+import { listJobOrganizationIds } from "@/features/jobs/per-org";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
 
 /**
@@ -25,43 +27,52 @@ export async function runDevOsTaxPeriodReport(
       error: "DB unavailable",
     };
   }
-  const types = await db
-    .select({ id: taxTypes.id, key: taxTypes.typeKey })
-    .from(taxTypes)
-    .where(eq(taxTypes.isActive, true));
-  const monthlyTypes = types.filter((_t) => true); // filter not enforceable here without schema check; CHECK at schema level
-
-  // Compute the prior calendar month window.
+  // Prior calendar month (UTC dates — the job runs on the 1st).
   const now = new Date();
-  const periodEnd = new Date(now.getFullYear(), now.getMonth(), 0); // last day of prior month
-  const periodStart = new Date(periodEnd.getFullYear(), periodEnd.getMonth(), 1);
+  const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  const periodEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0));
   const startStr = periodStart.toISOString().slice(0, 10);
   const endStr = periodEnd.toISOString().slice(0, 10);
 
+  // Per organization (PLAT-1 follow-up): the job used to call the
+  // signed-in-user server action, which threw for every tax type, and would
+  // have aggregated one org only. Each org gets its own declarations for
+  // its own + the platform-wide tax types.
   let generated = 0;
-  for (const t of monthlyTypes) {
-    try {
-      const out = await generateTaxPeriodReport({
-        taxTypeId: t.id,
-        periodStart: startStr,
-        periodEnd: endStr,
-      });
-      generated += 1;
-      await handle.event("info", "tax_period_report_generated", {
-        taxTypeKey: t.key,
-        period: `${startStr} → ${endStr}`,
-        transactionCount: out.transactionCount,
-      });
-    } catch (err) {
-      await handle.event("error", "tax_period_report_failed", {
-        taxTypeKey: t.key,
-        error: err instanceof Error ? err.message : String(err),
-      });
+  let failed = 0;
+  let totalTypes = 0;
+  for (const organizationId of await listJobOrganizationIds()) {
+    const types = await db
+      .select({ id: taxTypes.id, key: taxTypes.typeKey })
+      .from(taxTypes)
+      .where(and(eq(taxTypes.isActive, true), visibleToOrg(taxTypes.organizationId, organizationId)));
+    totalTypes += types.length;
+    for (const t of types) {
+      try {
+        const out = await generateTaxPeriodReportForOrg(
+          { taxTypeId: t.id, periodStart: startStr, periodEnd: endStr },
+          organizationId,
+        );
+        generated += 1;
+        await handle.event("info", "tax_period_report_generated", {
+          organizationId,
+          taxTypeKey: t.key,
+          period: `${startStr} → ${endStr}`,
+          transactionCount: out.transactionCount,
+        });
+      } catch (err) {
+        failed += 1;
+        await handle.event("error", "tax_period_report_failed", {
+          organizationId,
+          taxTypeKey: t.key,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
     }
   }
   return {
-    status: "success",
-    summary: `Tax period reports: ${generated} generated for ${startStr} → ${endStr}.`,
-    metrics: { generated, total_types: types.length },
+    status: failed === 0 ? "success" : generated > 0 ? "partial_success" : "failed",
+    summary: `Tax period reports: ${generated} generated, ${failed} failed for ${startStr} → ${endStr}.`,
+    metrics: { generated, failed, total_types: totalTypes },
   };
 }

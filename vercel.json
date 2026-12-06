@@ -7,6 +7,24 @@
       "path": "/api/cron/direct-booking-expiry",
       "requestMethod": "GET"
     },
+    "channel-reservations-pull": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/channel-reservations-pull",
+      "requestMethod": "GET"
+    },
+    "channel-inventory-sync": {
+      "schedule": "*/15 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/channel-inventory-sync",
+      "requestMethod": "GET"
+    },
+    "channel-rates-sync": {
+      "schedule": "*/30 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/channel-rates-sync",
+      "requestMethod": "GET"
+    },
     "direct-booking-deposit-expiry": {
       "schedule": "*/5 * * * *",
       "timezone": "Asia/Makassar",
@@ -617,6 +635,12 @@
       "schedule": "30 6 1 * *",
       "timezone": "Asia/Makassar",
       "path": "/api/cron/dev-os-project-cycle-advisory",
+      "requestMethod": "GET"
+    },
+    "dev-os-tax-period-report": {
+      "schedule": "0 9 1 * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-tax-period-report",
       "requestMethod": "GET"
     },
     "ai-stripe-sync": {

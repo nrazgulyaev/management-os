@@ -1053,8 +1053,8 @@ test("tax-period-report cron generates the prior calendar month window", () => {
   const src = read(
     "src/lib/development/server/cron/tax-period-report-job.ts",
   );
-  // periodEnd is the LAST DAY of prior month (day 0 of current month).
-  assert.match(src, /now\.getMonth\(\), 0/);
+  // periodEnd is the LAST DAY of prior month (day 0 of current month), UTC.
+  assert.match(src, /now\.getUTCMonth\(\), 0/);
 });
 
 test("purchase-request-expiry cron excludes terminal states", () => {

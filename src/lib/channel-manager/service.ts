@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
@@ -12,7 +12,7 @@ import {
 } from "@/lib/db/schema/channel-manager";
 import { bookingChannels, bookings, guests } from "@/lib/db/schema/bookings";
 import { requireOrgId } from "@/features/auth/require-org";
-import { decryptConnectionCredentials } from "./actions";
+import { openConnectionCredentials } from "./credentials";
 import { selectChannelProvider } from "./select-provider";
 import type {
   AvailabilityInput,
@@ -925,12 +925,16 @@ export async function syncInventoryForConnection(
   const triggerSource = opts.triggerSource ?? "cron";
   const startedAt = new Date();
   let credsResolved = null as Awaited<
-    ReturnType<typeof decryptConnectionCredentials>
+    ReturnType<typeof openConnectionCredentials>
   >;
   try {
-    credsResolved = await decryptConnectionCredentials(connectionId);
-  } catch {
-    credsResolved = null;
+    credsResolved = await openConnectionCredentials(connection.id, connection.organizationId);
+  } catch (err) {
+    // Stored credentials that cannot be decrypted are a real error — do
+    // not silently "sync" through the DryRun provider.
+    return zeroOrchestrationResult({
+      error: `credentials could not be decrypted: ${err instanceof Error ? err.message : String(err)}`,
+    });
   }
   const provider = selectChannelProvider(
     connection.channel as ChannelName,
@@ -1055,12 +1059,16 @@ export async function syncRatesForConnection(
   const triggerSource = opts.triggerSource ?? "cron";
   const startedAt = new Date();
   let credsResolved = null as Awaited<
-    ReturnType<typeof decryptConnectionCredentials>
+    ReturnType<typeof openConnectionCredentials>
   >;
   try {
-    credsResolved = await decryptConnectionCredentials(connectionId);
-  } catch {
-    credsResolved = null;
+    credsResolved = await openConnectionCredentials(connection.id, connection.organizationId);
+  } catch (err) {
+    // Stored credentials that cannot be decrypted are a real error — do
+    // not silently "sync" through the DryRun provider.
+    return zeroOrchestrationResult({
+      error: `credentials could not be decrypted: ${err instanceof Error ? err.message : String(err)}`,
+    });
   }
   const provider = selectChannelProvider(
     connection.channel as ChannelName,
@@ -1129,12 +1137,19 @@ export async function pullAndIngestReservationsForConnection(
 
   const startedAt = new Date();
   let credsResolved = null as Awaited<
-    ReturnType<typeof decryptConnectionCredentials>
+    ReturnType<typeof openConnectionCredentials>
   >;
   try {
-    credsResolved = await decryptConnectionCredentials(connectionId);
-  } catch {
-    credsResolved = null;
+    credsResolved = await openConnectionCredentials(connection.id, connection.organizationId);
+  } catch (err) {
+    // Stored credentials that cannot be decrypted are a real error — do
+    // not silently "sync" through the DryRun provider.
+    return {
+      ...zeroOrchestrationResult({
+        error: `credentials could not be decrypted: ${err instanceof Error ? err.message : String(err)}`,
+      }),
+      ingestionOutcomes: [],
+    };
   }
   const provider = selectChannelProvider(
     connection.channel as ChannelName,
@@ -1249,11 +1264,13 @@ export async function handleWebhookForChannel(input: {
   if (!connection) return { ok: false, error: "connection not found" };
 
   let credsResolved = null as Awaited<
-    ReturnType<typeof decryptConnectionCredentials>
+    ReturnType<typeof openConnectionCredentials>
   >;
   try {
-    credsResolved = await decryptConnectionCredentials(input.connectionId);
+    credsResolved = await openConnectionCredentials(connection.id, connection.organizationId);
   } catch {
+    // Undecryptable → DryRun provider, whose verifyWebhook() is false →
+    // the webhook is rejected (fail closed) and logged below.
     credsResolved = null;
   }
   const provider = selectChannelProvider(
