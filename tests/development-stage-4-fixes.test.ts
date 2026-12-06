@@ -23,11 +23,9 @@ const NEW_ROUTES = {
   schedule: "src/app/(development-app)/development-os/schedule/page.tsx",
   reports: "src/app/(development-app)/development-os/reports/page.tsx",
   settings: "src/app/(development-app)/development-os/settings/page.tsx",
-  procurementRoot:
-    "src/app/(development-app)/development-os/procurement/page.tsx",
-  quantitySurveying:
-    "src/app/(development-app)/development-os/quantity-surveying/page.tsx",
 } as const;
+// procurement/ and quantity-surveying/ index pages became next.config
+// redirects (Stage 10.7 Phase 3 #7 — React #310 on redirect-only pages).
 
 test("/finance/tax-reports list page exists + uses listTaxPeriodReports", () => {
   assert.ok(exists(NEW_ROUTES.taxReports));
@@ -111,7 +109,8 @@ test("Sidebar audit: every developmentAppNav href points to an existing page.tsx
     const subpath = m[1];
     if (subpath === "") continue; // Root command-center entry.
     const rel = `src/app/(development-app)/development-os${subpath}/page.tsx`;
-    if (!exists(rel)) broken.push(`${subpath}  →  ${rel}`);
+    // A route handler (e.g. cabinets/my-cabinet/route.ts) is a valid target too.
+    if (!exists(rel) && !exists(rel.replace(/page\.tsx$/, "route.ts"))) broken.push(`${subpath}  →  ${rel}`);
   }
   assert.deepEqual(
     broken,

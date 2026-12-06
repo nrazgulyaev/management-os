@@ -142,6 +142,7 @@ test("10.C: every redirect destination resolves to a shipped page", () => {
     const candidates = [
       `${dashboardRoot}${destination}/page.tsx`,
       `${devOsRoot}${destination}/page.tsx`,
+      `${devOsRoot}${destination}/route.ts`,
     ];
     if (!candidates.some(exists)) missing.push(destination);
   }

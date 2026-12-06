@@ -850,7 +850,7 @@ test("Sidebar audit: every nav href still resolves to an existing page.tsx (regr
     const subpath = m[1];
     if (subpath === "") continue;
     const rel = `src/app/(development-app)/development-os${subpath}/page.tsx`;
-    if (!exists(rel)) broken.push(`${subpath}  →  ${rel}`);
+    if (!exists(rel) && !exists(rel.replace(/page\.tsx$/, "route.ts"))) broken.push(`${subpath}  →  ${rel}`);
   }
   assert.deepEqual(
     broken,

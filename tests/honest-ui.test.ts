@@ -71,3 +71,35 @@ test("storage inventory lists every bucket constant in code", async () => {
   for (const b of found) assert.ok(names.has(b), `${b} missing from storage overview`);
   assert.match(read("src/app/(dashboard)/dashboard/system/storage/page.tsx"), /getStorageBucketHealth\(\)/);
 });
+
+test("Phase 3 #7: no redirect-only pages under a loading boundary (React #310)", () => {
+  const cfg = read("next.config.mjs");
+  for (const src of [
+    "/development-os/inventory",
+    "/development-os/procurement",
+    "/development-os/quantity-surveying",
+    "/development-os/marketing/campaigns/new",
+    "/development-os/marketing/lead-sources/new",
+    "/development-os/marketing/manager-performance",
+    "/development-os/platform",
+    "/dashboard/billing",
+    "/buyer-portal",
+  ]) {
+    assert.match(cfg, new RegExp(`source: "${src.replace(/\//g, "\\/")}", destination:`), src);
+  }
+  assert.match(cfg, /\.\.\.INDEX_REDIRECTS/);
+  // Any page whose whole body is a literal redirect() belongs in next.config.
+  const offenders = walk("src/app")
+    .filter((f) => f.endsWith("page.tsx"))
+    .filter((f) => {
+      const body = stripComments(read(f))
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l && !/^(import |export const |export default function|\}|\);?$)/.test(l));
+      return body.length === 1 && /^(permanentRedirect|redirect)\("[^"]+"\);?$/.test(body[0]);
+    });
+  assert.deepEqual(offenders, []);
+  const mc = read("src/app/(development-app)/development-os/cabinets/my-cabinet/route.ts");
+  assert.match(mc, /NextResponse\.redirect\(/);
+  assert.match(mc, /resolveLandingPageForUserId\(me\.id\)/);
+});

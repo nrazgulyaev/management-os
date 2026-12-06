@@ -1147,8 +1147,6 @@ test("cron route count reaches 72 after Stage 5.J", () => {
 // ===========================================================================
 
 const UI_PAGES = [
-  "src/app/(development-app)/development-os/platform/organizations/page.tsx",
-  "src/app/(development-app)/development-os/platform/usage/page.tsx",
   "src/app/(development-app)/development-os/platform/api-docs/page.tsx",
   "src/app/(development-app)/development-os/platform/branding/page.tsx",
   "src/app/(development-app)/development-os/settings/api-keys/page.tsx",

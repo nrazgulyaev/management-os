@@ -492,7 +492,6 @@ const QA_QC_ROUTES = [
 ];
 
 const INVENTORY_ROUTES = [
-  "src/app/(development-app)/development-os/inventory/page.tsx",
   "src/app/(development-app)/development-os/inventory/items/page.tsx",
   "src/app/(development-app)/development-os/inventory/items/[sku]/page.tsx",
   "src/app/(development-app)/development-os/inventory/items/new/page.tsx",

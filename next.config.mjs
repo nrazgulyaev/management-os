@@ -26,6 +26,31 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * The remaining 7 audit URLs need engineering work — captured as BUILD
  * entries in `docs/stage-10-route-triage.md` and feed Phase 10.M.
  */
+/**
+ * Stage 10.7 Phase 3 #7 — redirect-only pages moved here.
+ *
+ * A page whose only job is `redirect()` used to render inside its segment's
+ * loading.tsx boundary. On a hard navigation Next 15.5 streamed the loading
+ * shell first and the client AppRouter then threw React error #310 while
+ * applying the redirect (audit 03-dev-os C4: 7 pages, 3/3 repro). A config
+ * redirect is answered before any React rendering, so there is nothing to
+ * stream. `permanent: false` keeps the 307 that `redirect()` returned;
+ * manager-performance keeps its 308 (`permanentRedirect`).
+ */
+const INDEX_REDIRECTS = [
+  { source: "/development-os/inventory", destination: "/development-os/inventory/items", permanent: false },
+  { source: "/development-os/procurement", destination: "/development-os/procurement/purchase-requests", permanent: false },
+  { source: "/development-os/quantity-surveying", destination: "/development-os/cabinets/qs", permanent: false },
+  { source: "/development-os/marketing/campaigns/new", destination: "/development-os/marketing/campaigns", permanent: false },
+  { source: "/development-os/marketing/lead-sources/new", destination: "/development-os/marketing/lead-sources", permanent: false },
+  { source: "/development-os/marketing/manager-performance", destination: "/development-os/marketing/performance", permanent: true },
+  { source: "/development-os/platform", destination: "/platform", permanent: false },
+  { source: "/development-os/platform/organizations", destination: "/platform/organizations", permanent: false },
+  { source: "/development-os/platform/usage", destination: "/platform/usage", permanent: false },
+  { source: "/dashboard/billing", destination: "/dashboard/billing/upgrade", permanent: false },
+  { source: "/buyer-portal", destination: "/buyer-portal/dashboard", permanent: false },
+];
+
 const STAGE_10_C_REDIRECTS = [
   // /dashboard — operator-spec → canonical
   { source: "/dashboard/ai/assistants", destination: "/dashboard/ai" },
@@ -192,11 +217,14 @@ const nextConfig = {
   ],
 
   async redirects() {
-    return STAGE_10_C_REDIRECTS.map((r) => ({
-      source: r.source,
-      destination: r.destination,
-      permanent: true,
-    }));
+    return [
+      ...INDEX_REDIRECTS,
+      ...STAGE_10_C_REDIRECTS.map((r) => ({
+        source: r.source,
+        destination: r.destination,
+        permanent: true,
+      })),
+    ];
   },
 };
 

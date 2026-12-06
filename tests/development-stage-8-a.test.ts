@@ -119,7 +119,7 @@ test("8.A.3: gateCabinetForCurrentOrg helper exported with ARCONIQUE_DEFAULT fal
 
 test("8.A.4: /my-cabinet uses resolveLandingPageForUserId", () => {
   const src = read(
-    "src/app/(development-app)/development-os/cabinets/my-cabinet/page.tsx",
+    "src/app/(development-app)/development-os/cabinets/my-cabinet/route.ts",
   );
   assert.match(src, /resolveLandingPageForUserId\(/);
   assert.match(src, /getCurrentAppUser\(/);

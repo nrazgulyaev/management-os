@@ -51,7 +51,7 @@ test("9 role cabinets exist under /development-os/cabinets/", () => {
   for (const slug of CABINETS) {
     assert.ok(
       fileExists(
-        `src/app/(development-app)/development-os/cabinets/${slug}/page.tsx`,
+        `src/app/(development-app)/development-os/cabinets/${slug}/${slug === "my-cabinet" ? "route.ts" : "page.tsx"}`,
       ),
       `cabinet ${slug} missing`,
     );
@@ -86,7 +86,7 @@ test("non-redirect cabinets import cabinet-queries (real personalized data)", ()
 
 test("/cabinets/my-cabinet redirects via resolveLandingPageForUserId", () => {
   const src = readFile(
-    "src/app/(development-app)/development-os/cabinets/my-cabinet/page.tsx",
+    "src/app/(development-app)/development-os/cabinets/my-cabinet/route.ts",
   );
   assert.match(src, /getCurrentAppUser/);
   assert.match(src, /resolveLandingPageForUserId/);
@@ -114,12 +114,11 @@ test("role-helpers maps every primary role to a cabinet route", () => {
 // 5) Soon features triage
 // ===========================================================================
 
-test("'/quantity-surveying' is a documented Coming Soon placeholder", () => {
-  const path =
-    "src/app/(development-app)/development-os/quantity-surveying/page.tsx";
-  assert.ok(fileExists(path));
-  const src = readFile(path);
-  assert.match(src, /Coming Soon|Roadmap/i);
+test("'/quantity-surveying' redirects to the QS cabinet (next.config)", () => {
+  assert.match(
+    readFile("next.config.mjs"),
+    /source: "\/development-os\/quantity-surveying", destination: "\/development-os\/cabinets\/qs"/,
+  );
 });
 
 test("Warehouse: warehouse-manager cabinet covers the operator surface", () => {
@@ -146,7 +145,7 @@ test("navigation: every /cabinets/<slug> reference points to a real cabinet", ()
     const slug = m.replace("/development-os/cabinets/", "");
     assert.ok(
       fileExists(
-        `src/app/(development-app)/development-os/cabinets/${slug}/page.tsx`,
+        `src/app/(development-app)/development-os/cabinets/${slug}/${slug === "my-cabinet" ? "route.ts" : "page.tsx"}`,
       ),
       `navigation points to /cabinets/${slug} but no page.tsx exists`,
     );
