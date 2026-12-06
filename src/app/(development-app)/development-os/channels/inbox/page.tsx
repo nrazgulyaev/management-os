@@ -179,7 +179,7 @@ export default async function ChannelInboxPage({
       {reservations.length === 0 ? (
         <EmptyState
           title="No reservations match"
-          description="Try clearing filters, or wait for the next scheduled reservation pull (P1.G crons run every 5 min)."
+          description="Try clearing filters. Reservations arrive from active channel connections on the scheduled reservation pull (every 5 minutes); with no active connection nothing is pulled."
         />
       ) : (
         <div>

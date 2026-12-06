@@ -26,6 +26,7 @@ import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { recordAuditEvent } from "@/features/audit/services";
+import { getLastScheduledJobRunAt } from "@/features/jobs/runner";
 import { env } from "@/lib/env";
 import {
   resolvePlatformIntegrationTrust,
@@ -112,7 +113,10 @@ export async function testPlatformIntegrationAction(
 async function runProbe(key: PlatformIntegrationKey): Promise<PlatformTestResult> {
   // For the explicitly-simulated / no-probe integrations, return the honest
   // tier straight from the resolver instead of pretending to test.
-  const trust = resolvePlatformIntegrationTrust().find((t) => t.key === key);
+  const trust = resolvePlatformIntegrationTrust({
+    lastCronRunAt:
+      key === "cron_jobs" ? await getLastScheduledJobRunAt().catch(() => undefined) : undefined,
+  }).find((t) => t.key === key);
   if (!trust) return { ok: false, error: "Unknown integration." };
 
   switch (trust.probe) {

@@ -281,7 +281,7 @@ export default async function MessagingInboxPage({
         {threads.length === 0 ? (
           <EmptyState
             title="No conversations yet"
-            description="Once a webhook delivers an inbound message, threads will appear here. Clear filters to widen the view."
+            description="Threads appear when a connected channel receives a message. Connect WhatsApp in Settings → WhatsApp, then point the provider's webhook at /api/webhooks/messaging/whatsapp. Clear filters to widen the view."
           />
         ) : (
           <div>

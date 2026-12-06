@@ -6,7 +6,6 @@ import {
   assignThread as svcAssignThread,
   markThreadRead as svcMarkThreadRead,
   updateThreadStatus as svcUpdateThreadStatus,
-  decryptMessagingCredentials,
   createMessageTemplate as svcCreateMessageTemplate,
   archiveMessageTemplate as svcArchiveMessageTemplate,
   createAutoResponseRule as svcCreateAutoResponseRule,
@@ -20,7 +19,7 @@ import { conversationThreads, type MessagingChannel } from "@/lib/db/schema/mess
 import { and, eq } from "drizzle-orm";
 import { requireOrgId } from "@/features/auth/require-org";
 import { requireInternalUser } from "@/features/auth/permissions";
-import { envKeyForChannel } from "./channel-env";
+import { loadOrgMessagingCredentials } from "./org-credentials";
 
 /**
  * Stage 6.P2.F — Server actions wired to the inbox UI.
@@ -81,15 +80,14 @@ export async function sendReplyAction(formData: FormData): Promise<void> {
     console.error("sendReplyAction validation:", parsed.error.issues[0]?.message);
     return;
   }
+  await requireInternalUser();
   const orgId = await requireOrgId();
 
-  // Resolve credentials from the env bootstrap. P2.F doesn't yet
-  // persist per-org messaging credentials in a connection table; the
-  // env var is the source of truth until P2.G's connection UI lands.
-  const envKey = envKeyForChannel(parsed.data.channel as MessagingChannel);
-  const credentials = envKey
-    ? await decryptMessagingCredentials(process.env[envKey] ?? null)
-    : null;
+  // PROD-7: the caller's OWN org connection (never a global env blob).
+  const credentials = await loadOrgMessagingCredentials(
+    orgId,
+    parsed.data.channel as MessagingChannel,
+  );
 
   const result = await svcSendOutbound({
     organizationId: orgId,
@@ -106,56 +104,70 @@ export async function sendReplyAction(formData: FormData): Promise<void> {
   }
 }
 
-// `envKeyForChannel` moved to ./channel-env (a Server Action file may only
-// export async functions). It is imported above for internal use.
-
 // Re-export template + rule actions under the inbox namespace so the
 // /development-os/inbox/* pages can import a single module.
 
 const createTemplateFormSchema = z.object({
+  // Normalised before validation ("Welcome Inquiry" → "welcome_inquiry"):
+  // an upper-case code used to be rejected SILENTLY (PROD-7).
   code: z
     .string()
-    .min(2)
-    .max(64)
-    .regex(/^[a-z0-9_]+$/, "lowercase letters, digits, underscore only"),
-  name: z.string().min(1).max(120),
+    .transform((v) => v.trim().toLowerCase().replace(/[\s-]+/g, "_"))
+    .pipe(
+      z
+        .string()
+        .min(2, "Code must be at least 2 characters")
+        .max(64)
+        .regex(/^[a-z0-9_]+$/, "Code: letters, digits and underscore only"),
+    ),
+  name: z.string().min(1, "Name is required").max(120),
   description: z.string().max(500).optional(),
-  supportedChannels: z.string().min(1),
-  contentPerChannel: z.string().min(1),
+  supportedChannels: z.string().min(1, "Pick at least one channel"),
+  contentPerChannel: z.string().min(1, "Content is required"),
   variables: z.string().optional(),
   whatsappTemplateName: z.string().optional(),
 });
 
-export async function createTemplateAction(formData: FormData): Promise<void> {
+export type CreateTemplateFormState =
+  | { ok: true; templateId: string }
+  | { ok: false; error: string }
+  | null;
+
+export async function createTemplateAction(
+  _prev: CreateTemplateFormState,
+  formData: FormData,
+): Promise<CreateTemplateFormState> {
+  await requireInternalUser();
+  const str = (k: string) => {
+    const v = formData.get(k);
+    return typeof v === "string" && v.trim() !== "" ? v : undefined;
+  };
   const parsed = createTemplateFormSchema.safeParse({
-    code: formData.get("code"),
-    name: formData.get("name"),
-    description: formData.get("description") ?? undefined,
-    supportedChannels: formData.get("supportedChannels"),
-    contentPerChannel: formData.get("contentPerChannel"),
-    variables: formData.get("variables") ?? "",
-    whatsappTemplateName: formData.get("whatsappTemplateName") ?? undefined,
+    code: str("code") ?? "",
+    name: str("name") ?? "",
+    description: str("description"),
+    supportedChannels: str("supportedChannels") ?? "",
+    contentPerChannel: str("contentPerChannel") ?? "",
+    variables: str("variables") ?? "",
+    whatsappTemplateName: str("whatsappTemplateName"),
   });
   if (!parsed.success) {
-    console.error(
-      "createTemplateAction validation:",
-      parsed.error.issues[0]?.message,
-    );
-    return;
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
   let contentPerChannel: Record<string, string>;
   try {
-    contentPerChannel = JSON.parse(parsed.data.contentPerChannel) as Record<
-      string,
-      string
-    >;
+    const raw: unknown = JSON.parse(parsed.data.contentPerChannel);
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("not an object");
+    contentPerChannel = raw as Record<string, string>;
   } catch {
-    console.error("createTemplateAction: contentPerChannel must be JSON");
-    return;
+    return {
+      ok: false,
+      error: 'Content per channel must be a JSON object, e.g. {"whatsapp":"Hi {{guest_name}}"}',
+    };
   }
   const supportedChannels = parsed.data.supportedChannels
     .split(",")
-    .map((s) => s.trim())
+    .map((s) => s.trim().toLowerCase())
     .filter(Boolean) as MessagingChannel[];
   const variables = (parsed.data.variables ?? "")
     .split(",")
@@ -171,7 +183,10 @@ export async function createTemplateAction(formData: FormData): Promise<void> {
     whatsappTemplateName: parsed.data.whatsappTemplateName,
   });
   revalidatePath("/development-os/inbox/templates");
-  if (!r.ok) console.error("createTemplateAction:", r.error);
+  if (!r.ok || !r.templateId) {
+    return { ok: false, error: r.error ?? "Could not create the template" };
+  }
+  return { ok: true, templateId: r.templateId };
 }
 
 export async function archiveTemplateAction(templateId: string): Promise<void> {

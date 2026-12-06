@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { listTemplates } from "@/lib/messaging/queries";
-import {
-  createTemplateAction,
-  archiveTemplateAction,
-} from "@/lib/messaging/inbox-actions";
+import { archiveTemplateAction } from "@/lib/messaging/inbox-actions";
+import { TemplateCreateForm } from "@/components/development/inbox/template-create-form";
 
 export const metadata: Metadata = { title: "Message templates · Inbox" };
 export const dynamic = "force-dynamic";
@@ -66,79 +64,11 @@ export default async function TemplatesPage() {
       <div>
         <div className="label mb-2.5">Create template</div>
         <p className="text-[13px] text-ink-3 mt-0 mb-2.5 max-w-[680px]">
-          Channels: comma-separated (whatsapp, email, sms…). Content per
-          channel: JSON object keyed by channel.
+          Channels: comma-separated (whatsapp, telegram, instagram,
+          facebook_messenger, email, sms). Content per channel: JSON object
+          keyed by channel. The code is lower-cased automatically.
         </p>
-        <form
-          action={createTemplateAction}
-          className="grid grid-cols-1 md:grid-cols-2 gap-3 rounded-md border border-line-soft bg-surface p-3 text-sm"
-          data-testid="messaging-template-create-form"
-        >
-          <Field label="Code">
-            <input
-              type="text"
-              name="code"
-              required
-              placeholder="welcome_inquiry"
-              className={inputCls}
-            />
-          </Field>
-          <Field label="Name">
-            <input
-              type="text"
-              name="name"
-              required
-              placeholder="Welcome inquiry"
-              className={inputCls}
-            />
-          </Field>
-          <Field label="Description" className="md:col-span-2">
-            <input type="text" name="description" className={inputCls} />
-          </Field>
-          <Field label="Supported channels (comma-separated)">
-            <input
-              type="text"
-              name="supportedChannels"
-              required
-              placeholder="whatsapp,email"
-              className={inputCls}
-            />
-          </Field>
-          <Field label="Variables (comma-separated)">
-            <input
-              type="text"
-              name="variables"
-              placeholder="guest_name,villa_name"
-              className={inputCls}
-            />
-          </Field>
-          <Field
-            label="Content per channel (JSON)"
-            className="md:col-span-2"
-          >
-            <textarea
-              name="contentPerChannel"
-              required
-              rows={4}
-              placeholder='{"whatsapp":"Hi {{guest_name}}, thanks for asking about {{villa_name}}!","email":"Hello {{guest_name}}…"}'
-              className={inputCls + " font-mono"}
-            />
-          </Field>
-          <Field label="WhatsApp template name (Meta-approved)">
-            <input
-              type="text"
-              name="whatsappTemplateName"
-              placeholder="welcome_inquiry_v1"
-              className={inputCls}
-            />
-          </Field>
-          <div className="md:col-span-2 flex justify-end">
-            <button type="submit" className="btn btn-accent">
-              <Plus className="w-4 h-4" strokeWidth={1.75} />
-              Create template
-            </button>
-          </div>
-        </form>
+        <TemplateCreateForm />
       </div>
 
       <div>
@@ -202,27 +132,5 @@ export default async function TemplatesPage() {
         )}
       </div>
     </DevelopmentShell>
-  );
-}
-
-const inputCls =
-  "w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40";
-
-function Field({
-  label,
-  children,
-  className,
-}: {
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <label className={`flex flex-col gap-1 ${className ?? ""}`}>
-      <span className="text-ink-secondary text-xs uppercase tracking-wide">
-        {label}
-      </span>
-      {children}
-    </label>
   );
 }

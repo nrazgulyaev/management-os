@@ -1,7 +1,7 @@
 import "server-only";
 
 import { dbErrorText } from "@/lib/db/errors";
-import { eq } from "drizzle-orm";
+import { eq, max } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   jobDefinitions,
@@ -205,4 +205,16 @@ export async function withJobRun(
     });
     throw e;
   }
+}
+
+/**
+ * Latest job_runs.started_at across the platform (null when nothing has ever
+ * run). Platform telemetry only — no tenant data. Backs the honest "Cron"
+ * card on the integrations hub (PROD-7).
+ */
+export async function getLastScheduledJobRunAt(): Promise<Date | null> {
+  const db = getDb();
+  if (!db) return null;
+  const [row] = await db.select({ at: max(jobRuns.startedAt) }).from(jobRuns);
+  return row?.at ? new Date(row.at) : null;
 }

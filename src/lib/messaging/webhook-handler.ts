@@ -4,8 +4,13 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { selectMessagingProvider } from "./select-provider";
 import { handleIncomingMessage } from "./service";
-import { decryptMessagingCredentials } from "./credentials-store";
-import { getOrganizationByCode } from "@/lib/development/server/organizations/organization-queries";
+import { listInboundMessagingConnections } from "./org-credentials";
+import {
+  connectionVerifyTokens,
+  parseInboundBody,
+  pickInboundConnection,
+  verificationSecret,
+} from "./inbound-routing";
 import { logger } from "@/lib/observability/logger";
 import type { MessagingChannel } from "./types";
 
@@ -15,11 +20,9 @@ import type { MessagingChannel } from "./types";
  * Each per-channel route is a thin wrapper that:
  *   1. Reads the raw body + signature header (header name varies per
  *      channel — caller supplies the right key).
- *   2. Looks up credentials for the channel + active org. P2.F ships a
- *      single-tenant model (ARCONIQUE_DEFAULT); per-org credential
- *      routing extends in P5/P6 once oauth_connections has channel +
- *      org bindings beyond Stage 6.P0's single-org bootstrap.
- *   3. Verifies the signature via the channel provider.
+ *   2. Loads every org's connection for the channel (org-credentials).
+ *   3. Verifies the signature with EACH connection's own secret; the
+ *      connection that verifies identifies the tenant (PROD-7).
  *   4. Parses the webhook into IncomingMessage[] and feeds each
  *      through MessagingService.handleIncomingMessage.
  *   5. Returns 200 quickly so the channel doesn't retry.
@@ -35,8 +38,6 @@ export interface MessagingWebhookConfig {
   signatureHeader: string;
   /** Optional Meta verify-token handshake support. */
   metaVerifyToken?: string;
-  /** Optional secret override (e.g. when the secret lives in env). */
-  secretFromEnv?: () => string | null;
 }
 
 export async function handleMessagingWebhook(
@@ -46,12 +47,19 @@ export async function handleMessagingWebhook(
   // Meta-style GET verification handshake. Meta hits the route with
   // ?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...
   // and expects the challenge echoed back.
-  if (request.method === "GET" && config.metaVerifyToken) {
+  if (request.method === "GET") {
     const url = new URL(request.url);
     const mode = url.searchParams.get("hub.mode");
     const token = url.searchParams.get("hub.verify_token");
     const challenge = url.searchParams.get("hub.challenge");
-    if (mode === "subscribe" && token === config.metaVerifyToken && challenge) {
+    // Accept the platform env token or any connected org's own verify token.
+    const accepted = [
+      ...(config.metaVerifyToken ? [config.metaVerifyToken] : []),
+      ...connectionVerifyTokens(
+        await listInboundMessagingConnections(config.channel),
+      ),
+    ];
+    if (mode === "subscribe" && token && challenge && accepted.includes(token)) {
       return new NextResponse(challenge, { status: 200 });
     }
     return NextResponse.json(
@@ -67,44 +75,60 @@ export async function handleMessagingWebhook(
       { status: 503 },
     );
   }
+  if (config.channel === "email") {
+    // Gmail inbound is polling-only (no push verification exists yet);
+    // Resend only posts delivery receipts. Say so instead of a fake 401.
+    return NextResponse.json(
+      { error: "email inbound is polling-only; webhook not supported" },
+      { status: 501 },
+    );
+  }
   const rawBody = await request.text();
   const signature = request.headers.get(config.signatureHeader) ?? "";
 
-  // P2.F single-tenant: pin to ARCONIQUE_DEFAULT. Multi-tenant routing
-  // (find org by external_property_id / page_id / etc.) lands when
-  // P5 wires per-channel credential storage to oauth_connections.
-  const org = await getOrganizationByCode("ARCONIQUE_DEFAULT");
-  if (!org) {
-    return NextResponse.json(
-      { error: "no active organization" },
-      { status: 503 },
-    );
-  }
-
-  // Resolve credentials. For P2.F the credential blob is read from
-  // env-linked storage in test scenarios; full UI-driven credential
-  // persistence flows through credentials-store.
-  const secret =
-    (config.secretFromEnv && config.secretFromEnv()) ?? "";
-  const credentials = await decryptMessagingCredentials(secret);
-  const provider = selectMessagingProvider(config.channel, credentials);
-
-  if (!provider.verifyWebhook(rawBody, signature, secret ?? "")) {
+  // PROD-7: no hardcoded tenant. The org is the one whose OWN connection
+  // secret verifies this request; when several verify (one Meta app shared by
+  // many tenants), the receiving account id in the payload decides.
+  const connections = await listInboundMessagingConnections(config.channel);
+  const verified = connections.filter((c) => {
+    const provider = selectMessagingProvider(config.channel, c.credentials);
+    try {
+      return provider.verifyWebhook(
+        rawBody,
+        signature,
+        verificationSecret(c.credentials, request.url),
+      );
+    } catch {
+      return false;
+    }
+  });
+  if (verified.length === 0) {
     return NextResponse.json(
       { error: "invalid signature" },
       { status: 401 },
     );
   }
 
-  let payload: Record<string, unknown>;
-  try {
-    payload = JSON.parse(rawBody) as Record<string, unknown>;
-  } catch {
+  const payload = parseInboundBody(rawBody);
+  if (!payload) {
     return NextResponse.json(
-      { error: "payload is not JSON" },
+      { error: "payload is not JSON or form-encoded" },
       { status: 400 },
     );
   }
+
+  const match = pickInboundConnection(verified, payload);
+  if (!match) {
+    logger.error("Inbound webhook matched several organizations; not ingested", {
+      area: "messaging.webhook",
+      channel: config.channel,
+      candidates: verified.length,
+    });
+    // 200 so the channel does not retry-storm a configuration problem.
+    return NextResponse.json({ ok: false, error: "ambiguous receiving account" }, { status: 200 });
+  }
+  const organizationId = match.organizationId;
+  const provider = selectMessagingProvider(config.channel, match.credentials);
 
   const messages = provider.parseWebhook(payload);
   if (!messages || messages.length === 0) {
@@ -120,7 +144,7 @@ export async function handleMessagingWebhook(
   for (const m of messages) {
     try {
       const result = await handleIncomingMessage({
-        organizationId: org.id,
+        organizationId,
         message: m,
       });
       if (result.outcome === "created") created++;

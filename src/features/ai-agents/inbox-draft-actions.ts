@@ -42,8 +42,7 @@ import {
   listTemplates,
 } from "@/lib/messaging/queries";
 import { sendOutboundMessage } from "@/lib/messaging/service";
-import { decryptMessagingCredentials } from "@/lib/messaging/credentials-store";
-import { envKeyForChannel } from "@/lib/messaging/channel-env";
+import { loadOrgMessagingCredentials } from "@/lib/messaging/org-credentials";
 import type { MessagingChannel } from "@/lib/db/schema/messaging";
 import {
   getAgentEligibility,
@@ -300,10 +299,7 @@ export async function sendInboxReplyAction(
 
   const me = await getCurrentAppUser();
   const channel = parsed.data.channel as MessagingChannel;
-  const envKey = envKeyForChannel(channel);
-  const credentials = envKey
-    ? await decryptMessagingCredentials(process.env[envKey] ?? null)
-    : null;
+  const credentials = await loadOrgMessagingCredentials(orgId, channel);
 
   const result = await sendOutboundMessage({
     organizationId: orgId,

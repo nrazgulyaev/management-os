@@ -10,6 +10,7 @@ import {
   ACTIVE_CHANNELS,
   CHANNELS,
   CHANNEL_LABEL,
+  EVALUATED_TRIGGER_EVENTS,
   RECIPIENT_TYPES,
   RECIPIENT_TYPE_LABEL,
   TRIGGER_EVENTS,
@@ -22,7 +23,9 @@ import type {
 } from "@/lib/development/types/notifications";
 import {
   createNotificationRule,
+  sendTestNotification,
   updateNotificationRule,
+  type TestSendResult,
 } from "@/lib/development/server/notification-actions";
 
 interface Props {
@@ -193,6 +196,14 @@ function RulesTab({
                   </td>
                   <td className="px-4 py-3 text-ink-secondary">
                     {TRIGGER_EVENT_LABEL[r.triggerEvent] ?? r.triggerEvent}
+                    {!EVALUATED_TRIGGER_EVENTS.includes(r.triggerEvent) && (
+                      <span
+                        className="ml-1.5 align-middle"
+                        title="No scheduled check exists for this trigger yet, so this rule never fires."
+                      >
+                        <Badge tone="gold">Not evaluated</Badge>
+                      </span>
+                    )}
                     {r.triggerOffsetDays !== 0 && (
                       <span className="text-[11px] text-ink-tertiary">
                         {" "}
@@ -355,21 +366,95 @@ function DeliveryTab({
 }
 
 function TestSendTab({ rules }: { rules: NotificationRuleData[] }) {
-  return (
-    <div className="rounded-md border border-line-soft bg-surface p-6 flex flex-col gap-3 max-w-2xl">
+  const [ruleId, setRuleId] = React.useState(rules[0]?.id ?? "");
+  const [to, setTo] = React.useState("");
+  const [result, setResult] = React.useState<TestSendResult | null>(null);
+  const [pending, startTransition] = React.useTransition();
+  const rule = rules.find((r) => r.id === ruleId);
+  const placeholder =
+    rule?.channel === "whatsapp" ? "+6281234567890" : "you@company.com";
+
+  if (rules.length === 0) {
+    return (
       <p className="text-sm text-ink-secondary">
-        Test send is a Checkpoint 3 polish. The dispatch loop already
-        respects <code className="font-mono text-xs">EMAIL_DRY_RUN=1</code>
-        — when set, every rule run logs to{" "}
-        <code className="font-mono text-xs">dev_notification_delivery_log</code>{" "}
-        without external send. To dry-run today: set
-        <code className="font-mono text-xs"> EMAIL_DRY_RUN=1</code> and call
-        the cron HTTP route, then inspect the delivery log tab.
+        Create a rule first — a test send renders that rule&apos;s template.
       </p>
-      <div className="flex items-center gap-2 text-xs text-ink-tertiary">
-        <span>{rules.length} rules visible</span>
+    );
+  }
+
+  return (
+    <form
+      className="rounded-md border border-line-soft bg-surface p-6 flex flex-col gap-4 max-w-2xl"
+      onSubmit={(e) => {
+        e.preventDefault();
+        startTransition(async () => {
+          setResult(await sendTestNotification({ ruleId, to }));
+        });
+      }}
+      data-testid="notification-test-send-form"
+    >
+      <p className="text-sm text-ink-secondary">
+        Sends the rule&apos;s template once, filled with sample values, to the
+        address you enter. Nothing is sent to buyers.
+      </p>
+      <label className="flex flex-col gap-1.5">
+        <span className="text-label">Rule</span>
+        <select
+          value={ruleId}
+          onChange={(e) => {
+            setRuleId(e.target.value);
+            setResult(null);
+          }}
+          className="h-10 rounded-sm border border-line-soft bg-surface px-3 text-sm text-ink"
+        >
+          {rules.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.ruleName} · {CHANNEL_LABEL[r.channel] ?? r.channel}
+            </option>
+          ))}
+        </select>
+      </label>
+      {rule?.channel !== "in_app" && (
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[11px] uppercase tracking-wider text-ink-tertiary">
+            Send to
+          </span>
+          <input
+            required
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            placeholder={placeholder}
+            className="h-9 rounded-md border border-line-soft bg-surface px-3 text-sm"
+          />
+        </label>
+      )}
+      <div className="flex items-center gap-3">
+        <Button type="submit" disabled={pending || !ruleId}>
+          {pending ? "Sending…" : rule?.channel === "in_app" ? "Preview" : "Send test"}
+        </Button>
+        {result && (
+          <span
+            role="status"
+            className={cn(
+              "text-xs",
+              result.ok ? "text-success" : result.status === "dry_run" ? "text-gold" : "text-danger",
+            )}
+          >
+            {result.status === "sent"
+              ? "Sent."
+              : result.status === "preview"
+                ? "Preview below (in-app rules are not sent externally)."
+                : result.error}
+          </span>
+        )}
       </div>
-    </div>
+      {result?.subject !== undefined && (
+        <div className="rounded-md border border-line-soft bg-muted/30 p-3 text-xs">
+          <div className="font-medium text-ink">{result.subject}</div>
+          <pre className="mt-2 whitespace-pre-wrap font-sans text-ink-secondary">{result.body}</pre>
+        </div>
+      )}
+    </form>
   );
 }
 

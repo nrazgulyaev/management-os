@@ -31,8 +31,9 @@ export interface DispatchResult {
 /**
  * Dispatch all `pending` rows in `notification_dispatch_log` whose
  * `scheduled_at <= now()`. Falls into dry-run mode when VAPID keys
- * are not configured — log rows are still updated to `dry_run` so the
- * pending queue doesn't grow unbounded.
+ * are not configured — rows are closed as `failed` ("not sent: VAPID keys
+ * not configured") so the queue doesn't grow unbounded and nothing reports
+ * a delivery that never happened.
  */
 export async function dispatchPendingNotifications(): Promise<DispatchResult> {
   const db = getDb();
@@ -73,15 +74,18 @@ export async function dispatchPendingNotifications(): Promise<DispatchResult> {
 
   for (const row of pending) {
     if (dryRun) {
+      // PROD-7: was marked `dispatched` (+ counted as delivered) although
+      // nothing was sent. Close it as failed with the honest reason so the
+      // queue stays bounded and the log never reports a fake success.
       await db
         .update(notificationDispatchLog)
         .set({
-          dispatchStatus: "dispatched",
-          dispatchedAt: new Date(),
-          notes: "dry_run: VAPID keys not configured",
+          dispatchStatus: "failed",
+          failedAt: new Date(),
+          failureReason: "not sent: VAPID keys not configured",
         })
         .where(eq(notificationDispatchLog.id, row.id));
-      delivered++;
+      failed++;
       continue;
     }
 

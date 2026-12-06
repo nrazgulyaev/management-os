@@ -181,13 +181,22 @@ export default async function WhatsappSetupPage() {
             credentials, falling back to env only when none are saved.
           </p>
           <Card padding="default">
-            <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 mb-4">
-              <strong>Live:</strong> credentials saved here are encrypted at
-              rest and now drive outbound WhatsApp for this organization. The
-              test message below uses them; if you haven't saved any, the
-              runtime falls back to the platform env credentials. Use
-              <em> Disconnect</em> to revert this org to env.
-            </div>
+            {hasSavedCreds ? (
+              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 mb-4">
+                <strong>Live:</strong> this organization&apos;s saved Twilio
+                credentials (encrypted at rest) drive outbound WhatsApp and
+                verify inbound messages for the unified inbox. Point the Twilio
+                number&apos;s incoming-message webhook at{" "}
+                <code className="font-mono text-xs">/api/webhooks/messaging/whatsapp</code>.
+                Use <em>Disconnect</em> to remove them.
+              </div>
+            ) : (
+              <div className="rounded-md border border-line-soft bg-surface-2 px-4 py-3 text-sm text-ink-2 mb-4">
+                <strong>Not connected:</strong> no WhatsApp credentials are
+                saved for this organization yet, so nothing is sent or received
+                on its behalf. Save them below.
+              </div>
+            )}
             <WhatsappCredentialForm
               organizationId={orgId}
               hasExistingConnection={hasSavedCreds}
