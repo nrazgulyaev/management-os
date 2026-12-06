@@ -4,6 +4,8 @@ import { allowDateParamsInRawSql } from "./date-serializers";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
+import { createWatchedClient } from "./query-watchdog";
+import { logger } from "@/lib/observability/logger";
 import { env, isDbConfigured } from "@/lib/env";
 
 export type DB = PostgresJsDatabase<typeof schema>;
@@ -20,39 +22,75 @@ declare global {
  * is missing we return `null` so services can fall back to mock data and
  * keep the marketing/demo experience usable without a backend.
  */
+/**
+ * PLAT-5 — client-side ceiling for one query (incl. waiting for a pooled
+ * connection). Above the role's server-side statement_timeout (30s) so slow
+ * statements still fail server-side first; anything longer is a stalled
+ * connection, which otherwise hung the request to Vercel's 300s limit.
+ */
+const QUERY_WATCHDOG_MS = 45_000;
+/** Don't recycle the pool more than once per window (a burst of stalls = one dead pool). */
+const RECYCLE_DEBOUNCE_MS = 30_000;
+let lastRecycleAt = 0;
+
+function createPgClient(url: string): ReturnType<typeof postgres> {
+  // DB-POOL-FANOUT-1 — DATABASE_URL is the Supabase transaction pooler
+  // (Supavisor, :6543), so `prepare:false` is mandatory. The bounded-fan-out
+  // helper (src/lib/db/map-pool.ts) caps how many of these `max:5`
+  // connections a single render acquires.
+  //   · connect_timeout — fail fast (10s) if the pooler won't hand out a
+  //                       connection, instead of hanging the request.
+  //   · max_lifetime    — recycle connections (30m).
+  // Server-side statement_timeout is role-level (ALTER ROLE postgres SET
+  // statement_timeout = '30s', verified 2026-12-06); Supavisor transaction
+  // mode ignores startup-packet params, so it can't be set here.
+  return postgres(url, {
+    max: 5,
+    prepare: false,
+    idle_timeout: 30,
+    connect_timeout: 10,
+    max_lifetime: 60 * 30,
+  });
+}
+
+/**
+ * Replace a pool whose connection stalled. The old pool gets 5s to finish
+ * healthy in-flight queries, then its sockets (including the dead one) are
+ * destroyed. Drizzle's parser/serializer overrides live on `options` and are
+ * copied so the new pool decodes exactly like the old one.
+ */
+function recyclePgClient(queryHead: string): void {
+  const now = Date.now();
+  const old = global.__arconique_pg__;
+  logger.error("DB query stalled past watchdog; recycling connection pool", {
+    area: "db.watchdog",
+    query: queryHead,
+    recycled: Boolean(old) && now - lastRecycleAt >= RECYCLE_DEBOUNCE_MS,
+  });
+  if (!old || !env.server.DATABASE_URL || now - lastRecycleAt < RECYCLE_DEBOUNCE_MS) return;
+  lastRecycleAt = now;
+  const next = createPgClient(env.server.DATABASE_URL);
+  Object.assign(next.options.parsers, old.options.parsers);
+  Object.assign(next.options.serializers, old.options.serializers);
+  global.__arconique_pg__ = next;
+  void old.end({ timeout: 5 }).catch(() => undefined);
+}
+
 export function getDb(): DB | null {
   if (!isDbConfigured()) return null;
   if (!env.server.DATABASE_URL) return null;
 
   if (!global.__arconique_pg__) {
-    // DB-POOL-FANOUT-1 — DATABASE_URL is the Supabase transaction pooler
-    // (Supavisor, :6543), so `prepare:false` is mandatory. The actual fix
-    // for the /dashboard P0 is the bounded-fan-out helper
-    // (src/lib/db/map-pool.ts), which caps how many of these `max:5`
-    // connections a single render acquires so it can't over-subscribe the
-    // pool and stall to the 300s function timeout. These two client-side
-    // timeouts are the supporting safety nets:
-    //   · connect_timeout — fail fast (10s) if the pooler won't hand out a
-    //                       connection, instead of hanging the request.
-    //   · max_lifetime    — recycle connections (30m) so a long-lived
-    //                       serverless instance never pins a stale pooled
-    //                       connection indefinitely.
-    //
-    // NOT a server-side `statement_timeout` here: verified against prod
-    // that Supavisor transaction mode ignores startup-packet connection
-    // params (SHOW statement_timeout stayed at the 2min default). A query
-    // cap must be applied role-level via `ALTER ROLE … SET
-    // statement_timeout` (separate DB change), not in this client.
-    global.__arconique_pg__ = postgres(env.server.DATABASE_URL, {
-      max: 5,
-      prepare: false,
-      idle_timeout: 30,
-      connect_timeout: 10,
-      max_lifetime: 60 * 30,
-    });
+    global.__arconique_pg__ = createPgClient(env.server.DATABASE_URL);
   }
   if (!global.__arconique_db__) {
-    global.__arconique_db__ = drizzle(global.__arconique_pg__, { schema });
+    // PLAT-5: drizzle talks to a watched proxy that always forwards to the
+    // CURRENT pool, so a stalled pool can be swapped without rebuilding db.
+    const watched = createWatchedClient(() => global.__arconique_pg__!, {
+      timeoutMs: QUERY_WATCHDOG_MS,
+      onStall: ({ queryHead }) => recyclePgClient(queryHead),
+    });
+    global.__arconique_db__ = drizzle(watched, { schema });
     allowDateParamsInRawSql(global.__arconique_pg__);
   }
   return global.__arconique_db__;
