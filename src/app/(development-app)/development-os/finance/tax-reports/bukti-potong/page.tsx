@@ -230,7 +230,7 @@ export default async function BuktiPotongPage({
           {crumb}
           <h1>
             Bukti potong · PPh withholding register.{" "}
-            <span className="text-[var(--amber)]">Per counterparty.</span>
+            <span className="text-[var(--amber-ink,var(--amber))]">Per counterparty.</span>
           </h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
             {DRAFT_NOTE}. Grouped from PPh-classified transactions

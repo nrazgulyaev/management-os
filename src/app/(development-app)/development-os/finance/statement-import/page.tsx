@@ -73,7 +73,7 @@ export default async function StatementImportPage() {
           </div>
           <h1>
             Statement import.{" "}
-            <span className="text-[var(--amber)]">
+            <span className="text-[var(--amber-ink,var(--amber))]">
               From bank file to matched lines.
             </span>
           </h1>

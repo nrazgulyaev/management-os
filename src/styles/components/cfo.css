@@ -113,7 +113,7 @@
 }
 [data-product="development"] .capital-call-card .status-pill.tone-accent {
   background: color-mix(in oklab, var(--amber) 14%, transparent);
-  color: var(--amber);
+  color: var(--amber-ink, var(--amber));
 }
 [data-product] .capital-call-card .status-pill.tone-ok {
   background: color-mix(in oklab, var(--ok) 14%, transparent);
@@ -354,7 +354,7 @@
   background: var(--bg-2);
   font-weight: 500;
 }
-[data-product] table.data tbody tr.cfo-row-total td.cfo-total-accent { color: var(--amber); }
+[data-product] table.data tbody tr.cfo-row-total td.cfo-total-accent { color: var(--amber-ink, var(--amber)); }
 
 @media (max-width: 1000px) {
   [data-product] .cfo-kpis { grid-template-columns: repeat(2, 1fr); }

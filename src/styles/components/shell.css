@@ -195,7 +195,7 @@
   color: var(--ink-3);
 }
 [data-product="management"] .kpi.accent .v { color: var(--terra); }
-[data-product="development"] .kpi.accent .v { color: var(--amber); }
+[data-product="development"] .kpi.accent .v { color: var(--amber-ink, var(--amber)); }
 [data-product] .kpi.success .v,
 [data-product] .kpi.ok .v { color: var(--ok); }
 [data-product] .kpi.warn .v { color: var(--warn); }
@@ -360,7 +360,7 @@
 }
 [data-product="development"] .mobile-tabbar .mt-item.on .ic,
 [data-product="development"] .mobile-tabbar .mt-item.on .lbl {
-  color: var(--amber);
+  color: var(--amber-ink, var(--amber));
   font-weight: 500;
 }
 [data-product] .mobile-tabbar .mt-item.on::before {

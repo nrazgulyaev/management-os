@@ -177,7 +177,7 @@ export default async function TaxReportsPage({
           </div>
           <h1>
             Taxes · e-Faktur / e-Bupot.{" "}
-            <span className="text-[var(--amber)]">
+            <span className="text-[var(--amber-ink,var(--amber))]">
               Filed before the period closes.
             </span>
           </h1>

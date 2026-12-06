@@ -92,7 +92,7 @@ export default async function DevCfoPage() {
           <div className="crumb">Finance · P&amp;L and ledger</div>
           <h1>
             P&amp;L · cash · AR/AP.{" "}
-            <span className="text-[var(--amber)]">One source of truth.</span>
+            <span className="text-[var(--amber-ink,var(--amber))]">One source of truth.</span>
           </h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
             Tax assistant categorises every transaction, splits VAT, drafts

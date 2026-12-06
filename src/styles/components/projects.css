@@ -51,7 +51,7 @@
 }
 [data-product="development"] .health-pill.verbose { border-radius: 4px; }
 [data-product] .health-pill.verbose .dot { display: none; }
-[data-product="development"] .health-pill.amber { color: var(--amber); }
+[data-product="development"] .health-pill.amber { color: var(--amber-ink, var(--amber)); }
 [data-product="development"] .health-pill.amber {
   background: color-mix(in oklab, var(--amber) 9%, transparent);
   border-color: color-mix(in oklab, var(--amber) 38%, transparent);
@@ -118,7 +118,7 @@
 [data-product] .num-kpi.tone-accent .value {
   color: var(--terra);
 }
-[data-product="development"] .num-kpi.tone-accent .value { color: var(--amber); }
+[data-product="development"] .num-kpi.tone-accent .value { color: var(--amber-ink, var(--amber)); }
 [data-product] .num-kpi.tone-ok .value { color: var(--ok); }
 [data-product] .num-kpi.tone-warn .value { color: var(--warn); }
 [data-product] .num-kpi.tone-danger .value { color: var(--danger); }

@@ -37,3 +37,16 @@
   outline-offset: 2px;
   border-radius: 3px;
 }
+
+/* WCAG 2.2 AA 2.5.8 target size — inline links that are a table row's only
+   target (villa names, "Open →", codes) rendered ~16px tall. Give them a
+   24px hit area without changing the row's visual rhythm. */
+[data-product] table.data td a,
+[data-product] table.data td button {
+  /* inline-block (not flex) so links wrapping stacked name / sub-line
+     blocks keep their layout. */
+  display: inline-block;
+  min-height: 24px;
+  min-width: 24px;
+  vertical-align: middle;
+}

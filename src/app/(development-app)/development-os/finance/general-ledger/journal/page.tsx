@@ -92,7 +92,7 @@ export default async function JournalPage({
           </div>
           <h1>
             Journal of entries.{" "}
-            <span className="text-[var(--amber)]">Every line balanced.</span>
+            <span className="text-[var(--amber-ink,var(--amber))]">Every line balanced.</span>
           </h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
             Every operation is a balanced entry (debits = credits) with its

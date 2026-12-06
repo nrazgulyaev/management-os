@@ -104,7 +104,7 @@ function PageHead({
         </div>
         <h1>
           Executive{" "}
-          <span className="text-[var(--amber)]">
+          <span className="text-[var(--amber-ink,var(--amber))]">
             · {monthLabel.toLowerCase()}
           </span>
         </h1>

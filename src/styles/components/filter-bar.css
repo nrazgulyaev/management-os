@@ -221,6 +221,6 @@
 }
 [data-product="development"] table.data th.sortable.sorted-asc .arrow,
 [data-product="development"] table.data th.sortable.sorted-desc .arrow {
-  color: var(--amber);
+  color: var(--amber-ink, var(--amber));
 }
 

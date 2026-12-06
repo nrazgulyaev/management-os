@@ -275,7 +275,7 @@ export default async function ExecutiveRiskDetailPage({
                 Edit the plan in the{" "}
                 <Link
                   href={`/development-os/risk-radar/${alert.alertCode}`}
-                  className="text-[var(--amber)] hover:underline"
+                  className="text-[var(--amber-ink,var(--amber))] hover:underline"
                 >
                   mitigation toolkit
                 </Link>
