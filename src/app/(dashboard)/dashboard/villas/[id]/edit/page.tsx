@@ -6,6 +6,7 @@ import { getVillaById } from "@/features/villas/services";
 import { listProjects } from "@/features/projects/services";
 import { listVillaPhotos } from "@/features/villas/get-villa-photos";
 import { VillaPhotoUploader } from "@/components/villas/villa-photo-uploader";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Edit villa" };
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ export default async function EditVillaPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const [villa, projects, photos] = await Promise.all([
     getVillaById(id),
     listProjects(),

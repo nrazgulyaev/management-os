@@ -28,6 +28,7 @@ import {
   ScheduleForm,
   TransitionStatusButton,
 } from "@/components/service-fulfilment/buttons";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Fulfilment detail" };
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ export default async function FulfilmentDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const detail = await getGuestServiceFulfilmentById(id, await requireOrgId());
   if (!detail) notFound();
   const { fulfilment: f, service, vendor, villa, events, invoices, ratings, financeLink } =

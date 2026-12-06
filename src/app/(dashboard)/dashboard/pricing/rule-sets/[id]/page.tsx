@@ -15,6 +15,7 @@ import {
   RuleSetSettingsForm,
   type RuleFamily,
 } from "./_editor";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Rule set detail" };
 export const dynamic = "force-dynamic";
@@ -37,6 +38,7 @@ export default async function RuleSetDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const organizationId = await requireOrgId();
   const set = await getPricingRuleSetById(id);
   if (!set) notFound();

@@ -50,7 +50,8 @@ export async function revealWifiPasswordAction(input: {
     .from(villaWifiCredentials)
     .where(eq(villaWifiCredentials.id, wifiId))
     .limit(1);
-  if (!row) return { ok: false, reason: "not_found" };
+  // An archived network is no longer served to guests.
+  if (!row || row.status !== "active") return { ok: false, reason: "not_found" };
 
   // Authorize: row must be in the guest's villa scope.
   const inScope =

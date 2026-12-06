@@ -10,6 +10,7 @@ import {
   listStockLevels,
 } from "@/features/inventory/services";
 import { formatMoneyMinor } from "@/lib/money";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Inventory item" };
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function ItemDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const item = await getInventoryItemById(id);
   if (!item) notFound();
   const [stock, movements] = await Promise.all([

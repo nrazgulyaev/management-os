@@ -34,6 +34,7 @@ import {
   listAssignableUsers,
 } from "@/features/crm-tasks/services";
 import { CrmAnnotationsPanel } from "@/components/crm/crm-annotations-panel";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 /**
  * Phase 2.1 PR 2 — Owner detail uses bricks B1 + B2 + B3 + B5 + B6.
@@ -51,6 +52,7 @@ export default async function OwnerDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const owner = await getOwnerById(id);
   if (!owner) notFound();
   const allShares = await listOwnershipShares();

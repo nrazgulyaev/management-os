@@ -12,6 +12,7 @@ import { listMaintenanceTicketAttachments } from "@/features/attachments/service
 import { listAppUsers } from "@/features/auth/users-service";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { formatMoneyMinor } from "@/lib/money";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Maintenance ticket" };
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export default async function MaintenanceTicketDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const ticket = await getMaintenanceTicketById(id);
   if (!ticket) notFound();
   const ctx = await getCurrentUserContext();

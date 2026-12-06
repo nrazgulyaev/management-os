@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { getAdminSessionDetail } from "@/features/guest-ai-concierge/services";
 import { listHandoffsForSession } from "@/features/guest-ai-concierge/handoff-services";
 import { ArchiveSessionButton } from "@/components/guest-ai/handoff-actions-buttons";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Concierge AI session" };
 export const dynamic = "force-dynamic";
@@ -25,6 +26,7 @@ export default async function SessionDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const [detail, handoffs] = await Promise.all([
     getAdminSessionDetail(id),
     listHandoffsForSession(id),

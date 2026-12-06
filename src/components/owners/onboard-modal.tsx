@@ -202,9 +202,13 @@ export function OnboardOwnerModal({
         )}
       </ModalBody>
       <ModalFooter help={step === STEPS.length - 1 ? "⌘ + Enter to onboard" : undefined}>
-        {step > 0 && (
+        {step > 0 ? (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStep(step - 1)}>
             ← Back
+          </button>
+        ) : (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenChange(false)}>
+            Cancel
           </button>
         )}
         {/* "Save & finish later" only renders when a real draft-persistence

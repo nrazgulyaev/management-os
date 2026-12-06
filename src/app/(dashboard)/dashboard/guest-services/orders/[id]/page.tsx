@@ -19,6 +19,7 @@ import {
 } from "@/components/guest-services/order-controls";
 import { getFulfilmentForGuestOrder } from "@/features/service-fulfilment/services";
 import { CreateFulfilmentForOrderButton } from "@/components/service-fulfilment/buttons";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Order detail" };
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ export default async function OrderDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const detail = await getOrderById(id);
   if (!detail) notFound();
   const { order, service, selectedOption, financeLink, events } = detail;

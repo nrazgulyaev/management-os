@@ -671,9 +671,9 @@ export async function archiveNeighborhoodPlaceAction(
   return { ok: true };
 }
 
-export async function archiveWifiCredentialAction(
-  _prev: ActionResult | null,
+async function setWifiCredentialStatus(
   formData: FormData,
+  status: "active" | "archived",
 ): Promise<ActionResult> {
   await requirePermission("villa_guide.write");
   const parsed = idSchema.safeParse(Object.fromEntries(formData.entries()));
@@ -697,17 +697,32 @@ export async function archiveWifiCredentialAction(
     return { ok: false, error: "WiFi credential not found." };
   const [row] = await db
     .update(villaWifiCredentials)
-    .set({ status: "archived", updatedAt: new Date(), updatedBy: me?.id ?? null })
+    .set({ status, updatedAt: new Date(), updatedBy: me?.id ?? null })
     .where(eq(villaWifiCredentials.id, parsed.data.id))
     .returning({ id: villaWifiCredentials.id });
   if (!row) return { ok: false, error: "WiFi credential not found." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
-    action: "villa_guide.wifi.archive",
+    action: status === "archived" ? "villa_guide.wifi.archive" : "villa_guide.wifi.restore",
     entityType: "villa_wifi_credential",
     entityId: parsed.data.id,
-    after: { status: "archived" },
+    after: { status },
   });
   revalidatePath("/dashboard/villa-guides/wifi");
+  revalidatePath(`/dashboard/villa-guides/wifi/${parsed.data.id}`);
   return { ok: true };
+}
+
+export async function archiveWifiCredentialAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return setWifiCredentialStatus(formData, "archived");
+}
+
+export async function restoreWifiCredentialAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return setWifiCredentialStatus(formData, "active");
 }

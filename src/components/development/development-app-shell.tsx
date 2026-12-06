@@ -10,6 +10,7 @@ import { getCurrentOrgTrial } from "@/features/billing/trial-services";
 import { TrialBanner } from "@/components/billing/trial-banner";
 import { DevelopmentMobileTabbar } from "@/components/development/mobile-tabbar";
 import { AppSwitcher } from "@/components/layout/app-switcher";
+import { humaniseRole } from "@/lib/role-display";
 
 /**
  * Sprint _handoff/ Task 5 — Development OS shell.
@@ -104,9 +105,3 @@ function computeInitials(name: string): string {
   return parts.map((p) => p[0]?.toUpperCase() ?? "").join("") || "AR";
 }
 
-function humaniseRole(roleKey: string): string {
-  return roleKey
-    .split("_")
-    .map((word) => (word.length ? word[0].toUpperCase() + word.slice(1) : word))
-    .join(" ");
-}

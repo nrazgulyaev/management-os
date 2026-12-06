@@ -16,6 +16,7 @@ import { AdminSourceTraceCard } from "@/components/finance/admin-source-trace-ca
 import { TransparencyStatusBadge } from "@/components/finance/transparency-status-badge";
 import { RebuildStatementButton } from "@/components/finance/transparency-buttons";
 import { generateStatementExplanation } from "@/features/finance/explanation";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Statement transparency · detail" };
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function TransparencyStatementDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const statement = await getOwnerStatementById(id);
   if (!statement) notFound();
   const [groups, groupLines, snapshot, allWarnings, recon, lines] =

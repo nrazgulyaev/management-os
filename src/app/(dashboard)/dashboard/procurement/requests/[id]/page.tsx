@@ -9,6 +9,7 @@ import { getPurchaseRequestById } from "@/features/procurement/services";
 import { listInventoryItems } from "@/features/inventory/services";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { formatMoneyMinor } from "@/lib/money";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Purchase request" };
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function PurchaseRequestDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const pr = await getPurchaseRequestById(id);
   if (!pr) notFound();
   const ctx = await getCurrentUserContext();

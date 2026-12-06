@@ -17,6 +17,7 @@ import {
   PauseVendorServiceButton,
   VendorStatusButton,
 } from "@/components/service-fulfilment/buttons";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Vendor detail" };
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function VendorDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const vendor = await getServiceVendorById(id);
   if (!vendor) notFound();
   const [services, fulfilments, invoices, ratings, catalogue] =

@@ -7,6 +7,7 @@ import { CountActions } from "@/components/inventory-counts/count-actions";
 import { CountLineQuantityInput } from "@/components/inventory-counts/count-line-editor";
 import { getInventoryCountById } from "@/features/inventory/counts-services";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Inventory count" };
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export default async function CountDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const count = await getInventoryCountById(id);
   if (!count) notFound();
   const ctx = await getCurrentUserContext();

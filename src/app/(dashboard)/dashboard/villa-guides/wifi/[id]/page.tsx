@@ -11,6 +11,12 @@ import { listVillas } from "@/features/villas/services";
 import { listProjects } from "@/features/projects/services";
 import { WifiForm } from "@/components/villa-guides/wifi-form";
 import { ciphertextKeyVersion } from "@/features/villa-guides/wifi-crypto";
+import { ArchiveButton } from "@/components/admin/archive-button";
+import {
+  archiveWifiCredentialAction,
+  restoreWifiCredentialAction,
+} from "@/features/villa-guides/actions";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Edit Wi-Fi" };
 export const dynamic = "force-dynamic";
@@ -21,6 +27,7 @@ export default async function EditWifiPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) notFound();
   const organizationId = await requireOrgId();
@@ -68,6 +75,19 @@ export default async function EditWifiPage({
           </p>
         </div>
         <div className="actions">
+          {row.status === "archived" && (
+            <HandoffBadge tone="soft">archived · not shown to guests</HandoffBadge>
+          )}
+          <ArchiveButton
+            id={row.id}
+            archived={row.status === "archived"}
+            action={
+              row.status === "archived"
+                ? restoreWifiCredentialAction
+                : archiveWifiCredentialAction
+            }
+            entityName={row.networkName}
+          />
           {row.passwordCiphertext ? (
             <HandoffBadge tone="ok">
               encrypted · v{keyVersion ?? "?"}

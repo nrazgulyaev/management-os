@@ -71,7 +71,15 @@ export default async function WifiList() {
                     <td className="text-ink-3 text-[12px]">
                       {r.villaCode ?? r.projectName ?? "global"}
                     </td>
-                    <td className="row-title">{r.networkName}</td>
+                    <td className="row-title">
+                      {r.networkName}
+                      {r.status === "archived" && (
+                        <>
+                          {" "}
+                          <HandoffBadge tone="soft">archived</HandoffBadge>
+                        </>
+                      )}
+                    </td>
                     <td>
                       {r.hasCiphertext ? (
                         <HandoffBadge tone="ok">

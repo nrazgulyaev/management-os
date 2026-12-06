@@ -3,6 +3,7 @@ import { SectionHeading } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { OwnerForm } from "@/features/owners/form";
 import { getOwnerById } from "@/features/owners/services";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Edit owner" };
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export default async function EditOwnerPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const owner = await getOwnerById(id);
   if (!owner) notFound();
 

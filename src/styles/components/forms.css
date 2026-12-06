@@ -49,9 +49,19 @@
   font-family: var(--sans-font); font-size: 14px; color: var(--ink);
   cursor: pointer;
 }
-[data-product] .check input { appearance: none; -webkit-appearance: none; }
+/* The native input is visually hidden but stays focusable / clickable via the
+   label. With long label text (signup terms) the old in-flow input + a
+   shrinkable .box collapsed into a thin vertical pill that was hard to hit. */
+[data-product] .check { position: relative; }
+[data-product] .check input {
+  appearance: none; -webkit-appearance: none;
+  position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;
+}
+[data-product] .check input:focus-visible + .box {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
 [data-product] .check .box {
-  width: 18px; height: 18px;
+  width: 18px; height: 18px; flex: none;
   border: 1px solid var(--line-strong);
   border-radius: 4px;
   background: var(--paper, var(--panel));

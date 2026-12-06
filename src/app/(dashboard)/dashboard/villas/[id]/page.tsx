@@ -9,6 +9,7 @@ import { ArchiveButton } from "@/components/admin/archive-button";
 import { Pencil, CalendarDays } from "lucide-react";
 import { getVillaById } from "@/features/villas/services";
 import { archiveVillaAction, unarchiveVillaAction } from "@/features/villas/actions";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Villa" };
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function VillaDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const villa = await getVillaById(id);
   if (!villa) notFound();
 

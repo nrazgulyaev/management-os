@@ -4,6 +4,7 @@ import { DbStatusNotice } from "@/components/admin/db-status";
 import { GuestForm } from "@/features/guests/form";
 import { getGuestById } from "@/features/guests/services";
 import { canManageEntity } from "@/features/auth/permissions";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Edit guest" };
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export default async function EditGuestPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   // getGuestById is org-scoped (mig 0176) — a foreign guest id reads as null.
   const [guest, canManage] = await Promise.all([
     getGuestById(id),

@@ -13,6 +13,7 @@ import {
   MarkDepositPaidButton,
   RefundDepositPlaceholderButton,
 } from "@/components/direct-booking/deposit-buttons";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Deposit detail" };
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ export default async function DepositDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const organizationId = await requireOrgId();
   const deposit = await getDepositById(id, organizationId);
   if (!deposit) notFound();

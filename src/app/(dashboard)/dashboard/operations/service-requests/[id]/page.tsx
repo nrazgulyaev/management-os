@@ -6,6 +6,7 @@ import { PriorityPill } from "@/components/operations/priority-pill";
 import { ServiceRequestActions } from "@/components/operations/service-request-actions";
 import { listServiceRequests } from "@/features/operations/services";
 import { requireOrgId } from "@/features/auth/require-org";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Service request" };
@@ -16,6 +17,7 @@ export default async function ServiceRequestDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   // listServiceRequests has the joined villa info and uses the same filter
   // path; cheaper than adding a one-shot service for now. Org-scoped so a
   // foreign-org request id resolves to not-found (no cross-tenant detail IDOR).

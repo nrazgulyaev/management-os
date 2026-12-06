@@ -7,6 +7,7 @@ import {
 } from "@/features/maintenance-intelligence/services";
 import { PlanActionBar } from "@/components/maintenance-intelligence/plan-action-bar";
 import { SuggestionRow } from "@/components/maintenance-intelligence/suggestion-row";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Maintenance plan" };
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export default async function PlanDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const [plan, suggestions] = await Promise.all([
     getVillaMaintenancePlanById(id),
     listSuggestionsForPlan(id),

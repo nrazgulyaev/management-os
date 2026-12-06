@@ -33,8 +33,13 @@ export function VillaForm({
   cancelHref = "/dashboard/villas",
   onSuccess,
   onCancel,
+  basicOnly = false,
 }: {
   mode: "create" | "edit";
+  /** Row quick-edit: omit bathrooms / areas / view type. The update action
+   *  keeps any column whose input is not submitted, so the quick edit can
+   *  never wipe values it does not show. */
+  basicOnly?: boolean;
   projects: { id: string; name: string }[];
   defaults?: VillaFormDefaults;
   defaultProjectId?: string;
@@ -126,7 +131,7 @@ export function VillaForm({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <Field label="Status" required hint="Operational state · archived hides from boards">
+          <Field label="Status" required error={errs.status?.[0]} hint="Operational state · archived hides from boards">
             <select name="status" defaultValue={v.status ?? "ready"} className={selectCls}>
               {[
                 "ready",
@@ -155,6 +160,7 @@ export function VillaForm({
               className={inputCls}
             />
           </Field>
+          {!basicOnly && (
           <Field label="Bathrooms">
             <input
               name="bathrooms"
@@ -165,8 +171,10 @@ export function VillaForm({
               className={inputCls}
             />
           </Field>
+          )}
         </div>
 
+        {!basicOnly && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           <Field label="Built area · m²">
             <input
@@ -199,8 +207,10 @@ export function VillaForm({
             />
           </Field>
         </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {!basicOnly && (
           <Field label="View type">
             <input
               name="viewType"
@@ -209,6 +219,7 @@ export function VillaForm({
               placeholder="ocean / rice_field / jungle / garden"
             />
           </Field>
+          )}
           <Field
             label="Management model"
             required

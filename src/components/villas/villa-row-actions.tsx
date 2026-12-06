@@ -74,6 +74,7 @@ export function VillaRowActions({
             currentNightlyRateUsd: villa.currentNightlyRateUsd,
           }}
           cancelHref="/dashboard/villas"
+          basicOnly
         />
       </EntityModal>
 

@@ -14,6 +14,7 @@ import {
   type OrderStatus,
 } from "@/features/guest-services/status";
 import { listVerificationsForToken } from "@/features/guest-stays/verification";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Guest stay · Booking" };
 export const dynamic = "force-dynamic";
@@ -42,6 +43,7 @@ export default async function BookingGuestStayPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const booking = await getBookingById(id);
   if (!booking) notFound();
   const [tokens, lock, orders] = await Promise.all([
