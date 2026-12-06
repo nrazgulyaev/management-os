@@ -1,3 +1,4 @@
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import "server-only";
 
 import { and, asc, desc, eq, sql } from "drizzle-orm";
@@ -380,8 +381,8 @@ export async function queueDirectBookingGuestNotification(
     return { ok: true, id: row?.id };
   } catch (err) {
     // UNIQUE on dedupe_key — the duplicate is a no-op success.
-    const message = err instanceof Error ? err.message : "unknown";
-    if (message.includes("dedupe_unique") || message.includes("unique")) {
+    const message = dbErrorText(err);
+    if (isUniqueViolation(err)) {
       return { ok: true, reason: "duplicate" };
     }
     return { ok: false, reason: message };

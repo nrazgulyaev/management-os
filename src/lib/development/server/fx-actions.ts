@@ -1,3 +1,4 @@
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import "server-only";
 
 import { z } from "zod";
@@ -83,8 +84,8 @@ export async function bulkRecordFXSnapshots(
       await recordFXSnapshot(input);
       inserted += 1;
     } catch (err) {
-      const msg = String(err);
-      if (msg.includes("duplicate key") || msg.includes("UNIQUE")) {
+      const msg = dbErrorText(err);
+      if (isUniqueViolation(err)) {
         skipped += 1;
       } else {
         throw err;

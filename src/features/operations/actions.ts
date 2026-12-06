@@ -1,5 +1,6 @@
 "use server";
 
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
@@ -2038,11 +2039,8 @@ export async function createChecklistTemplateAction(
     revalidatePath("/dashboard/operations/checklists");
     return { ok: true };
   } catch (e) {
-    const msg = e instanceof Error ? e.message : "Create failed.";
-    if (
-      msg.includes("checklist_templates_key") ||
-      msg.toLowerCase().includes("unique")
-    ) {
+    const msg = dbErrorText(e);
+    if (isUniqueViolation(e)) {
       return { ok: false, error: `A template with key "${d.key}" already exists.` };
     }
     return { ok: false, error: msg };

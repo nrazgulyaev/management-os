@@ -1,5 +1,6 @@
 "use server";
 
+import { isUniqueViolation } from "@/lib/db/errors";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
@@ -71,10 +72,8 @@ async function withMovementCodeRetry<T>(run: () => Promise<T>): Promise<T> {
     try {
       return await run();
     } catch (err) {
-      const code = (err as { code?: unknown } | null)?.code;
-      const message = err instanceof Error ? err.message : String(err);
-      const isUniqueViolation = code === "23505" || message.includes("23505");
-      if (isUniqueViolation && attempt < MAX_ATTEMPTS - 1) continue;
+      const isUnique = isUniqueViolation(err);
+      if (isUnique && attempt < MAX_ATTEMPTS - 1) continue;
       throw err;
     }
   }

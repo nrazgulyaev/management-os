@@ -1,5 +1,6 @@
 "use server";
 
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -80,10 +81,10 @@ export async function createProjectAction(
       .returning({ id: projects.id });
     createdId = row.id;
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Insert failed";
+    const msg = dbErrorText(err);
     return {
       ok: false,
-      error: msg.includes("unique") ? "Slug already in use." : msg,
+      error: isUniqueViolation(err) ? "Slug already in use." : msg,
     };
   }
 
@@ -150,8 +151,8 @@ export async function updateProjectAction(
       })
       .where(and(eq(projects.id, id.data), eq(projects.organizationId, organizationId)));
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Update failed";
-    return { ok: false, error: msg.includes("unique") ? "Slug already in use." : msg };
+    const msg = dbErrorText(err);
+    return { ok: false, error: isUniqueViolation(err) ? "Slug already in use." : msg };
   }
 
   await recordAuditEvent({

@@ -1,5 +1,6 @@
 "use server";
 
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -65,8 +66,8 @@ export async function createChannelAction(
       after: d,
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Insert failed";
-    return { ok: false, error: msg.includes("unique") ? "Key already exists." : msg };
+    const msg = dbErrorText(err);
+    return { ok: false, error: isUniqueViolation(err) ? "Key already exists." : msg };
   }
 
   revalidatePath("/dashboard/channels");

@@ -1,16 +1,629 @@
 {
-  "crons": [
-    {
-      "path": "/api/cron/warm-routes",
-      "schedule": "0 6 * * *"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "direct-booking-expiry": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/direct-booking-expiry",
+      "requestMethod": "GET"
     },
-    {
-      "path": "/api/cron/owner-statement-auto-ack",
-      "schedule": "0 2 * * *"
+    "direct-booking-deposit-expiry": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/direct-booking-deposit-expiry",
+      "requestMethod": "GET"
     },
-    {
+    "dev-os-push-notification-dispatch": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-push-notification-dispatch",
+      "requestMethod": "GET"
+    },
+    "dev-os-whatsapp-inbound-processor": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-whatsapp-inbound-processor",
+      "requestMethod": "GET"
+    },
+    "dev-os-bulk-import-processor": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-bulk-import-processor",
+      "requestMethod": "GET"
+    },
+    "dev-os-data-export-processor": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-data-export-processor",
+      "requestMethod": "GET"
+    },
+    "dev-os-webhook-delivery": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-webhook-delivery",
+      "requestMethod": "GET"
+    },
+    "notifications-deliver": {
+      "schedule": "*/10 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/notifications-deliver",
+      "requestMethod": "GET"
+    },
+    "dev-os-notification-dispatch": {
+      "schedule": "*/10 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-notification-dispatch",
+      "requestMethod": "GET"
+    },
+    "guest-journey": {
+      "schedule": "*/15 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/guest-journey",
+      "requestMethod": "GET"
+    },
+    "dev-os-photo-analyst": {
+      "schedule": "*/15 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-photo-analyst",
+      "requestMethod": "GET"
+    },
+    "calendar-sync": {
+      "schedule": "*/30 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/calendar-sync",
+      "requestMethod": "GET"
+    },
+    "maintenance-sla-scan": {
+      "schedule": "*/30 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/maintenance-sla-scan",
+      "requestMethod": "GET"
+    },
+    "dev-os-construction-supervisor": {
+      "schedule": "*/30 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-construction-supervisor",
+      "requestMethod": "GET"
+    },
+    "dev-os-document-extraction": {
+      "schedule": "*/30 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-document-extraction",
+      "requestMethod": "GET"
+    },
+    "payment-status-sync": {
+      "schedule": "*/30 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/payment-status-sync",
+      "requestMethod": "GET"
+    },
+    "reconciliation-engine": {
+      "schedule": "15,45 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/reconciliation-engine",
+      "requestMethod": "GET"
+    },
+    "messaging-auto-response-evaluator": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/messaging-auto-response-evaluator",
+      "requestMethod": "GET"
+    },
+    "messaging-status-sync": {
+      "schedule": "*/15 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/messaging-status-sync",
+      "requestMethod": "GET"
+    },
+    "messaging-inbound-poll": {
+      "schedule": "*/15 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/messaging-inbound-poll",
+      "requestMethod": "GET"
+    },
+    "bank-account-sync": {
+      "schedule": "5 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/bank-account-sync",
+      "requestMethod": "GET"
+    },
+    "dev-os-content-publish-scheduler": {
+      "schedule": "10 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-content-publish-scheduler",
+      "requestMethod": "GET"
+    },
+    "attribution-engine": {
+      "schedule": "20 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/attribution-engine",
+      "requestMethod": "GET"
+    },
+    "google-workspace-health-check": {
+      "schedule": "25 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/google-workspace-health-check",
+      "requestMethod": "GET"
+    },
+    "channel-conflict-detector": {
+      "schedule": "30 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/channel-conflict-detector",
+      "requestMethod": "GET"
+    },
+    "stripe-event-poller": {
+      "schedule": "35 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/stripe-event-poller",
+      "requestMethod": "GET"
+    },
+    "material-usage-bridge": {
+      "schedule": "40 */3 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/material-usage-bridge",
+      "requestMethod": "GET"
+    },
+    "marketing-metrics-sync": {
+      "schedule": "50 */3 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/marketing-metrics-sync",
+      "requestMethod": "GET"
+    },
+    "marketing-campaigns-sync": {
+      "schedule": "55 */6 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/marketing-campaigns-sync",
+      "requestMethod": "GET"
+    },
+    "refresh-fx-daily": {
+      "schedule": "0 1 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/refresh-fx-daily",
+      "requestMethod": "GET"
+    },
+    "dev-os-fx-snapshot": {
+      "schedule": "10 1 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-fx-snapshot",
+      "requestMethod": "GET"
+    },
+    "ai-aggregate-daily": {
+      "schedule": "20 1 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/ai-aggregate-daily",
+      "requestMethod": "GET"
+    },
+    "dev-os-ai-memory-aggregator": {
+      "schedule": "0 2 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-ai-memory-aggregator",
+      "requestMethod": "GET"
+    },
+    "dev-os-failed-subscriptions-cleanup": {
+      "schedule": "10 2 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-failed-subscriptions-cleanup",
+      "requestMethod": "GET"
+    },
+    "dev-os-api-log-cleanup": {
+      "schedule": "20 2 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-api-log-cleanup",
+      "requestMethod": "GET"
+    },
+    "dev-os-rate-limit-cleanup": {
+      "schedule": "25 2 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-rate-limit-cleanup",
+      "requestMethod": "GET"
+    },
+    "utm-touchpoint-cleanup": {
+      "schedule": "30 2 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/utm-touchpoint-cleanup",
+      "requestMethod": "GET"
+    },
+    "messaging-cleanup": {
+      "schedule": "35 2 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/messaging-cleanup",
+      "requestMethod": "GET"
+    },
+    "channel-commission-reconciliation": {
+      "schedule": "40 2 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/channel-commission-reconciliation",
+      "requestMethod": "GET"
+    },
+    "dev-os-profitability-recompute": {
+      "schedule": "45 2 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-profitability-recompute",
+      "requestMethod": "GET"
+    },
+    "owner-visible-events-rebuild": {
+      "schedule": "0 3 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/owner-visible-events-rebuild",
+      "requestMethod": "GET"
+    },
+    "dev-os-wallet-recompute": {
+      "schedule": "5 3 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-wallet-recompute",
+      "requestMethod": "GET"
+    },
+    "dev-os-baseline-variance-recompute": {
+      "schedule": "10 3 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-baseline-variance-recompute",
+      "requestMethod": "GET"
+    },
+    "dev-os-balance-reconciliation": {
+      "schedule": "20 3 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-balance-reconciliation",
+      "requestMethod": "GET"
+    },
+    "dev-os-critical-path-recompute": {
+      "schedule": "30 3 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-critical-path-recompute",
+      "requestMethod": "GET"
+    },
+    "dev-os-vendor-performance": {
+      "schedule": "40 3 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-vendor-performance",
+      "requestMethod": "GET"
+    },
+    "owner-booking-projection-rebuild": {
+      "schedule": "0 4 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/owner-booking-projection-rebuild",
+      "requestMethod": "GET"
+    },
+    "guest-request-attachments-cleanup": {
+      "schedule": "5 4 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/guest-request-attachments-cleanup",
+      "requestMethod": "GET"
+    },
+    "dev-os-executive-metrics-daily": {
+      "schedule": "10 4 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-executive-metrics-daily",
+      "requestMethod": "GET"
+    },
+    "dev-os-resource-conflict-detector": {
+      "schedule": "20 4 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-resource-conflict-detector",
+      "requestMethod": "GET"
+    },
+    "dev-os-self-sustaining-check": {
+      "schedule": "30 4 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-self-sustaining-check",
+      "requestMethod": "GET"
+    },
+    "dev-os-usage-metrics-aggregation": {
+      "schedule": "40 4 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-usage-metrics-aggregation",
+      "requestMethod": "GET"
+    },
+    "preventive-tasks": {
+      "schedule": "0 5 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/preventive-tasks",
+      "requestMethod": "GET"
+    },
+    "dev-os-productivity-aggregation": {
+      "schedule": "10 5 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-productivity-aggregation",
+      "requestMethod": "GET"
+    },
+    "statement-transparency-rebuild": {
+      "schedule": "20 5 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/statement-transparency-rebuild",
+      "requestMethod": "GET"
+    },
+    "dev-os-pricing-apply": {
+      "schedule": "30 5 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-pricing-apply",
+      "requestMethod": "GET"
+    },
+    "dev-os-late-fee-accrual": {
+      "schedule": "40 5 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-late-fee-accrual",
+      "requestMethod": "GET"
+    },
+    "owner-intel-daily": {
+      "schedule": "0 6 * * *",
+      "timezone": "Asia/Makassar",
       "path": "/api/cron/owner-intel-daily",
-      "schedule": "0 22 * * *"
+      "requestMethod": "GET"
+    },
+    "ai-operations-summary": {
+      "schedule": "5 6 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/ai-operations-summary",
+      "requestMethod": "GET"
+    },
+    "dev-os-offline-queue-stats": {
+      "schedule": "10 6 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-offline-queue-stats",
+      "requestMethod": "GET"
+    },
+    "dev-os-milestone-pre-invoice": {
+      "schedule": "20 6 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-milestone-pre-invoice",
+      "requestMethod": "GET"
+    },
+    "dev-os-milestone-invoice": {
+      "schedule": "30 6 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-milestone-invoice",
+      "requestMethod": "GET"
+    },
+    "dev-os-milestone-overdue": {
+      "schedule": "40 6 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-milestone-overdue",
+      "requestMethod": "GET"
+    },
+    "dev-os-overdue-drawdown": {
+      "schedule": "50 6 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-overdue-drawdown",
+      "requestMethod": "GET"
+    },
+    "low-stock-scan": {
+      "schedule": "0 7 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/low-stock-scan",
+      "requestMethod": "GET"
+    },
+    "dev-os-reservation-expiry": {
+      "schedule": "10 7 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-reservation-expiry",
+      "requestMethod": "GET"
+    },
+    "dev-os-missing-site-report": {
+      "schedule": "20 7 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-missing-site-report",
+      "requestMethod": "GET"
+    },
+    "dev-os-overdue-delivery": {
+      "schedule": "30 7 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-overdue-delivery",
+      "requestMethod": "GET"
+    },
+    "dev-os-safety-escalation": {
+      "schedule": "40 7 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-safety-escalation",
+      "requestMethod": "GET"
+    },
+    "notifications-digest": {
+      "schedule": "0 8 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/notifications-digest",
+      "requestMethod": "GET"
+    },
+    "dev-os-balance-alert": {
+      "schedule": "10 8 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-balance-alert",
+      "requestMethod": "GET"
+    },
+    "ai-warn-thresholds": {
+      "schedule": "20 8 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/ai-warn-thresholds",
+      "requestMethod": "GET"
+    },
+    "period-close-reminder": {
+      "schedule": "30 8 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/period-close-reminder",
+      "requestMethod": "GET"
+    },
+    "subscription-warn-expiry": {
+      "schedule": "40 8 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/subscription-warn-expiry",
+      "requestMethod": "GET"
+    },
+    "trial-status": {
+      "schedule": "45 8 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/trial-status",
+      "requestMethod": "GET"
+    },
+    "trial-expiry-reminder": {
+      "schedule": "50 8 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/trial-expiry-reminder",
+      "requestMethod": "GET"
+    },
+    "dev-os-inventory-low-stock-alert": {
+      "schedule": "0 9 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-inventory-low-stock-alert",
+      "requestMethod": "GET"
+    },
+    "dev-os-investor-request-escalation": {
+      "schedule": "3 9 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-investor-request-escalation",
+      "requestMethod": "GET"
+    },
+    "dev-os-land-installment-due": {
+      "schedule": "6 9 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-land-installment-due",
+      "requestMethod": "GET"
+    },
+    "dev-os-missed-followup-detector": {
+      "schedule": "9 9 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-missed-followup-detector",
+      "requestMethod": "GET"
+    },
+    "dev-os-permit-expiry-alert": {
+      "schedule": "12 9 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-permit-expiry-alert",
+      "requestMethod": "GET"
+    },
+    "dev-os-qa-qc-deadline-alert": {
+      "schedule": "15 9 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-qa-qc-deadline-alert",
+      "requestMethod": "GET"
+    },
+    "dev-os-risk-elevation-alert": {
+      "schedule": "18 9 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-risk-elevation-alert",
+      "requestMethod": "GET"
+    },
+    "dev-os-tax-classification-reminder": {
+      "schedule": "21 9 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-tax-classification-reminder",
+      "requestMethod": "GET"
+    },
+    "dev-os-buyer-progress-reminder": {
+      "schedule": "30 9 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-buyer-progress-reminder",
+      "requestMethod": "GET"
+    },
+    "owner-statement-auto-ack": {
+      "schedule": "0 10 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/owner-statement-auto-ack",
+      "requestMethod": "GET"
+    },
+    "guest-review-requests": {
+      "schedule": "10 10 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/guest-review-requests",
+      "requestMethod": "GET"
+    },
+    "subscription-advance-lifecycle": {
+      "schedule": "20 10 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/subscription-advance-lifecycle",
+      "requestMethod": "GET"
+    },
+    "subscription-attempt-renewal": {
+      "schedule": "30 10 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/subscription-attempt-renewal",
+      "requestMethod": "GET"
+    },
+    "subscription-archive-expired": {
+      "schedule": "40 10 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/subscription-archive-expired",
+      "requestMethod": "GET"
+    },
+    "subscription-purge-archived": {
+      "schedule": "50 10 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/subscription-purge-archived",
+      "requestMethod": "GET"
+    },
+    "warm-routes": {
+      "schedule": "0 14 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/warm-routes",
+      "requestMethod": "GET"
+    },
+    "dev-os-purchase-request-expiry": {
+      "schedule": "0 18 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-purchase-request-expiry",
+      "requestMethod": "GET"
+    },
+    "dev-os-daily-construction-digest": {
+      "schedule": "0 22 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-daily-construction-digest",
+      "requestMethod": "GET"
+    },
+    "dev-os-manager-performance-recompute": {
+      "schedule": "0 4 * * 1",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-manager-performance-recompute",
+      "requestMethod": "GET"
+    },
+    "dev-os-risk-radar-weekly": {
+      "schedule": "0 7 * * 1",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-risk-radar-weekly",
+      "requestMethod": "GET"
+    },
+    "dev-os-distribution-preview": {
+      "schedule": "0 10 * * 1",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-distribution-preview",
+      "requestMethod": "GET"
+    },
+    "dev-os-weekly-construction-plan": {
+      "schedule": "0 18 * * 0",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-weekly-construction-plan",
+      "requestMethod": "GET"
+    },
+    "ai-period-rollover": {
+      "schedule": "5 0 1 * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/ai-period-rollover",
+      "requestMethod": "GET"
+    },
+    "dev-os-cashflow-autogenerate": {
+      "schedule": "0 3 1 * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-cashflow-autogenerate",
+      "requestMethod": "GET"
+    },
+    "statements-monthly": {
+      "schedule": "0 6 1 * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/statements-monthly",
+      "requestMethod": "GET"
+    },
+    "dev-os-executive-digest-monthly": {
+      "schedule": "15 6 1 * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-executive-digest-monthly",
+      "requestMethod": "GET"
+    },
+    "dev-os-project-cycle-advisory": {
+      "schedule": "30 6 1 * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-project-cycle-advisory",
+      "requestMethod": "GET"
+    },
+    "ai-stripe-sync": {
+      "schedule": "0 11 1 * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/ai-stripe-sync",
+      "requestMethod": "GET"
     }
-  ]
+  }
 }

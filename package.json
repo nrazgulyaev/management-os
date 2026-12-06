@@ -72,7 +72,8 @@
     "seed:auth-investor-grants": "node --env-file-if-exists=.env.production.local --env-file-if-exists=.env.local --import tsx scripts/seed-auth-investor-grants.ts",
     "stripe:provision": "node --env-file-if-exists=.env.production.local --env-file-if-exists=.env.local --import tsx scripts/stripe-provision.ts",
     "stripe:provision:apply": "node --env-file-if-exists=.env.production.local --env-file-if-exists=.env.local --import tsx scripts/stripe-provision.ts --apply",
-    "tenancy:guard": "node scripts/tenancy-guard.mjs"
+    "tenancy:guard": "node scripts/tenancy-guard.mjs",
+    "schedules:sync": "node --import tsx scripts/sync-vercel-schedules.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.78",

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { buildV1Route } from "@/lib/development/server/api/v1-route-handler";
 import { emitEvent } from "@/lib/development/server/webhooks/event-emitter";
+import { isUniqueViolation } from "@/lib/db/errors";
 
 export const dynamic = "force-dynamic";
 
@@ -100,11 +101,11 @@ export const POST = buildV1Route({
         `,
       )) as unknown as Array<Record<string, unknown>>;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Insert failed";
-      if (msg.includes("duplicate") || msg.includes("unique")) {
+      if (isUniqueViolation(e)) {
         return { status: 409, body: { error: "lead_code already exists" } };
       }
-      return { status: 500, body: { error: msg } };
+      // Public API: never echo DB internals to the caller.
+      return { status: 500, body: { error: "Insert failed" } };
     }
     const row = inserted[0];
     if (row) {

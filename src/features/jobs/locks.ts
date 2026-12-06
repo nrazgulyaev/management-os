@@ -52,35 +52,34 @@ export async function acquireJobLock(
   if (!db) return { ok: false, reason: "no_db" };
   const now = new Date();
   const expiresAt = new Date(now.getTime() + ttlSeconds * 1000);
-  // First-write wins: try a straight INSERT.  If the row already
-  // exists (UNIQUE on job_key), drizzle will throw — we handle that
-  // by reading + maybe taking over.
-  try {
-    const [row] = await db
-      .insert(jobLocks)
-      .values({
-        jobKey,
-        status: "locked",
-        lockedBy,
-        lockedAt: now,
-        expiresAt,
-        metadata: {},
-      })
-      .returning();
+  // First-write wins: INSERT … ON CONFLICT (job_key) DO NOTHING. No row
+  // back = the key already has a lock row → read it and maybe take over.
+  // (PLAT-1: this used to catch the unique-violation by sniffing
+  // err.message for "unique"; drizzle ≥ 0.44 wraps the driver error as
+  // "Failed query: …", so the branch never matched and every run after a
+  // job's first one threw — no cron completed after 2026-06-11.)
+  const [row] = await db
+    .insert(jobLocks)
+    .values({
+      jobKey,
+      status: "locked",
+      lockedBy,
+      lockedAt: now,
+      expiresAt,
+      metadata: {},
+    })
+    .onConflictDoNothing({ target: jobLocks.jobKey })
+    .returning();
+  if (row) {
     return {
       ok: true,
       handle: {
         jobKey,
-        lockId: row!.id,
+        lockId: row.id,
         lockedBy,
-        expiresAt: row!.expiresAt as unknown as Date,
+        expiresAt: row.expiresAt as unknown as Date,
       },
     };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "";
-    if (!msg.toLowerCase().includes("unique")) {
-      throw err;
-    }
   }
   // Row exists — either currently locked, or stale and ours to take.
   const [existing] = await db
@@ -113,7 +112,14 @@ export async function acquireJobLock(
       releasedAt: null,
       metadata: { takeover_of: existing.lockedBy, prior_status: existing.status },
     })
-    .where(eq(jobLocks.id, existing.id))
+    .where(
+      and(
+        eq(jobLocks.id, existing.id),
+        eq(jobLocks.status, existing.status),
+        // ms precision: JS Dates drop the µs postgres may have stored.
+        sql`date_trunc('milliseconds', ${jobLocks.lockedAt}) = ${new Date(existing.lockedAt as unknown as Date).toISOString()}::timestamptz`,
+      ),
+    )
     .returning();
   if (!updated) {
     return {

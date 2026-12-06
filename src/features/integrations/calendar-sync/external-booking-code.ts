@@ -21,12 +21,6 @@ export function externalBookingCode(
   return `EXT-${digest.slice(0, 12).toUpperCase()}`;
 }
 
-export function isUniqueViolation(err: unknown): boolean {
-  const code = (err as { code?: unknown } | null)?.code;
-  const message = err instanceof Error ? err.message : String(err);
-  return (
-    code === "23505" ||
-    message.includes("23505") ||
-    /duplicate key value/i.test(message)
-  );
-}
+// Walks drizzle's DrizzleQueryError → postgres-js cause chain (the wrapper
+// itself has no `code` and its message is "Failed query: …").
+export { isUniqueViolation } from "@/lib/db/errors";

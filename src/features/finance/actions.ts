@@ -1,5 +1,6 @@
 "use server";
 
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -462,8 +463,8 @@ export async function createStatementPeriodAction(
       after: parsed.data,
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Insert failed";
-    return { ok: false, error: msg.includes("unique") ? "A period with these dates already exists." : msg };
+    const msg = dbErrorText(err);
+    return { ok: false, error: isUniqueViolation(err) ? "A period with these dates already exists." : msg };
   }
   revalidatePath("/dashboard/finance/periods");
   redirect("/dashboard/finance/periods");
@@ -656,8 +657,8 @@ export async function createPayoutBatchAction(
       after: parsed.data,
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Insert failed";
-    return { ok: false, error: msg.includes("unique") ? "Batch code already in use." : msg };
+    const msg = dbErrorText(err);
+    return { ok: false, error: isUniqueViolation(err) ? "Batch code already in use." : msg };
   }
   revalidatePath("/dashboard/finance/payouts");
   redirect("/dashboard/finance/payouts");
