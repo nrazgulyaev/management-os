@@ -16,13 +16,18 @@ export const runtime = "nodejs";
  * (no signal about which part failed).
  */
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ token: string }> },
 ) {
   const { token } = await params;
   const rawToken = token.endsWith(".ics") ? token.slice(0, -4) : token;
 
-  const calendar = await loadIcsCalendarByToken(rawToken).catch(() => null);
+  // CHANNEL-MANAGER-W1 — `?exclude=airbnb` (paste that variant into Airbnb)
+  // leaves the requesting channel's own reservations out of its import.
+  const excludeChannel = request.nextUrl.searchParams.get("exclude");
+  const calendar = await loadIcsCalendarByToken(rawToken, new Date(), {
+    excludeChannel,
+  }).catch(() => null);
   if (!calendar) {
     return new Response("Not found", { status: 404 });
   }

@@ -80,7 +80,8 @@ test("PROD-5: a unique violation links to the existing booking instead of throwi
   assert.ok(isUniqueViolation({ code: "23505" }));
   assert.ok(isUniqueViolation(new Error('duplicate key value violates unique constraint "bookings_booking_code_unique"')));
   assert.equal(isUniqueViolation(new Error("connection reset")), false);
-  const s = read("src/features/integrations/calendar-sync/actions.ts");
+  // CHANNEL-MANAGER-W1 moved materialise into the server-only sync engine.
+  const s = read("src/features/integrations/calendar-sync/sync-engine.ts");
   assert.doesNotMatch(s, /externalUid\.slice\(0, 16\)/);
   assert.match(s, /if \(!isUniqueViolation\(err\)\) throw err;/);
 });

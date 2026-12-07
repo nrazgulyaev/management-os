@@ -1,9 +1,10 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { channelCalendarFeeds } from "@/lib/db/schema/integrations";
-import { syncCalendarFeed } from "@/features/integrations/calendar-sync/actions";
+import { syncCalendarFeed } from "@/features/integrations/calendar-sync/sync-engine";
+import { isFeedDue } from "@/features/integrations/calendar-sync/sync-policy";
 import { recordAuditEvent } from "@/features/audit/services";
 import type { JobOutcome, JobRunHandle } from "./runner";
 
@@ -12,7 +13,10 @@ export interface CalendarSyncJobOptions {
 }
 
 /**
- * Walk every active feed and call `syncCalendarFeed`. Per-feed failures
+ * Walk every active AND error feed and call `syncCalendarFeed` when due
+ * (`isFeedDue`: active → interval since last success; error → retried after
+ * min(interval, 60m) since the last attempt, so a transient OTA failure no
+ * longer stops a feed for good). Per-feed failures
  * never throw — they are captured into the metrics so a single bad URL
  * still lets the others sync.
  */
@@ -36,7 +40,7 @@ export async function runCalendarSyncJob(
   const feeds = await db
     .select()
     .from(channelCalendarFeeds)
-    .where(eq(channelCalendarFeeds.status, "active"));
+    .where(inArray(channelCalendarFeeds.status, ["active", "error"]));
 
   let feedsChecked = 0;
   let feedsSynced = 0;
@@ -48,17 +52,14 @@ export async function runCalendarSyncJob(
 
   for (const feed of feeds) {
     feedsChecked++;
-    if (respectInterval && feed.lastSuccessAt) {
-      const minSinceSuccess = (now - feed.lastSuccessAt.getTime()) / 60_000;
-      if (minSinceSuccess < feed.syncIntervalMinutes) {
-        feedsSkipped++;
-        await handle.event("info", `Skipping feed ${feed.feedName} (within sync interval)`, {
-          feedId: feed.id,
-          minSinceSuccess: Math.round(minSinceSuccess),
-          syncIntervalMinutes: feed.syncIntervalMinutes,
-        });
-        continue;
-      }
+    if (!isFeedDue(feed, new Date(now), respectInterval)) {
+      feedsSkipped++;
+      await handle.event("info", `Skipping feed ${feed.feedName} (not due)`, {
+        feedId: feed.id,
+        status: feed.status,
+        syncIntervalMinutes: feed.syncIntervalMinutes,
+      });
+      continue;
     }
 
     try {

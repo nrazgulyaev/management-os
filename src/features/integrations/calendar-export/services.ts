@@ -1,8 +1,16 @@
 import "server-only";
 
-import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { villaIcalExportTokens } from "@/lib/db/schema/integrations";
+import {
+  channelCalendarEvents,
+  channelCalendarFeeds,
+  villaIcalExportTokens,
+} from "@/lib/db/schema/integrations";
+import {
+  excludedFeedTypesFor,
+  isOwnExportUid,
+} from "@/features/integrations/calendar-sync/sync-policy";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { bookings } from "@/lib/db/schema/bookings";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
@@ -25,6 +33,11 @@ import {
  *   · active villa_calendar_blocks that are NOT booking mirrors
  *     (source_type='booking' rows are written by availability-sync from the
  *     same bookings — exporting both would double-block).
+ *   · CHANNEL-MANAGER-W1 — active reservations imported from OTHER channels'
+ *     iCal feeds (not yet turned into bookings), so a Booking.com reservation
+ *     blocks the villa on Airbnb and vice-versa: this is what makes the feed an
+ *     aggregator. `?exclude=airbnb|booking|vrbo` leaves out the requesting
+ *     channel's own reservations; our own UIDs echoed back are never re-sent.
  * PRIVACY: summaries are generic ("Reserved"/"Blocked") — never guest names.
  *
  * TENANCY: the token row carries organization_id; every downstream read is
@@ -42,6 +55,7 @@ export interface ExportFeedCalendar {
 export async function loadIcsCalendarByToken(
   rawToken: string,
   now: Date = new Date(),
+  opts: { excludeChannel?: string | null } = {},
 ): Promise<ExportFeedCalendar | null> {
   const db = getDb();
   if (!db) return null;
@@ -81,7 +95,9 @@ export async function loadIcsCalendarByToken(
 
   const today = utcDateFloor(now);
 
-  const [bookingRows, blockRows] = await Promise.all([
+  const excludedFeedTypes = excludedFeedTypesFor(opts.excludeChannel);
+
+  const [bookingRows, blockRows, importedRows] = await Promise.all([
     db
       .select({
         id: bookings.id,
@@ -110,11 +126,41 @@ export async function loadIcsCalendarByToken(
           eq(villaCalendarBlocks.villaId, row.villaId),
           eq(villaCalendarBlocks.status, "active"),
           gte(villaCalendarBlocks.endsAt, now),
-          // Booking mirrors are exported from `bookings` directly.
+          // Booking mirrors are exported from `bookings` directly, channel
+          // holds from `channel_calendar_events` (so ?exclude= can apply).
           or(
             isNull(villaCalendarBlocks.sourceType),
-            ne(villaCalendarBlocks.sourceType, "booking"),
+            notInArray(villaCalendarBlocks.sourceType, [
+              "booking",
+              "channel_calendar_event",
+            ]),
           ),
+        ),
+      ),
+    db
+      .select({
+        id: channelCalendarEvents.id,
+        externalUid: channelCalendarEvents.externalUid,
+        checkIn: channelCalendarEvents.checkIn,
+        checkOut: channelCalendarEvents.checkOut,
+      })
+      .from(channelCalendarEvents)
+      .innerJoin(
+        channelCalendarFeeds,
+        eq(channelCalendarFeeds.id, channelCalendarEvents.feedId),
+      )
+      .where(
+        and(
+          eq(channelCalendarFeeds.villaId, row.villaId),
+          eq(channelCalendarFeeds.organizationId, row.organizationId),
+          ne(channelCalendarFeeds.status, "archived"),
+          eq(channelCalendarEvents.status, "active"),
+          // Materialised events are exported through their booking.
+          isNull(channelCalendarEvents.bookingId),
+          gte(channelCalendarEvents.checkOut, today),
+          ...(excludedFeedTypes.length > 0
+            ? [notInArray(channelCalendarFeeds.feedType, excludedFeedTypes)]
+            : []),
         ),
       ),
   ]);
@@ -132,6 +178,14 @@ export async function loadIcsCalendarByToken(
       endDateExclusive: utcDateCeil(b.endsAt as unknown as Date),
       summary: "Blocked (unavailable)",
     })),
+    ...importedRows
+      .filter((e) => !isOwnExportUid(e.externalUid) && String(e.checkOut) > String(e.checkIn))
+      .map((e) => ({
+        uid: `channel-${e.id}`,
+        startDate: String(e.checkIn),
+        endDateExclusive: String(e.checkOut),
+        summary: "Reserved",
+      })),
   ];
 
   const icsBody = buildAvailabilityIcs({

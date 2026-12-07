@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { FeedStatusPill } from "@/components/integrations/feed-status-pill";
+import { feedHealth } from "@/features/integrations/calendar-sync/sync-policy";
 import { SyncAllButton } from "@/components/integrations/sync-all-button";
 import { CalendarFeedAddButton } from "@/components/integrations/feed-add-button";
 import { listCalendarFeeds } from "@/features/integrations/calendar-sync/services";
@@ -80,14 +81,21 @@ export default async function CalendarFeedsPage() {
                     <span className="text-sm text-ink font-medium">{f.feedName}</span>
                     <FeedStatusPill status={f.status} />
                     {f.channelName && <span className="text-[11px] text-ink-tertiary">{f.channelName}</span>}
+                    <FeedHealthNote feed={f} />
                   </div>
                   <div className="text-[11px] text-ink-tertiary mt-0.5">
                     {f.villaCode ?? "—"}
                     {f.projectName ? ` · ${f.projectName}` : ""} · {f.eventCount} events ·{" "}
-                    {f.lastSyncedAt ? `last sync ${new Date(f.lastSyncedAt).toLocaleString()}` : "never synced"}
+                    {f.lastSuccessAt
+                      ? `last successful sync ${new Date(f.lastSuccessAt).toLocaleString()}`
+                      : f.lastSyncedAt
+                        ? `last attempt ${new Date(f.lastSyncedAt).toLocaleString()} · never succeeded`
+                        : "never synced"}
                   </div>
                   {f.lastError && (
-                    <div className="text-[11px] text-danger mt-1">last error: {f.lastError}</div>
+                    <div className={`text-[11px] mt-1 ${f.status === "error" ? "text-danger" : "text-warning"}`}>
+                      {f.status === "error" ? "last error" : "warning"}: {f.lastError}
+                    </div>
                   )}
                 </Link>
                 <SettingsRowActions
@@ -115,4 +123,33 @@ export default async function CalendarFeedsPage() {
       </div>
     </>
   );
+}
+
+/** CHANNEL-MANAGER-W1 — "stale" = no successful sync for two intervals. */
+function FeedHealthNote({
+  feed,
+}: {
+  feed: {
+    status: string;
+    lastSuccessAt: string | null;
+    lastSyncedAt: string | null;
+    syncIntervalMinutes: number;
+  };
+}) {
+  const health = feedHealth(
+    {
+      status: feed.status,
+      lastSuccessAt: feed.lastSuccessAt ? new Date(feed.lastSuccessAt) : null,
+      lastSyncedAt: feed.lastSyncedAt ? new Date(feed.lastSyncedAt) : null,
+      syncIntervalMinutes: feed.syncIntervalMinutes,
+    },
+    new Date(),
+  );
+  if (health === "stale") {
+    return <span className="text-[11px] text-warning">stale — dates may be out of date</span>;
+  }
+  if (health === "never") {
+    return <span className="text-[11px] text-ink-tertiary">not synced successfully yet</span>;
+  }
+  return null;
 }
