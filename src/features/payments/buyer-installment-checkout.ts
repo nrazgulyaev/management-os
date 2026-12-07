@@ -186,6 +186,30 @@ export async function startBuyerInstallmentCheckout(input: {
   const origin = await requestOrigin();
   const externalRef = `apsi_${randomUUID()}`;
 
+  // PAY-HARDEN-1 — record the intent BEFORE asking Xendit for an invoice,
+  // keyed by our external_id. Previously the row was inserted only after
+  // Xendit answered; if that insert failed the invoice was live but unknown
+  // here, and its PAID callback was rejected forever (money captured, never
+  // recorded). The webhook falls back to `external_id` for such rows.
+  const [pendingIntent] = await db
+    .insert(paymentIntents)
+    .values({
+      organizationId: milestone.organizationId,
+      processorConnectionId: connection.id,
+      externalIntentId: externalRef,
+      externalStatus: "PENDING_CREATE",
+      amountMinor: idrAmountMinor,
+      currency: "IDR",
+      purpose: "buyer_installment",
+      linkedBuyerId: session.buyerId,
+      linkedContractMilestoneId: milestone.id,
+      customerEmail: buyerRow?.primaryEmail ?? null,
+      customerName: session.displayName,
+      lifecycleState: "created",
+      rawPayload: { pending: true, external_id: externalRef } as never,
+    })
+    .returning({ id: paymentIntents.id });
+
   let created;
   try {
     created = await provider.createPaymentIntent({
@@ -207,6 +231,10 @@ export async function startBuyerInstallmentCheckout(input: {
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    await db
+      .update(paymentIntents)
+      .set({ lifecycleState: "failed", externalStatus: "CREATE_FAILED", updatedAt: new Date() })
+      .where(eq(paymentIntents.id, pendingIntent.id));
     await recordAuditEvent({
       actorUserId: null,
       action: "payments.checkout.create_failed",
@@ -223,29 +251,28 @@ export async function startBuyerInstallmentCheckout(input: {
   }
 
   if (!created.paymentUrl) {
+    await db
+      .update(paymentIntents)
+      .set({ lifecycleState: "failed", externalStatus: "NO_CHECKOUT_URL", updatedAt: new Date() })
+      .where(eq(paymentIntents.id, pendingIntent.id));
     return {
       ok: false,
       error: "The payment provider did not return a checkout link.",
     };
   }
 
+  // Swap in Xendit's invoice id (the webhook's primary match key).
   const [intentRow] = await db
-    .insert(paymentIntents)
-    .values({
-      organizationId: milestone.organizationId,
-      processorConnectionId: connection.id,
+    .update(paymentIntents)
+    .set({
       externalIntentId: created.externalIntentId,
       externalStatus: created.status,
       amountMinor: created.amountMinor,
       currency: created.currency,
-      purpose: "buyer_installment",
-      linkedBuyerId: session.buyerId,
-      linkedContractMilestoneId: milestone.id,
-      customerEmail: buyerRow?.primaryEmail ?? null,
-      customerName: session.displayName,
-      lifecycleState: "created",
       rawPayload: created.rawPayload as never,
+      updatedAt: new Date(),
     })
+    .where(eq(paymentIntents.id, pendingIntent.id))
     .returning({ id: paymentIntents.id });
 
   await recordAuditEvent({

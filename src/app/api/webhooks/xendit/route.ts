@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { buyers } from "@/lib/db/schema/buyers";
 import {
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
 
   // Resolve the intent + its org's Xendit connection. Without a matching
   // intent there is no org token to verify against — reject and audit.
-  const [match] = await db
+  const [primaryMatch] = await db
     .select({
       intent: paymentIntents,
       connection: paymentProcessorConnections,
@@ -85,6 +85,37 @@ export async function POST(request: NextRequest) {
       ),
     )
     .limit(1);
+
+  // PAY-HARDEN-1 — the checkout writes a pending intent keyed by OUR
+  // external_id (`apsi_…`) BEFORE calling Xendit, then swaps in the invoice
+  // id. If that swap never happened (crash / DB blip after Xendit accepted
+  // the invoice), the callback still finds its intent through `external_id`
+  // instead of 401-ing forever with the buyer's money captured. The token
+  // check below still gates everything.
+  let match = primaryMatch;
+  if (!match) {
+    const externalRef =
+      typeof payload["external_id"] === "string" ? payload["external_id"] : null;
+    if (externalRef && externalRef.startsWith("apsi_")) {
+      [match] = await db
+        .select({
+          intent: paymentIntents,
+          connection: paymentProcessorConnections,
+        })
+        .from(paymentIntents)
+        .innerJoin(
+          paymentProcessorConnections,
+          eq(paymentIntents.processorConnectionId, paymentProcessorConnections.id),
+        )
+        .where(
+          and(
+            eq(paymentIntents.externalIntentId, externalRef),
+            eq(paymentProcessorConnections.provider, "xendit"),
+          ),
+        )
+        .limit(1);
+    }
+  }
 
   if (!match) {
     await recordAuditEvent({
@@ -152,6 +183,18 @@ export async function POST(request: NextRequest) {
   // Idempotency: already in the target state, or already terminal-paid —
   // acknowledge without re-writing money rows.
   if (intent.lifecycleState === nextState || intent.lifecycleState === "succeeded") {
+    // PAY-HARDEN-1 — a retried PAID callback re-runs the (replay-safe)
+    // settlement, so an earlier failed settlement heals instead of leaving a
+    // succeeded intent with an unpaid installment forever.
+    if (intent.lifecycleState === "succeeded" && intent.linkedContractMilestoneId) {
+      const healed = await settleLinkedMilestone(intent, invoiceId, payload);
+      if (healed.error && !healed.permanent) {
+        return NextResponse.json(
+          { ok: false, error: "settlement_failed" },
+          { status: 500 },
+        );
+      }
+    }
     return NextResponse.json({ ok: true, idempotent: true });
   }
 
@@ -215,7 +258,10 @@ export async function POST(request: NextRequest) {
   }
 
   const now = new Date();
-  await db
+  // PAY-HARDEN-1 — atomic claim. Two concurrent callbacks used to both pass
+  // the read-then-check above and each insert an attempt row + double the
+  // connection volume. The conditional UPDATE lets exactly one through.
+  const claimed = await db
     .update(paymentIntents)
     .set({
       lifecycleState: nextState,
@@ -226,9 +272,22 @@ export async function POST(request: NextRequest) {
       completedAt: nextState === "succeeded" ? now : intent.completedAt,
       cancelledAt: nextState === "cancelled" ? now : intent.cancelledAt,
       rawPayload: payload as never,
+      // Fallback-matched intents still carry our external_id — store the
+      // real invoice id now.
+      externalIntentId: invoiceId,
       updatedAt: now,
     })
-    .where(eq(paymentIntents.id, intent.id));
+    .where(
+      and(
+        eq(paymentIntents.id, intent.id),
+        ne(paymentIntents.lifecycleState, nextState),
+        ne(paymentIntents.lifecycleState, "succeeded"),
+      ),
+    )
+    .returning({ id: paymentIntents.id });
+  if (claimed.length === 0) {
+    return NextResponse.json({ ok: true, idempotent: true });
+  }
 
   // Append-only attempt trace.
   const paidAmount =
@@ -275,45 +334,9 @@ export async function POST(request: NextRequest) {
 
   // Settle the linked buyer installment through the SHARED core (same
   // path manual mark-paid uses). Replay-safe: already-paid is a no-op.
-  let settlement: { settled: boolean; alreadyPaid?: boolean; error?: string } = {
-    settled: false,
-  };
+  let settlement: SettlementOutcome = { settled: false };
   if (nextState === "succeeded" && intent.linkedContractMilestoneId) {
-    let buyerName = intent.customerName ?? "Buyer";
-    let buyerCode = "";
-    if (intent.linkedBuyerId) {
-      const [buyerRow] = await db
-        .select({
-          displayName: buyers.displayName,
-          buyerCode: buyers.buyerCode,
-        })
-        .from(buyers)
-        .where(eq(buyers.id, intent.linkedBuyerId))
-        .limit(1);
-      if (buyerRow) {
-        buyerName = buyerRow.displayName;
-        buyerCode = buyerRow.buyerCode;
-      }
-    }
-    const channelLabel = paymentChannel ?? methodType ?? "online";
-    const result = await settleContractMilestonePaid({
-      milestoneId: intent.linkedContractMilestoneId,
-      methodLabel: `Xendit online payment (${channelLabel})`,
-      noteLine: `Paid online via Xendit invoice ${invoiceId} (${channelLabel}).`,
-      buyerName,
-      buyerCode,
-      auditAction: "contract_milestone.online_paid",
-      auditMetadata: {
-        buyerId: intent.linkedBuyerId,
-        paymentIntentId: intent.id,
-        externalIntentId: invoiceId,
-        provider: "xendit",
-        channel: "xendit_webhook",
-      },
-    });
-    settlement = result.ok
-      ? { settled: !result.alreadyPaid, alreadyPaid: result.alreadyPaid }
-      : { settled: false, error: result.error };
+    settlement = await settleLinkedMilestone(intent, invoiceId, payload);
   }
 
   await recordAuditEvent({
@@ -337,5 +360,87 @@ export async function POST(request: NextRequest) {
     },
   });
 
+  if (settlement.error && !settlement.permanent) {
+    // Money captured and the intent is succeeded, but the installment did
+    // not flip. 500 makes Xendit retry; the idempotent branch above then
+    // re-runs the settlement.
+    return NextResponse.json(
+      { ok: false, error: "settlement_failed" },
+      { status: 500 },
+    );
+  }
   return NextResponse.json({ ok: true, lifecycleState: nextState });
+}
+
+type IntentRow = typeof paymentIntents.$inferSelect;
+
+/** `permanent` = retrying cannot help (installment waived / cancelled /
+ *  gone) — acknowledged with the audit trail for a human to reconcile,
+ *  instead of making Xendit retry forever. */
+type SettlementOutcome = {
+  settled: boolean;
+  alreadyPaid?: boolean;
+  error?: string;
+  permanent?: boolean;
+};
+
+const PERMANENT_SETTLEMENT_ERRORS = new Set([
+  "Installment not found.",
+  "This installment cannot be paid.",
+]);
+
+async function settleLinkedMilestone(
+  intent: IntentRow,
+  invoiceId: string,
+  payload: Record<string, unknown>,
+): Promise<SettlementOutcome> {
+  const db = getDb();
+  if (!db || !intent.linkedContractMilestoneId) return { settled: false };
+  const methodType =
+    typeof payload["payment_method"] === "string"
+      ? (payload["payment_method"] as string)
+      : null;
+  const paymentChannel =
+    typeof payload["payment_channel"] === "string"
+      ? (payload["payment_channel"] as string)
+      : null;
+  let buyerName = intent.customerName ?? "Buyer";
+  let buyerCode = "";
+  if (intent.linkedBuyerId) {
+    const [buyerRow] = await db
+      .select({
+        displayName: buyers.displayName,
+        buyerCode: buyers.buyerCode,
+      })
+      .from(buyers)
+      .where(eq(buyers.id, intent.linkedBuyerId))
+      .limit(1);
+    if (buyerRow) {
+      buyerName = buyerRow.displayName;
+      buyerCode = buyerRow.buyerCode;
+    }
+  }
+  const channelLabel = paymentChannel ?? methodType ?? "online";
+  const result = await settleContractMilestonePaid({
+    milestoneId: intent.linkedContractMilestoneId,
+    methodLabel: `Xendit online payment (${channelLabel})`,
+    noteLine: `Paid online via Xendit invoice ${invoiceId} (${channelLabel}).`,
+    buyerName,
+    buyerCode,
+    auditAction: "contract_milestone.online_paid",
+    auditMetadata: {
+      buyerId: intent.linkedBuyerId,
+      paymentIntentId: intent.id,
+      externalIntentId: invoiceId,
+      provider: "xendit",
+      channel: "xendit_webhook",
+    },
+  });
+  return result.ok
+    ? { settled: !result.alreadyPaid, alreadyPaid: result.alreadyPaid }
+    : {
+        settled: false,
+        error: result.error,
+        permanent: PERMANENT_SETTLEMENT_ERRORS.has(result.error),
+      };
 }
