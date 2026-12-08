@@ -6,6 +6,7 @@
  * orgSubscriptions + subscriptionPlans tables.
  */
 
+import { isPlatformViewerContext } from "@/features/auth/require-super-admin";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -66,6 +67,8 @@ export default async function OrganizationsListPage({
   searchParams: Promise<{ status?: string; search?: string }>;
 }) {
   const sp = await searchParams;
+  // Support tier = view only; mutation UI hidden (actions also refuse server-side).
+  const canMutate = (await isPlatformViewerContext()).tier === "admin";
   const status =
     sp.status === "trial" ||
     sp.status === "active" ||
@@ -126,7 +129,7 @@ export default async function OrganizationsListPage({
           eyebrow="Platform · all tenants"
           title="Customer organizations"
           subtitle="Every customer org with its current subscription state. Filter by status or search by name / code, then drill into the per-org console."
-          actions={<NewOrganizationButton plans={assignablePlans} />}
+          actions={canMutate ? <NewOrganizationButton plans={assignablePlans} /> : undefined}
         />
       </div>
 

@@ -1,90 +1,39 @@
 import "server-only";
 
 import { cache } from "react";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/lib/db/client";
-import { appUsers, roles, userRoles } from "@/lib/db/schema/identity";
-import { isDbConfigured } from "@/lib/env";
-import { getCurrentAuthUser } from "@/lib/supabase/server";
 import {
   hasPermission as hasPermissionImpl,
   type CurrentUserContext,
   type RoleKey,
-  INTERNAL_ROLES,
 } from "./permission-matrix";
+import { getBaseUserContext } from "./base-context";
+import { getActiveImpersonation } from "@/features/impersonation/active";
+import {
+  assertWritableContext,
+  overlayImpersonation,
+} from "@/features/impersonation/resolve-pure";
 
 export type { CurrentUserContext, RoleKey };
 export { hasPermissionImpl as hasPermission };
 
 /**
- * Stage 10.6.B.2-fix — wrapped in React's `cache()` so the layout +
- * every server component in a single render share ONE DB roundtrip
- * instead of N. Before the wrap, every page handler that called
- * `requirePermission()` re-queried `app_users + user_roles + roles`
- * even though the layout had already done it; on production the
- * compounded load was a primary contributor to the 13 P0 500s.
+ * The current user's context. Stage 10.7 Phase 4 #6: while a verified
+ * platform operator is "viewing as customer" (signed cookie + live session
+ * row + current allowlist membership — see features/impersonation) the
+ * returned `appUser.organizationId` is the TARGET org and `impersonation`
+ * is set, so `requireOrgId()` and every `ctx.appUser.organizationId` reader
+ * transparently resolves the customer's data. Otherwise identical to the
+ * real user's context (`getBaseUserContext`, React-cached per request —
+ * see base-context.ts for the original B.2-fix rationale).
  */
 export const getCurrentUserContext = cache(
   async function getCurrentUserContext(): Promise<CurrentUserContext> {
-  if (!isDbConfigured()) {
-    return {
-      mode: "demo",
-      appUser: null,
-      roles: [],
-      isInternal: true,
-      isSuperAdmin: false,
-    };
-  }
-
-  const auth = await getCurrentAuthUser();
-  const db = getDb();
-  if (!auth || !db) {
-    return {
-      mode: "live",
-      appUser: null,
-      roles: [],
-      isInternal: false,
-      isSuperAdmin: false,
-    };
-  }
-
-  const [user] = await db
-    .select()
-    .from(appUsers)
-    .where(eq(appUsers.authUserId, auth.id))
-    .limit(1);
-
-  if (!user) {
-    return {
-      mode: "live",
-      appUser: null,
-      roles: [],
-      isInternal: false,
-      isSuperAdmin: false,
-    };
-  }
-
-  const ur = await db
-    .select({ key: roles.key })
-    .from(userRoles)
-    .innerJoin(roles, eq(roles.id, userRoles.roleId))
-    .where(eq(userRoles.userId, user.id));
-
-  const roleKeys = ur.map((r) => r.key as RoleKey);
-  return {
-    mode: "live",
-    appUser: {
-      id: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      status: user.status,
-      organizationId: user.organizationId,
-    },
-    roles: roleKeys,
-    isInternal: roleKeys.some((r) => INTERNAL_ROLES.includes(r)),
-    isSuperAdmin: roleKeys.includes("super_admin"),
-  };
-});
+    const base = await getBaseUserContext();
+    if (base.mode === "demo" || !base.appUser) return base;
+    const active = await getActiveImpersonation();
+    return overlayImpersonation(base, active);
+  },
+);
 
 export class AuthorizationError extends Error {
   readonly code = "UNAUTHORIZED";
@@ -103,6 +52,12 @@ export async function requireInternalUser(): Promise<CurrentUserContext> {
 export async function requirePermission(permission: string): Promise<CurrentUserContext> {
   const ctx = await getCurrentUserContext();
   if (ctx.mode === "demo") return ctx;
+  // Read-only "view as customer": refuse mutating permission keys centrally.
+  // `.read` / `.read_public` / `.manage` pass — `.manage` also gates plenty of
+  // pure read pages; its POSTs are refused by the middleware write gate.
+  if (ctx.impersonation && !/\.(read|read_public|manage)$/.test(permission)) {
+    assertWritableContext(ctx);
+  }
   if (!hasPermissionImpl(ctx, permission)) {
     throw new AuthorizationError(`Missing permission: ${permission}`);
   }

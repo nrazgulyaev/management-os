@@ -38,3 +38,28 @@ export function isPlatformAdminEmailIn(
   if (!normalized) return false;
   return parsePlatformAdminEmails(raw).has(normalized);
 }
+
+/**
+ * PLATFORM-SUPPORT-TIER (Stage 10.7 Phase 4 #6) — restricted operator tier.
+ *
+ * `PLATFORM_SUPPORT_EMAILS` (same parsing + fail-closed semantics as the
+ * admin allowlist) lists support staff who may VIEW Platform OS and browse
+ * tenants read-only, but may not change plans, comp/trial/cancel, create
+ * tenants, edit branding or touch any other billing / org state. Chosen over
+ * a DB role because the admin gate is already an env allowlist (a DB role
+ * would be a second source of truth, and a tenant admin can mint DB roles
+ * for their own org — the exact escalation this allowlist exists to stop).
+ *
+ * If an address is on BOTH lists the admin tier wins.
+ */
+export type PlatformTier = "admin" | "support";
+
+export function platformTierIn(
+  email: string | null | undefined,
+  adminRaw: string | null | undefined,
+  supportRaw: string | null | undefined,
+): PlatformTier | null {
+  if (isPlatformAdminEmailIn(email, adminRaw)) return "admin";
+  if (isPlatformAdminEmailIn(email, supportRaw)) return "support";
+  return null;
+}

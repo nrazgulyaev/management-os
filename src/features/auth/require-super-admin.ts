@@ -33,7 +33,14 @@ import "server-only";
  */
 
 import { getCurrentUserContext, type CurrentUserContext } from "./permissions";
-import { isPlatformAdminEmailIn } from "./require-super-admin-pure";
+import {
+  isPlatformAdminEmailIn,
+  platformTierIn,
+  type PlatformTier,
+} from "./require-super-admin-pure";
+import { assertWritableContext } from "@/features/impersonation/resolve-pure";
+
+export type { PlatformTier };
 
 export class SuperAdminRequiredError extends Error {
   readonly code = "SUPER_ADMIN_REQUIRED";
@@ -70,6 +77,20 @@ export function isPlatformAdminEmail(email: string | null | undefined): boolean 
 }
 
 /**
+ * PLATFORM-SUPPORT-TIER (Stage 10.7 Phase 4 #6) — which operator tier, if
+ * any, does this email belong to? `admin` = PLATFORM_ADMIN_EMAILS (full
+ * power); `support` = PLATFORM_SUPPORT_EMAILS (view + read-only
+ * impersonation, NO mutations). Fail-closed: both env vars unset → null.
+ */
+export function getPlatformTier(email: string | null | undefined): PlatformTier | null {
+  return platformTierIn(
+    email,
+    process.env.PLATFORM_ADMIN_EMAILS,
+    process.env.PLATFORM_SUPPORT_EMAILS,
+  );
+}
+
+/**
  * Throws `SuperAdminRequiredError` unless the current session is either:
  *   - demo mode (no DB) — bypassed for local/preview parity
  *   - a real signed-in user with the `super_admin` role in `user_roles`
@@ -89,7 +110,39 @@ export async function requireSuperAdmin(): Promise<CurrentUserContext> {
   ) {
     throw new SuperAdminRequiredError();
   }
+  // Platform MUTATIONS (plans, comp, trial, cancel, tenants, branding, flags,
+  // agents …) all gate here. They are admin-tier only (support tier fails
+  // above) and refuse while a read-only "view as customer" session is active.
+  assertWritableContext(ctx);
   return ctx;
+}
+
+/**
+ * READ-side platform gate: admin OR support tier, and the user must hold the
+ * `super_admin` role (so support staff are provisioned like operators and
+ * have full read permission when browsing a tenant). Never use this for a
+ * mutation — use `requireSuperAdmin()`.
+ */
+export async function requirePlatformViewer(): Promise<CurrentUserContext> {
+  const ctx = await getCurrentUserContext();
+  if (ctx.mode === "demo") return ctx;
+  if (!ctx.appUser || !ctx.isSuperAdmin || !getPlatformTier(ctx.appUser.email)) {
+    throw new SuperAdminRequiredError();
+  }
+  return ctx;
+}
+
+/** Non-throwing variant of `requirePlatformViewer` for layouts / pages. */
+export async function isPlatformViewerContext(): Promise<{
+  ok: boolean;
+  tier: PlatformTier | null;
+  ctx: CurrentUserContext;
+}> {
+  const ctx = await getCurrentUserContext();
+  if (ctx.mode === "demo") return { ok: true, tier: "admin", ctx };
+  if (!ctx.appUser || !ctx.isSuperAdmin) return { ok: false, tier: null, ctx };
+  const tier = getPlatformTier(ctx.appUser.email);
+  return { ok: tier !== null, tier, ctx };
 }
 
 /**

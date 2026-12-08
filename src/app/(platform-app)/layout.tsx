@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
-import { isSuperAdminContext } from "@/features/auth/require-super-admin";
+import { isPlatformViewerContext } from "@/features/auth/require-super-admin";
 import { enforceMfaChallengeCleared } from "@/features/security-baseline/mfa-gate";
 import { ServiceTemporarilyUnavailable } from "@/components/system/service-temporarily-unavailable";
 import { ImpersonationBanner } from "@/components/subscription-os/impersonation-banner";
@@ -24,8 +24,11 @@ export const metadata: Metadata = {
  *     which reads `user_roles` (canonical RBAC table) — NOT the
  *     `app_user_roles` cabinet table. See features/auth/require-super-admin.ts
  *     for the rationale on which table holds super_admin grants.
- *   - 10.6.E.2 may extend with a separate `customer_support` role; for
- *     v1 we gate purely on isSuperAdmin.
+ *   - Stage 10.7 Phase 4 #6: the gate admits TWO operator tiers —
+ *     PLATFORM_ADMIN_EMAILS (full) and PLATFORM_SUPPORT_EMAILS (view +
+ *     read-only impersonation). Every mutation re-checks the ADMIN tier
+ *     server-side (requireSuperAdmin), so support never mutates even by
+ *     calling an action directly.
  *   - Layout pattern mirrors 10.6.B.2-fix: try/catch around the auth
  *     check + isRedirectError-aware re-throw + ServiceTemporarilyUnavailable
  *     fallback so a transient auth-path failure doesn't 500 the page
@@ -55,7 +58,7 @@ export default async function PlatformAppLayout({
     // a no-op in demo mode (no app user). Mirrors the dashboard / dev-os
     // layouts. redirect() throws a control-flow signal — re-thrown below.
     await enforceMfaChallengeCleared();
-    const { ok, ctx } = await isSuperAdminContext();
+    const { ok, ctx } = await isPlatformViewerContext();
 
     // Demo mode (no DB) — let through; matches the demo-bypass pattern
     // used by enforceProductAccess in Stage 10.H.

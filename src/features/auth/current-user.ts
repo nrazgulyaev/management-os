@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { appUsers } from "@/lib/db/schema/identity";
 import { getCurrentAuthUser } from "@/lib/supabase/server";
+import { getActiveImpersonation } from "@/features/impersonation/active";
 
 export interface CurrentUser {
   id: string;
@@ -42,13 +43,15 @@ export const getCurrentAppUser = cache(
       .limit(1);
 
     if (!u) return null;
+    // Stage 10.7 Phase 4 #6 — "view as customer" resolves the TARGET org.
+    const impersonating = await getActiveImpersonation();
     return {
       id: u.id,
       authUserId: u.authUserId!,
       email: u.email,
       fullName: u.fullName,
       status: u.status,
-      organizationId: u.organizationId,
+      organizationId: impersonating?.organizationId ?? u.organizationId,
     };
   },
 );

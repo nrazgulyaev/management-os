@@ -97,7 +97,14 @@ function formFromPlan(p: PlanWithCounts): FormState {
   };
 }
 
-export function PlansEditor({ plans }: { plans: PlanWithCounts[] }) {
+export function PlansEditor({
+  plans,
+  readOnly = false,
+}: {
+  plans: PlanWithCounts[];
+  /** Support tier: view the catalog, no create/edit controls. */
+  readOnly?: boolean;
+}) {
   const [mode, setMode] = React.useState<
     { kind: "create" } | { kind: "edit"; plan: PlanWithCounts } | null
   >(null);
@@ -105,12 +112,14 @@ export function PlansEditor({ plans }: { plans: PlanWithCounts[] }) {
 
   return (
     <>
-      <div className="flex justify-end">
-        <Button onClick={() => setMode({ kind: "create" })}>
-          <Plus className="w-4 h-4" strokeWidth={1.75} />
-          New plan
-        </Button>
-      </div>
+      {!readOnly && (
+        <div className="flex justify-end">
+          <Button onClick={() => setMode({ kind: "create" })}>
+            <Plus className="w-4 h-4" strokeWidth={1.75} />
+            New plan
+          </Button>
+        </div>
+      )}
 
       {plans.length === 0 ? (
         <div className="rounded-lg border border-line-soft bg-surface p-10 text-center text-ink-tertiary">
@@ -123,7 +132,7 @@ export function PlansEditor({ plans }: { plans: PlanWithCounts[] }) {
             <PlanCard
               key={p.id}
               plan={p}
-              onEdit={() => setMode({ kind: "edit", plan: p })}
+              onEdit={readOnly ? undefined : () => setMode({ kind: "edit", plan: p })}
             />
           ))}
         </div>
@@ -169,7 +178,7 @@ function PlanCard({
   onEdit,
 }: {
   plan: PlanWithCounts;
-  onEdit: () => void;
+  onEdit?: () => void;
 }) {
   return (
     <div className="rounded-lg border border-line-soft bg-surface shadow-soft-card p-5 flex flex-col gap-4">
@@ -185,10 +194,12 @@ function PlanCard({
             {plan.planCode}
           </span>
         </div>
-        <Button variant="ghost" size="sm" onClick={onEdit}>
-          <Pencil className="w-4 h-4" strokeWidth={1.75} />
-          Edit
-        </Button>
+        {onEdit && (
+          <Button variant="ghost" size="sm" onClick={onEdit}>
+            <Pencil className="w-4 h-4" strokeWidth={1.75} />
+            Edit
+          </Button>
+        )}
       </div>
 
       <div className="flex items-baseline gap-1.5">

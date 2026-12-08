@@ -24,6 +24,8 @@ export function ImpersonationStartButton({
             alert(r.error ?? "Could not start impersonation");
             return;
           }
+          // Land on the customer cabinet — the banner stays pinned there.
+          router.push("/dashboard");
           router.refresh();
         });
       }}

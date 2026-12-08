@@ -4,7 +4,7 @@ import { eq, and, gte, lte, desc } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { usageMetrics } from "@/lib/db/schema/saas";
 import { AuthorizationError } from "@/features/auth/permissions";
-import { isSuperAdminContext } from "@/features/auth/require-super-admin";
+import { isPlatformViewerContext } from "@/features/auth/require-super-admin";
 
 export async function listUsageMetricsForOrg(
   organizationId: string,
@@ -61,7 +61,7 @@ export async function getUsageMetricsForPeriod(
  * must use listUsageMetricsForOrg(orgId) instead.
  */
 export async function listUsageMetricsAcrossOrgs(opts: { limit?: number } = {}) {
-  const { ok: isPlatformAdmin } = await isSuperAdminContext();
+  const { ok: isPlatformAdmin } = await isPlatformViewerContext();
   if (!isPlatformAdmin) {
     throw new AuthorizationError("Platform-admin access required");
   }

@@ -13,6 +13,7 @@
  * see followups in the PR body).
  */
 
+import { isPlatformViewerContext } from "@/features/auth/require-super-admin";
 import type { Metadata } from "next";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
 import { Badge } from "@/components/ui/badge";
@@ -63,6 +64,8 @@ export default async function FeatureFlagsPage({
   searchParams: Promise<{ bucket?: string }>;
 }) {
   const sp = await searchParams;
+  // Support tier = view only; mutation UI hidden (actions also refuse server-side).
+  const canMutate = (await isPlatformViewerContext()).tier === "admin";
   const bucket = FILTERS.includes(sp.bucket as FlagBucket)
     ? (sp.bucket as FlagBucket)
     : "";
@@ -105,7 +108,7 @@ export default async function FeatureFlagsPage({
           eyebrow={`${allFlags.length} flag${allFlags.length === 1 ? "" : "s"}`}
           title="Feature flags"
           subtitle="Every flag in the catalog with its owner, lifecycle stage, and rollout %. Kill a flag to disable it everywhere, bump rollout to widen exposure, or register a new flag. Every change is audit-logged."
-          actions={<NewFlagButton />}
+          actions={canMutate ? <NewFlagButton /> : undefined}
         />
       </div>
 
@@ -173,16 +176,22 @@ export default async function FeatureFlagsPage({
                     </Badge>
                   </TD>
                   <TD>
-                    <RolloutControl
-                      flagCode={f.flagCode}
-                      rolloutPercent={f.rolloutPercent}
-                    />
+                    {canMutate ? (
+                      <RolloutControl
+                        flagCode={f.flagCode}
+                        rolloutPercent={f.rolloutPercent}
+                      />
+                    ) : (
+                      <span className="tabular-nums">{f.rolloutPercent}%</span>
+                    )}
                   </TD>
                   <TD className="text-right">
-                    <KillSwitchToggle
-                      flagCode={f.flagCode}
-                      isActive={f.isActive}
-                    />
+                    {canMutate ? (
+                      <KillSwitchToggle
+                        flagCode={f.flagCode}
+                        isActive={f.isActive}
+                      />
+                    ) : null}
                   </TD>
                 </TR>
               ))

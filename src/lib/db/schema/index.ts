@@ -140,3 +140,5 @@ export * from "./crm-tasks";
 export * from "./crm-custom-fields";
 // Staff rate card + monthly payroll runs → finance expense pipeline (migration 0170).
 export * from "./payroll";
+// Platform "view as customer" sessions (migration 0197).
+export * from "./platform-impersonation";
