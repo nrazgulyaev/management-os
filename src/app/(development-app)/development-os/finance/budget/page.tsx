@@ -204,9 +204,9 @@ export default async function BudgetPage({
               {rows.map((r) => {
                 const pct = r.variancePercent;
                 const tone =
-                  pct > 0
+                  r.isUnbudgeted || r.isOverBudget
                     ? "danger"
-                    : Math.abs(pct) > 20
+                    : r.isOverCommitted || Math.abs(pct) > 20
                       ? "warn"
                       : "ok";
                 return (
@@ -242,7 +242,7 @@ export default async function BudgetPage({
                     </TDNum>
                     <TD>
                       <HandoffBadge tone={tone}>
-                        {r.isOverBudget ? "Over" : r.isOverCommitted ? "Over when paid" : "OK"}
+                        {r.isUnbudgeted ? "No budget" : r.isOverBudget ? "Over" : r.isOverCommitted ? "Over when paid" : "OK"}
                       </HandoffBadge>
                     </TD>
                   </TR>

@@ -142,8 +142,8 @@ export default async function ProjectBudgetDetailPage({
                     {r.variancePercent.toFixed(1)}%
                   </TDNum>
                   <TD>
-                    <HandoffBadge tone={r.isOverBudget ? "danger" : r.isOverCommitted ? "warn" : "ok"}>
-                      {r.isOverBudget ? "Over" : r.isOverCommitted ? "Over when paid" : "OK"}
+                    <HandoffBadge tone={r.isUnbudgeted || r.isOverBudget ? "danger" : r.isOverCommitted ? "warn" : "ok"}>
+                      {r.isUnbudgeted ? "No budget" : r.isOverBudget ? "Over" : r.isOverCommitted ? "Over when paid" : "OK"}
                     </HandoffBadge>
                   </TD>
                 </TR>
