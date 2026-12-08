@@ -289,7 +289,7 @@ test("every cron route uses handleCronJobRequest or handleCronRunAllRequest", ()
 
 test("cron job keys referenced by routes are in KNOWN_JOBS", () => {
   const actions = readFileSync(
-    join(repoRoot, "src/features/jobs/actions.ts"),
+    join(repoRoot, "src/features/jobs/execute.ts"),
     "utf-8",
   );
   const known = new Set<string>();

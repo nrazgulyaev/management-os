@@ -276,7 +276,7 @@ test("login throttle — under threshold allowed, threshold locks email + ip", a
 // -----------------------------------------------------------------------------
 test("job lock — executeJob skipped_locked outcome shape exists in actions.ts", () => {
   const body = readFileSync(
-    join(repoRoot, "src/features/jobs/actions.ts"),
+    join(repoRoot, "src/features/jobs/execute.ts"),
     "utf-8",
   );
   assert.ok(body.includes("acquireJobLock"));

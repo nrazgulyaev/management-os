@@ -645,7 +645,7 @@ test("WhatsApp inbound cron route exists at /api/cron/dev-os-whatsapp-inbound-pr
 });
 
 test("dev_os_whatsapp_inbound_processor wired into KNOWN_JOBS + dispatcher + DEV_OS_JOB_KEYS", () => {
-  const a = read("src/features/jobs/actions.ts");
+  const a = read("src/features/jobs/execute.ts");
   const c = read("src/lib/development/server/cron/index.ts");
   assert.match(a, /"dev_os_whatsapp_inbound_processor"/);
   assert.match(

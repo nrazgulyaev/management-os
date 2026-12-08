@@ -50,7 +50,7 @@ const F_INTEGRATIONS_PAGE =
   "src/app/(development-app)/development-os/integrations/page.tsx";
 const F_SERVICE = "src/lib/channel-manager/service.ts";
 
-const F_DISPATCHER = "src/features/jobs/actions.ts";
+const F_DISPATCHER = "src/features/jobs/execute.ts";
 const F_CRON_INDEX = "src/lib/development/server/cron/index.ts";
 const F_CRON_CHECKLIST = "docs/VERCEL-CRON-CHECKLIST.md";
 const F_ARCH_DOC = "docs/development-os-architecture.md";

@@ -745,7 +745,7 @@ test("all 5 Stage 4.A cron HTTP routes exist", () => {
 });
 
 test("all 5 Stage 4.A jobs registered in KNOWN_JOBS + dispatcher + DEV_OS_JOB_KEYS", () => {
-  const a = read("src/features/jobs/actions.ts");
+  const a = read("src/features/jobs/execute.ts");
   const c = read("src/lib/development/server/cron/index.ts");
   for (const key of [
     "dev_os_tax_classification_reminder",

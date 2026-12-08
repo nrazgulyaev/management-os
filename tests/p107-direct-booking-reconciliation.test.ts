@@ -333,7 +333,7 @@ test("cron route for direct_booking_deposit_expiry exists + is wired", () => {
   assert.ok(defs.includes(`key: "direct_booking_deposit_expiry"`));
   // KNOWN_JOBS + JobKey union.
   const actions = readFileSync(
-    join(repoRoot, "src/features/jobs/actions.ts"),
+    join(repoRoot, "src/features/jobs/execute.ts"),
     "utf-8",
   );
   assert.ok(actions.includes(`"direct_booking_deposit_expiry"`));

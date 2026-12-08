@@ -219,7 +219,7 @@ test("Stage 7.C: cron index exports all 5 lifecycle runners", () => {
 });
 
 test("Stage 7.C: dispatcher wires all 5 lifecycle keys", () => {
-  const src = readFile("src/features/jobs/actions.ts");
+  const src = readFile("src/features/jobs/execute.ts");
   for (const key of [
     "subscription_warn_expiry",
     "subscription_attempt_renewal",

@@ -302,7 +302,7 @@ test("vendor-performance cron route exists at /api/cron/dev-os-vendor-performanc
 });
 
 test("dev_os_vendor_performance is registered in KNOWN_JOBS + dispatcher", () => {
-  const src = read("src/features/jobs/actions.ts");
+  const src = read("src/features/jobs/execute.ts");
   assert.match(src, /"dev_os_vendor_performance"/);
   assert.match(
     src,
@@ -435,7 +435,7 @@ test("supervisor cron route exists at /api/cron/dev-os-construction-supervisor",
 });
 
 test("dev_os_construction_supervisor wired into dispatcher + KNOWN_JOBS + DEV_OS_JOB_KEYS", () => {
-  const a = read("src/features/jobs/actions.ts");
+  const a = read("src/features/jobs/execute.ts");
   const c = read("src/lib/development/server/cron/index.ts");
   assert.match(a, /"dev_os_construction_supervisor"/);
   assert.match(a, /case "dev_os_construction_supervisor":\s*\n\s*return runDevOsConstructionSupervisor/);

@@ -47,7 +47,7 @@ import type { MessagingChannel } from "@/lib/db/schema/messaging";
 import {
   getAgentEligibility,
   getAgentRuntimeConfig,
-} from "./agent-config-actions";
+} from "./agent-eligibility";
 import type { AgentMode } from "./agent-config-keys";
 import {
   retrieveInboxProjectMemory,

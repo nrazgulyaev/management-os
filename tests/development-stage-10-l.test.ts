@@ -38,7 +38,7 @@ const SEND_EMAIL = "src/features/email/send.ts";
 const TRIAL_BANNER = "src/components/billing/trial-banner.tsx";
 const REMINDER_JOB = "src/features/jobs/trial-expiry-reminder-job.ts";
 const REMINDER_ROUTE = "src/app/api/cron/trial-expiry-reminder/route.ts";
-const JOB_REGISTRY = "src/features/jobs/actions.ts";
+const JOB_REGISTRY = "src/features/jobs/execute.ts";
 
 // ============================================================================
 // 10.L.1 — Resend swap

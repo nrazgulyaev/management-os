@@ -433,33 +433,3 @@ export async function executeInvestorPortalRequest(
     return { request: executed, movement };
   });
 }
-
-export async function cancelInvestorPortalRequest(input: {
-  requestId: string;
-}) {
-  const db = requireDb();
-  // TENANT-1: no auth gate in the original — callable from both portal
-  // and operator surfaces. Scope by the row's own organizationId so the
-  // cancel can't bleed across tenants. RLS still enforces caller→row
-  // visibility per Stage 4.B.3.
-  const [current] = await db
-    .select()
-    .from(investorPortalRequests)
-    .where(eq(investorPortalRequests.id, input.requestId))
-    .limit(1);
-  if (!current) throw new Error(`request ${input.requestId} not found`);
-  if (current.status === "executed") {
-    throw new Error("cannot cancel executed request");
-  }
-  const [row] = await db
-    .update(investorPortalRequests)
-    .set({ status: "cancelled" })
-    .where(
-      and(
-        eq(investorPortalRequests.id, input.requestId),
-        eq(investorPortalRequests.organizationId, current.organizationId),
-      ),
-    )
-    .returning();
-  return row;
-}

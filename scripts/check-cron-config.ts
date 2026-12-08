@@ -35,7 +35,7 @@ function listCronRoutes(): string[] {
 
 function loadKnownJobKeys(): Set<string> {
   const out = new Set<string>();
-  const actionsPath = join(repoRoot, "src/features/jobs/actions.ts");
+  const actionsPath = join(repoRoot, "src/features/jobs/execute.ts");
   if (!existsSync(actionsPath)) return out;
   const body = readFileSync(actionsPath, "utf-8");
   // Parse the inline KNOWN_JOBS Set initializer.
@@ -95,7 +95,7 @@ for (const dir of routes) {
     const jobKey = keyMatch[1];
     if (!knownJobs.has(jobKey)) {
       lines.push(
-        `  ✗ ${dir}: job key "${jobKey}" not in KNOWN_JOBS in src/features/jobs/actions.ts.`,
+        `  ✗ ${dir}: job key "${jobKey}" not in KNOWN_JOBS in src/features/jobs/execute.ts.`,
       );
       fatal += 1;
     }

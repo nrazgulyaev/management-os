@@ -1108,13 +1108,13 @@ for (const key of NEW_CRON_KEYS) {
   });
   test(`cron key registered in KNOWN_JOBS: ${key}`, () => {
     assert.match(
-      read("src/features/jobs/actions.ts"),
+      read("src/features/jobs/execute.ts"),
       new RegExp(`"${key}"`),
     );
   });
   test(`cron key dispatched in executeJob: ${key}`, () => {
     assert.match(
-      read("src/features/jobs/actions.ts"),
+      read("src/features/jobs/execute.ts"),
       new RegExp(`case "${key}":`),
     );
   });
@@ -1305,7 +1305,7 @@ test("API request log includes organizationId column", () => {
 
 test("data-export flips status to processing before gathering tables", () => {
   const src = read(
-    "src/lib/development/server/data-export/data-export-actions.ts",
+    "src/lib/development/server/data-export/data-export-jobs.ts",
   );
   const procIdx = src.indexOf(`status: "processing"`);
   // First call site of gatherTablesForScope is inside processExportRequest
@@ -1317,7 +1317,7 @@ test("data-export flips status to processing before gathering tables", () => {
 
 test("data-export uses an allow-list of tables to prevent SQL injection", () => {
   assert.match(
-    read("src/lib/development/server/data-export/data-export-actions.ts"),
+    read("src/lib/development/server/data-export/data-export-jobs.ts"),
     /ALLOWED_EXPORT_TABLES/,
   );
 });

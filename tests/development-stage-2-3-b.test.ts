@@ -413,7 +413,7 @@ test("all 5 new cron HTTP routes exist", () => {
 });
 
 test("dispatcher registers all 5 new job keys in KNOWN_JOBS", () => {
-  const src = read("src/features/jobs/actions.ts");
+  const src = read("src/features/jobs/execute.ts");
   for (const key of [
     "dev_os_overdue_drawdown",
     "dev_os_fx_snapshot",

@@ -395,7 +395,7 @@ test("cron index: DEV_OS_JOB_KEYS includes the 4 P2.F keys", () => {
 });
 
 test("dispatcher: actions.ts wires all 4 P2.F jobs into KNOWN_JOBS + executeJob switch", () => {
-  const src = readFile("src/features/jobs/actions.ts");
+  const src = readFile("src/features/jobs/execute.ts");
   for (const key of [
     "messaging_inbound_poll",
     "messaging_status_sync",

@@ -26,7 +26,7 @@ import { aiExecute } from "@/lib/ai/execute";
 import { requirePermission } from "@/features/auth/permissions";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requireOrgId } from "@/features/auth/require-org";
-import { getAgentEligibility } from "./agent-config-actions";
+import { getAgentEligibility } from "./agent-eligibility";
 import {
   assistantKeyForMgmtCode,
   isConfigurableAgent,

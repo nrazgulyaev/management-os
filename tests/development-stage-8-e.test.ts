@@ -41,7 +41,7 @@ test("8.E.1: /api/cron/warm-routes route file exists + uses handleCronJobRequest
 });
 
 test("8.E.1: warm_routes is in KNOWN_JOBS + JobKey union + dispatch table", () => {
-  const src = read("src/features/jobs/actions.ts");
+  const src = read("src/features/jobs/execute.ts");
   // KNOWN_JOBS Set membership.
   assert.match(src, /KNOWN_JOBS\s*=\s*new\s+Set\(\[[\s\S]*?"warm_routes"[\s\S]*?\]\)/);
   // JobKey union.

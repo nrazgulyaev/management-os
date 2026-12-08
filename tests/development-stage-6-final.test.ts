@@ -129,7 +129,7 @@ test("Google Workspace: 3 services + selector + service layer", () => {
 
 test("cron registry: P5 google_workspace_health_check wired in all 3 places", () => {
   const idx = readFile("src/lib/development/server/cron/index.ts");
-  const dispatcher = readFile("src/features/jobs/actions.ts");
+  const dispatcher = readFile("src/features/jobs/execute.ts");
   const checklist = readFile("docs/VERCEL-CRON-CHECKLIST.md");
   for (const src of [idx, dispatcher]) {
     assert.match(src, /google_workspace_health_check/);
@@ -139,7 +139,7 @@ test("cron registry: P5 google_workspace_health_check wired in all 3 places", ()
 
 test("cron registry: every P4.F cron wired in all 3 places", () => {
   const idx = readFile("src/lib/development/server/cron/index.ts");
-  const dispatcher = readFile("src/features/jobs/actions.ts");
+  const dispatcher = readFile("src/features/jobs/execute.ts");
   const checklist = readFile("docs/VERCEL-CRON-CHECKLIST.md");
   for (const key of [
     "marketing_campaigns_sync",

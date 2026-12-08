@@ -3,7 +3,7 @@
  *
  * Each runner returns a `JobOutcome` and is idempotent. They wire into
  * the existing Management OS cron pipeline via the `executeJob`
- * dispatcher in `src/features/jobs/actions.ts`. Each is also reachable
+ * dispatcher in `src/features/jobs/execute.ts`. Each is also reachable
  * over HTTP at `/api/cron/dev-os-<key>/route.ts`.
  *
  * Runners do NOT call `withJobRun` themselves — the dispatcher wraps

@@ -18,7 +18,7 @@ import { and, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { aiAssistantRuns, aiOrgUsageMonthly } from "@/lib/db/schema/ai";
 import { requireOrgId } from "@/features/auth/require-org";
-import { getAgentEligibility } from "./agent-config-actions";
+import { getAgentEligibility } from "./agent-eligibility";
 import {
   CONFIGURABLE_AGENTS,
   type ConfigurableAgentKey,

@@ -1,4 +1,8 @@
-"use server";
+import "server-only";
+
+// Server-only (NOT "use server"): every export of a "use server" module is a
+// public RPC, and these are internal helpers with no auth of their own
+// (cron / webhook / already-authorised callers only).
 
 /**
  * Stage 6.P4.F — MarketingService.

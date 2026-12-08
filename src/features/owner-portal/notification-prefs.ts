@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { ownerNotificationPrefs } from "@/lib/db/schema/owner-notification-prefs";
 import { requireOwnerWrite } from "@/features/owner-portal/require-owner-write";
-import { getOwnerOrgId } from "@/features/owner-portal/owner-context";
+import { getCurrentOwnerContext, getOwnerOrgId } from "@/features/owner-portal/owner-context";
 import { recordAuditEvent } from "@/features/audit/services";
 import {
   DEFAULT_NOTIFICATION_PREFS,
@@ -28,6 +28,11 @@ import {
 export async function getOwnerNotificationPrefs(
   ownerId: string,
 ): Promise<OwnerNotificationPrefsView> {
+  // Exported from a "use server" module = public RPC: only the signed-in
+  // owner (or an impersonating admin resolved by getCurrentOwnerContext)
+  // may read their own prefs.
+  const ctx = await getCurrentOwnerContext();
+  if (!ctx || ctx.ownerId !== ownerId) return DEFAULT_NOTIFICATION_PREFS;
   const db = getDb();
   if (!db) return DEFAULT_NOTIFICATION_PREFS;
   const rows = rowsOf<{

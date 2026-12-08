@@ -394,7 +394,7 @@ test("cron index DEV_OS_JOB_KEYS includes 3 new keys", () => {
 });
 
 test("dispatcher KNOWN_JOBS includes 3 new keys", () => {
-  const src = read("src/features/jobs/actions.ts");
+  const src = read("src/features/jobs/execute.ts");
   for (const k of [
     "dev_os_push_notification_dispatch",
     "dev_os_failed_subscriptions_cleanup",
@@ -405,7 +405,7 @@ test("dispatcher KNOWN_JOBS includes 3 new keys", () => {
 });
 
 test("dispatcher executeJob switch covers 3 new keys", () => {
-  const src = read("src/features/jobs/actions.ts");
+  const src = read("src/features/jobs/execute.ts");
   assert.match(src, /case "dev_os_push_notification_dispatch":/);
   assert.match(src, /case "dev_os_failed_subscriptions_cleanup":/);
   assert.match(src, /case "dev_os_offline_queue_stats":/);

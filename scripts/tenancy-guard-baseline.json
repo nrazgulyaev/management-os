@@ -84,7 +84,6 @@
     "src/lib/development/server/cron/reservation-expiry-job.ts",
     "src/lib/development/server/cron/self-sustaining-check-job.ts",
     "src/lib/development/server/cron/vendor-performance-job.ts",
-    "src/lib/development/server/cron/wallet-recompute-job.ts",
     "src/lib/development/server/fx.ts",
     "src/lib/development/server/investor/forecast-cashflow-queries.ts",
     "src/lib/development/server/milestones.ts",

@@ -577,7 +577,7 @@ test("job catalog includes owner_booking_projection_rebuild + executor wires it"
   assert.ok(defs.includes('"owner_booking_projection_rebuild"'));
   assert.ok(defs.includes('"0 4 * * *"'));
   const actions = readFileSync(
-    join(repoRoot, "src/features/jobs/actions.ts"),
+    join(repoRoot, "src/features/jobs/execute.ts"),
     "utf-8",
   );
   assert.ok(actions.includes('"owner_booking_projection_rebuild"'));

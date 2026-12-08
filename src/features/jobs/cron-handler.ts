@@ -3,7 +3,7 @@ import "server-only";
 import { dbErrorText } from "@/lib/db/errors";
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronAuthFromRequest } from "./auth";
-import { executeAllJobs, executeJob, type JobKey } from "./actions";
+import { executeAllJobs, executeJob, type JobKey } from "./execute";
 import { logger } from "@/lib/observability/logger";
 
 export interface CronJsonResponse {

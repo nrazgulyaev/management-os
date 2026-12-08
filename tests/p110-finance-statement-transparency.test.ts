@@ -800,7 +800,7 @@ test("cron route + job catalog wire statement_transparency_rebuild", () => {
   assert.ok(defs.includes('"statement_transparency_rebuild"'));
   assert.ok(defs.includes('"0 5 * * *"'));
   const actions = readFileSync(
-    join(repoRoot, "src/features/jobs/actions.ts"),
+    join(repoRoot, "src/features/jobs/execute.ts"),
     "utf-8",
   );
   assert.ok(actions.includes('"statement_transparency_rebuild"'));

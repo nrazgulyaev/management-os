@@ -12,7 +12,7 @@
  *   npx tsx scripts/cron-development-os.ts <jobKey>   # run one
  */
 
-import { executeJob } from "@/features/jobs/actions";
+import { executeJob } from "@/features/jobs/execute";
 import { DEV_OS_JOB_KEYS } from "@/lib/development/server/cron";
 
 const TARGET = process.argv[2];

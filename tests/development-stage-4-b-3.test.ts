@@ -327,7 +327,7 @@ test("3 new cron jobs registered in dev-os cron index", () => {
 });
 
 test("3 new cron jobs registered in jobs/actions.ts dispatcher", () => {
-  const src = read("src/features/jobs/actions.ts");
+  const src = read("src/features/jobs/execute.ts");
   for (const k of [
     "dev_os_wallet_recompute",
     "dev_os_buyer_progress_reminder",
