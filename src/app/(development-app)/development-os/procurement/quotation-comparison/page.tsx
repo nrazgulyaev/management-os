@@ -150,6 +150,8 @@ export default async function QuotationComparisonListPage() {
             lines={matrix.lines}
             vendors={matrix.vendors}
             cellsByPrAndVendor={matrix.cellsByPrAndVendor}
+            currencyByPrAndVendor={matrix.currencyByPrAndVendor ?? {}}
+            costCategories={matrix.costCategories ?? []}
           />
         </div>
       )}

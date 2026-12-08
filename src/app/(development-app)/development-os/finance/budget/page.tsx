@@ -195,6 +195,7 @@ export default async function BudgetPage({
                 <TH>Budgeted</TH>
                 <TH>Committed</TH>
                 <TH>Actual</TH>
+                <TH>Available</TH>
                 <TH>Variance %</TH>
                 <TH>Status</TH>
               </TR>
@@ -221,6 +222,11 @@ export default async function BudgetPage({
                     <TDNum>{formatUsdMinor(BigInt(r.committedUsdMinor))}</TDNum>
                     <TDNum>{formatUsdMinor(BigInt(r.actualUsdMinor))}</TDNum>
                     <TDNum>
+                      <span className={BigInt(r.availableUsdMinor) < 0n ? "text-danger" : "text-ink"}>
+                        {formatUsdMinor(BigInt(r.availableUsdMinor))}
+                      </span>
+                    </TDNum>
+                    <TDNum>
                       <span
                         className={
                           pct > 0
@@ -236,7 +242,7 @@ export default async function BudgetPage({
                     </TDNum>
                     <TD>
                       <HandoffBadge tone={tone}>
-                        {r.isOverBudget ? "Over" : "OK"}
+                        {r.isOverBudget ? "Over" : r.isOverCommitted ? "Over when paid" : "OK"}
                       </HandoffBadge>
                     </TD>
                   </TR>

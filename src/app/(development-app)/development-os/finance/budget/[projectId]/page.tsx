@@ -115,6 +115,7 @@ export default async function ProjectBudgetDetailPage({
                 <TH>Budgeted</TH>
                 <TH>Committed</TH>
                 <TH>Actual</TH>
+                <TH>Available</TH>
                 <TH>Variance %</TH>
                 <TH>Status</TH>
               </TR>
@@ -131,13 +132,18 @@ export default async function ProjectBudgetDetailPage({
                   <TDNum>{formatUsdMinor(BigInt(r.budgetedUsdMinor))}</TDNum>
                   <TDNum>{formatUsdMinor(BigInt(r.committedUsdMinor))}</TDNum>
                   <TDNum>{formatUsdMinor(BigInt(r.actualUsdMinor))}</TDNum>
+                    <TDNum>
+                      <span className={BigInt(r.availableUsdMinor) < 0n ? "text-danger" : "text-ink"}>
+                        {formatUsdMinor(BigInt(r.availableUsdMinor))}
+                      </span>
+                    </TDNum>
                   <TDNum>
                     {r.variancePercent > 0 ? "+" : ""}
                     {r.variancePercent.toFixed(1)}%
                   </TDNum>
                   <TD>
-                    <HandoffBadge tone={r.isOverBudget ? "danger" : "ok"}>
-                      {r.isOverBudget ? "Over" : "OK"}
+                    <HandoffBadge tone={r.isOverBudget ? "danger" : r.isOverCommitted ? "warn" : "ok"}>
+                      {r.isOverBudget ? "Over" : r.isOverCommitted ? "Over when paid" : "OK"}
                     </HandoffBadge>
                   </TD>
                 </TR>

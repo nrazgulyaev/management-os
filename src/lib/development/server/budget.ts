@@ -19,6 +19,13 @@ export interface BudgetVsActualRow {
   actualUsdMinor: string;
   variancePercent: number; // (actual - budgeted) / budgeted
   isOverBudget: boolean;
+  /**
+   * Phase 4 #4 — budget − committed (remaining) − actual. Negative = the
+   * category is already over once open POs / contracts are paid.
+   */
+  availableUsdMinor: string;
+  /** actual + remaining commitments exceed the budget (forecast overrun). */
+  isOverCommitted: boolean;
 }
 
 /**
@@ -60,13 +67,24 @@ export async function getBudgetVsActual(
       WHERE project_id = ${projectId} AND superseded_at IS NULL
       GROUP BY category_id
     ),
+    -- Committed = what is still OWED on open / partially-paid commitments.
+    -- The paid part is already in act (payments booked to the category), so
+    -- counting the full commitment double-counted every partial payment.
     com AS (
-      SELECT category_id,
-             coalesce(sum(amount_usd_minor) FILTER (WHERE status IN ('open','partially_paid')), 0)::bigint
+      SELECT cl.category_id,
+             coalesce(sum(greatest(cl.amount_usd_minor - coalesce(p.paid, 0), 0)), 0)::bigint
                AS committed
-      FROM dev_commitments_ledger
-      WHERE project_id = ${projectId} AND organization_id = ${organizationId}
-      GROUP BY category_id
+      FROM dev_commitments_ledger cl
+      LEFT JOIN (
+        SELECT related_commitment_id, sum(amount_usd_minor) AS paid
+        FROM dev_transactions
+        WHERE direction = 'outflow' AND organization_id = ${organizationId}
+          AND related_commitment_id IS NOT NULL
+        GROUP BY related_commitment_id
+      ) p ON p.related_commitment_id = cl.id
+      WHERE cl.project_id = ${projectId} AND cl.organization_id = ${organizationId}
+        AND cl.status IN ('open','partially_paid')
+      GROUP BY cl.category_id
     ),
     act AS (
       SELECT category_id,
@@ -112,6 +130,8 @@ export async function getBudgetVsActual(
       actualUsdMinor: actual.toString(),
       variancePercent,
       isOverBudget: budgeted > 0n && actual > budgeted,
+      availableUsdMinor: (budgeted - committed - actual).toString(),
+      isOverCommitted: actual + committed > budgeted,
     };
   });
 }

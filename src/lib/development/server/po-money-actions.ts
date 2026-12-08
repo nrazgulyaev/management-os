@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
 import { materialPurchaseOrders } from "@/lib/db/schema/site-operations";
+import { devCommitmentsLedger } from "@/lib/db/schema/dev-finance";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
   requireInternalUser,
@@ -191,12 +192,32 @@ export async function markPoPaidAction(formData: FormData): Promise<
       return { ok: false, error: "PO is already fully paid." };
     }
 
+    // Phase 4 #4 — book the payment against the PO's budget reservation: the
+    // commitment's category becomes the actual's category (budget vs actual
+    // sees it) and recordTransaction advances the commitment's status.
+    let categoryId: string | null = null;
+    if (po.commitmentLedgerId) {
+      const [c] = await db
+        .select({ categoryId: devCommitmentsLedger.categoryId })
+        .from(devCommitmentsLedger)
+        .where(
+          and(
+            eq(devCommitmentsLedger.id, po.commitmentLedgerId),
+            eq(devCommitmentsLedger.organizationId, organizationId),
+          ),
+        )
+        .limit(1);
+      categoryId = c?.categoryId ?? null;
+    }
+
     // Records the real outflow + bank-balance update; returns the USD-minor
     // it derived so we accumulate the SAME number the ledger booked.
     const txn = await recordTransaction({
       bankAccountId: parsed.data.bankAccountId,
       direction: "outflow",
       projectId: po.projectId,
+      categoryId,
+      relatedCommitmentId: categoryId ? po.commitmentLedgerId : null,
       amountMinor: parsed.data.amountMinor,
       currency: parsed.data.currency,
       fxRateAtTransaction: parsed.data.fxRate,
