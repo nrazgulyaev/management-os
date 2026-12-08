@@ -26,6 +26,8 @@ export interface BudgetVsActualRow {
   availableUsdMinor: string;
   /** actual + remaining commitments exceed the budget (forecast overrun). */
   isOverCommitted: boolean;
+  /** Money spent / committed in a category that has no budget line at all. */
+  isUnbudgeted: boolean;
 }
 
 /**
@@ -131,7 +133,8 @@ export async function getBudgetVsActual(
       variancePercent,
       isOverBudget: budgeted > 0n && actual > budgeted,
       availableUsdMinor: (budgeted - committed - actual).toString(),
-      isOverCommitted: actual + committed > budgeted,
+      isOverCommitted: budgeted > 0n && actual + committed > budgeted,
+      isUnbudgeted: budgeted === 0n && actual + committed > 0n,
     };
   });
 }
