@@ -4,6 +4,7 @@ import { DevelopmentAppShell } from "@/components/development/development-app-sh
 import { ServiceWorkerRegister } from "@/components/development/pwa/service-worker-register";
 import { enforceProductAccess } from "@/features/auth/products-access";
 import { enforceMfaChallengeCleared } from "@/features/security-baseline/mfa-gate";
+import { ImpersonationBanner } from "@/components/subscription-os/impersonation-banner";
 import { ServiceTemporarilyUnavailable } from "@/components/system/service-temporarily-unavailable";
 
 export const metadata: Metadata = {
@@ -43,6 +44,7 @@ export default async function DevelopmentAppLayout({
   return (
     <>
       <ServiceWorkerRegister />
+      <ImpersonationBanner />
       <DevelopmentAppShell>{children}</DevelopmentAppShell>
     </>
   );

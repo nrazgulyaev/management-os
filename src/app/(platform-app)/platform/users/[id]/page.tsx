@@ -8,6 +8,7 @@
  * lib/platform-users/actions.ts and are audit-logged.
  */
 
+import { isPlatformViewerContext } from "@/features/auth/require-super-admin";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -67,6 +68,8 @@ export default async function PlatformUserDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  // Support tier = view only; mutation UI hidden (actions also refuse server-side).
+  const canMutate = (await isPlatformViewerContext()).tier === "admin";
   const u = await getUserDetail(id);
   if (!u) notFound();
 
@@ -95,12 +98,14 @@ export default async function PlatformUserDetailPage({
           </>
         }
         actions={
-          <UserDetailActions
-            userId={u.id}
-            email={u.email}
-            organizationCode={u.organizationCode}
-            mfaEnrolled={u.mfa.enrolled || u.mfa.pending}
-          />
+          canMutate ? (
+            <UserDetailActions
+              userId={u.id}
+              email={u.email}
+              organizationCode={u.organizationCode}
+              mfaEnrolled={u.mfa.enrolled || u.mfa.pending}
+            />
+          ) : undefined
         }
         summaryStrip={[
           {

@@ -50,6 +50,12 @@ import {
   loginRedirectPath,
 } from "@/features/auth/session-gate-pure";
 import { uiProductForPath } from "@/features/auth/ui-product-pure";
+import {
+  IMPERSONATION_COOKIE,
+  READ_ONLY_MESSAGE,
+  isImpersonationWriteBlocked,
+  verifyImpersonationToken,
+} from "@/features/impersonation/token-pure";
 
 // ============================================================================
 // Product subdomain configuration
@@ -335,7 +341,7 @@ function withProductHeaders(
   return response;
 }
 
-export function middleware(request: NextRequest) {
+function routeMiddleware(request: NextRequest) {
   const hostname = request.headers.get("host") ?? "";
   const pathname = request.nextUrl.pathname;
 
@@ -474,6 +480,54 @@ export function middleware(request: NextRequest) {
   if (pathUiProduct) response.headers.set("x-product", pathUiProduct);
   response.headers.set("x-tenant-host", hostname);
   return response;
+}
+
+/**
+ * Stage 10.7 Phase 4 #6 — HARD WRITE-BLOCK while "viewing as customer".
+ *
+ * The single central choke point for mutations: every Next server action and
+ * every API route mutation is a non-GET request that passes through here. If
+ * the request carries a cryptographically valid, unexpired impersonation
+ * cookie (and the feature flag is on) it is refused with 403 — except the
+ * one exit endpoint. Edge-safe: HMAC via WebCrypto, no DB (the DB-backed
+ * session / allowlist re-check happens in getCurrentUserContext; this gate is
+ * deliberately stricter-than-needed: a signed cookie alone blocks writes).
+ * A forged cookie fails verification and is simply ignored here.
+ *
+ * Returns synchronously (unchanged behaviour) unless a non-safe request
+ * carries the cookie, in which case it returns a Promise.
+ */
+function impersonationWriteGate(
+  request: NextRequest,
+): Promise<NextResponse | null> | null {
+  const method = request.method;
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return null;
+  const flag = process.env.PLATFORM_IMPERSONATION_ENABLED;
+  if (!flag || !(flag === "1" || flag.toLowerCase() === "true")) return null;
+  const token = request.cookies.get(IMPERSONATION_COOKIE)?.value;
+  if (!token) return null;
+  const pathname = request.nextUrl.pathname;
+  return verifyImpersonationToken(
+    token,
+    process.env.SECURITY_ENCRYPTION_SECRET,
+  ).then((payload) =>
+    isImpersonationWriteBlocked(method, pathname, payload !== null)
+      ? NextResponse.json(
+          { ok: false, error: READ_ONLY_MESSAGE, code: "IMPERSONATION_READ_ONLY" },
+          { status: 403 },
+        )
+      : null,
+  );
+}
+
+export function middleware(
+  request: NextRequest,
+): NextResponse | Promise<NextResponse> {
+  const gate = impersonationWriteGate(request);
+  if (gate) {
+    return gate.then((blocked) => blocked ?? routeMiddleware(request));
+  }
+  return routeMiddleware(request);
 }
 
 export const config = {

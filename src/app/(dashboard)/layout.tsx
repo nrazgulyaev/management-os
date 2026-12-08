@@ -2,6 +2,7 @@ import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { enforceProductAccess } from "@/features/auth/products-access";
 import { enforceMfaChallengeCleared } from "@/features/security-baseline/mfa-gate";
+import { ImpersonationBanner } from "@/components/subscription-os/impersonation-banner";
 import { ServiceTemporarilyUnavailable } from "@/components/system/service-temporarily-unavailable";
 
 // Stage 10.H — every /dashboard/* request passes through the product-access
@@ -29,5 +30,11 @@ export default async function DashboardLayout({
     console.error("[layout/dashboard] enforceProductAccess threw:", err);
     return <ServiceTemporarilyUnavailable area="mgmt" />;
   }
-  return <DashboardShell>{children}</DashboardShell>;
+  return (
+    <>
+      {/* Read-only "view as customer" banner (renders only for a verified session). */}
+      <ImpersonationBanner />
+      <DashboardShell>{children}</DashboardShell>
+    </>
+  );
 }

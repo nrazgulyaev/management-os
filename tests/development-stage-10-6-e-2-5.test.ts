@@ -67,9 +67,8 @@ test("10.6.E.2.5.1 — actions module exports the documented mutations", () => {
     "markAsCompAction",
     "cancelSubscriptionAction",
     "startImpersonationAction",
-    "endImpersonationAction",
-    "readImpersonationCookie",
   ]) {
+    // Stage 10.7 Phase 4 #6 — end = route handler, cookie read = features/impersonation.
     assert.match(src, new RegExp(`export async function ${fn}`));
   }
 });
@@ -83,7 +82,6 @@ test("10.6.E.2.5.1 — every mutation enforces super_admin (defense in depth)", 
     "extendTrialAction",
     "markAsCompAction",
     "cancelSubscriptionAction",
-    "startImpersonationAction",
   ]) {
     const fnBody = src.match(
       new RegExp(`export async function ${fn}\\([\\s\\S]*?\\n\\}`),
@@ -91,6 +89,14 @@ test("10.6.E.2.5.1 — every mutation enforces super_admin (defense in depth)", 
     assert.ok(fnBody, `could not locate ${fn} body`);
     assert.match(fnBody[0], /requireSuperAdmin\(\)/);
   }
+});
+
+test("10.7 P4#6 — startImpersonation gates on the viewer tier (admin OR support), not the admin-only helper", () => {
+  const src = read(ACTIONS);
+  const fnBody = src.match(/export async function startImpersonationAction\([\s\S]*?\n\}/);
+  assert.ok(fnBody);
+  assert.match(fnBody[0], /requirePlatformViewer\(\)/);
+  assert.doesNotMatch(fnBody[0], /requireSuperAdmin\(\)/);
 });
 
 test("10.6.E.2.5.1 — extendTrial validates additionalDays (1..90)", () => {
@@ -120,10 +126,14 @@ test("10.6.E.2.5.1 — every mutation emits audit_events with action prefix 'pla
     "platform.subscription.comp_granted",
     "platform.subscription.cancelled",
     "platform.impersonate.start",
-    "platform.impersonate.end",
   ]) {
     assert.match(src, new RegExp(`action: "${action}"`));
   }
+  // End audit now lives in the exit route handler.
+  assert.match(
+    read("src/app/api/platform/impersonation/end/route.ts"),
+    /action: "platform\.impersonate\.end"/,
+  );
 });
 
 test("10.6.E.2.5.1 — cancelSubscription uses transitionSubscription (FSM-safe)", () => {
@@ -156,9 +166,9 @@ test("10.6.E.2.5.1 — extendTrial pushes trialEndsAt forward without changing s
 // ============================================================================
 
 test("10.6.E.2.5.3 — impersonation cookie name + TTL constants", () => {
-  const src = read(ACTIONS);
-  assert.match(src, /__platform_impersonation/);
-  assert.match(src, /IMPERSONATION_TTL_SECONDS = 60 \* 60/);
+  assert.match(read("src/features/impersonation/token-pure.ts"), /__platform_impersonation/);
+  assert.match(read("src/features/impersonation/token-pure.ts"), /IMPERSONATION_MAX_TTL_SECONDS = 60 \* 60/);
+  assert.match(read("src/features/impersonation/session.ts"), /IMPERSONATION_TTL_SECONDS = IMPERSONATION_MAX_TTL_SECONDS/);
 });
 
 test("10.6.E.2.5.3 — startImpersonation sets httpOnly + sameSite=lax cookie", () => {
@@ -170,14 +180,15 @@ test("10.6.E.2.5.3 — startImpersonation sets httpOnly + sameSite=lax cookie", 
   assert.match(body[0], /secure: process\.env\.NODE_ENV === "production"/);
 });
 
-test("10.6.E.2.5.3 — startImpersonation emits scopeCaveat in audit metadata (honest scoping)", () => {
+test("10.7 P4#6 — startImpersonation audit records the session; the deferred-scope caveat is gone", () => {
   const src = read(ACTIONS);
-  assert.match(src, /scopeCaveat:/);
-  assert.match(src, /org_id resolution swap deferred/);
+  assert.doesNotMatch(src, /scopeCaveat/);
+  assert.match(src, /sessionId: started\.sessionId/);
+  assert.match(src, /mode: "read-only"/);
 });
 
-test("10.6.E.2.5.3 — endImpersonation logs session duration to audit", () => {
-  const src = read(ACTIONS);
+test("10.6.E.2.5.3 — endImpersonation (route handler) logs session duration to audit", () => {
+  const src = read("src/app/api/platform/impersonation/end/route.ts");
   assert.match(src, /sessionDurationMs/);
 });
 
@@ -209,18 +220,20 @@ test("10.6.E.2.5.2 — PerOrgActionButtons opens 3 modal forms via EntityModal",
 test("10.6.E.2.5.3 — ImpersonationBanner reads cookie + renders only when set", () => {
   assert.ok(existsSync(resolve(ROOT, BANNER)));
   const src = read(BANNER);
-  assert.match(src, /readImpersonationCookie/);
-  assert.match(src, /if \(!cookie\) return null/);
+  // Verified session only (never a bare cookie).
+  assert.match(src, /getActiveImpersonation/);
+  assert.match(src, /if \(!active\) return null/);
   // Sticky overlay so it survives scroll
   assert.match(src, /sticky top-0 z-50/);
 });
 
 test("10.6.E.2.5.3 — Start + End impersonation buttons ship as client components", () => {
-  for (const path of [START_BTN, END_BTN]) {
-    assert.ok(existsSync(resolve(ROOT, path)));
-    const src = read(path);
-    assert.match(src, /"use client";/);
-  }
+  assert.ok(existsSync(resolve(ROOT, START_BTN)));
+  assert.match(read(START_BTN), /"use client";/);
+  // Exit is a plain form POST to the route handler (a server action would be
+  // refused by the read-only write gate).
+  assert.ok(existsSync(resolve(ROOT, END_BTN)));
+  assert.match(read(END_BTN), /action="\/api\/platform\/impersonation\/end"/);
 });
 
 // ============================================================================

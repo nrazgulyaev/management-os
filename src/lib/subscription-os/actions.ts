@@ -6,9 +6,9 @@
  *   - markAsCompAction        — set isInternalComp = true
  *   - cancelSubscriptionAction — transition status to "cancelling"
  *
- * Plus impersonation primitives (10.6.E.2.5 scaffold):
- *   - startImpersonationAction — set cookie + emit audit
- *   - endImpersonationAction   — clear cookie + emit audit
+ * Plus read-only impersonation (Stage 10.7 Phase 4 #6):
+ *   - startImpersonationAction — session row + signed cookie + audit
+ *   (exit = route handler /api/platform/impersonation/end)
  *
  * Every action:
  *   1. Re-checks the caller is super_admin (defense-in-depth — the
@@ -36,16 +36,21 @@ import { getDb } from "@/lib/db/client";
 import { organizations } from "@/lib/db/schema/saas";
 import { orgSubscriptions } from "@/lib/db/schema/subscriptions";
 import { recordAuditEvent } from "@/features/audit/services";
-import { getCurrentUserContext } from "@/features/auth/permissions";
-import { requireSuperAdmin as requireSuperAdminCtx } from "@/features/auth/require-super-admin";
+import {
+  requireSuperAdmin as requireSuperAdminCtx,
+  requirePlatformViewer,
+  getPlatformTier,
+} from "@/features/auth/require-super-admin";
+import {
+  createImpersonationSession,
+  IMPERSONATION_TTL_SECONDS,
+} from "@/features/impersonation/session";
+import { IMPERSONATION_COOKIE } from "@/features/impersonation/token-pure";
 import {
   transitionSubscription,
   recordLifecycleEvent,
 } from "@/lib/billing/lifecycle";
-import { isImpersonationEnabled } from "@/lib/env";
-
-const IMPERSONATION_COOKIE = "__platform_impersonation";
-const IMPERSONATION_TTL_SECONDS = 60 * 60; // 1 hour
+import { isImpersonationEnabled, securityEncryptionSecret } from "@/lib/env";
 
 export interface ActionResult {
   ok: boolean;
@@ -249,49 +254,68 @@ export async function cancelSubscriptionAction(
 }
 
 // ============================================================================
-// Impersonation scaffold
+// Impersonation — read-only "View as customer" (Stage 10.7 Phase 4 #6)
 // ============================================================================
 //
-// Honest scoping: this v1 ships the cookie + audit-log emission + banner
-// UI. It does NOT swap the org_id resolution in middleware for tenant-
-// gated pages — that's a focused security review + RLS-policy update
-// that touches every server query. The banner overlay in the layout
-// reads the cookie and renders the "viewing as X" affordance, but
-// clicking through to /dashboard/* still loads the operator's own org.
+// start: authenticates the operator (admin OR support tier), persists a
+// server-side session row (migration 0197) and sets an HMAC-signed cookie.
+// The org swap lives in getCurrentUserContext() (features/auth/permissions),
+// the hard write-block in src/middleware.ts (+ requireSuperAdmin /
+// requirePermission), and EXIT is the route handler
+// /api/platform/impersonation/end (a server action would be refused by the
+// write gate like every other POST while a session is active).
 //
-// Full data-view swap ships in a follow-up sub-phase that pairs with:
-//   - Middleware org-resolution rewrite
-//   - RLS policy override for impersonation reads
-//   - Server-action write-block (every action checks cookie + throws)
-
-export interface ImpersonationCookiePayload {
-  asOrgCode: string;
-  byOperatorEmail: string;
-  startedAt: number; // Date.now() millis
-}
+// NOTE: this is a "use server" file — only async functions may be exported.
 
 export async function startImpersonationAction(
   organizationCode: string,
 ): Promise<ActionResult> {
   // P0 security — impersonation is OFF by default. Gate BEFORE the
-  // super-admin check so the path is fully dark (no audit row, no cookie)
+  // auth check so the path is fully dark (no audit row, no cookie)
   // unless an operator deliberately sets PLATFORM_IMPERSONATION_ENABLED=1.
   if (!isImpersonationEnabled()) {
     return { ok: false, error: "Impersonation is disabled." };
   }
   try {
-    const { appUserId } = await requireSuperAdmin();
-    const { org } = await loadOrgWithSub(organizationCode);
-    const ctx = await getCurrentUserContext();
+    const secret = securityEncryptionSecret();
+    if (!secret || secret.length < 32) {
+      return {
+        ok: false,
+        error: "Impersonation unavailable — SECURITY_ENCRYPTION_SECRET is not configured.",
+      };
+    }
+    // Admin OR support tier (both browse read-only); throws otherwise.
+    const ctx = await requirePlatformViewer();
+    if (!ctx.appUser) return { ok: false, error: "Not authenticated" };
+    if (ctx.impersonation) {
+      return { ok: false, error: "Already viewing as a customer — exit first." };
+    }
+    const tier = getPlatformTier(ctx.appUser.email);
+    if (!tier) return { ok: false, error: "Forbidden" };
 
-    const payload: ImpersonationCookiePayload = {
-      asOrgCode: organizationCode,
-      byOperatorEmail: ctx.appUser?.email ?? "unknown",
-      startedAt: Date.now(),
-    };
+    const db = getDb();
+    if (!db) throw new Error("Database not configured");
+    const [org] = await db
+      .select({
+        id: organizations.id,
+        code: organizations.organizationCode,
+      })
+      .from(organizations)
+      .where(eq(organizations.organizationCode, organizationCode))
+      .limit(1);
+    if (!org) throw new Error(`Organization ${organizationCode} not found`);
+
+    const started = await createImpersonationSession({
+      adminUserId: ctx.appUser.id,
+      operatorEmail: ctx.appUser.email,
+      organizationId: org.id,
+      organizationCode: org.code,
+      tier,
+      secret,
+    });
 
     const jar = await cookies();
-    jar.set(IMPERSONATION_COOKIE, JSON.stringify(payload), {
+    jar.set(IMPERSONATION_COOKIE, started.token, {
       maxAge: IMPERSONATION_TTL_SECONDS,
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -300,15 +324,17 @@ export async function startImpersonationAction(
     });
 
     await recordAuditEvent({
-      actorUserId: appUserId,
+      actorUserId: ctx.appUser.id,
+      organizationId: org.id,
       action: "platform.impersonate.start",
       entityType: "organization",
       entityId: org.id,
       metadata: {
-        organizationCode,
+        organizationCode: org.code,
+        sessionId: started.sessionId,
+        tier,
         ttlSeconds: IMPERSONATION_TTL_SECONDS,
-        scopeCaveat:
-          "v1 scaffold — cookie set + audit emitted; org_id resolution swap deferred",
+        mode: "read-only",
       },
     });
 
@@ -319,56 +345,5 @@ export async function startImpersonationAction(
       ok: false,
       error: e instanceof Error ? e.message : "impersonate start failed",
     };
-  }
-}
-
-export async function endImpersonationAction(): Promise<ActionResult> {
-  try {
-    const ctx = await getCurrentUserContext();
-    if (!ctx.appUser) {
-      return { ok: false, error: "Not authenticated" };
-    }
-    const jar = await cookies();
-    const existing = jar.get(IMPERSONATION_COOKIE)?.value;
-    jar.delete(IMPERSONATION_COOKIE);
-
-    if (existing) {
-      try {
-        const parsed = JSON.parse(existing) as ImpersonationCookiePayload;
-        const sessionMs = Date.now() - parsed.startedAt;
-        await recordAuditEvent({
-          actorUserId: ctx.appUser.id,
-          action: "platform.impersonate.end",
-          entityType: "organization",
-          entityId: null,
-          metadata: {
-            organizationCode: parsed.asOrgCode,
-            sessionDurationMs: sessionMs,
-          },
-        });
-      } catch {
-        // Bad cookie payload — already cleared, nothing else to do.
-      }
-    }
-
-    revalidatePath("/platform/audit");
-    return { ok: true };
-  } catch (e) {
-    return {
-      ok: false,
-      error: e instanceof Error ? e.message : "impersonate end failed",
-    };
-  }
-}
-
-/** Server-component helper — read the impersonation cookie if present. */
-export async function readImpersonationCookie(): Promise<ImpersonationCookiePayload | null> {
-  const jar = await cookies();
-  const raw = jar.get(IMPERSONATION_COOKIE)?.value;
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as ImpersonationCookiePayload;
-  } catch {
-    return null;
   }
 }

@@ -1,26 +1,17 @@
-"use client";
-
-import { useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { endImpersonationAction } from "@/lib/subscription-os/actions";
-
+/**
+ * Exit "view as customer". A plain HTML form POST to the exit route handler
+ * (no JS / server action needed — the middleware write gate refuses server
+ * actions while a session is active, but exempts this one endpoint).
+ */
 export function ImpersonationEndButton() {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-
   return (
-    <button
-      type="button"
-      disabled={pending}
-      onClick={() => {
-        startTransition(async () => {
-          await endImpersonationAction();
-          router.refresh();
-        });
-      }}
-      className="text-xs font-medium bg-ink text-ink-inverse px-4 py-2 rounded-full hover:bg-ink/90 disabled:opacity-50"
-    >
-      {pending ? "Ending…" : "End impersonation"}
-    </button>
+    <form method="post" action="/api/platform/impersonation/end">
+      <button
+        type="submit"
+        className="text-xs font-medium bg-ink text-ink-inverse px-4 py-2 rounded-full hover:bg-ink/90"
+      >
+        Exit customer view
+      </button>
+    </form>
   );
 }

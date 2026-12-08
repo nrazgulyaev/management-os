@@ -1317,6 +1317,19 @@ export interface CurrentUserContext {
   roles: RoleKey[];
   isInternal: boolean;
   isSuperAdmin: boolean;
+  /**
+   * Stage 10.7 Phase 4 #6 — set ONLY while a verified platform operator is
+   * "viewing as customer". `appUser.organizationId` is then the TARGET org
+   * and every write path must refuse (see impersonation/resolve-pure).
+   */
+  impersonation?: {
+    sessionId: string;
+    organizationId: string;
+    organizationCode: string;
+    adminUserId: string;
+    tier: "admin" | "support";
+    readOnly: true;
+  };
 }
 
 export function hasPermission(ctx: CurrentUserContext, permission: string): boolean {

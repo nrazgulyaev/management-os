@@ -3,7 +3,7 @@ import "server-only";
 import { eq, desc } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { organizations } from "@/lib/db/schema/saas";
-import { requireSuperAdmin } from "@/features/auth/require-super-admin";
+import { requirePlatformViewer } from "@/features/auth/require-super-admin";
 
 /**
  * The legacy seed/default org code. Every non-platform caller
@@ -20,7 +20,7 @@ export async function listOrganizations() {
   // Tenant registry (codes/names/tiers/modules) — only the platform
   // pages render this; require super-admin so a dev-product tenant
   // cannot enumerate every other tenant.
-  await requireSuperAdmin();
+  await requirePlatformViewer();
   const db = getDb();
   if (!db) return [];
   return db
@@ -35,7 +35,7 @@ export async function getOrganizationByCode(code: string) {
   // config/branding. Gate any non-default lookup behind super-admin
   // while leaving the safe literal-default callers untouched.
   if (code !== DEFAULT_ORG_CODE) {
-    await requireSuperAdmin();
+    await requirePlatformViewer();
   }
   const db = getDb();
   if (!db) return null;

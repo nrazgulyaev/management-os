@@ -10,6 +10,7 @@
  * see what's available and confirm the layout works end-to-end.
  */
 
+import { isPlatformViewerContext } from "@/features/auth/require-super-admin";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -74,6 +75,8 @@ export default async function OrgDetailPage({
   params: Promise<{ orgCode: string }>;
 }) {
   const { orgCode } = await params;
+  // Support tier = view only; mutation UI hidden (actions also refuse server-side).
+  const canMutate = (await isPlatformViewerContext()).tier === "admin";
   const org = await getSubscriptionOsOrgByCode(orgCode);
   if (!org) notFound();
 
@@ -125,13 +128,15 @@ export default async function OrgDetailPage({
         }
         actions={
           <>
-            <AssignPlanButton
-              organizationCode={org.organizationCode}
-              plans={assignablePlans}
-              hasSubscription={hasSubscription}
-              currentPlanCode={org.planCode}
-            />
-            {hasSubscription && (
+            {canMutate && (
+              <AssignPlanButton
+                organizationCode={org.organizationCode}
+                plans={assignablePlans}
+                hasSubscription={hasSubscription}
+                currentPlanCode={org.planCode}
+              />
+            )}
+            {canMutate && hasSubscription && (
               <PerOrgActionButtons
                 organizationCode={org.organizationCode}
                 status={org.status}
@@ -240,19 +245,29 @@ export default async function OrgDetailPage({
 
           <div className="rounded-3xl border border-line-soft bg-muted/30 p-6 flex flex-col gap-2">
             <span className="text-[11px] uppercase tracking-[0.16em] text-ink-tertiary font-medium">
-              Roadmap
+              View as customer
             </span>
             <p className="text-xs text-ink-secondary leading-relaxed">
-              <strong>Impersonation is disabled by default</strong> — the
-              "View as customer" control only appears when an operator sets
-              <code> PLATFORM_IMPERSONATION_ENABLED=1</code>. When enabled it
-              sets the cookie, emits a
-              <code> platform.impersonate.start</code> audit entry, and
-              renders the warning banner overlay across Platform Admin OS
-              pages. The middleware org_id resolution swap (so /dashboard/*
-              actually loads the impersonated org's data) is a focused
-              follow-up that pairs with RLS policy review.
+              {impersonationEnabled ? (
+                <>
+                  Opens this customer&apos;s cabinets <strong>read-only</strong>{" "}
+                  for up to 60 minutes. Every change is refused while viewing,
+                  the session is recorded (start, last activity, exit) in the
+                  audit log, and the banner always shows how to exit.
+                </>
+              ) : (
+                <>
+                  <strong>Disabled in this environment.</strong> An operator
+                  enables it by setting <code>PLATFORM_IMPERSONATION_ENABLED=1</code>.
+                </>
+              )}
             </p>
+            {!canMutate && (
+              <p className="text-xs text-ink-secondary leading-relaxed">
+                You are signed in as <strong>platform support</strong>: billing
+                and organization changes are not available to this tier.
+              </p>
+            )}
             <p className="text-xs text-ink-secondary leading-relaxed">
               No Stripe customer portal link — Stripe billing is not
               connected yet.

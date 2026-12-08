@@ -11,6 +11,7 @@
  * (platform-app) layout.
  */
 
+import { isPlatformViewerContext } from "@/features/auth/require-super-admin";
 import type { Metadata } from "next";
 import { SectionHeading } from "@/components/dashboard/primitives";
 import {
@@ -24,6 +25,8 @@ export const metadata: Metadata = { title: "Plans & pricing · Platform Admin OS
 export const dynamic = "force-dynamic";
 
 export default async function PlansEditorPage() {
+  // Support tier = view only; mutation UI hidden (actions also refuse server-side).
+  const canMutate = (await isPlatformViewerContext()).tier === "admin";
   const plans = await safeQuery(
     "platform-console.plans",
     listPlansWithCounts(),
@@ -42,7 +45,7 @@ export default async function PlansEditorPage() {
         />
       </div>
 
-      <PlansEditor plans={plans} />
+      <PlansEditor plans={plans} readOnly={!canMutate} />
     </div>
   );
 }
