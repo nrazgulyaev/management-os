@@ -67,6 +67,8 @@ export interface AiExecuteInput extends AICompletionRequest {
   triggeredByUserId?: string | null;
   /** Free-text label that lands on `ai_assistant_runs.input_summary`. */
   inputSummary?: string;
+  /** `ai_assistant_runs.run_type` — 'manual' (default) or 'scheduled' (cron). */
+  runType?: "manual" | "scheduled";
 }
 
 export type AiExecuteResult =
@@ -175,7 +177,7 @@ export async function snapshotOrgQuota(
  * Drizzle `onConflictDoUpdate`. Resets `today_*` when `today_date`
  * crosses midnight.
  */
-async function bumpOrgUsage(args: {
+export async function bumpOrgUsage(args: {
   organizationId: string;
   promptTokens: number;
   completionTokens: number;
@@ -415,7 +417,10 @@ export async function aiExecute(
   } else {
     provider = resolveProvider(route.provider);
   }
-  void providerSource; // surfaced via console log + future telemetry hook
+  // Telemetry: which credential source served this call (no secrets logged).
+  console.info(
+    `[ai-execute] agent=${input.assistantKey} provider_source=${providerSource}`,
+  );
 
   if (!provider) {
     return {
@@ -452,7 +457,7 @@ export async function aiExecute(
         // Logs panel + usage breakdown can scope by tenant (migration 0148).
         organizationId: input.organizationId,
         assistantKey: input.assistantKey,
-        runType: "manual",
+        runType: input.runType ?? "manual",
         status: "failed",
         // Record the model that was actually requested (tier/org-resolved),
         // not the provider's fallback default — otherwise failed runs on
@@ -493,7 +498,7 @@ export async function aiExecute(
       // AI FOLLOW-ON (a) — attribute the run to its org (migration 0148).
       organizationId: input.organizationId,
       assistantKey: input.assistantKey,
-      runType: "manual",
+      runType: input.runType ?? "manual",
       status: "completed",
       model: response.model,
       promptTokens: response.usage.promptTokens,

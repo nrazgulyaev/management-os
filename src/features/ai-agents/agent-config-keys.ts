@@ -165,3 +165,52 @@ export const AGENT_CATALOG: Record<ConfigurableAgentKey, AgentDescription> = {
     category: "agent",
   },
 };
+
+// ---------------------------------------------------------------------------
+// Stage 10.7 Phase 4 #5 — model-id format + honest agent status (pure).
+// ---------------------------------------------------------------------------
+
+/**
+ * Model ids look like `claude-sonnet-4-5`, `gpt-4o-mini`, `gemini-1.5-pro`,
+ * `llama3:70b`. Rejects e-mail addresses / URLs / free text (F3: browser
+ * password-manager autofill once stored an e-mail in `org_ai_agent_config.model`).
+ */
+export const MODEL_ID_PATTERN = /^[a-z0-9][a-z0-9._:-]{1,80}$/i;
+
+export function isValidModelId(value: string): boolean {
+  return MODEL_ID_PATTERN.test(value);
+}
+
+/** Honest runtime state of an agent for an org (hub badges). */
+export type AgentLiveStatus =
+  | "live"
+  | "dry_run"
+  | "not_in_plan"
+  | "no_key"
+  | "off";
+
+export const AGENT_STATUS_LABEL: Record<AgentLiveStatus, string> = {
+  live: "LIVE",
+  dry_run: "DRY-RUN",
+  not_in_plan: "NOT IN PLAN",
+  no_key: "NO KEY",
+  off: "OFF",
+};
+
+/**
+ * entitled by plan AND enabled AND a usable key (org key, or a platform key
+ * that is not in dry-run). `AI_DRY_RUN` only blocks the PLATFORM key.
+ */
+export function deriveAgentStatus(i: {
+  planAllows: boolean;
+  enabled: boolean;
+  hasOrgKey: boolean;
+  platformKeyPresent: boolean;
+  platformDryRun: boolean;
+}): AgentLiveStatus {
+  if (!i.planAllows) return "not_in_plan";
+  if (!i.enabled) return "off";
+  if (i.hasOrgKey) return "live";
+  if (i.platformKeyPresent) return i.platformDryRun ? "dry_run" : "live";
+  return "no_key";
+}

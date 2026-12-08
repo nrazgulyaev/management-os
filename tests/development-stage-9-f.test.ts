@@ -182,10 +182,12 @@ test("9.F: setAgentEnabledAction is idempotent via onConflictDoUpdate", () => {
 
 test("9.F: getAgentEligibility composes plan-tier + per-org override", () => {
   const src = read("src/features/ai-agents/agent-config-actions.ts");
-  // Plan-tier flag check.
-  assert.match(src, /getFeatureForOrg\(/);
-  assert.match(src, /'ai\.agents_full'|"ai\.agents_full"/);
-  assert.match(src, /'ai\.agents_basic'|"ai\.agents_basic"/);
+  // Plan-tier flag check (Phase 4 #5: shared checkAgentPlan in agent-readiness).
+  assert.match(src, /checkAgentPlan\(/);
+  const readiness = read("src/features/ai-agents/agent-readiness.ts");
+  assert.match(readiness, /getFeatureForOrg\(/);
+  assert.match(readiness, /'ai\.agents_full'|"ai\.agents_full"/);
+  assert.match(readiness, /'ai\.agents_basic'|"ai\.agents_basic"/);
   // Per-org override read.
   assert.match(src, /\.from\(orgAiAgentConfig\)/);
   // 4 distinct ineligibility reasons + the eligible reason.

@@ -7,12 +7,14 @@ import {
 } from "./tax-assistant-helpers";
 
 export async function runTaxAssistant(args: {
+  organizationId: string;
   projectId: string | null;
   triggeredByUserId?: string;
   transactions: TransactionForTaxInput[];
   periodLabel: string;
 }): Promise<AgentRunResult> {
   return runAgent({
+    organizationId: args.organizationId,
     agentKey: "tax_assistant",
     projectId: args.projectId,
     invocationType: "user_triggered",

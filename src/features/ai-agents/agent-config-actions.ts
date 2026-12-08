@@ -25,8 +25,7 @@ import { auditEvents } from "@/lib/db/schema/audit";
 import { requirePermission } from "@/features/auth/permissions";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requireOrgId } from "@/features/auth/require-org";
-import { getFeatureForOrg } from "@/lib/billing/gating";
-import { agentCodeToTier } from "@/lib/ai/router/tier-rules";
+import { checkAgentPlan } from "./agent-readiness";
 import {
   CONFIGURABLE_AGENTS,
   DEFAULT_KNOWLEDGE_SOURCES,
@@ -62,18 +61,11 @@ export async function getAgentEligibility(
     return { eligible: false, reason: "unknown_agent" };
   }
 
-  // Tier 3 (Opus) requires the `ai.agents_full` flag; Tier 1+2 require
-  // `ai.agents_basic`. Internal / Pro / Enterprise carry full; Standard
-  // carries basic; Trial inherits basic via the seed.
-  const tier = agentCodeToTier(agentKey);
-  const requiredFlag = tier === 3 ? "ai.agents_full" : "ai.agents_basic";
-  const flag = await getFeatureForOrg(organizationId, requiredFlag);
-  if (!flag.enabled) {
-    return {
-      eligible: false,
-      reason:
-        flag.reason === "no_subscription" ? "no_subscription" : "plan_excludes_agent",
-    };
+  // Tier 3 (Opus) requires `ai.agents_full`; Tier 1+2 accept basic OR full
+  // (full is a superset). Shared with the scheduler + hub badges.
+  const plan = await checkAgentPlan(organizationId, agentKey);
+  if (!plan.allowed) {
+    return { eligible: false, reason: plan.reason };
   }
 
   const db = requireDb();

@@ -11,6 +11,7 @@ import {
   getRecentAgentOutputs,
 } from "@/lib/development/server/cabinets/ai-agents-cabinet-queries";
 import { AgentCatalog, type AgentCategory } from "@/components/ai-agents/agent-catalog";
+import { AGENT_STATUS_LABEL } from "@/features/ai-agents/agent-config-keys";
 
 const DEV_CATEGORIES: AgentCategory[] = [
   { key: "construction", label: "Construction" },
@@ -71,7 +72,9 @@ export default async function AiAgentsPage() {
     })),
   ]);
 
-  const liveCount = agents.filter((a) => a.isEnabled).length;
+  // Honest count: entitled by plan AND enabled AND a usable (org / non
+  // dry-run platform) key - not just the org_ai_agent_config.is_enabled flag.
+  const liveCount = agents.filter((a) => a.isLive).length;
   const totalCount = agents.length;
 
   return (
@@ -116,7 +119,7 @@ export default async function AiAgentsPage() {
         <Kpi
           label="Agents · live"
           value={String(liveCount)}
-          sub={`of ${totalCount} in roadmap`}
+          sub={`of ${totalCount} agents`}
           tone={liveCount > 0 ? "success" : undefined}
         />
         <Kpi
@@ -159,9 +162,13 @@ export default async function AiAgentsPage() {
           name: a.displayName,
           description: a.description,
           category: DEV_CATEGORY_BY_KEY[a.agentKey] ?? "construction",
-          tone: a.isEnabled ? "accent" : "neutral",
-          isLive: a.isEnabled && !a.notConfigured,
-          schedule: a.notConfigured ? "NOT CONFIGURED" : (!a.isEnabled ? "PAUSED" : undefined),
+          tone: a.isLive ? "accent" : "neutral",
+          isLive: a.isLive,
+          schedule: a.isLive
+            ? undefined
+            : a.lastRealRunAt
+              ? `${AGENT_STATUS_LABEL[a.status]} · last run ${new Date(a.lastRealRunAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
+              : AGENT_STATUS_LABEL[a.status],
           href: `/development-os/ai-agents/${a.agentKey.replace(/_/g, "-")}`,
         }))}
         categories={DEV_CATEGORIES}

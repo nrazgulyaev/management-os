@@ -153,6 +153,12 @@ export function ProviderConfigForm({
           <span className="text-ink-secondary">Model</span>
           <input
             type="text"
+            name="ai-model-id"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            data-1p-ignore
+            data-lpignore="true"
             value={model}
             onChange={(e) => setModel(e.target.value)}
             placeholder="Provider default"
@@ -174,6 +180,9 @@ export function ProviderConfigForm({
         </span>
         <input
           type="password"
+          name="ai-provider-api-key"
+          data-1p-ignore
+          data-lpignore="true"
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
           placeholder={
