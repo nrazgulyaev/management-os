@@ -634,13 +634,14 @@ test("invoice-actions: createInvoice computes subtotal+total from lines (no head
 });
 
 test("invoice-actions: recordInvoicePayment refuses overpayment + cancelled/voided", () => {
-  const src = read("src/lib/development/server/invoices/invoice-actions.ts");
-  assert.match(src, /Payment would exceed invoice total/);
+  // Phase 4 #4: the payment core moved to vendor-bills.payInvoiceInTx.
+  const src = read("src/lib/development/server/invoices/vendor-bills.ts");
+  assert.match(src, /Payment would exceed the invoice/);
   assert.match(src, /Cannot record payment on a/);
 });
 
 test("invoice-actions: payment status flips to 'paid' when fully paid, else 'partial_paid'", () => {
-  const src = read("src/lib/development/server/invoices/invoice-actions.ts");
+  const src = read("src/lib/development/server/invoices/vendor-bills.ts");
   assert.match(
     src,
     /newPaid >= total \? "paid" : "partial_paid"/,

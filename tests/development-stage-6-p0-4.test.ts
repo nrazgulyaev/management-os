@@ -380,7 +380,8 @@ test("Stage 5.J build-fix invariant: client forms do NOT import server-only", ()
 // ===========================================================================
 
 test("recordTransaction still uses zod parse + drizzle insert", () => {
-  const src = read(TX_ACTIONS);
+  // Phase 4 #4: the insert lives in transaction-core.recordTransactionInTx.
+  const src = read("src/lib/development/server/transaction-core.ts");
   assert.match(src, /recordTransactionSchema\.parse/);
   // drizzle chain spans multiple lines; collapse whitespace
   const flat = src.replace(/\s+/g, " ");

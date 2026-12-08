@@ -90,6 +90,8 @@ function serializeAgingRows(report: AgingReport): AgingInvoiceRow[] {
     currency: r.currency,
     dueDate: r.dueDate,
     outstandingMinor: r.outstandingMinor.toString(),
+    outstandingUsdMinor:
+      r.outstandingUsdMinor === null ? null : r.outstandingUsdMinor.toString(),
     daysPastDue: r.daysPastDue,
     bucket: r.bucket,
   }));

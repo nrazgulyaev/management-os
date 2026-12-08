@@ -20,6 +20,11 @@ import { getDb } from "@/lib/db/client";
 import { devInvoices } from "@/lib/db/schema/invoices";
 import { vendors } from "@/lib/db/schema/site-operations";
 import { contacts } from "@/lib/db/schema/contacts";
+import { getCurrentFXRate } from "@/lib/development/server/fx";
+import {
+  SUPPORTED_CURRENCIES,
+  type SupportedCurrency,
+} from "@/lib/development/constants/investor-constants";
 
 export type AgingLedger = "payable" | "receivable";
 
@@ -39,6 +44,12 @@ export interface AgingDetailRow {
   issueDate: string;
   dueDate: string;
   outstandingMinor: bigint;
+  /**
+   * ≈ USD at the latest FX snapshot (null = no rate for the currency).
+   * Totals are summed in USD: adding IDR and USD minor units into one
+   * number was meaningless.
+   */
+  outstandingUsdMinor: bigint | null;
   daysPastDue: number;
   bucket: "current" | "31-60" | "61-90" | "90+";
 }
@@ -46,7 +57,10 @@ export interface AgingDetailRow {
 export interface AgingReport {
   ledger: AgingLedger;
   asOf: string;
+  /** USD-equivalent bucket totals (rows without an FX rate are excluded). */
   totals: AgingBucketRow;
+  /** Currencies with open items but no FX rate — excluded from `totals`. */
+  unconvertedCurrencies: string[];
   rows: AgingDetailRow[];
   /** Count of distinct counterparties with an outstanding balance. */
   openInvoiceCount: number;
@@ -101,7 +115,14 @@ export async function getAgingReport(
 
   const db = getDb();
   if (!db) {
-    return { ledger, asOf: at, totals: empty, rows: [], openInvoiceCount: 0 };
+    return {
+      ledger,
+      asOf: at,
+      totals: empty,
+      unconvertedCurrencies: [],
+      rows: [],
+      openInvoiceCount: 0,
+    };
   }
 
   const invoices = await db
@@ -131,17 +152,39 @@ export async function getAgingReport(
 
   const totals: AgingBucketRow = { ...empty };
   const rows: AgingDetailRow[] = [];
+  const fxCache = new Map<string, number | null>();
+  const unconverted = new Set<string>();
+  const toUsd = async (minor: bigint, currency: string): Promise<bigint | null> => {
+    if (currency === "USD") return minor;
+    if (!fxCache.has(currency)) {
+      fxCache.set(
+        currency,
+        (SUPPORTED_CURRENCIES as readonly string[]).includes(currency)
+          ? await getCurrentFXRate(currency as SupportedCurrency)
+          : null,
+      );
+    }
+    const fx = fxCache.get(currency);
+    if (!fx || !(fx > 0)) return null;
+    const scale = currency === "USDT" ? 1_000_000 : 100;
+    return BigInt(Math.round((Number(minor) / scale / fx) * 100));
+  };
 
   for (const inv of invoices) {
     const outstanding = BigInt(inv.totalMinor) - BigInt(inv.paidMinor);
     if (outstanding <= 0n) continue;
     const days = daysBetween(String(inv.dueDate), at);
     const bucket = bucketFor(days);
-    if (bucket === "current") totals.currentMinor += outstanding;
-    else if (bucket === "31-60") totals.d31_60Minor += outstanding;
-    else if (bucket === "61-90") totals.d61_90Minor += outstanding;
-    else totals.d90PlusMinor += outstanding;
-    totals.totalMinor += outstanding;
+    const usd = await toUsd(outstanding, inv.currency);
+    if (usd === null) {
+      unconverted.add(inv.currency);
+    } else {
+      if (bucket === "current") totals.currentMinor += usd;
+      else if (bucket === "31-60") totals.d31_60Minor += usd;
+      else if (bucket === "61-90") totals.d61_90Minor += usd;
+      else totals.d90PlusMinor += usd;
+      totals.totalMinor += usd;
+    }
     rows.push({
       id: inv.id,
       invoiceNumber: inv.invoiceNumber,
@@ -150,6 +193,7 @@ export async function getAgingReport(
       issueDate: String(inv.issueDate),
       dueDate: String(inv.dueDate),
       outstandingMinor: outstanding,
+      outstandingUsdMinor: usd,
       daysPastDue: days,
       bucket,
     });
@@ -162,6 +206,7 @@ export async function getAgingReport(
     ledger,
     asOf: at,
     totals,
+    unconvertedCurrencies: [...unconverted],
     rows,
     openInvoiceCount: rows.length,
   };

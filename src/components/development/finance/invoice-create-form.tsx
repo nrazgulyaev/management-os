@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createInvoice } from "@/lib/development/server/invoices/invoice-actions";
+import type { BillFormOptions } from "@/lib/development/server/invoices/vendor-bills";
 
 /**
  * Multi-section invoice create form. Single page (no wizard) per
@@ -37,11 +38,14 @@ const emptyLine: LineDraft = {
 export function InvoiceCreateForm({
   taxTypes,
   categories,
+  options = { vendors: [], projects: [], purchaseOrders: [] },
   onSuccess,
   onCancel,
 }: {
   taxTypes: Array<{ id: string; displayName: string; ratePercentage: string }>;
   categories: Array<{ id: string; label: string }>;
+  /** Vendor / project / open-PO pickers (Phase 4 #4). */
+  options?: BillFormOptions;
   onSuccess?: () => void;
   onCancel?: () => void;
 }) {
@@ -57,9 +61,22 @@ export function InvoiceCreateForm({
   const [buyerContactId, setBuyerContactId] = useState("");
   const [investorId, setInvestorId] = useState("");
   const [projectId, setProjectId] = useState("");
+  const [relatedPoId, setRelatedPoId] = useState("");
+  const [overPoReason, setOverPoReason] = useState("");
   const [issueDate, setIssueDate] = useState(new Date().toISOString().slice(0, 10));
   const [dueDate, setDueDate] = useState("");
-  const [currency, setCurrency] = useState<"USD" | "IDR" | "RUB" | "EUR">("USD");
+  const [currency, setCurrency] = useState<string>("USD");
+  const selectedPo = options.purchaseOrders.find((p) => p.id === relatedPoId) ?? null;
+  function pickPo(id: string) {
+    setRelatedPoId(id);
+    const po = options.purchaseOrders.find((p) => p.id === id);
+    if (po) {
+      // A bill on a PO carries the PO's vendor, project and currency.
+      if (po.vendorId) setVendorId(po.vendorId);
+      setProjectId(po.projectId);
+      setCurrency(po.currency);
+    }
+  }
   const [paymentTerms, setPaymentTerms] = useState("NET 30");
   const [notes, setNotes] = useState("");
   const [internalNotes, setInternalNotes] = useState("");
@@ -127,6 +144,8 @@ export function InvoiceCreateForm({
           buyerContactId: buyerContactId.trim() || undefined,
           investorId: investorId.trim() || undefined,
           projectId: projectId.trim() || undefined,
+          relatedPoId: relatedPoId || undefined,
+          overPoReason: overPoReason.trim() || undefined,
           issueDate,
           dueDate,
           currency,
@@ -189,14 +208,36 @@ export function InvoiceCreateForm({
               <option value="internal">Internal</option>
             </select>
           </Field>
-          <Field label="Vendor ID (UUID)">
-            <input
-              type="text"
+          {invoiceType === "payable" && (
+            <Field label="Purchase order (optional)">
+              <select
+                value={relatedPoId}
+                onChange={(e) => pickPo(e.target.value)}
+                className="rounded border border-line-soft p-1.5 text-sm w-full"
+              >
+                <option value="">— not linked to a PO —</option>
+                {options.purchaseOrders.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.poCode} · {(Number(p.totalOriginalMinor) / (p.currency === "USDT" ? 1_000_000 : 100)).toLocaleString("en-US")} {p.currency} · {p.status.replace(/_/g, " ")}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <Field label="Vendor">
+            <select
               value={vendorId}
               onChange={(e) => setVendorId(e.target.value)}
-              placeholder="optional — required for payable"
-              className="rounded border border-line-soft p-1.5 text-xs w-full font-mono"
-            />
+              disabled={!!selectedPo?.vendorId}
+              className="rounded border border-line-soft p-1.5 text-sm w-full"
+            >
+              <option value="">{invoiceType === "payable" ? "Choose vendor…" : "— none —"}</option>
+              {options.vendors.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
           </Field>
           <Field label="Buyer contact ID (UUID)">
             <input
@@ -216,15 +257,32 @@ export function InvoiceCreateForm({
               className="rounded border border-line-soft p-1.5 text-xs w-full font-mono"
             />
           </Field>
-          <Field label="Project ID (UUID)">
-            <input
-              type="text"
+          <Field label="Project">
+            <select
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
-              placeholder="optional"
-              className="rounded border border-line-soft p-1.5 text-xs w-full font-mono"
-            />
+              disabled={!!selectedPo}
+              className="rounded border border-line-soft p-1.5 text-sm w-full"
+            >
+              <option value="">— none —</option>
+              {options.projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
           </Field>
+          {selectedPo && (
+            <Field label="If the bill exceeds the PO — reason">
+              <input
+                type="text"
+                value={overPoReason}
+                onChange={(e) => setOverPoReason(e.target.value)}
+                placeholder="only needed when billing more than the PO"
+                className="rounded border border-line-soft p-1.5 text-sm w-full"
+              />
+            </Field>
+          )}
         </div>
       </Fieldset>
 
@@ -249,15 +307,15 @@ export function InvoiceCreateForm({
           <Field label="Currency">
             <select
               value={currency}
-              onChange={(e) =>
-                setCurrency(e.target.value as "USD" | "IDR" | "RUB" | "EUR")
-              }
+              onChange={(e) => setCurrency(e.target.value)}
+              disabled={!!selectedPo}
               className="rounded border border-line-soft p-1.5 text-sm w-full"
             >
               <option value="USD">USD</option>
               <option value="IDR">IDR</option>
               <option value="RUB">RUB</option>
               <option value="EUR">EUR</option>
+              <option value="CNY">CNY</option>
             </select>
           </Field>
           <Field label="Payment terms">

@@ -13,6 +13,7 @@ import {
 import { recordAuditEvent } from "@/features/audit/services";
 import { SUPPORTED_CURRENCIES } from "@/lib/development/constants/investor-constants";
 import { recordTransaction } from "./transaction-actions";
+import { poHasLiveBill } from "./invoices/vendor-bills";
 
 /**
  * Procure-to-pay MONEY lifecycle for material POs — the `"use server"`
@@ -189,6 +190,15 @@ export async function markPoPaidAction(formData: FormData): Promise<
     }
     if (po.paymentStatus === "paid") {
       return { ok: false, error: "PO is already fully paid." };
+    }
+    // Phase 4 #4 — once a vendor bill exists for this PO, money goes through
+    // the bill (three-way match + one payment record). Paying here too would
+    // pay the same goods twice.
+    if (await poHasLiveBill(db, organizationId, po.id)) {
+      return {
+        ok: false,
+        error: "This PO has a vendor bill — record the payment on the bill (Finance → Invoices).",
+      };
     }
 
     // Records the real outflow + bank-balance update; returns the USD-minor

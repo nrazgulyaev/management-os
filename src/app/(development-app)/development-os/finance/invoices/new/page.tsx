@@ -10,6 +10,8 @@ import { listActiveTaxTypes } from "@/lib/development/server/tax/tax-actions";
 import { getCostCategories } from "@/lib/development/server/cost-categories";
 import { safeQuery } from "@/lib/development/safe-query";
 import { InvoiceCreateForm } from "@/components/development/finance/invoice-create-form";
+import { requireOrgId } from "@/features/auth/require-org";
+import { listBillFormOptions } from "@/lib/development/server/invoices/vendor-bills";
 
 export const metadata: Metadata = { title: "New invoice · Development OS" };
 export const dynamic = "force-dynamic";
@@ -29,9 +31,16 @@ export default async function NewInvoicePage() {
     );
   }
 
-  const [taxTypes, categories] = await Promise.all([
+  const organizationId = await requireOrgId();
+  const [taxTypes, categories, options] = await Promise.all([
     safeQuery("listActiveTaxTypes", listActiveTaxTypes(), [], 4000),
     safeQuery("getCostCategories", getCostCategories(), [], 4000),
+    safeQuery(
+      "listBillFormOptions",
+      listBillFormOptions(db, organizationId),
+      { vendors: [], projects: [], purchaseOrders: [] },
+      4000,
+    ),
   ]);
 
   return (
@@ -74,6 +83,7 @@ export default async function NewInvoicePage() {
               id: c.id,
               label: c.displayName,
             }))}
+            options={options}
           />
         </Card>
       </div>
