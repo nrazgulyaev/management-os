@@ -7,6 +7,7 @@ import {
 } from "@/lib/investor-portal/queries";
 import { getPortalStrings } from "@/lib/investor-portal/translations";
 import { PortalShell } from "@/components/investor-portal/portal-shell";
+import { KycPromptBanner } from "@/components/investor-portal/kyc-prompt-banner";
 import {
   COMMITMENT_STATUS_LABEL,
   formatUsdMinor,
@@ -178,6 +179,7 @@ export default async function DashboardPage() {
       pageTitle={strings.navDashboard}
     >
       <div className="flex flex-col gap-8 md:gap-10">
+        <KycPromptBanner investorId={session.investorId} />
         <InvestorHeroGreetingAI
           investorName={data.legalName}
           investorCode={session.investorCode}
