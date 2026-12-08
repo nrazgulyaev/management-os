@@ -28,9 +28,12 @@ import {
 } from "@/components/ui/primitives/rfq-matrix";
 import {
   createPoFromQuotationComparison,
+  previewQuotationAward,
+  type AwardPreview,
   type AwardSplitResult,
 } from "@/lib/development/server/procurement/quotation-comparison-actions";
 import { cn } from "@/lib/utils";
+import { guessBudgetCategory } from "@/lib/development/server/procurement/po-money-pure";
 
 export interface MatrixLine {
   id: string;
@@ -40,6 +43,7 @@ export interface MatrixLine {
   unitOfMeasure: string;
   requiredByDate: string;
   selectedVendorId: string | null;
+  materialCategory?: string | null;
 }
 
 export interface MatrixVendor {
@@ -54,7 +58,20 @@ export interface QuotationMatrixIslandProps {
   vendors: MatrixVendor[];
   /** { [prId]: { [vendorId]: totalMinor (string) } } */
   cellsByPrAndVendor: Record<string, Record<string, string>>;
+  /** { [prId]: { [vendorId]: currency } } */
+  currencyByPrAndVendor?: Record<string, Record<string, string>>;
+  /** Budget categories an award can reserve against. */
+  costCategories?: Array<{ id: string; code: string; name: string }>;
 }
+
+function fmtMinor(minor: string | null | undefined, currency: string): string {
+  if (minor == null) return "—";
+  const scale = currency === "USDT" ? 1_000_000 : 100;
+  const n = Number(minor) / scale;
+  return `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+}
+
+
 
 function minorToMajor(minor: string | undefined): number | null {
   if (!minor) return null;
@@ -68,6 +85,8 @@ export function QuotationMatrixIsland({
   lines,
   vendors,
   cellsByPrAndVendor,
+  currencyByPrAndVendor = {},
+  costCategories = [],
 }: QuotationMatrixIslandProps) {
   // Compute the lowest-price vendor per PR for the default selection.
   const defaultChoiceByPrId = React.useMemo(() => {
@@ -91,6 +110,10 @@ export function QuotationMatrixIsland({
   const [choices, setChoices] = React.useState<Record<string, string | null>>(
     defaultChoiceByPrId,
   );
+  const [categoryByPr, setCategoryByPr] = React.useState<Record<string, string>>(() =>
+    Object.fromEntries(lines.map((l) => [l.id, guessBudgetCategory(l.materialCategory, costCategories)])),
+  );
+  const [preview, setPreview] = React.useState<AwardPreview | null>(null);
   const [result, setResult] = React.useState<AwardSplitResult | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -131,23 +154,66 @@ export function QuotationMatrixIsland({
     },
   }));
 
-  function handleSubmit(): void {
+  /** Rows the operator is awarding now (chosen + not already decided). */
+  function pendingChoices(): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const l of lines) {
+      const vendorId = choices[l.id];
+      if (vendorId && l.selectedVendorId === null) out[l.id] = vendorId;
+    }
+    return out;
+  }
+
+  // Step 1 — review: nothing is written; the server returns amounts in USD
+  // and what each budget category has left after this award.
+  function handleReview(): void {
     setError(null);
     setResult(null);
-    const supplierChoicesByPrId: Record<string, string> = {};
-    for (const [prId, vendorId] of Object.entries(choices)) {
-      if (vendorId) supplierChoicesByPrId[prId] = vendorId;
-    }
+    setPreview(null);
+    const supplierChoicesByPrId = pendingChoices();
     if (Object.keys(supplierChoicesByPrId).length === 0) {
       setError("Pick a winning supplier on at least one row.");
       return;
+    }
+    const missing = Object.keys(supplierChoicesByPrId).filter((id) => !categoryByPr[id]);
+    if (missing.length > 0) {
+      setError(`Pick a budget category on every row you award (${missing.length} missing).`);
+      return;
+    }
+    startTransition(async () => {
+      try {
+        setPreview(
+          await previewQuotationAward({
+            supplierChoicesByPrId,
+            costCategoryByPrId: categoryByPr,
+          }),
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
+  }
+
+  // Step 2 — confirm: creates the POs and reserves the budget.
+  function handleConfirm(): void {
+    if (!preview) return;
+    const supplierChoicesByPrId: Record<string, string> = {};
+    const costCategoryByPrId: Record<string, string> = {};
+    for (const r of preview.rows) {
+      if (r.error || r.alreadySelected) continue;
+      const vendorId = choices[r.prId];
+      if (!vendorId) continue;
+      supplierChoicesByPrId[r.prId] = vendorId;
+      costCategoryByPrId[r.prId] = r.categoryId;
     }
     startTransition(async () => {
       try {
         const out = await createPoFromQuotationComparison({
           supplierChoicesByPrId,
+          costCategoryByPrId,
         });
         setResult(out);
+        setPreview(null);
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       }
@@ -173,17 +239,27 @@ export function QuotationMatrixIsland({
             </h3>
             <p className="text-xs text-ink-3 leading-relaxed mt-1">
               Defaults match the lowest-price highlight; override per
-              row if vendor history or lead time matters more.
+              row if vendor history or lead time matters more. Each PO is
+              reserved against the budget category you pick.
             </p>
+            {costCategories.length === 0 && (
+              <p className="text-xs text-danger mt-1">
+                No budget categories yet — set up the project budget in{" "}
+                <Link href="/development-os/finance/budget" className="underline">
+                  Finance → Budget
+                </Link>{" "}
+                before awarding.
+              </p>
+            )}
           </div>
           <button
             type="button"
-            onClick={handleSubmit}
-            disabled={pending}
+            onClick={handleReview}
+            disabled={pending || costCategories.length === 0}
             className="inline-flex items-center gap-1.5 rounded-full bg-amber px-[18px] h-9 text-sm font-medium text-carbon hover:bg-amber-deep disabled:opacity-60 transition-colors"
           >
-            {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            Create POs from choices
+            {pending && !preview && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            Review award
           </button>
         </header>
 
@@ -206,10 +282,29 @@ export function QuotationMatrixIsland({
                       {l.materialName} · {l.quantity} {l.unitOfMeasure}
                     </span>
                   </div>
-                  {alreadyDecided && (
+                  {alreadyDecided ? (
                     <span className="text-[10px] uppercase tracking-[0.12em] px-2 py-0.5 rounded-full bg-success-weak text-success font-medium">
                       already selected
                     </span>
+                  ) : (
+                    <label className="flex items-center gap-2 text-xs text-ink-3">
+                      Budget category
+                      <select
+                        aria-label={`Budget category for ${l.requestCode}`}
+                        value={categoryByPr[l.id] ?? ""}
+                        onChange={(e) =>
+                          setCategoryByPr((prev) => ({ ...prev, [l.id]: e.target.value }))
+                        }
+                        className="h-8 rounded-md border border-line-2 bg-bg-2 px-2 text-xs text-ink"
+                      >
+                        <option value="">Choose…</option>
+                        {costCategories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.code} · {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -220,7 +315,7 @@ export function QuotationMatrixIsland({
                   ) : (
                     eligibleVendors.map((v) => {
                       const isPicked = picked === v.id;
-                      const cellMajor = minorToMajor(row[v.id]);
+                      const cellCurrency = currencyByPrAndVendor[l.id]?.[v.id] ?? "";
                       return (
                         <label
                           key={v.id}
@@ -245,12 +340,9 @@ export function QuotationMatrixIsland({
                             className="accent-[var(--amber)]"
                           />
                           <span className="font-medium">{v.name}</span>
-                          {cellMajor !== null && (
+                          {row[v.id] !== undefined && (
                             <span className="font-mono tabular-nums text-ink-tertiary">
-                              {cellMajor.toLocaleString("en-US", {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                              })}
+                              {fmtMinor(row[v.id], cellCurrency)}
                             </span>
                           )}
                         </label>
@@ -262,6 +354,80 @@ export function QuotationMatrixIsland({
             );
           })}
         </ul>
+
+        {preview && (
+          <div
+            role="dialog"
+            aria-label="Confirm award"
+            className="flex flex-col gap-3 rounded-[10px] border border-amber/60 bg-amber/5 p-4"
+          >
+            <div className="text-sm font-medium text-ink">
+              Confirm award — {preview.creatableCount} purchase order
+              {preview.creatableCount === 1 ? "" : "s"}, ≈{" "}
+              {fmtMinor(preview.totalUsdMinor, "USD")}
+            </div>
+            <ul className="text-xs flex flex-col gap-1">
+              {preview.rows.map((r) => (
+                <li key={r.prId} className="flex flex-wrap gap-x-3 gap-y-0.5">
+                  <span className="font-mono text-ink-tertiary">{r.requestCode}</span>
+                  <span className="text-ink">{r.vendorName}</span>
+                  <span className="font-mono tabular-nums text-ink">
+                    {fmtMinor(r.amountOriginalMinor, r.currency || "—")}
+                  </span>
+                  {r.amountUsdMinor && r.currency !== "USD" && (
+                    <span className="font-mono tabular-nums text-ink-tertiary">
+                      ≈ {fmtMinor(r.amountUsdMinor, "USD")}
+                    </span>
+                  )}
+                  <span className="text-ink-3">→ {r.categoryName}</span>
+                  {r.alreadySelected && <span className="text-ink-tertiary">already selected — skipped</span>}
+                  {r.error && <span className="text-danger">{r.error}</span>}
+                </li>
+              ))}
+            </ul>
+            {preview.categories.length > 0 && (
+              <ul className="text-xs flex flex-col gap-1 border-t border-line-soft pt-2">
+                {preview.categories.map((c) => (
+                  <li
+                    key={`${c.projectId}-${c.categoryId}`}
+                    className={cn(
+                      "flex flex-wrap gap-x-3",
+                      c.overBudget ? "text-danger" : "text-ink-2",
+                    )}
+                  >
+                    <span className="font-medium">{c.categoryName}</span>
+                    <span>
+                      budget left {fmtMinor(c.availableBeforeUsdMinor, "USD")} →{" "}
+                      {fmtMinor(c.availableAfterUsdMinor, "USD")}
+                    </span>
+                    {c.unbudgeted && <span>· no budget line for this category</span>}
+                    {c.overBudget && !c.unbudgeted && <span>· over budget</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleConfirm}
+                disabled={pending || preview.creatableCount === 0}
+                className="inline-flex items-center gap-1.5 rounded-full bg-amber px-[18px] h-9 text-sm font-medium text-carbon hover:bg-amber-deep disabled:opacity-60 transition-colors"
+              >
+                {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Confirm — create {preview.creatableCount} PO
+                {preview.creatableCount === 1 ? "" : "s"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreview(null)}
+                disabled={pending}
+                className="inline-flex items-center rounded-full border border-line-2 px-[18px] h-9 text-sm text-ink-2 hover:border-line-3"
+              >
+                Back
+              </button>
+            </div>
+          </div>
+        )}
 
         {error && (
           <p role="alert" className="text-sm text-danger">

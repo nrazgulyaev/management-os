@@ -8,6 +8,8 @@ import {
   procurementQuotations,
 } from "@/lib/db/schema/procurement";
 import { vendors } from "@/lib/db/schema/site-operations";
+import { devCostCategories } from "@/lib/db/schema/dev-finance";
+import { asc } from "drizzle-orm";
 
 /**
  * Sprint MD-1 — Quotation-comparison matrix data loader.
@@ -32,6 +34,8 @@ export interface QuotationMatrixData {
     unitOfMeasure: string;
     requiredByDate: string;
     selectedVendorId: string | null;
+    /** Free-text PR category — used to pre-pick a budget category. */
+    materialCategory: string | null;
   }>;
   vendors: Array<{
     id: string;
@@ -41,6 +45,10 @@ export interface QuotationMatrixData {
   }>;
   /** prId → { [vendorId]: totalMinor (string) } */
   cellsByPrAndVendor: Record<string, Record<string, string>>;
+  /** prId → { [vendorId]: currency } — amounts are minor units of this. */
+  currencyByPrAndVendor?: Record<string, Record<string, string>>;
+  /** Org budget categories the award can reserve against (Phase 4 #4). */
+  costCategories?: Array<{ id: string; code: string; name: string }>;
 }
 
 export async function loadQuotationMatrix(): Promise<QuotationMatrixData> {
@@ -58,6 +66,7 @@ export async function loadQuotationMatrix(): Promise<QuotationMatrixData> {
       purchaseRequestId: procurementQuotations.purchaseRequestId,
       vendorId: procurementQuotations.vendorId,
       totalAmountMinor: procurementQuotations.totalAmountMinor,
+      currency: procurementQuotations.currency,
       status: procurementQuotations.status,
     })
     .from(procurementQuotations)
@@ -72,7 +81,7 @@ export async function loadQuotationMatrix(): Promise<QuotationMatrixData> {
   );
   const vendorIds = Array.from(new Set(allQuotations.map((q) => q.vendorId)));
 
-  const [prRows, vendorRows] = await Promise.all([
+  const [prRows, vendorRows, categoryRows] = await Promise.all([
     db
       .select({
         id: devOsPurchaseRequests.id,
@@ -81,6 +90,7 @@ export async function loadQuotationMatrix(): Promise<QuotationMatrixData> {
         quantity: devOsPurchaseRequests.quantity,
         unitOfMeasure: devOsPurchaseRequests.unitOfMeasure,
         requiredByDate: devOsPurchaseRequests.requiredByDate,
+        materialCategory: devOsPurchaseRequests.materialCategory,
       })
       .from(devOsPurchaseRequests)
       .where(
@@ -98,6 +108,21 @@ export async function loadQuotationMatrix(): Promise<QuotationMatrixData> {
       })
       .from(vendors)
       .where(inArray(vendors.id, vendorIds)),
+    db
+      .select({
+        id: devCostCategories.id,
+        code: devCostCategories.categoryCode,
+        name: devCostCategories.displayName,
+      })
+      .from(devCostCategories)
+      .where(
+        and(
+          eq(devCostCategories.organizationId, organizationId),
+          eq(devCostCategories.isActive, true),
+          inArray(devCostCategories.categoryType, ["capex", "cogs", "opex"]),
+        ),
+      )
+      .orderBy(asc(devCostCategories.displayOrder), asc(devCostCategories.categoryCode)),
   ]);
 
   // Resolve the selected vendor per PR (if any).
@@ -112,12 +137,16 @@ export async function loadQuotationMatrix(): Promise<QuotationMatrixData> {
   // When a vendor has multiple quotations on the same PR (edge case),
   // keep the lowest total — it's the most-favourable cell value.
   const cellsByPrAndVendor: Record<string, Record<string, string>> = {};
+  const currencyByPrAndVendor: Record<string, Record<string, string>> = {};
   for (const q of allQuotations) {
     const row = cellsByPrAndVendor[q.purchaseRequestId] ?? {};
     const existing = row[q.vendorId];
     const incoming = BigInt(q.totalAmountMinor);
     if (existing === undefined || incoming < BigInt(existing)) {
       row[q.vendorId] = String(incoming);
+      const cur = currencyByPrAndVendor[q.purchaseRequestId] ?? {};
+      cur[q.vendorId] = q.currency;
+      currencyByPrAndVendor[q.purchaseRequestId] = cur;
     }
     cellsByPrAndVendor[q.purchaseRequestId] = row;
   }
@@ -131,6 +160,7 @@ export async function loadQuotationMatrix(): Promise<QuotationMatrixData> {
       unitOfMeasure: p.unitOfMeasure,
       requiredByDate: p.requiredByDate,
       selectedVendorId: selectedVendorByPrId.get(p.id) ?? null,
+      materialCategory: p.materialCategory ?? null,
     })),
     vendors: vendorRows.map((v) => ({
       id: v.id,
@@ -139,5 +169,7 @@ export async function loadQuotationMatrix(): Promise<QuotationMatrixData> {
       qualityRating: v.qualityRating,
     })),
     cellsByPrAndVendor,
+    currencyByPrAndVendor,
+    costCategories: categoryRows,
   };
 }

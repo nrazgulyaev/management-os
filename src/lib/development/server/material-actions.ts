@@ -10,6 +10,8 @@ import {
   materialDeliveryLines,
 } from "@/lib/db/schema/site-operations";
 import { requireOrgId } from "@/features/auth/require-org";
+import { requireInternalUser } from "@/features/auth/permissions";
+import { releasePoCommitment } from "@/lib/development/server/procurement/po-encumbrance";
 
 import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
 /**
@@ -58,6 +60,8 @@ const toBig = (v: bigint | string | number): bigint =>
 export async function createMaterialPO(
   input: z.input<typeof poCreateSchema>,
 ): Promise<{ id: string; poCode: string; lineCount: number }> {
+  // "use server" = public RPC: internal staff only (was ungated).
+  await requireInternalUser();
   const parsed = poCreateSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -134,9 +138,11 @@ export async function cancelMaterialPO(
   if (!reason || reason.trim().length < 3) {
     throw new Error("cancelMaterialPO: reason required (≥3 chars)");
   }
+  // "use server" = public RPC: internal staff only (was ungated).
+  await requireInternalUser();
   const db = requireDb();
   const organizationId = await requireOrgId();
-  await db
+  const [po] = await db
     .update(materialPurchaseOrders)
     .set({
       status: "cancelled",
@@ -148,7 +154,13 @@ export async function cancelMaterialPO(
         eq(materialPurchaseOrders.id, id),
         eq(materialPurchaseOrders.organizationId, organizationId),
       ),
-    );
+    )
+    .returning({ commitmentLedgerId: materialPurchaseOrders.commitmentLedgerId });
+  // Phase 4 #4 — a cancelled PO releases its budget reservation (only while
+  // nothing was paid against it; a partially-paid commitment stays).
+  if (po?.commitmentLedgerId) {
+    await releasePoCommitment(db, organizationId, po.commitmentLedgerId);
+  }
 }
 
 const deliveryLineSchema = z.object({

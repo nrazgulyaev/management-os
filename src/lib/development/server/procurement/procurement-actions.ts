@@ -14,6 +14,13 @@ import { submittals } from "@/lib/db/schema/submittals";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
+import {
+  assertCategoryInOrg,
+  encumberPurchaseOrder,
+  guessCategoryForRequest,
+  resolveOrderFx,
+} from "./po-encumbrance";
+import { poMoneyFromQuotation } from "./po-money-pure";
 import { isSubmittalApproved } from "@/features/development/coordination/coordination-model";
 import type { SubmittalStatus } from "@/lib/db/schema/submittals";
 import {
@@ -334,6 +341,13 @@ export async function addQuotation(
 const selectQuotationSchema = z.object({
   quotationId: z.string().uuid(),
   selectionReason: z.string().max(2000).optional(),
+  /**
+   * Phase 4 #4 — budget category the PO is reserved against. When given, the
+   * award creates a dev_commitments_ledger row (encumbrance) linked from the
+   * PO. Optional only for legacy single-quote paths; the comparison matrix
+   * always sends one.
+   */
+  costCategoryId: z.string().uuid().optional(),
 });
 
 /**
@@ -354,6 +368,10 @@ export async function selectQuotation(
   const meId = me.appUser?.id ?? null;
   const organizationId = await requireOrgId();
   const db = requireDb();
+  if (parsed.costCategoryId) {
+    await assertCategoryInOrg(db, organizationId, parsed.costCategoryId);
+  }
+  const orderDate = new Date().toISOString().slice(0, 10);
   return await db.transaction(async (tx) => {
     // SECURITY (confused-deputy): scope the quotation load to the caller org so
     // a foreign quotation id cannot drive a PO write into this org.
@@ -421,12 +439,38 @@ export async function selectQuotation(
         ),
       );
 
-    // Create PO. The existing material_purchase_orders schema requires
-    // total amounts denormalised in both USD and original currency, plus
-    // an FX rate. Stage 4.A.3 stores the quotation total at face value
-    // (FX rate 1.0); a future stage will route through the FX snapshot
-    // helper for non-USD currencies.
-    const poCode = `PO-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
+    // Create PO. Header carries the original amount + currency and the USD
+    // equivalent at the order-date FX snapshot (Phase 4 #4: previously the
+    // IDR total was stored as USD with fx 1.0). The single line's unit price
+    // is total / quantity so the generated line total matches the header.
+    const fx = await resolveOrderFx(q.currency, orderDate);
+    const money = poMoneyFromQuotation({
+      totalMinor: BigInt(q.totalAmountMinor),
+      currency: q.currency,
+      quantity: pr.quantity,
+      fx,
+    });
+    const poCode = `PO-${orderDate.slice(0, 4)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    let commitmentLedgerId: string | null = null;
+    const categoryId =
+      parsed.costCategoryId ??
+      (await guessCategoryForRequest(tx, organizationId, pr.materialCategory));
+    if (categoryId) {
+      commitmentLedgerId = await encumberPurchaseOrder(tx, {
+        organizationId,
+        projectId: pr.projectId,
+        categoryId,
+        poCode,
+        currency: q.currency,
+        totalOriginalMinor: money.totalOriginalMinor,
+        totalUsdMinor: money.totalUsdMinor,
+        fx: money.fx,
+        orderDate,
+        expectedDate: q.deliveryEstimatedDate ?? null,
+        description: `PO ${poCode} — ${pr.requestCode} ${pr.materialName}`,
+        actorUserId: meId,
+      });
+    }
     const [po] = await tx
       .insert(materialPurchaseOrders)
       .values({
@@ -434,13 +478,14 @@ export async function selectQuotation(
         poCode,
         projectId: pr.projectId,
         vendorId: q.vendorId,
-        orderDate: new Date().toISOString().slice(0, 10),
+        commitmentLedgerId,
+        orderDate,
         expectedDeliveryDate: q.deliveryEstimatedDate ?? null,
         status: "ordered",
-        totalAmountUsdMinor: BigInt(q.totalAmountMinor),
+        totalAmountUsdMinor: money.totalUsdMinor,
         totalAmountCurrency: q.currency,
-        totalAmountOriginalMinor: BigInt(q.totalAmountMinor),
-        fxRateAtOrder: "1.00000000",
+        totalAmountOriginalMinor: money.totalOriginalMinor,
+        fxRateAtOrder: money.fx,
         notes: `Auto-generated from PR ${pr.requestCode} / Quotation ${q.id.slice(0, 8)}`,
       })
       .returning({ id: materialPurchaseOrders.id });
@@ -455,8 +500,8 @@ export async function selectQuotation(
       materialCategory: pr.materialCategory,
       unitOfMeasure: pr.unitOfMeasure,
       quantityOrdered: pr.quantity,
-      unitPriceUsdMinor: BigInt(q.totalAmountMinor),
-      unitPriceOriginalMinor: BigInt(q.totalAmountMinor),
+      unitPriceUsdMinor: money.unitPriceUsdMinor,
+      unitPriceOriginalMinor: money.unitPriceOriginalMinor,
     });
 
     // Link PR to PO + flip status.
@@ -487,6 +532,10 @@ export async function selectQuotation(
         poCode,
         totalAmountMinor: BigInt(q.totalAmountMinor).toString(),
         currency: q.currency,
+        totalAmountUsdMinor: money.totalUsdMinor.toString(),
+        fxRateAtOrder: money.fx,
+        commitmentLedgerId,
+        costCategoryId: categoryId,
       },
       metadata: {
         purchaseRequestId: pr.id,
