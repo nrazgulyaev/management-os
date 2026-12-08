@@ -54,6 +54,16 @@ export default async function DamageReportsPage() {
                     <HandoffBadge tone="ink">{r.status.replace(/_/g, " ")}</HandoffBadge>
                     {r.ownerChargeable && <HandoffBadge tone="warn">Owner chargeable</HandoffBadge>}
                     {r.guestChargeable && <HandoffBadge tone="danger">Guest chargeable</HandoffBadge>}
+                    {r.expensePosted && (
+                      <Link href="/dashboard/finance/expenses">
+                        <HandoffBadge tone="soft">Expense posted</HandoffBadge>
+                      </Link>
+                    )}
+                    {r.recoveryPosted && (
+                      <Link href="/dashboard/finance/revenue">
+                        <HandoffBadge tone="soft">Guest charge posted</HandoffBadge>
+                      </Link>
+                    )}
                   </div>
                   <div className="text-sm text-ink font-medium mt-1">{r.title}</div>
                   <div className="text-xs text-ink-tertiary mt-0.5">

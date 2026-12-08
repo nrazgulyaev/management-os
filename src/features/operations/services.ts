@@ -129,6 +129,10 @@ export interface DamageReportRow {
   currency: string | null;
   ownerChargeable: boolean;
   guestChargeable: boolean;
+  /** DAMAGE→FINANCE (0192): set once the repair cost was expensed. */
+  expensePosted: boolean;
+  /** Set once the guest recovery was posted (revenue + folio). */
+  recoveryPosted: boolean;
   createdAt: string;
 }
 
@@ -598,6 +602,8 @@ export async function listDamageReports(opts?: {
     currency: r.d.currency,
     ownerChargeable: r.d.ownerChargeable,
     guestChargeable: r.d.guestChargeable,
+    expensePosted: r.d.expenseLineId != null,
+    recoveryPosted: r.d.recoveryRevenueLineId != null,
     createdAt: r.d.createdAt.toISOString(),
   }));
 }
