@@ -23,6 +23,8 @@ export interface VillaFormDefaults {
   viewType?: string | null;
   managementModel?: string;
   currentNightlyRateUsd?: number | null;
+  /** "lat, lng" string for the location input. */
+  coordinates?: string;
 }
 
 export function VillaForm({
@@ -246,6 +248,22 @@ export function VillaForm({
             />
           </Field>
         </div>
+
+        {!basicOnly && (
+          <Field
+            label="Location · lat, lng"
+            hint="In Google Maps, right-click the villa and click the coordinates to copy them, then paste here. A Google Maps link also works. Leave empty to clear."
+            error={errs.coordinates?.[0]}
+          >
+            <input
+              name="coordinates"
+              defaultValue={v.coordinates ?? ""}
+              className={inputCls}
+              placeholder="-8.650000, 115.130000"
+              autoComplete="off"
+            />
+          </Field>
+        )}
       </FormShell>
     </form>
   );
