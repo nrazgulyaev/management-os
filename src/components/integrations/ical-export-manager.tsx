@@ -23,13 +23,28 @@ export interface IcalExportRow {
   accessCount: number;
 }
 
+/**
+ * CHANNEL-MANAGER-W1 — one URL per channel: `?exclude=<channel>` leaves that
+ * channel's own reservations out of what it imports back.
+ */
+function channelUrls(feedUrl: string): { label: string; url: string }[] {
+  const withExclude = (c: string) =>
+    `${feedUrl}${feedUrl.includes("?") ? "&" : "?"}exclude=${c}`;
+  return [
+    { label: "Airbnb", url: withExclude("airbnb") },
+    { label: "Booking.com", url: withExclude("booking") },
+    { label: "Vrbo", url: withExclude("vrbo") },
+    { label: "Other calendars", url: feedUrl },
+  ];
+}
+
 export function IcalExportManager({ rows }: { rows: IcalExportRow[] }) {
   const [pendingVilla, setPendingVilla] = React.useState<string | null>(null);
   const [revealed, setRevealed] = React.useState<{
     villaId: string;
     feedUrl: string;
   } | null>(null);
-  const [copied, setCopied] = React.useState(false);
+  const [copied, setCopied] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   async function onRotate(villaId: string) {
@@ -39,7 +54,7 @@ export function IcalExportManager({ rows }: { rows: IcalExportRow[] }) {
       const r = await rotateVillaIcalTokenAction({ villaId });
       if (r.ok) {
         setRevealed({ villaId, feedUrl: r.feedUrl });
-        setCopied(false);
+        setCopied(null);
       } else {
         setError(r.error);
       }
@@ -63,8 +78,8 @@ export function IcalExportManager({ rows }: { rows: IcalExportRow[] }) {
   async function onCopy(url: string) {
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopied(url);
+      setTimeout(() => setCopied(null), 2000);
     } catch {
       // Clipboard unavailable — the URL is selectable in the input below.
     }
@@ -76,9 +91,10 @@ export function IcalExportManager({ rows }: { rows: IcalExportRow[] }) {
         <div className="text-sm text-ink font-medium">Export to OTAs (outbound iCal)</div>
         <p className="text-[11px] text-ink-tertiary mt-0.5 max-w-[640px]">
           Each villa gets a secret feed URL serving its blocked dates
-          (reservations + manual blocks — no guest details). Paste it into
-          Airbnb / Booking.com / Vrbo &quot;Import calendar&quot; so a booking here
-          blocks the villa there. The URL is shown once — rotating it
+          (bookings, manual blocks and reservations imported from your other
+          channels — no guest details). Paste the matching variant into each
+          channel&apos;s &quot;Import calendar&quot;: a booking anywhere then blocks
+          the villa everywhere. The URL is shown once — rotating it
           invalidates the old one.
         </p>
       </div>
@@ -137,21 +153,32 @@ export function IcalExportManager({ rows }: { rows: IcalExportRow[] }) {
                   Copy this URL now — it is shown only once. Rotating later
                   produces a new URL and invalidates this one.
                 </p>
-                <div className="flex items-center gap-2">
-                  <input
-                    readOnly
-                    value={revealed.feedUrl}
-                    className="flex-1 min-w-0 text-[12px] font-mono bg-surface border border-line-soft rounded px-2 py-1.5"
-                    onFocus={(e) => e.currentTarget.select()}
-                  />
-                  <Button size="sm" variant="secondary" onClick={() => onCopy(revealed.feedUrl)}>
-                    {copied ? (
-                      <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    )}
-                  </Button>
-                </div>
+                {channelUrls(revealed.feedUrl).map((c) => (
+                  <div key={c.label} className="flex flex-col gap-1">
+                    <span className="text-[11px] text-ink-secondary">{c.label}</span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        readOnly
+                        value={c.url}
+                        aria-label={`Export URL for ${c.label}`}
+                        className="flex-1 min-w-0 text-[12px] font-mono bg-surface border border-line-soft rounded px-2 py-1.5"
+                        onFocus={(e) => e.currentTarget.select()}
+                      />
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        aria-label={`Copy URL for ${c.label}`}
+                        onClick={() => onCopy(c.url)}
+                      >
+                        {copied === c.url ? (
+                          <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </li>
