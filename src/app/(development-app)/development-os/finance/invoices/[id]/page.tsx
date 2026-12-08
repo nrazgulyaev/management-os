@@ -9,6 +9,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { getInvoice } from "@/lib/development/server/invoices/invoice-actions";
 import { InvoicePaymentForm } from "@/components/development/finance/invoice-payment-form";
+import { RetentionReleaseForm } from "@/components/development/finance/retention-release-form";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getInvoicePaymentContext } from "@/lib/development/server/invoices/vendor-bills";
 
@@ -74,7 +75,19 @@ export default async function InvoiceDetailPage({
     invoiceType: inv.invoiceType,
     relatedPoId: inv.relatedPoId,
     subtotalMinor: BigInt(inv.subtotalMinor),
+    totalMinor: BigInt(inv.totalMinor),
+    paidMinor: BigInt(inv.paidMinor),
+    retentionPercent: String(inv.retentionPercent),
+    retentionMinor: BigInt(inv.retentionMinor),
+    retentionReleasedMinor: BigInt(inv.retentionReleasedMinor),
+    retentionDueDate: inv.retentionDueDate,
+    retentionReleasedAt: inv.retentionReleasedAt,
+    retentionReleaseNote: inv.retentionReleaseNote,
   });
+  const ret = payCtx.retention;
+  const hasRetention = BigInt(ret.retentionMinor) > 0n;
+  const heldNow = BigInt(ret.heldMinor) > 0n;
+  const isDead = inv.status === "voided" || inv.status === "cancelled";
 
   return (
     <DevelopmentShell>
@@ -106,6 +119,11 @@ export default async function InvoiceDetailPage({
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
           <Field label="Status">
             <HandoffBadge tone={HANDOFF_TONE[STATUS_TONE[inv.status] ?? "neutral"]}>{inv.status}</HandoffBadge>
+            {ret.awaitingRelease && !isDead && (
+              <span className="ml-1">
+                <HandoffBadge tone="gold">retention held</HandoffBadge>
+              </span>
+            )}
           </Field>
           <Field label="Currency" value={inv.currency} />
           <Field label="Subtotal" value={fmtUsd(inv.subtotalMinor)} />
@@ -113,6 +131,17 @@ export default async function InvoiceDetailPage({
           <Field label="Total" value={fmtUsd(inv.totalMinor)} />
           <Field label="Paid" value={fmtUsd(inv.paidMinor)} />
           <Field label="Outstanding" value={fmtUsd(inv.outstandingMinor)} />
+          {hasRetention && (
+            <>
+              <Field
+                label={`Retention (${Number(ret.percent)}%)`}
+                value={fmtUsd(ret.retentionMinor)}
+              />
+              <Field label="Retention held" value={fmtUsd(ret.heldMinor)} />
+              <Field label="Payable now" value={fmtUsd(ret.payableNowMinor)} />
+              <Field label="Retention release" value={ret.dueDate ?? "—"} />
+            </>
+          )}
           <Field label="Payment terms" value={inv.paymentTerms ?? "—"} />
           <Field
             label="External ref"
@@ -234,14 +263,31 @@ export default async function InvoiceDetailPage({
         </div>
       )}
 
-      {inv.status !== "paid" &&
-        inv.status !== "voided" &&
-        inv.status !== "cancelled" && (
+      {!isDead && heldNow && (
+        <div>
+          <div className="label mb-2.5">Retention</div>
+          <RetentionReleaseForm
+            invoiceId={inv.id}
+            heldMinor={ret.heldMinor}
+            currency={inv.currency}
+            dueDate={ret.dueDate}
+          />
+        </div>
+      )}
+      {!isDead && hasRetention && ret.releasedAt && (
+        <p className="text-xs text-ink-tertiary">
+          Retention released {fmtUsd(ret.releasedMinor)} on {ret.releasedAt.slice(0, 10)}
+          {ret.releaseNote ? ` — ${ret.releaseNote}` : ""}.
+        </p>
+      )}
+
+      {inv.status !== "paid" && !isDead && BigInt(ret.payableNowMinor) > 0n && (
           <div>
             <div className="label mb-2.5">Action</div>
             <InvoicePaymentForm
               invoiceId={inv.id}
-              outstandingMinor={String(inv.outstandingMinor ?? 0)}
+              outstandingMinor={ret.payableNowMinor}
+              heldRetentionMinor={ret.heldMinor}
               currency={inv.currency}
               invoiceType={inv.invoiceType}
               bankAccounts={payCtx.bankAccounts}

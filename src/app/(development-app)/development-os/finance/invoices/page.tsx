@@ -112,6 +112,15 @@ export default async function InvoicesPage({
     0n,
   );
 
+  const isLive = (st: string) => st !== "voided" && st !== "cancelled";
+  const retentionHeld = invoices.reduce(
+    (s, i) =>
+      isLive(i.status)
+        ? s + BigInt(i.retentionMinor ?? 0) - BigInt(i.retentionReleasedMinor ?? 0)
+        : s,
+    0n,
+  );
+
   // Per-status counts for the filter chips. Invoiced from the same
   // page-load query so chip totals reflect any other active filters.
   const statusCounts = invoices.reduce<Record<string, number>>((acc, i) => {
@@ -131,6 +140,7 @@ export default async function InvoicesPage({
           <h1>Invoices</h1>
           <div className="label mt-1.5">
             {invoices.length} invoices · {fmtUsd(totalOutstanding)} outstanding
+            {retentionHeld > 0n ? ` · ${fmtUsd(retentionHeld)} held as retention` : ""}
           </div>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
             Vendor bills, milestone invoices to buyers, and capital-call invoices
@@ -280,6 +290,12 @@ export default async function InvoicesPage({
                     <HandoffBadge tone={STATUS_TONE[i.status] ?? "soft"}>
                       {i.status}
                     </HandoffBadge>
+                    {isLive(i.status) &&
+                      BigInt(i.retentionMinor ?? 0) > BigInt(i.retentionReleasedMinor ?? 0) && (
+                        <span className="ml-1">
+                          <HandoffBadge tone="gold">retention</HandoffBadge>
+                        </span>
+                      )}
                   </TD>
                 </TR>
               ))}

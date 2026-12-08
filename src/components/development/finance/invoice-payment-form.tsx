@@ -20,9 +20,13 @@ export function InvoicePaymentForm({
   invoiceType = "payable",
   bankAccounts = [],
   matchWarning = null,
+  heldRetentionMinor = "0",
 }: {
   invoiceId: string;
+  /** What may be paid now (outstanding minus held retention). */
   outstandingMinor: string;
+  /** Retention still held back on the bill (not payable until released). */
+  heldRetentionMinor?: string;
   currency: string;
   invoiceType?: string;
   bankAccounts?: Array<{ id: string; label: string }>;
@@ -85,7 +89,10 @@ export function InvoicePaymentForm({
             className="rounded border border-line-soft p-1.5 text-sm w-full"
           />
           <span className="text-[11px] text-ink-tertiary">
-            Outstanding: {outstandingMajor.toFixed(2)}
+            Payable now: {outstandingMajor.toFixed(2)}
+            {Number(heldRetentionMinor) > 0
+              ? ` · ${(Number(heldRetentionMinor) / scale).toFixed(2)} held as retention`
+              : ""}
           </span>
         </label>
         <label className="flex flex-col gap-1 min-w-[200px]">
