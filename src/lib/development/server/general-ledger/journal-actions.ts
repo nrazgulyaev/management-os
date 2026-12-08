@@ -13,10 +13,14 @@
  */
 
 import { revalidatePath } from "next/cache";
+import { requireDb } from "@/lib/db/client";
+import { chartOfAccounts } from "@/lib/db/schema/general-ledger";
+import { STANDARD_COA } from "./chart-of-accounts";
 import { requireOrgId } from "@/features/auth/require-org";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { postJournal } from "./post-journal";
 import { postFinanceToGl, type AutoPostResult } from "./auto-post";
+import { postConstructionToGl, type ConstructionGlResult } from "./construction-gl";
 import { JournalValidationError } from "./journal-validation";
 
 /**
@@ -29,6 +33,45 @@ export async function postFinanceToGlAction(): Promise<AutoPostResult> {
   const res = await postFinanceToGl(organizationId);
   revalidatePath("/development-os/finance/general-ledger");
   return res;
+}
+
+/**
+ * Post construction money (vendor bills, bill payments, Dev-OS bank rows)
+ * into the GL in USD. Idempotent — safe to re-run.
+ */
+export async function postConstructionToGlAction(): Promise<ConstructionGlResult> {
+  const organizationId = await requireOrgId();
+  await requireInternalUser();
+  const res = await postConstructionToGl(organizationId);
+  revalidatePath("/development-os/finance/general-ledger");
+  return res;
+}
+
+/**
+ * Seed the standard chart of accounts for the caller's org (idempotent:
+ * existing codes are left untouched). Replaces the operator-only
+ * `npm run seed:gl-coa` step for new tenants.
+ */
+export async function seedChartOfAccountsAction(): Promise<{ ok: true; inserted: number } | { ok: false; error: string }> {
+  const organizationId = await requireOrgId();
+  await requireInternalUser();
+  const db = requireDb();
+  const rows = await db
+    .insert(chartOfAccounts)
+    .values(
+      STANDARD_COA.map((a) => ({
+        organizationId,
+        code: a.code,
+        name: a.name,
+        type: a.type,
+        normalBalance: a.normalBalance,
+        note: a.note ?? null,
+      })),
+    )
+    .onConflictDoNothing({ target: [chartOfAccounts.organizationId, chartOfAccounts.code] })
+    .returning({ id: chartOfAccounts.id });
+  revalidatePath("/development-os/finance/general-ledger");
+  return { ok: true, inserted: rows.length };
 }
 
 export interface ComposerLineInput {

@@ -14,6 +14,12 @@ import {
   type RecordTransactionInput,
   type RecordTransactionResult,
 } from "./transaction-core";
+import {
+  orgGlReady,
+  postTransactionToGl,
+  reverseGlEntry,
+  TXN_SOURCE,
+} from "./general-ledger/construction-gl";
 
 /** See recordTransactionInTx (transaction-core.ts) for the semantics. */
 export async function recordTransaction(
@@ -24,7 +30,14 @@ export async function recordTransaction(
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const db = requireDb();
-  return await db.transaction((tx) => recordTransactionInTx(tx, organizationId, input));
+  return await db.transaction(async (tx) => {
+    const res = await recordTransactionInTx(tx, organizationId, input);
+    // GL (Phase 4 #4): post the bank row in the same transaction.
+    if (await orgGlReady(tx, organizationId)) {
+      await postTransactionToGl(tx, organizationId, res.id);
+    }
+    return res;
+  });
 }
 
 export async function reconcileTransaction(
@@ -198,6 +211,16 @@ export async function deleteTransaction(
           ),
         );
     }
+
+    // GL: a posted bank row is reversed (mirror entry), never silently lost.
+    await reverseGlEntry(
+      tx,
+      organizationId,
+      TXN_SOURCE,
+      row.id,
+      new Date().toISOString().slice(0, 10),
+      `transaction ${row.transactionCode} deleted`,
+    );
 
     await tx
       .delete(devTransactions)

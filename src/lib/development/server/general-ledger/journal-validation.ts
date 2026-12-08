@@ -22,6 +22,8 @@ export interface JournalEntryInput {
   source?: { table: string; id: string };
   externalRef?: string;
   createdBy?: string;
+  /** Set on a reversal: the entry this one mirrors. */
+  reversesEntryId?: string;
   lines: JournalLineInput[];
 }
 

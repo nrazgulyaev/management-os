@@ -19,6 +19,11 @@ import {
   releaseRetentionInTx,
 } from "./vendor-bills";
 import { computeRetentionMinor, MAX_RETENTION_PERCENT } from "./retention-pure";
+import {
+  BILL_SOURCE,
+  reverseGlEntry,
+  UNLINKED_PAID_SOURCE,
+} from "@/lib/development/server/general-ledger/construction-gl";
 
 /**
  * Invoice actions. Invoices live in PARALLEL with capital_commitments
@@ -373,7 +378,12 @@ export async function voidInvoice(
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const db = requireDb();
-  await db
+  await db.transaction(async (tx) => {
+  // GL: reverse the bill accrual (and any legacy paid-to-suspense entry).
+  const today = new Date().toISOString().slice(0, 10);
+  await reverseGlEntry(tx, organizationId, BILL_SOURCE, parsed.invoiceId, today, `bill voided: ${parsed.reason}`);
+  await reverseGlEntry(tx, organizationId, UNLINKED_PAID_SOURCE, parsed.invoiceId, today, `bill voided: ${parsed.reason}`);
+  await tx
     .update(devInvoices)
     .set({
       status: "voided",
@@ -387,6 +397,7 @@ export async function voidInvoice(
         eq(devInvoices.organizationId, organizationId),
       ),
     );
+  });
   return { ok: true };
 }
 

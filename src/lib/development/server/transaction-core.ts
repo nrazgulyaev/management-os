@@ -8,6 +8,7 @@ import {
   devCommitmentsLedger,
   devTransactions,
 } from "@/lib/db/schema/dev-finance";
+import { devInvoices } from "@/lib/db/schema/invoices";
 import { SUPPORTED_CURRENCIES } from "@/lib/development/constants/investor-constants";
 
 /**
@@ -40,6 +41,8 @@ export const recordTransactionSchema = z.object({
   allocationMetadata: z.record(z.string(), z.number()).optional().nullable(),
   relatedDrawdownId: z.string().uuid().optional().nullable(),
   relatedDistributionId: z.string().uuid().optional().nullable(),
+  /** Bill / invoice this transaction pays (0194). Set by payInvoiceInTx. */
+  relatedInvoiceId: z.string().uuid().optional().nullable(),
   receiptDocumentId: z.string().uuid().optional().nullable(),
   notes: z.string().optional().nullable(),
 });
@@ -123,6 +126,20 @@ export async function recordTransactionInTx(
       )
       .limit(1);
     if (!account) throw new Error("Bank account not found");
+    if (parsed.relatedInvoiceId) {
+      // Client-supplied via the recordTransaction RPC — must be this org's.
+      const [own] = await tx
+        .select({ id: devInvoices.id })
+        .from(devInvoices)
+        .where(
+          and(
+            eq(devInvoices.id, parsed.relatedInvoiceId),
+            eq(devInvoices.organizationId, organizationId),
+          ),
+        )
+        .limit(1);
+      if (!own) throw new Error("Invoice not found");
+    }
     if (account.currency !== parsed.currency) {
       throw new Error(
         `Currency mismatch: account is ${account.currency}, transaction is ${parsed.currency}`,
@@ -166,6 +183,7 @@ export async function recordTransactionInTx(
         allocationMetadata: parsed.allocationMetadata ?? null,
         relatedDrawdownId: parsed.relatedDrawdownId ?? null,
         relatedDistributionId: parsed.relatedDistributionId ?? null,
+        relatedInvoiceId: parsed.relatedInvoiceId ?? null,
         receiptDocumentId: parsed.receiptDocumentId ?? null,
         notes: parsed.notes ?? null,
       })

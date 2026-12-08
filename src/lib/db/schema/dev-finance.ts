@@ -345,6 +345,11 @@ export const devTransactions = pgTable(
       () => distributions.id,
       { onDelete: "restrict" },
     ),
+    /**
+     * The bill / invoice this transaction pays (migration 0194). Bare uuid
+     * here (FK lives in SQL) to avoid a dev-finance ↔ invoices import cycle.
+     */
+    relatedInvoiceId: uuid("related_invoice_id"),
 
     receiptDocumentId: uuid("receipt_document_id").references(
       () => documents.id,

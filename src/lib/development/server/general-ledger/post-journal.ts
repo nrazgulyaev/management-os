@@ -4,13 +4,13 @@
  * Asserts the double-entry invariants (via validateJournalEntry) BEFORE
  * any insert (never writes a half entry), is idempotent on the source
  * ref, and resolves accountCodes to the org's active chart of accounts.
- * Not yet called by any existing action — auto-post wiring into the live
- * insert sites lands in later PRs (each paired with an idempotent
- * backfill). Money is bigint MINOR units throughout.
+ * Accepts an optional transaction executor so callers (e.g. vendor-bill
+ * payment, construction-gl.ts) post atomically with their own writes.
+ * Money is bigint MINOR units throughout.
  */
 
 import { and, eq } from "drizzle-orm";
-import { getDb } from "@/lib/db/client";
+import { getDb, type DB } from "@/lib/db/client";
 import {
   chartOfAccounts,
   journalEntries,
@@ -39,11 +39,18 @@ export interface PostJournalResult {
  * later hardening step; the column CHECK + the balance assert here are the
  * binding guarantees today.)
  */
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
 export async function postJournal(
   entry: JournalEntryInput,
+  /**
+   * Optional executor: pass the caller's transaction so the GL entry commits
+   * (or rolls back) atomically with the business write it records.
+   */
+  executor?: DB | Tx,
 ): Promise<PostJournalResult> {
   const lines = validateJournalEntry(entry);
-  const db = getDb();
+  const db = executor ?? getDb();
   if (!db) throw new JournalValidationError("Database is not configured.");
   const currency = entry.currency ?? "USD";
 
@@ -92,6 +99,7 @@ export async function postJournal(
       sourceId: entry.source?.id ?? null,
       externalRef: entry.externalRef ?? null,
       createdBy: entry.createdBy ?? null,
+      reversesEntryId: entry.reversesEntryId ?? null,
     })
     .returning({ id: journalEntries.id });
 
