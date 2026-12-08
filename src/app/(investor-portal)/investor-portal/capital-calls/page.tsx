@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Clock } from "lucide-react";
 import { getInvestorSession } from "@/lib/investor-portal/session";
+import { KycPromptBanner } from "@/components/investor-portal/kyc-prompt-banner";
 import { getPortalStrings } from "@/lib/investor-portal/translations";
 import { PortalShell } from "@/components/investor-portal/portal-shell";
 import {
@@ -70,6 +71,10 @@ export default async function CapitalCallsPage() {
         title="Capital calls"
         sub="Pro-rata share of each call against your commitments"
       />
+
+      <div className="mb-6">
+        <KycPromptBanner investorId={session.investorId} />
+      </div>
 
       {calls.length === 0 ? (
         <PortalEmpty

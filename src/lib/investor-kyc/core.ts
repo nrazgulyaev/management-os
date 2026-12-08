@@ -814,3 +814,35 @@ export async function listInvestorSignatures(
     .orderBy(desc(investorCommitmentSignatures.signedAt));
   return rows;
 }
+
+// ---------------------------------------------------------------------------
+// Portal prompt
+// ---------------------------------------------------------------------------
+
+/**
+ * KYC fields for the portal's "complete your verification" banner. The
+ * investorId MUST come from the investor session (never from the client);
+ * the row is the investor's own, resolved through its own organization.
+ */
+export async function getInvestorKycPromptState(
+  db: DbOrTx,
+  sessionInvestorId: string,
+): Promise<{
+  kycStatus: string;
+  kycOverrideAt: Date | null;
+  rejectionReason: string | null;
+} | null> {
+  const [own] = await db
+    .select({ organizationId: investors.organizationId })
+    .from(investors)
+    .where(eq(investors.id, sessionInvestorId))
+    .limit(1);
+  if (!own) return null;
+  const inv = await loadInvestor(db, own.organizationId, sessionInvestorId);
+  if (!inv) return null;
+  return {
+    kycStatus: inv.kycStatus,
+    kycOverrideAt: inv.kycOverrideAt ?? null,
+    rejectionReason: inv.kycRejectionReason ?? null,
+  };
+}
