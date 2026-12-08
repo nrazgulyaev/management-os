@@ -25,6 +25,7 @@ import {
   SUPPORTED_CURRENCIES,
   type SupportedCurrency,
 } from "@/lib/development/constants/investor-constants";
+import { dueOutstandingMinor } from "@/lib/development/server/invoices/retention-pure";
 
 export type AgingLedger = "payable" | "receivable";
 
@@ -134,6 +135,8 @@ export async function getAgingReport(
       dueDate: devInvoices.dueDate,
       totalMinor: devInvoices.totalMinor,
       paidMinor: devInvoices.paidMinor,
+      retentionMinor: devInvoices.retentionMinor,
+      retentionReleasedMinor: devInvoices.retentionReleasedMinor,
       vendorName: vendors.legalName,
       buyerName: contacts.fullName,
     })
@@ -171,7 +174,13 @@ export async function getAgingReport(
   };
 
   for (const inv of invoices) {
-    const outstanding = BigInt(inv.totalMinor) - BigInt(inv.paidMinor);
+    // Held retention is not due yet — it ages from its release, not the bill.
+    const outstanding = dueOutstandingMinor({
+      totalMinor: BigInt(inv.totalMinor),
+      paidMinor: BigInt(inv.paidMinor),
+      retentionMinor: BigInt(inv.retentionMinor),
+      retentionReleasedMinor: BigInt(inv.retentionReleasedMinor),
+    });
     if (outstanding <= 0n) continue;
     const days = daysBetween(String(inv.dueDate), at);
     const bucket = bucketFor(days);

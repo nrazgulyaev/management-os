@@ -100,6 +100,27 @@ export const devInvoices = pgTable(
     status: text("status").notNull().default("draft"),
     statusChangedAt: timestamp("status_changed_at", { withTimezone: true }),
 
+    /**
+     * Retention / holdback (migration 0193). retention_minor of the bill is
+     * held back until released; payments may not exceed
+     * total - (retention - released). See invoices/retention-pure.ts.
+     */
+    retentionPercent: numeric("retention_percent", { precision: 5, scale: 2 })
+      .notNull()
+      .default("0"),
+    retentionMinor: bigint("retention_minor", { mode: "bigint" })
+      .notNull()
+      .default(0n),
+    retentionReleasedMinor: bigint("retention_released_minor", { mode: "bigint" })
+      .notNull()
+      .default(0n),
+    retentionDueDate: date("retention_due_date"),
+    retentionReleasedAt: timestamp("retention_released_at", { withTimezone: true }),
+    retentionReleasedBy: uuid("retention_released_by").references(() => appUsers.id, {
+      onDelete: "set null",
+    }),
+    retentionReleaseNote: text("retention_release_note"),
+
     taxTypeId: uuid("tax_type_id").references(() => taxTypes.id, {
       onDelete: "set null",
     }),

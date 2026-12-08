@@ -16,7 +16,9 @@ import {
   loadPoBillSnapshot,
   matchBill,
   payInvoiceInTx,
+  releaseRetentionInTx,
 } from "./vendor-bills";
+import { computeRetentionMinor, MAX_RETENTION_PERCENT } from "./retention-pure";
 
 /**
  * Invoice actions. Invoices live in PARALLEL with capital_commitments
@@ -59,6 +61,12 @@ const createSchema = z.object({
   internalNotes: z.string().max(2000).optional(),
   /** Required to save a PO bill that exceeds the purchase order. */
   overPoReason: z.string().max(500).optional(),
+  /** Retention / holdback % of the subtotal (vendor bills only). */
+  retentionPercent: z.coerce.number().min(0).max(MAX_RETENTION_PERCENT).optional(),
+  retentionDueDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
   lines: z.array(lineSchema).min(1),
 });
 
@@ -108,6 +116,13 @@ export async function createInvoice(
   }
   const total = subtotal + taxTotal;
   if (total < 0n) throw new Error("Computed total cannot be negative");
+
+  // Retention (0193): vendor bills only.
+  const retentionPercent = parsed.retentionPercent ?? 0;
+  if (retentionPercent > 0 && parsed.invoiceType !== "payable") {
+    throw new Error("Retention applies to vendor bills (payable invoices) only.");
+  }
+  const retentionMinor = computeRetentionMinor(subtotal, total, retentionPercent);
 
   // Phase 4 #4 — a vendor bill against a PO: same vendor / project /
   // currency as the PO, and cumulative billing may not exceed the PO
@@ -165,6 +180,9 @@ export async function createInvoice(
         totalMinor: total,
         currency: parsed.currency,
         taxTypeId: parsed.taxTypeId ?? null,
+        retentionPercent: retentionPercent.toFixed(2),
+        retentionMinor,
+        retentionDueDate: retentionMinor > 0n ? (parsed.retentionDueDate ?? null) : null,
         paymentTerms: parsed.paymentTerms ?? null,
         notes: parsed.notes ?? null,
         internalNotes:
@@ -205,6 +223,8 @@ export async function createInvoice(
         currency: parsed.currency,
         relatedPoId: parsed.relatedPoId ?? null,
         overPo: matchNote,
+        retentionPercent,
+        retentionMinor: retentionMinor.toString(),
       },
     });
 
@@ -278,6 +298,65 @@ export async function recordInvoicePayment(
     if (e instanceof BillPaymentError || e instanceof Error) {
       return { ok: false, error: e.message };
     }
+    throw e;
+  }
+}
+
+const releaseRetentionSchema = z.object({
+  invoiceId: z.string().uuid(),
+  /** Omit to release everything still held. */
+  amountMinor: z.union([z.bigint(), z.string(), z.number()]).optional(),
+  note: z.string().min(5).max(500),
+});
+
+/**
+ * Release held retention on a vendor bill. It then becomes payable through
+ * the normal "Pay bill" flow (one bank-movement path).
+ */
+export async function releaseRetention(
+  input: z.input<typeof releaseRetentionSchema>,
+): Promise<
+  | { ok: true; releasedMinor: string; stillHeldMinor: string }
+  | { ok: false; error: string }
+> {
+  const parsed = releaseRetentionSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid release." };
+  }
+  const me = await requireInternalUser();
+  const organizationId = await requireOrgId();
+  const db = requireDb();
+  try {
+    const out = await db.transaction((tx) =>
+      releaseRetentionInTx(tx, organizationId, {
+        invoiceId: parsed.data.invoiceId,
+        amountMinor: parsed.data.amountMinor != null ? toBig(parsed.data.amountMinor) : null,
+        note: parsed.data.note,
+        releasedBy: me.appUser?.id ?? null,
+      }),
+    );
+    await recordAuditEvent({
+      organizationId,
+      actorUserId: me.appUser?.id ?? null,
+      action: "dev_invoice.retention_release",
+      entityType: "dev_invoice",
+      entityId: parsed.data.invoiceId,
+      after: {
+        releasedMinor: out.releasedMinor.toString(),
+        stillHeldMinor: out.stillHeldMinor.toString(),
+        currency: out.currency,
+        note: parsed.data.note,
+      },
+    });
+    revalidatePath(`/development-os/finance/invoices/${parsed.data.invoiceId}`);
+    revalidatePath("/development-os/finance/invoices");
+    return {
+      ok: true,
+      releasedMinor: out.releasedMinor.toString(),
+      stillHeldMinor: out.stillHeldMinor.toString(),
+    };
+  } catch (e) {
+    if (e instanceof Error) return { ok: false, error: e.message };
     throw e;
   }
 }

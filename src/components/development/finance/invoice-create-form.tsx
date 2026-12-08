@@ -63,6 +63,8 @@ export function InvoiceCreateForm({
   const [projectId, setProjectId] = useState("");
   const [relatedPoId, setRelatedPoId] = useState("");
   const [overPoReason, setOverPoReason] = useState("");
+  const [retentionPercent, setRetentionPercent] = useState("0");
+  const [retentionDueDate, setRetentionDueDate] = useState("");
   const [issueDate, setIssueDate] = useState(new Date().toISOString().slice(0, 10));
   const [dueDate, setDueDate] = useState("");
   const [currency, setCurrency] = useState<string>("USD");
@@ -75,6 +77,8 @@ export function InvoiceCreateForm({
       if (po.vendorId) setVendorId(po.vendorId);
       setProjectId(po.projectId);
       setCurrency(po.currency);
+      // Next bill on the same PO keeps the retention % agreed earlier.
+      setRetentionPercent(String(Number(po.retentionPercent ?? "0")));
     }
   }
   const [paymentTerms, setPaymentTerms] = useState("NET 30");
@@ -146,6 +150,14 @@ export function InvoiceCreateForm({
           projectId: projectId.trim() || undefined,
           relatedPoId: relatedPoId || undefined,
           overPoReason: overPoReason.trim() || undefined,
+          retentionPercent:
+            invoiceType === "payable" && Number(retentionPercent) > 0
+              ? Number(retentionPercent)
+              : undefined,
+          retentionDueDate:
+            invoiceType === "payable" && Number(retentionPercent) > 0 && retentionDueDate
+              ? retentionDueDate
+              : undefined,
           issueDate,
           dueDate,
           currency,
@@ -285,6 +297,38 @@ export function InvoiceCreateForm({
           )}
         </div>
       </Fieldset>
+
+      {invoiceType === "payable" && (
+        <Fieldset legend="Retention (holdback)">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <Field label="Retention % of subtotal">
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                max="50"
+                value={retentionPercent}
+                onChange={(e) => setRetentionPercent(e.target.value)}
+                className="rounded border border-line-soft p-1.5 text-sm w-full"
+              />
+            </Field>
+            <Field label="Expected release date">
+              <input
+                type="date"
+                value={retentionDueDate}
+                onChange={(e) => setRetentionDueDate(e.target.value)}
+                disabled={!(Number(retentionPercent) > 0)}
+                className="rounded border border-line-soft p-1.5 text-sm w-full"
+              />
+            </Field>
+            <div className="text-[11px] text-ink-tertiary self-end pb-2">
+              {Number(retentionPercent) > 0
+                ? `${currency} ${((previewSubtotal * Number(retentionPercent)) / 100 / 100).toFixed(2)} held back until released (e.g. after works acceptance).`
+                : "Typical for contractor bills: 5–10% held until works are accepted."}
+            </div>
+          </div>
+        </Fieldset>
+      )}
 
       <Fieldset legend="Dates & currency">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">

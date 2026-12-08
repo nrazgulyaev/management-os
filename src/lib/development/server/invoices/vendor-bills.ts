@@ -23,6 +23,12 @@ import {
   BILL_MATCH_LABEL,
   type BillMatchResult,
 } from "./vendor-bill-pure";
+import {
+  heldRetentionMinor,
+  isAwaitingRetentionRelease,
+  payableCapMinor,
+  payableNowMinor,
+} from "./retention-pure";
 
 /**
  * Phase 4 #4 — vendor bills (accounts payable). A payable dev_invoice may
@@ -200,6 +206,20 @@ export async function payInvoiceInTx(
       `Payment would exceed the invoice: ${fmt(newPaid, inv.currency)} > ${fmt(total, inv.currency)}.`,
     );
   }
+  // Retention (0193): the held-back share is not payable until released.
+  const retention = {
+    totalMinor: total,
+    paidMinor: BigInt(inv.paidMinor),
+    retentionMinor: BigInt(inv.retentionMinor ?? 0),
+    retentionReleasedMinor: BigInt(inv.retentionReleasedMinor ?? 0),
+  };
+  const held = heldRetentionMinor(retention);
+  if (held > BigInt(0) && newPaid > payableCapMinor(retention)) {
+    throw new BillPaymentError(
+      `${fmt(held, inv.currency)} is held as retention until released. ` +
+        `Payable now: ${fmt(payableNowMinor(retention), inv.currency)}.`,
+    );
+  }
 
   // Three-way match gate for PO bills.
   let snap: PoBillSnapshot | null = null;
@@ -339,6 +359,97 @@ export async function payInvoiceInTx(
   };
 }
 
+// ---------------------------------------------------------------------------
+// Retention release
+// ---------------------------------------------------------------------------
+
+export interface ReleaseRetentionInput {
+  invoiceId: string;
+  /** Defaults to everything still held. */
+  amountMinor?: bigint | null;
+  note: string;
+  releasedBy: string | null;
+}
+
+/**
+ * Release held retention so it becomes payable (then paid through the
+ * normal "Pay bill" flow — the bank movement stays in one place). Locked:
+ * two concurrent releases can't release more than is held.
+ */
+export async function releaseRetentionInTx(
+  tx: Tx,
+  organizationId: string,
+  input: ReleaseRetentionInput,
+): Promise<{ releasedMinor: bigint; stillHeldMinor: bigint; currency: string }> {
+  const note = input.note.trim();
+  if (note.length < 5) {
+    throw new BillPaymentError("Give a reason for releasing retention (e.g. works accepted, defects period over).");
+  }
+  const [inv] = await tx
+    .select()
+    .from(devInvoices)
+    .where(and(eq(devInvoices.id, input.invoiceId), eq(devInvoices.organizationId, organizationId)))
+    .for("update")
+    .limit(1);
+  if (!inv) throw new BillPaymentError("Invoice not found.");
+  if ((DEAD_BILL_STATUSES as readonly string[]).includes(inv.status)) {
+    throw new BillPaymentError(`Cannot release retention on a ${inv.status} invoice.`);
+  }
+  const held = heldRetentionMinor({
+    totalMinor: BigInt(inv.totalMinor),
+    paidMinor: BigInt(inv.paidMinor),
+    retentionMinor: BigInt(inv.retentionMinor),
+    retentionReleasedMinor: BigInt(inv.retentionReleasedMinor),
+  });
+  if (held <= BigInt(0)) throw new BillPaymentError("No retention is held on this bill.");
+  const amount = input.amountMinor ?? held;
+  if (amount <= BigInt(0)) throw new BillPaymentError("Release amount must be > 0.");
+  if (amount > held) {
+    throw new BillPaymentError(
+      `Only ${fmt(held, inv.currency)} is held; cannot release ${fmt(amount, inv.currency)}.`,
+    );
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  await tx
+    .update(devInvoices)
+    .set({
+      retentionReleasedMinor: BigInt(inv.retentionReleasedMinor) + amount,
+      retentionReleasedAt: new Date(),
+      retentionReleasedBy: input.releasedBy,
+      retentionReleaseNote: note,
+      internalNotes: sql`COALESCE(${devInvoices.internalNotes} || E'\n', '') || ${`[RETENTION RELEASED ${today}] ${fmt(amount, inv.currency)} — ${note}`}`,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(devInvoices.id, inv.id), eq(devInvoices.organizationId, organizationId)));
+  return { releasedMinor: amount, stillHeldMinor: held - amount, currency: inv.currency };
+}
+
+/** Retention % last used on a PO's live bills (form default for the next bill). */
+async function lastRetentionPercentByPo(
+  db: Executor,
+  organizationId: string,
+): Promise<Map<string, string>> {
+  const rows = await db
+    .select({
+      poId: devInvoices.relatedPoId,
+      pct: devInvoices.retentionPercent,
+      issued: devInvoices.issueDate,
+    })
+    .from(devInvoices)
+    .where(
+      and(
+        eq(devInvoices.organizationId, organizationId),
+        eq(devInvoices.invoiceType, "payable"),
+        notInArray(devInvoices.status, [...DEAD_BILL_STATUSES]),
+        sql`${devInvoices.relatedPoId} is not null`,
+      ),
+    )
+    .orderBy(asc(devInvoices.issueDate));
+  const m = new Map<string, string>();
+  for (const r of rows) if (r.poId) m.set(r.poId, String(r.pct));
+  return m;
+}
+
 /** True when the PO already has a live payable bill (pay through the bill). */
 export async function poHasLiveBill(
   db: Executor,
@@ -375,6 +486,8 @@ export interface BillFormOptions {
     currency: string;
     totalOriginalMinor: string;
     status: string;
+    /** Retention % used on this PO's earlier bills ("0" when none). */
+    retentionPercent: string;
   }>;
 }
 
@@ -419,10 +532,15 @@ export async function listBillFormOptions(
       .orderBy(desc(materialPurchaseOrders.orderDate))
       .limit(300),
   ]);
+  const lastPct = await lastRetentionPercentByPo(db, organizationId);
   return {
     vendors: v,
     projects: p,
-    purchaseOrders: pos.map((r) => ({ ...r, totalOriginalMinor: String(r.totalOriginalMinor) })),
+    purchaseOrders: pos.map((r) => ({
+      ...r,
+      totalOriginalMinor: String(r.totalOriginalMinor),
+      retentionPercent: lastPct.get(r.id) ?? "0",
+    })),
   };
 }
 
@@ -432,6 +550,18 @@ export async function listBillFormOptions(
 
 export interface InvoicePaymentContext {
   bankAccounts: Array<{ id: string; label: string }>;
+  retention: {
+    percent: string;
+    retentionMinor: string;
+    releasedMinor: string;
+    heldMinor: string;
+    /** What may be paid right now (outstanding minus held retention). */
+    payableNowMinor: string;
+    awaitingRelease: boolean;
+    dueDate: string | null;
+    releasedAt: string | null;
+    releaseNote: string | null;
+  };
   po: null | {
     id: string;
     poCode: string;
@@ -447,8 +577,39 @@ export interface InvoicePaymentContext {
 export async function getInvoicePaymentContext(
   db: DB,
   organizationId: string,
-  inv: { id: string; currency: string; invoiceType: string; relatedPoId: string | null; subtotalMinor: bigint },
+  inv: {
+    id: string;
+    currency: string;
+    invoiceType: string;
+    relatedPoId: string | null;
+    subtotalMinor: bigint;
+    totalMinor: bigint;
+    paidMinor: bigint;
+    retentionPercent: string;
+    retentionMinor: bigint;
+    retentionReleasedMinor: bigint;
+    retentionDueDate: string | null;
+    retentionReleasedAt: Date | null;
+    retentionReleaseNote: string | null;
+  },
 ): Promise<InvoicePaymentContext> {
+  const rs = {
+    totalMinor: BigInt(inv.totalMinor),
+    paidMinor: BigInt(inv.paidMinor),
+    retentionMinor: BigInt(inv.retentionMinor),
+    retentionReleasedMinor: BigInt(inv.retentionReleasedMinor),
+  };
+  const retention: InvoicePaymentContext["retention"] = {
+    percent: String(inv.retentionPercent),
+    retentionMinor: rs.retentionMinor.toString(),
+    releasedMinor: rs.retentionReleasedMinor.toString(),
+    heldMinor: heldRetentionMinor(rs).toString(),
+    payableNowMinor: payableNowMinor(rs).toString(),
+    awaitingRelease: isAwaitingRetentionRelease(rs),
+    dueDate: inv.retentionDueDate,
+    releasedAt: inv.retentionReleasedAt ? inv.retentionReleasedAt.toISOString() : null,
+    releaseNote: inv.retentionReleaseNote,
+  };
   const accounts = await db
     .select({
       id: devBankAccounts.id,
@@ -483,6 +644,7 @@ export async function getInvoicePaymentContext(
   }
   return {
     bankAccounts: accounts.map((a) => ({ id: a.id, label: `${a.code} · ${a.name}` })),
+    retention,
     po,
   };
 }
