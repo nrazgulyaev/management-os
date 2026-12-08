@@ -67,6 +67,7 @@ import {
   todayYmd,
 } from "./scheduling";
 import { nextDailyCounter } from "./services";
+import { resolveDamageReportTx } from "./damage-finance";
 import type { ActionResult } from "@/features/projects/actions";
 
 // -----------------------------------------------------------------------------
@@ -1520,6 +1521,38 @@ export async function editDamageReportAction(
       error: "Cannot edit an archived report. Restore it first.",
     };
   }
+  // The new anchors must also belong to this org — otherwise the edit could
+  // re-home the report onto another tenant's villa / booking.
+  const nextAnchors = {
+    villaId: d.villaId ?? null,
+    bookingId: d.bookingId ?? null,
+    taskId: d.taskId ?? null,
+  };
+  if (!(await damageReportBelongsToOrg(db, nextAnchors, organizationId))) {
+    return { ok: false, error: "Villa, booking or task not found." };
+  }
+  // DAMAGE→FINANCE (0192): once the cost is posted to the ledger, the fields
+  // the posting was built from are frozen — changing them here would leave
+  // the expense / guest charge pointing at the wrong villa, booking, currency
+  // or payer. Void the ledger lines in Finance first.
+  const posted =
+    before.expenseLineId != null ||
+    before.recoveryRevenueLineId != null ||
+    before.bookingChargeId != null;
+  const nextCurrency = d.currency && d.currency !== "" ? d.currency : null;
+  if (
+    posted &&
+    (nextAnchors.villaId !== before.villaId ||
+      nextAnchors.bookingId !== before.bookingId ||
+      nextCurrency !== before.currency ||
+      d.ownerChargeable !== before.ownerChargeable)
+  ) {
+    return {
+      ok: false,
+      error:
+        "This damage is already posted to finance — villa, booking, currency and who pays can no longer change here.",
+    };
+  }
 
   await db
     .update(damageReports)
@@ -1627,39 +1660,29 @@ export async function resolveDamageReportAction(
   const organizationId = await requireOrgId();
   const d = parsed.data;
 
-  const [before] = await db
+  const [peek] = await db
     .select()
     .from(damageReports)
     .where(eq(damageReports.id, d.id))
     .limit(1);
-  if (!before) return { ok: false, error: "Report not found." };
-  if (!(await damageReportBelongsToOrg(db, before, organizationId))) {
+  if (!peek) return { ok: false, error: "Report not found." };
+  if (!(await damageReportBelongsToOrg(db, peek, organizationId))) {
     return { ok: false, error: "Report not found." };
   }
-  if (before.status === "archived") {
-    return { ok: false, error: "Cannot resolve an archived report." };
-  }
-  if (!canTransition(DAMAGE_REPORT_TRANSITIONS, before.status, d.status)) {
-    return {
-      ok: false,
-      error: `Cannot move damage report from "${before.status}" to "${d.status}".`,
-    };
-  }
 
-  await db
-    .update(damageReports)
-    .set({
-      status: d.status,
-      // Only overwrite the recorded cost when the operator supplies one —
-      // a status-only move keeps the prior actual cost intact.
-      actualCostMinor:
-        d.actualCostMinor !== undefined ? d.actualCostMinor : before.actualCostMinor,
-      updatedAt: new Date(),
-    })
-    .where(eq(damageReports.id, d.id));
+  // DAMAGE→FINANCE (Phase 4 #4): status + ledger posting in one locked
+  // transaction (damage-finance.ts).
+  const outcome = await resolveDamageReportTx(db, {
+    id: d.id,
+    status: d.status,
+    actualCostMinor: d.actualCostMinor,
+    organizationId,
+    actorUserId: me?.id ?? null,
+    postingDate: todayYmd(),
+  });
+  if (!outcome.ok) return { ok: false, error: outcome.error };
+  const { before, finalCost, posting } = outcome;
 
-  const finalCost =
-    d.actualCostMinor !== undefined ? d.actualCostMinor : before.actualCostMinor;
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "operations.damage.resolve",
@@ -1674,10 +1697,19 @@ export async function resolveDamageReportAction(
     after: {
       status: d.status,
       actualCostMinor: finalCost != null ? finalCost.toString() : null,
+      expenseLineId: posting.expenseLineId,
+      recoveryRevenueLineId: posting.recoveryRevenueLineId,
+      bookingChargeId: posting.bookingChargeId,
+      posting: posting.plan,
     },
   });
 
   revalidatePath("/dashboard/operations/damage-reports");
+  if (posting.plan.expense !== "none") revalidatePath("/dashboard/finance/expenses");
+  if (posting.plan.recovery !== "none") revalidatePath("/dashboard/finance/revenue");
+  if (before.bookingId && posting.plan.folio !== "none") {
+    revalidatePath(`/dashboard/bookings/${before.bookingId}`);
+  }
   return { ok: true };
 }
 

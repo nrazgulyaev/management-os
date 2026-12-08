@@ -305,6 +305,13 @@ export const damageReports = pgTable(
     ownerChargeable: boolean("owner_chargeable").notNull().default(true),
     guestChargeable: boolean("guest_chargeable").notNull().default(false),
     status: text("status").notNull().default("open"),
+    // DAMAGE→FINANCE (migration 0192): what the resolve action posted, so a
+    // retry / later transition updates the same rows instead of re-posting.
+    // Bare uuids here (DB-level FKs, ON DELETE SET NULL) to avoid an import
+    // cycle with schema/finance + schema/booking-detail.
+    expenseLineId: uuid("expense_line_id"),
+    recoveryRevenueLineId: uuid("recovery_revenue_line_id"),
+    bookingChargeId: uuid("booking_charge_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
