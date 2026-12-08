@@ -44,6 +44,9 @@ export default async function PreventiveSchedulesPage() {
         </div>
         <div className="actions">
           <div className="flex gap-2">
+            <Link className="btn btn-ghost" href="/dashboard/operations/preventive/calendar">
+              Calendar
+            </Link>
             <GeneratePreventiveButton />
             <PreventiveAddButton
               villas={villaOpts}
