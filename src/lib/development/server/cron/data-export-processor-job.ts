@@ -4,7 +4,7 @@ import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
 import {
   processPendingExportRequests,
   deleteExpiredExports,
-} from "@/lib/development/server/data-export/data-export-actions";
+} from "@/lib/development/server/data-export/data-export-jobs";
 
 /**
  * Stage 5.J — processes queued data export requests and clears

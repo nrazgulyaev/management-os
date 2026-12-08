@@ -447,7 +447,7 @@ interface GenerateOutcome {
  * villa empty or the disruption level is medium/high) materialise a
  * `maintenance_block` calendar block.
  */
-export async function generateTaskFromPlan(
+async function generateTaskFromPlan(
   planId: string,
   suggestedStartIso: string | null,
   actorUserId: string | null,

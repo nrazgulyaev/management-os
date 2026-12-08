@@ -22,7 +22,7 @@ import { orgAiAgentConfig } from "@/lib/db/schema/org-ai-agent-config";
 import { aiExecute } from "@/lib/ai/execute";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requireOrgId } from "@/features/auth/require-org";
-import { getAgentEligibility } from "./agent-config-actions";
+import { getAgentEligibility } from "./agent-eligibility";
 import { RUN_NOW_AGENTS, type RunNowAgentKey } from "./run-agent-config";
 
 // Re-export removed (was: `export { RUN_NOW_AGENTS, type RunNowAgentKey }`).

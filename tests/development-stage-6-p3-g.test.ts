@@ -444,7 +444,7 @@ test("cron index: exports all 5 P3.G runners", () => {
 });
 
 test("dispatcher: 5 P3.G keys wired into KNOWN_JOBS + executeJob", () => {
-  const src = readFile("src/features/jobs/actions.ts");
+  const src = readFile("src/features/jobs/execute.ts");
   for (const key of [
     "bank_account_sync",
     "reconciliation_engine",

@@ -158,7 +158,12 @@ test("9.F: agent-config-actions.ts exports the three required actions", () => {
   assert.ok(exists(path));
   const src = read(path);
   assert.match(src, /^"use server"/m);
-  assert.match(src, /export async function getAgentEligibility\b/);
+  // getAgentEligibility takes a caller-supplied orgId → must NOT be an RPC
+  // export; it lives in the server-only agent-eligibility module.
+  assert.doesNotMatch(src, /export async function getAgentEligibility\b/);
+  const elig = read("src/features/ai-agents/agent-eligibility.ts");
+  assert.match(elig, /^import "server-only";/);
+  assert.match(elig, /export async function getAgentEligibility\b/);
   assert.match(src, /export async function setAgentEnabledAction\b/);
   assert.match(src, /export async function setAgentCustomPromptAction\b/);
 });
@@ -181,7 +186,7 @@ test("9.F: setAgentEnabledAction is idempotent via onConflictDoUpdate", () => {
 });
 
 test("9.F: getAgentEligibility composes plan-tier + per-org override", () => {
-  const src = read("src/features/ai-agents/agent-config-actions.ts");
+  const src = read("src/features/ai-agents/agent-eligibility.ts");
   // Plan-tier flag check (Phase 4 #5: shared checkAgentPlan in agent-readiness).
   assert.match(src, /checkAgentPlan\(/);
   const readiness = read("src/features/ai-agents/agent-readiness.ts");

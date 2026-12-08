@@ -314,12 +314,16 @@ async function getReportIdForAnalysis(
  * in the UI by default.
  */
 export async function getActiveAnalysisForReport(reportId: string) {
+  // Exported from a "use server" module = public RPC: gate + org-scope.
+  await requireInternalUser();
+  const organizationId = await requireOrgId();
   const db = requireDb();
   const [row] = await db
     .select()
     .from(aiConstructionAnalyses)
     .where(
       and(
+        eq(aiConstructionAnalyses.organizationId, organizationId),
         eq(aiConstructionAnalyses.siteReportId, reportId),
         sql`${aiConstructionAnalyses.status} IN ('draft','approved','edited_approved')`,
       ),

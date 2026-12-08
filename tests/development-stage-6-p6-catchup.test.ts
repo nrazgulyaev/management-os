@@ -160,7 +160,7 @@ test("cron index exports all 4 P6 runners", () => {
 });
 
 test("dispatcher: 4 P6 keys wired in KNOWN_JOBS + executeJob", () => {
-  const src = readFile("src/features/jobs/actions.ts");
+  const src = readFile("src/features/jobs/execute.ts");
   for (const key of [
     "ai_aggregate_daily",
     "ai_period_rollover",

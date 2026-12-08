@@ -68,7 +68,7 @@ test("Russian invoice strings use Cyrillic", async () => {
 
 test("Dev OS cron job keys registered in JobKey union + KNOWN_JOBS", () => {
   const src = readFileSync(
-    resolve(process.cwd(), "src/features/jobs/actions.ts"),
+    resolve(process.cwd(), "src/features/jobs/execute.ts"),
     "utf8",
   );
   for (const key of [

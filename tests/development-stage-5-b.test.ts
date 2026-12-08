@@ -1262,7 +1262,7 @@ test("cron index DEV_OS_JOB_KEYS includes 3 new keys", () => {
 });
 
 test("dispatcher KNOWN_JOBS includes 3 new keys", () => {
-  const src = read("src/features/jobs/actions.ts");
+  const src = read("src/features/jobs/execute.ts");
   for (const k of [
     "dev_os_project_cycle_advisory",
     "dev_os_profitability_recompute",
@@ -1273,14 +1273,14 @@ test("dispatcher KNOWN_JOBS includes 3 new keys", () => {
 });
 
 test("dispatcher executeJob switch covers 3 new keys", () => {
-  const src = read("src/features/jobs/actions.ts");
+  const src = read("src/features/jobs/execute.ts");
   assert.match(src, /case "dev_os_project_cycle_advisory":/);
   assert.match(src, /case "dev_os_profitability_recompute":/);
   assert.match(src, /case "dev_os_cashflow_autogenerate":/);
 });
 
 test("dispatcher JobKey union extended with 3 new keys", () => {
-  const src = read("src/features/jobs/actions.ts");
+  const src = read("src/features/jobs/execute.ts");
   assert.match(src, /\| "dev_os_project_cycle_advisory"/);
   assert.match(src, /\| "dev_os_profitability_recompute"/);
   assert.match(src, /\| "dev_os_cashflow_autogenerate"/);

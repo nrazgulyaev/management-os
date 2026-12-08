@@ -43,32 +43,6 @@ import {
 // Villa options (ownership-scoped) — used by the pre-approve-guest picker.
 // ---------------------------------------------------------------------------
 
-export async function listOwnerVillaOptions(ownerId: string): Promise<OwnerVillaOption[]> {
-  const db = getDb();
-  if (!db) return [];
-  const rows = await db
-    .select({
-      id: villas.id,
-      code: villas.unitCode,
-      name: villas.name,
-    })
-    .from(ownershipShares)
-    .innerJoin(villas, eq(villas.id, ownershipShares.villaId))
-    .where(and(eq(ownershipShares.ownerId, ownerId), eq(ownershipShares.status, "active")))
-    .orderBy(villas.unitCode)
-    .limit(50);
-
-  const seen = new Set<string>();
-  const out: OwnerVillaOption[] = [];
-  for (const r of rows) {
-    if (seen.has(r.id)) continue;
-    seen.add(r.id);
-    const name = (r.name ?? r.code ?? "Villa").replace(/^\[DEMO2\] /, "");
-    out.push({ id: r.id, label: r.code ? `${r.code} · ${name}` : name });
-  }
-  return out;
-}
-
 /** Confirm a villa belongs to this owner (active share). */
 async function ownerOwnsVilla(
   db: NonNullable<ReturnType<typeof getDb>>,

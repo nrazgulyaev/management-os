@@ -282,12 +282,16 @@ export async function rejectDistributionSuggestion(
 
 /** Read-side: the active suggestion for a project (or null). */
 export async function getActiveSuggestionForProject(projectId: string) {
+  // Exported from a "use server" module = public RPC: gate + org-scope.
+  await requireInternalUser();
+  const organizationId = await requireOrgId();
   const db = requireDb();
   const [row] = await db
     .select()
     .from(aiDistributionSuggestions)
     .where(
       and(
+        eq(aiDistributionSuggestions.organizationId, organizationId),
         eq(aiDistributionSuggestions.projectId, projectId),
         sql`${aiDistributionSuggestions.status} IN ('draft','reviewed')`,
       ),

@@ -1326,7 +1326,7 @@ test("cron index DEV_OS_JOB_KEYS includes 3 new keys", () => {
 });
 
 test("dispatcher KNOWN_JOBS includes 3 new keys", () => {
-  const src = read("src/features/jobs/actions.ts");
+  const src = read("src/features/jobs/execute.ts");
   for (const k of [
     "dev_os_daily_construction_digest",
     "dev_os_weekly_construction_plan",
@@ -1337,7 +1337,7 @@ test("dispatcher KNOWN_JOBS includes 3 new keys", () => {
 });
 
 test("dispatcher executeJob switch covers 3 new keys", () => {
-  const src = read("src/features/jobs/actions.ts");
+  const src = read("src/features/jobs/execute.ts");
   assert.match(src, /case "dev_os_daily_construction_digest":/);
   assert.match(src, /case "dev_os_weekly_construction_plan":/);
   assert.match(src, /case "dev_os_ai_memory_aggregator":/);

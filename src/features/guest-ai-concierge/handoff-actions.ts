@@ -23,7 +23,7 @@ import { recordSecurityEvent } from "@/features/guest-stays/security";
 import { queueNotification } from "@/features/notifications/services";
 import { buildServiceRequestCode } from "@/features/operations/codes";
 import { nextDailyCounter } from "@/features/operations/services";
-import { appendSystemStatusReply } from "./replies-actions";
+import { appendSystemStatusReply } from "./system-replies";
 
 import {
   acknowledgeHandoffSchema,
@@ -382,6 +382,7 @@ export async function acknowledgeHandoffAction(
     actorLabel: me?.fullName ?? null,
     actorAppUserId: me?.id ?? null,
     serviceRequestId: handoff.serviceRequestId,
+    organizationId,
   });
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
@@ -436,6 +437,7 @@ export async function resolveHandoffAction(
     actorLabel: me?.fullName ?? null,
     actorAppUserId: me?.id ?? null,
     serviceRequestId: handoff.serviceRequestId,
+    organizationId: callerOrgId,
   });
 
   // If the operator left a note, also drop it as a guest-visible

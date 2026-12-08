@@ -399,12 +399,12 @@ test("photo analyst cron route exists at /api/cron/dev-os-photo-analyst", () => 
 // ---------------------------------------------------------------------------
 
 test("dev_os_photo_analyst is registered in KNOWN_JOBS", () => {
-  const src = read("src/features/jobs/actions.ts");
+  const src = read("src/features/jobs/execute.ts");
   assert.match(src, /"dev_os_photo_analyst"/);
 });
 
 test("dev_os_photo_analyst is dispatched to runDevOsPhotoAnalyst", () => {
-  const src = read("src/features/jobs/actions.ts");
+  const src = read("src/features/jobs/execute.ts");
   assert.match(src, /case "dev_os_photo_analyst":\s*\n\s*return runDevOsPhotoAnalyst/);
 });
 

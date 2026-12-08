@@ -271,6 +271,10 @@ export async function findUnclassifiedTransactions(opts?: {
   olderThanDays?: number;
   limit?: number;
 }) {
+  // Exported from a "use server" module = public RPC: gate + org-scope
+  // (was unscoped — returned every tenant's unclassified transactions).
+  await requireInternalUser();
+  const organizationId = await requireOrgId();
   const db = requireDb();
   const olderThan =
     opts?.olderThanDays != null
@@ -281,6 +285,7 @@ export async function findUnclassifiedTransactions(opts?: {
     .from(devTransactions)
     .where(
       and(
+        eq(devTransactions.organizationId, organizationId),
         eq(devTransactions.taxClassificationStatus, "unclassified"),
         olderThan
           ? lte(devTransactions.createdAt, olderThan)

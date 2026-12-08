@@ -30,7 +30,6 @@ import {
   updateRuleStatusSchema,
 } from "./schema";
 import {
-  createReviewRequestForBooking,
   ensureJourneyRunsForBooking,
   generateJourneySuggestionsForBooking as runnerGenerate,
   runDueGuestJourneyRules,
@@ -865,17 +864,3 @@ export async function updateOwnerCalendarPreferencesAction(
   return { ok: true };
 }
 
-/**
- * Convenience wrapper for the post-stay review request job — used
- * by the cron route to drive `runPostStayReviewRequests`.
- */
-export async function createReviewRequestsForRecentCheckouts(): Promise<{
-  created: number;
-  skipped: number;
-}> {
-  return runPostStayReviewRequests(100);
-}
-
-// Re-exporting so the cron handler can call without importing the
-// full runner.
-export { createReviewRequestForBooking };

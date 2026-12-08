@@ -258,7 +258,7 @@ test("P5: cron index exports runGoogleWorkspaceHealthCheck", () => {
 });
 
 test("P5: dispatcher wires google_workspace_health_check", () => {
-  const src = readFile("src/features/jobs/actions.ts");
+  const src = readFile("src/features/jobs/execute.ts");
   assert.match(src, /"google_workspace_health_check"/);
   assert.match(src, /case\s+"google_workspace_health_check":/);
   assert.match(src, /runGoogleWorkspaceHealthCheck/);

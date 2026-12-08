@@ -165,7 +165,7 @@ test("cron index: exports all 4 P4.F runners", () => {
 });
 
 test("dispatcher: 4 P4.F keys wired in KNOWN_JOBS + executeJob", () => {
-  const src = readFile("src/features/jobs/actions.ts");
+  const src = readFile("src/features/jobs/execute.ts");
   for (const key of [
     "marketing_campaigns_sync",
     "marketing_metrics_sync",
@@ -275,9 +275,12 @@ test("MarketingService: exports the load-bearing functions", () => {
   }
 });
 
-test("MarketingService: opens with \"use server\" directive", () => {
+test("MarketingService: server-only, NOT a \"use server\" RPC module", () => {
+  // Internal helpers (cron/webhook callers, caller-supplied organizationId)
+  // must not be exported from a "use server" file — every export is an RPC.
   const src = readFile("src/lib/marketing/service.ts");
-  assert.match(src, /^"use server";/);
+  assert.match(src, /^import "server-only";/);
+  assert.doesNotMatch(src, /^"use server";/m);
 });
 
 // ===========================================================================
