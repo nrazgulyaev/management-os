@@ -24,6 +24,7 @@ import {
   recordAdjustmentAction,
   reverseMovementAction,
   moveCapitalAction,
+  recomputeCapitalAccountAction,
   type RecordAdjustmentInput,
 } from "./_actions";
 
@@ -77,9 +78,36 @@ export function CapitalAccountControls({
 }) {
   return (
     <div className="flex items-center gap-2">
+      <RecomputeButton code={code} investorId={investorId} />
       <MoveCapitalForm code={code} investorId={investorId} wallets={wallets} />
       <RecordAdjustmentForm code={code} investorId={investorId} wallets={wallets} />
     </div>
+  );
+}
+
+function RecomputeButton({ code, investorId }: { code: string; investorId: string }) {
+  const router = useRouter();
+  const [pending, start] = React.useTransition();
+  const [msg, setMsg] = React.useState<string | null>(null);
+  return (
+    <span className="flex items-center gap-1.5">
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={pending}
+        title="Rebuild balances from the wallet ledgers (runs nightly too)"
+        onClick={() =>
+          start(async () => {
+            const r = await recomputeCapitalAccountAction({ code, investorId });
+            setMsg(r.ok ? (r.healed ? `Healed ${r.healed} wallet(s)` : "Up to date") : r.error);
+            router.refresh();
+          })
+        }
+      >
+        {pending ? "Recomputing…" : "Recompute"}
+      </Button>
+      {msg && <span className="text-[11px] text-ink-tertiary">{msg}</span>}
+    </span>
   );
 }
 
