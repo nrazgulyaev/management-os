@@ -14,6 +14,7 @@ import { SUPPORTED_CURRENCIES } from "@/lib/development/constants/investor-const
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import type { SQL } from "drizzle-orm";
+import { assertInvestorKycCleared } from "@/lib/investor-kyc/core";
 
 /**
  * TENANCY: capital_commitments.organization_id is a NULLABLE legacy
@@ -95,6 +96,14 @@ export async function createCommitment(input: CreateCommitmentInput): Promise<{
       .where(and(eq(projects.id, parsed.projectId), eq(projects.organizationId, organizationId)))
       .limit(1);
     if (!proj) throw new Error("Project not found in your organization.");
+  }
+
+  // KYC gate (Phase 4 #3): a commitment created already marked signed needs
+  // the investor's KYC approved (or an explicit operator override). Creating
+  // an UNsigned commitment is not gated — it is the offer the investor then
+  // signs in the portal, after KYC.
+  if (parsed.signedAt) {
+    await assertInvestorKycCleared(db, organizationId, parsed.investorId);
   }
 
   const committedAmountMinor = toBig(parsed.committedAmountMinor);
@@ -188,6 +197,18 @@ export async function updateCommitmentTerms(
   const organizationId = await requireOrgId();
   const parsed = updateCommitmentTermsSchema.parse(patch);
   const db = requireDb();
+  // KYC gate (Phase 4 #3): marking a commitment signed requires the
+  // investor's KYC approved (or an explicit operator override). Clearing the
+  // date (null) or editing other terms is not gated.
+  if (parsed.signedAt) {
+    const [cm] = await db
+      .select({ investorId: capitalCommitments.investorId })
+      .from(capitalCommitments)
+      .where(and(eq(capitalCommitments.id, id), orgScoped(organizationId)))
+      .limit(1);
+    if (!cm) throw new Error("Commitment not found");
+    await assertInvestorKycCleared(db, organizationId, cm.investorId);
+  }
   await db
     .update(capitalCommitments)
     .set({

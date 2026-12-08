@@ -14,6 +14,7 @@ import { capitalCommitments } from "@/lib/db/schema/investor-capital";
 import { projects } from "@/lib/db/schema/projects";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { listKycBlockedInvestors } from "@/lib/investor-kyc/core";
 import { recordAuditEvent } from "@/features/audit/services";
 import { draftCapitalCall } from "@/features/investors/capital-call-issuer";
 
@@ -132,6 +133,21 @@ export async function issueCapitalCallAction(
   if (commitmentRows.length === 0) {
     throw new Error(
       "Project has no active commitments to allocate a capital call against.",
+    );
+  }
+
+  // KYC gate (Phase 4 #3): every investor being called must have approved KYC
+  // (or an explicit operator override) — name the blockers so ops can act.
+  const kycBlocked = await listKycBlockedInvestors(
+    db,
+    organizationId,
+    Array.from(new Set(commitmentRows.map((c) => c.investorId))),
+  );
+  if (kycBlocked.length > 0) {
+    throw new Error(
+      `Cannot issue the capital call — KYC not approved for: ${kycBlocked
+        .map((b) => `${b.legalName} (${b.investorCode})`)
+        .join(", ")}. Approve their KYC on the investor page, or record an explicit operator override with a reason.`,
     );
   }
 

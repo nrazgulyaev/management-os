@@ -11,6 +11,7 @@ import {
 } from "@/lib/db/schema/investor-capital";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { assertInvestorKycCleared } from "@/lib/investor-kyc/core";
 import {
   DRAWDOWN_PAYMENT_METHODS,
   DRAWDOWN_TRIGGER_REASONS,
@@ -86,6 +87,7 @@ export async function requestDrawdown(
       .select({
         id: capitalCommitments.id,
         status: capitalCommitments.status,
+        investorId: capitalCommitments.investorId,
       })
       .from(capitalCommitments)
       .where(
@@ -101,6 +103,10 @@ export async function requestDrawdown(
         `Cannot request drawdown on commitment with status='${commitment.status}'`,
       );
     }
+
+    // KYC gate (Phase 4 #3): no capital call on an investor whose KYC is not
+    // approved, unless an operator recorded an explicit, audited override.
+    await assertInvestorKycCleared(tx, organizationId, commitment.investorId);
 
     const [maxRow] = await tx
       .select({

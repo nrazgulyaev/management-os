@@ -9,6 +9,12 @@ import {
   getMyWallet,
 } from "@/lib/investor-portal/queries";
 import { getPortalStrings } from "@/lib/investor-portal/translations";
+import { eq } from "drizzle-orm";
+import { requireDb } from "@/lib/db/client";
+import { investors } from "@/lib/db/schema/investor-capital";
+import { getKycOverview, listInvestorSignatures } from "@/lib/investor-kyc/core";
+import { INVESTOR_ESIGN_CONSENT_TEXT } from "@/lib/esign/agreement";
+import { SignCommitmentForm } from "./_sign-form";
 import { PortalShell } from "@/components/investor-portal/portal-shell";
 import {
   PortalBadge,
@@ -43,6 +49,20 @@ export default async function CommitmentDetailPage({
 
   const commitment = await getMyCommitment(id);
   if (!commitment) notFound();
+
+  const db = requireDb();
+  const [invRow] = await db
+    .select({ organizationId: investors.organizationId })
+    .from(investors)
+    .where(eq(investors.id, session.investorId))
+    .limit(1);
+  if (!invRow) notFound();
+  const [kyc, signatures] = await Promise.all([
+    getKycOverview(db, invRow.organizationId, session.investorId),
+    listInvestorSignatures(db, invRow.organizationId, session.investorId, id),
+  ]);
+  const signature = signatures[0] ?? null;
+  const kycCleared = kyc?.kycStatus === "approved" || Boolean(kyc?.override);
 
   const [drawdowns, walletBundle, irr] = await Promise.all([
     getMyDrawdowns(id),
@@ -111,6 +131,60 @@ export default async function CommitmentDetailPage({
               : "IRR pending"
           }
         />
+      </section>
+
+      <section className="mt-5">
+        <PortalCard>
+          <PortalSectionTitle
+            title="Subscription agreement — electronic signature"
+            action={
+              <PortalBadge tone={signature ? "success" : "warning"}>
+                {signature ? "Signed" : "Not signed"}
+              </PortalBadge>
+            }
+          />
+          {signature ? (
+            <div className="space-y-1 text-sm text-ink-2">
+              <p>
+                Signed by <strong>{signature.signerName}</strong> on{" "}
+                {signature.signedAt.toLocaleString()} (typed-name electronic signature).
+              </p>
+              <p className="break-all font-mono text-[11px] text-ink-3">
+                Agreement hash (SHA-256): {signature.agreementHash}
+              </p>
+            </div>
+          ) : commitment.status !== "active" ? (
+            <p className="text-sm text-ink-3">This commitment can no longer be signed.</p>
+          ) : !kycCleared ? (
+            <p className="text-sm text-ink-2">
+              Your identity verification must be approved before you can sign.{" "}
+              <Link href="/investor-portal/verification" className="font-semibold text-amber-deep">
+                Go to verification →
+              </Link>
+            </p>
+          ) : (
+            <SignCommitmentForm
+              commitmentId={commitment.id}
+              consentText={INVESTOR_ESIGN_CONSENT_TEXT}
+              summary={[
+                { label: "Commitment", value: commitment.commitmentCode },
+                {
+                  label: "Amount",
+                  value: formatCurrencyMinor(
+                    BigInt(commitment.committedAmountMinor),
+                    commitment.committedCurrency,
+                  ),
+                },
+                {
+                  label: "Profit share",
+                  value: `${Number(commitment.profitSharePercent).toFixed(2)}%`,
+                },
+                { label: "Project", value: commitment.projectName ?? "Multi-project" },
+                { label: "Investor", value: session.investorLegalName },
+              ]}
+            />
+          )}
+        </PortalCard>
       </section>
 
       <section className="mt-5">

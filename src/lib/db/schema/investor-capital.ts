@@ -69,6 +69,20 @@ export const investors = pgTable(
     notes: text("notes"),
     /** 'active' | 'inactive' | 'exited' */
     status: text("status").notNull().default("active"),
+    /** Migration 0195 — manual KYC review: not_started | submitted | approved | rejected */
+    kycStatus: text("kyc_status").notNull().default("not_started"),
+    kycSubmittedAt: timestamp("kyc_submitted_at", { withTimezone: true }),
+    kycReviewedAt: timestamp("kyc_reviewed_at", { withTimezone: true }),
+    kycReviewedBy: uuid("kyc_reviewed_by").references(() => appUsers.id, {
+      onDelete: "set null",
+    }),
+    kycRejectionReason: text("kyc_rejection_reason"),
+    /** Explicit, audited operator override of the KYC gate. */
+    kycOverrideReason: text("kyc_override_reason"),
+    kycOverrideBy: uuid("kyc_override_by").references(() => appUsers.id, {
+      onDelete: "set null",
+    }),
+    kycOverrideAt: timestamp("kyc_override_at", { withTimezone: true }),
     onboardedAt: timestamp("onboarded_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -11,6 +11,10 @@ import { getInvestor } from "@/lib/development/server/investors";
 import { getDevelopmentProjects } from "@/lib/development/server/projects";
 import { getInvestorDrafts } from "@/lib/development/server/investor-qa-actions";
 import { InvestorQaPanel } from "@/components/development/investors/investor-qa-panel";
+import { KycReviewPanel } from "@/components/development/investors/kyc-review-panel";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getKycOverview, listInvestorSignatures } from "@/lib/investor-kyc/core";
+import { KYC_DOC_KIND_LABEL, isKycDocKind } from "@/lib/investor-kyc/rules";
 import { CommitmentModalForm } from "@/components/development/investors/commitment-modal-form";
 import {
   COMMITMENT_STATUS_LABEL,
@@ -60,6 +64,11 @@ export default async function InvestorDetailPage({
     }
     notFound();
   }
+
+  // Phase 4 #3 — KYC (manual review) + e-signature evidence, org-scoped.
+  const kycOrgId = await requireOrgId();
+  const kyc = db ? await getKycOverview(db, kycOrgId, investor.id) : null;
+  const signatures = db ? await listInvestorSignatures(db, kycOrgId, investor.id) : [];
 
   // Stage 3.B — Investor Q&A drafts (HITL).
   const qaDrafts = await getInvestorDrafts(investor.id, 20).catch(() => []);
@@ -286,6 +295,120 @@ export default async function InvestorDetailPage({
           </div>
         )}
       </div>
+
+      {kyc ? (
+        <div>
+          <div className="label mb-2.5">KYC &amp; e-signature</div>
+          <Card padding="default">
+            <div className="flex flex-wrap items-center gap-3">
+              <HandoffBadge
+                tone={
+                  kyc.kycStatus === "approved"
+                    ? "ok"
+                    : kyc.kycStatus === "rejected"
+                      ? "warn"
+                      : kyc.kycStatus === "submitted"
+                        ? "info"
+                        : "soft"
+                }
+              >
+                {`KYC: ${kyc.kycStatus.replace("_", " ")}`}
+              </HandoffBadge>
+              <span className="text-xs text-ink-3">
+                Manual review · {kyc.entityKind} investor
+                {kyc.submittedAt ? ` · submitted ${kyc.submittedAt.toLocaleDateString()}` : ""}
+              </span>
+              {kyc.override ? (
+                <HandoffBadge tone="warn">Gate override active</HandoffBadge>
+              ) : null}
+            </div>
+            {kyc.rejectionReason && kyc.kycStatus === "rejected" ? (
+              <p className="mt-2 text-xs text-ink-3">Rejected: {kyc.rejectionReason}</p>
+            ) : null}
+            {kyc.override?.reason ? (
+              <p className="mt-2 text-xs text-ink-3">
+                Override reason: {kyc.override.reason} ({kyc.override.at.toLocaleDateString()})
+              </p>
+            ) : null}
+            <div className="mt-3">
+              <div className="mb-1 text-[11px] uppercase tracking-wide text-ink-tertiary">
+                Documents
+              </div>
+              {kyc.documents.length === 0 ? (
+                <p className="text-xs text-ink-3">Nothing uploaded yet.</p>
+              ) : (
+                <ul className="space-y-1 text-sm">
+                  {kyc.documents.map((d) => (
+                    <li key={d.documentId} className="flex items-center gap-2">
+                      <span>{isKycDocKind(d.kind) ? KYC_DOC_KIND_LABEL[d.kind] : d.kind}</span>
+                      <a
+                        href={`/api/documents/${d.documentId}/download`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs underline"
+                      >
+                        {d.fileName ?? "download"}
+                      </a>
+                      {d.staged ? (
+                        <span className="text-[11px] text-ink-3">(not yet submitted)</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="mt-4 border-t border-line-soft pt-4">
+              <KycReviewPanel
+                investorId={investor.id}
+                status={kyc.kycStatus}
+                hasOverride={Boolean(kyc.override)}
+              />
+            </div>
+            <div className="mt-4 border-t border-line-soft pt-4">
+              <div className="mb-1 text-[11px] uppercase tracking-wide text-ink-tertiary">
+                Commitment signatures (typed-name electronic signature)
+              </div>
+              {signatures.length === 0 ? (
+                <p className="text-xs text-ink-3">No commitment has been signed in the portal yet.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="data w-full">
+                    <thead>
+                      <tr>
+                        <th>Commitment</th>
+                        <th>Signed by</th>
+                        <th>When</th>
+                        <th>Agreement hash (SHA-256)</th>
+                        <th>IP</th>
+                        <th>Method</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {signatures.map((s) => (
+                        <tr key={s.id}>
+                          <td className="font-mono text-xs">{s.commitmentCode ?? "—"}</td>
+                          <td>
+                            {s.signerName}
+                            {s.signerEmail ? (
+                              <div className="text-[10px] text-ink-4">{s.signerEmail}</div>
+                            ) : null}
+                          </td>
+                          <td className="text-xs">{s.signedAt.toLocaleString()}</td>
+                          <td className="max-w-[220px] break-all font-mono text-[10px]">
+                            {s.agreementHash}
+                          </td>
+                          <td className="text-xs">{s.ipAddress ?? "—"}</td>
+                          <td className="text-xs">{s.method}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </Card>
+        </div>
+      ) : null}
 
       <div>
         <div className="label mb-2.5">AI</div>

@@ -13,6 +13,7 @@ import {
   TrendingUp,
   PhoneCall,
   Inbox,
+  ShieldCheck,
 } from "lucide-react";
 
 export interface PortalNavItem {
@@ -43,6 +44,7 @@ const ICONS = {
   documents: FileText,
   profile: User,
   wallet: Wallet,
+  verification: ShieldCheck,
 } as const;
 
 /**
