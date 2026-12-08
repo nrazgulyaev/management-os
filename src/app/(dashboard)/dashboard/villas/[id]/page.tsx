@@ -10,6 +10,12 @@ import { Pencil, CalendarDays } from "lucide-react";
 import { getVillaById } from "@/features/villas/services";
 import { archiveVillaAction, unarchiveVillaAction } from "@/features/villas/actions";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import {
+  formatCoordinates,
+  googleDirectionsUrl,
+  googleMapsUrl,
+  osmEmbedUrl,
+} from "@/features/villas/geo";
 
 export const metadata = { title: "Villa" };
 export const dynamic = "force-dynamic";
@@ -111,6 +117,56 @@ export default async function VillaDetailPage({
             )
           }
         />
+      </div>
+
+      <div className="rounded-md border border-line-soft bg-surface p-5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="text-label">Location</span>
+          {villa.coordinates ? (
+            <>
+              <span className="text-xs text-ink-secondary tabular-nums">
+                {formatCoordinates(villa.coordinates)}
+              </span>
+              <a
+                className="text-xs underline text-ink hover:text-accent"
+                href={googleMapsUrl(villa.coordinates)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open in Google Maps ↗
+              </a>
+              <a
+                className="text-xs underline text-ink hover:text-accent"
+                href={googleDirectionsUrl(villa.coordinates)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Directions ↗
+              </a>
+            </>
+          ) : null}
+        </div>
+        {villa.coordinates ? (
+          <iframe
+            title={`Map · ${villa.name ?? villa.unitCode}`}
+            src={osmEmbedUrl(villa.coordinates)}
+            className="mt-3 w-full h-[320px] rounded-md border border-line-soft"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <p className="text-sm text-ink-secondary mt-1.5">
+            No location yet.{" "}
+            <Link
+              className="underline text-ink hover:text-accent"
+              href={`/dashboard/villas/${villa.id}/edit`}
+            >
+              Add coordinates
+            </Link>{" "}
+            to show a map, give staff directions, and let the field app check
+            that photos and check-ins are taken on site.
+          </p>
+        )}
       </div>
 
       <div className="rounded-md border border-line-soft bg-muted/30 p-5">

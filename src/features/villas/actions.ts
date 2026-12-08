@@ -12,10 +12,17 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { createVillaSchema } from "./schema";
+import { parseCoordinates } from "./geo";
 import type { ActionResult } from "@/features/projects/actions";
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 
 const idSchema = z.string().uuid();
+
+/** jsonb value for villas.coordinates from the (already validated) input. */
+function coordinatesValue(input: string | undefined) {
+  const c = parseCoordinates(input);
+  return c && c !== "invalid" ? { lat: c.lat, lng: c.lng, source: "manual" } : null;
+}
 
 export async function createVillaAction(
   _prev: ActionResult | null,
@@ -106,6 +113,7 @@ export async function createVillaAction(
           currentNightlyRateUsd:
             d.currentNightlyRateUsd !== undefined ? String(d.currentNightlyRateUsd) : null,
         }),
+        ...(formData.has("coordinates") && { coordinates: coordinatesValue(d.coordinates) }),
       })
       .returning({ id: villas.id });
     id = row.id;
@@ -186,14 +194,31 @@ export async function updateVillaAction(
         name: d.name && d.name !== "" ? d.name : null,
         status: d.status,
         bedrooms: d.bedrooms,
-        bathrooms: d.bathrooms !== undefined ? String(d.bathrooms) : null,
-        builtAreaSqm: d.builtAreaSqm !== undefined ? String(d.builtAreaSqm) : null,
-        landAreaSqm: d.landAreaSqm !== undefined ? String(d.landAreaSqm) : null,
-        poolAreaSqm: d.poolAreaSqm !== undefined ? String(d.poolAreaSqm) : null,
-        viewType: d.viewType && d.viewType !== "" ? d.viewType : null,
+        // Only columns whose input was submitted are written: the row
+        // quick-edit (basicOnly) omits bathrooms / areas / view / location
+        // and must not wipe them.
+        ...(formData.has("bathrooms") && {
+          bathrooms: d.bathrooms !== undefined ? String(d.bathrooms) : null,
+        }),
+        ...(formData.has("builtAreaSqm") && {
+          builtAreaSqm: d.builtAreaSqm !== undefined ? String(d.builtAreaSqm) : null,
+        }),
+        ...(formData.has("landAreaSqm") && {
+          landAreaSqm: d.landAreaSqm !== undefined ? String(d.landAreaSqm) : null,
+        }),
+        ...(formData.has("poolAreaSqm") && {
+          poolAreaSqm: d.poolAreaSqm !== undefined ? String(d.poolAreaSqm) : null,
+        }),
+        ...(formData.has("viewType") && {
+          viewType: d.viewType && d.viewType !== "" ? d.viewType : null,
+        }),
         managementModel: d.managementModel,
-        currentNightlyRateUsd:
-          d.currentNightlyRateUsd !== undefined ? String(d.currentNightlyRateUsd) : null,
+        ...(formData.has("currentNightlyRateUsd") && {
+          currentNightlyRateUsd:
+            d.currentNightlyRateUsd !== undefined ? String(d.currentNightlyRateUsd) : null,
+        }),
+        ...(formData.has("coordinates") && { coordinates: coordinatesValue(d.coordinates) }),
+        updatedAt: new Date(),
       })
       .where(eq(villas.id, id.data));
   } catch (err) {

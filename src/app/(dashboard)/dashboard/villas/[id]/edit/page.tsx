@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { formatCoordinates } from "@/features/villas/geo";
 import { SectionHeading } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { VillaForm } from "@/features/villas/form";
@@ -51,6 +52,7 @@ export default async function EditVillaPage({
           viewType: villa.viewType,
           managementModel: villa.managementModel,
           currentNightlyRateUsd: villa.currentNightlyRateUsd,
+          coordinates: formatCoordinates(villa.coordinates),
         }}
         cancelHref={`/dashboard/villas/${villa.id}`}
       />

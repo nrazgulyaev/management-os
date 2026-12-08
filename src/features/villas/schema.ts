@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseCoordinates } from "./geo";
 
 export const villaStatusEnum = z.enum([
   "occupied",
@@ -42,6 +43,14 @@ export const createVillaSchema = z.object({
   viewType: z.string().max(64).optional().or(z.literal("")),
   managementModel: villaModelEnum.default("individual"),
   currentNightlyRateUsd: optionalNumber(20000),
+  /** "lat, lng" or a Google Maps link; "" clears the location. */
+  coordinates: z
+    .string()
+    .max(2000)
+    .optional()
+    .refine((v) => parseCoordinates(v) !== "invalid", {
+      message: "Paste \"lat, lng\" (e.g. -8.650000, 115.130000) or a Google Maps link",
+    }),
 });
 
 export type CreateVillaInput = z.infer<typeof createVillaSchema>;

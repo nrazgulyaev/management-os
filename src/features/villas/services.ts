@@ -7,6 +7,7 @@ import { villas, projects } from "@/lib/db/schema/projects";
 import { mockVillas } from "@/lib/mock/villas";
 import type { VillaStatus } from "@/components/ui/status-pill";
 import type { WithSource } from "@/features/types";
+import { readCoordinates, type LatLng } from "./geo";
 
 export interface VillaListItem {
   id: string;
@@ -29,6 +30,7 @@ export interface VillaDetail extends VillaListItem {
   landAreaSqm: number | null;
   poolAreaSqm: number | null;
   viewType: string | null;
+  coordinates: LatLng | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -141,6 +143,7 @@ export async function getVillaById(id: string): Promise<WithSource<VillaDetail> 
       landAreaSqm: null,
       poolAreaSqm: null,
       viewType: null,
+      coordinates: null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -180,6 +183,7 @@ export async function getVillaById(id: string): Promise<WithSource<VillaDetail> 
     landAreaSqm: toNumber(r.v.landAreaSqm),
     poolAreaSqm: toNumber(r.v.poolAreaSqm),
     viewType: r.v.viewType,
+    coordinates: readCoordinates(r.v.coordinates),
     createdAt: r.v.createdAt.toISOString(),
     updatedAt: r.v.updatedAt.toISOString(),
   };
