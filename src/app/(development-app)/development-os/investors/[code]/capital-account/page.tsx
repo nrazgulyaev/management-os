@@ -10,6 +10,7 @@ import { getDb } from "@/lib/db/client";
 import { getInvestor } from "@/lib/development/server/investors";
 import {
   getInvestorCapitalAccount,
+  listInvestorWalletTransactions,
   listWalletMovements,
 } from "@/lib/development/server/capital-account/capital-account-queries";
 import { listInvestorResidualShares } from "@/lib/development/server/residual-inventory/residual-queries";
@@ -79,12 +80,16 @@ export default async function CapitalAccountPage({
   const investor = await getInvestor(decodeURIComponent(code));
   if (!investor) notFound();
 
-  const [account, movements, residual] = await Promise.all([
+  const [account, movements, residual, ledgerTx] = await Promise.all([
     safeQuery(
       "getInvestorCapitalAccount",
       getInvestorCapitalAccount(investor.id),
-      { wallets: [], totals: { cash: 0, economic: 0, reinvestment: 0, committed: 0, pendingDistribution: 0, residualInventory: 0 } },
-      4000,
+      {
+        wallets: [],
+        totals: { cash: 0, economic: 0, reinvestment: 0, committed: 0, pendingDistribution: 0, residualInventory: 0 },
+        ledger: { contributed: 0, returnedCapital: 0, profitDistributed: 0, withdrawn: 0, hold: 0 },
+      },
+      6000,
     ),
     safeQuery(
       "listWalletMovements",
@@ -95,6 +100,12 @@ export default async function CapitalAccountPage({
     safeQuery(
       "listInvestorResidualShares",
       listInvestorResidualShares(investor.id),
+      [],
+      4000,
+    ),
+    safeQuery(
+      "listInvestorWalletTransactions",
+      listInvestorWalletTransactions(investor.id, 50),
       [],
       4000,
     ),
@@ -134,10 +145,11 @@ export default async function CapitalAccountPage({
           <div className="label">{`${account.wallets.length} wallet${account.wallets.length === 1 ? "" : "s"}`}</div>
           <h1>Capital account</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Aggregated balance buckets across this investor&apos;s wallets.
-            Economic balance = cash + reinvestment + pending distribution +
-            residual inventory value (recomputed nightly by
-            dev_os_wallet_recompute).
+            One account across this investor&apos;s wallets, built from both
+            wallet ledgers — drawdowns &amp; distributions and capital-account
+            movements. Economic = cash + hold + reinvestment + pending
+            distribution + residual inventory. Live; stored balances are
+            re-verified nightly (dev_os_wallet_recompute) or with Recompute.
           </p>
         </div>
         <div className="actions">
@@ -155,9 +167,18 @@ export default async function CapitalAccountPage({
         </div>
       </div>
 
-      <SectionRule>Buckets · aggregated balances (USD)</SectionRule>
+      <SectionRule>Capital · lifetime (USD)</SectionRule>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Kpi label="Contributed" value={fmtUsd(account.ledger.contributed)} />
+        <Kpi label="Capital returned" value={fmtUsd(account.ledger.returnedCapital)} />
+        <Kpi label="Profit distributed" value={fmtUsd(account.ledger.profitDistributed)} />
+        <Kpi label="Withdrawn" value={fmtUsd(account.ledger.withdrawn)} />
+      </div>
+
+      <SectionRule>Buckets · current balances (USD)</SectionRule>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <Kpi label="Cash (available)" value={fmtUsd(account.totals.cash)} />
+        <Kpi label="Cash in wallet" value={fmtUsd(account.totals.cash)} />
+        {account.ledger.hold > 0 && <Kpi label="On hold" value={fmtUsd(account.ledger.hold)} />}
         <Kpi
           label="Economic (incl. residual)"
           value={fmtUsd(account.totals.economic)}
@@ -178,7 +199,40 @@ export default async function CapitalAccountPage({
         />
       </div>
 
-      <SectionRule>{`Activity · recent movements (${movements.length})`}</SectionRule>
+      <SectionRule>{`Ledger · drawdowns & distributions (${ledgerTx.length})`}</SectionRule>
+      {ledgerTx.length === 0 ? (
+        <EmptyState
+          title="No drawdowns or distributions yet"
+          description="Received drawdowns and executed distributions appear here."
+        />
+      ) : (
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="data w-full">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th className="num">Amount</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ledgerTx.map((t) => (
+                  <tr key={t.id}>
+                    <td className="text-xs">{new Date(t.occurredAt).toISOString().slice(0, 10)}</td>
+                    <td className="text-xs">{t.transactionType.replace(/_/g, " ")}</td>
+                    <td className="num">{fmtUsd(t.amountUsdMinor)}</td>
+                    <td className="text-xs text-ink-3">{t.description ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <SectionRule>{`Activity · capital-account movements (${movements.length})`}</SectionRule>
       {movements.length === 0 ? (
         <EmptyState
           title="No wallet movements yet"

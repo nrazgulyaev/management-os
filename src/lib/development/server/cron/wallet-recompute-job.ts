@@ -1,23 +1,18 @@
 import "server-only";
 
-import { eq, sql } from "drizzle-orm";
-import { getDb, rowsOf } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
-import { investorWallets } from "@/lib/db/schema/investor-capital";
+import { recomputeWallets } from "@/lib/development/server/capital-account/capital-account-recompute";
 
 /**
- * Stage 4.B.2 — Wallet recompute (daily 03:00).
+ * Wallet / capital-account recompute (daily 03:05 Makassar).
  *
- * For each investor wallet, recomputes:
- *   - residual_inventory_value_minor = SUM(economic_claim_minor over
- *     this investor's active residual_unit_ownership_shares)
- *   - economic_balance_minor = cash + reinvestment + pending_distribution
- *                              + residual_inventory_value
- *   - last_recomputed_at = now()
- *
- * Idempotent — derived state recomputed from source-of-truth tables.
- * Job is read-only with respect to cash_balance / committed_balance —
- * those buckets are mutated only by recordWalletMovement.
+ * Rebuilds every wallet from its source ledgers (capital-account-recompute):
+ * legacy available / hold / lifetime totals from wallet_transactions, bucket
+ * balances from wallet_movements, residual-inventory value on ONE wallet per
+ * investor (the old job credited each of an investor's wallets with the full
+ * claim), and the unified economic balance. Row-locked per wallet; heals and
+ * reports drift. Idempotent.
  */
 export async function runDevOsWalletRecompute(
   handle: JobRunHandle,
@@ -31,52 +26,11 @@ export async function runDevOsWalletRecompute(
       error: "DB unavailable",
     };
   }
-
-  const wallets = await db.select().from(investorWallets);
-
-  let recomputed = 0;
-  let failed = 0;
-
-  for (const w of wallets) {
-    try {
-      const result = await db.execute<{ residual: string }>(sql`
-        SELECT COALESCE(SUM(s.economic_claim_minor), 0)::text AS residual
-          FROM residual_unit_ownership_shares s
-          JOIN capital_commitments cc ON cc.investor_id = s.investor_id
-         WHERE cc.id = ${w.commitmentId}
-      `);
-      const rows = rowsOf<{ residual: string }>(result);
-      const residual = rows[0]?.residual ?? "0";
-
-      const residualValue = BigInt(residual);
-      const economic =
-        BigInt(w.cashBalanceMinor) +
-        BigInt(w.reinvestmentBalanceMinor) +
-        BigInt(w.pendingDistributionMinor) +
-        residualValue;
-
-      await db
-        .update(investorWallets)
-        .set({
-          residualInventoryValueMinor: residualValue,
-          economicBalanceMinor: economic,
-          lastRecomputedAt: new Date(),
-        })
-        .where(eq(investorWallets.id, w.id));
-
-      recomputed++;
-    } catch (err) {
-      failed++;
-      await handle.event(
-        "error",
-        `wallet ${w.id} recompute failed: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
-  }
-
+  const res = await recomputeWallets(db);
+  for (const e of res.errors.slice(0, 20)) await handle.event("error", e);
   return {
-    status: failed === 0 ? "success" : "partial_success",
-    summary: `Recomputed ${recomputed} wallet(s)${failed ? `, ${failed} failed` : ""}.`,
-    metrics: { recomputed, failed },
+    status: res.failed === 0 ? "success" : "partial_success",
+    summary: `Recomputed ${res.recomputed} wallet(s)${res.healed ? `, healed drift on ${res.healed}` : ""}${res.failed ? `, ${res.failed} failed` : ""}.`,
+    metrics: { recomputed: res.recomputed, healed: res.healed, failed: res.failed },
   };
 }

@@ -19,6 +19,10 @@ import {
   reverseWalletMovement,
   recordCrossProjectMovement,
 } from "@/lib/development/server/capital-account/capital-account-actions";
+import { recomputeWallets } from "@/lib/development/server/capital-account/capital-account-recompute";
+import { requireDb } from "@/lib/db/client";
+import { requireInternalUser } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
 
 function pathFor(code: string) {
   return `/development-os/investors/${code}/capital-account`;
@@ -152,5 +156,26 @@ export async function moveCapitalAction(
       ok: false,
       error: e instanceof Error ? e.message : "Failed to move capital.",
     };
+  }
+}
+
+/**
+ * Recompute this investor's wallets from their source ledgers now (the same
+ * routine the nightly dev_os_wallet_recompute runs). Scoped to the caller's
+ * org: a foreign investor id matches no wallets.
+ */
+export async function recomputeCapitalAccountAction(input: {
+  code: string;
+  investorId: string;
+}): Promise<{ ok: true; recomputed: number; healed: number } | { ok: false; error: string }> {
+  try {
+    await requireInternalUser();
+    const organizationId = await requireOrgId();
+    const res = await recomputeWallets(requireDb(), { organizationId, investorId: input.investorId });
+    if (res.failed > 0) return { ok: false, error: res.errors[0] ?? "Recompute failed." };
+    revalidatePath(pathFor(input.code));
+    return { ok: true, recomputed: res.recomputed, healed: res.healed };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Recompute failed." };
   }
 }
