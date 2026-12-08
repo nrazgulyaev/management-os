@@ -21,6 +21,7 @@ import {
   RECEIVING_HOLD_STATUS_TONE,
 } from "@/lib/development/constants/receiving-constants";
 import { ReceivingDecisionPanel } from "@/components/development/inventory/receiving-decision-panel";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "PO receiving · Development OS" };
 export const dynamic = "force-dynamic";
@@ -252,7 +253,7 @@ export default async function ReceivingPoDetailPage({
                     {h.reason}
                   </TD>
                   <TD className="text-xs text-ink-tertiary">
-                    {new Date(h.createdAt).toLocaleString()}
+                    {new Date(h.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
                   </TD>
                 </TR>
               ))}

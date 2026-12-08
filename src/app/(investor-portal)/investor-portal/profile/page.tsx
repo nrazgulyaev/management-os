@@ -16,6 +16,7 @@ import {
   REPORTING_LANGUAGES,
   REPORTING_LANGUAGE_LABEL,
 } from "@/lib/development/constants/investor-constants";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Profile · Arconique Investor Portal",
@@ -143,7 +144,7 @@ export default async function PortalProfilePage({
             )}
             <Field
               label="Onboarded"
-              value={new Date(profile.onboardedAt).toLocaleDateString()}
+              value={new Date(profile.onboardedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
             />
           </dl>
         </section>

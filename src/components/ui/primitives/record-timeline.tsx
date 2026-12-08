@@ -29,6 +29,7 @@ import type {
   CrmActivityKind,
   CrmActivityView,
 } from "@/features/crm-activity/types";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 const ICON_FOR: Record<CrmActivityKind, React.ComponentType<{ className?: string }>> = {
   note: StickyNote,
@@ -70,7 +71,7 @@ function relativeTime(iso: string): string {
   if (hr < 24) return `${hr}h ago`;
   const day = Math.round(hr / 24);
   if (day < 30) return `${day}d ago`;
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE,
     day: "numeric",
     month: "short",
     year: "numeric",

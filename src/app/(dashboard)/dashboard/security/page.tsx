@@ -11,6 +11,7 @@ import { mapPoolAll } from "@/lib/db/map-pool";
 import { isAgentEnabledForCurrentOrg } from "@/features/ai-agents/is-agent-enabled-for-org";
 import { requireCabinetAccess } from "@/features/keystone/access";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Mgmt-P3 · Security cabinet — pixel pass to `cabinets/mgmt-p3/Security
@@ -64,7 +65,7 @@ function bucketLast7Days(
     const iso = d.toISOString().slice(0, 10);
     const n = counts.get(iso) ?? 0;
     out.push({
-      label: d.toLocaleDateString("en-US", { weekday: "narrow" }),
+      label: d.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, weekday: "narrow" }),
       count: n,
       quiet: n === 0,
     });
@@ -427,7 +428,7 @@ export default async function SecurityCabinetPage() {
                   className="flex flex-col gap-1 w-full hover:opacity-80"
                 >
                   <span className="mono text-[10.5px] uppercase tracking-[0.04em] text-ink-4">
-                    {new Date(o.createdAt).toLocaleDateString("en-US", {
+                    {new Date(o.createdAt).toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE,
                       day: "numeric",
                       month: "short",
                       hour: "numeric",

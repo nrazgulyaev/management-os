@@ -8,6 +8,7 @@ import { ProjectCard } from "@/components/projects/project-card";
 import type { HealthLevel } from "@/components/projects/health-pill";
 import { getDevelopmentProjects } from "@/lib/development/server/projects";
 import { computeHealth } from "@/features/projects/health";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Phase 2.2 dev-01 — Projects list refactored to the new card grid
@@ -173,7 +174,7 @@ export default async function ProjectsPage() {
           const budgetPct = totalUsd > 0 ? (budgetUsd / totalUsd) * 100 : 0;
           const { health, reason } = projectHealth(p);
           const handover = p.expectedHandover
-            ? new Date(p.expectedHandover).toLocaleDateString("en-US", {
+            ? new Date(p.expectedHandover).toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE,
                 month: "short",
                 year: "numeric",
               })

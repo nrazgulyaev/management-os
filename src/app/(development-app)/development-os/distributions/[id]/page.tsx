@@ -20,6 +20,7 @@ import {
   DISTRIBUTION_TYPE_LABEL,
   formatUsdMinor,
 } from "@/lib/development/constants/investor-constants";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Distribution detail · Development OS",
@@ -164,12 +165,12 @@ export default async function DistributionDetailPage({
           </HandoffBadge>
           <span>Trigger: {distribution.triggerReason.replace(/_/g, " ")}</span>
           <span>
-            Declared: {new Date(distribution.declaredAt).toLocaleString()}
+            Declared: {new Date(distribution.declaredAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
           </span>
           <span>Effective: {distribution.effectiveDate}</span>
           {distribution.completedAt && (
             <span>
-              Completed: {new Date(distribution.completedAt).toLocaleString()}
+              Completed: {new Date(distribution.completedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
             </span>
           )}
         </div>

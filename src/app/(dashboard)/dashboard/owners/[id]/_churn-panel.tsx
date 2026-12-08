@@ -32,6 +32,7 @@ import {
 } from "@/features/owners/churn-actions";
 import type { OwnerChurnView } from "@/features/owners/retention-churn-service";
 import type { InterventionKind } from "@/features/owners/retention-churn";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 const SCORE_TONE: Record<"ok" | "watch" | "flag", string> = {
   ok: "text-success",
@@ -49,7 +50,7 @@ function fmtDate(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? iso
-    : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+    : d.toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE, year: "numeric", month: "short", day: "numeric" });
 }
 
 /** Generic form-action button bound to a churn action. */

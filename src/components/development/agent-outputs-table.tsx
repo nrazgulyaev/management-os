@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 const STATUS_TONE: Record<
   string,
@@ -68,7 +69,7 @@ export function AgentOutputsTable({
               <Badge tone={STATUS_TONE[o.status] ?? "neutral"}>{o.status}</Badge>
             </td>
             <td className="text-xs text-ink-tertiary">
-              {new Date(o.createdAt).toLocaleDateString()}
+              {new Date(o.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
             </td>
           </tr>
         ))}

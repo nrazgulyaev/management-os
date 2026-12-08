@@ -13,6 +13,7 @@ import {
   type WpStatus,
   type WorkPackageRow,
 } from "@/lib/development/server/cabinets/project-manager-cabinet-queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Phase 2.2 dev-01 — PM cabinet reframed as the personal queue
@@ -280,7 +281,7 @@ export default async function ProjectManagerPage() {
           {digest ? (
             <>
               <div className="label label-amber mt-1">
-                FILED {new Date(digest.createdAt).toLocaleString()} BY AI · {digest.outputCode}
+                FILED {new Date(digest.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })} BY AI · {digest.outputCode}
               </div>
               <div className="mt-3.5 text-[13.5px] leading-[1.6] text-ink-2">
                 <p className="m-0 mb-2.5 text-ink font-medium">{digest.title}</p>

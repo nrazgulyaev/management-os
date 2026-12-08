@@ -20,6 +20,7 @@ import {
   uploadDocumentAction,
   getDocumentSignedUrlAction,
 } from "@/features/storage/storage-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export interface LeadDocumentDTO {
   id: string;
@@ -80,7 +81,7 @@ export function LeadDocumentsTab({
                 <div className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-ink-tertiary mt-0.5">
                   {d.documentType}
                   {sizeLabel(d.sizeBytes) ? ` · ${sizeLabel(d.sizeBytes)}` : ""}
-                  {` · ${new Date(d.createdAt).toLocaleDateString()}`}
+                  {` · ${new Date(d.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}`}
                 </div>
               </div>
               <HandoffBadge tone={d.visibility === "internal" || d.visibility === "operator_only" ? "soft" : "info"}>

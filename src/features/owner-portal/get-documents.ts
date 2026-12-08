@@ -17,6 +17,7 @@ import { getDb } from "@/lib/db/client";
 import { documents } from "@/lib/db/schema/documents";
 import { getOwnerOrgId } from "@/features/owner-portal/owner-context";
 import type { DocKind, DocStatus } from "@/components/owner-portal/doc-row";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export interface OwnerDocument {
   id: string;
@@ -120,7 +121,7 @@ function statusForRow(row: {
   return undefined;
 }
 
-const DATE_LABEL_FMT = new Intl.DateTimeFormat("en-GB", {
+const DATE_LABEL_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE,
   day: "2-digit",
   month: "short",
   year: "numeric",

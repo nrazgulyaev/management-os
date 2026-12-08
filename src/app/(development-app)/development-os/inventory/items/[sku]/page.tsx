@@ -12,6 +12,7 @@ import {
   listInventoryMovements,
 } from "@/lib/development/server/inventory/inventory-queries";
 import { InventoryItemControls } from "./_item-controls";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Item · Development OS" };
 export const dynamic = "force-dynamic";
@@ -143,7 +144,7 @@ export default async function InventoryItemDetailPage({
                   <TDNum>{Number(b.quantityAvailable).toFixed(2)}</TDNum>
                   <TD className="text-xs">
                     {b.lastMovementAt
-                      ? new Date(b.lastMovementAt).toLocaleString()
+                      ? new Date(b.lastMovementAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
                       : "—"}
                   </TD>
                 </TR>

@@ -19,6 +19,7 @@ import {
 } from "@/lib/db/schema/sales";
 import { InvoicePdf, type InvoicePdfData, type InvoicePdfLineItem } from "./invoice-pdf";
 import type { InvoiceLanguage } from "./invoice-translations";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Renders an invoice PDF buffer from a `contract_milestones` row.
@@ -73,7 +74,7 @@ function fmtDate(iso: string | null | undefined, lang: InvoiceLanguage): string 
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const locale = lang === "ru" ? "ru-RU" : lang === "id" ? "id-ID" : "en-GB";
-  return new Intl.DateTimeFormat(locale, {
+  return new Intl.DateTimeFormat(locale, { timeZone: APP_TIME_ZONE,
     day: "numeric",
     month: "short",
     year: "numeric",

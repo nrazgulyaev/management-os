@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db/client";
 import { taskAttachments } from "@/lib/db/schema/operations";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import type { PhotoEvidenceItem } from "@/components/award";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 const TASK_ATTACHMENTS_BUCKET = "task-attachments";
 
@@ -89,7 +90,7 @@ export async function loadOperationTaskPhotos(
         status,
         caption: r.caption ?? undefined,
         timestamp: r.createdAt
-          ? new Date(r.createdAt).toLocaleString()
+          ? new Date(r.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
           : undefined,
         alt: r.caption ?? "Task photo",
       };

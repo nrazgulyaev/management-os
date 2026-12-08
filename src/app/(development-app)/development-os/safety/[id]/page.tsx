@@ -16,6 +16,7 @@ import {
 import { SafetyStatusControl } from "../_status-control";
 import { SafetyEvidenceGallery } from "./_evidence-gallery";
 import { SafetyEvidenceUploadZone } from "./_evidence-upload-zone";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Safety incident · Development OS" };
 export const dynamic = "force-dynamic";
@@ -182,7 +183,7 @@ export default async function SafetyIncidentDetailPage({
               label="Resolved at"
               value={
                 incident.resolvedAt
-                  ? new Date(incident.resolvedAt).toLocaleString()
+                  ? new Date(incident.resolvedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
                   : "—"
               }
             />

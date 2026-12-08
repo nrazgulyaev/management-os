@@ -6,6 +6,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { safeQuery } from "@/lib/development/safe-query";
 import { listDigests } from "@/lib/development/server/executive-digest/digest-queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Dev OS Executive cabinet — digest archive.
@@ -150,7 +151,7 @@ export default async function ExecutiveDigestArchivePage() {
                     </HandoffBadge>
                   </td>
                   <td className="mono text-[11px] text-[var(--ink-3)]">
-                    {new Date(d.createdAt).toLocaleDateString()}
+                    {new Date(d.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                   </td>
                 </tr>
               ))}

@@ -3,6 +3,7 @@ import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listStaff, listPayrollRuns, getPayrollSummary } from "@/features/payroll/services";
 import { RunPayroll } from "./run-payroll";
 import { StaffRowActions } from "./staff-row-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Payroll · Staff cost" };
 export const dynamic = "force-dynamic";
@@ -207,7 +208,7 @@ export default async function PayrollPage() {
                     {fmtMoney(r.totalMinor, r.currency)}
                   </td>
                   <td className="mono text-[11px] text-ink-4">
-                    {new Date(r.postedAt).toLocaleDateString("en-GB")}
+                    {new Date(r.postedAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE })}
                   </td>
                   <td className="flex items-center gap-1.5">
                     <Link href={`/dashboard/payroll/runs/${r.id}`} className="btn btn-ghost btn-sm">

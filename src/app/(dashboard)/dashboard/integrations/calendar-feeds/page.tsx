@@ -11,6 +11,7 @@ import { listVillas } from "@/features/villas/services";
 import { listBookingChannels } from "@/features/channels/services";
 import { SettingsRowActions } from "@/components/dashboard/settings/settings-row-actions";
 import { NoItemsYet } from "@/components/ui/primitives";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Calendar feeds" };
 export const dynamic = "force-dynamic";
@@ -87,9 +88,9 @@ export default async function CalendarFeedsPage() {
                     {f.villaCode ?? "—"}
                     {f.projectName ? ` · ${f.projectName}` : ""} · {f.eventCount} events ·{" "}
                     {f.lastSuccessAt
-                      ? `last successful sync ${new Date(f.lastSuccessAt).toLocaleString()}`
+                      ? `last successful sync ${new Date(f.lastSuccessAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}`
                       : f.lastSyncedAt
-                        ? `last attempt ${new Date(f.lastSyncedAt).toLocaleString()} · never succeeded`
+                        ? `last attempt ${new Date(f.lastSyncedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })} · never succeeded`
                         : "never synced"}
                   </div>
                   {f.lastError && (

@@ -8,6 +8,7 @@ import { mockVillas } from "@/lib/mock/villas";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, Clock } from "lucide-react";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export function OperationsBoard() {
   return (
@@ -61,11 +62,11 @@ export function OperationsBoard() {
               <div className="mt-auto pt-3 border-t border-line-soft flex items-center justify-between text-xs">
                 {v.nextArrival ? (
                   <span className="text-ink-secondary">
-                    Arr {new Date(v.nextArrival.dateISO).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} · {v.nextArrival.nights}n
+                    Arr {new Date(v.nextArrival.dateISO).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, day: "2-digit", month: "short" })} · {v.nextArrival.nights}n
                   </span>
                 ) : v.nextDeparture ? (
                   <span className="text-ink-secondary">
-                    Dep {new Date(v.nextDeparture.dateISO).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
+                    Dep {new Date(v.nextDeparture.dateISO).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, day: "2-digit", month: "short" })}
                   </span>
                 ) : (
                   <span className="text-ink-tertiary">No upcoming</span>

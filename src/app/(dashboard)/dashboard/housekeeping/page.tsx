@@ -24,6 +24,7 @@ import { listOperationTasks } from "@/features/operations/services";
 import { loadOperationTaskPhotos } from "@/lib/development/server/operations/task-photo-queries";
 import { loadHousekeepingSchedulerOutputs } from "@/lib/development/server/ai/housekeeping-scheduler-queries";
 import { isAgentEnabledForCurrentOrg } from "@/features/ai-agents/is-agent-enabled-for-org";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Mega-Sprint / Phase 9 — Housekeeping cabinet apex at
@@ -47,8 +48,8 @@ export const dynamic = "force-dynamic";
 
 function todayLabel(now: Date): string {
   const day = now.getDate();
-  const weekday = now.toLocaleDateString("en-US", { weekday: "short" });
-  const month = now.toLocaleDateString("en-US", { month: "long" });
+  const weekday = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, weekday: "short" });
+  const month = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, month: "long" });
   return `${day} · ${weekday}, ${month}`;
 }
 
@@ -81,7 +82,7 @@ function bucketLast7Days(
     const iso = d.toISOString().slice(0, 10);
     const n = counts.get(iso) ?? 0;
     out.push({
-      label: d.toLocaleDateString("en-US", { weekday: "narrow" }),
+      label: d.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, weekday: "narrow" }),
       value: Math.max(n, 1),
       status: n > 0 ? "active" : "inactive",
       caption: n > 0 ? String(n) : undefined,
@@ -444,7 +445,7 @@ export default async function HousekeepingCabinetPage() {
                     className="rounded-3xl border border-line-soft bg-gradient-ink-deep text-ink-inverse shadow-soft-card p-5 md:p-6 flex flex-col gap-2 hover:opacity-95 transition-opacity"
                   >
                     <span className="text-[10px] font-mono uppercase tracking-[0.16em] opacity-70">
-                      {new Date(o.createdAt).toLocaleDateString("en-US", {
+                      {new Date(o.createdAt).toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE,
                         day: "numeric",
                         month: "short",
                         hour: "numeric",

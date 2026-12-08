@@ -20,6 +20,7 @@ import {
   type PortalRequestStatus,
   type PortalRequestType,
 } from "@/lib/development/constants/investor-request-constants";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "My requests · Arconique Investor Portal",
@@ -157,7 +158,7 @@ export default async function PortalRequestsPage() {
                         </span>
                       </div>
                       <div className="mt-0.5 text-xs text-ink-tertiary">
-                        Submitted {new Date(r.submittedAt).toLocaleDateString()}
+                        Submitted {new Date(r.submittedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                         {r.preferredExecutionDate
                           ? ` · preferred ${r.preferredExecutionDate}`
                           : ""}
@@ -194,7 +195,7 @@ export default async function PortalRequestsPage() {
                       )}
                       {r.status === "executed" && r.executedAt && (
                         <p className="text-xs text-success">
-                          Executed {new Date(r.executedAt).toLocaleString()} —
+                          Executed {new Date(r.executedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })} —
                           see your wallet ledger for the resulting movement.
                         </p>
                       )}

@@ -12,6 +12,7 @@ import {
 } from "@/lib/development/server/risk-radar/risk-radar-queries";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { AlertActions } from "./_alert-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /** Pull a project id out of the alert's affectedEntities JSONB, if present. */
 function firstProjectId(affected: unknown): string | null {
@@ -69,7 +70,7 @@ export default async function RiskAlertDetailPage({
           </div>
           <h1>{alert.title}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`${alert.alertCategory} · detected ${new Date(alert.detectedAt).toLocaleString()}`}
+            {`${alert.alertCategory} · detected ${new Date(alert.detectedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}`}
           </p>
         </div>
         <div className="actions">
@@ -174,7 +175,7 @@ export default async function RiskAlertDetailPage({
                   <TD>
                     <HandoffBadge tone="soft">{s.status}</HandoffBadge>
                   </TD>
-                  <TD>{new Date(s.detectedAt).toLocaleDateString()}</TD>
+                  <TD>{new Date(s.detectedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}</TD>
                   <TD className="max-w-xs">
                     <span className="text-xs text-ink-secondary line-clamp-2">
                       {s.resolutionNotes ??
@@ -237,7 +238,7 @@ export default async function RiskAlertDetailPage({
           <div className="label mb-2.5">Resolution</div>
           <Card padding="default">
             <p className="text-sm">
-              Resolved at {new Date(alert.resolvedAt).toLocaleString()}.
+              Resolved at {new Date(alert.resolvedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}.
             </p>
             {alert.resolutionNotes && (
               <p className="text-sm text-ink-secondary mt-2">

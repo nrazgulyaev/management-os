@@ -15,6 +15,7 @@ import type { AgentTone } from "@/components/ai-agents/agent-card";
 import { toHyphenated } from "@/features/ai-agents/registry";
 import { AGENT_STATUS_LABEL } from "@/features/ai-agents/agent-config-keys";
 import { HubHeaderActions, type HubAgentOption } from "./_hub-header-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Phase 2.1 PR 4 — Mgmt AI Hub catalog refactor.
@@ -73,7 +74,7 @@ function fmtCostUsd(minor: bigint): string {
 }
 
 function fmtTime(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB", {
+  return new Date(iso).toLocaleString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "numeric",
     month: "short",
     hour: "2-digit",

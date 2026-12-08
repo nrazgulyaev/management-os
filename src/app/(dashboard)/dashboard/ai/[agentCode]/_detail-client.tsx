@@ -19,6 +19,7 @@ import { AgentComposer } from "@/components/ai-agents/agent-composer";
 import { useAgentStream } from "@/features/ai-agents/use-stream";
 import { Modal, ModalHeader, ModalBody, ModalFooter } from "@/components/ui/modal";
 import { routeAgentReplyToHuman } from "@/lib/development/server/ai-outputs/route-to-human-action";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export interface AgentDetailClientProps {
   agentCode: string;
@@ -74,7 +75,7 @@ export function AgentDetailClient({
 
   async function handleSubmit(prompt: string) {
     const now = new Date();
-    const ts = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    const ts = now.toLocaleTimeString("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", minute: "2-digit" });
     const userMsg: AgentTranscriptMessage = {
       id: `u-${now.getTime()}`,
       actor: "user",
@@ -89,7 +90,7 @@ export function AgentDetailClient({
     const replyMsg: AgentTranscriptMessage = {
       id: `a-${Date.now()}`,
       actor: "agent",
-      timestamp: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+      timestamp: new Date().toLocaleTimeString("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", minute: "2-digit" }),
       body: reply,
       confidence: 92,
     };

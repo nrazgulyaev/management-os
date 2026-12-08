@@ -25,6 +25,7 @@ import {
   listMyVillas,
 } from "@/features/owner-portal/owner-portal-queries";
 import { maskedGuestLabel } from "@/features/owner-portal/guest-privacy";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export interface OwnerHomeUpcoming {
   id: string;
@@ -224,7 +225,7 @@ async function readHome(ownerId: string): Promise<OwnerHome> {
           periodLabel: pending.monthLabel,
         }
       : null,
-    nextStatementLabel: nextStmt.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+    nextStatementLabel: nextStmt.toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, day: "numeric", month: "short" }),
     villas: villas.map((v) => ({
       id: v.villaId,
       href: `/owner/villas/${v.villaId}`,

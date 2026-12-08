@@ -33,6 +33,7 @@ import {
   type CaptureFrameRow,
   type ZoneChip,
 } from "@/lib/development/server/cabinets/site-supervisor-capture-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 type Mode = "idle" | "note" | "incident";
 
@@ -134,7 +135,7 @@ export function CaptureConsole({
             {projectLabel ?? "On-site capture"}
           </div>
           <div className="mono text-[11px] text-white/65 mt-0.5">
-            {new Date().toLocaleDateString("en-GB", {
+            {new Date().toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE,
               day: "numeric",
               month: "short",
             })}{" "}
@@ -432,7 +433,7 @@ export function CaptureConsole({
                       <FrameSeverity f={f} />
                       {f.activeZone && <span>{f.activeZone}</span>}
                       <span>
-                        {new Date(f.capturedAt).toLocaleTimeString("en-GB", {
+                        {new Date(f.capturedAt).toLocaleTimeString("en-GB", { timeZone: APP_TIME_ZONE,
                           hour: "2-digit",
                           minute: "2-digit",
                         })}

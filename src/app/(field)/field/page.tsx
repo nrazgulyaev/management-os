@@ -8,6 +8,7 @@ import { listTasksForCurrentStaff, type OperationTaskRow } from "@/features/oper
 import { listCurrentReadiness } from "@/features/readiness/services";
 import { isDbConfigured } from "@/lib/env";
 import type { WithSource } from "@/features/types";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Today — Field" };
 export const dynamic = "force-dynamic";
@@ -275,7 +276,7 @@ export default async function FieldHome() {
     doneToday: closed.filter((t) => t.completedAt).length,
   };
 
-  const dateLabel = new Date().toLocaleDateString(undefined, {
+  const dateLabel = new Date().toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE,
     weekday: "long",
     day: "numeric",
     month: "long",

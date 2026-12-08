@@ -11,6 +11,7 @@ import { lookupChangeOrderApproval } from "@/lib/development/server/change-order
 import { listApprovalThresholds } from "@/lib/development/server/procurement/procurement-actions";
 import { safeQuery } from "@/lib/development/safe-query";
 import { ChangeOrderControls } from "./_controls";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Change order · Development OS" };
 export const dynamic = "force-dynamic";
@@ -157,7 +158,7 @@ export default async function ChangeOrderDetailPage({
               <Field
                 label="Approved at"
                 value={
-                  co.approvedAt ? new Date(co.approvedAt).toLocaleString() : "—"
+                  co.approvedAt ? new Date(co.approvedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"
                 }
               />
             </div>

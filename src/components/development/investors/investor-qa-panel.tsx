@@ -12,6 +12,7 @@ import {
   rejectInvestorDraft,
   markInvestorDraftSent,
 } from "@/lib/development/server/investor-qa-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Inline HITL panel on the investor detail page. Two parts:
@@ -172,7 +173,7 @@ function DraftCard({ draft }: { draft: DraftRow }) {
           </span>
         </div>
         <span className="text-[11px] text-ink-tertiary">
-          {new Date(draft.generatedAt).toLocaleString()}
+          {new Date(draft.generatedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
         </span>
       </div>
 
@@ -332,7 +333,7 @@ function DraftCard({ draft }: { draft: DraftRow }) {
 
       {draft.status === "sent" && draft.sentAt && (
         <div className="text-[11px] text-ink-tertiary border-t border-line-soft pt-2">
-          Sent {new Date(draft.sentAt).toLocaleString()}
+          Sent {new Date(draft.sentAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
           {draft.sentVia ? ` via ${draft.sentVia}` : ""}
         </div>
       )}

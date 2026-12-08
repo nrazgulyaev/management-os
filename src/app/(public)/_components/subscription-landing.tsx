@@ -8,6 +8,7 @@ import {
   type TierKey,
 } from "@/lib/marketing/pricing-tiers";
 import { packagingKeyFor } from "@/lib/billing/marketing-mapping";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Sprint _handoff/ Task 2 — subscription landing.
@@ -68,7 +69,7 @@ function signupHref(plan: PlanKind, tier: TierKey): string {
   return `/signup?packaging_key=${packagingKeyFor(plan, tier)}&cycle=monthly&product=${product}`;
 }
 
-const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
+const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE,
   day: "numeric",
   month: "long",
   year: "numeric",

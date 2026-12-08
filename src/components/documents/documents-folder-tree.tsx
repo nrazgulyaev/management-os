@@ -10,6 +10,7 @@ import {
   metaFor,
 } from "@/features/documents/category-meta";
 import { EmptyState } from "@/components/ui/empty-state";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Folder-tree browser variant of the documents vault (mockup variant B).
@@ -50,7 +51,7 @@ interface TopFolder {
 
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-GB", {
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "2-digit",
     month: "short",
   });

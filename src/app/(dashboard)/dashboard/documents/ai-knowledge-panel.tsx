@@ -21,6 +21,7 @@ import type {
   DocAgentAssignment,
   OrgAgentOption,
 } from "./ai-knowledge-queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * DOCS-AI-FEED — "Feed to AI agent" panel from the Documents Live mock.
@@ -48,7 +49,7 @@ const EXTRACTABLE_MIMES = new Set([
 const PROCESSING_STATUSES = new Set(["pending", "chunking", "embedding"]);
 
 function fmt(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", {
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "2-digit",
     month: "short",
   });

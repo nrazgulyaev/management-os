@@ -11,6 +11,7 @@ import {
   editAndApproveAnalysis,
   rejectAnalysis,
 } from "@/lib/development/server/construction-analysis-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Inline HITL card for the Construction Supervisor draft on a site
@@ -153,7 +154,7 @@ export function ConstructionAnalysisCard({
           )}
         </div>
         <span className="text-[11px] text-ink-tertiary">
-          {new Date(analysis.generatedAt).toLocaleString()}
+          {new Date(analysis.generatedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
         </span>
       </div>
 
@@ -345,7 +346,7 @@ export function ConstructionAnalysisCard({
 
       {isApproved && analysis.reviewedAt && (
         <div className="text-[11px] text-ink-tertiary border-t border-line-soft pt-2">
-          Reviewed {new Date(analysis.reviewedAt).toLocaleString()}
+          Reviewed {new Date(analysis.reviewedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
         </div>
       )}
     </div>

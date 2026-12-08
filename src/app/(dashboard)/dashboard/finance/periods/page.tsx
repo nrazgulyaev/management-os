@@ -4,6 +4,7 @@ import { DbStatusNotice } from "@/components/admin/db-status";
 import { listStatementPeriods } from "@/features/finance/services";
 import { PeriodPill } from "@/components/finance/period-pill";
 import { PeriodAddButton } from "@/components/finance/period-add-button";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Statement periods" };
 export const dynamic = "force-dynamic";
@@ -59,7 +60,7 @@ export default async function PeriodsPage() {
                   <PeriodPill status={p.status} />
                 </TD>
                 <TD className="text-xs text-ink-tertiary tabular-nums">
-                  {p.closedAt ? new Date(p.closedAt).toLocaleDateString("en-GB") : "—"}
+                  {p.closedAt ? new Date(p.closedAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE }) : "—"}
                 </TD>
               </TR>
             ))

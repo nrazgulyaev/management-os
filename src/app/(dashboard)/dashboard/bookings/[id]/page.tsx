@@ -41,6 +41,7 @@ import {
 import type { WithSource } from "@/features/types";
 import { mapPoolAll } from "@/lib/db/map-pool";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Booking" };
 export const dynamic = "force-dynamic";
@@ -62,7 +63,7 @@ function dateLong(iso: string): string {
 }
 function dateTimeLabel(iso: string): string {
   const d = new Date(iso);
-  return `${d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })} · ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  return `${d.toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, day: "2-digit", month: "short", year: "numeric" })} · ${d.toLocaleTimeString("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", minute: "2-digit" })}`;
 }
 function ago(iso: string): string {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));

@@ -10,6 +10,7 @@ import {
   markExtractionDuplicate,
   regenerateExtraction,
 } from "@/lib/development/server/document-extraction-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * HITL review panel for an `ai_document_extractions` row. For receipts
@@ -433,7 +434,7 @@ export function ExtractionReviewPanel({
       {isFinal && (
         <div className="text-[11px] text-ink-tertiary border-t border-line-soft pt-2">
           {extraction.reviewedAt
-            ? `Reviewed ${new Date(extraction.reviewedAt).toLocaleString()}`
+            ? `Reviewed ${new Date(extraction.reviewedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}`
             : "Final state"}
           {extraction.createdTransactionId
             ? ` — linked to transaction ${extraction.createdTransactionId.slice(0, 8)}`

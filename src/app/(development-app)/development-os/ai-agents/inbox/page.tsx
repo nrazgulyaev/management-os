@@ -9,6 +9,7 @@ import { agentOutputs } from "@/lib/db/schema/ai-agents";
 import { safeQuery } from "@/lib/development/safe-query";
 
 import { requireOrgId } from "@/features/auth/require-org";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 export const metadata: Metadata = {
   title: "AI agents inbox · Development OS",
 };
@@ -146,7 +147,7 @@ export default async function AgentsInboxPage() {
                       </HandoffBadge>
                     </td>
                     <td className="text-xs text-ink-3">
-                      {new Date(o.createdAt).toLocaleDateString()}
+                      {new Date(o.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                     </td>
                   </tr>
                 );

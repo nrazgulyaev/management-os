@@ -5,6 +5,7 @@ import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { listConversationThreads } from "@/lib/development/server/conversation-review/conversation-queries";
 import { safeQuery } from "@/lib/development/safe-query";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Sales conversations · Marketing",
@@ -67,7 +68,7 @@ export default async function ConversationsPage() {
                       {t.totalMessageCount}
                     </td>
                     <td className="text-xs text-ink-3">
-                      {new Date(t.lastMessageAt).toLocaleDateString()}
+                      {new Date(t.lastMessageAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                     </td>
                     <td>
                       <HandoffBadge tone={t.consentToAnalyze ? "ok" : "soft"}>

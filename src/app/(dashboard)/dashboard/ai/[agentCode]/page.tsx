@@ -14,9 +14,10 @@ import {
 } from "@/features/ai-agents/agent-detail-queries";
 import { AgentDetailClient } from "./_detail-client";
 import { AgentHeaderActions } from "./_header-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 function fmtRunTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-GB", {
+  return new Date(iso).toLocaleTimeString("en-GB", { timeZone: APP_TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
   });

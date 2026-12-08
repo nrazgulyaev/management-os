@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -40,5 +41,5 @@ export function formatDate(input: string | Date, variant: "long" | "short" = "sh
     variant === "long"
       ? { day: "numeric", month: "long", year: "numeric" }
       : { day: "numeric", month: "short", year: "numeric" };
-  return new Intl.DateTimeFormat("en-GB", opts).format(d);
+  return new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, ...opts }).format(d);
 }

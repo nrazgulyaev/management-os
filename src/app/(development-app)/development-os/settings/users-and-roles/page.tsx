@@ -12,6 +12,7 @@ import {
   GrantRoleModalForm,
   RevokeRoleButton,
 } from "./_role-controls";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Users & roles · Settings" };
 export const dynamic = "force-dynamic";
@@ -139,7 +140,7 @@ export default async function UsersAndRolesAdminPage() {
                       {r.is_primary && <HandoffBadge tone="ok">primary</HandoffBadge>}
                     </td>
                     <td className="text-[12px] text-ink-3">
-                      {new Date(r.granted_at).toLocaleDateString()}
+                      {new Date(r.granted_at).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                     </td>
                     <td className="text-right">
                       <RevokeRoleButton roleId={r.role_id} />

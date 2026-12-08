@@ -5,6 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { ownerStatements, statementLines, statementPeriods } from "@/lib/db/schema/finance";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * STATEMENT-1 — Owner statement generation engine.
@@ -92,7 +93,7 @@ export async function resolveOrCreatePeriod(
     .where(eq(statementPeriods.periodStart, periodStart))
     .limit(1);
   if (existing[0]) return existing[0].id;
-  const label = new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", {
+  const label = new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", { timeZone: APP_TIME_ZONE,
     month: "long",
     year: "numeric",
   });

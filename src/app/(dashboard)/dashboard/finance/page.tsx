@@ -20,6 +20,7 @@ import {
 } from "@/features/finance/statement-actions";
 import { requireCabinetAccess } from "@/features/keystone/access";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * STATEMENT-1 — Mgmt OS Finance cabinet upgraded to the real engine.
@@ -96,12 +97,12 @@ function StatementDetailCard({ detail }: { detail: RealStatementDetail }) {
           <HandoffBadge tone={status.tone}>{status.label}</HandoffBadge>
           {detail.approvedAt && (
             <span className="mono text-[10px] text-ink-4">
-              Approved {new Date(detail.approvedAt).toLocaleDateString("en-GB")}
+              Approved {new Date(detail.approvedAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE })}
             </span>
           )}
           {detail.sentAt && (
             <span className="mono text-[10px] text-ink-4">
-              Sent {new Date(detail.sentAt).toLocaleDateString("en-GB")} → {detail.sentToEmail ?? "—"}
+              Sent {new Date(detail.sentAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE })} → {detail.sentToEmail ?? "—"}
             </span>
           )}
         </div>

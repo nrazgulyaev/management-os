@@ -15,6 +15,7 @@ import {
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { listBulkImportJobs } from "@/lib/development/server/bulk-import/import-actions";
 import { safeQuery } from "@/lib/development/safe-query";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Bulk import jobs · Development OS" };
 export const dynamic = "force-dynamic";
@@ -114,7 +115,7 @@ export default async function BulkImportJobsPage() {
                   <TDNum>{j.successfulRows}</TDNum>
                   <TDNum>{j.failedRows}</TDNum>
                   <TD className="text-xs text-ink-tertiary">
-                    {new Date(j.initiatedAt).toLocaleString()}
+                    {new Date(j.initiatedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
                   </TD>
                 </TR>
               ))}

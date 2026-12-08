@@ -8,6 +8,7 @@ import { listCurrentReadiness } from "@/features/readiness/services";
 import { listVillas } from "@/features/villas/services";
 import { listArrivals } from "@/features/front-office/services";
 import { ReadinessSetForm } from "@/components/readiness/readiness-set-form";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Readiness" };
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ const BLOCKED_STATUSES = new Set(["out_of_order", "maintenance_block"]);
 
 function fmtSince(iso: string): string {
   return new Date(iso)
-    .toLocaleString("en-GB", {
+    .toLocaleString("en-GB", { timeZone: APP_TIME_ZONE,
       day: "numeric",
       month: "short",
       hour: "2-digit",

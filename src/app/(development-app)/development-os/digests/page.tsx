@@ -6,6 +6,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { listDigests } from "@/lib/development/server/executive-digest/digest-queries";
 import { safeQuery } from "@/lib/development/safe-query";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Executive digests · Development OS",
@@ -96,7 +97,7 @@ export default async function DigestsListPage() {
                   </td>
                   <td className="text-xs">{d.aiGenerated ? "✓" : "—"}</td>
                   <td className="text-xs text-ink-tertiary">
-                    {new Date(d.createdAt).toLocaleDateString()}
+                    {new Date(d.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                   </td>
                 </tr>
               ))}

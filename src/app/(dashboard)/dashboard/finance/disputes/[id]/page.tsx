@@ -6,6 +6,7 @@ import { DisputeReplyForm } from "@/components/finance/dispute-reply-form";
 import { resolveDisputeAndReissue } from "@/features/finance/statement-actions";
 import { formatMoneyMinor } from "@/lib/money";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Dispute" };
 export const dynamic = "force-dynamic";
@@ -91,7 +92,7 @@ export default async function DisputeThreadPage({
                 >
                   <div className="text-[11px] uppercase tracking-wide text-ink-tertiary mb-1">
                     {actorName(m.actorKind, t.ownerName)} ·{" "}
-                    {new Date(m.sentAt).toLocaleDateString("en-GB", {
+                    {new Date(m.sentAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE,
                       day: "2-digit",
                       month: "short",
                     })}

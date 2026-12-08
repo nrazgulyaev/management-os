@@ -7,6 +7,7 @@ import { siteReportPhotos } from "@/lib/db/schema/site-operations";
 import { documents } from "@/lib/db/schema/documents";
 import { getSiteReportPhotoUrl } from "@/lib/development/server/photo-upload-actions";
 import type { PhotoEvidenceItem } from "@/components/award";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Sprint MD-2.A — Photo aggregator for the
@@ -83,7 +84,7 @@ export async function loadSiteReportPhotos(
       status,
       caption: r.caption ?? undefined,
       timestamp: r.photoTakenAt
-        ? new Date(r.photoTakenAt).toLocaleString()
+        ? new Date(r.photoTakenAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
         : undefined,
       alt: r.caption ?? "Site photo",
     };

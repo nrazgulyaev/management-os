@@ -17,6 +17,7 @@ import {
   formatUsdMinor,
 } from "@/lib/development/constants/investor-constants";
 import { safeQuery } from "@/lib/development/safe-query";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Distributions · Development OS",
@@ -260,7 +261,7 @@ export default async function DistributionsPage({
                         {d.triggerReason.replace(/_/g, " ")}
                       </TD>
                       <TD className="text-xs">
-                        {new Date(d.declaredAt).toLocaleDateString()}
+                        {new Date(d.declaredAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                       </TD>
                       <TD className="text-xs">{d.effectiveDate}</TD>
                       <TDNum>{d.allocationCount}</TDNum>

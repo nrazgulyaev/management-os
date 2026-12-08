@@ -9,6 +9,7 @@ import {
 } from "@/lib/development/server/risk-radar/risk-radar-queries";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { ExecutiveRiskActions } from "./_risk-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Dev OS Executive cabinet — single-risk investigation.
@@ -123,7 +124,7 @@ export default async function ExecutiveRiskDetailPage({
               />
               <KvRow
                 k="detected"
-                v={`${new Date(alert.detectedAt).toLocaleString()} (${daysAgo(alert.detectedAt)})`}
+                v={`${new Date(alert.detectedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })} (${daysAgo(alert.detectedAt)})`}
               />
               <KvRow
                 k="source"
@@ -143,13 +144,13 @@ export default async function ExecutiveRiskDetailPage({
               {alert.acknowledgedAt && (
                 <KvRow
                   k="acknowledged"
-                  v={new Date(alert.acknowledgedAt).toLocaleString()}
+                  v={new Date(alert.acknowledgedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
                 />
               )}
               {alert.resolvedAt && (
                 <KvRow
                   k="resolved"
-                  v={new Date(alert.resolvedAt).toLocaleString()}
+                  v={new Date(alert.resolvedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
                 />
               )}
             </div>
@@ -190,7 +191,7 @@ export default async function ExecutiveRiskDetailPage({
                         </Link>
                         <div className="mono text-[10px] text-[var(--ink-3)]">
                           {s.alertCode} ·{" "}
-                          {new Date(s.detectedAt).toLocaleDateString()}
+                          {new Date(s.detectedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                         </div>
                       </td>
                       <td>

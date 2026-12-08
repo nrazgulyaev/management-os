@@ -6,6 +6,7 @@ import {
   HandoffBadge,
 } from "@/components/dashboard/primitives";
 import type { DigestListRow } from "@/features/digests/queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * DAILY-DIGEST-SPRINT-1 P4.2 — shared digest list view.
@@ -48,7 +49,7 @@ function digestStamp(iso: string): string {
     then.getFullYear() === now.getFullYear() &&
     then.getMonth() === now.getMonth() &&
     then.getDate() === now.getDate();
-  const time = then.toLocaleTimeString("en-GB", {
+  const time = then.toLocaleTimeString("en-GB", { timeZone: APP_TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -61,7 +62,7 @@ function digestStamp(iso: string): string {
     then.getDate() === yesterday.getDate();
   if (isYesterday) return `yest ${time}`;
   return (
-    then.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) +
+    then.toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, day: "numeric", month: "short" }) +
     ` ${time}`
   );
 }

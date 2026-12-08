@@ -4,6 +4,7 @@ import { SectionHeading, Card, HandoffBadge } from "@/components/dashboard/primi
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { markDigestAsReadAction } from "@/features/digests/actions";
 import type { DigestRow } from "@/features/digests/queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * DAILY-DIGEST-SPRINT-1 P4.3 — shared digest detail view.
@@ -36,7 +37,7 @@ const TYPE_TONE: Record<string, "ok" | "warn" | "danger" | "ink"> = {
 
 function formatCreatedAt(iso: string): string {
   try {
-    return new Date(iso).toLocaleString("en-US", {
+    return new Date(iso).toLocaleString("en-US", { timeZone: APP_TIME_ZONE,
       year: "numeric",
       month: "long",
       day: "numeric",

@@ -3,6 +3,7 @@ import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { listOpenDisputes } from "@/features/finance/dispute-queries";
 import { formatMoneyMinor } from "@/lib/money";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Owner disputes" };
 export const dynamic = "force-dynamic";
@@ -69,7 +70,7 @@ export default async function OwnerDisputesPage() {
                   <td className="text-ink-secondary text-sm">{d.reasonLabel}</td>
                   <td className="num">{formatMoneyMinor(d.netPayoutMinor, d.currency)}</td>
                   <td className="text-ink-secondary text-sm">
-                    {new Date(d.openedAt).toLocaleDateString("en-GB")}
+                    {new Date(d.openedAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE })}
                   </td>
                   <td>
                     <HandoffBadge tone={d.threadStatus === "open" ? "gold" : "soft"}>

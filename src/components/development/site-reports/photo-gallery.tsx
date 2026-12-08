@@ -5,6 +5,7 @@ import { ImageIcon } from "lucide-react";
 import { getSiteReportPhotoUrl } from "@/lib/development/server/photo-upload-actions";
 import { canRunPhotoAnalyst } from "@/lib/development/server/photo-analyst-actions";
 import { PhotoReanalyzeButton } from "./photo-reanalyze-button";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export interface GalleryPhoto {
   id: string;
@@ -133,7 +134,7 @@ export async function PhotoGallery({
                         <div className="truncate text-ink">{p.caption}</div>
                       )}
                       <div className="text-[10px] text-ink-tertiary">
-                        {new Date(p.photoTakenAt).toLocaleDateString()}
+                        {new Date(p.photoTakenAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                       </div>
                       {p.aiAnalyzedAt && (
                         <div className="text-[10px] text-accent">

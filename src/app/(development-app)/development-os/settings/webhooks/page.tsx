@@ -8,6 +8,7 @@ import { listWebhookSubscriptions } from "@/lib/development/server/webhooks/webh
 import { safeQuery } from "@/lib/development/safe-query";
 import { WebhookModalForm } from "@/components/development/platform/webhook-modal-form";
 import { WebhookRowActions } from "./_row-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Webhooks · Settings" };
 export const dynamic = "force-dynamic";
@@ -79,7 +80,7 @@ export default async function WebhooksPage() {
                     </td>
                     <td className="text-[12px] text-ink-3">
                       {s.lastSuccessfulDeliveryAt
-                        ? new Date(s.lastSuccessfulDeliveryAt).toLocaleString()
+                        ? new Date(s.lastSuccessfulDeliveryAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
                         : "never"}
                     </td>
                     <td>

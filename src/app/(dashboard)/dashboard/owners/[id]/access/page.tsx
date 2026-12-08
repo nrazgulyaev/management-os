@@ -13,6 +13,7 @@ import {
   revokeOwnerAccessGrantAction,
 } from "@/features/access-grants/actions";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Owner access" };
 export const dynamic = "force-dynamic";
@@ -75,7 +76,7 @@ export default async function OwnerAccessPage({
                     </Badge>
                   </TD>
                   <TD className="text-xs text-ink-tertiary tabular-nums">
-                    {new Date(g.grantedAt).toLocaleDateString("en-GB")}
+                    {new Date(g.grantedAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE })}
                     {g.grantedByName ? ` · by ${g.grantedByName}` : ""}
                   </TD>
                   <TD>

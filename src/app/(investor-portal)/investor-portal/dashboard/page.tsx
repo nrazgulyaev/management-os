@@ -27,6 +27,7 @@ import { InvestorCopilotPanel } from "@/components/investor-portal/investor-copi
 import { FundAnalyticsStrip } from "@/components/investor-portal/fund-analytics-strip";
 import { ProjectNarrativeCard } from "@/components/investor-portal/project-narrative-card";
 import { loadLpFundAnalytics } from "@/lib/development/server/investor/fund-analytics-queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Mega-Sprint / Phase 12 — Investor Portal Dashboard on the Sprint-4
@@ -64,7 +65,7 @@ const INVESTOR_LOCALE: Record<string, string> = {
 
 function formatDateForInvestor(d: Date, language: string): string {
   const locale = INVESTOR_LOCALE[language] ?? "en-US";
-  return d.toLocaleDateString(locale, {
+  return d.toLocaleDateString(locale, { timeZone: APP_TIME_ZONE,
     day: "numeric",
     month: "long",
     year: "numeric",

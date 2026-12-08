@@ -8,6 +8,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { safeQuery } from "@/lib/development/safe-query";
 import { loadRepSnapshots } from "@/lib/development/server/marketing/manager-performance-queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * `/development-os/marketing/performance/[managerId]` — one rep's period
@@ -26,7 +27,7 @@ function fmtPeriod(iso: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso ?? "—";
-  return d.toLocaleDateString("en-GB", {
+  return d.toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "2-digit",
     month: "short",
     year: "2-digit",

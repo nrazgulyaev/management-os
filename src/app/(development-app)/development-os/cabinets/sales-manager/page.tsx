@@ -30,6 +30,7 @@ import {
 import { safeQuery } from "@/lib/development/safe-query";
 import { redirect } from "next/navigation";
 import { gateCabinetForCurrentOrg } from "@/lib/billing/cabinet-gating";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Mega-Sprint / Phase 2 — Sales Manager cabinet on Sprint-4 gold
@@ -55,8 +56,8 @@ const FUNNEL_ORDER: Array<{ status: string; label: string }> = [
 
 function todayLabel(now: Date): string {
   const day = now.getDate();
-  const weekday = now.toLocaleDateString("en-US", { weekday: "short" });
-  const month = now.toLocaleDateString("en-US", { month: "long" });
+  const weekday = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, weekday: "short" });
+  const month = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, month: "long" });
   return `${day} · ${weekday}, ${month}`;
 }
 
@@ -73,7 +74,7 @@ function conversationsLast7Days(
     const iso = d.toISOString().slice(0, 10);
     const n = counts.get(iso) ?? 0;
     out.push({
-      label: d.toLocaleDateString("en-US", { weekday: "narrow" }),
+      label: d.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, weekday: "narrow" }),
       value: Math.max(n, 1),
       status: n > 0 ? "active" : "inactive",
       caption: n > 0 ? String(n) : undefined,
@@ -470,7 +471,7 @@ export default async function SalesManagerCabinetPage() {
                     <span className="text-[10px] font-mono uppercase tracking-[0.16em] opacity-70">
                       {d.channel}
                       {" · "}
-                      {new Date(d.createdAt).toLocaleDateString("en-US", {
+                      {new Date(d.createdAt).toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE,
                         day: "numeric",
                         month: "short",
                       })}

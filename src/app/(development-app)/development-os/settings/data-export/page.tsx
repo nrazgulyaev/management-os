@@ -7,6 +7,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { listExportRequestsForOrg } from "@/lib/development/server/data-export/data-export-actions";
 import { safeQuery } from "@/lib/development/safe-query";
 import { RequestExportModalForm } from "@/components/development/platform/request-export-modal-form";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Data export · Settings" };
 export const dynamic = "force-dynamic";
@@ -72,7 +73,7 @@ export default async function DataExportPage() {
                 {requests.map((r) => (
                   <tr key={r.id}>
                     <td className="text-xs text-ink-3">
-                      {new Date(r.requestedAt).toLocaleString()}
+                      {new Date(r.requestedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
                     </td>
                     <td className="text-xs">{r.exportScope}</td>
                     <td className="text-xs">{r.exportFormat}</td>
@@ -81,7 +82,7 @@ export default async function DataExportPage() {
                     </td>
                     <td className="text-xs text-ink-3">
                       {r.downloadExpiresAt
-                        ? new Date(r.downloadExpiresAt).toLocaleDateString()
+                        ? new Date(r.downloadExpiresAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
                         : "—"}
                     </td>
                     <td>

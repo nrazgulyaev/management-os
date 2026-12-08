@@ -12,6 +12,7 @@ import {
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { ConsentControl } from "./_consent-control";
 import { LogMessageForm } from "./_log-message-form";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Conversation thread · Marketing" };
 export const dynamic = "force-dynamic";
@@ -70,9 +71,9 @@ export default async function ConversationDetailPage({
         <div className="label mb-2.5">Period</div>
         <Card padding="default">
           <p className="text-sm">
-            Started: {new Date(thread.conversationStartAt).toLocaleString()}
+            Started: {new Date(thread.conversationStartAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
             <br />
-            Last message: {new Date(thread.lastMessageAt).toLocaleString()}
+            Last message: {new Date(thread.lastMessageAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
             <br />
             Messages: {thread.totalMessageCount} across {(thread.channelTypes ?? []).join(", ")}
           </p>
@@ -110,7 +111,7 @@ export default async function ConversationDetailPage({
                           {m.channelType}
                         </span>
                         <span className="text-[11px] opacity-60">
-                          {new Date(m.occurredAt).toLocaleString()}
+                          {new Date(m.occurredAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
                         </span>
                       </div>
                       <p className="text-sm whitespace-pre-wrap break-words">

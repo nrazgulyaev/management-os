@@ -7,6 +7,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { loadLeadByCode } from "@/lib/development/server/marketing/lead-detail-queries";
 import { formatMoneyMinor } from "@/lib/money";
 import { LeadLifecycleControl } from "./_lifecycle-control";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Lead · Marketing" };
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ function fmtDate(iso: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString();
+  return d.toLocaleString(undefined, { timeZone: APP_TIME_ZONE });
 }
 
 export default async function LeadDetailPage({

@@ -16,6 +16,7 @@ import {
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { getBulkImportJob } from "@/lib/development/server/bulk-import/import-actions";
 import { safeQuery } from "@/lib/development/safe-query";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Bulk import job detail — per-row error log.
@@ -97,7 +98,7 @@ export default async function BulkImportJobDetailPage({
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
             {job.entityType.replace(/_/g, " ")} · {job.sourceType}
             {job.sourceFilename ? ` · ${job.sourceFilename}` : ""} · started{" "}
-            {new Date(job.initiatedAt).toLocaleString()}
+            {new Date(job.initiatedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
           </p>
         </div>
         <div className="actions">

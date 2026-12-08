@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { BuyerShell } from "@/components/buyer-portal/buyer-shell";
 import { getBuyerSession } from "@/lib/buyer-portal/session";
 import { getBuyerProgressReport } from "@/lib/buyer-portal/reports";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Progress report · Buyer Portal",
@@ -109,7 +110,7 @@ export default async function BuyerReportDetailPage({
       <p className="text-[11px] text-ink-tertiary text-center pt-4">
         Published{" "}
         {report.publishedAt
-          ? new Date(report.publishedAt).toLocaleDateString()
+          ? new Date(report.publishedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
           : "—"}
       </p>
     </BuyerShell>

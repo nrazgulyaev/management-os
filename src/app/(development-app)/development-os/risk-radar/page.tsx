@@ -6,6 +6,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { listRecentAlerts } from "@/lib/development/server/risk-radar/risk-radar-queries";
 import { safeQuery } from "@/lib/development/safe-query";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Risk radar · Development OS" };
 export const dynamic = "force-dynamic";
@@ -110,7 +111,7 @@ export default async function RiskRadarPage() {
                       </HandoffBadge>
                     </td>
                     <td className="text-xs text-ink-3">
-                      {new Date(a.detectedAt).toLocaleDateString()}
+                      {new Date(a.detectedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                     </td>
                   </tr>
                 ))}

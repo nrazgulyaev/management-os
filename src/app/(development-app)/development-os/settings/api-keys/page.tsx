@@ -9,6 +9,7 @@ import { listApiKeysForOrg } from "@/lib/development/server/api/api-key-queries"
 import { safeQuery } from "@/lib/development/safe-query";
 import { ApiKeyModalForm } from "@/components/development/platform/api-key-modal-form";
 import { ApiKeyRevokeButton } from "@/components/development/platform/api-key-row-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "API keys · Settings" };
 export const dynamic = "force-dynamic";
@@ -91,7 +92,7 @@ export default async function ApiKeysPage() {
                       </td>
                       <td className="text-xs text-ink-3">
                         {k.lastUsedAt
-                          ? new Date(k.lastUsedAt).toLocaleString()
+                          ? new Date(k.lastUsedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
                           : "never"}
                       </td>
                       <td>
