@@ -9,6 +9,8 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { getInvoice } from "@/lib/development/server/invoices/invoice-actions";
 import { InvoicePaymentForm } from "@/components/development/finance/invoice-payment-form";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getInvoicePaymentContext } from "@/lib/development/server/invoices/vendor-bills";
 
 export const metadata: Metadata = { title: "Invoice · Development OS" };
 export const dynamic = "force-dynamic";
@@ -65,6 +67,14 @@ export default async function InvoiceDetailPage({
   const data = await getInvoice(id);
   if (!data) notFound();
   const { invoice: inv, lines } = data;
+  const organizationId = await requireOrgId();
+  const payCtx = await getInvoicePaymentContext(db, organizationId, {
+    id: inv.id,
+    currency: inv.currency,
+    invoiceType: inv.invoiceType,
+    relatedPoId: inv.relatedPoId,
+    subtotalMinor: BigInt(inv.subtotalMinor),
+  });
 
   return (
     <DevelopmentShell>
@@ -181,7 +191,22 @@ export default async function InvoiceDetailPage({
           <ul className="text-sm space-y-1">
             {inv.relatedPoId && (
               <li>
-                Related PO: <span className="font-mono text-xs">{inv.relatedPoId}</span>
+                Purchase order:{" "}
+                {payCtx.po ? (
+                  <>
+                    <Link
+                      href={`/development-os/cabinets/procurement-manager/pos/${payCtx.po.id}`}
+                      className="font-mono text-xs underline"
+                    >
+                      {payCtx.po.poCode}
+                    </Link>{" "}
+                    <HandoffBadge tone={payCtx.po.matchStatus === "matched" ? "ok" : payCtx.po.matchStatus === "over_po" ? "danger" : "warn"}>
+                      {payCtx.po.matchText}
+                    </HandoffBadge>
+                  </>
+                ) : (
+                  <span className="font-mono text-xs">{inv.relatedPoId}</span>
+                )}
               </li>
             )}
             {inv.relatedCommitmentId && (
@@ -218,6 +243,9 @@ export default async function InvoiceDetailPage({
               invoiceId={inv.id}
               outstandingMinor={String(inv.outstandingMinor ?? 0)}
               currency={inv.currency}
+              invoiceType={inv.invoiceType}
+              bankAccounts={payCtx.bankAccounts}
+              matchWarning={payCtx.po?.needsOverride ? payCtx.po.matchText : null}
             />
           </div>
         )}

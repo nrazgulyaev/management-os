@@ -1,11 +1,22 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
 import { devInvoices, devInvoiceLines } from "@/lib/db/schema/invoices";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { recordAuditEvent } from "@/features/audit/services";
+import { investors } from "@/lib/db/schema/investor-capital";
+import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
+import {
+  BillPaymentError,
+  describeMatch,
+  loadPoBillSnapshot,
+  matchBill,
+  payInvoiceInTx,
+} from "./vendor-bills";
 
 /**
  * Invoice actions. Invoices live in PARALLEL with capital_commitments
@@ -46,6 +57,8 @@ const createSchema = z.object({
   paymentTerms: z.string().max(200).optional(),
   notes: z.string().max(2000).optional(),
   internalNotes: z.string().max(2000).optional(),
+  /** Required to save a PO bill that exceeds the purchase order. */
+  overPoReason: z.string().max(500).optional(),
   lines: z.array(lineSchema).min(1),
 });
 
@@ -58,9 +71,28 @@ export async function createInvoice(
   input: z.input<typeof createSchema>,
 ): Promise<{ id: string; lineCount: number; totalMinor: string }> {
   const parsed = createSchema.parse(input);
-  await requireInternalUser();
+  const me = await requireInternalUser();
   const organizationId = await requireOrgId();
   const db = requireDb();
+
+  // SEC — every referenced row must belong to the caller's org ("use server"
+  // = public RPC; the ids come from the client).
+  await assertRefsInOrg(db, organizationId, {
+    projectId: parsed.projectId ?? null,
+    vendorId: parsed.vendorId ?? null,
+    contactId: parsed.buyerContactId ?? null,
+  });
+  for (const catId of new Set(parsed.lines.map((l) => l.costCategoryId).filter(Boolean))) {
+    await assertRefsInOrg(db, organizationId, { categoryId: catId as string });
+  }
+  if (parsed.investorId) {
+    const [inv] = await db
+      .select({ id: investors.id })
+      .from(investors)
+      .where(and(eq(investors.id, parsed.investorId), eq(investors.organizationId, organizationId)))
+      .limit(1);
+    if (!inv) throw new Error("investorId does not belong to your organization");
+  }
 
   // Compute subtotal + tax_total from lines.
   let subtotal = 0n;
@@ -77,6 +109,39 @@ export async function createInvoice(
   const total = subtotal + taxTotal;
   if (total < 0n) throw new Error("Computed total cannot be negative");
 
+  // Phase 4 #4 — a vendor bill against a PO: same vendor / project /
+  // currency as the PO, and cumulative billing may not exceed the PO
+  // without a recorded reason.
+  let vendorId = parsed.vendorId ?? null;
+  let projectId = parsed.projectId ?? null;
+  let matchNote: string | null = null;
+  if (parsed.relatedPoId) {
+    if (parsed.invoiceType !== "payable") {
+      throw new Error("Only payable invoices (vendor bills) can be linked to a purchase order.");
+    }
+    const snap = await loadPoBillSnapshot(db, organizationId, parsed.relatedPoId);
+    if (!snap) throw new Error("Purchase order not found.");
+    if (vendorId && snap.vendorId && vendorId !== snap.vendorId) {
+      throw new Error(`Vendor does not match PO ${snap.poCode}.`);
+    }
+    if (parsed.currency !== snap.currency) {
+      throw new Error(`Bill currency must match PO ${snap.poCode} (${snap.currency}).`);
+    }
+    if (projectId && projectId !== snap.projectId) {
+      throw new Error(`Project does not match PO ${snap.poCode}.`);
+    }
+    vendorId = vendorId ?? snap.vendorId;
+    projectId = snap.projectId;
+    const m = matchBill(snap, subtotal);
+    if (m.status === "over_po") {
+      const reason = (parsed.overPoReason ?? "").trim();
+      if (reason.length < 5) {
+        throw new Error(`${describeMatch(m, snap.currency)} Give a reason to save it anyway.`);
+      }
+      matchNote = `[OVER PO ${snap.poCode}] ${reason}`;
+    }
+  }
+
   return await db.transaction(async (tx) => {
     const [inv] = await tx
       .insert(devInvoices)
@@ -84,10 +149,10 @@ export async function createInvoice(
         organizationId,
         invoiceNumber: parsed.invoiceNumber,
         invoiceType: parsed.invoiceType,
-        vendorId: parsed.vendorId ?? null,
+        vendorId,
         buyerContactId: parsed.buyerContactId ?? null,
         investorId: parsed.investorId ?? null,
-        projectId: parsed.projectId ?? null,
+        projectId,
         unitId: parsed.unitId ?? null,
         relatedPoId: parsed.relatedPoId ?? null,
         relatedCommitmentId: parsed.relatedCommitmentId ?? null,
@@ -102,7 +167,9 @@ export async function createInvoice(
         taxTypeId: parsed.taxTypeId ?? null,
         paymentTerms: parsed.paymentTerms ?? null,
         notes: parsed.notes ?? null,
-        internalNotes: parsed.internalNotes ?? null,
+        internalNotes:
+          [parsed.internalNotes, matchNote].filter(Boolean).join("\n") || null,
+        createdBy: me.appUser?.id ?? null,
       })
       .returning({ id: devInvoices.id });
 
@@ -125,6 +192,22 @@ export async function createInvoice(
       });
     }
 
+    await recordAuditEvent({
+      organizationId,
+      actorUserId: me.appUser?.id ?? null,
+      action: "dev_invoice.create",
+      entityType: "dev_invoice",
+      entityId: inv.id,
+      after: {
+        invoiceNumber: parsed.invoiceNumber,
+        invoiceType: parsed.invoiceType,
+        totalMinor: total.toString(),
+        currency: parsed.currency,
+        relatedPoId: parsed.relatedPoId ?? null,
+        overPo: matchNote,
+      },
+    });
+
     return {
       id: inv.id,
       lineCount: parsed.lines.length,
@@ -136,63 +219,67 @@ export async function createInvoice(
 const recordPaymentSchema = z.object({
   invoiceId: z.string().uuid(),
   amountMinor: z.union([z.bigint(), z.string(), z.number()]),
+  /** Bank account the money leaves (bill) / lands in (receivable). */
+  bankAccountId: z.string().uuid(),
+  paymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** Required to pay a PO bill that is ahead of delivery / over the PO. */
+  overrideReason: z.string().max(500).optional(),
 });
 
 /**
- * Apply a payment to an invoice. Updates `paid_minor` and the status
- * accordingly:
- *   - paid_minor < total_minor → 'partial_paid'
- *   - paid_minor >= total_minor → 'paid'
+ * Pay an invoice. ONE transaction (vendor-bills.payInvoiceInTx): bank
+ * movement (dev_transactions + balance), invoice paid/status, and for a PO
+ * bill the PO paid amount + budget commitment. Overpayment, dead invoices
+ * and un-matched PO bills (without an override reason) are refused.
  */
 export async function recordInvoicePayment(
   input: z.input<typeof recordPaymentSchema>,
-): Promise<{ ok: true; status: "partial_paid" | "paid" }> {
-  const parsed = recordPaymentSchema.parse(input);
-  await requireInternalUser();
+): Promise<
+  | { ok: true; status: "partial_paid" | "paid"; transactionCode: string }
+  | { ok: false; error: string }
+> {
+  const parsed = recordPaymentSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid payment." };
+  }
+  const me = await requireInternalUser();
   const organizationId = await requireOrgId();
   const db = requireDb();
-  return await db.transaction(async (tx) => {
-    const [inv] = await tx
-      .select({
-        id: devInvoices.id,
-        totalMinor: devInvoices.totalMinor,
-        paidMinor: devInvoices.paidMinor,
-        status: devInvoices.status,
-      })
-      .from(devInvoices)
-      .where(eq(devInvoices.id, parsed.invoiceId))
-      .limit(1);
-    if (!inv) throw new Error("Invoice not found");
-    if (inv.status === "cancelled" || inv.status === "voided") {
-      throw new Error(
-        `Cannot record payment on a ${inv.status} invoice`,
-      );
+  try {
+    const out = await db.transaction((tx) =>
+      payInvoiceInTx(tx, organizationId, {
+        invoiceId: parsed.data.invoiceId,
+        amountMinor: toBig(parsed.data.amountMinor),
+        bankAccountId: parsed.data.bankAccountId,
+        paymentDate: parsed.data.paymentDate,
+        overrideReason: parsed.data.overrideReason ?? null,
+      }),
+    );
+    await recordAuditEvent({
+      organizationId,
+      actorUserId: me.appUser?.id ?? null,
+      action: "dev_invoice.payment",
+      entityType: "dev_invoice",
+      entityId: parsed.data.invoiceId,
+      after: {
+        status: out.status,
+        amountMinor: toBig(parsed.data.amountMinor).toString(),
+        amountUsdMinor: out.amountUsdMinor,
+        transactionCode: out.transactionCode,
+        match: out.match?.status ?? null,
+        overrideReason: out.overridden ? parsed.data.overrideReason : null,
+      },
+    });
+    revalidatePath(`/development-os/finance/invoices/${parsed.data.invoiceId}`);
+    revalidatePath("/development-os/finance/invoices");
+    revalidatePath("/development-os/finance/accounting");
+    return { ok: true, status: out.status, transactionCode: out.transactionCode };
+  } catch (e) {
+    if (e instanceof BillPaymentError || e instanceof Error) {
+      return { ok: false, error: e.message };
     }
-    const newPaid = BigInt(inv.paidMinor) + toBig(parsed.amountMinor);
-    const total = BigInt(inv.totalMinor);
-    if (newPaid > total) {
-      throw new Error(
-        `Payment would exceed invoice total: paid ${newPaid} > total ${total}`,
-      );
-    }
-    const newStatus: "partial_paid" | "paid" =
-      newPaid >= total ? "paid" : "partial_paid";
-    await tx
-      .update(devInvoices)
-      .set({
-        paidMinor: newPaid,
-        status: newStatus,
-        statusChangedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(devInvoices.id, parsed.invoiceId),
-          eq(devInvoices.organizationId, organizationId),
-        ),
-      );
-    return { ok: true as const, status: newStatus };
-  });
+    throw e;
+  }
 }
 
 const voidSchema = z.object({

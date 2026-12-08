@@ -25,6 +25,8 @@ export interface AgingInvoiceRow {
   dueDate: string;
   /** bigint minor units serialized as string. */
   outstandingMinor: string;
+  /** ≈ USD minor at the latest FX (null = no rate). Totals sum this. */
+  outstandingUsdMinor?: string | null;
   daysPastDue: number;
   bucket: "current" | "31-60" | "61-90" | "90+";
 }
@@ -73,6 +75,8 @@ interface Group {
   name: string;
   invoices: AgingInvoiceRow[];
   totalMinor: bigint;
+  /** ≈USD sum — shown when the counterparty has invoices in >1 currency. */
+  usdMinor: bigint;
   worstBucket: Bucket;
   maxDays: number;
   currencies: Set<string>;
@@ -109,18 +113,29 @@ export function AgingSection({
     const byParty = new Map<string, Group>();
     for (const r of rows) {
       const out = BigInt(r.outstandingMinor);
-      bucketTotals[r.bucket] += out;
-      total += out;
+      // Totals are in ≈USD: summing IDR and USD minor units was meaningless.
+      // Older payloads without a USD figure fall back to the raw amount only
+      // when it is already USD.
+      const usd =
+        r.outstandingUsdMinor != null
+          ? BigInt(r.outstandingUsdMinor)
+          : r.currency === "USD"
+            ? out
+            : 0n;
+      bucketTotals[r.bucket] += usd;
+      total += usd;
       const g = byParty.get(r.counterparty) ?? {
         name: r.counterparty,
         invoices: [],
         totalMinor: 0n,
+        usdMinor: 0n,
         worstBucket: "current" as Bucket,
         maxDays: Number.MIN_SAFE_INTEGER,
         currencies: new Set<string>(),
       };
       g.invoices.push(r);
       g.totalMinor += out;
+      g.usdMinor += usd;
       g.currencies.add(r.currency);
       if (BUCKETS.indexOf(r.bucket) > BUCKETS.indexOf(g.worstBucket)) {
         g.worstBucket = r.bucket;
@@ -166,7 +181,7 @@ export function AgingSection({
                 key={b}
                 className={`flex items-center justify-center ${BUCKET_BG[b]}`}
                 style={{ width: `${pct}%` }}
-                title={`${BUCKET_LABEL[b]}: ${fmtMinor(bucketTotals[b])} (${pct.toFixed(1)}%)`}
+                title={`${BUCKET_LABEL[b]}: ≈ USD ${fmtMinor(bucketTotals[b])} (${pct.toFixed(1)}%)`}
               >
                 {pct > 12 && (
                   <span className="font-mono text-[10px] text-white">
@@ -186,11 +201,11 @@ export function AgingSection({
               <span
                 className={`inline-block w-[9px] h-[9px] rounded-[3px] ${BUCKET_BG[b]}`}
               />
-              {BUCKET_LABEL[b]}: {fmtMinor(bucketTotals[b])}
+              {BUCKET_LABEL[b]}: ≈ USD {fmtMinor(bucketTotals[b])}
             </span>
           ))}
           <span className="inline-flex items-center font-mono text-[10.5px] text-[var(--ink)]">
-            Total: {fmtMinor(total)}
+            Total ≈ USD {fmtMinor(total)}
           </span>
         </div>
       </div>
@@ -240,10 +255,19 @@ export function AgingSection({
                   </HandoffBadge>
                 </td>
                 <td className="num font-medium">
-                  {fmtMinor(g.totalMinor)}{" "}
-                  <span className="text-[var(--ink-3)] font-normal">
-                    {g.currencies.size === 1 ? [...g.currencies][0] : "mixed"}
-                  </span>
+                  {g.currencies.size === 1 ? (
+                    <>
+                      {fmtMinor(g.totalMinor)}{" "}
+                      <span className="text-[var(--ink-3)] font-normal">
+                        {[...g.currencies][0]}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      ≈ {fmtMinor(g.usdMinor)}{" "}
+                      <span className="text-[var(--ink-3)] font-normal">USD (mixed)</span>
+                    </>
+                  )}
                 </td>
                 <td className="num" />
               </tr>

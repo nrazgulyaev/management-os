@@ -368,12 +368,12 @@ test("recordCorporateEvent validates director_loan_repayment ≤ director_loan_i
 });
 
 test("recordTransaction validates multi_project allocation ratios sum to 1.0", () => {
-  const src = read("src/lib/development/server/transaction-actions.ts");
+  const src = read("src/lib/development/server/transaction-core.ts");
   assert.match(src, /allocation ratios must sum to 1\.0/);
 });
 
 test("recordTransaction generates TXN-YYYY-NNNNNN code", () => {
-  const src = read("src/lib/development/server/transaction-actions.ts");
+  const src = read("src/lib/development/server/transaction-core.ts");
   assert.match(src, /TXN-/);
   assert.match(src, /padStart\(6/);
 });
