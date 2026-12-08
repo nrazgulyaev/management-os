@@ -11,7 +11,8 @@ import "server-only";
  * conservative cash-basis mapping; richer accrual mappings (AR/AP, owner
  * payable, VAT split) layer on later per line type.
  *
- * Money is bigint MINOR units throughout.
+ * Amounts are converted to USD (the GL reporting currency) at the line's
+ * date. Money is bigint MINOR units throughout.
  */
 
 import { and, eq, inArray, or } from "drizzle-orm";
@@ -19,6 +20,26 @@ import { getDb } from "@/lib/db/client";
 import { revenueLines, expenseLines } from "@/lib/db/schema/finance";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { postJournal } from "./post-journal";
+import { getCurrentFXRate, getFXAtDate } from "@/lib/development/server/fx";
+import {
+  SUPPORTED_CURRENCIES,
+  type SupportedCurrency,
+} from "@/lib/development/constants/investor-constants";
+import { toUsdCents } from "./construction-gl-pure";
+
+/**
+ * The GL is kept in USD (one trial balance cannot add IDR to USD minor
+ * units). Returns null when no rate exists — the line is skipped and
+ * reported, not posted in the wrong unit.
+ */
+async function lineUsd(amount: bigint, currency: string, date: string): Promise<bigint | null> {
+  if (currency === "USD") return amount;
+  if (!(SUPPORTED_CURRENCIES as readonly string[]).includes(currency)) return null;
+  const c = currency as SupportedCurrency;
+  const fx = (await getFXAtDate(c, date)) ?? (await getCurrentFXRate(c));
+  if (!fx || !(fx > 0)) return null;
+  return toUsdCents(amount, currency, fx);
+}
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -28,6 +49,8 @@ export interface AutoPostResult {
   revenuePosted: number;
   expensePosted: number;
   reused: number;
+  /** Lines without a USD rate (not posted). */
+  skippedNoFx?: number;
   error?: string;
 }
 
@@ -61,6 +84,7 @@ export async function postFinanceToGl(
   let revenuePosted = 0;
   let expensePosted = 0;
   let reused = 0;
+  let skippedNoFx = 0;
 
   // No projects/villas in this org → no sub-ledger lines belong to it.
   if (projectIds.length === 0 && villaIds.length === 0) {
@@ -92,13 +116,19 @@ export async function postFinanceToGl(
       )
       .limit(limit);
     for (const r of revRows) {
-      const amount = BigInt(r.amountMinor);
-      if (amount <= 0n) continue;
+      const native = BigInt(r.amountMinor);
+      if (native <= 0n) continue;
+      const date = r.serviceDate ?? today();
+      const amount = await lineUsd(native, r.currency, date);
+      if (amount == null || amount <= 0n) {
+        skippedNoFx++;
+        continue;
+      }
       const res = await postJournal({
         organizationId,
-        entryDate: r.serviceDate ?? today(),
-        currency: r.currency,
-        memo: `Revenue: ${r.description}`,
+        entryDate: date,
+        currency: "USD",
+        memo: `Revenue: ${r.description}${r.currency !== "USD" ? ` (${r.currency})` : ""}`,
         source: { table: "revenue_lines", id: r.id },
         lines: [
           { accountCode: "1000", debitMinor: amount },
@@ -121,13 +151,19 @@ export async function postFinanceToGl(
       )
       .limit(limit);
     for (const e of expRows) {
-      const amount = BigInt(e.amountMinor);
-      if (amount <= 0n) continue;
+      const native = BigInt(e.amountMinor);
+      if (native <= 0n) continue;
+      const date = e.expenseDate ?? today();
+      const amount = await lineUsd(native, e.currency, date);
+      if (amount == null || amount <= 0n) {
+        skippedNoFx++;
+        continue;
+      }
       const res = await postJournal({
         organizationId,
-        entryDate: e.expenseDate ?? today(),
-        currency: e.currency,
-        memo: `Expense: ${e.description}`,
+        entryDate: date,
+        currency: "USD",
+        memo: `Expense: ${e.description}${e.currency !== "USD" ? ` (${e.currency})` : ""}`,
         source: { table: "expense_lines", id: e.id },
         lines: [
           { accountCode: "5000", debitMinor: amount },
@@ -142,9 +178,10 @@ export async function postFinanceToGl(
       revenuePosted,
       expensePosted,
       reused,
+      skippedNoFx,
       error: e instanceof Error ? e.message : "Posting failed.",
     };
   }
 
-  return { revenuePosted, expensePosted, reused };
+  return { revenuePosted, expensePosted, reused, skippedNoFx };
 }

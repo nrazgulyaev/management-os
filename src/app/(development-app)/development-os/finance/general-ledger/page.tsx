@@ -14,6 +14,7 @@ import {
 } from "@/lib/development/server/general-ledger/trial-balance";
 import { JournalComposer } from "./_journal-composer";
 import { PostFinanceButton } from "./_post-finance-button";
+import { SeedCoaButton } from "./_seed-coa-button";
 
 export const metadata: Metadata = {
   title: "General ledger · Development OS",
@@ -86,8 +87,9 @@ export default async function GeneralLedgerPage() {
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
             Double-entry proving spine over the existing finance sub-ledgers.
             Every posted entry&apos;s debits equal its credits; the whole-ledger
-            tie-out below must be balanced. Auto-posting from the operational
-            tables lands incrementally.
+            tie-out below must be balanced. Kept in USD. Vendor bills, bill
+            payments and Dev-OS bank rows post automatically; use the button to
+            catch up history.
           </p>
         </div>
         <div className="actions">
@@ -104,10 +106,13 @@ export default async function GeneralLedgerPage() {
       </div>
 
       {accounts.length === 0 ? (
-        <EmptyState
-          title="No chart of accounts yet"
-          description="Seed the standard chart of accounts for this organization: run `npm run seed:gl-coa`. Then the trial balance will populate as journal entries are posted."
-        />
+        <div className="space-y-3">
+          <EmptyState
+            title="No chart of accounts yet"
+            description="Seed the standard chart of accounts for this organization. Bills, bill payments and bank rows are then posted to the ledger automatically."
+          />
+          <SeedCoaButton />
+        </div>
       ) : (
         <>
           <div>

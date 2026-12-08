@@ -16,6 +16,7 @@ import {
   type SupportedCurrency,
 } from "@/lib/development/constants/investor-constants";
 import { recordTransactionInTx } from "@/lib/development/server/transaction-core";
+import { orgGlReady, postTransactionToGl } from "@/lib/development/server/general-ledger/construction-gl";
 import {
   evaluateBillMatch,
   paymentNeedsOverride,
@@ -307,6 +308,7 @@ export async function payInvoiceInTx(
     projectId: inv.projectId ?? snap?.projectId ?? null,
     unitId: inv.unitId ?? null,
     relatedCommitmentId,
+    relatedInvoiceId: inv.id,
     amountMinor: input.amountMinor,
     currency: inv.currency as SupportedCurrency,
     fxRateAtTransaction: fx.toFixed(8),
@@ -316,6 +318,12 @@ export async function payInvoiceInTx(
     externalReference: inv.invoiceNumber,
     notes: overridden ? `[MATCH OVERRIDE] ${input.overrideReason}` : null,
   });
+
+  // GL (Phase 4 #4): accrue the bill if needed + clear AP for this payment,
+  // in the same transaction. Orgs without a chart of accounts are skipped.
+  if (await orgGlReady(tx, organizationId)) {
+    await postTransactionToGl(tx, organizationId, txn.id);
+  }
 
   const status: "partial_paid" | "paid" = newPaid >= total ? "paid" : "partial_paid";
   await tx
