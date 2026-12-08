@@ -7,11 +7,13 @@ import {
 } from "./marketing-assistant-helpers";
 
 export async function runMarketingAssistant(args: {
+  organizationId: string;
   projectId: string;
   triggeredByUserId?: string;
   input: MarketingInput;
 }): Promise<AgentRunResult> {
   return runAgent({
+    organizationId: args.organizationId,
     agentKey: "marketing_assistant",
     projectId: args.projectId,
     invocationType: "user_triggered",

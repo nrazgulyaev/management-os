@@ -7,12 +7,14 @@ import {
 } from "./qs-cost-analyst-helpers";
 
 export async function runQsCostAnalyst(args: {
+  organizationId: string;
   projectId: string;
   triggeredByUserId?: string;
   /** Pre-fetched category data — keeps the agent pure and testable. */
   categories: CostCategoryInput[];
 }): Promise<AgentRunResult> {
   return runAgent({
+    organizationId: args.organizationId,
     agentKey: "qs_cost_analyst",
     projectId: args.projectId,
     invocationType: "user_triggered",

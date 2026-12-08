@@ -7,11 +7,13 @@ import {
 } from "./procurement-analyst-helpers";
 
 export async function runProcurementAnalyst(args: {
+  organizationId: string;
   projectId: string;
   triggeredByUserId?: string;
   suppliers: SupplierMetricsInput[];
 }): Promise<AgentRunResult> {
   return runAgent({
+    organizationId: args.organizationId,
     agentKey: "procurement_analyst",
     projectId: args.projectId,
     invocationType: "user_triggered",

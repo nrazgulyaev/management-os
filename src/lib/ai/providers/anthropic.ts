@@ -67,8 +67,11 @@ export class AnthropicProvider implements AIProvider {
   }
 
   isAvailable(): boolean {
+    // AI_DRY_RUN applies to the PLATFORM key only — an org that saved its
+    // own key gets live calls (Stage 10.7 Phase 4 #5).
+    if (this.apiKeyOverride) return true;
     if (isAiDryRun()) return false;
-    return this.apiKeyOverride ? true : isAiConfigured();
+    return isAiConfigured();
   }
 
   async complete(req: AICompletionRequest): Promise<AICompletionResponse> {
@@ -78,7 +81,7 @@ export class AnthropicProvider implements AIProvider {
         "ANTHROPIC_API_KEY is not configured.",
       );
     }
-    if (isAiDryRun()) {
+    if (!this.apiKeyOverride && isAiDryRun()) {
       throw new AIProviderUnavailableError(
         "AI_DRY_RUN=1 — live AI calls are disabled in this environment.",
       );

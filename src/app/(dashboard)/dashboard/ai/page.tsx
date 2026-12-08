@@ -13,6 +13,7 @@ import {
 import { AgentCatalog, type AgentCatalogItem, type AgentCategory } from "@/components/ai-agents/agent-catalog";
 import type { AgentTone } from "@/components/ai-agents/agent-card";
 import { toHyphenated } from "@/features/ai-agents/registry";
+import { AGENT_STATUS_LABEL } from "@/features/ai-agents/agent-config-keys";
 import { HubHeaderActions, type HubAgentOption } from "./_hub-header-actions";
 
 /**
@@ -104,16 +105,25 @@ export default async function AiHubPage() {
     isLive: a.isLive,
     runs24h: undefined, // empty until agent_invocation_log seeds
     autoResolvedPct: undefined,
-    schedule: a.isLive ? undefined : "PLANNED",
+    // Honest badge: LIVE only when entitled + enabled + usable key.
+    schedule: a.isLive
+      ? undefined
+      : a.lastRealRunAt
+        ? `${AGENT_STATUS_LABEL[a.status]} · last run ${fmtTime(a.lastRealRunAt)}`
+        : AGENT_STATUS_LABEL[a.status],
     href: `/dashboard/ai/${toHyphenated(a.agentKey)}`,
   }));
+
+  // Live count comes from the same cards the catalog renders - the SQL KPI
+  // counted org_ai_agent_config rows outside the registry ("11 of 10").
+  const liveCount = agents.filter((a) => a.isLive).length;
 
   return (
     <>
       <SectionHeading
         eyebrow={
           kpis
-            ? `AI assistants · ${agents.length} agents · ${kpis.agentsLive} live`
+            ? `AI assistants · ${agents.length} agents · ${liveCount} live`
             : "AI assistants"
         }
         title={
@@ -128,9 +138,9 @@ export default async function AiHubPage() {
       <div className="grid grid-cols-5 gap-3 mb-[18px]">
         <Kpi
           label="Agents · live"
-          value={kpis ? String(kpis.agentsLive) : "—"}
-          sub={`of ${agents.length} in roadmap`}
-          tone={kpis && kpis.agentsLive > 0 ? "success" : undefined}
+          value={kpis ? String(liveCount) : "—"}
+          sub={`of ${agents.length} agents`}
+          tone={liveCount > 0 ? "success" : undefined}
         />
         <Kpi
           label="Runs · 30d"

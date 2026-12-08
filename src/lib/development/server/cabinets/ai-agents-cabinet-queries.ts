@@ -3,6 +3,8 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import type { AgentLiveStatus } from "@/features/ai-agents/agent-config-keys";
+import { resolveAgentReadiness } from "@/features/ai-agents/agent-readiness";
 
 /**
  * Sprint TASK-7-DATA-PART-2 — Dev OS AI Agents cabinet queries.
@@ -75,6 +77,11 @@ export interface DevAgentConfigRow {
   /** True when no `org_ai_agent_config` row exists for this org+agent
    *  combo. Cabinet renders these as "Not configured" instead of "Live". */
   notConfigured: boolean;
+  /** Stage 10.7 P4 #5 - entitled by plan AND enabled AND usable key. */
+  status: AgentLiveStatus;
+  isLive: boolean;
+  /** Last REAL (non dry-run) run, ISO, or null. */
+  lastRealRunAt: string | null;
 }
 
 export async function getDevAgentConfigs(): Promise<DevAgentConfigRow[]> {
@@ -90,9 +97,15 @@ export async function getDevAgentConfigs(): Promise<DevAgentConfigRow[]> {
       hasKey: false,
       lastTestStatus: null,
       notConfigured: true,
+      status: "off" as const,
+      isLive: false,
+      lastRealRunAt: null,
     }));
   }
   const orgId = await requireOrgId();
+  const readiness = await resolveAgentReadiness(orgId, DEV_AGENT_KEYS).catch(
+    () => new Map(),
+  );
   const rows = await db.execute<{
     agent_key: string;
     is_enabled: boolean;
@@ -145,6 +158,9 @@ export async function getDevAgentConfigs(): Promise<DevAgentConfigRow[]> {
       hasKey: cfg?.hasKey ?? false,
       lastTestStatus: cfg?.lastTestStatus ?? null,
       notConfigured: !cfg,
+      status: readiness.get(k)?.status ?? "off",
+      isLive: readiness.get(k)?.status === "live",
+      lastRealRunAt: readiness.get(k)?.lastRealRunAt ?? null,
     };
   });
 }

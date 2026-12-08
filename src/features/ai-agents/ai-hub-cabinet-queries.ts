@@ -4,6 +4,8 @@ import { unstable_cache } from "next/cache";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import type { AgentLiveStatus } from "./agent-config-keys";
+import { resolveAgentReadiness } from "./agent-readiness";
 
 /**
  * Sprint TASK-6-DATA-PART-2 — Mgmt OS AI Hub cabinet reads.
@@ -91,6 +93,19 @@ const MGMT_AGENT_REGISTRY: Array<{
   },
 ];
 
+/** Platform-managed agents: subscribed + Vault key = live. */
+function platformStatus(
+  subEnabled: boolean,
+  hasKey: boolean,
+): { isLive: boolean; status: AgentLiveStatus } {
+  const status: AgentLiveStatus = !subEnabled
+    ? "off"
+    : hasKey
+      ? "live"
+      : "no_key";
+  return { isLive: status === "live", status };
+}
+
 export interface AiAgentCard {
   agentKey: string;
   displayName: string;
@@ -98,7 +113,12 @@ export interface AiAgentCard {
   target: string;
   phase: string;
   description: string;
+  /** True only when status === "live" (entitled + enabled + usable key). */
   isLive: boolean;
+  /** Stage 10.7 P4 #5 - honest state: live / dry_run / not_in_plan / no_key / off. */
+  status: AgentLiveStatus;
+  /** Last REAL (non dry-run) run, ISO, or null. */
+  lastRealRunAt: string | null;
   provider: string | null;
   model: string | null;
   /** P5.6 — present iff this agent is wired through the new
@@ -129,6 +149,8 @@ export async function listAgentsForCabinet(): Promise<AiAgentCard[]> {
     return MGMT_AGENT_REGISTRY.map((a) => ({
       ...a,
       isLive: false,
+      status: "off" as const,
+      lastRealRunAt: null,
       provider: null,
       model: null,
       platformAgentId: null,
@@ -263,6 +285,14 @@ export async function listAgentsForCabinet(): Promise<AiAgentCard[]> {
     });
   }
 
+  // Honest per-org state for legacy (org_ai_agent_config) agents:
+  // plan entitlement AND enabled AND usable key (org key or non-dry-run
+  // platform key). Computed live (cheap) outside the 120s config cache.
+  const readiness = await resolveAgentReadiness(
+    orgId,
+    MGMT_AGENT_REGISTRY.map((a) => a.agentKey),
+  ).catch(() => new Map());
+
   // Merge registry rows with platform/legacy overrides.
   const registryCards: AiAgentCard[] = MGMT_AGENT_REGISTRY.map((a) => {
     const platform = platformByCode.get(a.agentKey);
@@ -277,16 +307,21 @@ export async function listAgentsForCabinet(): Promise<AiAgentCard[]> {
         description: platform.description ?? a.description,
         provider: platform.provider,
         model: platform.model,
-        isLive: platform.subEnabled && platform.hasKey,
+        ...platformStatus(platform.subEnabled, platform.hasKey),
+        lastRealRunAt: readiness.get(a.agentKey)?.lastRealRunAt ?? null,
         platformAgentId: platform.id,
         platformAgentCode: a.agentKey,
       };
     }
+    const r = readiness.get(a.agentKey);
+    const status: AgentLiveStatus = r?.status ?? "off";
     return {
       ...a,
       provider: legacy?.provider ?? null,
       model: legacy?.model ?? null,
-      isLive: legacy?.isEnabled ?? false,
+      isLive: status === "live",
+      status,
+      lastRealRunAt: r?.lastRealRunAt ?? null,
       platformAgentId: null,
       platformAgentCode: null,
     };
@@ -307,7 +342,8 @@ export async function listAgentsForCabinet(): Promise<AiAgentCard[]> {
       description: p.description ?? "",
       provider: p.provider,
       model: p.model,
-      isLive: p.subEnabled && p.hasKey,
+      ...platformStatus(p.subEnabled, p.hasKey),
+      lastRealRunAt: null,
       platformAgentId: p.id,
       platformAgentCode: code,
     });

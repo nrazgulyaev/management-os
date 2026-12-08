@@ -41,6 +41,7 @@ import {
 } from "@/lib/channel-manager/credentials-crypto";
 import {
   CONFIGURABLE_AGENTS,
+  MODEL_ID_PATTERN,
 } from "./agent-config-keys";
 import { getAIProviderForCredentials } from "@/lib/ai/providers";
 
@@ -54,7 +55,15 @@ type ProviderName = (typeof PROVIDER_NAMES)[number];
 const setProviderSchema = z.object({
   agentKey: z.enum(CONFIGURABLE_AGENTS),
   provider: z.enum(PROVIDER_NAMES).nullable(),
-  model: z.string().trim().max(120).nullable(),
+  model: z
+    .string()
+    .trim()
+    .max(120)
+    .refine((v) => v === "" || MODEL_ID_PATTERN.test(v), {
+      message:
+        "Model must be a model id like claude-sonnet-4-5 (letters, digits, . _ : -).",
+    })
+    .nullable(),
   apiKey: z.string().trim().max(500).nullable(),
 });
 
@@ -254,7 +263,14 @@ const testSchema = z.object({
   provider: z.enum(PROVIDER_NAMES),
   /** Optional: when omitted, we use the previously-saved encrypted key. */
   apiKey: z.string().trim().min(1).max(500).optional(),
-  model: z.string().trim().max(120).optional(),
+  model: z
+    .string()
+    .trim()
+    .max(120)
+    .refine((v) => v === "" || MODEL_ID_PATTERN.test(v), {
+      message: "Model must be a model id like claude-sonnet-4-5.",
+    })
+    .optional(),
 });
 
 export type TestAgentConnectionResult =

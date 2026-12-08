@@ -20,6 +20,8 @@ import {
  *   - `idsUsed`: UUIDs of the items included (for invocation log)
  */
 export async function loadMemoryContext(args: {
+  /** When given, memory rows must belong to this org (defence in depth). */
+  organizationId?: string;
   projectId: string;
   memoryTypes?: MemoryType[];
   limit?: number;
@@ -35,6 +37,9 @@ export async function loadMemoryContext(args: {
     eq(projectAiMemory.projectId, args.projectId),
     eq(projectAiMemory.isActive, true),
   ];
+  if (args.organizationId) {
+    conditions.push(eq(projectAiMemory.organizationId, args.organizationId));
+  }
   if (args.memoryTypes && args.memoryTypes.length > 0) {
     conditions.push(inArray(projectAiMemory.memoryType, args.memoryTypes));
   }

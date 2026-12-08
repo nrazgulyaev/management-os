@@ -26,18 +26,32 @@ export async function runDevOsDailyConstructionDigest(
     };
   }
 
-  const projRows = await db.execute<{ id: string; name: string }>(sql`
-    SELECT id::text, name FROM projects
+  // Cron has no user: every project carries its own organization_id and the
+  // runner resolves plan / per-org key / enabled flag per org (skips orgs
+  // that are not entitled). Never fall back to a default org.
+  const projRows = await db.execute<{
+    id: string;
+    name: string;
+    organization_id: string;
+  }>(sql`
+    SELECT id::text, name, organization_id::text AS organization_id
+      FROM projects
      WHERE status NOT IN ('completed', 'paused', 'archived')
-     LIMIT 50
+       AND organization_id IS NOT NULL
+     ORDER BY organization_id, id
+     LIMIT 500
   `);
-  const projects =
-    rowsOf<{ id: string; name: string }>(projRows);
+  const projects = rowsOf<{
+    id: string;
+    name: string;
+    organization_id: string;
+  }>(projRows);
 
   let generated = 0;
   const today = new Date();
   for (const p of projects) {
     const result = await runAgent({
+      organizationId: p.organization_id,
       agentKey: "daily_digest",
       projectId: p.id,
       invocationType: "cron_recurring",

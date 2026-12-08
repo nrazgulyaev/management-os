@@ -7,10 +7,12 @@ import {
 } from "./executive-business-helpers";
 
 export async function runExecutiveBusinessAnalyst(args: {
+  organizationId: string;
   triggeredByUserId?: string;
   input: ExecutiveBusinessInput;
 }): Promise<AgentRunResult> {
   return runAgent({
+    organizationId: args.organizationId,
     agentKey: "executive_business",
     projectId: null,
     invocationType: "user_triggered",

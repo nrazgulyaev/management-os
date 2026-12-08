@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import {
   agentConfigurations,
@@ -14,6 +14,19 @@ import {
   type BudgetVerdict,
 } from "../ai-memory/memory-helpers";
 import { loadMemoryContext } from "../ai-memory/memory-loader";
+import {
+  aiExecute,
+  type AiExecuteInput,
+  type AiExecuteResult,
+} from "@/lib/ai/execute";
+import { computeCallCost } from "@/lib/ai/cost";
+import { recordScheduledRun } from "@/lib/ai/scheduled-ledger";
+import { loadOrgAgentRuntimeConfig } from "@/features/ai-agents/agent-runtime-config";
+import {
+  planAllowsAgent,
+  platformKeyPresent,
+} from "@/features/ai-agents/agent-readiness";
+import { isAiDryRun } from "@/lib/env";
 
 /**
  * Stage 5.D — Shared runner for the 5 specialized agents + 2 recurring.
@@ -30,12 +43,31 @@ import { loadMemoryContext } from "../ai-memory/memory-loader";
  *   - invocation logging
  *   - persisting agent_outputs row
  *
- * Provider invocation is OUT OF SCOPE here — agents are dry-run by default;
- * if `ANTHROPIC_API_KEY` is set, the agent's `buildOutput` may call the
- * provider itself (with the runner-provided memory context).
+ * Stage 10.7 Phase 4 #5 — scheduled runs resolve provider/key PER ORG
+ * exactly like the manual `aiExecute` path:
+ *   - plan entitlement (`ai.agents_basic` / `ai.agents_full`) AND the
+ *     per-org `org_ai_agent_config.is_enabled` flag gate the run; an
+ *     org that is not entitled / has the agent off is SKIPPED (no rows);
+ *   - live = org key present, else platform key not in AI_DRY_RUN;
+ *   - `buildOutput` receives `complete()` which routes through
+ *     `aiExecute` (org key, else platform default; quota + ledger);
+ *   - every run is also recorded in `ai_assistant_runs` (+ usage bump
+ *     when live) so ai-usage and /dashboard/ai show the same truth.
+ *
+ * `organizationId` is mandatory: cron code has no user and must never
+ * fall back to a default org - callers iterate orgs explicitly.
  */
 
+export type AgentCompleteFn = (
+  req: Omit<
+    AiExecuteInput,
+    "organizationId" | "assistantKey" | "runType" | "triggeredByUserId"
+  >,
+) => Promise<AiExecuteResult>;
+
 export interface AgentRunArgs<TOutput> {
+  /** Tenant the run belongs to. Explicit - never defaulted. */
+  organizationId: string;
   agentKey: string;
   projectId: string | null;
   invocationType:
@@ -51,6 +83,10 @@ export interface AgentRunArgs<TOutput> {
   buildOutput: (args: {
     memoryContext: string;
     memoryIdsUsed: string[];
+    /** Org-scoped LLM call (per-org key, else platform default). Recorded in the ledger. */
+    complete: AgentCompleteFn;
+    /** True when no usable key exists - deterministic/dry-run output only. */
+    dryRun: boolean;
   }) => Promise<{
     outputCategory: string;
     title: string;
@@ -84,7 +120,10 @@ async function loadConfig(agentKey: string) {
   return rows[0] ?? null;
 }
 
-async function loadBudgetWindow(agentKey: string): Promise<BudgetWindow> {
+async function loadBudgetWindow(
+  organizationId: string,
+  agentKey: string,
+): Promise<BudgetWindow> {
   const db = getDb();
   if (!db) {
     return {
@@ -109,7 +148,12 @@ async function loadBudgetWindow(agentKey: string): Promise<BudgetWindow> {
       today: sql<string>`COUNT(*) FILTER (WHERE ${agentInvocationLog.invokedAt} >= ${todayStart.toISOString()})::text`,
     })
     .from(agentInvocationLog)
-    .where(eq(agentInvocationLog.agentKey, agentKey));
+    .where(
+      and(
+        eq(agentInvocationLog.organizationId, organizationId),
+        eq(agentInvocationLog.agentKey, agentKey),
+      ),
+    );
 
   return {
     spentDailyMinor: Number(spentRow?.daily ?? "0"),
@@ -126,6 +170,10 @@ export async function runAgent<TOutput>(
   if (!db) {
     return { ok: false, status: "failed", error: "DB not configured" };
   }
+  const orgId = args.organizationId;
+  if (!orgId) {
+    return { ok: false, status: "failed", error: "organizationId is required" };
+  }
   const config = await loadConfig(args.agentKey);
   if (!config) {
     return {
@@ -138,8 +186,46 @@ export async function runAgent<TOutput>(
     return { ok: false, status: "failed", error: "agent disabled" };
   }
 
-  const dryRun =
-    process.env.AI_DRY_RUN === "1" || !process.env.ANTHROPIC_API_KEY;
+  // Per-org resolution (same precedence as the manual aiExecute path).
+  if (!(await planAllowsAgent(orgId, args.agentKey))) {
+    return { ok: false, status: "skipped", error: "not_in_plan" };
+  }
+  const orgRuntime = await loadOrgAgentRuntimeConfig(orgId, args.agentKey);
+  if (!orgRuntime.isEnabled) {
+    return { ok: false, status: "skipped", error: "disabled_by_org" };
+  }
+  const hasOrgKey = Boolean(orgRuntime.provider && orgRuntime.apiKey);
+  // AI_DRY_RUN blocks the PLATFORM key only; an org's own key is always live.
+  const dryRun = !(hasOrgKey || (platformKeyPresent() && !isAiDryRun()));
+  const providerLabel = hasOrgKey
+    ? (orgRuntime.provider as string)
+    : (config.preferredProvider ?? "anthropic");
+  const modelLabel =
+    hasOrgKey && orgRuntime.model ? orgRuntime.model : config.preferredModel;
+
+  // Ledger bookkeeping for complete() calls (already in ai_assistant_runs).
+  const llm = { calls: 0, promptTokens: 0, completionTokens: 0, costUsd: 0 };
+  const complete: AgentCompleteFn = async (req) => {
+    const res = await aiExecute({
+      ...req,
+      organizationId: orgId,
+      assistantKey: args.agentKey,
+      runType: "scheduled",
+      triggeredByUserId: args.triggeredByUserId ?? null,
+    });
+    if (res.ok) {
+      llm.calls += 1;
+      llm.promptTokens += res.response.usage.promptTokens;
+      llm.completionTokens += res.response.usage.completionTokens;
+      llm.costUsd +=
+        computeCallCost({
+          model: res.response.model,
+          promptTokens: res.response.usage.promptTokens,
+          completionTokens: res.response.usage.completionTokens,
+        })?.totalCostUsd ?? 0;
+    }
+    return res;
+  };
 
   const caps: BudgetCaps = {
     dailyBudgetMinor: Number(config.dailyBudgetMinor ?? 0n),
@@ -151,7 +237,7 @@ export async function runAgent<TOutput>(
 
   // Pre-flight budget check using a conservative estimate.
   const estCost = caps.perInvocationBudgetMinor || 0;
-  const window = await loadBudgetWindow(args.agentKey);
+  const window = await loadBudgetWindow(orgId, args.agentKey);
   const verdict = enforceAgentBudget({
     estimatedCostMinor: estCost,
     caps,
@@ -166,6 +252,7 @@ export async function runAgent<TOutput>(
     const inv = await db
       .insert(agentInvocationLog)
       .values({
+        organizationId: orgId,
         agentKey: args.agentKey,
         invocationType: args.invocationType,
         triggeredByUserId: args.triggeredByUserId ?? null,
@@ -193,6 +280,7 @@ export async function runAgent<TOutput>(
   let memoryIdsUsed: string[] = [];
   if (config.usesMemory && args.projectId) {
     const loaded = await loadMemoryContext({
+      organizationId: orgId,
       projectId: args.projectId,
       memoryTypes: (config.memoryTypesRelevant ?? []) as never,
       limit: config.maxMemoryItemsLoaded,
@@ -203,11 +291,17 @@ export async function runAgent<TOutput>(
 
   let output;
   try {
-    output = await args.buildOutput({ memoryContext, memoryIdsUsed });
+    output = await args.buildOutput({
+      memoryContext,
+      memoryIdsUsed,
+      complete,
+      dryRun,
+    });
   } catch (e) {
     const inv = await db
       .insert(agentInvocationLog)
       .values({
+        organizationId: orgId,
         agentKey: args.agentKey,
         invocationType: args.invocationType,
         triggeredByUserId: args.triggeredByUserId ?? null,
@@ -217,13 +311,25 @@ export async function runAgent<TOutput>(
         scopeEntityId: args.scopeEntityId ?? null,
         memoryItemsLoaded: memoryIdsUsed.length,
         memoryIdsUsed,
-        providerUsed: dryRun ? "dry_run" : (config.preferredProvider ?? "anthropic"),
+        providerUsed: dryRun ? "dry_run" : providerLabel,
         status: "failed",
         errorMessage: e instanceof Error ? e.message : "unknown",
         completedAt: new Date(),
         durationMs: Date.now() - startedAt,
       })
       .returning({ id: agentInvocationLog.id });
+    if (llm.calls === 0) {
+      await recordScheduledRun({
+        organizationId: orgId,
+        assistantKey: args.agentKey,
+        status: "failed",
+        model: dryRun ? "rule-based-dry-run" : "rule-based",
+        latencyMs: Date.now() - startedAt,
+        inputSummary: `scheduled:${args.invocationType}`,
+        errorMessage: e instanceof Error ? e.message : "unknown",
+        bumpUsage: false,
+      }).catch(() => null);
+    }
     return {
       ok: false,
       status: "failed",
@@ -232,12 +338,18 @@ export async function runAgent<TOutput>(
     };
   }
 
-  const costMinor = dryRun ? 0 : output.estimatedCostMinor ?? 0;
+  // USD cents. Real LLM spend (from complete()) wins over the agent's estimate.
+  const costMinor = dryRun
+    ? 0
+    : llm.calls > 0
+      ? Math.round(llm.costUsd * 100)
+      : (output.estimatedCostMinor ?? 0);
 
   // Persist invocation.
   const invInsert = await db
     .insert(agentInvocationLog)
     .values({
+      organizationId: orgId,
       agentKey: args.agentKey,
       invocationType: args.invocationType,
       triggeredByUserId: args.triggeredByUserId ?? null,
@@ -247,8 +359,8 @@ export async function runAgent<TOutput>(
       scopeEntityId: args.scopeEntityId ?? null,
       memoryItemsLoaded: memoryIdsUsed.length,
       memoryIdsUsed,
-      providerUsed: dryRun ? "dry_run" : "anthropic",
-      modelUsed: dryRun ? null : config.preferredModel,
+      providerUsed: dryRun ? "dry_run" : providerLabel,
+      modelUsed: dryRun ? null : modelLabel,
       costMinor: BigInt(costMinor),
       status: dryRun ? "dry_run" : "completed",
       outputSummary: output.summary,
@@ -261,6 +373,26 @@ export async function runAgent<TOutput>(
     })
     .returning({ id: agentInvocationLog.id });
   const invocationId = invInsert[0].id;
+
+  // Unified ledger: LLM calls were recorded by aiExecute; rule-based /
+  // dry-run runs get a ledger row here so both pages tell the same story.
+  if (llm.calls === 0) {
+    await recordScheduledRun({
+      organizationId: orgId,
+      assistantKey: args.agentKey,
+      status: "completed",
+      model: dryRun ? "rule-based-dry-run" : "rule-based",
+      latencyMs: Date.now() - startedAt,
+      inputSummary: `scheduled:${args.invocationType}`,
+      outputSummary: output.summary,
+      bumpUsage: !dryRun,
+    }).catch((e) =>
+      console.error(
+        "[agent-runner] ledger write failed",
+        e instanceof Error ? e.message : e,
+      ),
+    );
+  }
 
   // Generate next output_code: AGT-OUT-YYYY-NNNN
   const yyyy = new Date().getUTCFullYear();
@@ -278,6 +410,7 @@ export async function runAgent<TOutput>(
     outputCode,
     agentKey: args.agentKey,
     invocationLogId: invocationId,
+    organizationId: orgId,
     projectId: args.projectId,
     scopeEntityType: args.scopeEntityType ?? null,
     scopeEntityId: args.scopeEntityId ?? null,
