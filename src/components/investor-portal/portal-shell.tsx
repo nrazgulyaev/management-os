@@ -82,6 +82,11 @@ export function PortalShell({
           icon: "documents",
         },
         {
+          href: "/investor-portal/verification",
+          label: "Verification (KYC)",
+          icon: "verification",
+        },
+        {
           href: "/investor-portal/profile",
           label: strings.navProfile,
           icon: "profile",

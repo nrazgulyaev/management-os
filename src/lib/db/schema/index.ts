@@ -128,6 +128,7 @@ export * from "./documents-app";
 export * from "./material-receiving-holds";
 // Buyer-portal e-signature capture on contract groups (migration 0137).
 export * from "./contract-signatures";
+export * from "./investor-kyc-esign";
 // Estimator drawing-takeoff persistence + BOQ round-trip (migration 0140).
 export * from "./takeoff-measurements";
 // Unified CRM activity / timeline stream — owner|contact|lead|buyer (migration 0144).
