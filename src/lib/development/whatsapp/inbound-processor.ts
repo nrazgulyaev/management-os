@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { whatsappMessages } from "@/lib/db/schema/whatsapp";
 import { siteReports } from "@/lib/db/schema/site-operations";
@@ -13,7 +13,7 @@ import {
   type ClassificationResult,
 } from "@/lib/development/ai/whatsapp-intent-classifier";
 import { getWhatsAppProvider } from "@/lib/whatsapp/providers";
-import { getOrganizationByCode } from "@/lib/development/server/organizations/organization-queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Inbound message processor — runs async after the webhook persists
@@ -72,16 +72,22 @@ export async function processInboundMessage(
   // can never be resolved manually.
   const sender = await resolveSenderPhone(msg.fromPhone, msg.toPhone);
 
-  // MULTI-TENANT ROUTING — attribute this inbound to the org that OWNS the
-  // WhatsApp number it was sent to (msg.toPhone → an arconique_inbound/outbound
-  // registry row stamped with the tenant's org). Without this the message stays
-  // organization_id=NULL and is invisible to EVERY tenant (getWhatsappMessages
-  // strict-filters org), and drafts below fall back to ARCONIQUE_DEFAULT. Stamp
-  // the message now so it renders for the right tenant even before/if
-  // classification fails. Best-effort: an unregistered receiving number leaves
-  // org null and preserves the legacy single-tenant fallback.
-  const resolvedOrgId = sender.organizationId ?? msg.organizationId ?? null;
-  if (resolvedOrgId && !msg.organizationId) {
+  // MULTI-TENANT ROUTING — the message belongs to the org that OWNS the
+  // WhatsApp number it was sent to (msg.toPhone → an arconique_inbound/
+  // outbound registry row). Stamp it so it renders for that tenant
+  // (getWhatsappMessages strict-filters org).
+  const resolvedOrgId = msg.organizationId ?? sender.organizationId ?? null;
+  if (!resolvedOrgId) {
+    // Unroutable: the receiving number isn't registered to any org. Do NOT
+    // fall back to a default org (that put other tenants' messages into
+    // ARCONIQUE_DEFAULT), spend AI budget, create drafts or auto-reply.
+    // Marked failed with a clear reason so it leaves the queue; register the
+    // number under Settings → WhatsApp numbers to route future messages.
+    const reason = `unrouted: receiving number ${msg.toPhone} is not registered to any organization`;
+    await markFailed(messageId, reason);
+    return { status: "skipped", errorMessage: reason };
+  }
+  if (!msg.organizationId) {
     await db
       .update(whatsappMessages)
       .set({ organizationId: resolvedOrgId })
@@ -231,21 +237,14 @@ async function createDraftSiteReport(args: {
   provider: string;
   externalSid: string;
   /** Org that owns the receiving WhatsApp number (from resolveSenderPhone). */
-  organizationId: string | null;
+  organizationId: string;
 }): Promise<string | null> {
   const db = getDb();
   if (!db) return null;
 
-  // MULTI-TENANT: attribute the draft to the org that owns the receiving
-  // WhatsApp number. Fall back to the ARCONIQUE_DEFAULT seed only when the
-  // receiving number is unregistered (legacy single-tenant behavior) — never
-  // create a cross-tenant draft under the wrong org.
-  let organizationId = args.organizationId;
-  if (!organizationId) {
-    const org = await getOrganizationByCode("ARCONIQUE_DEFAULT");
-    if (!org) return null;
-    organizationId = org.id;
-  }
+  // MULTI-TENANT: the draft belongs to the org that owns the receiving
+  // WhatsApp number (unroutable messages never reach this point).
+  const organizationId = args.organizationId;
 
   // Site report needs a project IN THAT ORG. Attach to the org's first project —
   // operator re-assigns in the report detail page. A future stage will resolve
@@ -256,13 +255,21 @@ async function createDraftSiteReport(args: {
     .where(eq(projects.organizationId, organizationId))
     .limit(1);
   if (!proj) return null;
-  const today = new Date().toISOString().slice(0, 10);
+  // Report date = today in Bali (en-CA formats as YYYY-MM-DD).
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: APP_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
   // Idempotent: project_id + report_date is unique. If the operator
   // already filed today's report, skip and let them merge manually.
   const [existing] = await db
     .select({ id: siteReports.id })
     .from(siteReports)
-    .where(eq(siteReports.projectId, proj.id))
+    .where(
+      and(eq(siteReports.projectId, proj.id), eq(siteReports.reportDate, today)),
+    )
     .limit(1);
   if (existing) {
     // We could still attach this whatsapp message to a NEW draft for
@@ -289,7 +296,7 @@ async function createDraftInvestorQa(args: {
   investorId: string;
   question: string;
   /** Org that owns the receiving WhatsApp number (from resolveSenderPhone). */
-  organizationId: string | null;
+  organizationId: string;
 }): Promise<string | null> {
   const db = getDb();
   if (!db) return null;
@@ -299,7 +306,12 @@ async function createDraftInvestorQa(args: {
       organizationId: investors.organizationId,
     })
     .from(investors)
-    .where(eq(investors.id, args.investorId))
+    .where(
+      and(
+        eq(investors.id, args.investorId),
+        eq(investors.organizationId, args.organizationId),
+      ),
+    )
     .limit(1);
   if (!investor) return null;
   // Insert a placeholder draft. Operator triggers the actual investor-
@@ -309,8 +321,7 @@ async function createDraftInvestorQa(args: {
   const [created] = await db
     .insert(aiInvestorQaDrafts)
     .values({
-      // Attribute to the receiving number's org, else the investor's own org.
-      organizationId: args.organizationId ?? investor.organizationId ?? undefined,
+      organizationId: args.organizationId,
       investorId: args.investorId,
       question: args.question.slice(0, 4000),
       questionLanguage: investor.reportingLanguage ?? null,
