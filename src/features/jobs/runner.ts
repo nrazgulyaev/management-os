@@ -1,7 +1,7 @@
 import "server-only";
 
 import { dbErrorText } from "@/lib/db/errors";
-import { eq, max } from "drizzle-orm";
+import { and, eq, lt, max } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   jobDefinitions,
@@ -69,6 +69,8 @@ export async function startJobRun(
     .limit(1);
   jobDefinitionId = def?.id ?? null;
 
+  await sweepAbandonedRuns(jobKey, startedAt);
+
   const [row] = await db
     .insert(jobRuns)
     .values({
@@ -118,29 +120,123 @@ export async function finishJobRun(
   const durationMs = finishedAt.getTime() - handle.startedAt.getTime();
   const db = getDb();
   if (!db || !handle.id) return;
-  await db
-    .update(jobRuns)
-    .set({
-      status: opts.status,
-      finishedAt,
-      durationMs,
-      resultSummary: opts.summary ?? null,
-      metrics: (opts.metrics ?? null) as typeof jobRuns.$inferInsert["metrics"],
-      errorMessage: opts.error ?? null,
-    })
-    .where(eq(jobRuns.id, handle.id));
+  const values = {
+    status: opts.status,
+    finishedAt,
+    durationMs,
+    resultSummary: opts.summary ?? null,
+    metrics: (opts.metrics ?? null) as typeof jobRuns.$inferInsert["metrics"],
+    errorMessage: opts.error ?? null,
+  };
+  // The closing write is what keeps a run from staying 'running' forever.
+  // A pooler hiccup (CONNECTION_DESTROYED / stalled query) used to lose it,
+  // so retry a few times; getDb() is re-read in case the pool was recycled.
+  const runId = handle.id;
+  await withRetries(
+    () =>
+      (getDb() ?? db).update(jobRuns).set(values).where(eq(jobRuns.id, runId)),
+    `finish ${handle.jobKey}`,
+  );
 
-  await recordAuditEvent({
-    actorUserId: null,
-    action: `jobs.${handle.jobKey}.${opts.status}`,
-    entityType: "job_run",
-    entityId: handle.id,
-    after: {
-      triggerType: handle.triggerType,
-      durationMs,
-      summary: opts.summary ?? null,
-    },
-  });
+  // Audit is secondary — never let it fail the run.
+  try {
+    await recordAuditEvent({
+      actorUserId: null,
+      action: `jobs.${handle.jobKey}.${opts.status}`,
+      entityType: "job_run",
+      entityId: handle.id,
+      after: {
+        triggerType: handle.triggerType,
+        durationMs,
+        summary: opts.summary ?? null,
+      },
+    });
+  } catch (e) {
+    logger.warn("job_run audit event failed", {
+      area: "jobs.runner",
+      jobKey: handle.jobKey,
+      error: dbErrorText(e),
+    });
+  }
+}
+
+/** Runs older than this with no completion are treated as abandoned. */
+export const ABANDONED_RUN_AFTER_MS = 30 * 60 * 1000;
+
+/**
+ * A run whose process died (function timeout, crash) or whose closing write
+ * was lost stays 'running' forever. Before a new run of the same job starts,
+ * close earlier runs of that job that are older than ABANDONED_RUN_AFTER_MS
+ * (far beyond the function max duration and the 10-minute job lock).
+ * Best-effort: never blocks the new run.
+ */
+export async function sweepAbandonedRuns(jobKey: string, now: Date): Promise<number> {
+  const db = getDb();
+  if (!db) return 0;
+  try {
+    const cutoff = new Date(now.getTime() - ABANDONED_RUN_AFTER_MS);
+    const rows = await db
+      .update(jobRuns)
+      .set({
+        status: "failed",
+        finishedAt: now,
+        errorMessage:
+          "abandoned: no completion was recorded (process ended or the closing write was lost)",
+      })
+      .where(
+        and(
+          eq(jobRuns.jobKey, jobKey),
+          eq(jobRuns.status, "running"),
+          lt(jobRuns.startedAt, cutoff),
+        ),
+      )
+      .returning({ id: jobRuns.id });
+    return rows.length;
+  } catch (e) {
+    logger.warn("abandoned job_runs sweep failed", {
+      area: "jobs.runner",
+      jobKey,
+      error: dbErrorText(e),
+    });
+    return 0;
+  }
+}
+
+async function withRetries<T>(fn: () => Promise<T>, label: string, attempts = 3): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      last = e;
+      logger.warn("job_runs write failed, retrying", {
+        area: "jobs.runner",
+        label,
+        attempt: i + 1,
+        error: dbErrorText(e),
+      });
+      if (i < attempts - 1) await new Promise((r) => setTimeout(r, 500 * (i + 1)));
+    }
+  }
+  throw last;
+}
+
+/** Event logging must never prevent a run from being closed. */
+async function safeEvent(
+  handle: JobRunHandle,
+  level: "debug" | "info" | "warning" | "error",
+  message: string,
+  metadata?: Record<string, unknown>,
+): Promise<void> {
+  try {
+    await handle.event(level, message, metadata);
+  } catch (e) {
+    logger.warn("job_run event write failed", {
+      area: "jobs.runner",
+      jobKey: handle.jobKey,
+      error: dbErrorText(e),
+    });
+  }
 }
 
 export async function appendJobEvent(
@@ -172,23 +268,12 @@ export async function withJobRun(
 ): Promise<{ jobRunId: string | null; outcome: JobOutcome }> {
   const def = findJobDefinition(jobKey);
   const handle = await startJobRun(jobKey, triggerType, createdBy);
-  await handle.event("info", def ? `Starting ${def.name}` : `Starting ${jobKey}`, {
+  await safeEvent(handle, "info", def ? `Starting ${def.name}` : `Starting ${jobKey}`, {
     triggerType,
   });
+  let outcome: JobOutcome;
   try {
-    const outcome = await fn(handle);
-    await finishJobRun(handle, {
-      status: outcome.status,
-      summary: outcome.summary,
-      metrics: outcome.metrics,
-      error: outcome.error ?? null,
-    });
-    await handle.event(
-      outcome.status === "failed" ? "error" : "info",
-      `Finished with status ${outcome.status}: ${outcome.summary}`,
-      outcome.metrics,
-    );
-    return { jobRunId: handle.id, outcome };
+    outcome = await fn(handle);
   } catch (e) {
     const message = dbErrorText(e); // underlying cause, not drizzle's "Failed query: …" wrapper
     logger.error("Job threw inside withJobRun", {
@@ -197,14 +282,37 @@ export async function withJobRun(
       jobRunId: handle.id,
       error: message,
     });
-    await handle.event("error", `Job threw: ${message}`);
+    await safeEvent(handle, "error", `Job threw: ${message}`);
     await finishJobRun(handle, {
       status: "failed",
       summary: "uncaught error",
       error: message,
+    }).catch((finishErr) => {
+      // Keep the job's own error as the one surfaced; the sweep closes the run.
+      logger.error("Could not close failed job run", {
+        area: "jobs.runner",
+        jobKey,
+        jobRunId: handle.id,
+        error: dbErrorText(finishErr),
+      });
     });
     throw e;
   }
+  // The job itself succeeded; a failure to record that is reported as the
+  // finish error (not as a job failure that would be re-recorded).
+  await finishJobRun(handle, {
+    status: outcome.status,
+    summary: outcome.summary,
+    metrics: outcome.metrics,
+    error: outcome.error ?? null,
+  });
+  await safeEvent(
+    handle,
+    outcome.status === "failed" ? "error" : "info",
+    `Finished with status ${outcome.status}: ${outcome.summary}`,
+    outcome.metrics,
+  );
+  return { jobRunId: handle.id, outcome };
 }
 
 /**
