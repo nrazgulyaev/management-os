@@ -49,7 +49,9 @@ export function RequestReviewActions({
       try {
         const out = await executeInvestorPortalRequest({ requestId });
         setResult(
-          `Executed. Created wallet_movement ${out.movement.id.slice(0, 8)}.`,
+          out.movement
+            ? `Executed. Created wallet_movement ${out.movement.id.slice(0, 8)}.`
+            : "Executed. Debited the wallet's available balance.",
         );
       } catch (e) {
         setError(e instanceof Error ? e.message : "Execute failed");

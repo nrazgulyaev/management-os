@@ -17,6 +17,7 @@ import {
 } from "@/lib/development/constants/investor-constants";
 import { PORTAL_REQUEST_TYPE_LABEL } from "@/lib/development/constants/investor-request-constants";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { withdrawableCash } from "@/lib/development/server/capital-account/capital-account-pure";
 
 export const metadata: Metadata = {
   title: "Wallet · Arconique Investor Portal",
@@ -41,8 +42,14 @@ export default async function PortalWalletPage({
   if (!commitment || !walletBundle.wallet) notFound();
   const w = walletBundle.wallet;
 
-  const cash = BigInt(w.cashBalanceMinor);
+  // Available to withdraw = bucket cash + legacy available balance.
+  const cash = withdrawableCash({
+    cashBalanceMinor: BigInt(w.cashBalanceMinor),
+    availableBalanceUsdMinor: BigInt(w.availableBalanceUsdMinor),
+  });
   const hasCash = cash > 0n;
+  // Reinvest still moves bucket cash only.
+  const hasReinvestCash = BigInt(w.cashBalanceMinor) > 0n;
 
   return (
     <PortalShell
@@ -85,7 +92,7 @@ export default async function PortalWalletPage({
                 {formatUsdMinor(cash)}
               </div>
               <div className="mt-2 text-xs text-white/80">
-                Spendable cash — withdraw or reinvest
+                Total available — cash plus funded balance
               </div>
             </div>
 
@@ -99,9 +106,9 @@ export default async function PortalWalletPage({
               {strings.requestWithdrawal}
             </Link>
             <Link
-              href={hasCash ? "/investor-portal/wallet/reinvest" : "#"}
-              aria-disabled={!hasCash}
-              className={`btn btn-secondary w-full${!hasCash ? " pointer-events-none opacity-50" : ""}`}
+              href={hasReinvestCash ? "/investor-portal/wallet/reinvest" : "#"}
+              aria-disabled={!hasReinvestCash}
+              className={`btn btn-secondary w-full${!hasReinvestCash ? " pointer-events-none opacity-50" : ""}`}
             >
               <Repeat className="h-4 w-4" strokeWidth={1.75} />
               {strings.requestReinvest}

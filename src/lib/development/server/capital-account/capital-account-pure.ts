@@ -194,3 +194,30 @@ export function residualWalletFor(
   if (wallets.length === 0) return null;
   return [...wallets].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))[0].id;
 }
+
+/**
+ * What an investor may withdraw from one wallet: BOTH ledgers' cash — the
+ * bucket cash (distributions recorded via capital-account controls) plus the
+ * legacy available balance (drawdowns, executed distributions). Founder
+ * decision 2026-12-08: the portal withdraw uses the total available amount.
+ * Negative balances (drift) never add to the total.
+ */
+export function withdrawableCash(w: { cashBalanceMinor: bigint; availableBalanceUsdMinor: bigint }): bigint {
+  const pos = (v: bigint) => (v > ZERO ? v : ZERO);
+  return pos(w.cashBalanceMinor) + pos(w.availableBalanceUsdMinor);
+}
+
+/**
+ * Splits a withdrawal across the two ledgers: bucket cash first, the rest
+ * from the legacy available balance. Returns null when the wallet can't
+ * cover the amount.
+ */
+export function splitWithdrawal(
+  amount: bigint,
+  w: { cashBalanceMinor: bigint; availableBalanceUsdMinor: bigint },
+): { fromCash: bigint; fromAvailable: bigint } | null {
+  if (amount <= ZERO || amount > withdrawableCash(w)) return null;
+  const cash = w.cashBalanceMinor > ZERO ? w.cashBalanceMinor : ZERO;
+  const fromCash = amount < cash ? amount : cash;
+  return { fromCash, fromAvailable: amount - fromCash };
+}

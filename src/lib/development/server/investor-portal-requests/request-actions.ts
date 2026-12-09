@@ -9,8 +9,13 @@ import {
   investorWallets,
   capitalCommitments,
   investors,
+  walletTransactions,
 } from "@/lib/db/schema/investor-capital";
 import { walletMovements } from "@/lib/db/schema/wallet-movements";
+import {
+  splitWithdrawal,
+  withdrawableCash,
+} from "@/lib/development/server/capital-account/capital-account-pure";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { requireInvestorSession } from "@/lib/investor-portal/session";
@@ -84,6 +89,7 @@ export async function submitInvestorPortalRequest(
           .select({
             id: investorWallets.id,
             cash: investorWallets.cashBalanceMinor,
+            available: investorWallets.availableBalanceUsdMinor,
             investorId: capitalCommitments.investorId,
           })
           .from(investorWallets)
@@ -98,6 +104,7 @@ export async function submitInvestorPortalRequest(
             .select({
               id: investorWallets.id,
               cash: investorWallets.cashBalanceMinor,
+              available: investorWallets.availableBalanceUsdMinor,
               investorId: capitalCommitments.investorId,
             })
             .from(investorWallets)
@@ -120,7 +127,17 @@ export async function submitInvestorPortalRequest(
     if (wallet.investorId !== session.investorId) {
       throw new Error("That commitment does not belong to your account.");
     }
-    if (parsed.requestedAmountMinor > wallet.cash) {
+    // Withdrawals may use the wallet's total available amount (bucket cash
+    // + legacy available — founder decision 2026-12-08); reinvest/transfer
+    // still move bucket cash only.
+    const spendable =
+      parsed.requestType === "withdrawal"
+        ? withdrawableCash({
+            cashBalanceMinor: wallet.cash,
+            availableBalanceUsdMinor: wallet.available,
+          })
+        : wallet.cash;
+    if (parsed.requestedAmountMinor > spendable) {
       throw new Error("Requested amount exceeds your available cash balance.");
     }
   }
@@ -361,7 +378,12 @@ export async function executeInvestorPortalRequest(
           capitalCommitments,
           eq(capitalCommitments.id, investorWallets.commitmentId),
         )
-        .where(eq(capitalCommitments.projectId, request.sourceProjectId))
+        .where(
+          and(
+            eq(capitalCommitments.projectId, request.sourceProjectId),
+            eq(capitalCommitments.investorId, request.investorId),
+          ),
+        )
         .limit(1);
       walletId = w?.id ?? null;
     }
@@ -371,17 +393,114 @@ export async function executeInvestorPortalRequest(
       );
     }
 
-    const movementType =
-      request.requestType === "withdrawal"
-        ? "withdrawal_executed"
-        : request.requestType === "reinvest_to_project"
-          ? "reinvestment_out"
-          : request.requestType === "transfer_between_projects"
-            ? "reinvestment_out"
-            : "manual_adjustment";
+    if (request.requestType === "withdrawal") {
+      // Withdrawals draw on the wallet's TOTAL available amount: bucket cash
+      // first (wallet_movements), the rest from the legacy available balance
+      // (wallet_transactions). Row-locked so concurrent executions can't
+      // overdraw; each part is written to its own ledger so the capital-
+      // account recompute replays it exactly.
+      const [w] = await tx
+        .select({
+          id: investorWallets.id,
+          commitmentId: investorWallets.commitmentId,
+          cash: investorWallets.cashBalanceMinor,
+          available: investorWallets.availableBalanceUsdMinor,
+          hold: investorWallets.holdBalanceUsdMinor,
+        })
+        .from(investorWallets)
+        .where(
+          and(
+            eq(investorWallets.id, walletId),
+            eq(investorWallets.organizationId, organizationId),
+          ),
+        )
+        .for("update")
+        .limit(1);
+      if (!w) throw new Error("wallet not found");
+      const split = splitWithdrawal(request.requestedAmountMinor, {
+        cashBalanceMinor: w.cash,
+        availableBalanceUsdMinor: w.available,
+      });
+      if (!split) {
+        throw new Error(
+          `Insufficient available balance: have USD ${(Number(withdrawableCash({ cashBalanceMinor: w.cash, availableBalanceUsdMinor: w.available })) / 100).toFixed(2)}, need USD ${(Number(request.requestedAmountMinor) / 100).toFixed(2)}`,
+        );
+      }
 
-    const affectsBalance =
-      request.requestType === "withdrawal" ? "cash" : "cash";
+      let movementId: string | null = null;
+      if (split.fromCash > BigInt(0)) {
+        const [movement] = await tx
+          .insert(walletMovements)
+          .values({
+            organizationId,
+            walletId,
+            investorId: request.investorId,
+            movementType: "withdrawal_executed",
+            amountMinor: -split.fromCash,
+            currency: request.currency,
+            affectsBalance: "cash",
+            sourceProjectId: request.sourceProjectId ?? null,
+            relatedCommitmentId: request.relatedCommitmentId ?? null,
+            status: "recorded",
+            effectedBy: ctx.appUser?.id ?? null,
+            reason: `executed investor portal request ${request.requestCode}`,
+          })
+          .returning({ id: walletMovements.id });
+        movementId = movement.id;
+      }
+      const now = new Date();
+      await tx
+        .update(investorWallets)
+        .set({
+          cashBalanceMinor: sql`${investorWallets.cashBalanceMinor} - ${split.fromCash}`,
+          availableBalanceUsdMinor: sql`${investorWallets.availableBalanceUsdMinor} - ${split.fromAvailable}`,
+          totalWithdrawnUsdMinor: sql`${investorWallets.totalWithdrawnUsdMinor} + ${split.fromAvailable}`,
+          lastActivityAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(investorWallets.id, walletId),
+            eq(investorWallets.organizationId, organizationId),
+          ),
+        );
+      if (split.fromAvailable > BigInt(0)) {
+        await tx.insert(walletTransactions).values({
+          organizationId,
+          walletId,
+          commitmentId: w.commitmentId,
+          transactionType: "wallet_withdrawal",
+          amountUsdMinor: -split.fromAvailable,
+          balanceAvailableAfterUsdMinor: w.available - split.fromAvailable,
+          balanceHoldAfterUsdMinor: w.hold,
+          description: `Withdrawal — investor portal request ${request.requestCode}`,
+          occurredAt: now,
+        });
+      }
+
+      const [executed] = await tx
+        .update(investorPortalRequests)
+        .set({
+          status: "executed",
+          executedAt: now,
+          relatedWalletMovementId: movementId,
+        })
+        .where(
+          and(
+            eq(investorPortalRequests.id, parsed.requestId),
+            eq(investorPortalRequests.organizationId, organizationId),
+          ),
+        )
+        .returning();
+      return { request: executed, movement: movementId ? { id: movementId } : null };
+    }
+
+    const movementType =
+      request.requestType === "reinvest_to_project" ||
+      request.requestType === "transfer_between_projects"
+        ? "reinvestment_out"
+        : "manual_adjustment";
+    const affectsBalance = "cash";
 
     const [movement] = await tx
       .insert(walletMovements)
