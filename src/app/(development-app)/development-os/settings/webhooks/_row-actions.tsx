@@ -10,6 +10,7 @@ import {
   loadDeliveryLogScoped,
   type DeliveryLogRow,
 } from "./_actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Per-row webhook controls + expandable delivery log.
@@ -196,7 +197,7 @@ export function WebhookRowActions({
                     <td className="num">{d.attemptNumber ?? "—"}</td>
                     <td>
                       {d.scheduledAt
-                        ? new Date(d.scheduledAt).toLocaleString()
+                        ? new Date(d.scheduledAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
                         : "—"}
                     </td>
                     <td className="text-ink-3 truncate max-w-[200px]">

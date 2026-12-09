@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * STAFF-COST-MODEL phase 2 — Management P&L / company-margin report.
@@ -53,7 +54,7 @@ export interface ManagementPnlReport {
 function monthLabelOf(periodMonth: string): string {
   const [y, m] = periodMonth.split("-").map(Number);
   if (!y || !m) return periodMonth;
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", {
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", { timeZone: APP_TIME_ZONE,
     month: "long",
     year: "numeric",
   });

@@ -5,6 +5,7 @@ import {
   getOperationalHealthTiles,
 } from "@/features/dashboard/dashboard-cabinet-queries";
 import { getLiveDashboardCounts } from "@/features/dashboard/live-counts";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ export async function GET() {
     getOperationalHealthTiles().catch(() => null),
   ]);
 
-  const dateLabel = new Intl.DateTimeFormat("en-GB", {
+  const dateLabel = new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE,
     weekday: "long",
     day: "numeric",
     month: "long",

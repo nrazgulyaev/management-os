@@ -4,6 +4,7 @@ import {
   loadInvestorCopilotOutputs,
   type InvestorCopilotOutput,
 } from "@/lib/development/server/ai/investor-copilot-queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * feat/w1de-lp-dashboard-gp-waterfall-copilot — Investor copilot panel.
@@ -20,7 +21,7 @@ import {
 function formatStamp(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-US", {
+  return d.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE,
     day: "numeric",
     month: "short",
     year: "numeric",

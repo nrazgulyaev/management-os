@@ -24,6 +24,7 @@ import {
   type RangeSnapshot,
 } from "@/lib/development/server/executive/time-range-rollup";
 import { HistoryAccrualNote } from "./_rollup-shared";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Dev OS Executive cabinet — hero (monthly default).
@@ -393,7 +394,7 @@ export default async function ExecutiveMonthlyPage() {
                       </span>
                       <span className="block mono text-[10px] text-[var(--ink-3)] mt-0.5">
                         {r.alertCategory.replace(/_/g, " ")} ·{" "}
-                        {new Date(r.detectedAt).toLocaleDateString()}
+                        {new Date(r.detectedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                       </span>
                     </span>
                     <span className="mono text-[10.5px] text-[var(--ink-3)] uppercase">

@@ -17,6 +17,7 @@ import {
   revokeOwnerAccessGrantAction,
 } from "@/features/access-grants/actions";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "User profile" };
 export const dynamic = "force-dynamic";
@@ -170,7 +171,7 @@ export default async function UserProfilePage({
                     </Badge>
                   </td>
                   <td className="mono text-[11px] text-ink-3 tabular-nums">
-                    {new Date(g.grantedAt).toLocaleDateString("en-GB")}
+                    {new Date(g.grantedAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE })}
                   </td>
                   <td>
                     {g.status === "active" ? (

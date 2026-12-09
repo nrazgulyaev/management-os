@@ -12,6 +12,7 @@ import { QaQcTransitionActions } from "@/components/development/qa-qc/qa-qc-tran
 import { QaQcPhotoGallery } from "@/components/development/qa-qc/qa-qc-photo-gallery";
 import { QaQcPhotoUploadZone } from "@/components/development/qa-qc/qa-qc-photo-upload-zone";
 import type { QaQcStatus } from "@/lib/development/server/qa-qc/qa-qc-helpers";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "QA/QC issue · Development OS" };
 export const dynamic = "force-dynamic";
@@ -142,18 +143,18 @@ export default async function QaQcDetailPage({
           />
           <Field
             label="Reported at"
-            value={new Date(issue.reportedAt).toLocaleString()}
+            value={new Date(issue.reportedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
           />
           <Field
             label="Resolved at"
             value={
-              issue.resolvedAt ? new Date(issue.resolvedAt).toLocaleString() : "—"
+              issue.resolvedAt ? new Date(issue.resolvedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"
             }
           />
           <Field
             label="Closed at"
             value={
-              issue.closedAt ? new Date(issue.closedAt).toLocaleString() : "—"
+              issue.closedAt ? new Date(issue.closedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"
             }
           />
         </div>

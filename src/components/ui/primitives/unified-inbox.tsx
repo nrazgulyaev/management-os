@@ -14,6 +14,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export type InboxChannel =
   | "direct"
@@ -249,7 +250,7 @@ function formatRelative(iso: string): string {
     if (h < 24) return `${h}h`;
     const d = Math.floor(h / 24);
     if (d < 7) return `${d}d`;
-    return new Date(iso).toLocaleDateString();
+    return new Date(iso).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE });
   } catch {
     return iso;
   }

@@ -7,6 +7,7 @@ import { CalendarFeedAddButton } from "@/components/integrations/feed-add-button
 import { listCalendarFeeds } from "@/features/integrations/calendar-sync/services";
 import { listVillas } from "@/features/villas/services";
 import { listBookingChannels } from "@/features/channels/services";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Bookings · Sync" };
 export const dynamic = "force-dynamic";
@@ -68,7 +69,7 @@ export default async function BookingsSyncPage() {
                     </div>
                     <div className="text-[11px] text-ink-tertiary mt-0.5">
                       {f.villaCode ?? "—"} · {f.eventCount} events ·{" "}
-                      {f.lastSyncedAt ? new Date(f.lastSyncedAt).toLocaleString() : "never synced"}
+                      {f.lastSyncedAt ? new Date(f.lastSyncedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "never synced"}
                     </div>
                   </Link>
                 </li>

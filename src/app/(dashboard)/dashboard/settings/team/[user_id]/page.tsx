@@ -27,6 +27,7 @@ import { listAssignableInternalRoles } from "@/features/team/actions";
 import { ROLE_DESCRIPTIONS } from "@/features/team/role-descriptions";
 import { ChangeRoleForm } from "./change-role-form";
 import { InternalRolesForm } from "./internal-roles-form";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Team member · Settings" };
 export const dynamic = "force-dynamic";
@@ -149,7 +150,7 @@ export default async function TeamMemberPage({
         />
         <Kpi
           label="Joined"
-          value={new Date(user.createdAt).toLocaleDateString()}
+          value={new Date(user.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
           sub={user.timezone}
         />
       </div>
@@ -173,7 +174,7 @@ export default async function TeamMemberPage({
           </div>
           <div>
             <dt className="label">Joined</dt>
-            <dd>{new Date(user.createdAt).toLocaleDateString()}</dd>
+            <dd>{new Date(user.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}</dd>
           </div>
           <div>
             <dt className="label">Timezone</dt>
@@ -221,7 +222,7 @@ export default async function TeamMemberPage({
                   <div className="text-right mono text-[11px] text-ink-3">
                     <div>scope: {g.scope}</div>
                     <div>
-                      granted {new Date(g.grantedAt).toLocaleDateString()}
+                      granted {new Date(g.grantedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                     </div>
                   </div>
                 </div>
@@ -285,11 +286,11 @@ export default async function TeamMemberPage({
                   </td>
                   <td className="text-xs">{g.scope}</td>
                   <td className="text-xs text-ink-3">
-                    {new Date(g.grantedAt).toLocaleDateString()}
+                    {new Date(g.grantedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                   </td>
                   <td className="text-xs text-ink-3">
                     {g.revokedAt
-                      ? new Date(g.revokedAt).toLocaleDateString()
+                      ? new Date(g.revokedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
                       : "—"}
                   </td>
                   <td className="text-xs text-ink-3">

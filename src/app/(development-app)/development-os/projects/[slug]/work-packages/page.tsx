@@ -12,6 +12,7 @@ import { getDevelopmentProjectBySlug } from "@/lib/development/server/projects";
 import { listWorkPackages } from "@/lib/development/server/work-packages/work-package-queries";
 import { getProjectMilestones } from "@/lib/development/server/project-milestones";
 import { safeQuery } from "@/lib/development/safe-query";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Work zones · Development OS",
@@ -33,7 +34,7 @@ function fmtShortDate(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
   return d
-    .toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
+    .toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, day: "2-digit", month: "short" })
     .toUpperCase();
 }
 

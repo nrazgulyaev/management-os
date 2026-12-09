@@ -9,6 +9,7 @@ import {
 import { listSpecifications } from "@/lib/development/server/specifications/specification-queries";
 import { listMethodStatements } from "@/lib/development/server/method-statements/method-statement-queries";
 import { listQualityStandards } from "@/lib/development/server/quality-standards/quality-standard-queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Development OS · Knowledge" };
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ function revisionLabel(status: string): string {
   }
 }
 
-const WHEN_FMT = new Intl.DateTimeFormat("en-GB", {
+const WHEN_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE,
   day: "2-digit",
   month: "short",
   hour: "2-digit",

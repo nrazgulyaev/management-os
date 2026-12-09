@@ -35,6 +35,7 @@ import {
 } from "@/features/crm-tasks/services";
 import { CrmAnnotationsPanel } from "@/components/crm/crm-annotations-panel";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Phase 2.1 PR 2 — Owner detail uses bricks B1 + B2 + B3 + B5 + B6.
@@ -177,7 +178,7 @@ export default async function OwnerDetailPage({
         : `${onboardedMonths}m ago`;
   const onboardedSub = Number.isNaN(onboardedDate.getTime())
     ? undefined
-    : onboardedDate.toLocaleDateString("en-US", {
+    : onboardedDate.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE,
         month: "short",
         year: "numeric",
       });

@@ -17,6 +17,7 @@ import {
   listActiveZones,
 } from "@/lib/development/server/cabinets/site-supervisor-capture-actions";
 import { CaptureConsole } from "./_capture-console";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Sprint TASK-7-DATA-PART-2 — Dev OS Site Supervisor cabinet live wiring.
@@ -137,7 +138,7 @@ export default async function SiteSupervisorPage() {
             Daily reports · {reports.length === 0 ? "none yet" : `last ${reports.length}`}
           </h2>
           <span className="mono ml-auto text-[11px] text-ink-3">
-            {new Date().toLocaleDateString()}
+            {new Date().toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
           </span>
         </div>
 
@@ -238,7 +239,7 @@ export default async function SiteSupervisorPage() {
                   {n.durationSeconds != null && <><span>·</span><span>{n.durationSeconds}s</span></>}
                   {n.transcriptLanguage && <><span>·</span><span>{n.transcriptLanguage.toUpperCase()}</span></>}
                   <span className="ml-auto">
-                    {new Date(n.createdAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}
+                    {new Date(n.createdAt).toLocaleString("en-GB", { timeZone: APP_TIME_ZONE, dateStyle: "short", timeStyle: "short" })}
                   </span>
                 </div>
                 <p className="display m-0 italic text-[13px] text-ink">

@@ -6,6 +6,7 @@ import { getDb, rowsOf } from "@/lib/db/client";
 // SHAPE-FIX-1 / DAILY-DIGEST P0 — rowsOf handles postgres-js Array shape.
 // TODO(DB-SHAPE-CODEMOD-1): adjacent files in this module still pending full sweep.
 import { requireOrgId } from "@/features/auth/require-org";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Sprint TASK-6-DATA-PART-2 — Mgmt OS Finance cabinet read aggregates.
@@ -52,7 +53,7 @@ function periodMonthLabel(periodMonth: string | null | undefined): string {
   if (!periodMonth) return "—";
   const [y, m] = periodMonth.split("-").map(Number);
   if (!Number.isFinite(y) || !Number.isFinite(m)) return "—";
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", {
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", { timeZone: APP_TIME_ZONE,
     month: "long",
     year: "numeric",
   });
@@ -228,7 +229,7 @@ export async function getDemoStatementPreview(): Promise<ComputedStatement | nul
   const [year, month] = top.month_iso.split("-");
   const monthLabel = new Date(Number(year), Number(month) - 1, 1).toLocaleString(
     "en",
-    { month: "long", year: "numeric" },
+    { timeZone: APP_TIME_ZONE, month: "long", year: "numeric" },
   );
 
   return {
@@ -337,7 +338,7 @@ export async function listStatementsPreview(limit = 6): Promise<StatementListRow
     const [year, month] = r.month_iso.split("-");
     const monthLabel = new Date(Number(year), Number(month) - 1, 1).toLocaleString(
       "en",
-      { month: "short", year: "numeric" },
+      { timeZone: APP_TIME_ZONE, month: "short", year: "numeric" },
     );
     return {
       id: `preview-${r.owner_id.slice(0, 8)}-${r.villa_id.slice(0, 8)}-${r.month_iso}`,

@@ -22,6 +22,7 @@ import {
 import { signOutAction } from "@/features/auth/actions";
 import { getDb } from "@/lib/db/client";
 import { orgSubscriptions, subscriptionPlans } from "@/lib/db/schema/subscriptions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /** Real subscription summary for the card (no fabricated plan copy). */
 async function getOrgSubscriptionSummary(orgId: string | null | undefined): Promise<{
@@ -49,7 +50,7 @@ async function getOrgSubscriptionSummary(orgId: string | null | undefined): Prom
   if (!row) return null;
   const fmt = (d: Date | null) =>
     d
-      ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+      ? new Date(d).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, day: "numeric", month: "short" })
       : null;
   const periodLine =
     row.status === "trial" && row.trialEndsAt

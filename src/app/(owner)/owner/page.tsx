@@ -8,6 +8,7 @@ import { VillaCard } from "@/components/owner-portal/villa-card";
 import { UpcomingList } from "@/components/owner-portal/upcoming-list";
 import { OwnerQuickActions } from "@/components/owner-portal/owner-quick-actions";
 import type { OwnerVillaOption } from "@/features/owner-portal/engagement-types";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Sprint OWNER-PORTAL-1A · redesign owner-01 — Owner home.
@@ -63,7 +64,7 @@ export default async function OwnerHomePage() {
   const home = await getOwnerHome(owner.ownerId);
 
   const year = new Date().getFullYear();
-  const eyebrow = new Intl.DateTimeFormat("en-GB", {
+  const eyebrow = new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE,
     weekday: "long",
     day: "numeric",
     month: "long",

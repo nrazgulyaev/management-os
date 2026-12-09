@@ -17,6 +17,7 @@ import {
 } from "@/features/guest-ai-concierge/quickactions-actions";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { HandoffBadge } from "@/components/dashboard/primitives";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export interface SessionRow {
   id: string;
@@ -33,7 +34,7 @@ type Filter = "all" | "live" | "handoff";
 
 function fmtTime(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-GB", {
+  return new Date(iso).toLocaleString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "numeric",
     month: "short",
     hour: "2-digit",

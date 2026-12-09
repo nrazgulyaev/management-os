@@ -25,6 +25,7 @@ import {
   formatCurrencyMinor,
   formatUsdMinor,
 } from "@/lib/development/constants/investor-constants";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Investor detail · Development OS",
@@ -316,7 +317,7 @@ export default async function InvestorDetailPage({
               </HandoffBadge>
               <span className="text-xs text-ink-3">
                 Manual review · {kyc.entityKind} investor
-                {kyc.submittedAt ? ` · submitted ${kyc.submittedAt.toLocaleDateString()}` : ""}
+                {kyc.submittedAt ? ` · submitted ${kyc.submittedAt.toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}` : ""}
               </span>
               {kyc.override ? (
                 <HandoffBadge tone="warn">Gate override active</HandoffBadge>
@@ -327,7 +328,7 @@ export default async function InvestorDetailPage({
             ) : null}
             {kyc.override?.reason ? (
               <p className="mt-2 text-xs text-ink-3">
-                Override reason: {kyc.override.reason} ({kyc.override.at.toLocaleDateString()})
+                Override reason: {kyc.override.reason} ({kyc.override.at.toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })})
               </p>
             ) : null}
             <div className="mt-3">
@@ -393,7 +394,7 @@ export default async function InvestorDetailPage({
                               <div className="text-[10px] text-ink-4">{s.signerEmail}</div>
                             ) : null}
                           </td>
-                          <td className="text-xs">{s.signedAt.toLocaleString()}</td>
+                          <td className="text-xs">{s.signedAt.toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}</td>
                           <td className="max-w-[220px] break-all font-mono text-[10px]">
                             {s.agreementHash}
                           </td>

@@ -6,6 +6,7 @@ import {
   OwnerStatusPill,
   type OwnerStatementState,
 } from "@/components/owner-portal/owner-status-pill";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * OWNER-PORTAL — Statements list (mockup Screen 1, cabinets/owner-p1/02-statement.html).
@@ -39,7 +40,7 @@ function fmtUsd(minor: bigint): string {
 function fmtDay(iso: string | null | undefined): string | null {
   if (!iso) return null;
   return new Date(iso)
-    .toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
+    .toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, day: "2-digit", month: "short" })
     .toUpperCase();
 }
 

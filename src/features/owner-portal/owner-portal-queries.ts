@@ -3,6 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Sprint OWNER-PORTAL-1A — Owner portal read aggregates.
@@ -240,7 +241,7 @@ export async function listMyStatements(
     line_count: string;
   }>(rows).map((r) => {
     const [y, m] = r.period_month.split("-").map(Number);
-    const monthLabel = new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", {
+    const monthLabel = new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", { timeZone: APP_TIME_ZONE,
       month: "long",
       year: "numeric",
     });
@@ -380,7 +381,7 @@ export async function getMyStatementDetail(
   let monthLabel = "—";
   if (sr.period_month) {
     const [y, m] = sr.period_month.split("-").map(Number);
-    monthLabel = new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", {
+    monthLabel = new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", { timeZone: APP_TIME_ZONE,
       month: "long",
       year: "numeric",
     });
@@ -423,7 +424,7 @@ export async function getTwelveMonthNetSeries(ownerId: string): Promise<TwelveMo
     const monthIso = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-01`;
     buckets.push({
       monthIso,
-      monthLabel: d.toLocaleString("en", { month: "short", year: "2-digit" }),
+      monthLabel: d.toLocaleString("en", { timeZone: APP_TIME_ZONE, month: "short", year: "2-digit" }),
       netUsdMinor: 0n,
     });
   }
@@ -570,7 +571,7 @@ export async function getOwnerDashboardKpis(ownerId: string): Promise<OwnerDashb
   let latestLabel: string | null = null;
   if (ls?.period_month) {
     const [y, m] = ls.period_month.split("-").map(Number);
-    latestLabel = new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", {
+    latestLabel = new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", { timeZone: APP_TIME_ZONE,
       month: "long",
       year: "numeric",
     });

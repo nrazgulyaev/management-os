@@ -22,6 +22,7 @@ import {
   DISTRIBUTION_TYPE_LABEL,
   formatUsdMinor,
 } from "@/lib/development/constants/investor-constants";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Distribution · Arconique Investor Portal",
@@ -173,7 +174,7 @@ export default async function PortalDistributionDetailPage({
           {myAllocation?.executedAt ? (
             <PortalBreakdownRow
               label="Credited to wallet"
-              value={new Date(myAllocation.executedAt).toLocaleDateString()}
+              value={new Date(myAllocation.executedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
             />
           ) : null}
           {myAllocation && myAllocation.status === "executed" ? (

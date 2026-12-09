@@ -28,6 +28,7 @@ import {
   type ProjectOption,
   type CommitmentOption,
 } from "./_controls";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Transaction · Development OS" };
 export const dynamic = "force-dynamic";
@@ -185,7 +186,7 @@ export default async function TransactionDetailPage({
             label="Reconciled"
             value={
               t.reconciledAt
-                ? `${new Date(t.reconciledAt).toLocaleDateString()} (${t.bankStatementLineRef ?? "—"})`
+                ? `${new Date(t.reconciledAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })} (${t.bankStatementLineRef ?? "—"})`
                 : "Pending"
             }
           />

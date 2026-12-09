@@ -31,6 +31,7 @@ import {
   type SupervisorLandingSnapshot,
 } from "@/lib/development/server/workspace/landing-role-views";
 import { usdCompact } from "@/lib/development/server/workspace/usd-format";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Sprint TASK-7-DATA-PART-2 — Dev OS Overview / Command Center live wiring.
@@ -619,7 +620,7 @@ export default async function DevelopmentOverviewPage({
               <>
                 <div className="label text-amber">
                   {latestAnomaly.outputCode} ·{" "}
-                  {new Date(latestAnomaly.createdAt).toLocaleString()}
+                  {new Date(latestAnomaly.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
                 </div>
                 <p className="mt-2 mb-3.5 text-[14px] leading-[1.55] text-ink">
                   <strong>{latestAnomaly.title}</strong>

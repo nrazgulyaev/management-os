@@ -20,6 +20,7 @@ import { getCurrentUserContext } from "@/features/auth/permissions";
 import Link from "next/link";
 import { InviteForm } from "./invite-form";
 import { TeamRowActions } from "./row-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Team · Settings" };
 export const dynamic = "force-dynamic";
@@ -244,11 +245,11 @@ export default async function TeamSettingsPage() {
                   </td>
                   <td className="text-xs text-ink-3">
                     {inv.lastEmailSentAt
-                      ? new Date(inv.lastEmailSentAt).toLocaleDateString()
+                      ? new Date(inv.lastEmailSentAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
                       : "—"}
                   </td>
                   <td className="text-xs text-ink-3">
-                    {new Date(inv.expiresAt).toLocaleDateString()}
+                    {new Date(inv.expiresAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                   </td>
                   <td className="num tabular-nums text-xs">
                     {inv.resentCount}
@@ -323,7 +324,7 @@ export default async function TeamSettingsPage() {
                     </Badge>
                   </td>
                   <td className="text-xs text-ink-3">
-                    {new Date(u.createdAt).toLocaleDateString()}
+                    {new Date(u.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                   </td>
                   <td className="text-right">
                     <div className="inline-flex items-center gap-2">

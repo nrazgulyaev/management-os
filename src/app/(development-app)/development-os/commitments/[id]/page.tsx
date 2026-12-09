@@ -24,6 +24,7 @@ import {
   formatCurrencyMinor,
   formatUsdMinor,
 } from "@/lib/development/constants/investor-constants";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Commitment detail · Development OS",
@@ -225,12 +226,12 @@ export default async function CommitmentDetailPage({
                         {formatUsdMinor(BigInt(d.amountUsdMinor))}
                       </td>
                       <td className="font-mono text-[11px]">
-                        {new Date(d.requestedAt).toLocaleDateString()}
+                        {new Date(d.requestedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                       </td>
                       <td className="font-mono text-[11px]">{d.dueDate}</td>
                       <td className="font-mono text-[11px]">
                         {d.receivedAt
-                          ? new Date(d.receivedAt).toLocaleDateString()
+                          ? new Date(d.receivedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
                           : "—"}
                       </td>
                       <td className="text-ink-3 text-xs">
@@ -325,7 +326,7 @@ export default async function CommitmentDetailPage({
                       {walletBundle.recentTransactions.map((t) => (
                         <tr key={t.id}>
                           <td className="font-mono text-[11px]">
-                            {new Date(t.occurredAt).toLocaleString()}
+                            {new Date(t.occurredAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
                           </td>
                           <td className="text-ink-3 text-xs">
                             {WALLET_TX_TYPE_LABEL[t.transactionType]}

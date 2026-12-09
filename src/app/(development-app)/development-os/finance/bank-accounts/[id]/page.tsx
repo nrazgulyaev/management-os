@@ -15,6 +15,7 @@ import {
 } from "@/lib/development/constants/investor-constants";
 import { safeQuery } from "@/lib/development/safe-query";
 import { BankAccountControls } from "./_account-controls";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /** minor (string) → MAJOR-unit string for prefilling the controls. */
 function minorToMajorString(minor: string | null, currency: string): string {
@@ -136,7 +137,7 @@ export default async function BankAccountDetailPage({
               value={account.lastFxRate ?? "—"}
               sub={
                 account.lastBalanceAt
-                  ? new Date(account.lastBalanceAt).toLocaleDateString()
+                  ? new Date(account.lastBalanceAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
                   : "—"
               }
             />

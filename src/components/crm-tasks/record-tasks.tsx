@@ -32,6 +32,7 @@ import {
   reassignTask,
 } from "@/features/crm-tasks/actions";
 import type { CrmTaskView, CrmTaskSubjectType } from "@/features/crm-tasks/types";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export interface RecordTasksProps {
   subjectType: CrmTaskSubjectType;
@@ -43,7 +44,7 @@ export interface RecordTasksProps {
 
 function formatDue(iso: string | null): string {
   if (!iso) return "No due date";
-  return new Date(iso).toLocaleString(undefined, {
+  return new Date(iso).toLocaleString(undefined, { timeZone: APP_TIME_ZONE,
     month: "short",
     day: "numeric",
     hour: "2-digit",

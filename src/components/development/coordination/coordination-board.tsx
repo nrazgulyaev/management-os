@@ -49,6 +49,7 @@ import {
 } from "./coordination-meta";
 import { CoordinationItemDrawer } from "./coordination-item-drawer";
 import { CoordinationMarkup } from "./coordination-markup";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export interface DefectCategoryOption {
   id: string;
@@ -78,7 +79,7 @@ type RegistryFilter = "all" | "active" | CoordinationItemKind;
 
 /** "12 Jun" — explicit locale so SSR and client render identically. */
 function formatDueDate(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "2-digit",
     month: "short",
   });

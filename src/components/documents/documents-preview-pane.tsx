@@ -18,6 +18,7 @@ import {
 import { DocumentAiFeedModal } from "./documents-ai-feed";
 import { SignatureRequestButton } from "./documents-signature-modals";
 import { VersionCompareButton } from "./documents-version-modals";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 interface VersionRow {
   id: string;
@@ -48,7 +49,7 @@ interface SignatureRow {
 
 function fmt(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-GB", {
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "2-digit",
     month: "short",
     year: "numeric",

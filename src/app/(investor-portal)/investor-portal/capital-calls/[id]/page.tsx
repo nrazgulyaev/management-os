@@ -19,6 +19,7 @@ import {
   getMyCapitalCallBreakdown,
 } from "@/lib/investor-portal/capital-calls-queries";
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Capital call · Arconique Investor Portal",
@@ -95,7 +96,7 @@ export default async function CapitalCallDetailPage({
         />
         <PortalKpi
           label="Due"
-          value={new Date(call.dueAt).toLocaleDateString()}
+          value={new Date(call.dueAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
           hint={call.isPaid ? "Settled" : overdue ? "Overdue" : "Awaiting wire"}
         />
       </section>
@@ -143,7 +144,7 @@ export default async function CapitalCallDetailPage({
             />
             <PortalBreakdownRow
               label="Issued"
-              value={new Date(call.issuedAt).toLocaleDateString()}
+              value={new Date(call.issuedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
             />
             {call.wireRef ? (
               <PortalBreakdownRow
@@ -154,7 +155,7 @@ export default async function CapitalCallDetailPage({
             {call.receivedAt ? (
               <PortalBreakdownRow
                 label="Confirmed at"
-                value={new Date(call.receivedAt).toLocaleString()}
+                value={new Date(call.receivedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
               />
             ) : null}
             <hr className="my-3.5 border-0 border-t border-line-soft" />

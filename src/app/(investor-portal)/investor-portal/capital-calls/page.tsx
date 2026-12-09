@@ -20,6 +20,7 @@ import {
   type LpCapitalCallListItem,
 } from "@/lib/investor-portal/capital-calls-queries";
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Capital calls · Arconique Investor Portal",
@@ -90,7 +91,7 @@ export default async function CapitalCallsPage() {
                 title={`Due: ${formatUsdMinor(outstandingMinor)}`}
                 sub={`${nextDue.ref}${
                   nextDue.projectName ? ` · ${nextDue.projectName}` : ""
-                } · due ${new Date(nextDue.dueAt).toLocaleDateString()}`}
+                } · due ${new Date(nextDue.dueAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}`}
                 actions={
                   <Link
                     href={`/investor-portal/capital-calls/${nextDue.allocationId}`}
@@ -118,7 +119,7 @@ export default async function CapitalCallsPage() {
             <PortalKpi
               label="Next due"
               value={
-                nextDue ? new Date(nextDue.dueAt).toLocaleDateString() : "—"
+                nextDue ? new Date(nextDue.dueAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE }) : "—"
               }
               hint={nextDue?.projectName ?? "Nothing outstanding"}
             />
@@ -200,7 +201,7 @@ function Section({
                   {formatUsdMinor(BigInt(c.allocatedUsdMinor))}
                 </td>
                 <td className="px-4 py-3.5">
-                  {new Date(c.dueAt).toLocaleDateString()}
+                  {new Date(c.dueAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                 </td>
                 <td className="px-4 py-3.5">
                   <PortalBadge tone={badge.tone}>{badge.label}</PortalBadge>

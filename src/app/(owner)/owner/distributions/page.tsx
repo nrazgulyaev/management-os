@@ -4,6 +4,7 @@ import { SectionHeading, Card } from "@/components/dashboard/primitives";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { listMyDistributions } from "@/features/owner-portal/owner-portal-queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Distributions" };
 export const dynamic = "force-dynamic";
@@ -76,7 +77,7 @@ export default async function OwnerDistributionsPage() {
                     {fmtUsd(s.netToOwnerUsdMinor)}
                   </TD>
                   <TD className="font-mono text-xs text-ink-tertiary">
-                    {s.sentAt ? new Date(s.sentAt).toLocaleDateString("en-GB") : "—"}
+                    {s.sentAt ? new Date(s.sentAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE }) : "—"}
                   </TD>
                   <TD className="text-xs text-ink-secondary">
                     {s.sentToEmail ?? "—"}

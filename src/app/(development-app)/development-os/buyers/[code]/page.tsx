@@ -27,6 +27,7 @@ import {
 } from "./_controls";
 
 import { requireOrgId } from "@/features/auth/require-org";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 export const metadata: Metadata = { title: "Buyer · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -193,7 +194,7 @@ export default async function BuyerDetailPage({
               label="KYC completed"
               value={
                 buyer.kycCompletedAt
-                  ? new Date(buyer.kycCompletedAt).toLocaleDateString()
+                  ? new Date(buyer.kycCompletedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
                   : "—"
               }
             />
@@ -225,7 +226,7 @@ export default async function BuyerDetailPage({
               label="Invited"
               value={
                 buyer.portalInvitedAt
-                  ? new Date(buyer.portalInvitedAt).toLocaleString()
+                  ? new Date(buyer.portalInvitedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
                   : "—"
               }
             />
@@ -233,7 +234,7 @@ export default async function BuyerDetailPage({
               label="First login"
               value={
                 buyer.portalFirstLoginAt
-                  ? new Date(buyer.portalFirstLoginAt).toLocaleString()
+                  ? new Date(buyer.portalFirstLoginAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
                   : "—"
               }
             />
@@ -241,7 +242,7 @@ export default async function BuyerDetailPage({
               label="Last login"
               value={
                 buyer.portalLastLoginAt
-                  ? new Date(buyer.portalLastLoginAt).toLocaleString()
+                  ? new Date(buyer.portalLastLoginAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
                   : "—"
               }
             />

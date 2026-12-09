@@ -8,6 +8,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { getInvestorPortalRequestByCode } from "@/lib/development/server/investor-portal-requests/request-queries";
 import { RequestReviewActions } from "@/components/development/investor-portal-requests/request-review-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Investor request · Development OS",
@@ -120,15 +121,15 @@ export default async function InvestorRequestDetailPage({
             />
             <Field
               label="Submitted"
-              value={new Date(req.submittedAt).toLocaleString()}
+              value={new Date(req.submittedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
             />
             <Field
               label="Reviewed"
-              value={req.reviewedAt ? new Date(req.reviewedAt).toLocaleString() : "—"}
+              value={req.reviewedAt ? new Date(req.reviewedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"}
             />
             <Field
               label="Executed"
-              value={req.executedAt ? new Date(req.executedAt).toLocaleString() : "—"}
+              value={req.executedAt ? new Date(req.executedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"}
             />
             <Field
               label="Wallet movement"

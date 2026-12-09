@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { addDocumentVersionAction } from "@/features/documents/app-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 interface VersionRow {
   id: string;
@@ -23,7 +24,7 @@ interface VersionRow {
 }
 
 function fmt(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", {
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "2-digit",
     month: "short",
     year: "numeric",

@@ -12,6 +12,7 @@ import {
 import { loadFrontOfficeCopilotOutputs } from "@/lib/development/server/ai/front-office-copilot-queries";
 import { isAgentEnabledForCurrentOrg } from "@/features/ai-agents/is-agent-enabled-for-org";
 import { mapPoolAll } from "@/lib/db/map-pool";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Phase 2.4 mgmt-03 — Front-office "today board" wiring.
@@ -480,7 +481,7 @@ export default async function FrontOfficeTodayPage() {
                     className="rounded-3xl border border-line-soft bg-gradient-ink-deep text-ink-inverse shadow-soft-card p-5 flex flex-col gap-2 hover:opacity-95 transition-opacity"
                   >
                     <span className="text-[10px] font-mono uppercase tracking-[0.16em] opacity-70">
-                      {new Date(o.createdAt).toLocaleDateString("en-US", {
+                      {new Date(o.createdAt).toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE,
                         day: "numeric",
                         month: "short",
                         hour: "numeric",

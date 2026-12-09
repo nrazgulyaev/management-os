@@ -6,6 +6,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { PushPermission } from "@/components/development/pwa/push-permission";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { listUserSubscriptions } from "@/lib/development/server/push/subscription-queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Push notifications · Settings" };
 export const dynamic = "force-dynamic";
@@ -83,7 +84,7 @@ export default async function PushSettingsPage() {
                       {s.consecutiveFailures}
                     </td>
                     <td className="text-xs text-ink-3">
-                      {new Date(s.subscribedAt).toLocaleDateString()}
+                      {new Date(s.subscribedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                     </td>
                   </tr>
                 ))}

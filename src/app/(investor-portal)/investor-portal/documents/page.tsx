@@ -8,6 +8,7 @@ import {
 } from "@/lib/investor-portal/queries";
 import { getPortalStrings } from "@/lib/investor-portal/translations";
 import { PortalShell } from "@/components/investor-portal/portal-shell";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Documents · Arconique Investor Portal",
@@ -143,7 +144,7 @@ export default async function PortalDocumentsPage() {
                         </div>
                         <div className="mt-0.5 truncate text-xs text-ink-tertiary">
                           {d.documentType} · {d.sourceLabel} ·{" "}
-                          {new Date(d.createdAt).toLocaleDateString()}
+                          {new Date(d.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                         </div>
                       </div>
                       <a

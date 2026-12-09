@@ -10,6 +10,7 @@ import {
   rejectDistributionSuggestion,
   regenerateSuggestion,
 } from "@/lib/development/server/distribution-suggestion-actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * HITL inline card for the Distribution Preview agent on a project's
@@ -163,7 +164,7 @@ export function DistributionSuggestionCard({
           )}
         </div>
         <span className="text-[11px] text-ink-tertiary">
-          {new Date(suggestion.generatedAt).toLocaleString()}
+          {new Date(suggestion.generatedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
         </span>
       </div>
 

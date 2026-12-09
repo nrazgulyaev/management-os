@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { DocAppRow } from "@/features/documents/app-services";
 import { metaFor } from "@/features/documents/category-meta";
 import { EmptyState } from "@/components/ui/empty-state";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Timeline-by-year variant of the documents vault (mockup variant C —
@@ -65,7 +66,7 @@ function groupByYear(docs: DocAppRow[]): YearGroup[] {
 }
 
 function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", {
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "2-digit",
     month: "short",
   });

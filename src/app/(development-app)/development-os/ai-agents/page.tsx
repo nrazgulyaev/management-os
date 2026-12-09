@@ -12,6 +12,7 @@ import {
 } from "@/lib/development/server/cabinets/ai-agents-cabinet-queries";
 import { AgentCatalog, type AgentCategory } from "@/components/ai-agents/agent-catalog";
 import { AGENT_STATUS_LABEL } from "@/features/ai-agents/agent-config-keys";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 const DEV_CATEGORIES: AgentCategory[] = [
   { key: "construction", label: "Construction" },
@@ -167,7 +168,7 @@ export default async function AiAgentsPage() {
           schedule: a.isLive
             ? undefined
             : a.lastRealRunAt
-              ? `${AGENT_STATUS_LABEL[a.status]} · last run ${new Date(a.lastRealRunAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
+              ? `${AGENT_STATUS_LABEL[a.status]} · last run ${new Date(a.lastRealRunAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, day: "numeric", month: "short" })}`
               : AGENT_STATUS_LABEL[a.status],
           href: `/development-os/ai-agents/${a.agentKey.replace(/_/g, "-")}`,
         }))}
@@ -219,7 +220,7 @@ export default async function AiAgentsPage() {
                       )}
                     </td>
                     <td className="mono text-[11px]">
-                      {new Date(m.createdAt).toLocaleString()}
+                      {new Date(m.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
                     </td>
                     <td>
                       <Link

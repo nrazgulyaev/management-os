@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ImageIcon } from "lucide-react";
 import { getQaQcPhotoUrl } from "@/lib/development/server/qa-qc/qa-qc-photo-upload-actions";
 import { QaQcPhotoDeleteButton } from "@/app/(development-app)/development-os/qa-qc/[code]/_photo-delete-button";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export interface QaQcGalleryPhoto {
   id: string;
@@ -131,7 +132,7 @@ export async function QaQcPhotoGallery({
                       )}
                       <div className="flex items-center justify-between gap-2">
                         <div className="text-[10px] text-ink-tertiary">
-                          {new Date(p.uploadedAt).toLocaleDateString()}
+                          {new Date(p.uploadedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                         </div>
                         {issueCode && (
                           <QaQcPhotoDeleteButton

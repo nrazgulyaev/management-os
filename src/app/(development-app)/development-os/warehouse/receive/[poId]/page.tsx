@@ -14,6 +14,7 @@ import {
   type MaterialPoStatus,
 } from "@/lib/development/constants/material-constants";
 import { ReceivePoForm } from "@/components/development/warehouse/receive-po-form";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Receive PO · Warehouse" };
 export const dynamic = "force-dynamic";
@@ -221,7 +222,7 @@ export default async function WarehouseReceivePage({
               {
                 k: "Received at",
                 v: detail.receivedAt
-                  ? new Date(detail.receivedAt).toLocaleString()
+                  ? new Date(detail.receivedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
                   : "—",
                 mono: true,
               },

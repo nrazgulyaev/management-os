@@ -8,6 +8,7 @@ import { CATEGORY_ORDER, metaFor } from "@/features/documents/category-meta";
 import { DocumentAiFeedModal } from "./documents-ai-feed";
 import { DocumentPreviewPane } from "./documents-preview-pane";
 import { GenerateFromTemplateButton } from "./documents-template-modals";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 type Counts = {
   all: number;
@@ -20,7 +21,7 @@ type Tab = string; // "all" | "expiring" | "ai" | documentType
 
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-GB", {
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "2-digit",
     month: "short",
   });

@@ -11,6 +11,7 @@ import {
   listSafetyEventsForCabinet,
 } from "@/features/guest-ai-concierge/concierge-cabinet-queries";
 import { ConciergeWorkspace } from "./_concierge-workspace";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Sprint TASK-6-DATA-PART-2 — Mgmt OS Concierge cabinet live wiring.
@@ -38,7 +39,7 @@ export const dynamic = "force-dynamic";
 
 function fmtTime(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-GB", {
+  return new Date(iso).toLocaleString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "numeric",
     month: "short",
     hour: "2-digit",

@@ -11,6 +11,7 @@ import {
   listOrgUsers,
   listRecentDispatches,
 } from "./_queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Send push notification · Settings",
@@ -125,7 +126,7 @@ export default async function ComposePushPage() {
                       </HandoffBadge>
                     </td>
                     <td className="text-xs text-ink-3">
-                      {new Date(d.scheduledAt).toLocaleString()}
+                      {new Date(d.scheduledAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
                     </td>
                   </tr>
                 ))}

@@ -7,6 +7,7 @@ import {
   rotateVillaIcalTokenAction,
   revokeVillaIcalTokenAction,
 } from "@/features/integrations/calendar-export/actions";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * ICAL-EXPORT-1 — per-villa outbound feed manager (client island on the
@@ -114,7 +115,7 @@ export function IcalExportManager({ rows }: { rows: IcalExportRow[] }) {
                       {r.accessCount > 0
                         ? `${r.accessCount} fetch${r.accessCount === 1 ? "" : "es"}${
                             r.lastAccessedAt
-                              ? `, last ${new Date(r.lastAccessedAt).toLocaleString()}`
+                              ? `, last ${new Date(r.lastAccessedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}`
                               : ""
                           }`
                         : "never fetched yet"}

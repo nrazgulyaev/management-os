@@ -5,6 +5,7 @@ import { getDb, rowsOf } from "@/lib/db/client";
 // SHAPE-FIX-1 / DAILY-DIGEST P0.5 — rowsOf handles postgres-js Array shape.
 // TODO(DB-SHAPE-CODEMOD-1): adjacent Dev OS cabinet files still pending sweep.
 import { requireOrgId } from "@/features/auth/require-org";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Stage 10.5.A.1.3 — PM cabinet data aggregator (extended).
@@ -477,7 +478,7 @@ export async function getSevenDaySchedule(): Promise<ScheduleDayBucket[]> {
     const d = new Date(today.getTime() + i * 86400000);
     return {
       isoDate: d.toISOString().slice(0, 10),
-      dayLabel: d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }),
+      dayLabel: d.toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, weekday: "short", day: "numeric", month: "short" }),
       tasks: [],
     };
   });

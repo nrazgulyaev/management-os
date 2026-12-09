@@ -11,6 +11,7 @@ import {
   loadRepScoreboard,
   loadRepSnapshots,
 } from "@/lib/development/server/marketing/manager-performance-queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * `/development-os/marketing/performance` — per-rep manager performance
@@ -34,7 +35,7 @@ function fmtPeriod(iso: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  return d.toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, day: "2-digit", month: "short" });
 }
 
 export default async function RepPerformancePage() {

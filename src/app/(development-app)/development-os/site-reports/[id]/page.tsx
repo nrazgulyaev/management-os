@@ -38,6 +38,7 @@ import {
   RecordMaterialConsumptionForm,
   type ConsumptionPoLineOption,
 } from "./_material-consumption";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Site report · Development OS" };
 export const dynamic = "force-dynamic";
@@ -212,11 +213,11 @@ export default async function SiteReportDetailPage({
           </HandoffBadge>
           {report.submittedAt && (
             <span>
-              Submitted {new Date(report.submittedAt).toLocaleString()}
+              Submitted {new Date(report.submittedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
             </span>
           )}
           {report.reviewedAt && (
-            <span>Reviewed {new Date(report.reviewedAt).toLocaleString()}</span>
+            <span>Reviewed {new Date(report.reviewedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}</span>
           )}
         </div>
       </div>

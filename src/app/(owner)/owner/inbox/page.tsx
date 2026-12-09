@@ -6,6 +6,7 @@ import { OwnerInboxClient } from "@/components/owner-portal/owner-inbox-client";
 import type { ThreadListItem, ThreadKind } from "@/components/owner-portal/thread-list";
 import type { ThreadMessage } from "@/components/owner-portal/thread-view";
 import type { MsgActorKind } from "@/components/owner-portal/msg-bubble";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Sprint OWNER-PORTAL · redesign owner-05 — Inbox.
@@ -34,7 +35,7 @@ function asActorKind(k: string): MsgActorKind {
 function fmt(iso: string, withTime = false): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-GB", {
+  return d.toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "numeric",
     month: "short",
     ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),

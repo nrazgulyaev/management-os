@@ -8,6 +8,7 @@ import {
 } from "@/features/front-office/queries";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { CheckinClient } from "./_checkin-client";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Check-in" };
 export const dynamic = "force-dynamic";
@@ -72,7 +73,7 @@ export default async function CheckinPage({
             <HandoffBadge tone="ok">Checked in</HandoffBadge>
             <span className="text-sm text-ink-3">
               {issued?.completedAt
-                ? new Date(issued.completedAt).toLocaleString("en-GB")
+                ? new Date(issued.completedAt).toLocaleString("en-GB", { timeZone: APP_TIME_ZONE })
                 : ""}
             </span>
           </div>

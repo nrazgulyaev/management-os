@@ -11,6 +11,7 @@ import { leadSources } from "@/lib/db/schema/contacts";
 import { requireOrgId } from "@/features/auth/require-org";
 import { formatMoneyMinor } from "@/lib/money";
 import { NewLeadModal, type Option } from "./_new-lead-modal";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /** Org-scoped option lists for the "+ Lead" capture modal. Mirrors the
  *  sales `new` page loaders; fails soft to empty lists. */
@@ -91,7 +92,7 @@ function formatDate(iso: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-GB", {
+  return d.toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "2-digit",
     month: "short",
     year: "numeric",

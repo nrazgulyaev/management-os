@@ -15,6 +15,7 @@ import { agentOutputs } from "@/lib/db/schema/ai-agents";
 import { requireOrgId } from "@/features/auth/require-org";
 import { safeQuery } from "@/lib/development/safe-query";
 import { RUN_NOW_AGENTS, type RunNowAgentKey } from "@/features/ai-agents/run-agent-config";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 function statusToResult(status: string): AgentRunRow["result"] {
   if (status === "rejected" || status === "expired") return "error";
@@ -87,7 +88,7 @@ export default async function DevAgentDetailPage({
     id: o.id,
     result: statusToResult(o.status),
     summary: o.title,
-    when: new Date(o.createdAt).toLocaleDateString(),
+    when: new Date(o.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE }),
     href: `/development-os/ai-agents/${slug}/outputs/${o.outputCode}`,
   }));
   const latest = outputs[0];
@@ -144,7 +145,7 @@ export default async function DevAgentDetailPage({
                     },
                     {
                       key: "Created",
-                      value: new Date(latest.createdAt).toLocaleString(),
+                      value: new Date(latest.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }),
                     },
                   ]
                 : [

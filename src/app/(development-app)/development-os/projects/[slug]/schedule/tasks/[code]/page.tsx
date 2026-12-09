@@ -18,6 +18,7 @@ import {
   TaskEditControls,
   AddDependencyControl,
 } from "./_controls";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Task · Development OS" };
 export const dynamic = "force-dynamic";
@@ -138,7 +139,7 @@ export default async function TaskDetailPage({
               label="CP last computed"
               value={
                 task.cpLastComputedAt
-                  ? new Date(task.cpLastComputedAt).toLocaleString()
+                  ? new Date(task.cpLastComputedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
                   : "Never"
               }
             />

@@ -6,11 +6,12 @@ import { HandoffBadge } from "@/components/dashboard/primitives";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { loadOwnerCabinet } from "@/lib/development/server/cabinets/owner-cabinet-queries";
 import { safeQuery } from "@/lib/development/safe-query";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 function todayLabel(now: Date): string {
   const day = now.getDate();
-  const weekday = now.toLocaleDateString("en-US", { weekday: "short" });
-  const month = now.toLocaleDateString("en-US", { month: "long" });
+  const weekday = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, weekday: "short" });
+  const month = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, month: "long" });
   return `${day} · ${weekday}, ${month}`;
 }
 

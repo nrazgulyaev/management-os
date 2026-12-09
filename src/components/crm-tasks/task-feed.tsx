@@ -19,6 +19,7 @@ import {
   subjectTypeLabel,
   type CrmTaskView,
 } from "@/features/crm-tasks/types";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export interface TaskFeedProps {
   tasks: CrmTaskView[];
@@ -31,7 +32,7 @@ export interface TaskFeedProps {
 
 function formatDue(iso: string | null): string {
   if (!iso) return "No due date";
-  return new Date(iso).toLocaleString(undefined, {
+  return new Date(iso).toLocaleString(undefined, { timeZone: APP_TIME_ZONE,
     weekday: "short",
     month: "short",
     day: "numeric",

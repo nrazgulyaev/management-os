@@ -9,6 +9,7 @@ import {
   formatUsdMinor,
 } from "@/lib/development/constants/investor-constants";
 import { safeQuery } from "@/lib/development/safe-query";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * CFO distributions list. The CFO console links here as a primary CTA;
@@ -157,7 +158,7 @@ export default async function CfoDistributionsPage() {
                   {d.triggerReason.replace(/_/g, " ")}
                 </td>
                 <td className="text-[12px]">
-                  {new Date(d.declaredAt).toLocaleDateString()}
+                  {new Date(d.declaredAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
                 </td>
                 <td className="text-[12px]">{d.effectiveDate}</td>
                 <td className="num mono">{d.allocationCount}</td>

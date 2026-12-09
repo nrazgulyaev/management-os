@@ -25,6 +25,7 @@ import { villas } from "@/lib/db/schema/projects";
 import { villaPhotos } from "@/lib/db/schema/villa-photos";
 import { maintenanceTickets } from "@/lib/db/schema/operations";
 import { listMyVillas } from "@/features/owner-portal/owner-portal-queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export interface OwnerVillaPhoto {
   id: string;
@@ -283,7 +284,7 @@ async function buildMonthlyOccupancy(
     const daysInMonth = new Date(Date.UTC(b.year, b.month, 0)).getUTCDate();
     const denom = b.iso === currentIso ? Math.max(1, todayUtcDate) : daysInMonth;
     const pct = Math.min(100, Math.round((nights / denom) * 100));
-    const label = new Date(Date.UTC(b.year, b.month - 1, 1)).toLocaleString("en", {
+    const label = new Date(Date.UTC(b.year, b.month - 1, 1)).toLocaleString("en", { timeZone: APP_TIME_ZONE,
       month: "short",
     });
     return { monthLabel: label, occupancyPct: pct, netUsd: 0 };

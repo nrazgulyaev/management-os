@@ -7,6 +7,7 @@ import { ownerStatements } from "@/lib/db/schema/finance";
 import { owners } from "@/lib/db/schema/ownership";
 import { villas } from "@/lib/db/schema/projects";
 import { requireOrgId } from "@/features/auth/require-org";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Mgmt-side dispute intake (FC-OWNER-STATEMENTS §4.4). Org-scoped readers for
@@ -26,7 +27,7 @@ function fmtPeriod(periodMonth: string | null): string {
   if (!periodMonth) return "—";
   const [y, m] = periodMonth.split("-").map(Number);
   if (!y || !m) return periodMonth;
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", { month: "long", year: "numeric" });
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", { timeZone: APP_TIME_ZONE, month: "long", year: "numeric" });
 }
 
 export interface DisputeListRow {

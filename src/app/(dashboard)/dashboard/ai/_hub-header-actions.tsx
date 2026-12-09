@@ -30,6 +30,7 @@ import {
 import { AgentComposer } from "@/components/ai-agents/agent-composer";
 import { useAgentStream } from "@/features/ai-agents/use-stream";
 import { ComingSoon } from "@/components/ui/state";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export interface HubAgentOption {
   code: string;
@@ -46,7 +47,7 @@ export function HubHeaderActions({ agents }: { agents: HubAgentOption[] }) {
 
   async function handleSubmit(prompt: string) {
     const now = new Date();
-    const ts = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    const ts = now.toLocaleTimeString("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", minute: "2-digit" });
     setMessages((m) => [
       ...m,
       {
@@ -64,7 +65,7 @@ export function HubHeaderActions({ agents }: { agents: HubAgentOption[] }) {
       {
         id: `a-${Date.now()}`,
         actor: "agent",
-        timestamp: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+        timestamp: new Date().toLocaleTimeString("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", minute: "2-digit" }),
         body: reply,
         confidence: 90,
       },

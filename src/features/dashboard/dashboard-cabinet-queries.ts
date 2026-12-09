@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { getOperationsKpis } from "@/features/operations/operations-cabinet-queries";
 import { requireOrgId } from "@/features/auth/require-org";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * PERF (Phase 4): the Overview's heavy revenue/portfolio AGGREGATES are cached
@@ -224,7 +225,7 @@ export async function getMonthlyRevenueStrip(months = 6): Promise<MonthlyRevenue
   )();
   return data.map((r) => {
     const [year, month] = r.month_iso.split("-");
-    const monthLabel = new Date(Number(year), Number(month) - 1, 1).toLocaleString("en", {
+    const monthLabel = new Date(Number(year), Number(month) - 1, 1).toLocaleString("en", { timeZone: APP_TIME_ZONE,
       month: "short",
     });
     return {
@@ -546,12 +547,12 @@ export async function getCurrentStatementNudge(): Promise<StatementNudge | null>
   let monthLabel = "—";
   if (r.period_month) {
     const [y, m] = r.period_month.split("-");
-    monthLabel = new Date(Number(y), Number(m) - 1, 1).toLocaleString("en", {
+    monthLabel = new Date(Number(y), Number(m) - 1, 1).toLocaleString("en", { timeZone: APP_TIME_ZONE,
       month: "long",
       year: "numeric",
     });
   }
-  const autoSendAt = new Date(r.auto_ack_at).toLocaleDateString("en-GB", {
+  const autoSendAt = new Date(r.auto_ack_at).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE,
     day: "numeric",
     month: "short",
   });

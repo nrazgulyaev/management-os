@@ -36,6 +36,7 @@ import {
   getOperationalHealthTiles,
   getAgentActivity,
 } from "@/features/dashboard/dashboard-cabinet-queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * Sprint TASK-6-DATA-PART-1 — Mgmt OS Overview live wiring.
@@ -95,7 +96,7 @@ function timeOfDayGreeting(): string {
 }
 
 function todayBrief(): string {
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE,
     weekday: "long",
     day: "numeric",
     month: "long",

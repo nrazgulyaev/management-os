@@ -11,6 +11,7 @@ import {
   listCalendarEvents,
 } from "@/features/integrations/calendar-sync/services";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Calendar feed" };
 export const dynamic = "force-dynamic";
@@ -60,11 +61,11 @@ export default async function CalendarFeedDetail({
         />
         <Kpi
           label="Last sync"
-          value={feed.lastSyncedAt ? new Date(feed.lastSyncedAt).toLocaleString() : "—"}
+          value={feed.lastSyncedAt ? new Date(feed.lastSyncedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"}
         />
         <Kpi
           label="Last success"
-          value={feed.lastSuccessAt ? new Date(feed.lastSuccessAt).toLocaleString() : "—"}
+          value={feed.lastSuccessAt ? new Date(feed.lastSuccessAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"}
         />
       </div>
 

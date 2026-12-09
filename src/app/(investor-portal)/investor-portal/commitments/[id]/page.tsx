@@ -31,6 +31,7 @@ import {
   formatCurrencyMinor,
   formatUsdMinor,
 } from "@/lib/development/constants/investor-constants";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Commitment · Arconique Investor Portal",
@@ -147,7 +148,7 @@ export default async function CommitmentDetailPage({
             <div className="space-y-1 text-sm text-ink-2">
               <p>
                 Signed by <strong>{signature.signerName}</strong> on{" "}
-                {signature.signedAt.toLocaleString()} (typed-name electronic signature).
+                {signature.signedAt.toLocaleString(undefined, { timeZone: APP_TIME_ZONE })} (typed-name electronic signature).
               </p>
               <p className="break-all font-mono text-[11px] text-ink-3">
                 Agreement hash (SHA-256): {signature.agreementHash}
@@ -220,7 +221,7 @@ export default async function CommitmentDetailPage({
                   <td className="px-4 py-3.5">{d.dueDate}</td>
                   <td className="px-4 py-3.5">
                     {d.receivedAt
-                      ? new Date(d.receivedAt).toLocaleDateString()
+                      ? new Date(d.receivedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
                       : "—"}
                   </td>
                   <td className="px-4 py-3.5">
@@ -290,7 +291,7 @@ export default async function CommitmentDetailPage({
                 return (
                   <tr key={t.id} className="transition-colors hover:bg-bg-3">
                     <td className="px-4 py-3.5 text-xs">
-                      {new Date(t.occurredAt).toLocaleString()}
+                      {new Date(t.occurredAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
                     </td>
                     <td className="px-4 py-3.5">
                       {WALLET_TX_TYPE_LABEL[t.transactionType]}
