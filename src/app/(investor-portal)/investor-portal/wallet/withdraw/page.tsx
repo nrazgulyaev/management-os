@@ -15,6 +15,7 @@ import {
 } from "@/lib/db/schema/investor-capital";
 import { projects } from "@/lib/db/schema/projects";
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
+import { withdrawableCash } from "@/lib/development/server/capital-account/capital-account-pure";
 
 export const metadata: Metadata = {
   title: "Withdraw · Arconique Investor Portal",
@@ -36,6 +37,7 @@ export default async function WithdrawPage() {
           projectName: projects.name,
           walletId: investorWallets.id,
           cashBalanceMinor: investorWallets.cashBalanceMinor,
+          availableBalanceUsdMinor: investorWallets.availableBalanceUsdMinor,
         })
         .from(capitalCommitments)
         .innerJoin(
@@ -46,12 +48,18 @@ export default async function WithdrawPage() {
         .where(eq(capitalCommitments.investorId, session.investorId))
     : [];
 
-  const fundableCommitments = commitments.filter(
-    (c) => c.cashBalanceMinor > 0n && c.projectId,
+  // Total available per wallet: bucket cash + legacy available balance
+  // (founder decision 2026-12-08 — withdraw from the full available amount).
+  const withAvailable = commitments.map((c) => ({
+    ...c,
+    withdrawableMinor: withdrawableCash(c),
+  }));
+  const fundableCommitments = withAvailable.filter(
+    (c) => c.withdrawableMinor > 0n && c.projectId,
   );
 
-  const totalCashMinor = commitments.reduce(
-    (acc, c) => acc + c.cashBalanceMinor,
+  const totalCashMinor = withAvailable.reduce(
+    (acc, c) => acc + c.withdrawableMinor,
     0n,
   );
 
@@ -93,7 +101,7 @@ export default async function WithdrawPage() {
             {formatUsdMinor(totalCashMinor)}
           </div>
           <div className="mt-2 text-xs text-white/80">
-            Total spendable cash across {commitments.length} commitment
+            Total available across {commitments.length} commitment
             {commitments.length === 1 ? "" : "s"}
           </div>
         </div>
@@ -120,16 +128,16 @@ export default async function WithdrawPage() {
                     ) : null}
                   </div>
                   <div className="tnum font-display text-[17px] font-medium text-ink">
-                    {formatUsdMinor(c.cashBalanceMinor)}{" "}
+                    {formatUsdMinor(c.withdrawableMinor)}{" "}
                     <span className="font-sans text-xs font-normal text-ink-4">
-                      cash
+                      available
                     </span>
                   </div>
                 </div>
                 <WithdrawRequestForm
                   commitmentId={c.id}
                   sourceProjectId={c.projectId as string}
-                  availableMinor={Number(c.cashBalanceMinor)}
+                  availableMinor={Number(c.withdrawableMinor)}
                 />
               </div>
             ))}
