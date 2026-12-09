@@ -25,6 +25,18 @@ const checklistPath = join(repoRoot, "docs/VERCEL-CRON-CHECKLIST.md");
  */
 const HEALTH_PROBE_ROUTES = new Set<string>(["health"]);
 
+/**
+ * Self-authenticated custom routes: scheduled, but they do their own work
+ * outside the job runner (no job key) and verify CRON_SECRET themselves via
+ * `verifyCronAuthFromRequest`. Allowed only when the route actually calls
+ * that verifier; still required in the checklist for path coverage.
+ */
+const SELF_AUTHENTICATED_ROUTES = new Set<string>([
+  "maintenance-sla-scan",
+  "refresh-fx-daily",
+  "statements-monthly",
+]);
+
 function listCronRoutes(): string[] {
   if (!existsSync(cronDir)) return [];
   return readdirSync(cronDir).filter((f) => {
@@ -83,6 +95,18 @@ for (const dir of routes) {
   const usesHandler =
     body.includes("handleCronJobRequest") ||
     body.includes("handleCronRunAllRequest");
+  if (!usesHandler && SELF_AUTHENTICATED_ROUTES.has(dir)) {
+    if (!body.includes("verifyCronAuthFromRequest(")) {
+      lines.push(`  ✗ ${dir}: custom cron route does not call verifyCronAuthFromRequest.`);
+      fatal += 1;
+    }
+    const routePath = `/api/cron/${dir}`;
+    if (checklistBody && !checklistBody.includes(routePath)) {
+      lines.push(`  ✗ ${dir}: route path "${routePath}" missing from checklist.`);
+      fatal += 1;
+    }
+    continue;
+  }
   if (!usesHandler) {
     lines.push(
       `  ✗ ${dir}: route does not call handleCronJobRequest or handleCronRunAllRequest.`,
