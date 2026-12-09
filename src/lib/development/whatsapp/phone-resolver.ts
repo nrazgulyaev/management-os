@@ -90,6 +90,20 @@ export async function resolveSenderPhone(
   // registry write below is stamped (resilient — never throws).
   const organizationId = await resolveOrgFromReceivingNumber(receivingPhone);
 
+  // TENANCY: sender matching is scoped to the receiving number's org. A
+  // phone can exist in several tenants (an investor of org B texting org A's
+  // number must not be linked to B's investor record). When the receiving
+  // number belongs to no org, nothing is matched and nothing is written —
+  // the message is unroutable (the processor marks it so).
+  if (!organizationId) {
+    return {
+      phoneNumber: phone,
+      entityType: "unknown",
+      prefersWhatsapp: false,
+      phoneRegistryId: null,
+    };
+  }
+
   // 1) Try app_users.
   const appUserMatch = await db
     .select({
@@ -98,7 +112,12 @@ export async function resolveSenderPhone(
       prefers: appUsers.prefersWhatsapp,
     })
     .from(appUsers)
-    .where(or(eq(appUsers.whatsappPhone, phone), eq(appUsers.phone, phone)))
+    .where(
+      and(
+        eq(appUsers.organizationId, organizationId),
+        or(eq(appUsers.whatsappPhone, phone), eq(appUsers.phone, phone)),
+      ),
+    )
     .limit(1);
   if (appUserMatch[0]) {
     const reg = await ensurePhoneRegistry({
@@ -128,9 +147,12 @@ export async function resolveSenderPhone(
     })
     .from(investors)
     .where(
-      or(
-        eq(investors.whatsappPhone, phone),
-        eq(investors.contactPhone, phone),
+      and(
+        eq(investors.organizationId, organizationId),
+        or(
+          eq(investors.whatsappPhone, phone),
+          eq(investors.contactPhone, phone),
+        ),
       ),
     )
     .limit(1);
@@ -160,7 +182,12 @@ export async function resolveSenderPhone(
       name: vendors.legalName,
     })
     .from(vendors)
-    .where(eq(vendors.whatsappPhone, phone))
+    .where(
+      and(
+        eq(vendors.organizationId, organizationId),
+        eq(vendors.whatsappPhone, phone),
+      ),
+    )
     .limit(1);
   if (vendorMatch[0]) {
     const reg = await ensurePhoneRegistry({
@@ -192,10 +219,13 @@ export async function resolveSenderPhone(
     })
     .from(contacts)
     .where(
-      or(
-        eq(contacts.whatsappPhone, phone),
-        eq(contacts.phone, phone),
-        eq(contacts.whatsapp, phone),
+      and(
+        eq(contacts.organizationId, organizationId),
+        or(
+          eq(contacts.whatsappPhone, phone),
+          eq(contacts.phone, phone),
+          eq(contacts.whatsapp, phone),
+        ),
       ),
     )
     .limit(1);
@@ -232,6 +262,7 @@ export async function resolveSenderPhone(
     entityType: "unknown",
     prefersWhatsapp: false,
     phoneRegistryId: reg,
+    organizationId,
   };
 }
 
