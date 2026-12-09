@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { Menu, X } from "lucide-react";
 
 /**
  * pixel-platform-console — dark operator-console sidebar.
@@ -21,8 +22,9 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
  * All colors are the cross-product alias utilities (bg-surface / bg-muted /
  * text-ink-* / border-line-soft / border-accent) which the
  * `data-surface="platform-os"` remap in tokens.css resolves to the carbon
- * + cool-blue palette. Hidden below lg — the pages remain fully usable
- * full-width on mobile via their own headers.
+ * + cool-blue palette. Hidden below lg; below lg `PlatformMobileNav`
+ * renders the same groups in a top-bar menu (the console had NO navigation
+ * on phones before).
  */
 
 interface NavItem {
@@ -68,9 +70,9 @@ function isItemActive(href: string, pathname: string): boolean {
   return pathname === href || pathname.startsWith(href + "/");
 }
 
-export function PlatformSidebar() {
+/** Active-item resolver shared by the sidebar and the mobile menu. */
+function useActiveResolver(): (href: string) => boolean {
   const pathname = usePathname() ?? "";
-
   // `/platform/<orgCode>` (the per-org console) is a dynamic segment that
   // matches no explicit nav entry — attribute it to Organizations so the
   // operator always sees where they are.
@@ -81,6 +83,78 @@ export function PlatformSidebar() {
     !anyExplicitActive &&
     pathname.startsWith("/platform/") &&
     pathname !== "/platform";
+  return (href) =>
+    isItemActive(href, pathname) ||
+    (orgConsoleFallback && href === "/platform/organizations");
+}
+
+/**
+ * Below lg: a sticky top bar with the brand and a Menu toggle that opens the
+ * same grouped nav. Closes on navigation.
+ */
+export function PlatformMobileNav() {
+  const isActive = useActiveResolver();
+  const pathname = usePathname();
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => setOpen(false), [pathname]);
+
+  return (
+    <div className="lg:hidden sticky top-0 z-30 border-b border-line-soft bg-surface">
+      <div className="flex items-center justify-between px-4 h-14">
+        <Logo
+          href="/platform"
+          subtitle="Platform Admin OS"
+          title="Arconique Platform Admin OS"
+        />
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls="platform-mobile-nav"
+          className="inline-flex items-center gap-2 rounded-[8px] border border-line-soft px-3 h-10 text-[13.5px] text-ink"
+        >
+          {open ? <X className="h-4 w-4" aria-hidden /> : <Menu className="h-4 w-4" aria-hidden />}
+          Menu
+        </button>
+      </div>
+      {open ? (
+        <nav id="platform-mobile-nav" className="max-h-[70vh] overflow-y-auto pb-3 border-t border-line-soft">
+          {NAV.map((group) => (
+            <div key={group.label} className="py-1.5">
+              <div className="px-4 pt-2 pb-1 font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink-tertiary">
+                {group.label}
+              </div>
+              {group.items.map((item) => {
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex items-center min-h-[44px] px-4 text-[14px] border-l-2",
+                      active
+                        ? "border-accent bg-muted text-ink font-medium"
+                        : "border-transparent text-ink-secondary",
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+          <div className="px-2 pt-2 border-t border-line-soft">
+            <SignOutButton variant="item" />
+          </div>
+        </nav>
+      ) : null}
+    </div>
+  );
+}
+
+export function PlatformSidebar() {
+  const isActive = useActiveResolver();
 
   return (
     <aside className="hidden lg:flex flex-col w-[256px] shrink-0 sticky top-0 h-screen overflow-y-auto border-r border-line-soft bg-surface">
@@ -115,10 +189,7 @@ export function PlatformSidebar() {
               {group.label}
             </div>
             {group.items.map((item) => {
-              const active =
-                isItemActive(item.href, pathname) ||
-                (orgConsoleFallback &&
-                  item.href === "/platform/organizations");
+              const active = isActive(item.href);
               return (
                 <Link
                   key={item.href}
