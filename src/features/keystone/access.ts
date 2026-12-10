@@ -37,6 +37,9 @@ import type { RoleKey } from "@/features/auth/permission-matrix";
 
 const CABINET_KEYS = new Set(MATRIX_CABINETS.map((c) => c.key));
 
+/** Cabinets only verified platform operators may open (see PLATFORM_ONLY_PERMISSIONS). */
+export const PLATFORM_ONLY_CABINETS: ReadonlySet<string> = new Set(["system"]);
+
 export interface CabinetAccessResolver {
   /** Demo / super-admin short-circuit — all cabinets visible. */
   allAccess: boolean;
@@ -56,9 +59,14 @@ export interface CabinetAccessResolver {
 export async function resolveCabinetAccess(
   ctx: CurrentUserContext,
 ): Promise<CabinetAccessResolver> {
-  // Demo mode and super-admin always see everything (mirrors hasPermission).
+  // Demo mode and platform operators see everything (mirrors hasPermission).
   if (ctx.mode === "demo" || ctx.isSuperAdmin) {
     return { allAccess: true, canSee: () => true };
+  }
+  // An organisation admin sees every cabinet of their org except the
+  // platform-only ones (cross-tenant stats that cannot be org-filtered).
+  if (ctx.isOrgAdmin) {
+    return { allAccess: false, canSee: (key) => !PLATFORM_ONLY_CABINETS.has(key) };
   }
 
   const orgId = ctx.appUser?.organizationId ?? "";
@@ -79,6 +87,7 @@ export async function resolveCabinetAccess(
     // Cabinets not modelled in the matrix are always visible (the matrix
     // is a curated subset; gate only what the grid actually covers).
     if (!CABINET_KEYS.has(cabinetKey)) return true;
+    if (PLATFORM_ONLY_CABINETS.has(cabinetKey)) return false;
     // A cabinet is visible if ANY of the user's roles has effective access.
     return roles.some((r) => effectiveAccess(cabinetKey, r, overrides));
   };

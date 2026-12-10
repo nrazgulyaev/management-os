@@ -63,3 +63,21 @@ export function platformTierIn(
   if (isPlatformAdminEmailIn(email, supportRaw)) return "support";
   return null;
 }
+
+/**
+ * Split the `super_admin` role key into the two powers it used to conflate:
+ *  - isOrgAdmin: the role alone — full rights inside the user's own org;
+ *  - isSuperAdmin: role AND an operator allowlist entry (admin or support)
+ *    — platform-wide power (cross-product, platform reference data, view-as).
+ * Fail-closed: with both allowlists unset nobody is a platform operator.
+ */
+export function deriveAdminFlags(
+  roleKeys: readonly string[],
+  email: string | null | undefined,
+  adminRaw: string | null | undefined,
+  supportRaw: string | null | undefined,
+): { isOrgAdmin: boolean; isSuperAdmin: boolean } {
+  const isOrgAdmin = roleKeys.includes("super_admin");
+  const isSuperAdmin = isOrgAdmin && platformTierIn(email, adminRaw, supportRaw) !== null;
+  return { isOrgAdmin, isSuperAdmin };
+}
