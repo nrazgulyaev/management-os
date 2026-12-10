@@ -46,6 +46,16 @@ const FX_USD_TO_IDR = 15_800;
 /** All amount values exposed by these queries are IDR minor (rupiah × 100). */
 type IdrMinor = bigint;
 
+/**
+ * bookings.gross_amount is in the booking's own `currency` (USD by default,
+ * but IDR bookings exist). The KPIs below are computed in USD, so normalise
+ * IDR rows first — summing raw amounts treated a Rp 4.8M booking as
+ * US$4.8M and inflated ADR / RevPAR / gross MTD by orders of magnitude.
+ */
+const GROSS_USD_B = sql.raw(
+  `(CASE WHEN b.currency = 'IDR' THEN b.gross_amount / ${FX_USD_TO_IDR} ELSE b.gross_amount END)`,
+);
+
 function usdToIdrMinor(usd: number): IdrMinor {
   return BigInt(Math.round(usd * FX_USD_TO_IDR * 100));
 }
@@ -100,13 +110,13 @@ export async function getPortfolioMetrics(): Promise<PortfolioMetrics> {
            AND b.organization_id = ${orgId}
       ), '0') AS booked_nights_ytd,
       COALESCE((
-        SELECT SUM(gross_amount)::text FROM bookings b, yr
+        SELECT SUM(${GROSS_USD_B})::text FROM bookings b, yr
          WHERE b.status IN ('confirmed','checked_in','checked_out')
            AND b.check_in >= yr.year_start
            AND b.organization_id = ${orgId}
       ), '0') AS revenue_ytd_usd,
       COALESCE((
-        SELECT SUM(gross_amount)::text FROM bookings b, mt
+        SELECT SUM(${GROSS_USD_B})::text FROM bookings b, mt
          WHERE b.status IN ('confirmed','checked_in','checked_out')
            AND b.check_in >= mt.month_start
            AND b.organization_id = ${orgId}
@@ -169,14 +179,14 @@ export async function getRevenueByChannel(monthsBack = 1): Promise<ChannelMixRow
         total_usd: string;
       }>(sql`
         SELECT COALESCE(bc.name, 'Direct') AS channel,
-               SUM(b.gross_amount)::text AS total_usd
+               SUM(${GROSS_USD_B})::text AS total_usd
           FROM bookings b
           LEFT JOIN booking_channels bc ON bc.id = b.channel_id
          WHERE b.status IN ('confirmed','checked_in','checked_out')
            AND b.organization_id = ${orgId}
            AND b.check_in >= (date_trunc('month', CURRENT_DATE) - (${monthsBack - 1} || ' months')::interval)::date
          GROUP BY 1
-         ORDER BY SUM(b.gross_amount) DESC NULLS LAST
+         ORDER BY SUM(${GROSS_USD_B}) DESC NULLS LAST
          LIMIT 6
       `);
       return rowsOf<{ channel: string; total_usd: string }>(rows);
@@ -210,7 +220,7 @@ export async function getMonthlyRevenueStrip(months = 6): Promise<MonthlyRevenue
       if (!db) return [];
       const rows = await db.execute<{ month_iso: string; total_usd: string }>(sql`
         SELECT to_char(date_trunc('month', b.check_in), 'YYYY-MM') AS month_iso,
-               SUM(b.gross_amount)::text AS total_usd
+               SUM(${GROSS_USD_B})::text AS total_usd
           FROM bookings b
          WHERE b.status IN ('confirmed','checked_in','checked_out')
            AND b.organization_id = ${orgId}
@@ -271,7 +281,7 @@ export async function getOwnersYtdPayouts(top = 3): Promise<OwnerPayoutRow[]> {
       }>(sql`
     WITH villa_yr_revenue AS (
       SELECT b.villa_id,
-             SUM(b.gross_amount) AS revenue_usd
+             SUM(${GROSS_USD_B}) AS revenue_usd
         FROM bookings b
        WHERE b.status IN ('confirmed','checked_in','checked_out')
          AND b.organization_id = ${orgId}
@@ -382,7 +392,7 @@ export async function getPortfolioProjects(): Promise<PortfolioProjectRow[]> {
                  AND b.check_in >= date_trunc('year', CURRENT_DATE)::date)
            ), 0)::text AS booked_nights_ytd,
            COALESCE(SUM(
-             (SELECT COALESCE(SUM(b.gross_amount), 0)
+             (SELECT COALESCE(SUM(${GROSS_USD_B}), 0)
                 FROM bookings b
                WHERE b.villa_id = v.id
                  AND b.status IN ('confirmed','checked_in','checked_out')
