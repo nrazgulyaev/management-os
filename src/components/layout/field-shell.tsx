@@ -32,11 +32,18 @@ export interface FieldProfile {
 export function FieldShell({
   children,
   profile,
+  demoMode = false,
 }: {
   children: React.ReactNode;
   profile: FieldProfile;
+  /** True only in the no-DB demo mode. Signed-in staff never see the
+   *  "Demo" walkthrough tab. */
+  demoMode?: boolean;
 }) {
   const pathname = usePathname();
+  const navItems = demoMode
+    ? fieldNav
+    : fieldNav.filter((item) => item.href !== "/field/tasks/demo");
   return (
     <div className="min-h-screen bg-canvas flex flex-col">
       <ServiceWorkerRegister />
@@ -58,7 +65,7 @@ export function FieldShell({
       </main>
       <nav className="fixed bottom-0 inset-x-0 z-30 border-t border-line-soft bg-canvas/95 backdrop-blur">
         <div className="max-w-[520px] mx-auto px-5 h-16 flex items-center justify-around">
-          {fieldNav.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active =
               item.href === "/field"

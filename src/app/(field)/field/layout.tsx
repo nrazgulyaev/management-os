@@ -47,8 +47,10 @@ export default async function FieldLayout({
 }) {
   let name: string | null = null;
   let email: string | null = null;
+  let demoMode = false;
   try {
     const ctx = await getCurrentUserContext();
+    demoMode = ctx.mode === "demo";
     // Demo / unconfigured-DB mode stays open so the platform is browsable.
     if (ctx.mode !== "demo") {
       if (!ctx.appUser) {
@@ -72,5 +74,9 @@ export default async function FieldLayout({
     return <ServiceTemporarilyUnavailable area="mgmt" />;
   }
   const profile = { initials: initialsFrom(name, email), name, email };
-  return <FieldShell profile={profile}>{children}</FieldShell>;
+  return (
+    <FieldShell profile={profile} demoMode={demoMode}>
+      {children}
+    </FieldShell>
+  );
 }

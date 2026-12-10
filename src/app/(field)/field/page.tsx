@@ -246,7 +246,9 @@ export default async function FieldHome() {
     live ? listTasksForCurrentStaff() : Promise.resolve([] as WithSource<OperationTaskRow>[]),
     live ? listCurrentReadiness() : Promise.resolve([]),
   ]);
-  const tasks = liveTasks.length > 0 ? liveTasks : demoTasks;
+  // Demo tasks only in the no-DB walkthrough mode. A signed-in worker with
+  // nothing assigned sees an honest empty day, not invented work.
+  const tasks = live ? liveTasks : demoTasks;
   const readinessByVilla: Record<string, string> = {};
   for (const r of readinessRows) readinessByVilla[r.villaId] = r.readinessStatus;
 
@@ -290,9 +292,11 @@ export default async function FieldHome() {
           Today's tasks
         </h1>
         <p className="text-sm text-ink-secondary mt-1">
-          {liveTasks.length > 0
-            ? `${tasks.length} task${tasks.length === 1 ? "" : "s"} assigned. ${counts.overdue} overdue, ${counts.today} due today.`
-            : "Live tasks appear once you sign in and a supervisor assigns work."}
+          {!live
+            ? "Demo mode: sample tasks are shown because no database is connected."
+            : tasks.length > 0
+              ? `${tasks.length} task${tasks.length === 1 ? "" : "s"} assigned. ${counts.overdue} overdue, ${counts.today} due today.`
+              : "No tasks assigned to you yet. New work from your supervisor will appear here."}
         </p>
         <p className="text-[11px] text-ink-tertiary mt-2 leading-relaxed">
           Tap a task to open it. Each task shows the assigned villa,
@@ -353,17 +357,18 @@ export default async function FieldHome() {
         <FieldQuickActions />
       </div>
 
-      <div className="mt-2 p-4 rounded-md border border-dashed border-line-soft bg-muted/30">
-        <span className="text-label">Live + demo</span>
-        <p className="text-xs text-ink-secondary mt-1 leading-relaxed">
-          Live tasks come from the operations runtime when you're signed in and
-          assigned work. The demo task at{" "}
-          <Link href="/field/tasks/demo" className="underline">
-            /field/tasks/demo
-          </Link>{" "}
-          stays available to walk-through the field UX without a database.
-        </p>
-      </div>
+      {!live && (
+        <div className="mt-2 p-4 rounded-md border border-dashed border-line-soft bg-muted/30">
+          <span className="text-label">Demo</span>
+          <p className="text-xs text-ink-secondary mt-1 leading-relaxed">
+            The sample task at{" "}
+            <Link href="/field/tasks/demo" className="underline">
+              /field/tasks/demo
+            </Link>{" "}
+            walks through the field UX without a database.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
