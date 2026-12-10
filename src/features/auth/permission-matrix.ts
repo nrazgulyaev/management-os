@@ -1316,7 +1316,18 @@ export interface CurrentUserContext {
   } | null;
   roles: RoleKey[];
   isInternal: boolean;
+  /**
+   * PLATFORM operator: holds the `super_admin` role AND is on the platform
+   * allowlist (PLATFORM_ADMIN_EMAILS / PLATFORM_SUPPORT_EMAILS). Only this
+   * may cross products or edit platform-wide (organization_id IS NULL) data.
+   */
   isSuperAdmin: boolean;
+  /**
+   * ORGANISATION admin: holds the `super_admin` role key in their own org
+   * (every tenant's first admin gets it). Full rights INSIDE that org and
+   * its enabled products only — never platform-wide, never other products.
+   */
+  isOrgAdmin?: boolean;
   /**
    * Stage 10.7 Phase 4 #6 — set ONLY while a verified platform operator is
    * "viewing as customer". `appUser.organizationId` is then the TARGET org
@@ -1332,9 +1343,22 @@ export interface CurrentUserContext {
   };
 }
 
+/**
+ * Permissions that expose cross-tenant / platform state. An organisation
+ * admin does not get these implicitly (a platform operator does).
+ */
+export const PLATFORM_ONLY_PERMISSIONS: ReadonlySet<string> = new Set([
+  "system.read",
+]);
+
 export function hasPermission(ctx: CurrentUserContext, permission: string): boolean {
   if (ctx.mode === "demo") return true;
   if (ctx.isSuperAdmin) return true;
+  // Cross-tenant surfaces are for verified platform operators only — not
+  // for an org admin (whose role key is also `super_admin`) or a tenant
+  // director, whatever ROLE_CAPABILITIES lists.
+  if (PLATFORM_ONLY_PERMISSIONS.has(permission)) return false;
+  if (ctx.isOrgAdmin) return true;
   const allowed = ROLE_CAPABILITIES[permission];
   if (!allowed) return false;
   return ctx.roles.some((r) => allowed.includes(r));

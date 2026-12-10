@@ -72,3 +72,25 @@ export function landingPathFor(
   // with a last-used cookie.
   return "/dashboard";
 }
+
+/**
+ * Which product each external portal belongs to. Management OS companies
+ * serve villa owners (and guests / vendors via links); Development OS
+ * companies serve investors and buyers. A portal only opens for accounts
+ * whose organisation has that product enabled.
+ */
+export type PortalKind = "owner" | "investor" | "buyer";
+
+export const PORTAL_PRODUCT: Record<PortalKind, ProductSlug> = {
+  owner: "mgmt",
+  investor: "dev",
+  buyer: "dev",
+};
+
+export function portalAllowedForProducts(
+  portal: PortalKind,
+  productsEnabled: ProductSlug[] | null,
+): boolean {
+  if (!productsEnabled) return false;
+  return orgHasProductAccess(productsEnabled, PORTAL_PRODUCT[portal]);
+}

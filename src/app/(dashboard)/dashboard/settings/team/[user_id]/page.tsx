@@ -105,7 +105,7 @@ export default async function TeamMemberPage({
   const currentInternalRoles = internalRoleRows.map((r) => r.key);
   const assignableInternalRoles = await listAssignableInternalRoles();
   const canAssignRoles =
-    ctx.mode === "demo" || ctx.isSuperAdmin || ctx.roles.includes("director");
+    ctx.mode === "demo" || ctx.isSuperAdmin || ctx.isOrgAdmin || ctx.roles.includes("director");
 
   return (
     <>

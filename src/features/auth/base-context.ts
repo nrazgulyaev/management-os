@@ -7,6 +7,7 @@ import { appUsers, roles, userRoles } from "@/lib/db/schema/identity";
 import { isDbConfigured } from "@/lib/env";
 import { getCurrentAuthUser } from "@/lib/supabase/server";
 import { INTERNAL_ROLES, type CurrentUserContext, type RoleKey } from "./permission-matrix";
+import { deriveAdminFlags } from "./require-super-admin-pure";
 
 /**
  * The REAL logged-in user's context, with no impersonation overlay applied.
@@ -69,6 +70,15 @@ export const getBaseUserContext = cache(
       .where(eq(userRoles.userId, user.id));
 
     const roleKeys = ur.map((r) => r.key as RoleKey);
+    // The `super_admin` role key is held by every tenant's admin. On its own
+    // it only makes them an ORGANISATION admin; platform-operator power also
+    // requires the email to be on the platform allowlist (fail-closed).
+    const { isOrgAdmin, isSuperAdmin } = deriveAdminFlags(
+      roleKeys,
+      user.email,
+      process.env.PLATFORM_ADMIN_EMAILS,
+      process.env.PLATFORM_SUPPORT_EMAILS,
+    );
     return {
       mode: "live",
       appUser: {
@@ -80,7 +90,8 @@ export const getBaseUserContext = cache(
       },
       roles: roleKeys,
       isInternal: roleKeys.some((r) => INTERNAL_ROLES.includes(r)),
-      isSuperAdmin: roleKeys.includes("super_admin"),
+      isSuperAdmin,
+      isOrgAdmin,
     };
   },
 );

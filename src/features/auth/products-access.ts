@@ -17,6 +17,8 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import {
   decideProductAccess,
   landingPathFor,
+  portalAllowedForProducts,
+  type PortalKind,
   type ProductAccessOutcome,
 } from "./products-access-pure";
 
@@ -90,10 +92,47 @@ export const getProductsEnabledForCurrentUser = cache(
  */
 export async function canUseAppSwitcher(): Promise<boolean> {
   const ctx = await getCurrentUserContext();
-  if (!ctx.appUser || !ctx.isSuperAdmin) return false;
+  if (!ctx.appUser || !(ctx.isSuperAdmin || ctx.isOrgAdmin)) return false;
   const productsEnabled = await getProductsEnabledForCurrentUser();
   if (!productsEnabled) return false;
   return productsEnabled.includes("mgmt") && productsEnabled.includes("dev");
+}
+
+/**
+ * Products enabled for a given organisation (portal sessions that are not
+ * resolved through app_users — e.g. buyers — pass their org explicitly).
+ */
+export async function getProductsEnabledForOrg(
+  organizationId: string,
+): Promise<ProductSlug[] | null> {
+  const db = getDb();
+  if (!db) return null;
+  const [org] = await db
+    .select({ productsEnabled: organizations.productsEnabled })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId))
+    .limit(1);
+  return org ? coerceProductSlugs(org.productsEnabled) : null;
+}
+
+/**
+ * Portal-level product gate: owner portal needs Management OS, investor and
+ * buyer portals need Development OS. Redirects to /no-product-access when the
+ * account's organisation has not bought that product. Platform operators
+ * (verified super admins) pass, so support can still look at any portal.
+ */
+export async function enforcePortalProduct(
+  portal: PortalKind,
+  organizationId?: string | null,
+): Promise<void> {
+  const ctx = await getCurrentUserContext();
+  if (ctx.mode === "demo" || ctx.isSuperAdmin) return;
+  const products = organizationId
+    ? await getProductsEnabledForOrg(organizationId)
+    : await getProductsEnabledForCurrentUser();
+  if (!portalAllowedForProducts(portal, products)) {
+    redirect(`/no-product-access?from=${portal}-portal&reason=product_not_enabled`);
+  }
 }
 
 /**
@@ -125,7 +164,7 @@ export async function enforceProductAccess(product: ProductSlug): Promise<void> 
   // staff, and the gate below only checks the org's products. Require an
   // actual staff role: an internal role (user_roles) or an active cabinet
   // role (app_user_roles). Portal-only accounts have neither.
-  if (!ctx.isSuperAdmin && !ctx.isInternal && !(await hasActiveCabinetRole(ctx.appUser.id))) {
+  if (!ctx.isSuperAdmin && !ctx.isOrgAdmin && !ctx.isInternal && !(await hasActiveCabinetRole(ctx.appUser.id))) {
     redirect(`/no-product-access?from=${product}&reason=no_staff_role`);
   }
 
@@ -181,6 +220,6 @@ export async function currentUserIsStaff(): Promise<boolean> {
   const ctx = await getCurrentUserContext();
   if (ctx.mode === "demo") return true;
   if (!ctx.appUser) return false;
-  if (ctx.isSuperAdmin || ctx.isInternal) return true;
+  if (ctx.isSuperAdmin || ctx.isOrgAdmin || ctx.isInternal) return true;
   return hasActiveCabinetRole(ctx.appUser.id);
 }

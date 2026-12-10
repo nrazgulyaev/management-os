@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getBuyerSession } from "@/lib/buyer-portal/session";
+import { enforcePortalProduct } from "@/features/auth/products-access";
 
 export const dynamic = "force-dynamic";
 
@@ -23,5 +24,7 @@ export default async function BuyerAuthedLayout({
 }) {
   const session = await getBuyerSession();
   if (!session) redirect("/buyer-portal/login");
+  // The buyer portal belongs to Development OS companies.
+  await enforcePortalProduct("buyer", session.organizationId);
   return <>{children}</>;
 }

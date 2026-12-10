@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { InvestorShell } from "@/components/layout/investor-shell";
 import { getCurrentInvestorContext } from "@/features/investor-portal/investor-context";
 import { getCurrentAppUser } from "@/features/auth/current-user";
+import { enforcePortalProduct } from "@/features/auth/products-access";
 
 /**
  * INVESTOR-ROUTES — Server-side gate for /investor-portal/*.
@@ -23,6 +24,8 @@ export default async function InvestorPortalLayout({
   if (!user) redirect("/login?next=/investor-portal");
   const ctx = await getCurrentInvestorContext().catch(() => null);
   if (!ctx) redirect("/dashboard/investors");
+  // The investor portal belongs to Development OS companies.
+  await enforcePortalProduct("investor");
   const initials = ctx.investorName
     .split(/\s+/)
     .map((p) => p[0])

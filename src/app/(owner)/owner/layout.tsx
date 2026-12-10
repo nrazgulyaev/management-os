@@ -3,6 +3,7 @@ import { OwnerShell } from "@/components/layout/owner-shell";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { listMyVillas } from "@/features/owner-portal/owner-portal-queries";
 import { getCurrentAppUser } from "@/features/auth/current-user";
+import { enforcePortalProduct } from "@/features/auth/products-access";
 
 /**
  * Sprint OWNER-PORTAL-1A — Server-side gate for /owner/*.
@@ -35,6 +36,8 @@ export default async function OwnerLayout({
     // the impersonation entry point for super_admins.
     redirect("/dashboard");
   }
+  // The owner portal belongs to Management OS companies.
+  await enforcePortalProduct("owner");
   const villas = await listMyVillas(ownerContext.ownerId).catch(() => []);
   const initials = ownerContext.ownerName
     .split(/\s+/)

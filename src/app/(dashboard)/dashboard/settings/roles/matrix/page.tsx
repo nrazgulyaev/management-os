@@ -60,7 +60,7 @@ export default async function RoleMatrixPage() {
 
   // Highlight the viewer's own role column(s). Super admin / demo mode are
   // always all-access and aren't matrix columns — flagged in copy instead.
-  const allAccess = ctx.mode === "demo" || ctx.isSuperAdmin;
+  const allAccess = ctx.mode === "demo" || ctx.isSuperAdmin || ctx.isOrgAdmin === true;
   const viewerRoles = allAccess
     ? []
     : MATRIX_ROLES.filter((r) => (ctx.roles as RoleKey[]).includes(r));
