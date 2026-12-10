@@ -119,10 +119,13 @@
   border: 1px solid var(--line-soft, var(--line));
   border-radius: 16px;
 }
+/* Both gradient stops are fixed dark forest tones. The start used to be
+   var(--ink), which in the owner palette resolves to a light value, so the
+   white label/value text sat on near-white in the top-left of the tile. */
 [data-product] .hero-tile.dark {
-  background: linear-gradient(160deg, var(--ink), var(--forest, #1f3a33));
+  background: linear-gradient(160deg, var(--forest-deep, #122621), var(--forest, #1f3a33));
   color: var(--cream-warm, #fff);
-  border-color: var(--ink);
+  border-color: var(--forest-deep, #122621);
 }
 /* Pending-review variant — gold border + soft shadow (01-home.html). */
 [data-product] .hero-tile.gold {
