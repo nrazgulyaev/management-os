@@ -1,5 +1,8 @@
 import * as React from "react";
-import { PlatformSidebar } from "@/components/layout/platform-sidebar";
+import {
+  PlatformMobileNav,
+  PlatformSidebar,
+} from "@/components/layout/platform-sidebar";
 
 /**
  * Platform Admin OS shell.
@@ -33,10 +36,16 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
     <div
       data-product="platform"
       data-surface="platform-os"
-      className="flex min-h-screen bg-canvas"
+      // text-ink: the root layout's body colour is the LIGHT theme's near-black;
+      // without resetting it here every element that doesn't set its own
+      // colour (page h1, table cells) rendered dark-on-dark and vanished.
+      className="flex min-h-screen bg-canvas text-ink"
     >
       <PlatformSidebar />
-      <div className="flex-1 min-w-0 flex flex-col">{children}</div>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <PlatformMobileNav />
+        {children}
+      </div>
     </div>
   );
 }
