@@ -13,8 +13,11 @@ import { revalidatePath } from "next/cache";
 import {
   assignUnitToBuyer,
   updateBuyerKycStatus,
-  activateBuyerPortalAccess,
 } from "@/lib/development/server/buyers/buyer-actions";
+import {
+  inviteBuyerToPortal,
+  disableBuyerPortalAccess,
+} from "@/lib/buyer-portal/invite";
 import {
   createBuyerProgressReport,
   transitionBuyerProgressReport,
@@ -68,19 +71,34 @@ export async function updateBuyerKycStatusAction(input: {
   }
 }
 
-export async function activateBuyerPortalAccessAction(input: {
+export async function inviteBuyerToPortalAction(input: {
   buyerId: string;
-  supabaseUserId: string;
+  email: string;
+}): Promise<
+  | { ok: true; link: string; emailSent: boolean; email: string }
+  | { ok: false; error: string }
+> {
+  try {
+    const res = await inviteBuyerToPortal({
+      buyerId: input.buyerId,
+      email: input.email,
+    });
+    revalidatePath(BUYERS_PATH);
+    return { ok: true, ...res };
+  } catch (e) {
+    return fail(e, "Failed to invite the buyer.");
+  }
+}
+
+export async function disableBuyerPortalAccessAction(input: {
+  buyerId: string;
 }): Promise<ActionResult> {
   try {
-    await activateBuyerPortalAccess({
-      buyerId: input.buyerId,
-      supabaseUserId: input.supabaseUserId,
-    });
+    await disableBuyerPortalAccess({ buyerId: input.buyerId });
     revalidatePath(BUYERS_PATH);
     return { ok: true };
   } catch (e) {
-    return fail(e, "Failed to enable portal access.");
+    return fail(e, "Failed to turn off portal access.");
   }
 }
 

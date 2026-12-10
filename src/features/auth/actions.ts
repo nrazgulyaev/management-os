@@ -228,6 +228,9 @@ export async function signInAction(
     // PROD-3 — investors are not staff; /dashboard would only bounce them
     // to /no-product-access. Send them to their portal.
     landingPath = "/investor-portal";
+  } else if (await isPortalOnlyBuyer()) {
+    // Buyers are not staff either: send them to the Buyer Portal.
+    landingPath = "/buyer-portal/dashboard";
   } else if (parsed.data.product) {
     landingPath = PRODUCT_LANDING[parsed.data.product];
   } else {
@@ -359,6 +362,45 @@ export async function updatePasswordAction(
 
   await supabase.auth.signOut();
   redirect("/login?reset=1");
+}
+
+/**
+ * Signed-in user resolves to a buyer with portal access and holds no staff
+ * role. Also stamps the buyer's first/last portal login (best-effort).
+ */
+async function isPortalOnlyBuyer(): Promise<boolean> {
+  try {
+    const { getBuyerSession } = await import("@/lib/buyer-portal/session");
+    const buyer = await getBuyerSession();
+    if (!buyer) return false;
+    const { currentUserIsStaff } = await import("@/features/auth/products-access");
+    if (await currentUserIsStaff()) return false;
+    try {
+      const { getDb } = await import("@/lib/db/client");
+      const { buyers } = await import("@/lib/db/schema/buyers");
+      const { and, eq, sql } = await import("drizzle-orm");
+      const db = getDb();
+      if (db) {
+        await db
+          .update(buyers)
+          .set({
+            portalLastLoginAt: new Date(),
+            portalFirstLoginAt: sql`coalesce(${buyers.portalFirstLoginAt}, now())`,
+          })
+          .where(
+            and(
+              eq(buyers.id, buyer.buyerId),
+              eq(buyers.organizationId, buyer.organizationId),
+            ),
+          );
+      }
+    } catch {
+      // Login stamps are informational; never block sign-in on them.
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** PROD-3 — signed-in user resolves to an investor and holds no staff role. */
