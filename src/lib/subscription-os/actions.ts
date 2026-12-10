@@ -51,6 +51,10 @@ import {
   recordLifecycleEvent,
 } from "@/lib/billing/lifecycle";
 import { isImpersonationEnabled, securityEncryptionSecret } from "@/lib/env";
+import {
+  MAX_TRIAL_EXTENSION_DAYS,
+  extendedTrialEnd,
+} from "./trial-extension-pure";
 
 export interface ActionResult {
   ok: boolean;
@@ -88,14 +92,21 @@ async function loadOrgWithSub(organizationCode: string) {
 
 // ============================================================================
 // Action 1 — Extend trial
+//
+// The extension counts from whichever is later: the current trial end or
+// now. Counting from an already-past end (e.g. a trial that lapsed months
+// ago) used to leave the org still expired after the click.
 // ============================================================================
 
 export async function extendTrialAction(
   organizationCode: string,
   additionalDays: number,
 ): Promise<ActionResult> {
-  if (additionalDays <= 0 || additionalDays > 90) {
-    return { ok: false, error: "additionalDays must be between 1 and 90" };
+  if (!Number.isInteger(additionalDays) || additionalDays <= 0 || additionalDays > MAX_TRIAL_EXTENSION_DAYS) {
+    return {
+      ok: false,
+      error: `additionalDays must be a whole number between 1 and ${MAX_TRIAL_EXTENSION_DAYS}`,
+    };
   }
   try {
     const { appUserId } = await requireSuperAdmin();
@@ -108,10 +119,7 @@ export async function extendTrialAction(
     }
     const db = getDb();
     if (!db) throw new Error("Database not configured");
-    const newEnd = new Date(
-      (sub.trialEndsAt?.getTime() ?? Date.now()) +
-        additionalDays * 24 * 60 * 60 * 1000,
-    );
+    const newEnd = extendedTrialEnd(sub.trialEndsAt, additionalDays, new Date());
     await db
       .update(orgSubscriptions)
       .set({ trialEndsAt: newEnd, updatedAt: new Date() })
