@@ -99,11 +99,11 @@ test("10.7 P4#6 — startImpersonation gates on the viewer tier (admin OR suppor
   assert.doesNotMatch(fnBody[0], /requireSuperAdmin\(\)/);
 });
 
-test("10.6.E.2.5.1 — extendTrial validates additionalDays (1..90)", () => {
+test("10.6.E.2.5.1 — extendTrial validates additionalDays (1..MAX_TRIAL_EXTENSION_DAYS)", () => {
   const src = read(ACTIONS);
   assert.match(
     src,
-    /additionalDays <= 0 \|\| additionalDays > 90/,
+    /additionalDays <= 0 \|\| additionalDays > MAX_TRIAL_EXTENSION_DAYS/,
   );
 });
 

@@ -19,6 +19,7 @@ import {
   extendTrialAction,
   markAsCompAction,
 } from "@/lib/subscription-os/actions";
+import { MAX_TRIAL_EXTENSION_DAYS } from "@/lib/subscription-os/trial-extension-pure";
 
 export function PerOrgActionButtons({
   organizationCode,
@@ -132,8 +133,8 @@ function ExtendTrialForm({
         e.preventDefault();
         setErr(null);
         const n = Number(days);
-        if (!n || n < 1 || n > 90) {
-          setErr("Enter a number between 1 and 90");
+        if (!Number.isInteger(n) || n < 1 || n > MAX_TRIAL_EXTENSION_DAYS) {
+          setErr(`Enter a whole number between 1 and ${MAX_TRIAL_EXTENSION_DAYS}`);
           return;
         }
         startTransition(async () => {
@@ -150,10 +151,13 @@ function ExtendTrialForm({
     >
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="text-label">Additional days</span>
+        <span className="text-xs text-ink-tertiary">
+          Counted from today if the trial has already ended, otherwise from the current end date. Up to {MAX_TRIAL_EXTENSION_DAYS} days.
+        </span>
         <input
           type="number"
           min={1}
-          max={90}
+          max={MAX_TRIAL_EXTENSION_DAYS}
           value={days}
           onChange={(e) => setDays(e.target.value)}
           className="rounded-md border border-line-soft px-3 py-2 text-sm font-mono"
