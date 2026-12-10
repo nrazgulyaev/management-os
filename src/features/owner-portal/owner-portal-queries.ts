@@ -2,6 +2,7 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import { sql } from "drizzle-orm";
+import { bookingGrossUsdSql } from "@/lib/money/booking-gross-usd";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
@@ -69,7 +70,7 @@ export async function listMyVillas(ownerId: string): Promise<OwnerVillaRow[]> {
       }>(sql`
     WITH mtd AS (
       SELECT b.villa_id,
-             SUM(b.gross_amount) FILTER (WHERE b.currency = 'USD') AS revenue_usd_units,
+             SUM(${bookingGrossUsdSql("b")}) AS revenue_usd_units,
              SUM(b.nights) AS booked_nights
         FROM bookings b
        WHERE b.status IN ('confirmed','checked_in','checked_out')
@@ -532,10 +533,10 @@ export async function getOwnerDashboardKpis(ownerId: string): Promise<OwnerDashb
         SELECT
           COALESCE(COUNT(*)::text, '0')                                                 AS bookings_30d,
           COALESCE(SUM(nights)::text, '0')                                              AS nights_30d,
-          COALESCE(SUM(CASE WHEN currency = 'USD' THEN gross_amount ELSE 0 END)::text,'0') AS revenue_30d_usd,
+          COALESCE(SUM(${bookingGrossUsdSql(null)})::text,'0') AS revenue_30d_usd,
           (SELECT COUNT(*)::text FROM my_villas)                                        AS villa_count,
-          COALESCE(SUM(CASE WHEN channel_class = 'direct' AND currency = 'USD' THEN gross_amount ELSE 0 END)::text,'0') AS direct_units,
-          COALESCE(SUM(CASE WHEN channel_class = 'ota'    AND currency = 'USD' THEN gross_amount ELSE 0 END)::text,'0') AS ota_units
+          COALESCE(SUM(CASE WHEN channel_class = 'direct' THEN ${bookingGrossUsdSql(null)} ELSE 0 END)::text,'0') AS direct_units,
+          COALESCE(SUM(CASE WHEN channel_class = 'ota'    THEN ${bookingGrossUsdSql(null)} ELSE 0 END)::text,'0') AS ota_units
           FROM last30
       `);
       const opsR = rowsOf<{

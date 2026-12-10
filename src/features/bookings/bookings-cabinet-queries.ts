@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, asc, eq, gt, gte, inArray, lt, lte, notInArray, sql } from "drizzle-orm";
+import { bookingGrossUsdSql } from "@/lib/money/booking-gross-usd";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { bookingChannels, bookings, guests } from "@/lib/db/schema/bookings";
@@ -79,7 +80,7 @@ export async function listBookingsForCabinet(
            b.check_in::text    AS check_in,
            b.check_out::text   AS check_out,
            b.nights::text      AS nights,
-           b.gross_amount::text AS gross_amount,
+           ${bookingGrossUsdSql("b")}::text AS gross_amount,
            b.status            AS status,
            b.adults::text      AS adults,
            b.children::text    AS children
@@ -165,7 +166,7 @@ export async function getBookingsKpis(): Promise<BookingsKpis> {
         WHERE organization_id = ${organizationId}
           AND check_in >= date_trunc('month', CURRENT_DATE)::date
           AND status IN ('confirmed','checked_in','checked_out')) AS bookings_mtd,
-      COALESCE((SELECT SUM(gross_amount)::text FROM bookings
+      COALESCE((SELECT SUM(${bookingGrossUsdSql(null)})::text FROM bookings
         WHERE organization_id = ${organizationId}
           AND check_in >= date_trunc('month', CURRENT_DATE)::date
           AND status IN ('confirmed','checked_in','checked_out')), '0') AS revenue_mtd,
@@ -193,7 +194,7 @@ export async function getBookingsKpis(): Promise<BookingsKpis> {
         WHERE organization_id = ${organizationId}
           AND check_in <= CURRENT_DATE AND check_out > CURRENT_DATE
           AND status IN ('confirmed','checked_in')) AS in_stay_tonight,
-      COALESCE((SELECT SUM(gross_amount)::text FROM bookings
+      COALESCE((SELECT SUM(${bookingGrossUsdSql(null)})::text FROM bookings
         WHERE organization_id = ${organizationId}
           AND check_in >= CURRENT_DATE - INTERVAL '7 days'
           AND check_in <= CURRENT_DATE
@@ -554,7 +555,7 @@ export async function getBookingsActivityForDate(input: {
       (SELECT COUNT(*)::text FROM bookings
         WHERE organization_id = ${input.orgId}
           AND created_at::date = ${input.date}::date) AS new_bookings,
-      (SELECT COALESCE(SUM(gross_amount), 0)::text FROM bookings
+      (SELECT COALESCE(SUM(${bookingGrossUsdSql(null)}), 0)::text FROM bookings
         WHERE organization_id = ${input.orgId}
           AND created_at::date = ${input.date}::date
           AND status IN ('confirmed','checked_in','checked_out')) AS new_revenue,
@@ -579,13 +580,13 @@ export async function getBookingsActivityForDate(input: {
     gross_amount: string;
   }>(sql`
     SELECT b.booking_code, v.unit_code AS villa_code, b.notes AS guest_name,
-           b.nights::text AS nights, b.gross_amount::text AS gross_amount
+           b.nights::text AS nights, ${bookingGrossUsdSql("b")}::text AS gross_amount
       FROM bookings b
       JOIN villas v ON v.id = b.villa_id
      WHERE b.organization_id = ${input.orgId}
        AND b.check_in::date = ${input.date}::date
        AND b.status IN ('confirmed','checked_in','checked_out')
-     ORDER BY b.gross_amount DESC
+     ORDER BY ${bookingGrossUsdSql("b")} DESC
      LIMIT 3
   `);
   const notableArrivals = rowsOf<{

@@ -2,6 +2,7 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import { sql } from "drizzle-orm";
+import { bookingGrossUsdSql } from "@/lib/money/booking-gross-usd";
 import { getDb, rowsOf } from "@/lib/db/client";
 // SHAPE-FIX-1 / DAILY-DIGEST P0 — rowsOf handles postgres-js Array shape.
 // TODO(DB-SHAPE-CODEMOD-1): adjacent files in this module still pending full sweep.
@@ -111,7 +112,7 @@ export async function getFinanceKpis(): Promise<FinanceKpis> {
           AND os.status = 'active'
           AND b.organization_id = ${orgId}::uuid
           AND os.organization_id = ${orgId}::uuid) AS pending_statements,
-      COALESCE((SELECT SUM(b.gross_amount)::text
+      COALESCE((SELECT SUM(${bookingGrossUsdSql("b")})::text
          FROM bookings b
         WHERE b.status IN ('confirmed','checked_in','checked_out')
           AND b.check_in >= date_trunc('month', CURRENT_DATE)::date
@@ -193,7 +194,7 @@ export async function getDemoStatementPreview(): Promise<ComputedStatement | nul
            to_char(date_trunc('month', b.check_in), 'YYYY-MM') AS month_iso,
            COUNT(*)::text                          AS bookings_count,
            SUM(b.nights)::text                     AS total_nights,
-           SUM(b.gross_amount)::text               AS gross_usd
+           SUM(${bookingGrossUsdSql("b")})::text AS gross_usd
       FROM bookings b
       JOIN villas v ON v.id = b.villa_id
       JOIN ownership_shares os ON os.villa_id = v.id AND os.status = 'active'
@@ -201,7 +202,7 @@ export async function getDemoStatementPreview(): Promise<ComputedStatement | nul
      WHERE b.status IN ('confirmed','checked_in','checked_out')
        AND b.check_in >= (CURRENT_DATE - INTERVAL '90 days')
      GROUP BY o.id, o.display_name, v.id, v.unit_code, month_iso
-     ORDER BY SUM(b.gross_amount) DESC
+     ORDER BY SUM(${bookingGrossUsdSql("b")}) DESC
      LIMIT 1
   `);
   const top = rowsOf<{
@@ -314,7 +315,7 @@ export async function listStatementsPreview(limit = 6): Promise<StatementListRow
            v.id::text                              AS villa_id,
            v.unit_code                             AS villa_code,
            to_char(date_trunc('month', b.check_in), 'YYYY-MM') AS month_iso,
-           SUM(b.gross_amount)::text               AS gross_usd
+           SUM(${bookingGrossUsdSql("b")})::text AS gross_usd
       FROM bookings b
       JOIN villas v ON v.id = b.villa_id
       JOIN ownership_shares os ON os.villa_id = v.id AND os.status = 'active'
@@ -322,7 +323,7 @@ export async function listStatementsPreview(limit = 6): Promise<StatementListRow
      WHERE b.status IN ('confirmed','checked_in','checked_out')
        AND b.check_in >= (date_trunc('month', CURRENT_DATE) - INTERVAL '5 months')::date
      GROUP BY o.id, o.display_name, v.id, v.unit_code, month_iso
-     ORDER BY month_iso DESC, SUM(b.gross_amount) DESC
+     ORDER BY month_iso DESC, SUM(${bookingGrossUsdSql("b")}) DESC
      LIMIT ${limit}
   `);
   return rowsOf<{
@@ -694,7 +695,7 @@ export async function getFinancialActivityForDate(input: {
     payouts_queued: string;
   }>(sql`
     SELECT
-      (SELECT COALESCE(SUM(gross_amount), 0)::text FROM bookings
+      (SELECT COALESCE(SUM(${bookingGrossUsdSql(null)}), 0)::text FROM bookings
         WHERE created_at::date = ${input.date}::date
           AND status IN ('confirmed','checked_in','checked_out')
           AND organization_id = ${input.orgId}::uuid) AS booking_revenue,
