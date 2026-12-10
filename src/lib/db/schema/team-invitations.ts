@@ -29,8 +29,13 @@ export const teamInvitations = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
     email: text("email").notNull(),
-    /** role_key matches the CHECK constraint on app_user_roles. */
-    roleKey: text("role_key").notNull(),
+    /** Development OS cabinet role (CHECK-limited like app_user_roles).
+     *  Nullable since 0198: a Management OS invite may carry only an
+     *  internal role. At least one of role_key / internal_role_key is set. */
+    roleKey: text("role_key"),
+    /** 0198 — internal role granted on accept (user_roles), e.g.
+     *  housekeeper / property_manager / super_admin (= organisation admin). */
+    internalRoleKey: text("internal_role_key"),
     scope: text("scope").notNull().default("company_wide"),
     scopedProjectId: uuid("scoped_project_id").references(() => projects.id, {
       onDelete: "set null",

@@ -11,6 +11,7 @@
  */
 
 import type { Metadata } from "next";
+import { staffRoleLabel } from "@/features/team/product-staff-roles";
 import Link from "next/link";
 import { and, eq, gt } from "drizzle-orm";
 import { Logo } from "@/components/brand/logo";
@@ -72,7 +73,7 @@ export default async function AcceptInvitationPage({
                 </h1>
                 <p className="mt-3 text-ink-secondary">
                   You've been invited to join as{" "}
-                  <strong>{invitation.roleKey.replace(/_/g, " ")}</strong>.
+                  <strong>{staffRoleLabel(invitation.internalRoleKey, invitation.roleKey)}</strong>.
                   Set a password to activate your account.
                 </p>
                 <AcceptForm

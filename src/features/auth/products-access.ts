@@ -1,5 +1,6 @@
 import "server-only";
 
+import { mustChangePassword } from "@/features/team/product-staff-roles";
 import { cache } from "react";
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
@@ -158,6 +159,12 @@ export async function enforceProductAccess(product: ProductSlug): Promise<void> 
     const authUser = await getCurrentAuthUser();
     if (authUser) redirect(`/no-product-access?from=${product}&reason=no_account`);
     redirect("/login");
+  }
+
+  // Stage 2 — a login created with a temporary password must choose its own
+  // password before using any product.
+  if (ctx.mode !== "demo" && mustChangePassword(await getCurrentAuthUser())) {
+    redirect("/reset-password?first=1");
   }
 
   // SEC-3 — investor / owner portal accounts live in the same org as the

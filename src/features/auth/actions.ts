@@ -360,6 +360,18 @@ export async function updatePasswordAction(
   });
   if (error) return { ok: false, error: error.message };
 
+  // Stage 2 — clear the first-login flag set on temporary-password logins
+  // (app_metadata is service-role-only, hence the admin client).
+  if (user.app_metadata?.must_change_password === true) {
+    const { getSupabaseAdmin } = await import("@/lib/supabase/admin");
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      await admin.auth.admin.updateUserById(user.id, {
+        app_metadata: { must_change_password: false },
+      });
+    }
+  }
+
   await supabase.auth.signOut();
   redirect("/login?reset=1");
 }
