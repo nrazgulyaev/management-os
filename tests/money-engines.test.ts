@@ -448,9 +448,11 @@ test("shape-bug: cabinet queries route every db.execute through rowsOf()", () =>
     "must import rowsOf from the db client",
   );
   const rowsOfUses = src.match(/rowsOf</g) ?? [];
+  // 5 after the unused, org-unscoped demo readers (getDemoStatementPreview /
+  // listStatementsPreview) were removed; per-call parity is asserted below.
   assert.ok(
-    rowsOfUses.length >= 7,
-    `expected >=7 rowsOf<> call sites, found ${rowsOfUses.length}`,
+    rowsOfUses.length >= 5,
+    `expected >=5 rowsOf<> call sites, found ${rowsOfUses.length}`,
   );
   // And it must NOT reintroduce the banned postgres-js `.rows` cast shape.
   assert.ok(
