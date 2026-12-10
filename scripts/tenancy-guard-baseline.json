@@ -1,7 +1,7 @@
 {
   "unscopedDbFiles": [
-    "src/app/(buyer-portal)/buyer-portal/dashboard/page.tsx",
-    "src/app/(buyer-portal)/buyer-portal/units/page.tsx",
+    "src/app/(buyer-portal)/buyer-portal/(authed)/dashboard/page.tsx",
+    "src/app/(buyer-portal)/buyer-portal/(authed)/units/page.tsx",
     "src/app/(dashboard)/dashboard/integrations/calendar-feeds/new/page.tsx",
     "src/app/(development-app)/development-os/boq/quick-entry/page.tsx",
     "src/app/(development-app)/development-os/channels/[connectionId]/rates/page.tsx",
@@ -15,7 +15,6 @@
     "src/app/(vendor)/vendor/service/[token]/page.tsx",
     "src/features/attachments/services.ts",
     "src/features/auth/account-security-services.ts",
-    "src/features/auth/actions.ts",
     "src/features/channels/services.ts",
     "src/features/checkins/guest-actions.ts",
     "src/features/checkins/queries.ts",
@@ -60,7 +59,6 @@
     "src/lib/ai/budget.ts",
     "src/lib/buyer-portal/kyc.ts",
     "src/lib/buyer-portal/reports.ts",
-    "src/lib/buyer-portal/session.ts",
     "src/lib/buyer-portal/units.ts",
     "src/lib/channel-manager/webhook-handler.ts",
     "src/lib/development/pdf/render-invoice-pdf.ts",

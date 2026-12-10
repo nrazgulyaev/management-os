@@ -448,10 +448,10 @@ test("capital-account page surfaces all 6 balance buckets", () => {
 const BUYER_PORTAL_ROUTES = [
   "src/app/(buyer-portal)/layout.tsx",
   "src/app/(buyer-portal)/buyer-portal/login/page.tsx",
-  "src/app/(buyer-portal)/buyer-portal/dashboard/page.tsx",
-  "src/app/(buyer-portal)/buyer-portal/units/page.tsx",
-  "src/app/(buyer-portal)/buyer-portal/reports/page.tsx",
-  "src/app/(buyer-portal)/buyer-portal/reports/[id]/page.tsx",
+  "src/app/(buyer-portal)/buyer-portal/(authed)/dashboard/page.tsx",
+  "src/app/(buyer-portal)/buyer-portal/(authed)/units/page.tsx",
+  "src/app/(buyer-portal)/buyer-portal/(authed)/reports/page.tsx",
+  "src/app/(buyer-portal)/buyer-portal/(authed)/reports/[id]/page.tsx",
 ];
 
 test("Buyer Portal: all routes exist (separate workspace)", () => {
@@ -468,9 +468,9 @@ test("Buyer Portal layout uses distinct background (not Development OS / Investo
 
 test("Buyer Portal uses BuyerShell (separate from PortalShell + DevelopmentShell)", () => {
   for (const rel of [
-    "src/app/(buyer-portal)/buyer-portal/dashboard/page.tsx",
-    "src/app/(buyer-portal)/buyer-portal/units/page.tsx",
-    "src/app/(buyer-portal)/buyer-portal/reports/page.tsx",
+    "src/app/(buyer-portal)/buyer-portal/(authed)/dashboard/page.tsx",
+    "src/app/(buyer-portal)/buyer-portal/(authed)/units/page.tsx",
+    "src/app/(buyer-portal)/buyer-portal/(authed)/reports/page.tsx",
   ]) {
     const src = read(rel);
     assert.match(src, /BuyerShell/, `${rel} must use BuyerShell`);
@@ -481,10 +481,10 @@ test("Buyer Portal uses BuyerShell (separate from PortalShell + DevelopmentShell
 
 test("Buyer Portal authenticated pages redirect to /buyer-portal/login on null session", () => {
   for (const rel of [
-    "src/app/(buyer-portal)/buyer-portal/dashboard/page.tsx",
-    "src/app/(buyer-portal)/buyer-portal/units/page.tsx",
-    "src/app/(buyer-portal)/buyer-portal/reports/page.tsx",
-    "src/app/(buyer-portal)/buyer-portal/reports/[id]/page.tsx",
+    "src/app/(buyer-portal)/buyer-portal/(authed)/dashboard/page.tsx",
+    "src/app/(buyer-portal)/buyer-portal/(authed)/units/page.tsx",
+    "src/app/(buyer-portal)/buyer-portal/(authed)/reports/page.tsx",
+    "src/app/(buyer-portal)/buyer-portal/(authed)/reports/[id]/page.tsx",
   ]) {
     const src = read(rel);
     assert.match(
@@ -499,7 +499,7 @@ test("Buyer Portal report detail enforces published status (defense in depth)", 
   // RLS already filters this row out for buyers, but the page also checks
   // explicitly so a misconfigured policy doesn't accidentally leak.
   const src = read(
-    "src/app/(buyer-portal)/buyer-portal/reports/[id]/page.tsx",
+    "src/app/(buyer-portal)/buyer-portal/(authed)/reports/[id]/page.tsx",
   );
   assert.match(src, /report\.status !== "published"/);
 });
@@ -622,7 +622,7 @@ test("Buyer Portal never imports Dev OS shells or schemas it doesn't need", () =
   // The only shared module a buyer page should reach for is the schema
   // package and the buyer-portal session helper. Cross-check that.
   const dashboard = read(
-    "src/app/(buyer-portal)/buyer-portal/dashboard/page.tsx",
+    "src/app/(buyer-portal)/buyer-portal/(authed)/dashboard/page.tsx",
   );
   assert.doesNotMatch(dashboard, /investor-portal/);
   assert.doesNotMatch(dashboard, /development-os/);

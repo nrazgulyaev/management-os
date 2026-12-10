@@ -99,34 +99,9 @@ export async function assignUnitToBuyer(
   return row;
 }
 
-const inviteSchema = z.object({
-  buyerId: z.string().uuid(),
-  supabaseUserId: z.string().uuid(),
-});
-
-export async function activateBuyerPortalAccess(
-  input: z.input<typeof inviteSchema>,
-) {
-  await requireInternalUser();
-  const organizationId = await requireOrgId();
-  const parsed = inviteSchema.parse(input);
-  const db = requireDb();
-  const [row] = await db
-    .update(buyers)
-    .set({
-      supabaseUserId: parsed.supabaseUserId,
-      portalAccessEnabled: true,
-      portalInvitedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(buyers.id, parsed.buyerId),
-        eq(buyers.organizationId, organizationId),
-      ),
-    )
-    .returning();
-  return row;
-}
+// Portal access is granted via inviteBuyerToPortal (buyer-portal-invite.ts),
+// which creates the login itself. The former activateBuyerPortalAccess took a
+// raw Supabase user UUID from the operator and was removed with it.
 
 const updateKycSchema = z.object({
   buyerId: z.string().uuid(),

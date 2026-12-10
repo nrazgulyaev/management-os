@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { buyers } from "@/lib/db/schema/buyers";
@@ -10,6 +11,8 @@ export interface BuyerSession {
   authUserId: string;
   /** buyers.id */
   buyerId: string;
+  /** buyers.organization_id */
+  organizationId: string;
   buyerCode: string;
   displayName: string;
   preferredLanguage: string;
@@ -23,11 +26,16 @@ export interface BuyerSession {
  *   - no buyer matches the supabase_user_id
  *   - portal_access_enabled = false
  *
+ * Memoised per request with React cache() — the (authed) layout and the
+ * page both call it.
+ *
  * Pages should `redirect("/buyer-portal/login")` on null. RLS on every
  * buyer-portal-readable table is the security boundary; this helper only
  * controls UX redirection.
  */
-export async function getBuyerSession(): Promise<BuyerSession | null> {
+export const getBuyerSession = cache(loadBuyerSession);
+
+async function loadBuyerSession(): Promise<BuyerSession | null> {
   const auth = await getCurrentAuthUser();
   if (!auth) return null;
   const db = getDb();
@@ -41,6 +49,7 @@ export async function getBuyerSession(): Promise<BuyerSession | null> {
   return {
     authUserId: auth.id,
     buyerId: buyer.id,
+    organizationId: buyer.organizationId,
     buyerCode: buyer.buyerCode,
     displayName: buyer.displayName,
     preferredLanguage: buyer.preferredLanguage,

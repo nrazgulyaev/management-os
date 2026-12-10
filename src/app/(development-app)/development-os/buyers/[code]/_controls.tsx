@@ -25,7 +25,8 @@ import { EntityModal } from "@/components/forms/entity-modal";
 import {
   assignUnitToBuyerAction,
   updateBuyerKycStatusAction,
-  activateBuyerPortalAccessAction,
+  inviteBuyerToPortalAction,
+  disableBuyerPortalAccessAction,
   createBuyerProgressReportAction,
   transitionBuyerProgressReportAction,
 } from "./_actions";
@@ -248,103 +249,178 @@ export function KycStatusControl({
 }
 
 /* ------------------------------------------------------------------ */
-/* 1c. Enable portal access                                            */
+/* 1c. Portal access — invite / turn off                               */
 /* ------------------------------------------------------------------ */
+
+type InviteOutcome = { link: string; emailSent: boolean; email: string };
 
 export function PortalAccessControl({
   buyerId,
   enabled,
+  defaultEmail,
 }: {
   buyerId: string;
   enabled: boolean;
+  defaultEmail: string | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [pending, start] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
+  const [outcome, setOutcome] = React.useState<InviteOutcome | null>(null);
+  const [copied, setCopied] = React.useState(false);
 
   function handleSubmit(fd: FormData) {
     setError(null);
-    const supabaseUserId = String(fd.get("supabaseUserId") ?? "").trim();
-    if (!supabaseUserId) {
-      setError("Supabase user ID is required.");
+    const email = String(fd.get("email") ?? "").trim();
+    if (!email) {
+      setError("Email is required.");
       return;
     }
     start(async () => {
-      try {
-        const res = await activateBuyerPortalAccessAction({
-          buyerId,
-          supabaseUserId,
-        });
-        if (!res.ok) {
-          setError(res.error);
-          return;
-        }
-        setOpen(false);
-        router.refresh();
-      } catch (e) {
-        setError(
-          e instanceof Error ? e.message : "Failed to enable portal access",
-        );
+      const res = await inviteBuyerToPortalAction({ buyerId, email });
+      if (!res.ok) {
+        setError(res.error);
+        return;
       }
+      setOutcome({ link: res.link, emailSent: res.emailSent, email: res.email });
+      router.refresh();
     });
+  }
+
+  function handleDisable() {
+    if (!window.confirm("Turn off this buyer's portal access? They will no longer be able to open the Buyer Portal.")) {
+      return;
+    }
+    setError(null);
+    start(async () => {
+      const res = await disableBuyerPortalAccessAction({ buyerId });
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  async function copyLink() {
+    if (!outcome) return;
+    try {
+      await navigator.clipboard.writeText(outcome.link);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  function close() {
+    setOpen(false);
+    setOutcome(null);
+    setCopied(false);
   }
 
   return (
     <>
-      <Button
-        variant="secondary"
-        className="btn-sm"
-        onClick={() => {
-          setError(null);
-          setOpen(true);
-        }}
-        data-testid="buyer-portal-access-trigger"
-      >
-        {enabled ? "Re-link portal user" : "Enable portal access"}
-      </Button>
+      <div className="flex items-center gap-2">
+        {enabled && (
+          <Button
+            variant="ghost"
+            className="btn-sm"
+            onClick={handleDisable}
+            disabled={pending}
+            data-testid="buyer-portal-access-disable"
+          >
+            Turn off access
+          </Button>
+        )}
+        <Button
+          variant="secondary"
+          className="btn-sm"
+          onClick={() => {
+            setError(null);
+            setOutcome(null);
+            setOpen(true);
+          }}
+          data-testid="buyer-portal-access-trigger"
+        >
+          {enabled ? "Send new sign-in link" : "Invite to portal"}
+        </Button>
+      </div>
+      {!open && error && <span className="text-xs text-danger">{error}</span>}
       <EntityModal
         open={open}
-        onClose={() => setOpen(false)}
-        title="Enable portal access"
-        description="Links the buyer to a Supabase auth user and turns on portal access."
+        onClose={close}
+        title={outcome ? "Invitation ready" : "Invite to Buyer Portal"}
+        description={
+          outcome
+            ? undefined
+            : "Creates the buyer's portal login and a one-time link to set a password."
+        }
         size="md"
       >
-        <form
-          action={handleSubmit}
-          className="px-5 md:px-6 py-5 flex flex-col gap-5"
-        >
-          {error && (
-            <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
-              {error}
+        {outcome ? (
+          <div className="px-5 md:px-6 py-5 flex flex-col gap-4 text-sm text-ink">
+            <p>
+              {outcome.emailSent
+                ? `The invitation was emailed to ${outcome.email}. You can also send the link below yourself.`
+                : `Email sending is not set up yet, so no email went out. Copy the link below and send it to the buyer (for example on WhatsApp).`}
+            </p>
+            <div className="rounded-md border border-line-soft bg-surface-sunken px-3 py-2 font-mono text-xs break-all">
+              {outcome.link}
             </div>
-          )}
-          <Field
-            label="Supabase user ID"
-            required
-            hint="The auth.users UUID for this buyer's portal login."
-          >
-            <input
-              name="supabaseUserId"
-              required
-              placeholder="00000000-0000-0000-0000-000000000000"
-              className={inputCls}
-            />
-          </Field>
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-line-soft">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setOpen(false)}
-              disabled={pending}
-            >
-              Cancel
-            </Button>
-            <SubmitButton disabled={pending} pendingLabel="Enabling…">
-              Enable access
-            </SubmitButton>
+            <p className="text-xs text-ink-tertiary">
+              The link works once and expires in about an hour. After setting a
+              password the buyer signs in at /buyer-portal/login with {outcome.email}.
+              If the link expires, press &ldquo;Send new sign-in link&rdquo;.
+            </p>
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-line-soft">
+              <Button type="button" variant="ghost" onClick={close}>
+                Done
+              </Button>
+              <Button type="button" onClick={copyLink} data-testid="buyer-portal-copy-link">
+                {copied ? "Copied" : "Copy link"}
+              </Button>
+            </div>
           </div>
-        </form>
+        ) : (
+          <form
+            action={handleSubmit}
+            className="px-5 md:px-6 py-5 flex flex-col gap-5"
+          >
+            {error && (
+              <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
+                {error}
+              </div>
+            )}
+            <Field
+              label="Buyer's email"
+              required
+              hint="The buyer signs in to the portal with this email."
+            >
+              <input
+                name="email"
+                type="email"
+                required
+                defaultValue={defaultEmail ?? ""}
+                placeholder="buyer@example.com"
+                className={inputCls}
+              />
+            </Field>
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-line-soft">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={close}
+                disabled={pending}
+              >
+                Cancel
+              </Button>
+              <SubmitButton disabled={pending} pendingLabel="Creating…">
+                Create invitation
+              </SubmitButton>
+            </div>
+          </form>
+        )}
       </EntityModal>
     </>
   );

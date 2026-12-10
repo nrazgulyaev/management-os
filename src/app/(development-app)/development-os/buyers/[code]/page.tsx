@@ -214,6 +214,7 @@ export default async function BuyerDetailPage({
           <PortalAccessControl
             buyerId={buyer.id}
             enabled={buyer.portalAccessEnabled}
+            defaultEmail={buyer.primaryEmail}
           />
         </div>
         <Card padding="default">
