@@ -2,6 +2,7 @@ import "server-only";
 
 import { mustChangePassword } from "@/features/team/product-staff-roles";
 import { allowedProductsFromMetadata } from "./demo-read-only-pure";
+import { getOrgBillingAccess } from "@/features/billing/access";
 import { cache } from "react";
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
@@ -129,6 +130,9 @@ export async function enforcePortalProduct(
 ): Promise<void> {
   const ctx = await getCurrentUserContext();
   if (ctx.mode === "demo" || ctx.isSuperAdmin) return;
+  const orgId = organizationId ?? ctx.appUser?.organizationId ?? null;
+  // Stage 6 — client portals close together with the company.
+  if (orgId) await enforceBillingAccess(orgId);
   const products = organizationId
     ? await getProductsEnabledForOrg(organizationId)
     : await getProductsEnabledForCurrentUser();
@@ -186,6 +190,10 @@ export async function enforceProductAccess(product: ProductSlug): Promise<void> 
     redirect(`/no-product-access?from=${product}&reason=no_staff_role`);
   }
 
+  // Stage 6 — unpaid company: after the 7-day grace everything is closed.
+  // Platform operators (incl. "view as customer") pass to fix it.
+  if (!ctx.isSuperAdmin) await enforceBillingAccess(ctx.appUser.organizationId);
+
   const productsEnabled = await getProductsEnabledForCurrentUser();
   const decision = decideProductAccess({
     product,
@@ -240,4 +248,11 @@ export async function currentUserIsStaff(): Promise<boolean> {
   if (!ctx.appUser) return false;
   if (ctx.isSuperAdmin || ctx.isOrgAdmin || ctx.isInternal) return true;
   return hasActiveCabinetRole(ctx.appUser.id);
+}
+
+/** Stage 6 — redirect to the lock screen when the company's access is closed. */
+async function enforceBillingAccess(organizationId: string | null | undefined): Promise<void> {
+  if (!organizationId) return;
+  const access = await getOrgBillingAccess(organizationId);
+  if (access?.state === "locked") redirect("/billing-locked");
 }

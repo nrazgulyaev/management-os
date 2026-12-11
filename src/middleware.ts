@@ -93,6 +93,7 @@ export const PRODUCT_SUBDOMAINS = {
       "/sign-up",
       "/accept-invitation",
       "/no-product-access",
+      "/billing-locked",
       "/legal",
       // PLATFORM-ROUTING-HOTFIX-2 — completes 681fd6d. The `platform`
       // subdomain entry was removed but /platform was not added to the
@@ -120,6 +121,7 @@ export const PRODUCT_SUBDOMAINS = {
       "/sign-up",
       "/accept-invitation",
       "/no-product-access",
+      "/billing-locked",
       "/legal",
       // PLATFORM-ROUTING-HOTFIX-2 — see management entry for rationale.
       "/platform",
@@ -148,6 +150,7 @@ export const PRODUCT_SUBDOMAINS = {
       "/auth",
       "/accept-invitation",
       "/no-product-access",
+      "/billing-locked",
       "/legal",
       // PLATFORM-ROUTING-HOTFIX-2 — see management entry for rationale.
       "/platform",

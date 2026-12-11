@@ -18,6 +18,7 @@ import {
   cancelSubscriptionAction,
   extendTrialAction,
   markAsCompAction,
+  recordPaymentAction,
 } from "@/lib/subscription-os/actions";
 import { MAX_TRIAL_EXTENSION_DAYS } from "@/lib/subscription-os/trial-extension-pure";
 
@@ -31,16 +32,24 @@ export function PerOrgActionButtons({
   isInternalComp: boolean;
 }) {
   const [openAction, setOpenAction] = React.useState<
-    "extend" | "comp" | "cancel" | null
+    "payment" | "extend" | "comp" | "cancel" | null
   >(null);
   const close = () => setOpenAction(null);
 
   const canExtend = status === "trial";
   const canComp = !isInternalComp && status !== "cancelled" && status !== "purged";
   const canCancel = status !== "cancelled" && status !== "cancelling" && status !== "purged";
+  const canPay = status !== "purged";
 
   return (
     <>
+      <Button
+        disabled={!canPay}
+        title={canPay ? undefined : "Purged — assign a new plan instead"}
+        onClick={() => setOpenAction("payment")}
+      >
+        Record payment
+      </Button>
       <Button
         variant="secondary"
         disabled={!canExtend}
@@ -65,6 +74,18 @@ export function PerOrgActionButtons({
       >
         Cancel
       </Button>
+
+      <EntityModal
+        open={openAction === "payment"}
+        onClose={close}
+        title="Record payment"
+        description={`Mark ${organizationCode} as paid. Sets the subscription to Active and moves the paid-through date forward. Reopens a locked company. Audit-logged.`}
+        size="md"
+      >
+        {openAction === "payment" && (
+          <RecordPaymentForm organizationCode={organizationCode} onDone={close} />
+        )}
+      </EntityModal>
 
       <EntityModal
         open={openAction === "extend"}
@@ -114,6 +135,68 @@ export function PerOrgActionButtons({
 // ============================================================================
 // Forms
 // ============================================================================
+
+const PAYMENT_MONTH_OPTIONS = [1, 3, 6, 12] as const;
+
+function RecordPaymentForm({
+  organizationCode,
+  onDone,
+}: {
+  organizationCode: string;
+  onDone: () => void;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [months, setMonths] = React.useState<number>(1);
+  const [err, setErr] = React.useState<string | null>(null);
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        setErr(null);
+        startTransition(async () => {
+          const res = await recordPaymentAction(organizationCode, months);
+          if (!res.ok) {
+            setErr(res.error ?? "Failed");
+            return;
+          }
+          router.refresh();
+          onDone();
+        });
+      }}
+      className="flex flex-col gap-4 px-5 py-5"
+    >
+      <fieldset className="flex flex-col gap-1.5 text-sm">
+        <legend className="text-label mb-1.5">Paid for</legend>
+        <span className="text-xs text-ink-tertiary mb-1">
+          Counted from the current paid-through date if it is still in the future, otherwise from today.
+        </span>
+        <div className="flex gap-2">
+          {PAYMENT_MONTH_OPTIONS.map((m) => (
+            <Button
+              key={m}
+              type="button"
+              variant={months === m ? "primary" : "secondary"}
+              onClick={() => setMonths(m)}
+            >
+              {m} {m === 1 ? "month" : "months"}
+            </Button>
+          ))}
+        </div>
+      </fieldset>
+      {err && <p className="text-xs text-danger">{err}</p>}
+      <div className="flex gap-2 justify-end">
+        <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : `Record ${months} ${months === 1 ? "month" : "months"}`}
+        </Button>
+      </div>
+    </form>
+  );
+}
 
 function ExtendTrialForm({
   organizationCode,

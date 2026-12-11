@@ -210,11 +210,11 @@ test("10.6.E.2.5.2 — PerOrgActionButtons disables Extend Trial when status !==
   assert.match(src, /canExtend = status === "trial"/);
 });
 
-test("10.6.E.2.5.2 — PerOrgActionButtons opens 3 modal forms via EntityModal", () => {
+test("10.6.E.2.5.2 — PerOrgActionButtons opens 4 modal forms via EntityModal", () => {
   const src = read(ACTION_BUTTONS);
-  // 3 EntityModal usages, one per action
+  // 4 EntityModal usages, one per action (Record payment added in Stage 6 lockout)
   const matches = src.match(/<EntityModal/g);
-  assert.ok(matches && matches.length === 3, `expected 3 EntityModal, got ${matches?.length ?? 0}`);
+  assert.ok(matches && matches.length === 4, `expected 4 EntityModal, got ${matches?.length ?? 0}`);
 });
 
 test("10.6.E.2.5.3 — ImpersonationBanner reads cookie + renders only when set", () => {
