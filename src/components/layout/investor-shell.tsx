@@ -21,6 +21,7 @@ const NAV = [
   { href: "/investor-portal/distributions", label: "Distributions" },
   { href: "/investor-portal/nav", label: "NAV" },
   { href: "/investor-portal/construction", label: "Construction" },
+  { href: "/investor-portal/costs", label: "Project costs" },
   { href: "/investor-portal/documents", label: "Documents" },
   { href: "/investor-portal/q4-brief", label: "Q-brief" },
 ];
