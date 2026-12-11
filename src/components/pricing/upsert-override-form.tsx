@@ -33,8 +33,8 @@ export function UpsertOverrideForm({ ratePlanId }: { ratePlanId: string }) {
           <input type="date" name="stayDate" required className={inputCls} />
         </Field>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Field label="Nightly (minor units)">
-            <input type="number" name="nightlyRateMinor" min={0} className={inputCls} />
+          <Field label="Nightly price">
+            <input type="number" name="nightlyRate" min={0} step="0.01" className={inputCls} />
           </Field>
           <Field label="Min LOS">
             <input type="number" name="minLos" min={1} max={365} className={inputCls} />

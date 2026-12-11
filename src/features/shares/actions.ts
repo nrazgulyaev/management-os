@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte, isNull, lte, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { ownershipShares, owners } from "@/lib/db/schema/ownership";
@@ -15,6 +15,46 @@ import { createShareSchema } from "./schema";
 import type { ActionResult } from "@/features/projects/actions";
 
 const idSchema = z.string().uuid();
+
+/**
+ * Sum of OTHER active shares on the same villa (or pooled project) whose date
+ * range overlaps [startsOn, endsOn]. Mirrors computeShareTotals' scoping.
+ * Used to refuse a save that would push the total above 100%.
+ */
+async function overlappingActiveTotal(
+  db: NonNullable<ReturnType<typeof getDb>>,
+  organizationId: string,
+  scope: { villaId: string | null; projectId: string | null; model: string },
+  startsOn: string,
+  endsOn: string | null,
+  excludeId?: string,
+): Promise<{ total: number; scoped: boolean }> {
+  const scopeCond = scope.villaId
+    ? eq(ownershipShares.villaId, scope.villaId)
+    : scope.projectId && scope.model === "pooled"
+      ? and(eq(ownershipShares.projectId, scope.projectId), eq(ownershipShares.model, "pooled"), isNull(ownershipShares.villaId))
+      : null;
+  if (!scopeCond) return { total: 0, scoped: false };
+  const rows = await db
+    .select({ id: ownershipShares.id, sharePercent: ownershipShares.sharePercent })
+    .from(ownershipShares)
+    .where(
+      and(
+        eq(ownershipShares.organizationId, organizationId),
+        eq(ownershipShares.status, "active"),
+        scopeCond,
+        or(isNull(ownershipShares.endsOn), gte(ownershipShares.endsOn, startsOn)),
+        ...(endsOn ? [lte(ownershipShares.startsOn, endsOn)] : []),
+        ...(excludeId ? [ne(ownershipShares.id, excludeId)] : []),
+      ),
+    );
+  return { total: rows.reduce((acc, r) => acc + Number(r.sharePercent), 0), scoped: true };
+}
+
+function overHundredError(existing: number): string {
+  const left = Math.max(0, Math.round((100 - existing) * 1000) / 1000);
+  return `Shares for this villa would exceed 100%: other owners already hold ${Math.round(existing * 1000) / 1000}% for these dates, so at most ${left}% is left.`;
+}
 
 export async function createShareAction(
   _prev: ActionResult | null,
@@ -66,6 +106,23 @@ export async function createShareAction(
       .where(and(eq(projects.id, d.projectId), eq(projects.organizationId, organizationId)))
       .limit(1);
     if (!p) return { ok: false, error: "Project is not available in your organisation." };
+  }
+
+  if (d.status === "active") {
+    const { total, scoped } = await overlappingActiveTotal(
+      db,
+      organizationId,
+      {
+        villaId: d.villaId && d.villaId !== "" ? d.villaId : null,
+        projectId: d.projectId && d.projectId !== "" ? d.projectId : null,
+        model: d.model,
+      },
+      d.startsOn,
+      d.endsOn && d.endsOn !== "" ? d.endsOn : null,
+    );
+    if (scoped && total + Number(d.sharePercent) > 100.0001) {
+      return { ok: false, error: overHundredError(total) };
+    }
   }
 
   const [row] = await db
@@ -186,6 +243,19 @@ export async function updateShareAction(
     )
     .limit(1);
   if (!before) return { ok: false, error: "Share not found." };
+  if (d.status === "active") {
+    const { total, scoped } = await overlappingActiveTotal(
+      db,
+      organizationId,
+      { villaId: before.villaId, projectId: before.projectId, model: before.model },
+      d.startsOn,
+      d.endsOn && d.endsOn !== "" ? d.endsOn : null,
+      before.id,
+    );
+    if (scoped && total + Number(d.sharePercent) > 100.0001) {
+      return { ok: false, error: overHundredError(total) };
+    }
+  }
   // Mutate only the operationally-correctable fields. The form may post
   // ownerId / villaId / projectId / model as part of the round-tripped
   // payload — we ignore them on update to preserve ledger integrity.

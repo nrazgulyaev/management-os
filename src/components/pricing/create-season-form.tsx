@@ -42,8 +42,8 @@ export function CreateSeasonForm({ ratePlanId }: { ratePlanId: string }) {
           <Field label="Multiplier">
             <input type="number" step={0.05} name="multiplier" defaultValue={1} className={inputCls} />
           </Field>
-          <Field label="Or fixed nightly (minor)">
-            <input type="number" name="nightlyRateMinor" min={0} className={inputCls} />
+          <Field label="Or fixed nightly price">
+            <input type="number" name="nightlyRate" min={0} step="0.01" className={inputCls} />
           </Field>
           <Field label="Min LOS">
             <input type="number" name="minLos" min={1} max={365} className={inputCls} />

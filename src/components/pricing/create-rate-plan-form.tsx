@@ -81,8 +81,8 @@ export function CreateRatePlanForm({
           <Field label="Base currency">
             <input type="text" name="baseCurrency" defaultValue="USD" maxLength={3} className={inputCls} />
           </Field>
-          <Field label="Base nightly rate (minor units)">
-            <input type="number" name="baseNightlyRateMinor" min={0} className={inputCls} />
+          <Field label="Base nightly rate (e.g. 250 = 250 USD)">
+            <input type="number" name="baseNightlyRate" min={0} step="0.01" className={inputCls} />
           </Field>
         </div>
         <Field label="Management fee % (optional)">

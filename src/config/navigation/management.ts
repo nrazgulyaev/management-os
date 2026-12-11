@@ -82,6 +82,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
     items: [
       { href: "/dashboard", label: "Overview" },
       { href: "/dashboard/tasks", label: "My tasks" },
+      { href: "/dashboard/setup", label: "Setup guide" },
     ],
   },
   {
@@ -154,6 +155,8 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: "/dashboard/operations/maintenance", label: "Maintenance" },
       { href: "/dashboard/operations/preventive", label: "Preventive" },
       { href: "/dashboard/operations/service-requests", label: "Service requests" },
+      { href: "/dashboard/operations/turnover-policy", label: "Check-in/out times" },
+      { href: "/dashboard/operations/checklists", label: "Checklist templates" },
     ],
   },
   {
@@ -186,6 +189,10 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
     items: [
       { href: "/dashboard/finance", label: "Finance" },
       { href: "/dashboard/finance/statements", label: "Owner statements" },
+      { href: "/dashboard/finance/periods", label: "Statement periods" },
+      { href: "/dashboard/finance/statement-settings", label: "Statement settings" },
+      { href: "/dashboard/finance/expenses", label: "Expenses" },
+      { href: "/dashboard/finance/payouts", label: "Owner payouts" },
       { href: "/dashboard/finance/disputes", label: "Owner disputes" },
       { href: "/dashboard/finance/transparency", label: "Statement transparency" },
       { href: "/dashboard/finance/material-usage", label: "Material usage bridge" },
