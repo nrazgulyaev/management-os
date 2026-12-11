@@ -7,6 +7,8 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { appUsers } from "@/lib/db/schema/identity";
 import { requireOrgId } from "@/features/auth/require-org";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { AddStaffForm } from "@/components/team/add-staff-form";
 import { safeQuery } from "@/lib/development/safe-query";
 import {
   GrantRoleModalForm,
@@ -49,6 +51,8 @@ export default async function UsersAndRolesAdminPage() {
   }
 
   const organizationId = await requireOrgId();
+  const ctx = await getCurrentUserContext();
+  const canAddStaff = hasPermission(ctx, "users.write");
 
   // SECURITY: scope the grants list to users in the caller's org (was an
   // unscoped cross-tenant read — it listed every org's role grants). The
@@ -108,6 +112,22 @@ export default async function UsersAndRolesAdminPage() {
           <GrantRoleModalForm users={orgUsers} />
         </div>
       </div>
+      {canAddStaff && (
+        <div className="mb-[18px]">
+          <div className="label mb-1">Add an employee</div>
+          <p className="text-[12px] text-ink-3 mb-2.5 max-w-[680px]">
+            Each employee gets their own login. Create it now with a temporary
+            password (they choose their own at first sign-in), or send a
+            7-day invitation link.
+          </p>
+          <Card padding="default">
+            <AddStaffForm
+              product="dev"
+              canGrantAdmin={Boolean(ctx.isOrgAdmin || ctx.isSuperAdmin)}
+            />
+          </Card>
+        </div>
+      )}
       <div>
         <div className="label mb-2.5">Active grants</div>
         {rows.length === 0 ? (

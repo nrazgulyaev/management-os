@@ -106,7 +106,7 @@ test("9.D: invite blocks a second active invitation for the same (org, email)", 
   );
 });
 
-test("9.D: accept calls provision_app_user with org_id + NULL internal + invitation's cabinet role", () => {
+test("9.D: accept calls provision_app_user with org_id + the invitation's internal + cabinet role", () => {
   const src = read("src/features/team/actions.ts");
   // Invitees must NOT get user_roles.super_admin.
   assert.match(src, /provision_app_user\(/);
@@ -114,10 +114,11 @@ test("9.D: accept calls provision_app_user with org_id + NULL internal + invitat
   // (auth_user_id, email, full_name, organization_id, role_key_internal, role_key_cabinet).
   // For invitees: org_id from invitation row, NULL for internal, role_key from invitation.
   assert.match(src, /\$\{invitation\.organizationId\}::uuid/);
-  // DOMAIN 2: the internal slot stays NULL; the cabinet role is passed as
-  // `cabinetRoleKey`, which is derived from invitation.roleKey (and mapped to
-  // investor_owner for owner-portal invites).
-  assert.match(src, /NULL::text,\s*\$\{cabinetRoleKey\}::text/);
+  // Stage 2 (0198): the internal slot comes only from the invitation row
+  // (NULL for owner-portal invites); the cabinet role is `cabinetRoleKey`,
+  // derived from invitation.roleKey (investor_owner for owner-portal invites).
+  assert.match(src, /\$\{internalRoleKey\}::text,\s*\$\{cabinetRoleKey\}::text/);
+  assert.match(src, /const internalRoleKey = isOwnerInvite \? null : \(invitation\.internalRoleKey \?\? null\)/);
   assert.match(src, /const cabinetRoleKey = isOwnerInvite \? "investor_owner" : invitation\.roleKey/);
 });
 
@@ -150,7 +151,7 @@ test("9.D: actions log audit events for invite / accept / resend / revoke", () =
 test("9.D: /dashboard/settings/team page + sub-components shipped", () => {
   for (const path of [
     "src/app/(dashboard)/dashboard/settings/team/page.tsx",
-    "src/app/(dashboard)/dashboard/settings/team/invite-form.tsx",
+    "src/components/team/add-staff-form.tsx",
     "src/app/(dashboard)/dashboard/settings/team/row-actions.tsx",
   ]) {
     assert.ok(exists(path), `missing: ${path}`);
@@ -165,25 +166,13 @@ test("9.D: team page is force-dynamic + lists pending invitations + members", ()
   assert.match(src, /from\(appUsers\)/);
 });
 
-test("9.D: invite form sends company_wide invitations + has all 10 valid roles", () => {
-  const src = read("src/app/(dashboard)/dashboard/settings/team/invite-form.tsx");
-  assert.match(src, /^"use client"/m);
-  assert.match(src, /inviteTeamMemberAction\(/);
-  assert.match(src, /scope:\s*"company_wide"/);
-  for (const role of [
-    "marketing_staff",
-    "qs_analyst",
-    "procurement_manager",
-    "warehouse_manager",
-    "site_supervisor",
-    "sales_manager",
-    "project_manager",
-    "cfo_accountant",
-    "executive_ceo",
-    "admin",
-  ]) {
-    assert.ok(src.includes(`"${role}"`), `invite form must offer ${role}`);
-  }
+test("9.D / Stage 2: team page uses the per-product Add-employee form", () => {
+  const page = read("src/app/(dashboard)/dashboard/settings/team/page.tsx");
+  assert.match(page, /<AddStaffForm\s+product="mgmt"/);
+  const form = read("src/components/team/add-staff-form.tsx");
+  assert.match(form, /^"use client"/m);
+  assert.match(form, /addStaffMemberAction\(/);
+  assert.match(form, /staffRolesFor\(product\)/);
 });
 
 test("9.D: row-actions surfaces both Resend + Revoke for invitations", () => {

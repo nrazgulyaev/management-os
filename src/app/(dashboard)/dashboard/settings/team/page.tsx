@@ -18,7 +18,8 @@ import { appUserRoles } from "@/lib/db/schema/role-cabinets";
 import { teamInvitations } from "@/lib/db/schema/team-invitations";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import Link from "next/link";
-import { InviteForm } from "./invite-form";
+import { AddStaffForm } from "@/components/team/add-staff-form";
+import { staffRoleLabel } from "@/features/team/product-staff-roles";
 import { TeamRowActions } from "./row-actions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
@@ -204,14 +205,18 @@ export default async function TeamSettingsPage() {
       </div>
 
       <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
-        Invite a new teammate
+        Add an employee
       </h2>
       <p className="text-[12px] text-ink-3 mb-3.5">
-        They&apos;ll receive an email with an acceptance link. The link
-        expires after 7 days.
+        Each employee gets their own login. Create it now with a temporary
+        password (they choose their own at first sign-in), or send a
+        7-day invitation link.
       </p>
       <div className="card card-pad mb-[18px]">
-        <InviteForm />
+        <AddStaffForm
+          product="mgmt"
+          canGrantAdmin={Boolean(ctx.isOrgAdmin || ctx.isSuperAdmin)}
+        />
       </div>
 
       <h2 className="display text-[22px] font-normal mt-[18px] mb-3.5">
@@ -241,7 +246,7 @@ export default async function TeamSettingsPage() {
                 <tr key={inv.id}>
                   <td className="mono text-[11px]">{inv.email}</td>
                   <td className="text-xs">
-                    {inv.roleKey.replace(/_/g, " ")}
+                    {staffRoleLabel(inv.internalRoleKey, inv.roleKey)}
                   </td>
                   <td className="text-xs text-ink-3">
                     {inv.lastEmailSentAt

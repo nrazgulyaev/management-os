@@ -337,14 +337,26 @@ export async function acceptInvitationAction(
     (u) => u.email?.toLowerCase() === invitation.email.toLowerCase(),
   );
   if (found) {
+    // SECURITY — an invitation must never take over an existing login.
+    // Previously accept patched the existing account's password, and the
+    // accept link is shown to the inviting admin when email is not
+    // configured, so an admin could reset any user's password by inviting
+    // their email. Existing logins keep their own password.
     authUserId = found.id;
-    // If the user provided a password (treating accept as set-password),
-    // patch it. Skip silently if no password — they'll log in with whatever
-    // they had previously.
-    if (parsed.data.password) {
-      await admin.auth.admin.updateUserById(found.id, {
-        password: parsed.data.password,
-      });
+    // And a grant must never land on another tenant's account:
+    // provision_app_user grants roles to the EXISTING app_users row,
+    // whatever its organisation (role grants are not org-scoped).
+    const [existingAppUser] = await db
+      .select({ organizationId: appUsers.organizationId })
+      .from(appUsers)
+      .where(eq(appUsers.authUserId, found.id))
+      .limit(1);
+    if (existingAppUser && existingAppUser.organizationId !== invitation.organizationId) {
+      return {
+        ok: false,
+        error:
+          "This email already has an Arconique account in another company. Ask the company that invited you to use a different email.",
+      };
     }
   } else {
     if (!parsed.data.password) {
@@ -381,10 +393,13 @@ export async function acceptInvitationAction(
   // app_users_owners grant so owner-portal scoping (current_owner_ids) works.
   const isOwnerInvite = invitation.roleKey === "owner" && Boolean(invitation.ownerId);
   const cabinetRoleKey = isOwnerInvite ? "investor_owner" : invitation.roleKey;
+  // 0198 — Management OS staff invites carry an internal role (user_roles);
+  // "Company administrator" carries super_admin (= organisation admin).
+  const internalRoleKey = isOwnerInvite ? null : (invitation.internalRoleKey ?? null);
 
   // Atomically provision app_users row + grant the invitation's cabinet role.
-  // We never grant super_admin here. Internal-user bypass (via user_roles) is
-  // reserved for founders, so the internal slot is always NULL.
+  // The internal slot comes only from the invitation row, which only an
+  // organisation admin can create (users.write), scoped to their own org.
   // Signature: (auth_user_id, email, full_name, organization_id,
   // role_key_internal, role_key_cabinet). The org_id comes from the
   // invitation row (NOT NULL FK).
@@ -394,7 +409,7 @@ export async function acceptInvitationAction(
       ${invitation.email}::text,
       ${parsed.data.fullName ?? invitation.email}::text,
       ${invitation.organizationId}::uuid,
-      NULL::text,
+      ${internalRoleKey}::text,
       ${cabinetRoleKey}::text
     ) AS provision_app_user`,
   );
@@ -454,6 +469,7 @@ export async function acceptInvitationAction(
       app_user_id: appUserId,
       role_key: invitation.roleKey,
       cabinet_role_key: cabinetRoleKey,
+      internal_role_key: internalRoleKey,
       owner_id: invitation.ownerId ?? null,
     },
   });

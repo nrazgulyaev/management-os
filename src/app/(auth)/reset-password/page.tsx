@@ -11,7 +11,12 @@ import { ResetPasswordForm } from "./form";
 export const metadata: Metadata = { title: "Set a new password · Arconique" };
 export const dynamic = "force-dynamic";
 
-export default async function ResetPasswordPage() {
+export default async function ResetPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ first?: string }>;
+}) {
+  const firstLogin = (await searchParams).first === "1";
   const supabaseReady = isSupabaseAuthConfigured();
   // `/auth/confirm` exchanges the recovery link for a session before
   // forwarding here. If there's no session, the link was invalid/expired
@@ -35,8 +40,16 @@ export default async function ResetPasswordPage() {
         </span>
       }
     >
-      <AuthHead eyebrow="Reset access">
-        Set a new <em>password.</em>
+      <AuthHead eyebrow={firstLogin ? "First sign-in" : "Reset access"}>
+        {firstLogin ? (
+          <>
+            Choose your own <em>password.</em>
+          </>
+        ) : (
+          <>
+            Set a new <em>password.</em>
+          </>
+        )}
       </AuthHead>
 
       {!supabaseReady ? (
@@ -46,7 +59,9 @@ export default async function ResetPasswordPage() {
       ) : user ? (
         <>
           <p className="auth-sub">
-            Choose a new password for{" "}
+            {firstLogin
+              ? "You signed in with a temporary password. Choose your own password for "
+              : "Choose a new password for "}
             <span className="text-ink">{user.email}</span>. Minimum 12
             characters.
           </p>
