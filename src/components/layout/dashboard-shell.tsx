@@ -1,4 +1,5 @@
 import * as React from "react";
+import { CompanySwitcher } from "@/components/layout/company-switcher";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { countUnreadForCurrentUser } from "@/features/notifications/services";
@@ -85,7 +86,12 @@ export async function DashboardShell({
           userName={userName}
           userRole={userRole}
           userInitials={userInitials}
-          actions={canSwitch ? <AppSwitcher /> : undefined}
+          actions={
+            <>
+              <CompanySwitcher />
+              {canSwitch ? <AppSwitcher /> : null}
+            </>
+          }
         />
         <main
           style={{

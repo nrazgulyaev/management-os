@@ -1,10 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/lib/db/client";
-import { appUsers } from "@/lib/db/schema/identity";
-import { getCurrentAuthUser } from "@/lib/supabase/server";
+import { getActiveAppUserRow } from "./active-membership";
 import { getActiveImpersonation } from "@/features/impersonation/active";
 
 export interface CurrentUser {
@@ -31,16 +28,9 @@ export interface CurrentUser {
  */
 export const getCurrentAppUser = cache(
   async (): Promise<CurrentUser | null> => {
-    const auth = await getCurrentAuthUser();
-    if (!auth) return null;
-    const db = getDb();
-    if (!db) return null;
-
-    const [u] = await db
-      .select()
-      .from(appUsers)
-      .where(eq(appUsers.authUserId, auth.id))
-      .limit(1);
+    // Stage 3 — a login may belong to several companies; act as the one
+    // picked in the company switcher.
+    const u = await getActiveAppUserRow();
 
     if (!u) return null;
     // Stage 10.7 Phase 4 #6 — "view as customer" resolves the TARGET org.

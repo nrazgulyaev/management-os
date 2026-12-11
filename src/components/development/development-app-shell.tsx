@@ -1,4 +1,5 @@
 import * as React from "react";
+import { CompanySwitcher } from "@/components/layout/company-switcher";
 import { DevelopmentSidebar } from "@/components/dashboard/dev-sidebar";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { OfflineIndicator } from "./pwa/offline-indicator";
@@ -85,7 +86,12 @@ export async function DevelopmentAppShell({
           userRole={userRole}
           userInitials={userInitials}
           inboxHref="/development-os/agent-digests"
-          actions={canSwitch ? <AppSwitcher /> : undefined}
+          actions={
+            <>
+              <CompanySwitcher />
+              {canSwitch ? <AppSwitcher /> : null}
+            </>
+          }
         />
         <div className="pt-2 px-7 flex justify-end">
           <OfflineIndicator />

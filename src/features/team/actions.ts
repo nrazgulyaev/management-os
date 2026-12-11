@@ -343,21 +343,10 @@ export async function acceptInvitationAction(
     // configured, so an admin could reset any user's password by inviting
     // their email. Existing logins keep their own password.
     authUserId = found.id;
-    // And a grant must never land on another tenant's account:
-    // provision_app_user grants roles to the EXISTING app_users row,
-    // whatever its organisation (role grants are not org-scoped).
-    const [existingAppUser] = await db
-      .select({ organizationId: appUsers.organizationId })
-      .from(appUsers)
-      .where(eq(appUsers.authUserId, found.id))
-      .limit(1);
-    if (existingAppUser && existingAppUser.organizationId !== invitation.organizationId) {
-      return {
-        ok: false,
-        error:
-          "This email already has an Arconique account in another company. Ask the company that invited you to use a different email.",
-      };
-    }
+    // Stage 3 (0199): provision_app_user creates/uses the membership row
+    // for (this login, the invitation's organisation), so the grant lands
+    // in the inviting company only — an account in another company simply
+    // gains a second membership.
   } else {
     if (!parsed.data.password) {
       return {

@@ -19,8 +19,9 @@ export const appUsers = pgTable(
   "app_users",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    authUserId: uuid("auth_user_id").unique(),
-    email: text("email").notNull().unique(),
+    /** 0199 — one login can have one row PER organisation (membership). */
+    authUserId: uuid("auth_user_id"),
+    email: text("email").notNull(),
     fullName: text("full_name").notNull(),
     phone: text("phone"),
     /** Stage 3.D — WhatsApp routing. */
@@ -62,6 +63,9 @@ export const appUsers = pgTable(
     index("app_users_email_lower_idx").on(sql`lower(${t.email})`),
     index("app_users_organization_idx").on(t.organizationId),
     index("app_users_investor_idx").on(t.investorId),
+    index("app_users_auth_user_idx").on(t.authUserId),
+    unique("app_users_auth_user_org_key").on(t.authUserId, t.organizationId),
+    unique("app_users_email_org_key").on(t.email, t.organizationId),
   ],
 );
 

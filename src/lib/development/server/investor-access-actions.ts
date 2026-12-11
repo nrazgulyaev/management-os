@@ -193,7 +193,10 @@ export async function grantInvestorPortalAccess(
   const [existingUser] = await db
     .select({ id: appUsers.id, organizationId: appUsers.organizationId })
     .from(appUsers)
-    .where(eq(appUsers.email, parsed.email))
+    // Stage 3 (0199) — memberships are per organisation: only a row in THIS
+    // organisation can collide. A login from another company gets its own
+    // investor membership here.
+    .where(and(eq(appUsers.email, parsed.email), eq(appUsers.organizationId, investorOrgId)))
     .limit(1);
   if (existingUser) {
     const otherRoles = await db.execute<{ n: number }>(sql`
@@ -202,7 +205,7 @@ export async function grantInvestorPortalAccess(
        WHERE ur.user_id = ${existingUser.id} AND r.key <> 'investor_viewer'
     `);
     const hasOtherRoles = Number(rowsOf<{ n: number }>(otherRoles)[0]?.n ?? 0) > 0;
-    if (existingUser.organizationId !== investorOrgId || hasOtherRoles) {
+    if (hasOtherRoles) {
       throw new Error(
         "This email already belongs to another account. Use a different email for the investor's portal login.",
       );
@@ -220,7 +223,7 @@ export async function grantInvestorPortalAccess(
         authUserId: authUserId ?? null,
       })
       .onConflictDoUpdate({
-        target: appUsers.email,
+        target: [appUsers.email, appUsers.organizationId],
         set: {
           investorId: parsed.investorId,
           status: authUserId ? "active" : "invited",

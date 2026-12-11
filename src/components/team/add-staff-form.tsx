@@ -144,6 +144,16 @@ export function AddStaffForm({
         </div>
       )}
 
+      {result?.ok && result.mode === "existing" && (
+        <div className="rounded border border-line-soft bg-muted/20 px-3 py-3 text-sm max-w-3xl" role="status">
+          <p className="text-success">
+            {result.email} already has an Arconique login, so they were added to your company with
+            that login. They sign in with their usual password at {result.loginUrl} and choose your
+            company in the Company menu at the top.
+          </p>
+        </div>
+      )}
+
       {result?.ok && result.mode === "invite" && (
         <div className="rounded border border-line-soft bg-muted/20 px-3 py-3 text-sm max-w-3xl" role="status">
           <p className="text-success mb-2">

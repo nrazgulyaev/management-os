@@ -13,9 +13,9 @@
  *     configured; otherwise the link is returned for the admin to share.
  *
  * Tenancy: the organisation is always the caller's own (never from input);
- * the product must be enabled for that organisation; an email that already
- * belongs to an account is refused (one person in several companies is the
- * next stage), so a grant can never land on another tenant's user.
+ * the product must be enabled for that organisation. An email that already
+ * has a login (another company) gets a NEW membership row in this company
+ * (migration 0199) — grants hang off that row, never the other company's.
  */
 
 import { randomBytes } from "node:crypto";
@@ -60,6 +60,13 @@ export type AddStaffResult =
       acceptUrl: string;
       emailDelivered: boolean;
     }
+  | {
+      ok: true;
+      /** The email already had a login: added to this company, password untouched. */
+      mode: "existing";
+      email: string;
+      loginUrl: string;
+    }
   | { ok: false; error: string };
 
 function baseUrl(): string {
@@ -74,16 +81,43 @@ function emailReallyDelivered(status: string): boolean {
   return Boolean(env.server.RESEND_API_KEY && env.server.RESEND_FROM_EMAIL);
 }
 
-async function authUserExists(email: string): Promise<boolean> {
+async function findAuthUserId(email: string): Promise<string | null> {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error("auth admin unavailable");
   for (let page = 1; page <= 20; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) throw new Error(error.message);
-    if (data.users.some((u) => (u.email ?? "").toLowerCase() === email)) return true;
-    if (data.users.length < 1000) return false;
+    const hit = data.users.find((u) => (u.email ?? "").toLowerCase() === email);
+    if (hit) return hit.id;
+    if (data.users.length < 1000) return null;
   }
-  return false;
+  return null;
+}
+
+async function provisionMembership(
+  authUserId: string,
+  email: string,
+  fullName: string,
+  orgId: string,
+  internalRole: string | null,
+  cabinetRole: string | null,
+): Promise<string | undefined> {
+  const db = requireDb();
+  try {
+    const res = await db.execute<{ provision_app_user: string }>(
+      sql`SELECT public.provision_app_user(
+        ${authUserId}::uuid,
+        ${email}::text,
+        ${fullName}::text,
+        ${orgId}::uuid,
+        ${internalRole}::text,
+        ${cabinetRole}::text
+      ) AS provision_app_user`,
+    );
+    return rowsOf<{ provision_app_user: string }>(res)[0]?.provision_app_user;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function addStaffMemberAction(
@@ -120,37 +154,60 @@ export async function addStaffMemberAction(
     .limit(1);
   if (!org) return { ok: false, error: "Organisation not found." };
 
-  // One account per email (for now). Same-org → manage the existing person;
-  // other org → refuse without revealing which company.
+  // Already a member of THIS company → manage them in the list instead.
   const [existing] = await db
-    .select({ id: appUsers.id, organizationId: appUsers.organizationId })
+    .select({ id: appUsers.id })
     .from(appUsers)
-    .where(sql`lower(${appUsers.email}) = ${email}`)
+    .where(and(sql`lower(${appUsers.email}) = ${email}`, eq(appUsers.organizationId, orgId)))
     .limit(1);
   if (existing) {
     return {
       ok: false,
-      error:
-        existing.organizationId === orgId
-          ? "This person is already in your team. Change their role in the list below."
-          : "This email already has an Arconique account. Use a different email for now — adding one person to several companies is coming next.",
+      error: "This person is already in your team. Change their role in the list below.",
     };
   }
 
   const admin = getSupabaseAdmin();
   if (!admin) return { ok: false, error: "Sign-in service is not configured." };
-  let exists: boolean;
+  let existingAuthId: string | null;
   try {
-    exists = await authUserExists(email);
+    existingAuthId = await findAuthUserId(email);
   } catch {
     return { ok: false, error: "Could not check the sign-in directory. Try again." };
   }
-  if (exists) {
-    return {
-      ok: false,
-      error:
-        "This email already has an Arconique login. Use a different email for now — adding one person to several companies is coming next.",
-    };
+
+  // Stage 3 — the person already has an Arconique login (e.g. works for
+  // another company too). Add a membership in THIS company to that same
+  // login; their password is never touched. They pick the company in the
+  // switcher at the top.
+  if (existingAuthId) {
+    const appUserId = await provisionMembership(
+      existingAuthId,
+      email,
+      data.fullName,
+      orgId,
+      option.internalRole,
+      option.cabinetRole,
+    );
+    if (!appUserId) {
+      return { ok: false, error: "Could not add this person to your company. Try again." };
+    }
+    await db.insert(auditEvents).values({
+      actorUserId: me.id,
+      action: "team.member.added_existing_login",
+      entityType: "app_user",
+      entityId: appUserId,
+      after: {
+        email,
+        product: data.product,
+        role_option: option.key,
+        internal_role_key: option.internalRole,
+        role_key: option.cabinetRole,
+        organization_id: orgId,
+      },
+    });
+    revalidateTeamPages();
+    return { ok: true, mode: "existing", email, loginUrl: `${baseUrl()}/login` };
   }
 
   if (data.mode === "invite") {
@@ -246,22 +303,14 @@ export async function addStaffMemberAction(
   }
   const authUserId = created.data.user.id;
 
-  let appUserId: string | undefined;
-  try {
-    const res = await db.execute<{ provision_app_user: string }>(
-      sql`SELECT public.provision_app_user(
-        ${authUserId}::uuid,
-        ${email}::text,
-        ${data.fullName}::text,
-        ${orgId}::uuid,
-        ${option.internalRole}::text,
-        ${option.cabinetRole}::text
-      ) AS provision_app_user`,
-    );
-    appUserId = rowsOf<{ provision_app_user: string }>(res)[0]?.provision_app_user;
-  } catch {
-    appUserId = undefined;
-  }
+  const appUserId = await provisionMembership(
+    authUserId,
+    email,
+    data.fullName,
+    orgId,
+    option.internalRole,
+    option.cabinetRole,
+  );
   if (!appUserId) {
     // Roll back the half-created login so the email can be retried.
     await admin.auth.admin.deleteUser(authUserId).catch(() => undefined);
