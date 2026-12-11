@@ -77,26 +77,29 @@ export interface StatementSettings {
 }
 
 /**
- * The DEFAULTS — mirror the column defaults in migrations 0182/0183. Used both
- * as the form fallback and (critically) as the generator's behavior when an org
- * has NO settings row. tax/reserve/mgmt default to 'ledger' so the generator
- * reads posted tax_lines / reserve_movements / management-fee lines exactly as
- * it does today, and revenue comes from the ledger.
+ * The DEFAULTS (mig 0202) — identical to the monthly cron's "reproduce-cron"
+ * config (statement-generator.ts reproduceCronStatementSettings): revenue from
+ * BOOKINGS, tax 11% / reserve 3% / management fee (the owner's commission, else
+ * 20%) as FORMULAS of gross. Used both as the form fallback and as the
+ * generator's behavior when an org has NO settings row, so the manual "Generate
+ * statement" and the monthly run produce the same numbers out of the box. The
+ * previous 'ledger' defaults read only posted ledger lines, which manually
+ * entered bookings never create — statements came out at zero.
  */
 export const STATEMENT_SETTINGS_DEFAULTS: StatementSettings = {
   includeFees: true,
   includeExpenses: true,
   includeManagementFee: true,
-  taxMode: "ledger",
+  taxMode: "formula",
   taxPct: 11,
   taxLabel: "Tax",
-  reserveMode: "ledger",
+  reserveMode: "formula",
   reservePct: 3,
   reserveLabel: "Reserve",
-  mgmtMode: "ledger",
+  mgmtMode: "formula",
   mgmtPct: 20,
   mgmtLabel: "Management fee",
-  revenueSource: "ledger",
+  revenueSource: "bookings",
   statementCurrency: "IDR",
   customDeductions: [],
 };

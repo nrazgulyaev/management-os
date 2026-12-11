@@ -38,7 +38,9 @@ export function EditCommissionModal({ open, onOpenChange, owner, onSubmit }: Edi
     }
   }, [open, owner]);
 
-  const dirty = owner ? pct !== owner.commissionPct : false;
+  // A dated change is meaningful even at the same % (e.g. making the 20%
+  // default explicit), so any valid % in range counts as a change.
+  const dirty = owner ? Number.isFinite(pct) && pct >= 0 && pct <= 100 && date.length === 10 : false;
 
   async function submit() {
     if (!owner || !dirty || !reason.trim()) return;
@@ -76,6 +78,11 @@ export function EditCommissionModal({ open, onOpenChange, owner, onSubmit }: Edi
             <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
         </div>
+        <p className="text-[12px] text-ink-3" style={{ marginTop: -4 }}>
+          The new rate applies to statement periods that start on or after this date (a date
+          inside a month takes effect from the next month). Statements for earlier periods keep
+          the old rate.
+        </p>
         <div className="field">
           <label className="field-label">Reason (audited)</label>
           <textarea className="textarea" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="Why is the commission changing?" />

@@ -6,6 +6,10 @@ import { SourceBadge } from "@/components/ui/source-badge";
 import { Button } from "@/components/ui/button";
 import { ArrowUpRight, KeyRound } from "lucide-react";
 import { getOwnerById, listOwnershipShares } from "@/features/owners/services";
+import { getDb } from "@/lib/db/client";
+import { requireOrgId } from "@/features/auth/require-org";
+import { loadOwnerCommission } from "@/features/owners/commission-rates";
+import { commissionAsOf, nextScheduledCommission } from "@/features/owners/commission-pure";
 import { listOwnerStatements } from "@/features/finance/services";
 import { formatMoneyMinor } from "@/lib/money";
 import { ownerStateMgmtLabel } from "@/features/owner-statements/state-machine";
@@ -99,8 +103,23 @@ export default async function OwnerDetailPage({
   // (owners.commission_pct, migration 0169). recordCommissionChangeAction
   // writes it and the statement engines read it (else the 20% default). It is
   // a real operator-commission value, NOT the owner's ownership-share percent.
-  const commissionPct =
-    owner.commissionPct !== null ? Math.round(owner.commissionPct) : 0;
+  // Effective-dated (mig 0202): the rate in force today + the next scheduled
+  // change. Unset → statements use the 20% default, so show that (not 0%).
+  const commissionDb = getDb();
+  const commissionOrgId = await requireOrgId();
+  const commissionInfo = commissionDb
+    ? await loadOwnerCommission(commissionDb, commissionOrgId, id)
+    : { rates: [], legacy: owner.commissionPct !== null ? owner.commissionPct / 100 : null, found: true };
+  const todayIso = new Intl.DateTimeFormat("en-CA", { timeZone: APP_TIME_ZONE }).format(new Date());
+  const currentFraction = commissionAsOf(commissionInfo.rates, todayIso, commissionInfo.legacy);
+  const commissionIsDefault = currentFraction === null;
+  const commissionPct = Math.round((currentFraction ?? 0.2) * 10000) / 100;
+  const nextCommission = nextScheduledCommission(commissionInfo.rates, todayIso);
+  const commissionSub = nextCommission
+    ? `from ${nextCommission.effectiveFrom}: ${Math.round(nextCommission.commissionPct * 10000) / 100}%`
+    : commissionIsDefault
+      ? "default · not set for this owner"
+      : "operator commission";
 
   // Promote the worst risk signal into the rich AI insight card.
   const topSignal =
@@ -198,8 +217,8 @@ export default async function OwnerDetailPage({
       <div className="grid grid-cols-2 md:grid-cols-4 gap-[10px]">
         <Kpi
           label="Commission rate"
-          value={commissionPct > 0 ? `${commissionPct}%` : "—"}
-          sub="operator commission"
+          value={`${commissionPct}%`}
+          sub={commissionSub}
         />
         <Kpi
           label="Villas"
@@ -289,7 +308,12 @@ export default async function OwnerDetailPage({
           <ProfileRow label="Tax residency" value={owner.taxResidency ?? "—"} />
           <ProfileRow
             label="Commission"
-            value={commissionPct > 0 ? `${commissionPct}% operator commission` : "Not set · defaults to 20%"}
+            value={
+              (commissionIsDefault ? "Not set · defaults to 20%" : `${commissionPct}% operator commission`) +
+              (nextCommission
+                ? ` · from ${nextCommission.effectiveFrom}: ${Math.round(nextCommission.commissionPct * 10000) / 100}%`
+                : "")
+            }
           />
           <ProfileRow
             label="Portal access"

@@ -331,20 +331,20 @@ export const orgStatementSettings = pgTable(
     includeExpenses: boolean("include_expenses").notNull().default(true),
     includeManagementFee: boolean("include_management_fee").notNull().default(true),
     /** 'off' | 'ledger' | 'formula' */
-    taxMode: text("tax_mode").notNull().default("ledger"),
+    taxMode: text("tax_mode").notNull().default("formula"),
     taxPct: numeric("tax_pct", { precision: 6, scale: 3 }).notNull().default("11.000"),
     taxLabel: text("tax_label").notNull().default("Tax"),
     /** 'off' | 'ledger' | 'formula' */
-    reserveMode: text("reserve_mode").notNull().default("ledger"),
+    reserveMode: text("reserve_mode").notNull().default("formula"),
     reservePct: numeric("reserve_pct", { precision: 6, scale: 3 }).notNull().default("3.000"),
     reserveLabel: text("reserve_label").notNull().default("Reserve"),
     // MGMT (0183): 'off' | 'ledger' | 'formula'. 'formula' uses mgmtPct (% of
     // gross); 'ledger' reads posted management-fee lines (today's behavior).
-    mgmtMode: text("mgmt_mode").notNull().default("ledger"),
+    mgmtMode: text("mgmt_mode").notNull().default("formula"),
     mgmtPct: numeric("mgmt_pct", { precision: 6, scale: 3 }).notNull().default("20.000"),
     mgmtLabel: text("mgmt_label").notNull().default("Management fee"),
     /** 'ledger' | 'bookings' — where gross revenue comes from (0183). */
-    revenueSource: text("revenue_source").notNull().default("ledger"),
+    revenueSource: text("revenue_source").notNull().default("bookings"),
     statementCurrency: text("statement_currency").notNull().default("IDR"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     updatedBy: uuid("updated_by"),

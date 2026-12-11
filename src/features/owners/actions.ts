@@ -14,6 +14,15 @@ import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { createOwnerSchema } from "./schema";
 import type { ActionResult } from "@/features/projects/actions";
+import { ownerCommissionRates } from "@/lib/db/schema/owner-commission-rates";
+import { loadOwnerCommission } from "./commission-rates";
+import { commissionAsOf } from "./commission-pure";
+import { APP_TIME_ZONE } from "@/lib/timezone";
+
+/** YYYY-MM-DD in the app timezone (Bali). */
+function todayInAppTimeZone(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: APP_TIME_ZONE }).format(new Date());
+}
 
 const idSchema = z.string().uuid();
 
@@ -356,8 +365,8 @@ export async function archiveOwnerAction(
 const editCommissionInput = z.object({
   ownerId: idSchema,
   commissionPct: z.coerce.number().min(0).max(100),
-  effectiveDate: z.string().min(4).max(40),
-  reason: z.string().min(1).max(2000),
+  effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Effective date must be a date."),
+  reason: z.string().max(2000).optional().default(""),
 });
 
 export async function recordCommissionChangeAction(
@@ -389,9 +398,29 @@ export async function recordCommissionChangeAction(
   const commissionFraction = (d.commissionPct / 100).toFixed(4);
 
   const me = await getCurrentAppUser();
+  // Effective-dated (mig 0202): record the rate from its date; one rate per
+  // (owner, date) — saving again for the same date replaces it.
+  await db
+    .insert(ownerCommissionRates)
+    .values({
+      organizationId,
+      ownerId: d.ownerId,
+      commissionPct: commissionFraction,
+      effectiveFrom: d.effectiveDate,
+      reason: d.reason || null,
+      createdByAppUserId: me?.id ?? null,
+    })
+    .onConflictDoUpdate({
+      target: [ownerCommissionRates.ownerId, ownerCommissionRates.effectiveFrom],
+      set: { commissionPct: commissionFraction, reason: d.reason || null, createdByAppUserId: me?.id ?? null },
+    });
+  // owners.commission_pct mirrors the rate in force TODAY (legacy readers).
+  const today = todayInAppTimeZone();
+  const { rates, legacy } = await loadOwnerCommission(db, organizationId, d.ownerId);
+  const current = commissionAsOf(rates, today, legacy);
   await db
     .update(owners)
-    .set({ commissionPct: commissionFraction })
+    .set({ commissionPct: current === null ? null : current.toFixed(4) })
     .where(and(eq(owners.id, d.ownerId), eq(owners.organizationId, organizationId)));
 
   await recordAuditEvent({
