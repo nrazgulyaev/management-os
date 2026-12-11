@@ -1,4 +1,5 @@
 import "server-only";
+import { needsFxResolution, pinnedUnitsPerUsd } from "@/lib/money/fx-pinned";
 
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -94,6 +95,19 @@ export async function recordTransactionInTx(
   const parsed = recordTransactionSchema.parse(input);
   const amount = toBig(parsed.amountMinor);
   if (amount <= 0n) throw new Error("amountMinor must be > 0");
+  // Safety net: a non-USD amount at the placeholder rate 1 would be booked
+  // 1:1 as USD (1,000,000 IDR → $1,000,000). Callers that can await resolve
+  // the live/cached rate first (recordTransaction, bulk); here, inside the DB
+  // transaction, fall back to the pinned rate rather than corrupt actuals.
+  if (needsFxResolution(parsed.currency, parsed.fxRateAtTransaction)) {
+    const pinned = pinnedUnitsPerUsd(parsed.currency);
+    if (pinned === null) {
+      throw new Error(
+        `Enter the exchange rate for ${parsed.currency}: how many ${parsed.currency} per 1 USD.`,
+      );
+    }
+    parsed.fxRateAtTransaction = pinned.toFixed(8);
+  }
   const fxRate = Number(parsed.fxRateAtTransaction);
   if (!(fxRate > 0)) throw new Error("fxRateAtTransaction must be > 0");
   const usdAmount = computeUsdMinor(amount, parsed.currency, fxRate);

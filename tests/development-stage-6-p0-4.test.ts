@@ -247,9 +247,10 @@ test("TransactionModalForm defaults transaction date to today", () => {
   assert.match(src, /new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/);
 });
 
-test("TransactionModalForm defaults FX rate to 1.0 (sane for USD accounts)", () => {
+test("TransactionModalForm: empty FX = today's rate (1.0 default booked IDR 1:1 as USD)", () => {
   const src = read(TX_FORM);
-  assert.match(src, /defaultValue="1\.0"/);
+  assert.doesNotMatch(src, /defaultValue="1\.0"/);
+  assert.match(src, /placeholder="auto"/);
 });
 
 // ===========================================================================
