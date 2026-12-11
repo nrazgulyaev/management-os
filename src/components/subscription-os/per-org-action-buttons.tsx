@@ -13,6 +13,8 @@ import * as React from "react";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { EntityModal } from "@/components/forms/entity-modal";
 import {
   cancelSubscriptionAction,
@@ -237,13 +239,13 @@ function ExtendTrialForm({
         <span className="text-xs text-ink-tertiary">
           Counted from today if the trial has already ended, otherwise from the current end date. Up to {MAX_TRIAL_EXTENSION_DAYS} days.
         </span>
-        <input
+        <Input
           type="number"
           min={1}
           max={MAX_TRIAL_EXTENSION_DAYS}
           value={days}
           onChange={(e) => setDays(e.target.value)}
-          className="rounded-md border border-line-soft px-3 py-2 text-sm font-mono"
+          className="font-mono"
         />
       </label>
       {err && <p className="text-xs text-danger">{err}</p>}
@@ -294,11 +296,10 @@ function MarkAsCompForm({
     >
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="text-label">Reason</span>
-        <textarea
+        <Textarea
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           rows={3}
-          className="rounded-md border border-line-soft px-3 py-2 text-sm"
           placeholder="e.g. Beta partner — comp through end of pilot"
         />
       </label>
@@ -350,11 +351,10 @@ function CancelForm({
     >
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="text-label">Cancellation reason</span>
-        <textarea
+        <Textarea
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           rows={3}
-          className="rounded-md border border-line-soft px-3 py-2 text-sm"
           placeholder="e.g. Customer requested via email — refund processed separately"
         />
       </label>
