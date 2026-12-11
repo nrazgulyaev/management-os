@@ -1,14 +1,12 @@
 "use client";
 
 /**
- * Shared Sign-out control. Wraps the existing signOutAction (clears the
- * Supabase session cookie origin-aware for .arconique.com and redirects to
- * /login). Mountable in every product shell. `icon` = round icon button (top
+ * Shared Sign-out control. Posts to /auth/sign-out (clears the Supabase
+ * session cookie origin-aware for .arconique.com and redirects to /login). Mountable in every product shell. `icon` = round icon button (top
  * bars); `item` = full-width labelled row (sidebars / menus).
  */
 
 import { LogOut } from "lucide-react";
-import { signOutAction } from "@/features/auth/actions";
 
 export function SignOutButton({
   variant = "icon",
@@ -20,7 +18,9 @@ export function SignOutButton({
   label?: string;
 }) {
   return (
-    <form action={signOutAction}>
+    // Plain POST to a route handler (not a server action) so read-only demo
+    // logins can always sign out — see middleware demoReadOnlyGate.
+    <form method="post" action="/auth/sign-out">
       <button
         type="submit"
         aria-label={label}

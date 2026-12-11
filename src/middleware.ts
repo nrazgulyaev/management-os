@@ -51,6 +51,14 @@ import {
 } from "@/features/auth/session-gate-pure";
 import { uiProductForPath } from "@/features/auth/ui-product-pure";
 import {
+  DEMO_READ_ONLY_MESSAGE,
+  extractAccessToken,
+  isDemoReadOnlyClaims,
+  isSafeMethod,
+  isWriteAllowedPath,
+} from "@/features/auth/demo-read-only-pure";
+import { verifySupabaseJwt } from "@/features/auth/jwt-verify";
+import {
   IMPERSONATION_COOKIE,
   READ_ONLY_MESSAGE,
   isImpersonationWriteBlocked,
@@ -520,9 +528,46 @@ function impersonationWriteGate(
   );
 }
 
+/**
+ * Stage 5 — read-only demo logins. Every non-GET request that carries a
+ * Supabase session is checked: the access token's signature is verified
+ * against the project's JWKS (so app_metadata cannot be forged or edited),
+ * and a login flagged `demo_read_only` — or a token that fails verification —
+ * may only POST to the sign-in / sign-out paths. JWKS outage → fail open.
+ */
+async function demoReadOnlyGate(request: NextRequest): Promise<NextResponse | null> {
+  if (isSafeMethod(request.method)) return null;
+  const pathname = request.nextUrl.pathname;
+  if (isWriteAllowedPath(pathname)) return null;
+  const token = extractAccessToken(request.cookies.getAll());
+  if (!token) return null;
+  const result = await verifySupabaseJwt(token);
+  if (result.status === "unavailable") return null;
+  if (result.status === "valid" && !isDemoReadOnlyClaims(result.claims)) return null;
+  return NextResponse.json(
+    {
+      ok: false,
+      error:
+        result.status === "invalid"
+          ? "Your session could not be verified. Please sign in again."
+          : DEMO_READ_ONLY_MESSAGE,
+      code: result.status === "invalid" ? "SESSION_UNVERIFIED" : "DEMO_READ_ONLY",
+    },
+    { status: 403 },
+  );
+}
+
 export function middleware(
   request: NextRequest,
 ): NextResponse | Promise<NextResponse> {
+  if (!isSafeMethod(request.method)) {
+    return demoReadOnlyGate(request).then((blocked) => {
+      if (blocked) return blocked;
+      const gate = impersonationWriteGate(request);
+      if (gate) return gate.then((b) => b ?? routeMiddleware(request));
+      return routeMiddleware(request);
+    });
+  }
   const gate = impersonationWriteGate(request);
   if (gate) {
     return gate.then((blocked) => blocked ?? routeMiddleware(request));
