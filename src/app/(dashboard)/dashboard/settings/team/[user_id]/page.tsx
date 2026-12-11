@@ -27,6 +27,7 @@ import { listAssignableInternalRoles } from "@/features/team/actions";
 import { ROLE_DESCRIPTIONS } from "@/features/team/role-descriptions";
 import { ChangeRoleForm } from "./change-role-form";
 import { InternalRolesForm } from "./internal-roles-form";
+import { CompanyAdminToggle } from "@/components/team/company-admin-toggle";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Team member · Settings" };
@@ -104,6 +105,8 @@ export default async function TeamMemberPage({
     .where(eq(userRoles.userId, userId));
   const currentInternalRoles = internalRoleRows.map((r) => r.key);
   const assignableInternalRoles = await listAssignableInternalRoles();
+  // Company admins (super_admin role in THIS company) may promote teammates.
+  const canManageCompanyAdmins = ctx.mode === "live" && (ctx.isOrgAdmin || ctx.isSuperAdmin);
   const canAssignRoles =
     ctx.mode === "demo" || ctx.isSuperAdmin || ctx.isOrgAdmin || ctx.roles.includes("director");
 
@@ -239,6 +242,22 @@ export default async function TeamMemberPage({
         />
       </div>
 
+      {canManageCompanyAdmins && (
+        <>
+          <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
+            Company administrator
+          </h2>
+          <div className="card card-pad mb-[18px]">
+            <CompanyAdminToggle
+              userId={user.id}
+              userEmail={user.email}
+              isAdmin={currentInternalRoles.includes("super_admin")}
+              isSelf={ctx.appUser?.id === user.id}
+            />
+          </div>
+        </>
+      )}
+
       <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
         Internal cabinet roles
       </h2>
@@ -246,7 +265,7 @@ export default async function TeamMemberPage({
         Internal roles (user_roles) route this user into the /dashboard
         cabinets — e.g. housekeeper, accountant, director. Granting one makes
         the person an internal staff member with the matching access. Reserved
-        roles (super_admin) are not assignable here.
+        roles (super_admin) are managed in “Company administrator” above.
       </p>
       <div className="card card-pad mb-[18px]">
         <InternalRolesForm
