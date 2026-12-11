@@ -10,6 +10,7 @@ import { safeQuery } from "@/lib/development/safe-query";
 import { AssetTypeModalForm } from "@/components/development/assets/asset-type-modal-form";
 import { DevOsRowActions } from "@/components/development/dev-os-row-actions";
 import { NoItemsYet } from "@/components/ui/primitives";
+import { InstallStandardSetupButton } from "@/components/development/install-standard-setup-button";
 
 export const metadata: Metadata = { title: "Asset types · Development OS" };
 export const dynamic = "force-dynamic";
@@ -67,8 +68,8 @@ export default async function AssetTypesPage() {
       <p className="text-ink-secondary text-sm max-w-3xl leading-relaxed">
         Strategy B for the multi-asset refactor: every entry in `villas` (now
         semantically the assets table) carries an asset_type_id pointing here.
-        Seeded with 12 defaults — operators may add more, never delete in-use
-        rows.
+        Each company has its own registry; operators may add more, never
+        delete in-use rows.
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -91,8 +92,13 @@ export default async function AssetTypesPage() {
       {types.length === 0 ? (
         <NoItemsYet
           entityLabel="asset types"
-          description="Asset types are seeded with 12 defaults — contact support if your workspace has none."
-          addAction={<AssetTypeModalForm />}
+          description="Install the 12 standard types (Villa, Apartment, Hotel room, Land parcel, …) in one click, or add your own."
+          addAction={
+            <span className="inline-flex items-center gap-2">
+              <InstallStandardSetupButton variant="primary" />
+              <AssetTypeModalForm />
+            </span>
+          }
         />
       ) : (
         <section>

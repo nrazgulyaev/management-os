@@ -24,7 +24,7 @@ import { getDb, rowsOf } from "@/lib/db/client";
 import { villaHandovers } from "@/lib/db/schema/villa-handovers";
 import { organizations } from "@/lib/db/schema/saas";
 import { projects, villas } from "@/lib/db/schema/projects";
-import { assetTypes } from "@/lib/db/schema/asset-types";
+import { ensureOrgAssetTypeId } from "@/lib/development/server/standard-setup";
 import { owners, ownershipShares } from "@/lib/db/schema/ownership";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -295,12 +295,9 @@ export async function acceptHandoverAction(
     return { ok: false, error: "Handovers are accepted by a Management OS company." };
   }
 
-  const [villaType] = await db
-    .select({ id: assetTypes.id })
-    .from(assetTypes)
-    .where(eq(assetTypes.typeKey, "villa"))
-    .limit(1);
-  if (!villaType) return { ok: false, error: "Asset type 'villa' missing from registry." };
+  // The accepting company's OWN 'villa' type (created on first use).
+  const villaTypeId = await ensureOrgAssetTypeId(db, auth.orgId, "villa");
+  if (!villaTypeId) return { ok: false, error: "Could not resolve the 'villa' asset type." };
 
   try {
     const villaId = await db.transaction(async (tx) => {
@@ -366,7 +363,7 @@ export async function acceptHandoverAction(
           unitCode,
           slug: slugify(`${payload.villa.projectName}-${unitCode}`),
           name: payload.villa.name,
-          assetTypeId: villaType.id,
+          assetTypeId: villaTypeId,
           status: "ready",
           bedrooms: payload.villa.bedrooms ?? 0,
           bathrooms: payload.villa.bathrooms,
