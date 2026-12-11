@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { verifyCronAuthFromRequest } from "@/features/jobs/auth";
 import { resolveOrCreatePeriod } from "@/features/finance/statement-generation";
+import { resolveOwnerCommissionAsOf } from "@/features/owners/commission-rates";
 import { runWithOrgContext } from "@/features/auth/org-context";
 import {
   generateOwnerStatement,
@@ -119,23 +120,14 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
       };
       for (const t of rows) {
         try {
-          // CRON-CONVERGENCE: resolve the owner's operator commission FRACTION
-          // (owners.commission_pct, migration 0169; NULL → 0.2 default) so the
-          // reproduce-cron config's mgmt formula matches the legacy generator's
-          // per-owner commission. Org-scoped lookup.
-          const commRows = await db.execute<{ commission_pct: string | null }>(sql`
-            SELECT o.commission_pct::text AS commission_pct
-              FROM owners o
-             WHERE o.id = ${t.owner_id}::uuid
-               AND (o.organization_id IS NULL OR o.organization_id = ${org.id}::uuid)
-             LIMIT 1
-          `);
-          const commRaw = rowsOf<{ commission_pct: string | null }>(commRows)[0]
-            ?.commission_pct;
-          const commissionFraction =
-            commRaw !== null && commRaw !== undefined && commRaw !== ""
-              ? Number(commRaw)
-              : null;
+          // Owner commission in force on the period's first day (mig 0202,
+          // effective-dated; NULL → 0.2 default in the override). Org-scoped.
+          const commissionFraction = await resolveOwnerCommissionAsOf(
+            db,
+            org.id,
+            t.owner_id,
+            periodMonth,
+          );
 
           // Call the CANONICAL engine per (owner, VILLA) with the reproduce-cron
           // settingsOverride — byte-exact with the legacy formula generator (proven

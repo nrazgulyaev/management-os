@@ -309,7 +309,7 @@ function SettingsFields({
         {mgmtMode === "formula" && (
           <Field
             label="Management-fee percentage"
-            hint="Percent of gross revenue (0–100) charged as the management fee. Applied only in Formula mode."
+            hint="Default percent of gross revenue (0–100) charged as the management fee, used for owners with no commission of their own. An owner's commission (Owners → Edit commission) takes priority. Applied only in Formula mode."
             error={errs.mgmtPct?.[0]}
           >
             <input
@@ -446,16 +446,16 @@ const OVERRIDE_DEFAULTS: SettingsValues = {
   includeFees: true,
   includeExpenses: true,
   includeManagementFee: true,
-  taxMode: "ledger",
+  taxMode: "formula",
   taxPct: 11,
   taxLabel: "Tax",
-  reserveMode: "ledger",
+  reserveMode: "formula",
   reservePct: 3,
   reserveLabel: "Reserve",
-  mgmtMode: "ledger",
+  mgmtMode: "formula",
   mgmtPct: 20,
   mgmtLabel: "Management fee",
-  revenueSource: "ledger",
+  revenueSource: "bookings",
   statementCurrency: "IDR",
 };
 

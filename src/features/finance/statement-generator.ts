@@ -32,6 +32,7 @@ import {
   formulaDeductionMagnitudeMinor,
 } from "./statement-net-pure";
 import { getStatementSettings, type StatementSettings } from "./statement-settings";
+import { resolveOwnerCommissionAsOf } from "@/features/owners/commission-rates";
 import { requireOrgId } from "@/features/auth/require-org";
 import { resolveOrCreatePeriod } from "./statement-generation";
 
@@ -255,12 +256,27 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
   // — so the cron reproduces the legacy formula generator without depending on, or
   // mutating, the org's stored ledger settings. The manual "Issue statement" path
   // passes no override → resolves the scoped ledger settings exactly as before.
-  const settings =
+  const resolvedSettings =
     input.settingsOverride ??
     (await getStatementSettings({
       ownerId: input.ownerId,
       projectId: input.projectId ?? headlineProjectId,
     }));
+  // Manual path, FORMULA management fee: the owner's own commission (the rate
+  // in force on the period's first day, mig 0202) wins over the settings'
+  // default %, so "Edit commission" on the owner drives both generators the
+  // same way. Unset → the settings' mgmtPct. (The cron override already
+  // carries the owner's dated commission.)
+  let settings = resolvedSettings;
+  if (!input.settingsOverride && resolvedSettings.mgmtMode === "formula") {
+    const ownerFraction = await resolveOwnerCommissionAsOf(
+      db,
+      input.organizationId,
+      input.ownerId,
+      String(periodStart).slice(0, 10),
+    );
+    if (ownerFraction !== null) settings = { ...resolvedSettings, mgmtPct: ownerFraction * 100 };
+  }
 
   // Currency: explicit input precedence (callers may force a currency), else the
   // org's configured statement currency. Replaces the old hardcoded "USD".
@@ -1500,16 +1516,10 @@ async function resolveOwnerCommissionFraction(
   db: NonNullable<ReturnType<typeof getDb>>,
   orgId: string,
   ownerId: string,
+  asOf: string,
 ): Promise<number | null> {
-  const rows = await db.execute<{ commission_pct: string | null }>(sql`
-    SELECT o.commission_pct::text AS commission_pct
-      FROM owners o
-     WHERE o.id = ${ownerId}::uuid
-       AND (o.organization_id IS NULL OR o.organization_id = ${orgId}::uuid)
-     LIMIT 1
-  `);
-  const raw = rowsOf<{ commission_pct: string | null }>(rows)[0]?.commission_pct;
-  return raw !== null && raw !== undefined && raw !== "" ? Number(raw) : null;
+  // Effective-dated (mig 0202): the rate in force on the period's first day.
+  return resolveOwnerCommissionAsOf(db, orgId, ownerId, asOf);
 }
 
 /**
@@ -1547,6 +1557,7 @@ export async function generateAllPendingStatementsViaEngine(
       db,
       orgId,
       t.owner_id,
+      periodMonth,
     );
     const gen = await generateOwnerStatement({
       organizationId: orgId,
@@ -1577,7 +1588,7 @@ export async function regenerateOwnerVillaViaEngine(
   const db = getDb();
   if (!db) return { ok: false, reason: "db_missing" };
   const periodId = await resolveOrCreatePeriod(db, periodMonth);
-  const commissionFraction = await resolveOwnerCommissionFraction(db, orgId, ownerId);
+  const commissionFraction = await resolveOwnerCommissionFraction(db, orgId, ownerId, periodMonth);
   return generateOwnerStatement({
     organizationId: orgId,
     ownerId,
