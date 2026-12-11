@@ -19,7 +19,6 @@ import {
   isSupabaseAdminConfigured,
   isDemoMode,
 } from "@/lib/env";
-import { signOutAction } from "@/features/auth/actions";
 import { getDb } from "@/lib/db/client";
 import { orgSubscriptions, subscriptionPlans } from "@/lib/db/schema/subscriptions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
@@ -304,7 +303,7 @@ export default async function SettingsPage() {
               Manage users
             </Link>
             {ctx.appUser && (
-              <form action={signOutAction}>
+              <form method="post" action="/auth/sign-out">
                 <button type="submit" className="btn btn-ghost btn-sm">
                   Sign out
                 </button>

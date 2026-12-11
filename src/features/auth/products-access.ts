@@ -1,6 +1,7 @@
 import "server-only";
 
 import { mustChangePassword } from "@/features/team/product-staff-roles";
+import { allowedProductsFromMetadata } from "./demo-read-only-pure";
 import { cache } from "react";
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
@@ -165,6 +166,16 @@ export async function enforceProductAccess(product: ProductSlug): Promise<void> 
   // password before using any product.
   if (ctx.mode !== "demo" && mustChangePassword(await getCurrentAuthUser())) {
     redirect("/reset-password?first=1");
+  }
+
+  // Stage 5 — a login may be limited to some products (demo logins show one
+  // product each). app_metadata is service-role-only, so this is trusted.
+  if (ctx.mode !== "demo" && !ctx.isSuperAdmin) {
+    const allowed = allowedProductsFromMetadata((await getCurrentAuthUser())?.app_metadata);
+    if (allowed && !allowed.includes(product)) {
+      const alt = allowed.find((p): p is ProductSlug => p === "mgmt" || p === "dev");
+      redirect(alt ? PRODUCT_HOME[alt] : `/no-product-access?from=${product}&reason=product_not_enabled`);
+    }
   }
 
   // SEC-3 — investor / owner portal accounts live in the same org as the
