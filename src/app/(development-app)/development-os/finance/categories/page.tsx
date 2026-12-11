@@ -13,6 +13,8 @@ import { safeQuery } from "@/lib/development/safe-query";
 import { FinanceTabs } from "@/components/development/finance/finance-tabs";
 import { CostCategoryModalForm } from "@/components/development/finance/cost-category-modal-form";
 import { CostCategoryArchiveButton } from "@/components/development/finance/cost-category-archive-button";
+import { InstallStandardSetupButton } from "@/components/development/install-standard-setup-button";
+import { STANDARD_COST_CATEGORIES } from "@/lib/development/standard-setup-data";
 
 export const metadata: Metadata = { title: "Cost categories · Development OS" };
 export const dynamic = "force-dynamic";
@@ -29,6 +31,8 @@ export default async function CostCategoriesPage() {
   const fmtUsd = (b: bigint) =>
     `$${(Number(b) / 100).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
   const parents = cats.filter((c) => !c.parentCategoryId);
+  const haveCodes = new Set(cats.map((c) => c.categoryCode));
+  const standardMissing = STANDARD_COST_CATEGORIES.some((c) => !haveCodes.has(c.code));
   const childrenByParent = new Map<string, typeof cats>();
   for (const c of cats) {
     if (c.parentCategoryId) {
@@ -58,6 +62,9 @@ export default async function CostCategoriesPage() {
             <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
             Finance
           </Link>
+          {db && cats.length > 0 && standardMissing ? (
+            <InstallStandardSetupButton label="Add missing standard categories" />
+          ) : null}
           <CostCategoryModalForm
             parents={parents.map((p) => ({
               id: p.id,
@@ -73,7 +80,12 @@ export default async function CostCategoriesPage() {
       {!db || cats.length === 0 ? (
         <EmptyState
           title="No categories"
-          description={!db ? "Database connection not configured. Contact support." : "Add your first finance category to organize the chart of accounts."}
+          description={
+            !db
+              ? "Database connection not configured. Contact support."
+              : "Start with the standard set — Land, Design, Permits, Construction (foundation, structure, finishing, MEP), Marketing, Operations, Overhead, FX, interest, sale and fee income — plus the standard asset types. You can rename, add or archive categories afterwards."
+          }
+          action={db ? <InstallStandardSetupButton variant="primary" /> : undefined}
         />
       ) : (
         <div>

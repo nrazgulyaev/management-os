@@ -14,6 +14,7 @@ import {
   integer,
   jsonb,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { organizations } from "./saas";
 
@@ -25,7 +26,8 @@ export const assetTypes = pgTable(
     organizationId: uuid("organization_id").references(() => organizations.id, {
       onDelete: "restrict",
     }),
-    typeKey: text("type_key").notNull().unique(),
+    // Unique per company (mig 0203), not globally.
+    typeKey: text("type_key").notNull(),
     displayName: text("display_name").notNull(),
     description: text("description"),
     /**
@@ -52,6 +54,7 @@ export const assetTypes = pgTable(
     categoryIdx: index("asset_types_category_idx").on(t.assetCategory),
     activeIdx: index("asset_types_active_idx").on(t.isActive),
     orgIdx: index("asset_types_org_idx").on(t.organizationId),
+    orgTypeKey: uniqueIndex("asset_types_org_type_key_key").on(t.organizationId, t.typeKey),
   }),
 );
 
