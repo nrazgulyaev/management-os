@@ -106,6 +106,7 @@ export const DEV_DASHBOARD_NAV: DashboardNavGroup[] = [
     items: [
       { href: `${DEV}/projects`, label: "Projects" },
       { href: `${DEV}/assets`, label: "Assets" },
+      { href: `${DEV}/handovers`, label: "Villa handovers" },
       { href: `${DEV}/asset-types`, label: "Asset types" },
       { href: `${DEV}/site-reports`, label: "Site reports" },
       { href: `${DEV}/sales`, label: "Sales & buyers" },
