@@ -28,9 +28,14 @@ test("grant flow writes the grant, in the investor's org, and revoke closes it",
   assert.match(s, /UPDATE app_users_investors\s+SET status = 'revoked'/);
 });
 
-test("grant flow refuses to convert another org's or a staff account", () => {
+test("grant flow refuses to convert a staff account; other companies get their own membership", () => {
   const s = read(ACT);
-  assert.match(s, /existingUser\.organizationId !== investorOrgId \|\| hasOtherRoles/);
+  // Stage 3 (0199): the collision check is scoped to THIS organisation and
+  // the upsert targets (email, organization_id), so another tenant's row is
+  // never touched.
+  assert.match(s, /eq\(appUsers\.organizationId, investorOrgId\)/);
+  assert.match(s, /target: \[appUsers\.email, appUsers\.organizationId\]/);
+  assert.match(s, /if \(hasOtherRoles\)/);
   assert.match(s, /r\.key <> 'investor_viewer'/);
 });
 

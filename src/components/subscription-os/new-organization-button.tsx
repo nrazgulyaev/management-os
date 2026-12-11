@@ -55,6 +55,7 @@ interface CreatedTenant {
   organizationCode: string;
   adminEmail: string | null;
   generatedPassword: string | null;
+  existingLogin?: boolean;
 }
 
 export function NewOrganizationButton({
@@ -135,6 +136,12 @@ function NewOrgForm({
                     change it on first sign-in. (We don&apos;t store or email it.)
                   </p>
                 </>
+              ) : created.existingLogin ? (
+                <p className="text-xs text-ink-tertiary">
+                  This email already had an Arconique login — it was added as admin of the
+                  new company. They sign in with their usual password and pick the company
+                  in the Company menu at the top.
+                </p>
               ) : (
                 <p className="text-xs text-ink-tertiary">
                   The admin signs in with the password you set.
@@ -226,6 +233,7 @@ function NewOrgForm({
               organizationCode: res.organizationCode ?? effectiveSlug,
               adminEmail: res.adminEmail ?? null,
               generatedPassword: res.generatedPassword ?? null,
+              existingLogin: res.existingLogin ?? false,
             });
             return;
           }

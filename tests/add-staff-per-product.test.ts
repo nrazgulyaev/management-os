@@ -72,13 +72,15 @@ test("add-staff action: org from session, product enabled, existing accounts ref
   assert.match(src, /must_change_password: true/);
   assert.match(src, /deleteUser\(authUserId\)/);
   assert.doesNotMatch(src, /organizationId:\s*data\./);
+  assert.match(src, /eq\(appUsers\.organizationId, orgId\)/);
 });
 
-test("accepting an invitation never resets an existing login's password or crosses orgs", () => {
+test("accepting an invitation never resets an existing login's password", () => {
   const src = read("src/features/team/actions.ts");
   const accept = src.slice(src.indexOf("export async function acceptInvitationAction"), src.indexOf("export async function resendInvitationAction"));
   assert.doesNotMatch(accept, /updateUserById\(found\.id/);
-  assert.match(accept, /existingAppUser\.organizationId !== invitation\.organizationId/);
+  // Cross-org safety now comes from per-organisation provisioning (0199).
+  assert.match(read("drizzle/0199_multi_org_membership.sql"), /AND organization_id = p_organization_id/);
   assert.match(accept, /\$\{internalRoleKey\}::text/);
 });
 

@@ -3,6 +3,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { hasValidMfaPendingMarker } from "./mfa-pending-marker";
+import { anyMembershipMfaPending } from "@/features/auth/active-membership";
 
 /**
  * MFA-ENFORCE-1 — layout-level gate.
@@ -35,7 +36,11 @@ export async function enforceMfaChallengeCleared(): Promise<void> {
 
   let pending = false;
   try {
-    pending = await hasValidMfaPendingMarker(me.id);
+    // Stage 3 — the marker is bound to the membership that owns the
+    // factor; block while ANY membership of this login is pending, so a
+    // company switch cannot skip the challenge.
+    pending =
+      (await hasValidMfaPendingMarker(me.id)) || (await anyMembershipMfaPending());
   } catch {
     return; // marker check failed — fail open, never lock out
   }

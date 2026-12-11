@@ -77,9 +77,10 @@ test("no \"use server\" export takes an org id it does not verify", () => {
     const src = readFileSync(f, "utf8");
     for (const m of src.matchAll(sig)) {
       // Allowed only when the body compares the argument to the caller's
-      // own org (requireOrgId) before use.
+      // own org (requireOrgId) — or, for the company switcher, to the
+      // caller's own memberships (getMyMemberships) — before use.
       const body = src.slice(m.index!, m.index! + 600);
-      if (!/requireOrgId\(\)/.test(body)) offenders.push(`${f}: ${m[1]}`);
+      if (!/requireOrgId\(\)|getMyMemberships\(\)/.test(body)) offenders.push(`${f}: ${m[1]}`);
     }
   }
   assert.deepEqual(offenders, []);

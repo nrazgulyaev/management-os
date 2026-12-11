@@ -238,6 +238,8 @@ export interface CreateTenantResult extends ProvisioningResult {
   adminEmail?: string;
   /** Set only when the password was auto-generated. Show ONCE; never stored. */
   generatedPassword?: string;
+  /** Stage 3 — the admin email already had a login; it got a new membership. */
+  existingLogin?: boolean;
 }
 
 function generatePassword(): string {
@@ -278,31 +280,40 @@ export async function createTenantWithAdminAction(
     if (clash) {
       return { ok: false, error: `Slug "${data.organizationCode}" is already taken.` };
     }
-    const [emailClash] = await db
-      .select({ id: appUsers.id })
-      .from(appUsers)
-      .where(eq(appUsers.email, emailLower))
-      .limit(1);
-    if (emailClash) {
-      return { ok: false, error: `An account with email ${emailLower} already exists.` };
+    // Stage 3 (0199) — the admin email may already have an Arconique login
+    // (e.g. the founder opening a second company). Reuse that login and add
+    // a membership in the new organisation; its password is never touched.
+    let existingAuthId: string | null = null;
+    for (let page = 1; page <= 20 && !existingAuthId; page++) {
+      const { data: list, error: listErr } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (listErr) return { ok: false, error: "Could not check the sign-in directory." };
+      existingAuthId = list.users.find((u) => (u.email ?? "").toLowerCase() === emailLower)?.id ?? null;
+      if (list.users.length < 1000) break;
     }
 
-    // 1) Supabase auth user (email auto-confirmed → can sign in immediately).
-    const password = data.adminPassword ?? generatePassword();
-    const generated = !data.adminPassword;
-    const createdUser = await admin.auth.admin.createUser({
-      email: emailLower,
-      password,
-      email_confirm: true,
-      user_metadata: { full_name: data.adminFullName },
-    });
-    if (createdUser.error || !createdUser.data.user) {
-      return {
-        ok: false,
-        error: createdUser.error?.message ?? "Could not create the admin auth user.",
-      };
+    let password: string | undefined;
+    let generated = false;
+    let authUserId: string;
+    if (existingAuthId) {
+      authUserId = existingAuthId;
+    } else {
+      // 1) Supabase auth user (email auto-confirmed → can sign in immediately).
+      password = data.adminPassword ?? generatePassword();
+      generated = !data.adminPassword;
+      const createdUser = await admin.auth.admin.createUser({
+        email: emailLower,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: data.adminFullName },
+      });
+      if (createdUser.error || !createdUser.data.user) {
+        return {
+          ok: false,
+          error: createdUser.error?.message ?? "Could not create the admin auth user.",
+        };
+      }
+      authUserId = createdUser.data.user.id;
     }
-    const authUserId = createdUser.data.user.id;
 
     try {
       // 2) Org — reuse the constraint-safe path (org insert + productsEnabled +
@@ -355,10 +366,12 @@ export async function createTenantWithAdminAction(
         organizationCode: data.organizationCode,
         adminEmail: emailLower,
         generatedPassword: generated ? password : undefined,
+        existingLogin: Boolean(existingAuthId),
       };
     } catch (inner) {
-      // Roll back the auth user so the email is free to retry.
-      await admin.auth.admin.deleteUser(authUserId).catch(() => {});
+      // Roll back a NEWLY created auth user so the email is free to retry
+      // (never delete a pre-existing login).
+      if (!existingAuthId) await admin.auth.admin.deleteUser(authUserId).catch(() => {});
       return {
         ok: false,
         error: inner instanceof Error ? inner.message : "Tenant provisioning failed",

@@ -3,11 +3,12 @@ import "server-only";
 import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { appUsers, roles, userRoles } from "@/lib/db/schema/identity";
+import { roles, userRoles } from "@/lib/db/schema/identity";
 import { isDbConfigured } from "@/lib/env";
 import { getCurrentAuthUser } from "@/lib/supabase/server";
 import { INTERNAL_ROLES, type CurrentUserContext, type RoleKey } from "./permission-matrix";
 import { deriveAdminFlags } from "./require-super-admin-pure";
+import { getActiveAppUserRow } from "./active-membership";
 
 /**
  * The REAL logged-in user's context, with no impersonation overlay applied.
@@ -47,11 +48,8 @@ export const getBaseUserContext = cache(
       };
     }
 
-    const [user] = await db
-      .select()
-      .from(appUsers)
-      .where(eq(appUsers.authUserId, auth.id))
-      .limit(1);
+    // Stage 3 — the membership picked in the company switcher.
+    const user = await getActiveAppUserRow();
 
     if (!user) {
       return {

@@ -184,20 +184,25 @@ export async function signInAction(
       const { eq } = await import("drizzle-orm");
       const db = getDb();
       if (db) {
-        const [appUser] = await db
-          .select({ id: appUsers.id })
+        // Stage 3 — a login may have one row per company. If ANY of them
+        // has a verified factor, the challenge runs for that row: make its
+        // company the active one and mint the marker for it. The layout
+        // gate blocks every membership while the marker is pending.
+        const memberships = await db
+          .select({ id: appUsers.id, organizationId: appUsers.organizationId })
           .from(appUsers)
-          .where(eq(appUsers.authUserId, authUserId))
-          .limit(1);
-        if (appUser) {
-          const { getMfaStatus } = await import(
-            "@/features/security-baseline/mfa-services"
-          );
+          .where(eq(appUsers.authUserId, authUserId));
+        const { getMfaStatus } = await import(
+          "@/features/security-baseline/mfa-services"
+        );
+        for (const appUser of memberships) {
           const status = await getMfaStatus(appUser.id);
           if (status.verified) {
             const { setMfaPendingMarker } = await import(
               "@/features/security-baseline/mfa-pending-marker"
             );
+            const { setActiveOrgCookie } = await import("./active-membership");
+            await setActiveOrgCookie(appUser.organizationId);
             await setMfaPendingMarker(appUser.id);
             redirect("/login/mfa");
           }
