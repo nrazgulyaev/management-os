@@ -55,6 +55,7 @@ import {
   MAX_TRIAL_EXTENSION_DAYS,
   extendedTrialEnd,
 } from "./trial-extension-pure";
+import { paidThroughAfterPayment } from "@/features/billing/access-pure";
 
 export interface ActionResult {
   ok: boolean;
@@ -156,6 +157,81 @@ export async function extendTrialAction(
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "extend failed" };
+  }
+}
+
+// ============================================================================
+// Stage 6 — Record a payment (manual, no PSP yet)
+//
+// Sets the subscription to active and moves the paid-through date forward by
+// N months, counted from the later of today / the current period end. This
+// is what reopens a company closed by the unpaid lockout.
+// ============================================================================
+
+export async function recordPaymentAction(
+  organizationCode: string,
+  months: number,
+): Promise<ActionResult> {
+  if (!Number.isInteger(months) || months < 1 || months > 36) {
+    return { ok: false, error: "months must be a whole number between 1 and 36" };
+  }
+  try {
+    const { appUserId } = await requireSuperAdmin();
+    const { org, sub } = await loadOrgWithSub(organizationCode);
+    if (sub.status === "purged") {
+      return { ok: false, error: "Subscription is purged — assign a new plan instead." };
+    }
+    const db = getDb();
+    if (!db) throw new Error("Database not configured");
+    const now = new Date();
+    // A lapsed trial / grace / suspension starts a fresh period today.
+    const currentEnd = sub.status === "active" || sub.status === "cancelling" ? sub.currentPeriodEndsAt : null;
+    const newEnd = paidThroughAfterPayment(currentEnd, months, now);
+    const wasClosed = sub.status !== "active" && sub.status !== "trial";
+    await db
+      .update(orgSubscriptions)
+      .set({
+        status: "active",
+        currentPeriodStartsAt: currentEnd && currentEnd > now ? sub.currentPeriodStartsAt : now,
+        currentPeriodEndsAt: newEnd,
+        gracePeriodEndsAt: null,
+        suspendedAt: null,
+        cancelledAt: null,
+        ...(wasClosed ? { reactivatedAt: now, reactivationCount: sub.reactivationCount + 1 } : {}),
+        updatedAt: now,
+      })
+      .where(eq(orgSubscriptions.id, sub.id));
+
+    await recordLifecycleEvent({
+      organizationId: org.id,
+      subscriptionId: sub.id,
+      eventType: sub.status === "active" ? "renewed" : wasClosed ? "reactivated" : "activated",
+      actorKind: "admin",
+      actorUserId: appUserId,
+      payload: {
+        action: "payment_recorded",
+        months,
+        fromStatus: sub.status,
+        previousPeriodEndsAt: sub.currentPeriodEndsAt?.toISOString() ?? null,
+        newPeriodEndsAt: newEnd.toISOString(),
+      },
+    });
+    await recordAuditEvent({
+      actorUserId: appUserId,
+      action: "platform.subscription.payment_recorded",
+      entityType: "organization",
+      entityId: org.id,
+      before: { status: sub.status, currentPeriodEndsAt: sub.currentPeriodEndsAt?.toISOString() ?? null },
+      after: { status: "active", currentPeriodEndsAt: newEnd.toISOString() },
+      metadata: { organizationCode, months },
+    });
+
+    revalidatePath(`/platform/${organizationCode}`);
+    revalidatePath("/platform/organizations");
+    revalidatePath("/platform/audit");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "record payment failed" };
   }
 }
 

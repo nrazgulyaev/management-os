@@ -1,4 +1,5 @@
 import * as React from "react";
+import { BillingGraceBanner } from "@/components/layout/billing-grace-banner";
 import { DemoReadOnlyBanner } from "@/components/layout/demo-read-only-banner";
 import { CompanySwitcher } from "@/components/layout/company-switcher";
 import { DevelopmentSidebar } from "@/components/dashboard/dev-sidebar";
@@ -81,6 +82,7 @@ export async function DevelopmentAppShell({
       <DevelopmentSidebar />
       <div className="flex-1 min-w-0 flex flex-col">
         <DemoReadOnlyBanner />
+        <BillingGraceBanner />
         {trial && <TrialBanner state={trial.state} />}
         <DashboardTopbar
           unreadCount={unreadCount}
