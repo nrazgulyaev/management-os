@@ -4,6 +4,7 @@ import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { MAX_BOOKING_AMOUNT } from "@/features/bookings/schema";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { runBookingAutomationForBooking } from "@/features/booking-automation/services";
 import { z } from "zod";
 import { differenceInCalendarDays } from "date-fns";
 import { getDb } from "@/lib/db/client";
@@ -134,5 +135,11 @@ export async function createBookingByTypeAction(
   });
 
   revalidatePath("/dashboard/bookings");
+  // Booked as confirmed → same automation as calendar/direct bookings.
+  try {
+    await runBookingAutomationForBooking(id);
+  } catch (e) {
+    console.warn("[bookings] booking automation failed", e);
+  }
   redirect(`/dashboard/bookings/${id}`);
 }

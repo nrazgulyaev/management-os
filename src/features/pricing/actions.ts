@@ -21,15 +21,29 @@ import {
 } from "./schema";
 import type { ActionResult } from "@/features/projects/actions";
 
+/**
+ * Forms collect prices in MAJOR units (e.g. 250 or 250.50 USD); storage is
+ * minor units (×100). `minorField` stays accepted for older clients/scripts.
+ */
+function moneyToMinor(
+  raw: Record<string, FormDataEntryValue>,
+  majorField: string,
+  minorField: string,
+): number | null {
+  const major = raw[majorField];
+  if (typeof major === "string" && major.trim() !== "") return Math.round(Number(major) * 100);
+  const minor = raw[minorField];
+  if (typeof minor === "string" && minor.trim() !== "") return Number(minor);
+  return null;
+}
+
 function parseFormFields(form: FormData) {
   const raw = Object.fromEntries(form.entries());
   return {
     ...raw,
     projectId: raw.projectId || null,
     villaId: raw.villaId || null,
-    baseNightlyRateMinor: raw.baseNightlyRateMinor
-      ? Number(raw.baseNightlyRateMinor)
-      : 0,
+    baseNightlyRateMinor: moneyToMinor(raw, "baseNightlyRate", "baseNightlyRateMinor") ?? 0,
     managementFeePercent: raw.managementFeePercent
       ? Number(raw.managementFeePercent)
       : null,
@@ -181,7 +195,7 @@ export async function createRatePlanSeasonAction(
     startsOn: raw.startsOn,
     endsOn: raw.endsOn,
     multiplier: raw.multiplier ? Number(raw.multiplier) : 1,
-    nightlyRateMinor: raw.nightlyRateMinor ? Number(raw.nightlyRateMinor) : null,
+    nightlyRateMinor: moneyToMinor(raw, "nightlyRate", "nightlyRateMinor"),
     minLos: raw.minLos ? Number(raw.minLos) : null,
     maxLos: raw.maxLos ? Number(raw.maxLos) : null,
     stopSell: raw.stopSell === "on" || raw.stopSell === "true",
@@ -245,7 +259,7 @@ export async function upsertRatePlanOverrideAction(
   const parsed = upsertOverrideSchema.safeParse({
     ratePlanId: raw.ratePlanId,
     stayDate: raw.stayDate,
-    nightlyRateMinor: raw.nightlyRateMinor ? Number(raw.nightlyRateMinor) : null,
+    nightlyRateMinor: moneyToMinor(raw, "nightlyRate", "nightlyRateMinor"),
     minLos: raw.minLos ? Number(raw.minLos) : null,
     stopSell: raw.stopSell === "on" || raw.stopSell === "true",
     source: raw.source || "manual",

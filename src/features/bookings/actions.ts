@@ -2,6 +2,7 @@
 
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
+import { runBookingAutomationForBooking } from "@/features/booking-automation/services";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -44,6 +45,17 @@ function isAllowedTransition(
 ): boolean {
   if (from === to) return true; // idempotent re-apply is a no-op, not an attack
   return (table[from] ?? []).includes(to);
+}
+
+/** Statuses that mean "the guest is coming" — automation (cleaning tasks) runs. */
+const AUTOMATION_STATUSES = new Set(["confirmed", "checked_in"]);
+
+async function runAutomationSafely(bookingId: string): Promise<void> {
+  try {
+    await runBookingAutomationForBooking(bookingId);
+  } catch (e) {
+    console.warn("[bookings] booking automation failed", e);
+  }
 }
 
 export async function createBookingAction(
@@ -137,6 +149,10 @@ export async function createBookingAction(
     entityId: id,
     after: { ...d, nights, netExpected },
   });
+
+  // Same automation as calendar/direct bookings (checkout cleaning, arrival
+  // inspection). Idempotent per (rule, booking); best-effort.
+  if (AUTOMATION_STATUSES.has(d.status)) await runAutomationSafely(id);
 
   revalidatePath("/dashboard/bookings");
   redirect(`/dashboard/bookings/${id}`);
@@ -263,6 +279,9 @@ export async function setBookingStatusAction(
     before: { status: before.status },
     after: { status: parsed.data.status },
   });
+  if (AUTOMATION_STATUSES.has(parsed.data.status) && !AUTOMATION_STATUSES.has(before.status)) {
+    await runAutomationSafely(parsed.data.id);
+  }
   revalidatePath("/dashboard/bookings");
   revalidatePath(`/dashboard/bookings/${parsed.data.id}`);
   // A desk check-in/out also moves the Front office boards.

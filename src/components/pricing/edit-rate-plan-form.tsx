@@ -113,12 +113,13 @@ export function EditRatePlanForm({
               className={inputCls}
             />
           </Field>
-          <Field label="Base nightly rate (minor units)">
+          <Field label="Base nightly rate (e.g. 250 = 250 USD)">
             <input
               type="number"
-              name="baseNightlyRateMinor"
+              name="baseNightlyRate"
               min={0}
-              defaultValue={plan.baseNightlyRateMinor}
+              step="0.01"
+              defaultValue={Number(plan.baseNightlyRateMinor) / 100}
               className={inputCls}
             />
           </Field>
