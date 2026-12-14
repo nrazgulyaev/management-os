@@ -87,7 +87,8 @@ export function TransactionModalForm({
     const transactionDate = String(formData.get("transactionDate") ?? "");
     const categoryId = String(formData.get("categoryId") ?? "");
     const projectId = String(formData.get("projectId") ?? "");
-    const fxRate = String(formData.get("fxRateAtTransaction") ?? "1.0").trim();
+    // Empty = today's rate (resolved server-side for non-USD currencies).
+    const fxRate = String(formData.get("fxRateAtTransaction") ?? "").trim() || "1";
     const counterpartyName = String(
       formData.get("counterpartyName") ?? "",
     ).trim();
@@ -310,14 +311,14 @@ export function TransactionModalForm({
                 />
               </Field>
               <Field
-                label="FX rate at transaction"
-                hint="Source currency → USD. Use 1.0 for USD accounts."
+                label="Exchange rate (units per 1 USD)"
+                hint="e.g. 16300 for IDR. Leave empty to use today's rate automatically."
               >
                 <input
                   name="fxRateAtTransaction"
                   type="text"
                   pattern="^\d+(\.\d+)?$"
-                  defaultValue="1.0"
+                  placeholder="auto"
                   className={inputCls}
                 />
               </Field>

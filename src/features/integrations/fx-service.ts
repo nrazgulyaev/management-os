@@ -1,4 +1,5 @@
 import "server-only";
+import { PINNED_USD_RATES } from "@/lib/money/fx-pinned";
 
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
@@ -19,14 +20,9 @@ import { getDb, rowsOf } from "@/lib/db/client";
  *   - ALPHAVANTAGE_API_KEY    free tier at alphavantage.co
  */
 
-const PINNED_RATES: Record<string, number> = {
-  "USD/IDR": 15_800,
-  "USD/EUR": 0.92,
-  "USD/SGD": 1.35,
-  "USD/RUB": 90,
-  "USD/CNY": 7.2,
-  "USD/USDT": 1.0,
-};
+const PINNED_RATES: Record<string, number> = Object.fromEntries(
+  Object.entries(PINNED_USD_RATES).map(([ccy, rate]) => [`USD/${ccy}`, rate]),
+);
 
 const ALPHA_VANTAGE_BASE = "https://www.alphavantage.co/query";
 const CACHE_TTL_HOURS = 24;

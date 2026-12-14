@@ -9,6 +9,8 @@ import {
 } from "@/lib/db/schema/dev-finance";
 import { requireOrgId } from "@/features/auth/require-org";
 import { requireInternalUser } from "@/features/auth/permissions";
+import { getFxRate } from "@/features/integrations/fx-service";
+import { needsFxResolution } from "@/lib/money/fx-pinned";
 import {
   recordTransactionInTx,
   type RecordTransactionInput,
@@ -30,6 +32,12 @@ export async function recordTransaction(
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const db = requireDb();
+  // Placeholder rate 1 on a non-USD amount → today's rate (cache/live/pinned),
+  // resolved BEFORE the DB transaction (may hit the network).
+  if (needsFxResolution(input.currency, input.fxRateAtTransaction)) {
+    const { rate } = await getFxRate("USD", input.currency);
+    if (rate > 0 && rate !== 1) input = { ...input, fxRateAtTransaction: rate.toFixed(8) };
+  }
   return await db.transaction(async (tx) => {
     const res = await recordTransactionInTx(tx, organizationId, input);
     // GL (Phase 4 #4): post the bank row in the same transaction.
