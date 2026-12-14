@@ -60,6 +60,7 @@ export type CreateContractGroupResult =
 export async function convertReservationToContract(
   formData: FormData,
 ): Promise<CreateContractGroupResult> {
+  await requireInternalUser();
   const parsed = convertReservationSchema.safeParse({
     reservationId: formData.get("reservationId"),
     templateId: formData.get("templateId"),
@@ -132,7 +133,12 @@ export async function convertReservationToContract(
   const [template] = await db
     .select()
     .from(contractTemplates)
-    .where(eq(contractTemplates.id, data.templateId))
+    .where(
+      and(
+        eq(contractTemplates.id, data.templateId),
+        eq(contractTemplates.organizationId, organizationId),
+      ),
+    )
     .limit(1);
   if (!template || !template.isActive) {
     return { ok: false, error: "Contract template not found or inactive." };
@@ -185,13 +191,26 @@ export async function convertReservationToContract(
   const [scheme] = await db
     .select()
     .from(salesSchemes)
-    .where(eq(salesSchemes.id, data.salesSchemeId))
+    .where(
+      and(
+        eq(salesSchemes.id, data.salesSchemeId),
+        eq(salesSchemes.organizationId, organizationId),
+      ),
+    )
     .limit(1);
-  if (!scheme) return { ok: false, error: "Sales scheme not found." };
+  if (!scheme || !scheme.isActive) {
+    return { ok: false, error: "Payment scheme not found or archived." };
+  }
+  if (scheme.projectId && scheme.projectId !== reservation.projectId) {
+    return { ok: false, error: "This payment scheme belongs to another project." };
+  }
   const schemeMilestones = await db
     .select()
     .from(salesSchemeMilestones)
     .where(eq(salesSchemeMilestones.salesSchemeId, data.salesSchemeId));
+  if (schemeMilestones.length === 0) {
+    return { ok: false, error: "Payment scheme has no payments." };
+  }
 
   const milestoneTpls: MilestoneInstanceTemplate[] = schemeMilestones
     .sort((a, b) => a.sequence - b.sequence)
