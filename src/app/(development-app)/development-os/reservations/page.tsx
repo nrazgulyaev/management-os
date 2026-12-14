@@ -84,7 +84,7 @@ export default async function ReservationsPage() {
     safeQuery("sales schemes", getSalesSchemes(), [], 4000),
   ]);
   const templateOptions = templates.map((t) => ({ id: t.id, name: t.name }));
-  const schemeOptions = schemes.map((s) => ({ id: s.id, name: s.name }));
+  const schemeOptions = schemes.map((s) => ({ id: s.id, name: s.name, projectId: s.projectId }));
   const active = reservations.filter(
     (r) => r.status === "active" || r.status === "pending_payment",
   );
@@ -203,7 +203,9 @@ export default async function ReservationsPage() {
                               reservationId={r.id}
                               reservationLabel={`${r.contactFullName} · ${r.villaCode}`}
                               contractTemplates={templateOptions}
-                              salesSchemes={schemeOptions}
+                              salesSchemes={schemeOptions.filter(
+                                (s) => !s.projectId || s.projectId === r.projectId,
+                              )}
                               suggestedTotalUsd={
                                 Number(r.priceLockedUsdMinor) / 100
                               }

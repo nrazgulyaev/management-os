@@ -177,7 +177,11 @@ export const reservations = pgTable(
 
 export const contractTemplates = pgTable("contract_templates", {
   id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull().unique(),
+  /** Owning company (mig 0204). Name is unique per company. */
+  organizationId: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
   description: text("description"),
   /** 'off_plan' | 'completed_villa' | 'both' */
   applicableTo: text("applicable_to").notNull().default("both"),
@@ -187,7 +191,7 @@ export const contractTemplates = pgTable("contract_templates", {
   }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [uniqueIndex("contract_templates_org_name_key").on(t.organizationId, t.name)]);
 
 export const contractTemplateComponents = pgTable(
   "contract_template_components",
@@ -231,6 +235,10 @@ export const salesSchemes = pgTable(
   "sales_schemes",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /** Owning company (mig 0204). projectId NULL = company-wide scheme. */
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
     projectId: uuid("project_id").references(() => projects.id, {
       onDelete: "cascade",
     }),
@@ -244,7 +252,10 @@ export const salesSchemes = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("sales_schemes_project_idx").on(t.projectId)],
+  (t) => [
+    index("sales_schemes_project_idx").on(t.projectId),
+    index("sales_schemes_org_idx").on(t.organizationId),
+  ],
 );
 
 export const salesSchemeMilestones = pgTable(
