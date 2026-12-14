@@ -28,10 +28,15 @@ import { documents } from "@/lib/db/schema/documents";
 import { drawings, drawingRevisions } from "@/lib/db/schema/drawings";
 import { qualityStandards } from "@/lib/db/schema/method-quality";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { requireInternalUser } from "@/features/auth/permissions";
+import { canManageEntity, requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
 import { isUniqueViolation } from "@/lib/db/errors";
+import {
+  registerUploadedFile,
+  targetInOrg,
+  uploadedFileSchema,
+} from "./kb-upload-server";
 import {
   KB_BUCKET,
   KB_UPLOAD_RULES,
@@ -43,34 +48,12 @@ import {
 export type KbActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const requestSchema = z.object({
-  target: z.enum(["drawing", "quality_standard"]),
+  target: z.enum(["drawing", "quality_standard", "project_document", "permit"]),
   targetId: z.string().uuid(),
   fileName: z.string().min(1).max(255),
   mimeType: z.string().min(1).max(120),
   sizeBytes: z.number().int().positive(),
 });
-
-async function targetInOrg(
-  target: KbUploadTarget,
-  targetId: string,
-  organizationId: string,
-): Promise<boolean> {
-  const db = requireDb();
-  if (target === "drawing") {
-    const [row] = await db
-      .select({ id: drawings.id })
-      .from(drawings)
-      .where(and(eq(drawings.id, targetId), eq(drawings.organizationId, organizationId)))
-      .limit(1);
-    return Boolean(row);
-  }
-  const [row] = await db
-    .select({ id: qualityStandards.id })
-    .from(qualityStandards)
-    .where(and(eq(qualityStandards.id, targetId), eq(qualityStandards.organizationId, organizationId)))
-    .limit(1);
-  return Boolean(row);
-}
 
 export async function requestKbUploadAction(
   input: z.input<typeof requestSchema>,
@@ -87,6 +70,12 @@ export async function requestKbUploadAction(
   if (sizeBytes > rules.maxBytes) {
     return { ok: false, error: `File is too large — the limit is ${Math.round(rules.maxBytes / 1048576)} MB.` };
   }
+  if (
+    (target === "project_document" || target === "permit") &&
+    !(await canManageEntity("document"))
+  ) {
+    return { ok: false, error: "Not authorised to upload documents." };
+  }
   if (!(await targetInOrg(target, targetId, organizationId))) {
     return { ok: false, error: "Not found in your organization." };
   }
@@ -97,63 +86,6 @@ export async function requestKbUploadAction(
   const { data, error } = await admin.storage.from(KB_BUCKET).createSignedUploadUrl(path);
   if (error || !data) return { ok: false, error: "Could not start the upload. Try again." };
   return { ok: true, signedUrl: data.signedUrl, path };
-}
-
-const uploadedFileSchema = z.object({
-  path: z.string().min(1).max(500),
-  fileName: z.string().min(1).max(255),
-  mimeType: z.string().min(1).max(120),
-  sizeBytes: z.number().int().positive(),
-});
-
-/** Verify a client-reported upload and record it as a `documents` row. */
-async function registerUploadedFile(
-  organizationId: string,
-  target: KbUploadTarget,
-  targetId: string,
-  file: z.infer<typeof uploadedFileSchema>,
-  title: string,
-  uploadedBy: string | null,
-): Promise<KbActionResult<{ documentId: string }>> {
-  const rules = KB_UPLOAD_RULES[target];
-  // The path came back from the client: it must be one WE issued for this
-  // org + target (prefix + server uuid shape), never an arbitrary object.
-  const prefix = kbPathPrefix(organizationId, target, targetId);
-  const rest = file.path.startsWith(prefix) ? file.path.slice(prefix.length) : "";
-  if (!/^[0-9a-f-]{36}\.[a-z0-9]{2,5}$/.test(rest)) return { ok: false, error: "Upload not recognised." };
-  if (!rules.mimeTypes.includes(file.mimeType) || file.sizeBytes > rules.maxBytes) {
-    return { ok: false, error: "Upload not recognised." };
-  }
-  const admin = getSupabaseAdmin();
-  if (!admin) return { ok: false, error: "File storage is not configured." };
-  const { data: exists } = await admin.storage.from(KB_BUCKET).exists(file.path);
-  if (!exists) return { ok: false, error: "The file did not reach storage. Upload it again." };
-
-  const db = requireDb();
-  try {
-    const [doc] = await db
-      .insert(documents)
-      .values({
-        organizationId,
-        title,
-        documentType: target === "drawing" ? "drawing" : "photo",
-        entityType: target,
-        entityId: targetId,
-        storageBucket: KB_BUCKET,
-        storagePath: file.path,
-        fileName: file.fileName,
-        mimeType: file.mimeType,
-        sizeBytes: file.sizeBytes,
-        visibility: "operator_only",
-        status: "active",
-        uploadedBy,
-      })
-      .returning({ id: documents.id });
-    return { ok: true, documentId: doc!.id };
-  } catch (e) {
-    if (isUniqueViolation(e)) return { ok: false, error: "This file was already attached." };
-    throw e;
-  }
 }
 
 const drawingRevisionUploadSchema = z.object({
