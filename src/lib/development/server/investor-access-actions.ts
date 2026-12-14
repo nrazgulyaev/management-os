@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq, and, sql, gte } from "drizzle-orm";
+import { eq, and, sql, gte, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { requireDb, getDb, rowsOf } from "@/lib/db/client";
 import { appUsers, roles } from "@/lib/db/schema/identity";
@@ -10,6 +10,9 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { sendDevOsEmail } from "./email";
+import { authEmailLinkOrigin } from "@/lib/auth/email-link-origin";
+// Generic one-time "set your password" link (/auth/confirm → /reset-password).
+import { buildBuyerInviteLink as buildSetPasswordLink } from "@/lib/buyer-portal/invite-pure";
 import { REPORTING_LANGUAGES } from "@/lib/development/constants/investor-constants";
 
 /**
@@ -26,7 +29,13 @@ import { REPORTING_LANGUAGES } from "@/lib/development/constants/investor-consta
  *      Otherwise, log a `dry_run_grant` event and instruct the
  *      operator to create the auth user manually via the Supabase
  *      Dashboard.
- *   5. Send welcome email (uses existing `sendDevOsEmail` which
+ *   5. "Sign-in link" method (UI value `magic_link`): mint a one-time
+ *      set-password link (Supabase recovery token → /auth/confirm →
+ *      /reset-password). It goes into the welcome email AND is returned to
+ *      the staff member, who can forward it (e.g. WhatsApp) when email is
+ *      not configured. Before this the method created a password-less login
+ *      and told the investor to use a "Supabase email" nobody ever sent.
+ *      Send welcome email (uses existing `sendDevOsEmail` which
  *      respects EMAIL_DRY_RUN).
  *   6. Audit-log every step to dev_notification_delivery_log.
  *
@@ -41,6 +50,8 @@ import { REPORTING_LANGUAGES } from "@/lib/development/constants/investor-consta
  */
 
 const RATE_LIMIT_PER_HOUR = 5;
+/** Audit templates that count toward the per-staff hourly limit. */
+const RATE_LIMITED_TEMPLATES = ["grant_access_audit", "signin_link_audit"] as const;
 const PORTAL_BASE_URL =
   process.env.NEXT_PUBLIC_INVESTOR_PORTAL_URL ?? "https://app.arconique.com/investor-portal";
 
@@ -62,6 +73,12 @@ export interface GrantAccessResult {
   appUserId: string;
   /** Notes — usually the next manual step when in dry-run. */
   notes: string;
+  /**
+   * One-time set-password link (sign-in-link method only; null otherwise or
+   * when it could not be created). Shown once to the staff member so they can
+   * forward it; never logged or stored.
+   */
+  setPasswordLink: string | null;
 }
 
 export async function grantInvestorPortalAccess(
@@ -104,7 +121,7 @@ export async function grantInvestorPortalAccess(
       .from(devNotificationDeliveryLog)
       .where(
         and(
-          eq(devNotificationDeliveryLog.templateName, "grant_access_audit"),
+          inArray(devNotificationDeliveryLog.templateName, [...RATE_LIMITED_TEMPLATES]),
           eq(devNotificationDeliveryLog.recipientUserId, staffUserId),
           gte(devNotificationDeliveryLog.createdAt, oneHourAgo),
         ),
@@ -261,7 +278,13 @@ export async function grantInvestorPortalAccess(
     return { appUserId: up.id };
   });
 
-  // 7. Send welcome email (dry-run unless EMAIL_DRY_RUN=0 + RESEND_API_KEY).
+  // 7. Sign-in-link method: mint the one-time set-password link.
+  let setPasswordLink: string | null = null;
+  if (parsed.authMethod === "magic_link" && admin && authUserId) {
+    setPasswordLink = await mintSetPasswordLink(parsed.email);
+  }
+
+  // 8. Send welcome email (dry-run unless EMAIL_DRY_RUN=0 + RESEND_API_KEY).
   const emailResult = await sendDevOsEmail({
     to: parsed.email,
     toName: investor.legalName,
@@ -272,6 +295,7 @@ export async function grantInvestorPortalAccess(
       authMethod: parsed.authMethod,
       initialPassword:
         parsed.authMethod === "password" ? parsed.initialPassword! : null,
+      setPasswordLink,
       portalUrl: PORTAL_BASE_URL,
       language: parsed.language,
     }),
@@ -281,6 +305,7 @@ export async function grantInvestorPortalAccess(
       authMethod: parsed.authMethod,
       initialPassword:
         parsed.authMethod === "password" ? parsed.initialPassword! : null,
+      setPasswordLink,
       portalUrl: PORTAL_BASE_URL,
       language: parsed.language,
     }),
@@ -292,7 +317,7 @@ export async function grantInvestorPortalAccess(
     },
   });
 
-  // 8. Audit-log the grant action itself (the rate-limit counter
+  // 9. Audit-log the grant action itself (the rate-limit counter
   // reads this row).
   await db.insert(devNotificationDeliveryLog).values({
     organizationId: investorOrgId,
@@ -324,8 +349,147 @@ export async function grantInvestorPortalAccess(
     appUserId: result.appUserId,
     notes: dryRun
       ? `DRY RUN: SUPABASE_SERVICE_ROLE_KEY not set. Create the auth user manually in the Supabase Dashboard, then UPDATE app_users SET auth_user_id = '<uid>', status = 'active' WHERE id = '${result.appUserId}'.`
-      : `Granted. Welcome email ${emailResult.status === "sent" ? "delivered" : "queued (dry-run)"}.`,
+      : grantNotes({
+          emailSent: emailResult.status === "sent",
+          wantedLink: parsed.authMethod === "magic_link",
+          hasLink: setPasswordLink !== null,
+        }),
+    setPasswordLink,
   };
+}
+
+function grantNotes(a: { emailSent: boolean; wantedLink: boolean; hasLink: boolean }): string {
+  const mail = a.emailSent
+    ? "Welcome email sent."
+    : "Email is not configured, so nothing was emailed.";
+  if (!a.wantedLink) return `Access granted. ${mail}`;
+  if (!a.hasLink) {
+    return `Access granted, but the sign-in link could not be created. ${mail} Use "Send new sign-in link".`;
+  }
+  return a.emailSent
+    ? `Access granted. ${mail} You can also forward the link below.`
+    : `Access granted. ${mail} Send the investor the link below (e.g. via WhatsApp).`;
+}
+
+/**
+ * One-time set-password link for an existing Supabase login. Opens
+ * /auth/confirm (server-side verifyOtp, works on any device) → the investor
+ * chooses a password → signs in → lands on /investor-portal. Valid once,
+ * ~1 hour. Returns null if Supabase refuses.
+ */
+async function mintSetPasswordLink(email: string): Promise<string | null> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return null;
+  const generated = await admin.auth.admin.generateLink({ type: "recovery", email });
+  const hashedToken = generated.data?.properties?.hashed_token;
+  if (!hashedToken) return null;
+  return buildSetPasswordLink(await authEmailLinkOrigin(), hashedToken);
+}
+
+const signInLinkSchema = z.object({ investorId: z.string().uuid() });
+
+/**
+ * Send (and return) a fresh one-time sign-in link to an investor who already
+ * has portal access — for a first invite that expired, a lost password, or
+ * when the investor never received the email. Org-scoped; shares the grant
+ * rate limit; audit-logged.
+ */
+export async function sendInvestorSignInLink(
+  input: z.input<typeof signInLinkSchema>,
+): Promise<{ setPasswordLink: string; emailSent: boolean; email: string }> {
+  const parsed = signInLinkSchema.parse(input);
+  const ctx = await requireInternalUser();
+  const staffUserId = ctx.appUser?.id ?? null;
+  const organizationId = await requireOrgId();
+  const db = requireDb();
+
+  if (staffUserId) {
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const [{ count }] = (await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(devNotificationDeliveryLog)
+      .where(
+        and(
+          inArray(devNotificationDeliveryLog.templateName, [...RATE_LIMITED_TEMPLATES]),
+          eq(devNotificationDeliveryLog.recipientUserId, staffUserId),
+          gte(devNotificationDeliveryLog.createdAt, oneHourAgo),
+        ),
+      )) as Array<{ count: number }>;
+    if (count >= RATE_LIMIT_PER_HOUR) {
+      throw new Error(
+        `Rate limit: ${RATE_LIMIT_PER_HOUR} invites per staff per hour. Try again later.`,
+      );
+    }
+  }
+
+  const [investor] = await db
+    .select({
+      id: investors.id,
+      legalName: investors.legalName,
+      reportingLanguage: investors.reportingLanguage,
+    })
+    .from(investors)
+    .where(and(eq(investors.id, parsed.investorId), eq(investors.organizationId, organizationId)))
+    .limit(1);
+  if (!investor) throw new Error("Investor not found");
+
+  const [user] = await db
+    .select({ id: appUsers.id, email: appUsers.email, authUserId: appUsers.authUserId, status: appUsers.status })
+    .from(appUsers)
+    .where(and(eq(appUsers.investorId, investor.id), eq(appUsers.organizationId, organizationId)))
+    .limit(1);
+  if (!user || (user.status !== "active" && user.status !== "invited")) {
+    throw new Error("This investor has no active portal access. Grant access first.");
+  }
+  if (!user.authUserId) {
+    throw new Error("The portal login was never created (granted in dry-run). Revoke and grant again.");
+  }
+
+  const link = await mintSetPasswordLink(user.email);
+  if (!link) throw new Error("Could not create the sign-in link. Check the Supabase service key and try again.");
+
+  const language = (REPORTING_LANGUAGES as readonly string[]).includes(investor.reportingLanguage)
+    ? (investor.reportingLanguage as WelcomeArgs["language"])
+    : "en";
+  const args: WelcomeArgs = {
+    legalName: investor.legalName,
+    welcomeMessage: null,
+    authMethod: "magic_link",
+    initialPassword: null,
+    setPasswordLink: link,
+    portalUrl: PORTAL_BASE_URL,
+    language,
+  };
+  const mail = await sendDevOsEmail({
+    to: user.email,
+    toName: investor.legalName,
+    subject: language === "ru" ? "Ссылка для входа в Инвесторский портал Arconique" : "Your Arconique Investor Portal sign-in link",
+    bodyHtml: buildWelcomeBodyHtml(args),
+    bodyText: buildWelcomeBodyText(args),
+    metadata: {
+      triggerEntityType: "investor_portal_access",
+      triggerEntityId: investor.id,
+      templateName: "investor_portal_signin_link",
+      recipientUserId: user.id,
+    },
+  });
+
+  // Audit row (also the rate-limit counter). The link itself is never stored.
+  await db.insert(devNotificationDeliveryLog).values({
+    organizationId,
+    triggerEntityType: "investor_portal_access",
+    triggerEntityId: investor.id,
+    recipientUserId: staffUserId,
+    recipientAddress: user.email,
+    channel: "in_app",
+    templateName: "signin_link_audit",
+    subject: `Sent a new portal sign-in link to ${investor.legalName}`,
+    body: JSON.stringify({ investorId: investor.id, emailSent: mail.status === "sent" }),
+    status: "sent",
+    sentAt: new Date(),
+  });
+
+  return { setPasswordLink: link, emailSent: mail.status === "sent", email: user.email };
 }
 
 const revokeSchema = z.object({
@@ -475,6 +639,8 @@ export async function getInvestorAccessStatus(
       grantedAt: null,
     };
   }
+  // TENANCY — only this org's portal login for the investor.
+  const organizationId = await requireOrgId();
   const [u] = await db
     .select({
       id: appUsers.id,
@@ -484,7 +650,7 @@ export async function getInvestorAccessStatus(
       createdAt: appUsers.createdAt,
     })
     .from(appUsers)
-    .where(eq(appUsers.investorId, investorId))
+    .where(and(eq(appUsers.investorId, investorId), eq(appUsers.organizationId, organizationId)))
     .limit(1);
   if (!u) {
     return {
@@ -516,6 +682,8 @@ interface WelcomeArgs {
   welcomeMessage: string | null;
   authMethod: "magic_link" | "password";
   initialPassword: string | null;
+  /** One-time set-password link (sign-in-link method). */
+  setPasswordLink?: string | null;
   portalUrl: string;
   language: "en" | "ru" | "id" | "zh";
 }
@@ -530,7 +698,9 @@ function buildWelcomeBodyText(a: WelcomeArgs): string {
       `Войдите по адресу: ${a.portalUrl}`,
       a.authMethod === "password"
         ? `Временный пароль: ${a.initialPassword}\nПожалуйста, измените его при первом входе.`
-        : `Используйте ссылку входа в письме от Supabase Auth.`,
+        : a.setPasswordLink
+          ? `Откройте эту ссылку, чтобы задать пароль (работает один раз, около часа):\n${a.setPasswordLink}\nПотом входите на ${a.portalUrl} с этой почтой и паролем.`
+          : `Ссылку для входа вам пришлёт менеджер Arconique.`,
       ``,
       `С уважением, команда Arconique.`,
     ].join("\n");
@@ -544,7 +714,9 @@ function buildWelcomeBodyText(a: WelcomeArgs): string {
     `Sign in at: ${a.portalUrl}`,
     a.authMethod === "password"
       ? `Temporary password: ${a.initialPassword}\nPlease change it on first sign-in.`
-      : `Use the magic link in your Supabase auth email.`,
+      : a.setPasswordLink
+        ? `Open this link to set your password (it works once and expires in about an hour):\n${a.setPasswordLink}\nAfterwards, sign in at ${a.portalUrl} with this email and your password.`
+        : `Your Arconique account manager will send you a sign-in link.`,
     ``,
     `If you have questions, reply to this email or contact your account manager.`,
     ``,
@@ -556,9 +728,17 @@ function buildWelcomeBodyText(a: WelcomeArgs): string {
 function buildWelcomeBodyHtml(a: WelcomeArgs): string {
   const text = buildWelcomeBodyText(a);
   // Simple HTML wrapper around the text body — no marketing chrome.
-  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  return `<div style="font-family: -apple-system, sans-serif; font-size: 14px; line-height: 1.6; color: #333; max-width: 600px;">${escaped
+  const esc = (v: string) =>
+    v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const linkLabel = a.language === "ru" ? "Задать пароль" : "Set your password";
+  return `<div style="font-family: -apple-system, sans-serif; font-size: 14px; line-height: 1.6; color: #333; max-width: 600px;">${text
     .split("\n")
-    .map((l) => (l.length === 0 ? "<br>" : `<p style="margin: 0 0 8px;">${l}</p>`))
+    .map((l) =>
+      l.length === 0
+        ? "<br>"
+        : a.setPasswordLink && l === a.setPasswordLink
+          ? `<p style="margin: 0 0 8px;"><a href="${esc(l)}">${linkLabel}</a></p>`
+          : `<p style="margin: 0 0 8px;">${esc(l)}</p>`,
+    )
     .join("\n")}</div>`;
 }
