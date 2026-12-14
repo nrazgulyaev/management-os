@@ -62,6 +62,11 @@ export function PortalShell({
           icon: "commitments",
         },
         {
+          href: "/investor-portal/costs",
+          label: "Project costs",
+          icon: "forecasts",
+        },
+        {
           href: "/investor-portal/forecasts",
           label: "Forecasts",
           icon: "forecasts",
