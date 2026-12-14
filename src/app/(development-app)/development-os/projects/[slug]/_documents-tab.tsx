@@ -2,10 +2,10 @@
 
 /**
  * Project Documents tab — lists documents indexed against this project and an
- * attach/record control. Reuses the existing `documents` table via the
- * co-located org-scoped server actions. Real bytes live in Supabase Storage;
- * operators attach an already-uploaded object by bucket/path, or record a
- * reference document.
+ * attach control. Choosing a file uploads it straight to Supabase Storage
+ * (signed upload, up to 50 MB) and indexes it against the project; with no
+ * file, a reference-only document is recorded. Each row with a file has an
+ * Open link (org-scoped signed-URL redirect).
  */
 
 import * as React from "react";
@@ -17,6 +17,9 @@ import {
   createProjectDocumentAction,
   archiveProjectDocumentAction,
 } from "./_document-actions";
+import { completeProjectDocumentUploadAction } from "@/lib/development/server/documents/project-file-actions";
+import { uploadKbFile } from "@/components/development/knowledge-base/kb-upload";
+import { KB_UPLOAD_RULES } from "@/lib/development/knowledge-base/kb-upload-rules";
 import type { ProjectDocumentRow } from "@/lib/development/server/documents/project-documents-queries";
 
 const DOCUMENT_TYPES = [
@@ -59,9 +62,9 @@ export function ProjectDocumentsTab({
     React.useState<(typeof DOCUMENT_TYPES)[number]>("contract");
   const [visibility, setVisibility] =
     React.useState<(typeof VISIBILITIES)[number]>("internal");
-  const [fileName, setFileName] = React.useState("");
-  const [storageBucket, setStorageBucket] = React.useState("");
-  const [storagePath, setStoragePath] = React.useState("");
+  const fileRef = React.useRef<HTMLInputElement>(null);
+  const [progress, setProgress] = React.useState<number | null>(null);
+  const uploadRules = KB_UPLOAD_RULES.project_document;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -70,27 +73,44 @@ export function ProjectDocumentsTab({
       setError("A title is required.");
       return;
     }
+    const file = fileRef.current?.files?.[0];
     start(async () => {
-      const res = await createProjectDocumentAction({
-        projectId,
-        slug,
-        title: title.trim(),
-        documentType,
-        visibility,
-        fileName: fileName.trim() || undefined,
-        storageBucket: storageBucket.trim() || undefined,
-        storagePath: storagePath.trim() || undefined,
-      });
-      if (!res.ok) {
-        setError(res.error);
-        return;
+      try {
+        let res: { ok: true } | { ok: false; error: string };
+        if (file) {
+          setProgress(0);
+          const uploaded = await uploadKbFile("project_document", projectId, file, setProgress);
+          res = await completeProjectDocumentUploadAction({
+            projectId,
+            slug,
+            title: title.trim(),
+            documentType,
+            visibility,
+            file: uploaded,
+          });
+        } else {
+          // No file: record a reference-only document (e.g. original kept offline).
+          res = await createProjectDocumentAction({
+            projectId,
+            slug,
+            title: title.trim(),
+            documentType,
+            visibility,
+          });
+        }
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
+        setTitle("");
+        if (fileRef.current) fileRef.current.value = "";
+        setOpen(false);
+        router.refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Upload failed.");
+      } finally {
+        setProgress(null);
       }
-      setTitle("");
-      setFileName("");
-      setStorageBucket("");
-      setStoragePath("");
-      setOpen(false);
-      router.refresh();
     });
   }
 
@@ -160,34 +180,25 @@ export function ProjectDocumentsTab({
                   ))}
                 </select>
               </label>
-              <label className="block text-sm">
-                <span className="text-ink-secondary">File name (optional)</span>
-                <input
-                  type="text"
-                  value={fileName}
-                  onChange={(e) => setFileName(e.target.value)}
-                  className="mt-1 block w-full rounded border border-line-soft p-2 text-sm"
-                />
-              </label>
-              <label className="block text-sm">
-                <span className="text-ink-secondary">Storage bucket (optional)</span>
-                <input
-                  type="text"
-                  value={storageBucket}
-                  onChange={(e) => setStorageBucket(e.target.value)}
-                  className="mt-1 block w-full rounded border border-line-soft p-2 text-xs font-mono"
-                />
-              </label>
             </div>
             <label className="block text-sm">
-              <span className="text-ink-secondary">Storage path (optional)</span>
+              <span className="text-ink-secondary">File</span>
               <input
-                type="text"
-                value={storagePath}
-                onChange={(e) => setStoragePath(e.target.value)}
-                placeholder="project/<id>/contracts/main.pdf"
-                className="mt-1 block w-full rounded border border-line-soft p-2 text-xs font-mono"
+                ref={fileRef}
+                type="file"
+                accept={uploadRules.accept}
+                onChange={(e) => {
+                  const picked = e.target.files?.[0];
+                  if (picked && !title.trim()) {
+                    setTitle(picked.name.replace(/\.[^.]+$/, ""));
+                  }
+                }}
+                className="mt-1 block w-full text-sm"
               />
+              <span className="mt-1 block text-[11px] text-ink-tertiary">
+                {uploadRules.label}. Leave empty to record a reference only
+                (e.g. the original is kept offline).
+              </span>
             </label>
             <div className="flex items-center gap-2">
               <button
@@ -195,7 +206,11 @@ export function ProjectDocumentsTab({
                 disabled={pending}
                 className="btn btn-dark btn-sm"
               >
-                {pending ? "Saving…" : "Attach document"}
+                {progress !== null
+                  ? `Uploading… ${progress}%`
+                  : pending
+                    ? "Saving…"
+                    : "Save document"}
               </button>
               <button
                 type="button"
@@ -253,7 +268,20 @@ export function ProjectDocumentsTab({
                   </HandoffBadge>
                 </TD>
                 <TD className="text-xs">{d.visibility}</TD>
-                <TD className="text-xs font-mono">{d.fileName ?? "—"}</TD>
+                <TD className="text-xs font-mono">
+                  {d.storagePath ? (
+                    <a
+                      href={`/api/documents/${d.id}/download`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      {d.fileName ?? "Open"}
+                    </a>
+                  ) : (
+                    (d.fileName ?? "—")
+                  )}
+                </TD>
                 <TD className="text-xs">{d.createdAt}</TD>
                 <TD>
                   <HandoffBadge tone={d.status === "active" ? "ok" : "soft"}>

@@ -233,11 +233,44 @@ export async function getPermit(permitId: string) {
     )
     .limit(1);
   if (!row) return null;
+  // Join the document itself (org-scoped) so the page shows a title and an
+  // Open link instead of a bare UUID; archived documents drop out.
   const docs = await db
-    .select()
+    .select({
+      id: projectPermitDocuments.id,
+      documentId: projectPermitDocuments.documentId,
+      documentRole: projectPermitDocuments.documentRole,
+      title: documents.title,
+      fileName: documents.fileName,
+      hasFile: sql<boolean>`(${documents.storagePath} IS NOT NULL AND ${documents.storagePath} <> '')`,
+    })
     .from(projectPermitDocuments)
-    .where(eq(projectPermitDocuments.permitId, permitId));
-  return { permit: row, documents: docs };
+    .innerJoin(documents, eq(documents.id, projectPermitDocuments.documentId))
+    .where(
+      and(
+        eq(projectPermitDocuments.permitId, permitId),
+        eq(documents.organizationId, organizationId),
+        eq(documents.status, "active"),
+      ),
+    );
+  // Project documents that could be linked to this permit (not yet linked).
+  const linked = new Set(docs.map((d) => d.documentId));
+  const projectDocs = (
+    await db
+      .select({ id: documents.id, title: documents.title })
+      .from(documents)
+      .where(
+        and(
+          eq(documents.organizationId, organizationId),
+          eq(documents.entityType, "project"),
+          eq(documents.entityId, row.projectId),
+          eq(documents.status, "active"),
+        ),
+      )
+      .orderBy(asc(documents.title))
+      .limit(200)
+  ).filter((d) => !linked.has(d.id));
+  return { permit: row, documents: docs, linkableDocuments: projectDocs };
 }
 
 async function revalidatePermits(projectId: string): Promise<void> {

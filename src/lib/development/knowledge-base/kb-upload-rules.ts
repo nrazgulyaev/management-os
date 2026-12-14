@@ -1,13 +1,33 @@
 /**
- * PROD-6 — pure upload rules for knowledge-base files (shared by the client
- * uploader for early validation and the server actions for enforcement).
+ * PROD-6 — pure upload rules for Dev OS files: knowledge-base drawings and
+ * quality-standard photos, plus project documents and permit documents
+ * (shared by the client uploader for early validation and the server actions
+ * for enforcement).
  */
 
 export const KB_BUCKET = "arconique-documents";
 
-export type KbUploadTarget = "drawing" | "quality_standard";
+export type KbUploadTarget = "drawing" | "quality_standard" | "project_document" | "permit";
 
 const MB = 1024 * 1024;
+
+const OFFICE_DOC_MIME = [
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+] as const;
+
+const OFFICE_DOC_RULE = {
+  mimeTypes: OFFICE_DOC_MIME,
+  maxBytes: 50 * MB,
+  label: "PDF, image (PNG/JPEG/WebP), Word or Excel up to 50 MB",
+  accept: [".pdf", ".png", ".jpg", ".jpeg", ".webp", ".doc", ".docx", ".xls", ".xlsx", ...OFFICE_DOC_MIME].join(","),
+};
 
 export const KB_UPLOAD_RULES: Record<
   KbUploadTarget,
@@ -25,6 +45,8 @@ export const KB_UPLOAD_RULES: Record<
     label: "PNG, JPEG or WebP up to 15 MB",
     accept: "image/png,image/jpeg,image/webp",
   },
+  project_document: OFFICE_DOC_RULE,
+  permit: OFFICE_DOC_RULE,
 };
 
 const EXT: Record<string, string> = {
@@ -32,6 +54,10 @@ const EXT: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/webp": "webp",
+  "application/msword": "doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.ms-excel": "xls",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
 };
 
 export function kbExtension(mimeType: string): string {

@@ -45,7 +45,7 @@ export default async function PermitDetailPage({
   }
   const data = await getPermit(id);
   if (!data) notFound();
-  const { permit: p, documents } = data;
+  const { permit: p, documents, linkableDocuments } = data;
 
   // Build a status timeline from the lifecycle dates.
   const timeline: Array<{ label: string; date: string | null }> = [
@@ -178,14 +178,33 @@ export default async function PermitDetailPage({
           ) : (
             <ul className="text-xs space-y-1 mb-3">
               {documents.map((d) => (
-                <li key={d.id} className="font-mono">
-                  {d.documentRole ?? "doc"} → {d.documentId}
+                <li key={d.id} className="flex items-center gap-2">
+                  <span className="text-ink-tertiary">
+                    {(d.documentRole ?? "document").replace(/_/g, " ")}
+                  </span>
+                  <span className="text-ink-primary">{d.title}</span>
+                  {d.hasFile ? (
+                    <a
+                      href={`/api/documents/${d.documentId}/download`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      Open
+                    </a>
+                  ) : (
+                    <span className="text-ink-tertiary">(no file)</span>
+                  )}
                 </li>
               ))}
             </ul>
           )}
           <div className="border-t border-line-soft pt-3">
-            <PermitAttachDocument permitId={p.id} slug={slug} />
+            <PermitAttachDocument
+              permitId={p.id}
+              slug={slug}
+              linkableDocuments={linkableDocuments}
+            />
           </div>
         </Card>
       </div>

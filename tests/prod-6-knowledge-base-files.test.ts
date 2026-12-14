@@ -46,12 +46,16 @@ test("upload actions: internal user + org, target checked in org, server-issued 
   ]) {
     assert.match(s, new RegExp(`export async function ${fn}[\\s\\S]{0,260}await requireInternalUser\\(\\);[\\s\\S]{0,80}await requireOrgId\\(\\);`), fn);
   }
-  assert.match(s, /eq\(drawings\.organizationId, organizationId\)/);
-  assert.match(s, /eq\(qualityStandards\.organizationId, organizationId\)/);
+  // Target-in-org + path re-verification live in the shared internal module.
+  const shared = read("src/lib/development/server/knowledge-base/kb-upload-server.ts");
+  assert.match(shared, /^import "server-only";/);
+  assert.match(shared, /eq\(drawings\.organizationId, organizationId\)/);
+  assert.match(shared, /eq\(qualityStandards\.organizationId, organizationId\)/);
   // The client-returned path must be inside the caller's prefix + server uuid shape, and exist.
-  assert.match(s, /file\.path\.startsWith\(prefix\)/);
-  assert.match(s, /\^\[0-9a-f-\]\{36\}\\\.\[a-z0-9\]\{2,5\}\$/);
-  assert.match(s, /\.exists\(file\.path\)/);
+  assert.match(shared, /file\.path\.startsWith\(prefix\)/);
+  assert.match(shared, /\^\[0-9a-f-\]\{36\}\\\.\[a-z0-9\]\{2,5\}\$/);
+  assert.match(shared, /\.exists\(file\.path\)/);
+  assert.match(s, /from "\.\/kb-upload-server"/);
   assert.match(s, /createSignedUploadUrl\(path\)/);
   // A failed revision insert must not leave an orphan document.
   assert.match(s, /await db\.delete\(documents\)\.where\(and\(eq\(documents\.id, doc\.documentId\), eq\(documents\.organizationId, organizationId\)\)\)/);
