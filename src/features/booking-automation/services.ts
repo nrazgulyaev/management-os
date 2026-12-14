@@ -220,6 +220,18 @@ export async function runBookingAutomationForBooking(
     .limit(1);
   if (!booking) return [];
 
+  // A company's first booking installs the standard rules (checkout cleaning,
+  // arrival inspection) if it has never had any — so cleaning tasks appear
+  // without anyone having to press "Seed default rules". Idempotent: a company
+  // that archived/edited its rules keeps them untouched.
+  if (booking.organizationId) {
+    try {
+      await createDefaultBookingAutomationRulesIfMissing(booking.organizationId);
+    } catch (e) {
+      console.warn("[booking-automation] default rule seeding failed", e);
+    }
+  }
+
   const [villa] = await db
     .select()
     .from(villas)
