@@ -6,7 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { villas, projects } from "@/lib/db/schema/projects";
-import { assetTypes } from "@/lib/db/schema/asset-types";
+import { ensureOrgAssetTypeId } from "@/lib/development/server/standard-setup";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
@@ -70,16 +70,11 @@ export async function createVillaAction(
   try {
     // Stage 5.B.1 — every villa row needs asset_type_id (NOT NULL).
     // Look up the 'villa' asset type once per insert.
-    const [villaType] = await db
-      .select({ id: assetTypes.id })
-      .from(assetTypes)
-      .where(eq(assetTypes.typeKey, "villa"))
-      .limit(1);
-    if (!villaType) {
-      return {
-        ok: false,
-        error: "Asset type 'villa' missing from registry. Re-run migrations.",
-      };
+    // The company's OWN 'villa' type (created on first use) — never another
+    // company's row.
+    const villaTypeId = await ensureOrgAssetTypeId(db, organizationId, "villa");
+    if (!villaTypeId) {
+      return { ok: false, error: "Could not resolve the 'villa' asset type." };
     }
     const [row] = await db
       .insert(villas)
@@ -88,7 +83,7 @@ export async function createVillaAction(
         unitCode: d.unitCode,
         slug: d.slug,
         name: d.name && d.name !== "" ? d.name : null,
-        assetTypeId: villaType.id,
+        assetTypeId: villaTypeId,
         status: d.status,
         bedrooms: d.bedrooms,
         // Only columns whose input was submitted are written: the row

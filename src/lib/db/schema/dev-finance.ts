@@ -9,6 +9,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -52,7 +53,8 @@ export const devBankAccounts = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id),
-    accountCode: text("account_code").notNull().unique(),
+    // Unique per company (mig 0203), not globally.
+    accountCode: text("account_code").notNull(),
     accountName: text("account_name").notNull(),
     /** 'bank' | 'crypto_exchange' | 'crypto_wallet' | 'cash' */
     accountType: text("account_type").notNull(),
@@ -100,6 +102,7 @@ export const devBankAccounts = pgTable(
   (t) => [
     index("dev_bank_accounts_currency_idx").on(t.currency),
     index("dev_bank_accounts_project_idx").on(t.primaryProjectId),
+    uniqueIndex("dev_bank_accounts_org_code_key").on(t.organizationId, t.accountCode),
   ],
 );
 
@@ -119,7 +122,8 @@ export const devCostCategories = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id),
-    categoryCode: text("category_code").notNull().unique(),
+    // Unique per company (mig 0203), not globally.
+    categoryCode: text("category_code").notNull(),
     parentCategoryId: uuid("parent_category_id"),
     displayName: text("display_name").notNull(),
     /** {"en":"...","ru":"...","id":"..."} */
@@ -142,6 +146,7 @@ export const devCostCategories = pgTable(
   (t) => [
     index("dev_cost_categories_parent_idx").on(t.parentCategoryId),
     index("dev_cost_categories_type_idx").on(t.categoryType),
+    uniqueIndex("dev_cost_categories_org_code_key").on(t.organizationId, t.categoryCode),
   ],
 );
 

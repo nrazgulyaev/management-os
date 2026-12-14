@@ -109,6 +109,9 @@ export async function createComplexAction(
       const [at] = await db
         .insert(assetTypes)
         .values({
+          // Owned by this company — a NULL org type is treated as global
+          // and would show up in every company's registry.
+          organizationId,
           typeKey: `${slugify(t.name)}-${stamp}-${typeIdx}`,
           displayName: t.name,
           assetCategory: "residential",
