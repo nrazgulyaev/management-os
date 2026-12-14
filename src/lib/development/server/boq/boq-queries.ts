@@ -416,3 +416,38 @@ export async function getBoqLineDetail(
     })),
   };
 }
+
+export type BoqPurchaseOrderOption = {
+  id: string;
+  poCode: string;
+  status: string;
+};
+
+/**
+ * Purchase orders of one project, for the "from which PO?" picker on the
+ * BOQ line's Record-actual form. Org-scoped; newest first; cancelled POs
+ * left out.
+ */
+export async function listProjectPurchaseOrderOptions(
+  projectId: string,
+): Promise<BoqPurchaseOrderOption[]> {
+  const db = requireDb();
+  const orgId = await requireOrgId();
+  const rows = await db
+    .select({
+      id: purchaseOrders.id,
+      poCode: purchaseOrders.poCode,
+      status: purchaseOrders.status,
+    })
+    .from(purchaseOrders)
+    .where(
+      and(
+        eq(purchaseOrders.organizationId, orgId),
+        eq(purchaseOrders.projectId, projectId),
+        sql`${purchaseOrders.status} <> 'cancelled'`,
+      ),
+    )
+    .orderBy(desc(purchaseOrders.createdAt))
+    .limit(200);
+  return rows;
+}

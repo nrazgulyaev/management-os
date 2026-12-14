@@ -9,12 +9,20 @@ import { NumKpi } from "@/components/projects/num-kpi";
 import { DeltaPill } from "@/components/boq/delta-pill";
 import { getDb } from "@/lib/db/client";
 import { getDevelopmentProjectBySlug } from "@/lib/development/server/projects";
-import { getBoqLineDetail } from "@/lib/development/server/boq/boq-queries";
+import {
+  getBoqLineDetail,
+  listProjectPurchaseOrderOptions,
+} from "@/lib/development/server/boq/boq-queries";
+import {
+  DeleteActualButton,
+  RecordActualForm,
+} from "@/components/boq/record-actual-form";
 
 /**
  * BOQ line detail — the line's planned baseline + its full posted-actuals
  * event log (boq_actuals) joined to the source PO, org-scoped. notFound()
- * for an unknown / cross-org / wrong-project line.
+ * for an unknown / cross-org / wrong-project line. The Record-actual form
+ * posts new entries into that log; each entry can be deleted if mistaken.
  */
 
 export const dynamic = "force-dynamic";
@@ -40,7 +48,10 @@ export default async function BoqLineDetailPage({
   const db = getDb();
   if (!db) notFound();
 
-  const data = await getBoqLineDetail(detail.project.realProjectId, lineId);
+  const [data, purchaseOrders] = await Promise.all([
+    getBoqLineDetail(detail.project.realProjectId, lineId),
+    listProjectPurchaseOrderOptions(detail.project.realProjectId),
+  ]);
   if (!data) notFound();
 
   const { line, document, actuals } = data;
@@ -91,13 +102,20 @@ export default async function BoqLineDetailPage({
         />
       </div>
 
+      <RecordActualForm
+        lineId={line.id}
+        unit={line.unit}
+        ratePlanned={line.ratePlanned}
+        purchaseOrders={purchaseOrders}
+      />
+
       <h2 className="display text-[22px] mb-3" style={{ fontWeight: 500 }}>
         Actuals history
       </h2>
       {actuals.length === 0 ? (
         <EmptyState
           title="No actuals posted yet"
-          description="This line is at its planned baseline — no deliveries or installs have been recorded against it."
+          description="This line is at its planned baseline. Use Record actual above when something is delivered or installed."
         />
       ) : (
         <table className="data">
@@ -109,6 +127,7 @@ export default async function BoqLineDetailPage({
               <th className="num">Line total</th>
               <th>Source PO</th>
               <th>Note</th>
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -135,6 +154,9 @@ export default async function BoqLineDetailPage({
                   )}
                 </td>
                 <td className="text-[12px] text-ink-2">{a.note ?? "—"}</td>
+                <td>
+                  <DeleteActualButton actualId={a.id} />
+                </td>
               </tr>
             ))}
           </tbody>
