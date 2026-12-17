@@ -22,6 +22,9 @@ import { getActiveLeadSources, getProjectLeads } from "@/lib/development/server/
 import { LeadPipelineBoard } from "@/components/development/sales/lead-pipeline-board";
 import { ProjectSalesUnified } from "@/components/development/sales/project-sales-unified";
 import { getProjectSalesData } from "@/lib/development/server/project-sales";
+import { getPricingRule } from "@/lib/development/server/pricing";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { PricingRuleCard, type PricingRuleView } from "@/components/development/sales/pricing-rule-card";
 import { getCommitments } from "@/lib/development/server/investors";
 import {
   getBudgetVsActual,
@@ -116,6 +119,31 @@ export default async function ProjectDetailPage({
   if (!detail) notFound();
 
   const { project, meta, phases, plots, units } = detail;
+
+  // Unit pricing rule (Sales tab): reservations lock their price from it.
+  const [pricingRule, pricingCtx] = await Promise.all([
+    detail.source === "db" ? getPricingRule(project.realProjectId).catch(() => null) : Promise.resolve(null),
+    getCurrentUserContext().catch(() => null),
+  ]);
+  const canEditPricing = Boolean(
+    pricingCtx &&
+      pricingCtx.mode !== "demo" &&
+      pricingCtx.isInternal &&
+      (hasPermission(pricingCtx, "projects.write") || hasPermission(pricingCtx, "finance.write")),
+  );
+  const pricingRuleView: PricingRuleView | null = pricingRule
+    ? {
+        ruleType: pricingRule.ruleType,
+        basePriceUsd: Number(pricingRule.basePriceUsdMinor) / 100,
+        escalationPercent: pricingRule.escalationPercent,
+        escalationFrequency: pricingRule.escalationFrequency,
+        escalationStartTrigger: pricingRule.escalationStartTrigger,
+        escalationStartValue: pricingRule.escalationStartValue,
+        ceilingPriceUsd:
+          pricingRule.ceilingPriceUsdMinor === null ? null : Number(pricingRule.ceilingPriceUsdMinor) / 100,
+        notes: pricingRule.notes,
+      }
+    : null;
 
   const [
     projectLeads,
@@ -974,6 +1002,12 @@ export default async function ProjectDetailPage({
             summary="Sales lights up here once the database is configured (runs against the contacts + sales schema)."
           />
         ) : (
+          <>
+          <PricingRuleCard
+            projectId={project.realProjectId}
+            rule={pricingRuleView}
+            canEdit={canEditPricing}
+          />
           <ProjectSalesUnified
             data={salesUnified}
             leadsView={
@@ -991,6 +1025,7 @@ export default async function ProjectDetailPage({
               />
             }
           />
+          </>
         ),
     },
     {

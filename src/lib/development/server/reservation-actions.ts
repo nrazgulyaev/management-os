@@ -146,7 +146,7 @@ export async function createReservation(
     return {
       ok: false,
       error:
-        "No pricing rule for this project — cannot create a reservation. Add a pricing rule to the project first.",
+        "No pricing rule for this project yet. Open the project → Sales tab → “Set pricing rule”, then try again.",
     };
   }
 
