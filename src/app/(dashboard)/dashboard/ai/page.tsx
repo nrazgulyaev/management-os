@@ -112,7 +112,13 @@ export default async function AiHubPage() {
       : a.lastRealRunAt
         ? `${AGENT_STATUS_LABEL[a.status]} · last run ${fmtTime(a.lastRealRunAt)}`
         : AGENT_STATUS_LABEL[a.status],
-    href: `/dashboard/ai/${toHyphenated(a.agentKey)}`,
+    // Registry agents have a detail page (/dashboard/ai/[agentCode] only
+    // accepts MGMT_AGENT_CODES); platform-only agents (e.g. daily_digest_mgmt)
+    // don't, so their card opens their run log instead of a 404.
+    href:
+      a.phase === "platform"
+        ? `/dashboard/ai/runs?agent=${encodeURIComponent(a.agentKey)}`
+        : `/dashboard/ai/${toHyphenated(a.agentKey)}`,
   }));
 
   // Live count comes from the same cards the catalog renders - the SQL KPI
