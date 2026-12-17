@@ -12,12 +12,14 @@ import {
   getInvestorAccessStatus,
   grantInvestorPortalAccess,
   revokeInvestorPortalAccess,
+  sendInvestorSignInLink,
 } from "@/lib/development/server/investor-access-actions";
 import { isSupabaseAdminConfigured } from "@/lib/env";
 import {
-  REPORTING_LANGUAGES,
-  REPORTING_LANGUAGE_LABEL,
-} from "@/lib/development/constants/investor-constants";
+  GrantAccessForm,
+  SendSignInLinkForm,
+  type AccessActionState,
+} from "./_access-forms";
 
 export const metadata: Metadata = {
   title: "Grant portal access · Development OS",
@@ -62,7 +64,12 @@ export default async function GrantAccessPage({
   const access = await getInvestorAccessStatus(investor.id);
   const adminConfigured = isSupabaseAdminConfigured();
 
-  async function handleGrant(formData: FormData) {
+  // Returns state to the client form (no redirect): the one-time sign-in link
+  // must not travel through the URL. The form calls router.refresh() on Done.
+  async function handleGrant(
+    _prev: AccessActionState,
+    formData: FormData,
+  ): Promise<AccessActionState> {
     "use server";
     const email = String(formData.get("email") ?? "").trim();
     const authMethod = String(formData.get("authMethod") ?? "magic_link") as
@@ -75,7 +82,6 @@ export default async function GrantAccessPage({
       | "ru"
       | "id"
       | "zh";
-
     try {
       const result = await grantInvestorPortalAccess({
         investorId: investor!.id,
@@ -85,18 +91,25 @@ export default async function GrantAccessPage({
         welcomeMessage,
         language,
       });
-      revalidatePath(`/development-os/investors/${code}/grant-access`);
-      redirect(
-        `/development-os/investors/${code}/grant-access?success=${encodeURIComponent(result.notes)}`,
-      );
+      return { status: "ok", notes: result.notes, link: result.setPasswordLink };
     } catch (err) {
-      if (err instanceof Error && err.message.startsWith("NEXT_REDIRECT")) {
-        throw err;
-      }
-      const msg = err instanceof Error ? err.message : String(err);
-      redirect(
-        `/development-os/investors/${code}/grant-access?error=${encodeURIComponent(msg)}`,
-      );
+      return { status: "error", message: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  async function handleSendLink(): Promise<AccessActionState> {
+    "use server";
+    try {
+      const r = await sendInvestorSignInLink({ investorId: investor!.id });
+      return {
+        status: "ok",
+        notes: r.emailSent
+          ? `New sign-in link emailed to ${r.email}. You can also forward it.`
+          : `Email is not configured — send ${r.email} this link (e.g. via WhatsApp).`,
+        link: r.setPasswordLink,
+      };
+    } catch (err) {
+      return { status: "error", message: err instanceof Error ? err.message : String(err) };
     }
   }
 
@@ -193,6 +206,12 @@ export default async function GrantAccessPage({
               </div>
             </div>
 
+            {access.email && (
+              <div className="mt-4">
+                <SendSignInLinkForm action={handleSendLink} email={access.email} />
+              </div>
+            )}
+
             <div className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
               <h3 className="font-medium mb-2">Revoke portal access</h3>
               <p className="text-xs mb-3">
@@ -221,70 +240,11 @@ export default async function GrantAccessPage({
         <div>
           <div className="label mb-2.5">Grant</div>
           <Card padding="default">
-          <form
+          <GrantAccessForm
             action={handleGrant}
-            className="grid grid-cols-1 md:grid-cols-2 gap-4"
-          >
-            <FormField label="Email">
-              <input
-                type="email"
-                name="email"
-                required
-                defaultValue={investor.contactEmail ?? ""}
-                placeholder="investor@example.com"
-                className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm"
-              />
-            </FormField>
-            <FormField label="Auth method">
-              <select
-                name="authMethod"
-                defaultValue="magic_link"
-                className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm"
-              >
-                <option value="magic_link">Magic link (Supabase)</option>
-                <option value="password">Initial password</option>
-              </select>
-            </FormField>
-            <FormField label="Initial password (only if password method)">
-              <input
-                type="text"
-                name="initialPassword"
-                minLength={12}
-                placeholder="≥12 chars, mixed case + number"
-                className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm font-mono"
-              />
-            </FormField>
-            <FormField label="Reporting language">
-              <select
-                name="language"
-                defaultValue={investor.reportingLanguage}
-                className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm"
-              >
-                {REPORTING_LANGUAGES.map((l) => (
-                  <option key={l} value={l}>
-                    {REPORTING_LANGUAGE_LABEL[l]}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-            <FormField label="Welcome message (optional)" full>
-              <textarea
-                name="welcomeMessage"
-                rows={3}
-                maxLength={2000}
-                placeholder="Personal note included in the welcome email…"
-                className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm"
-              />
-            </FormField>
-            <div className="md:col-span-2 flex items-center justify-between gap-3">
-              <div className="text-xs text-ink-tertiary">
-                Rate limit: 5 grants per staff member per hour.
-              </div>
-              <button type="submit" className="btn btn-accent">
-                Grant access
-              </button>
-            </div>
-          </form>
+            defaultEmail={investor.contactEmail ?? ""}
+            defaultLanguage={investor.reportingLanguage}
+          />
 
           <div className="mt-6 rounded-md border border-line-soft bg-muted/40 p-4 text-xs text-ink-secondary">
             <h3 className="text-ink font-medium mb-2 text-sm">What happens</h3>
@@ -305,6 +265,10 @@ export default async function GrantAccessPage({
                 <code>auth_user_id</code>.
               </li>
               <li>
+                Sign-in link method: creates a one-time set-password link
+                (valid ~1 hour) and shows it to you to forward.
+              </li>
+              <li>
                 Sends welcome email via{" "}
                 <code>sendDevOsEmail</code> (respects{" "}
                 <code>EMAIL_DRY_RUN</code>).
@@ -320,25 +284,6 @@ export default async function GrantAccessPage({
         </div>
       )}
     </DevelopmentShell>
-  );
-}
-
-function FormField({
-  label,
-  children,
-  full,
-}: {
-  label: string;
-  children: React.ReactNode;
-  full?: boolean;
-}) {
-  return (
-    <label className={`flex flex-col gap-1.5 ${full ? "md:col-span-2" : ""}`}>
-      <span className="text-[11px] uppercase tracking-wide text-ink-tertiary">
-        {label}
-      </span>
-      {children}
-    </label>
   );
 }
 
