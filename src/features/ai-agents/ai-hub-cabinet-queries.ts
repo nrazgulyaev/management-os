@@ -142,6 +142,11 @@ export interface AiAgentCard {
  * agree on the agent_code — the new path has a real Vault key + budget
  * gate; the legacy path was just a boolean checkbox.
  */
+/** Dev OS agents use the `_dev` code suffix (e.g. daily_digest_dev). */
+export function isDevOsPlatformAgent(code: string): boolean {
+  return code.endsWith("_dev");
+}
+
 export async function listAgentsForCabinet(): Promise<AiAgentCard[]> {
   const db = getDb();
   const orgId = await requireOrgId().catch(() => null);
@@ -333,6 +338,10 @@ export async function listAgentsForCabinet(): Promise<AiAgentCard[]> {
   const platformOnly: AiAgentCard[] = [];
   for (const [code, p] of platformByCode) {
     if (registryCodes.has(code)) continue;
+    // Construction (Dev OS) agents belong to the Development OS hub, not the
+    // Management OS one. platform_agent_configs.scope is "global" for all
+    // rows, so the product is told apart by the agent-code convention.
+    if (isDevOsPlatformAgent(code)) continue;
     platformOnly.push({
       agentKey: code,
       displayName: p.displayName,
