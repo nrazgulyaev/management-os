@@ -114,6 +114,7 @@ export const DEV_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: `${DEV}/residual-inventory`, label: "Unsold units" },
       { href: `${DEV}/reservations`, label: "Reservations" },
       { href: `${DEV}/contracts`, label: "Contracts" },
+      { href: `${DEV}/contracts/setup`, label: "Contract templates" },
       { href: `${DEV}/installments`, label: "Installments" },
       { href: `${DEV}/invoices`, label: "Invoices" },
       { href: `${DEV}/discounts`, label: "Discounts" },

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileSignature } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export interface ContractTemplateOption {
 export interface SalesSchemeOption {
   id: string;
   name: string;
+  projectId?: string | null;
 }
 
 export function ContractModalForm({
@@ -98,6 +100,21 @@ export function ContractModalForm({
         description={`Reservation: ${reservationLabel}. Splits the total across the template's component contracts and creates milestones from the chosen sales scheme.`}
         size="md"
       >
+        {contractTemplates.length === 0 || salesSchemes.length === 0 ? (
+          <div className="px-5 md:px-6 py-5 flex flex-col gap-4" data-testid="contract-setup-missing">
+            <p className="text-sm text-ink">
+              {contractTemplates.length === 0
+                ? "There are no contract templates yet"
+                : "There is no payment scheme for this project yet"}
+              . Set them up once — then every reservation can be converted in a click.
+            </p>
+            <div>
+              <Link href="/development-os/contracts/setup" className="btn btn-primary btn-sm">
+                Set up templates &amp; payment schemes
+              </Link>
+            </div>
+          </div>
+        ) : (
         <form action={handleSubmit} className="px-5 md:px-6 py-5 flex flex-col gap-5">
           {error && (
             <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
@@ -170,6 +187,7 @@ export function ContractModalForm({
             </SubmitButton>
           </div>
         </form>
+        )}
       </EntityModal>
     </>
   );

@@ -8,8 +8,8 @@ import { installStandardSetupAction } from "@/lib/development/server/standard-se
 
 /**
  * "Install standard setup" — adds the standard cost categories (Land, Design,
- * Permits, Construction, ...) and asset types (Villa, Apartment, ...) that are
- * missing for this company. Safe to press twice.
+ * Permits, Construction, ...), asset types (Villa, Apartment, ...), contract
+ * templates and payment schemes missing for this company. Safe to press twice.
  */
 export function InstallStandardSetupButton({
   label = "Install standard setup",
@@ -41,11 +41,18 @@ export function InstallStandardSetupButton({
               return;
             }
             setIsError(false);
-            const added = res.categoriesAdded + res.assetTypesAdded;
+            const parts = [
+              [res.categoriesAdded, "categories"],
+              [res.assetTypesAdded, "asset types"],
+              [res.templatesAdded, "contract templates"],
+              [res.schemesAdded, "payment schemes"],
+            ]
+              .filter(([n]) => Number(n) > 0)
+              .map(([n, l]) => `${n} ${l}`);
             setMessage(
-              added === 0
+              parts.length === 0
                 ? "Everything is already set up."
-                : `Added ${res.categoriesAdded} categories and ${res.assetTypesAdded} asset types.`,
+                : `Added ${parts.join(", ")}.`,
             );
             router.refresh();
           });

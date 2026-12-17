@@ -88,7 +88,11 @@ export default async function ContractsPage() {
         </p>
       </div>
 
-      <div className="flex justify-end mb-[22px]">
+      <div className="flex justify-end gap-2 mb-[22px]">
+        <Link href="/development-os/contracts/setup" className="btn btn-secondary btn-sm">
+          <FileText className="w-4 h-4" strokeWidth={1.75} />
+          Templates &amp; payment schemes
+        </Link>
         <Link href="/development-os" className="btn btn-dark btn-sm">
           <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
           Command center
