@@ -388,7 +388,9 @@ export default async function SalesManagerCabinetPage() {
                   {data.topHotLeads.map((l) => (
                     <li key={l.id}>
                       <Link
-                        href={`/development-os/sales/${l.id}`}
+                        // `leads` rows (marketing lead ids), not contact_roles — link by lead
+                        // code to the lead page; /sales/[id] expects a contact_role id (was 404).
+                        href={`/development-os/marketing/leads/${encodeURIComponent(l.leadCode)}`}
                         className="flex items-center justify-between px-4 py-3 hover:bg-surface-hover"
                       >
                         <span className="font-mono text-xs text-ink">
