@@ -48,12 +48,21 @@ export async function getPricingRule(
 ): Promise<PricingRuleSummary | null> {
   const db = getDb();
   if (!db) return null;
+  // Tenancy: the rule is keyed by project; only read it for a project in
+  // the caller's org.
+  const organizationId = await requireOrgId();
   const [row] = await db
-    .select()
+    .select({ rule: pricingRules })
     .from(pricingRules)
-    .where(eq(pricingRules.projectId, projectId))
+    .innerJoin(projects, eq(projects.id, pricingRules.projectId))
+    .where(
+      and(
+        eq(pricingRules.projectId, projectId),
+        eq(projects.organizationId, organizationId),
+      ),
+    )
     .limit(1);
-  return row ? toRuleSummary(row) : null;
+  return row ? toRuleSummary(row.rule) : null;
 }
 
 export async function getPriceHistory(

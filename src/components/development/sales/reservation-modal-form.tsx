@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import type React from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { createReservation } from "@/lib/development/server/reservation-actions";
+import { usdMajorToMinorString } from "@/lib/development/pricing-rule-input";
 
 /**
  * Stage 6.P0.5 — Create Reservation modal.
@@ -58,10 +60,22 @@ export function ReservationModalForm({
   const selectedVilla = villas.find((v) => v.id === selectedVillaId);
   const derivedProjectId = selectedVilla?.projectId ?? "";
 
-  function handleSubmit(formData: FormData) {
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    // onSubmit (not a form action) so the fields keep their values when the
+    // server rejects the reservation.
+    e.preventDefault();
     setError(null);
+    const formData = new FormData(e.currentTarget);
     // Inject derived projectId
     formData.set("projectId", derivedProjectId);
+    // The fee box holds USD major units; convert to minor exactly once, here.
+    // (Converting on blur multiplied by 100 again on every re-focus.)
+    const feeMinor = usdMajorToMinorString(formData.get("reservationFeeUsdMinor"));
+    if (!feeMinor) {
+      setError("Enter a reservation fee greater than 0.");
+      return;
+    }
+    formData.set("reservationFeeUsdMinor", feeMinor);
 
     startTransition(async () => {
       try {
@@ -91,7 +105,7 @@ export function ReservationModalForm({
         description="Locks the unit's current list price + holds it for the configured period. Lead role transitions to status='reservation'."
         size="lg"
       >
-        <form action={handleSubmit} className="px-5 md:px-6 py-5 flex flex-col gap-5">
+        <form onSubmit={handleSubmit} className="px-5 md:px-6 py-5 flex flex-col gap-5">
           {error && (
             <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
               {error}
@@ -138,16 +152,6 @@ export function ReservationModalForm({
                 required
                 placeholder="5000.00"
                 className={inputCls}
-                onBlur={(e) => {
-                  // Convert major→minor before submit so we keep
-                  // the schema's `coerce.bigint().positive()` happy
-                  const major = Number(e.currentTarget.value);
-                  if (isFinite(major) && major > 0) {
-                    e.currentTarget.value = String(
-                      Math.round(major * 100),
-                    );
-                  }
-                }}
               />
             </Field>
             <Field label="FX rate USD→IDR" hint="Lock for this reservation">
