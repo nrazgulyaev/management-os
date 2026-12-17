@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { contacts } from "@/lib/db/schema/contacts";
@@ -249,19 +249,26 @@ export async function getContractGroupById(
   };
 }
 
-export async function getContractTemplates(): Promise<ContractTemplateData[]> {
+/** This company's contract templates (active only unless includeInactive). */
+export async function getContractTemplates(
+  opts: { includeInactive?: boolean } = {},
+): Promise<ContractTemplateData[]> {
   const db = getDb();
   if (!db) return [];
+  const organizationId = await requireOrgId();
+  const conds = [eq(contractTemplates.organizationId, organizationId)];
+  if (!opts.includeInactive) conds.push(eq(contractTemplates.isActive, true));
   const tpls = await db
     .select()
     .from(contractTemplates)
-    .where(eq(contractTemplates.isActive, true))
+    .where(and(...conds))
     .orderBy(asc(contractTemplates.name));
   if (tpls.length === 0) return [];
 
   const allComponents = await db
     .select()
     .from(contractTemplateComponents)
+    .where(inArray(contractTemplateComponents.templateId, tpls.map((t) => t.id)))
     .orderBy(asc(contractTemplateComponents.sequence));
   const byTemplate = new Map<string, ContractTemplateComponentData[]>();
   for (const c of allComponents) {
@@ -293,13 +300,22 @@ export async function getContractTemplates(): Promise<ContractTemplateData[]> {
   }));
 }
 
+/**
+ * This company's payment schemes. With a projectId: that project's schemes
+ * plus company-wide ones (project_id NULL).
+ */
 export async function getSalesSchemes(
   projectId?: string | null,
+  opts: { includeInactive?: boolean } = {},
 ): Promise<SalesSchemeData[]> {
   const db = getDb();
   if (!db) return [];
-  const conds = [eq(salesSchemes.isActive, true)];
-  if (projectId) conds.push(eq(salesSchemes.projectId, projectId));
+  const organizationId = await requireOrgId();
+  const conds = [eq(salesSchemes.organizationId, organizationId)];
+  if (!opts.includeInactive) conds.push(eq(salesSchemes.isActive, true));
+  if (projectId) {
+    conds.push(or(eq(salesSchemes.projectId, projectId), isNull(salesSchemes.projectId))!);
+  }
   const schemes = await db
     .select()
     .from(salesSchemes)
@@ -310,6 +326,7 @@ export async function getSalesSchemes(
   const milestones = await db
     .select()
     .from(salesSchemeMilestones)
+    .where(inArray(salesSchemeMilestones.salesSchemeId, schemes.map((s) => s.id)))
     .orderBy(asc(salesSchemeMilestones.sequence));
   const byScheme = new Map<string, SalesSchemeMilestoneData[]>();
   for (const m of milestones) {
