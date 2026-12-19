@@ -6,6 +6,7 @@ import {
   Space_Grotesk,
   IBM_Plex_Mono,
   Fraunces,
+  Inter_Tight,
 } from "next/font/google";
 import { headers } from "next/headers";
 import { Analytics } from "@vercel/analytics/next";
@@ -67,6 +68,16 @@ const plex = IBM_Plex_Mono({
   variable: "--font-plex",
   display: "swap",
   weight: ["400", "500"],
+});
+
+// App redesign 2026-12 (clean dashboards) — one tight grotesk for display,
+// body and figures across Management OS, Development OS and the portals.
+// Wired through src/styles/theme-v2.css.
+const interTight = Inter_Tight({
+  subsets: ["latin"],
+  variable: "--font-inter-tight",
+  display: "swap",
+  weight: ["400", "500", "600"],
 });
 
 const fraunces = Fraunces({
@@ -144,6 +155,7 @@ export default async function RootLayout({
     space.variable,
     plex.variable,
     fraunces.variable,
+    interTight.variable,
   ].join(" ");
   // Legacy `--font-display` / `--font-sans` / `--font-mono` are aliased
   // to the new typeface variables in globals.css :root so existing
