@@ -93,7 +93,7 @@ const MGMT_TIERS: PricingTier[] = [
     pitch: "First-portfolio operators with a handful of villas.",
     limits: { villas: 5, users: 3, aiCalls: 100 },
     features: [
-      "Bookings + 7 OTA channels",
+      "Bookings, calendar + iCal export",
       "Owner statements + audit trail",
       "Concierge AI (1 agent)",
       "Mobile field PWA",

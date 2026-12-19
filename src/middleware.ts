@@ -144,6 +144,12 @@ export const PRODUCT_SUBDOMAINS = {
       "/owner-portal",
       "/book",
       "/features",
+      // os.arconique.com redesign (2026-12) — new marketing pages.
+      "/bundle",
+      "/ai",
+      "/demo",
+      "/security",
+      "/customers",
       "/login",
       "/forgot-password",
       "/reset-password",
@@ -183,6 +189,8 @@ const RESERVED_SUBDOMAINS = new Set([
   "docs",
   "public",
   "investors",
+  // os.arconique.com is an alias of the subscription (marketing) surface.
+  "os",
 ]);
 
 const APEX_DOMAINS = new Set([
@@ -209,6 +217,13 @@ export function isLocalOrPreviewHost(hostname: string): boolean {
 // Pure helpers — exported for tests
 // ============================================================================
 
+/** Extra subdomain labels that resolve to an existing product surface.
+ *  `os` (os.arconique.com, founder decision 2026-12-19) is the public home
+ *  of Arconique OS and serves the subscription marketing surface. */
+const SUBDOMAIN_ALIASES: Record<string, ProductSubdomain> = {
+  os: "subscription",
+};
+
 export function detectProductSubdomain(
   host: string,
 ): ProductSubdomain | null {
@@ -218,7 +233,19 @@ export function detectProductSubdomain(
   if (parts.length < 2) return null;
   const first = parts[0];
   if (first in PRODUCT_SUBDOMAINS) return first as ProductSubdomain;
+  if (first in SUBDOMAIN_ALIASES) return SUBDOMAIN_ALIASES[first];
   return null;
+}
+
+/** Production host for a product surface. The marketing (subscription)
+ *  surface moves to os.arconique.com once its DNS exists: set
+ *  NEXT_PUBLIC_OS_HOST=os.arconique.com on Vercel. Until then cross-host
+ *  redirects keep pointing at subscription.arconique.com. */
+export function canonicalHostFor(product: ProductSubdomain): string {
+  if (product === "subscription") {
+    return process.env.NEXT_PUBLIC_OS_HOST || "subscription.arconique.com";
+  }
+  return `${product}.arconique.com`;
 }
 
 export function isPathAllowedOnProduct(
@@ -423,10 +450,17 @@ function routeMiddleware(request: NextRequest) {
       } else if (!isLocalOrPreviewHost(hostname)) {
         const canonical = new URL(request.nextUrl.toString());
         canonical.protocol = "https:";
-        canonical.host = `${landingProduct}.arconique.com`;
         canonical.port = "";
-        canonical.pathname = "/";
-        canonical.search = "";
+        const isLandingRoot =
+          pathname === "/products/management-os" || pathname === "/products/development-os";
+        if (isLandingRoot) {
+          canonical.host = canonicalHostFor(landingProduct);
+          canonical.pathname = "/";
+          canonical.search = "";
+        } else {
+          // Product sub-pages (portal pages etc.) live on the marketing host.
+          canonical.host = canonicalHostFor("subscription");
+        }
         return NextResponse.redirect(canonical, { status: 307 });
       }
       // On localhost / preview: pass through (render the path as-is).
@@ -447,7 +481,7 @@ function routeMiddleware(request: NextRequest) {
       if (pathProduct && pathProduct !== product) {
         const canonical = new URL(request.nextUrl.toString());
         canonical.protocol = "https:";
-        canonical.host = `${pathProduct}.arconique.com`;
+        canonical.host = canonicalHostFor(pathProduct);
         canonical.port = "";
         return NextResponse.redirect(canonical, { status: 307 });
       }
@@ -585,6 +619,6 @@ export const config = {
     // /manifest.json or /icons/* to `/` (defaultLanding), so the browser
     // receives HTML when it expects JSON / an image and surfaces a
     // "Manifest: Syntax error" or broken icon.
-    "/((?!_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|icons/|landing/).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|robots\\.txt|sitemap\\.xml|icons/|landing/|os/).*)",
   ],
 };

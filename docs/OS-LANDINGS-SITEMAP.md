@@ -41,13 +41,13 @@ Arconique OS  (бренд софта, os.arconique.com)
 | # | Страница | Адрес | Сейчас в коде |
 |---|---|---|---|
 | 1 | Главная Arconique OS | `/` | есть (`(public)/page.tsx`), переделать |
-| 2 | Management OS | `/management-os` | есть (`/products/management-os`), переделать |
-| 3 | Development OS | `/development-os` | есть (`/products/development-os`), переделать |
-| 4 | Investor portal | `/development-os/investor-portal` | частично (`/investor-reporting`) |
-| 5 | Buyer portal | `/development-os/buyer-portal` | нет |
-| 6 | Owner portal | `/management-os/owner-portal` | есть (`/owner-portal`) |
-| 7 | Guest app + Direct booking | `/management-os/guest-experience` | есть (`/guest-experience`) |
-| 8 | Field app (персонал) | `/management-os/field-app` | частично (`/operations`) |
+| 2 | Management OS | `/products/management-os` | есть (`/products/management-os`), переделать |
+| 3 | Development OS | `/products/development-os` | есть (`/products/development-os`), переделать |
+| 4 | Investor portal | `/products/development-os/investor-portal` | частично (`/investor-reporting`) |
+| 5 | Buyer portal | `/products/development-os/buyer-portal` | нет |
+| 6 | Owner portal | `/products/management-os/owner-portal` | есть (`/owner-portal`) |
+| 7 | Guest app + Direct booking | `/products/management-os/guest-experience` | есть (`/guest-experience`) |
+| 8 | Field app (персонал) | `/products/management-os/field-app` | частично (`/operations`) |
 | 9 | Bundle: строим и управляем | `/bundle` | нет |
 | 10 | AI в Arconique OS | `/ai` | нет (есть блоки внутри лендингов) |
 | 11 | Pricing | `/pricing` | есть, обновить вид |
@@ -138,7 +138,7 @@ Arconique OS  (бренд софта, os.arconique.com)
 8. **Цены Development** и **FAQ**.
 9. **Финальный блок: демо.**
 
-### 3.4 Investor portal (`/development-os/investor-portal`)
+### 3.4 Investor portal (`/products/development-os/investor-portal`)
 1. **Первый экран:** «Give investors the transparency they ask for», экран портала (стоимость доли, кольцо стройки).
 2. **Что видит инвестор**, 6 карточек:
    - вложенный капитал;
@@ -206,3 +206,24 @@ Arconique OS  (бренд софта, os.arconique.com)
    4. Development OS + Investor portal;
    5. остальные порталы, Bundle, Pricing, Demo, Security.
 3. Основатель: DNS os.arconique.com в Vercel, затем проверка.
+
+
+---
+
+## 6. Что сделано в коде (2026-12-19)
+
+**Адреса.** Страницы продуктов живут под `/products/...`. Короткие адреса `/management-os` и `/development-os` заняты: `/development-os` — это само приложение Development OS.
+
+**Где лежит код.**
+- Все страницы сайта: `src/app/(os-site)/`.
+- Дизайн-система: `src/app/(os-site)/os-site.css` и `src/components/os-site/`.
+- Фото: `public/os/`. Это рендеры и фото проектов Arconique из репозитория arconique.com.
+
+**Заявки «Book a demo» и «Contact»** сохраняются в таблицу `os_demo_requests` (миграция 0205). Их видно в Platform OS → **Demo requests**.
+
+**Шаги для основателя:**
+1. До слияния PR: `git pull` и `npm run db:migrate` (миграция 0205).
+2. Vercel → Domains: добавить `os.arconique.com`. В Cloudflare или у регистратора — CNAME на Vercel.
+3. Когда домен заработает: Vercel → Environment Variables → `NEXT_PUBLIC_OS_HOST=os.arconique.com` → Redeploy.
+
+   Без этой переменной ссылки между доменами ведут на subscription.arconique.com. Сам сайт при этом работает на обоих доменах.

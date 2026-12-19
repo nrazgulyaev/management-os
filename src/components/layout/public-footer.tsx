@@ -26,12 +26,12 @@ const groups = [
   {
     label: "Resources",
     links: [
-      { label: "Owner portal", href: subscriptionUrl("/owner-portal") },
-      { label: "Investor reporting", href: subscriptionUrl("/investor-reporting") },
-      { label: "Guest experience", href: subscriptionUrl("/guest-experience") },
-      { label: "Operations", href: subscriptionUrl("/operations") },
+      { label: "Owner portal", href: subscriptionUrl("/products/management-os/owner-portal") },
+      { label: "Investor reporting", href: subscriptionUrl("/products/development-os/investor-portal") },
+      { label: "Guest experience", href: subscriptionUrl("/products/management-os/guest-experience") },
+      { label: "Operations", href: subscriptionUrl("/products/management-os/field-app") },
       { label: "Portfolio", href: subscriptionUrl("/portfolio") },
-      { label: "Case studies", href: subscriptionUrl("/case-studies") },
+      { label: "Case studies", href: subscriptionUrl("/customers") },
     ],
   },
   {

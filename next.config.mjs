@@ -129,6 +129,19 @@ const STAGE_10_C_REDIRECTS = [
 ];
 
 /** @type {import('next').NextConfig} */
+/**
+ * os.arconique.com redesign (2026-12) — retired marketing URLs now live
+ * under the product pages (docs/OS-LANDINGS-SITEMAP.md §2).
+ */
+const OS_SITE_REDIRECTS = [
+  ["/owner-portal", "/products/management-os/owner-portal"],
+  ["/guest-experience", "/products/management-os/guest-experience"],
+  ["/operations", "/products/management-os/field-app"],
+  ["/investor-reporting", "/products/development-os/investor-portal"],
+  ["/case-studies", "/customers"],
+  ["/case-studies/:slug*", "/customers"],
+].map(([source, destination]) => ({ source, destination, permanent: true }));
+
 const nextConfig = {
   reactStrictMode: true,
   // Pin tracing root to this package so Next doesn't walk up to parent lockfiles.
@@ -219,6 +232,7 @@ const nextConfig = {
   async redirects() {
     return [
       ...INDEX_REDIRECTS,
+      ...OS_SITE_REDIRECTS,
       ...STAGE_10_C_REDIRECTS.map((r) => ({
         source: r.source,
         destination: r.destination,
