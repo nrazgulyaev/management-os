@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import {
-  Kpi,
   SectionHeading,
   Card,
   HandoffBadge,
@@ -37,6 +36,16 @@ import {
   getAgentActivity,
 } from "@/features/dashboard/dashboard-cabinet-queries";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { getNext14NightsTimeline } from "@/features/bookings/bookings-cabinet-queries";
+import {
+  AreaTrend,
+  ChannelSplit,
+  KpiTile,
+  NightLegend,
+  NightsGrid,
+  Ring,
+} from "@/components/dashboard/overview-charts";
+import { lastChangePct } from "@/components/dashboard/overview-charts-math";
 
 /**
  * Sprint TASK-6-DATA-PART-1 — Mgmt OS Overview live wiring.
@@ -80,13 +89,19 @@ function fmtUsdK(usdMinor: bigint): string {
   return `$${Math.round(k).toLocaleString()}K`;
 }
 
-const CHANNEL_COLOR: Record<string, string> = {
-  Airbnb: "var(--ok)",
-  "Booking.com": "var(--gold)",
-  Direct: "var(--sage, var(--ok))",
-  Agoda: "var(--ink-3)",
-  "Travel agent": "var(--terra)",
-};
+function initialsOf(name: string | null | undefined): string {
+  if (!name) return "—";
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .map((p) => p[0])
+      .filter(Boolean)
+      .slice(0, 2)
+      .join("")
+      .toUpperCase() || "—"
+  );
+}
 
 function timeOfDayGreeting(): string {
   const hour = new Date().getHours();
@@ -110,7 +125,13 @@ export default async function DashboardOverviewPage() {
   // transaction pooler. Each task keeps its own .catch() fallback, so a
   // failing/timed-out query degrades to empty data instead of stalling
   // the page to the 300s function timeout.
-  const [live, currentUser, metrics, channels, monthly, owners, portfolio, schedule, nudge, opsHealth, agents, setupCounts] =
+  const todayIso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: APP_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const [live, currentUser, metrics, channels, monthly, owners, portfolio, schedule, nudge, opsHealth, agents, setupCounts, timeline] =
     await mapPoolAll(
       [
         () => getLiveDashboardCounts().catch(() => null),
@@ -125,6 +146,7 @@ export default async function DashboardOverviewPage() {
         () => getOperationalHealthTiles().catch(() => null),
         () => getAgentActivity(6).catch(() => null),
         () => getSetupCounts().catch(() => null),
+        () => getNext14NightsTimeline(todayIso, 14).catch(() => []),
       ] as const,
       4,
     );
@@ -163,7 +185,16 @@ export default async function DashboardOverviewPage() {
   const inHouseNow = live?.activeBookings ?? 0;
   const turnoversToday = opsHealth?.housekeepingTurnoversToday ?? 0;
 
-  const monthlyMax = Math.max(0, ...monthly.map((r) => Number(r.amountIdrMinor)));
+  const monthlyValues = monthly.map((r) => Number(r.amountIdrMinor) / IDR_BILLION_MINOR);
+  const monthlyChange = lastChangePct(monthlyValues);
+  const monthlyDelta =
+    monthlyChange === null
+      ? null
+      : {
+          text: `${monthlyChange > 0 ? "+" : ""}${monthlyChange}% vs last month`,
+          tone: (monthlyChange > 0 ? "up" : monthlyChange < 0 ? "down" : "flat") as "up" | "down" | "flat",
+        };
+  const lastMonth = monthly[monthly.length - 1];
   const sixMonthTotalMinor = monthly.reduce((s, r) => s + r.amountIdrMinor, 0n);
 
   // Cabinet-map badge counts, derived from the same live aggregates the
@@ -190,10 +221,7 @@ export default async function DashboardOverviewPage() {
         eyebrow={`${todayBrief()} · GMT+8`}
         title={
           <>
-            {timeOfDayGreeting()},{" "}
-            {/* `.display em` rule in typography.css already styles em
-                inside .display as italic + terra; no inline needed. */}
-            <em>{firstName}.</em>
+            {timeOfDayGreeting()}, <em>{firstName}.</em>
           </>
         }
         subtitle={
@@ -218,293 +246,282 @@ export default async function DashboardOverviewPage() {
       />
 
       {/* KPI strip — live portfolio metrics */}
-      <div className="grid grid-cols-2 min-[600px]:grid-cols-3 min-[900px]:grid-cols-5 gap-3 mb-6">
-        <Kpi
+      <div className="grid grid-cols-2 min-[600px]:grid-cols-3 min-[1100px]:grid-cols-5 gap-3 mb-3.5">
+        <KpiTile
           label="Occupancy YTD"
           value={metrics ? `${metrics.occupancyYtd}%` : "—"}
-          sub={metrics && metrics.occupancyYtd > 0 ? "live · YTD" : "no bookings yet"}
-          tone={metrics && metrics.occupancyYtd > 0 ? "success" : undefined}
+          sub={metrics && metrics.occupancyYtd > 0 ? "live · year to date" : "no bookings yet"}
         />
-        <Kpi
+        <KpiTile
           label="ADR"
           value={metrics && metrics.adrIdrMinor > 0n ? `IDR ${fmtIdrM(metrics.adrIdrMinor)}` : "—"}
-          sub="live · YTD average"
-          tone={metrics && metrics.adrIdrMinor > 0n ? "accent" : undefined}
+          sub="average daily rate · YTD"
         />
-        <Kpi
+        <KpiTile
           label="RevPAR"
           value={metrics && metrics.revparIdrMinor > 0n ? `IDR ${fmtIdrM(metrics.revparIdrMinor)}` : "—"}
-          sub="live · YTD"
+          sub="revenue per available night · YTD"
         />
-        <Kpi
+        <KpiTile
           label="Gross MTD"
           value={metrics && metrics.grossMtdIdrMinor > 0n ? `IDR ${fmtIdrB(metrics.grossMtdIdrMinor)}` : "—"}
-          sub="live · this month"
-          tone={metrics && metrics.grossMtdIdrMinor > 0n ? "gold" : undefined}
+          sub="this month"
+          spark={monthlyValues}
+          sparkLabel="Gross revenue, last six months"
         />
-        <Kpi
+        <KpiTile
           label="Net to owners MTD"
           value={metrics && metrics.netToOwnersMtdIdrMinor > 0n ? `IDR ${fmtIdrB(metrics.netToOwnersMtdIdrMinor)}` : "—"}
           sub="gross × (1 − commission)"
         />
       </div>
 
-      {/* Cross-cabinet attention queue — phase-2a PR 2, re-landed pool-safe.
-          Behind <Suspense> so the page shell streams immediately and a slow
-          feed (or a degraded-empty one after the 3s per-source deadline)
-          can never block the render or the post-login redirect here. */}
+      {/* Hero — six-month gross trend + occupancy / channel mix */}
+      <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-3.5 mb-3.5 items-stretch">
+        <Card className="p-[22px] relative overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="absolute rounded-full pointer-events-none"
+            style={{
+              width: 260,
+              height: 260,
+              right: -60,
+              top: -90,
+              background: "var(--accent-weak)",
+              filter: "blur(60px)",
+              opacity: 0.9,
+            }}
+          />
+          <div className="relative flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="text-[12px] text-ink-tertiary">Gross booking revenue · last 6 months</div>
+              <div className="flex flex-wrap items-baseline gap-2.5 mt-1.5">
+                <span className="text-[38px] font-medium tracking-[-0.04em] leading-none">
+                  {monthly.length > 0 ? `IDR ${fmtIdrB(sixMonthTotalMinor)}` : "—"}
+                </span>
+                {monthlyDelta ? (
+                  <span
+                    className="text-[12px] font-medium rounded-full px-2.5 py-1"
+                    style={
+                      monthlyDelta.tone === "up"
+                        ? { background: "var(--success-weak)", color: "var(--success)" }
+                        : monthlyDelta.tone === "down"
+                          ? { background: "var(--danger-weak)", color: "var(--danger)" }
+                          : { background: "var(--inset)", color: "var(--ink-tertiary)" }
+                    }
+                  >
+                    {monthlyDelta.text}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+            <Link href="/dashboard/finance" className="text-[13px] text-accent hover:underline">
+              Finance →
+            </Link>
+          </div>
+          <div className="relative mt-6">
+            {monthly.length === 0 ? (
+              <p className="text-[13px] text-ink-tertiary m-0">No booking history yet.</p>
+            ) : (
+              <AreaTrend
+                id="gross6m"
+                values={monthlyValues}
+                labels={monthly.map((m) => m.monthLabel)}
+                lastValueLabel={lastMonth ? `IDR ${fmtIdrB(lastMonth.amountIdrMinor)}` : ""}
+                ariaLabel={`Gross booking revenue by month: ${monthly
+                  .map((m) => `${m.monthLabel} IDR ${fmtIdrB(m.amountIdrMinor)}`)
+                  .join(", ")}`}
+              />
+            )}
+          </div>
+        </Card>
+
+        <Card className="p-5 flex flex-col gap-5">
+          <div className="text-[12px] text-ink-tertiary">Occupancy &amp; channel mix</div>
+          <div className="flex items-center gap-5">
+            <Ring
+              id="occ"
+              pct={metrics?.occupancyYtd ?? 0}
+              ariaLabel={`Occupancy year to date ${metrics?.occupancyYtd ?? 0} percent`}
+            >
+              <div className="text-[26px] font-medium tracking-[-0.03em] leading-none">
+                {metrics ? `${metrics.occupancyYtd}%` : "—"}
+              </div>
+              <div className="text-[11px] text-ink-tertiary mt-1">occupied YTD</div>
+            </Ring>
+            <div className="flex-1 min-w-0">
+              {channels.length === 0 ? (
+                <p className="text-[13px] text-ink-tertiary m-0">No bookings this month yet.</p>
+              ) : (
+                <ChannelSplit rows={channels} />
+              )}
+            </div>
+          </div>
+          <div
+            className="mt-auto rounded-[14px] p-3.5 text-[13px] leading-relaxed relative overflow-hidden"
+            style={{ background: "var(--gradient-ink-deep)", color: "#fff" }}
+          >
+            <div
+              aria-hidden="true"
+              className="absolute rounded-full pointer-events-none"
+              style={{ width: 120, height: 120, right: -30, bottom: -40, background: "var(--gold)", filter: "blur(40px)", opacity: 0.55 }}
+            />
+            <div className="relative">
+              <div className="text-[11px] uppercase tracking-[0.08em] opacity-70">Today</div>
+              {arrivalsToday} {arrivalsToday === 1 ? "arrival" : "arrivals"}, {departuresToday}{" "}
+              {departuresToday === 1 ? "departure" : "departures"}, {turnoversToday}{" "}
+              {turnoversToday === 1 ? "turnover" : "turnovers"} and {inHouseNow} in-house.{" "}
+              <Link href="/dashboard/digests" className="underline underline-offset-2">
+                Daily digest →
+              </Link>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* Cross-cabinet attention queue — streamed behind <Suspense> so a slow
+          feed never blocks the page shell or the post-login redirect. */}
       <div className="mb-3.5">
         <Suspense fallback={<AttentionFeedSkeleton />}>
           <AttentionFeedSection />
         </Suspense>
       </div>
 
-      {/* Main grid — mgmt-workspace.html §03/§04: Today snapshot + schedule
-          on the left (1.5fr), AI agents activity + quick actions on the
-          right (1fr). Stacks below 900px. */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-3.5 mb-3.5 items-start">
-        <div className="flex flex-col gap-3.5">
-          {/* Today · ops snapshot — 4 tiles, derived from live schedule +
-              ops aggregates. */}
-          <Card className="p-[18px]">
-            <h3 className="display-sm mb-3">
-              Today · <em>ops snapshot</em>
-            </h3>
-            <div className="today-grid">
-              <div className="today-tile">
-                <div className="l">arrivals</div>
-                <div className="v">{arrivalsToday}</div>
-                <div className="ctx">scheduled today</div>
-              </div>
-              <div className="today-tile">
-                <div className="l">departures</div>
-                <div className="v">{departuresToday}</div>
-                <div className="ctx">check-outs today</div>
-              </div>
-              <div className="today-tile">
-                <div className="l">in-house</div>
-                <div className="v">{inHouseNow}</div>
-                <div className="ctx">guests mid-stay</div>
-              </div>
-              <div className="today-tile">
-                <div className="l">turnovers</div>
-                <div className={"v" + (turnoversToday > 0 ? " warn" : "")}>
-                  {turnoversToday}
-                </div>
-                <div className="ctx">housekeeping today</div>
+      {/* Next 14 nights + today's arrivals / departures */}
+      <div className="grid grid-cols-1 xl:grid-cols-[1.25fr_1fr] gap-3.5 mb-3.5 items-start">
+        <Card className="p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-[16px] font-medium m-0">Next 14 nights</h2>
+              <div className="text-[12px] text-ink-tertiary mt-0.5">
+                {timeline.length > 8 ? `First 8 of ${timeline.length} villas` : "Booked nights per villa"}
               </div>
             </div>
-          </Card>
-
-          {/* Today's arrivals / departures schedule. */}
-          <Card padding="none" overflowHidden>
-            <div className="px-5 py-4 flex items-center border-b border-line-soft">
-              <h2 className="display-md">Arrivals &amp; departures</h2>
-              <span className="mono ml-auto text-[11px] text-ink-3">
-                TODAY
-              </span>
-            </div>
-            {schedule.length === 0 ? (
-              <p className="p-5 text-[13px] text-ink-3 italic m-0">
-                No arrivals or departures scheduled for today.
-              </p>
+            <NightLegend />
+          </div>
+          <div className="mt-4 overflow-x-auto">
+            {timeline.length === 0 ? (
+              <p className="text-[13px] text-ink-tertiary m-0">No villas configured yet.</p>
             ) : (
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th scope="col">Time</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Villa</th>
-                    <th scope="col">Guest / Notes</th>
-                    <th scope="col">Nights</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {schedule.map((row) => (
-                    <tr key={`${row.villaCode}-${row.type}-${row.time}`}>
-                      <td className="mono">{row.time}</td>
-                      <td>{row.type === "arrival" ? "Arrival" : "Departure"}</td>
-                      <td>{row.villaCode}</td>
-                      <td>{row.guestName ?? "—"}</td>
-                      <td>
-                        <HandoffBadge tone={row.type === "arrival" ? "ok" : "warn"}>
-                          {row.nights}n
-                        </HandoffBadge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="min-w-[560px]">
+                <NightsGrid timeline={timeline} startIso={todayIso} />
+              </div>
             )}
-          </Card>
-        </div>
-
-        {/* Right column — AI agents activity (§04) + quick actions +
-            recent digests. */}
-        <div className="flex flex-col gap-3.5">
-          <AgentActivityCard activity={agents ?? { rows: [], activeAgents: 0, costMinorUsd: 0n }} />
-          <QuickActions />
-          {/* DAILY-DIGEST-SPRINT-1 P4.4 — Recent digests tile. Empty state
-              in the component surfaces friendly copy until the first digest
-              lands. */}
-          <RecentDigestsTile basePath="/dashboard/digests" />
-        </div>
-      </div>
-
-      {/* Channels + Monthly revenue + Owners */}
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-[1fr_1.3fr_1fr] gap-3.5 mb-3.5">
-        <Card className="p-5">
-          <h3 className="display-sm">Revenue by channel</h3>
-          <div className="label mt-1">MTD share</div>
-          {channels.length === 0 ? (
-            <p className="mt-4 text-[13px] text-ink-3 italic">
-              No bookings this month yet.
-            </p>
-          ) : (
-            <div className="mt-4 flex flex-col gap-[11px]">
-              {channels.map((c) => (
-                <div key={c.channel}>
-                  <div className="flex justify-between text-[12.5px] mb-1">
-                    <span>{c.channel}</span>
-                    <span className="num">{c.pctShare}%</span>
-                  </div>
-                  <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${Math.min(c.pctShare * 2, 100)}%`,
-                        background: CHANNEL_COLOR[c.channel] ?? "var(--ink-2)",
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          </div>
+          <Link href="/dashboard/bookings/calendar" className="inline-block mt-3 text-[13px] text-accent hover:underline">
+            Open calendar →
+          </Link>
         </Card>
 
-        <Card className="p-5">
-          <div className="flex items-baseline">
-            <h3 className="display-sm">Six-month gross</h3>
-            <span className="num ml-auto text-[11px] text-ink-3">
-              IDR · billions
-            </span>
+        <Card padding="none" overflowHidden>
+          <div className="px-5 py-4 flex items-center">
+            <h2 className="text-[16px] font-medium m-0">Arrivals &amp; departures</h2>
+            <span className="ml-auto text-[12px] text-ink-tertiary">Today</span>
           </div>
-          {monthly.length === 0 ? (
-            <p className="mt-[18px] text-[13px] text-ink-3 italic">
-              No booking history yet.
+          {schedule.length === 0 ? (
+            <p className="px-5 pb-5 text-[13px] text-ink-tertiary m-0">
+              No arrivals or departures scheduled for today.
             </p>
           ) : (
-            <>
-              <div className="flex items-end gap-2 mt-[18px] h-[140px]">
-                {monthly.map((row, i) => {
-                  const h = monthlyMax > 0 ? (Number(row.amountIdrMinor) / monthlyMax) * 120 : 0;
-                  return (
-                    <div
-                      key={row.monthIso}
-                      className="flex-1 flex flex-col items-center gap-1.5"
-                    >
-                      <span className="num text-[10px] text-ink-3">
-                        {fmtIdrB(row.amountIdrMinor)}
+            <table className="data">
+              <thead>
+                <tr>
+                  <th scope="col">Guest</th>
+                  <th scope="col">Villa</th>
+                  <th scope="col">Time</th>
+                  <th scope="col">Type</th>
+                </tr>
+              </thead>
+              <tbody>
+                {schedule.map((row) => (
+                  <tr key={`${row.villaCode}-${row.type}-${row.time}`}>
+                    <td>
+                      <span className="inline-flex items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex items-center justify-center w-7 h-7 rounded-full text-[11px] font-semibold text-white shrink-0"
+                          style={{ background: row.type === "arrival" ? "var(--accent)" : "var(--gold)" }}
+                        >
+                          {initialsOf(row.guestName)}
+                        </span>
+                        <span>{row.guestName ?? "—"}</span>
                       </span>
-                      <div
-                        className={
-                          "w-full rounded-t-[4px] " +
-                          (i === monthly.length - 1 ? "bg-terra" : "bg-forest")
-                        }
-                        style={{ height: `${Math.max(h, 2)}px` }}
-                      />
-                      <span className="mono text-[10px] text-ink-4">
-                        {row.monthLabel}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="flex justify-between mt-3 text-[11px] text-ink-3">
-                <span>
-                  6-month total:{" "}
-                  <span className="num text-ink">
-                    IDR {fmtIdrB(sixMonthTotalMinor)}
-                  </span>
-                </span>
-              </div>
-            </>
-          )}
-        </Card>
-
-        <Card className="p-5">
-          <h3 className="display-sm">Owners · YTD payouts</h3>
-          <div className="label mt-1">
-            USD-equivalent · top {owners.length}
-          </div>
-          {owners.length === 0 ? (
-            <p className="mt-3.5 text-[13px] text-ink-3 italic">
-              No owner payouts yet.
-            </p>
-          ) : (
-            <ul className="clean mt-3.5">
-              {owners.map((o) => {
-                const initials = o.name
-                  .split(/\s+/)
-                  .map((p) => p[0])
-                  .filter(Boolean)
-                  .slice(0, 2)
-                  .join("")
-                  .toUpperCase();
-                return (
-                  <li key={o.ownerId} className="py-2.5">
-                    <span
-                      className="w-8 h-8 rounded-full text-cream-warm flex items-center justify-center text-[11px] font-medium bg-[linear-gradient(135deg,var(--gold-soft),var(--terra))]"
-                    >
-                      {initials}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[13px] font-medium">{o.name}</div>
-                      <div className="mono text-[10px] text-ink-4">
-                        {o.villasCount} {o.villasCount === 1 ? "villa" : "villas"}
-                        {o.projectName ? ` · ${o.projectName.replace(/^\[DEMO\] /, "")}` : ""}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="num text-[13px] text-terra">
-                        {fmtUsdK(o.payoutUsdMinor)}
-                      </div>
-                      <div className="mono text-[10px] text-ink-3">
-                        {o.yieldPct}% net
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                    </td>
+                    <td>{row.villaCode}</td>
+                    <td>{row.time}</td>
+                    <td>
+                      <HandoffBadge tone={row.type === "arrival" ? "ok" : "warn"}>
+                        {row.type === "arrival" ? "Arrival" : row.type === "departure" ? "Departure" : "Turnover"} · {row.nights}n
+                      </HandoffBadge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </Card>
       </div>
 
-      {/* Operational health — 4-up KPIs (live via getOperationalHealthTiles) */}
+      {/* Operational health — live counts */}
       <div className="grid grid-cols-2 min-[900px]:grid-cols-4 gap-3 mb-3.5">
-        <Kpi
+        <KpiTile
+          label="Turnovers today"
+          value={opsHealth ? String(opsHealth.housekeepingTurnoversToday) : "—"}
+          sub="housekeeping"
+        />
+        <KpiTile
           label="Open maintenance"
           value={opsHealth ? String(opsHealth.openMaintenance) : "—"}
           sub="ops cabinet · live"
-          tone={opsHealth && opsHealth.openMaintenance > 0 ? "gold" : undefined}
         />
-        <Kpi
-          label="Upcoming check-ins"
-          value={String(upcomingCheckIns)}
-          sub="next 14 days"
-        />
-        <Kpi
-          label="Housekeeping"
-          value={opsHealth ? String(opsHealth.housekeepingTurnoversToday) : "—"}
-          sub="turnovers today"
-        />
-        <Kpi
+        <KpiTile label="Upcoming check-ins" value={String(upcomingCheckIns)} sub="next 14 days" />
+        <KpiTile
           label="Owner stay requests"
           value={opsHealth ? String(opsHealth.ownerStayRequestsPending) : "—"}
           sub="awaiting decision"
         />
+      </div>
+
+      {/* Owners · AI agents · quick actions + digests */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 mb-3.5 items-start">
+        <Card className="p-5">
+          <h3 className="text-[16px] font-medium m-0">Owners · YTD payouts</h3>
+          <div className="text-[12px] text-ink-tertiary mt-0.5">USD-equivalent · top {owners.length}</div>
+          {owners.length === 0 ? (
+            <p className="mt-3.5 text-[13px] text-ink-tertiary m-0">No owner payouts yet.</p>
+          ) : (
+            <ul className="clean mt-3.5">
+              {owners.map((o) => (
+                <li key={o.ownerId} className="py-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="w-8 h-8 rounded-full text-white flex items-center justify-center text-[11px] font-semibold shrink-0"
+                    style={{ background: "linear-gradient(135deg, var(--accent), var(--gold))" }}
+                  >
+                    {initialsOf(o.name)}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[13px] font-medium">{o.name}</div>
+                    <div className="text-[11px] text-ink-tertiary">
+                      {o.villasCount} {o.villasCount === 1 ? "villa" : "villas"}
+                      {o.projectName ? ` · ${o.projectName.replace(/^\[DEMO\] /, "")}` : ""}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[13px] font-medium">{fmtUsdK(o.payoutUsdMinor)}</div>
+                    <div className="text-[11px] text-ink-tertiary">{o.yieldPct}% net</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <AgentActivityCard activity={agents ?? { rows: [], activeAgents: 0, costMinorUsd: 0n }} />
+        <div className="flex flex-col gap-3.5">
+          <QuickActions />
+          {/* DAILY-DIGEST-SPRINT-1 P4.4 — Recent digests tile. */}
+          <RecentDigestsTile basePath="/dashboard/digests" />
+        </div>
       </div>
 
       {/* Portfolio table — live */}
