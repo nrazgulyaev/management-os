@@ -1,0 +1,73 @@
+/**
+ * Pure geometry + classification helpers for the overview charts
+ * (overview-charts.tsx). Kept free of React so they unit-test cleanly.
+ */
+
+export interface ChartPoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * Line + filled-area SVG paths for a series in a w×h box.
+ * The max value touches `pad` from the top; zero sits on the bottom edge.
+ * A single value renders as a flat line across the box. Empty → empty paths.
+ */
+export function areaPaths(
+  values: number[],
+  w: number,
+  h: number,
+  pad = 0,
+): { line: string; area: string; points: ChartPoint[] } {
+  if (values.length === 0) return { line: "", area: "", points: [] };
+  const series = values.length === 1 ? [values[0], values[0]] : values;
+  const max = Math.max(...series.map((v) => (Number.isFinite(v) ? v : 0)));
+  const usable = Math.max(1, h - pad);
+  const step = w / (series.length - 1);
+  const points = series.map((v, i) => {
+    const safe = Number.isFinite(v) && v > 0 ? v : 0;
+    const y = max > 0 ? h - (safe / max) * usable : h;
+    return { x: round(i * step), y: round(y) };
+  });
+  const line = "M" + points.map((p) => `${p.x} ${p.y}`).join(" L");
+  const area = `${line} L${w} ${h} L0 ${h} Z`;
+  return { line, area, points };
+}
+
+function round(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+export type NightCellKind = "confirmed" | "hold" | "owner" | "free";
+
+/**
+ * What occupies the night that starts on `dayIso` (YYYY-MM-DD)?
+ * A block covers nights [checkIn, checkOut) — the check-out day itself is
+ * free. If blocks overlap, a confirmed booking wins over an owner stay,
+ * which wins over a hold.
+ */
+export function nightCellKind(
+  blocks: { kind: "confirmed" | "hold" | "owner"; checkIn: string; checkOut: string }[],
+  dayIso: string,
+): NightCellKind {
+  let best: NightCellKind = "free";
+  const rank: Record<NightCellKind, number> = { free: 0, hold: 1, owner: 2, confirmed: 3 };
+  for (const b of blocks) {
+    if (b.checkIn <= dayIso && dayIso < b.checkOut && rank[b.kind] > rank[best]) {
+      best = b.kind;
+    }
+  }
+  return best;
+}
+
+/**
+ * Month-over-month change of the last two values, as a rounded percent.
+ * Null when there is no previous value or it is zero (no meaningful %).
+ */
+export function lastChangePct(values: number[]): number | null {
+  if (values.length < 2) return null;
+  const prev = values[values.length - 2];
+  const cur = values[values.length - 1];
+  if (!Number.isFinite(prev) || !Number.isFinite(cur) || prev <= 0) return null;
+  return Math.round(((cur - prev) / prev) * 100);
+}
