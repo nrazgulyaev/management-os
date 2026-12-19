@@ -62,3 +62,8 @@
 @import "../styles/motion.css";
 @import "../styles/mobile.css";
 @import "../styles/components/a11y.css";
+
+/* App redesign 2026-12 — clean-dashboards theme layer. Must stay LAST:
+   it re-points product tokens for management / owner / development.
+   Delete this line to roll the redesign back. */
+@import "../styles/theme-v2.css";

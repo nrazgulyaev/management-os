@@ -1,0 +1,406 @@
+/* =============================================================
+   Theme v2 — "clean dashboards" app redesign (2026-12).
+
+   One layer, imported LAST from globals.css, that re-skins the
+   signed-in products without touching component code:
+
+     - Management OS        [data-product="management"]
+     - Owner portal         [data-product="owner"]
+     - Development OS       [data-product="development"] (+ data-surface
+                            "development-os" / "investor-portal")
+
+   Not touched: public sales site ("subscription"), Platform OS dark
+   console ("platform"), guest stay app ("guest").
+
+   How it works: the existing palette is addressed through product
+   tokens (--cream / --paper / --terra / --forest … for management,
+   --bg / --panel / --amber / --carbon … for development) and generic
+   aliases (--canvas / --surface / --accent …) that the Tailwind
+   `@theme inline` bridge reads directly. This file re-points those
+   tokens at one shared palette:
+
+     canvas  #F4F5F7  cool off-white app background
+     panels  #FFFFFF  with hairline #E8EAEE borders, 16–20px radii
+     ink     #0F1222  near-black, muted #6B7080
+     accent  #3B5BDB  indigo (primary actions, links, charts)
+     second  #7C5CFF  violet (secondary series, highlights)
+     ok      #0B7A55 / warn #9A6200 / danger #B42318 (AA on white)
+
+   and swaps the serif / grotesk display faces for Inter Tight.
+
+   Selectors repeat the `:root[...]` and nested `[data-surface]` forms
+   used in tokens.css so equal specificity + later source order wins.
+   Remove the import line in globals.css to roll the whole theme back.
+   ============================================================= */
+
+/* ---------- 1. Palette ---------------------------------------- */
+
+:root[data-product="management"],
+:root[data-product="owner"],
+:root[data-product="development"],
+[data-product="management"],
+[data-product="owner"],
+[data-product="development"],
+[data-product="development"][data-surface="development-os"],
+[data-product="development"] [data-surface="development-os"],
+[data-product="development"][data-surface="investor-portal"],
+[data-product="development"] [data-surface="investor-portal"] {
+  /* Management / owner token names */
+  --cream:        #F4F5F7;
+  --cream-deep:   #EBEDF1;
+  --cream-warm:   #F8F9FB;
+  --paper:        #FFFFFF;
+  --ink:          #0F1222;
+  --ink-2:        #343A4F;
+  --ink-3:        #555B6E;
+  --ink-4:        #646A7C; /* AA ≥4.5:1 on white and canvas */
+  --forest:       #1E2440;
+  --forest-deep:  #0F1222;
+  --forest-fade:  #343A4F;
+  --terra:        #3B5BDB;
+  --terra-soft:   #A9B8F5;
+  --gold:         #7C5CFF;
+  --gold-soft:    #D9D0FF;
+  --sage:         #12B886;
+  --line:         #E4E7EC;
+  --line-soft:    #EEF0F4;
+  --line-strong:  #CDD2DB;
+  --ok:           #0B7A55;
+  --warn:         #9A6200;
+  --danger:       #B42318;
+
+  --mint:         #E3F5EC;
+  --mint-deep:    #B5E5CC;
+  --peach:        #FDE9E2;
+  --peach-deep:   #F7C4B3;
+  --butter:       #FFF4D6;
+  --butter-deep:  #F5DB8C;
+  --sky:          #E5EAFF;
+  --sky-deep:     #B9C6FA;
+
+  /* Development token names */
+  --bg:           #F4F5F7;
+  --bg-2:         #F8F9FB;
+  --bg-3:         #FFFFFF;
+  --panel:        #FFFFFF;
+  --line-2:       #DCE0E7;
+  --line-3:       #C3C8D4;
+  --concrete:     #1E2440;
+  --concrete-2:   #343A4F;
+  --concrete-3:   #646A7C;
+  --carbon:       #0F1222;
+  --carbon-2:     #1E2440;
+  --amber:        #3B5BDB;
+  --amber-ink:    #2F4AC0;
+  --amber-soft:   #A9B8F5;
+  --amber-deep:   #2F4AC0;
+  --steel:        #7C5CFF;
+  --steel-soft:   #B7A6FF;
+  --lime:         #12B886;
+
+  --pastel-peach:  #FDE9E2;
+  --pastel-sky:    #E5EAFF;
+  --pastel-butter: #FFF4D6;
+  --pastel-mint:   #E3F5EC;
+  --pastel-cream:  #EBEDF1;
+  --pastel-rose:   #FBE3E6;
+
+  --gradient-amber-hero: linear-gradient(140deg, #4C6EF5 0%, #7C5CFF 100%);
+
+  /* Generic aliases read by Tailwind utilities (bg-canvas, text-ink-…) */
+  --canvas:          #F4F5F7;
+  --surface:         #FFFFFF;
+  --muted:           #F8F9FB;
+  --inset:           #EEF0F4;
+  --ink-secondary:   #343A4F;
+  --ink-tertiary:    #646A7C;
+  --ink-inverse:     #F8F9FB;
+  --inverted-fg:     #FFFFFF;
+
+  --accent:          #3B5BDB;
+  --accent-deep:     #2F4AC0;
+  --accent-soft:     #A9B8F5;
+  --accent-weak:     #E8EDFF;
+  --accent-contrast: #FFFFFF;
+  --on-accent:       #FFFFFF;
+  --gold-weak:       #EFEAFF;
+
+  --success:      #0B7A55;
+  --warning:      #9A6200;
+  --info:         #3B5BDB;
+  --success-weak: #E3F5EC;
+  --warning-weak: #FFF4D6;
+  --danger-weak:  #FDECEC;
+  --info-weak:    #E8EDFF;
+
+  --data-emerald:    #3B5BDB;
+  --data-gold:       #7C5CFF;
+  --data-stone:      #8A90A2;
+  --data-sage:       #12B886;
+  --data-terracotta: #F59F00;
+
+  --gradient-emerald-soft: linear-gradient(135deg, #E8EDFF 0%, #EFEAFF 100%);
+  --gradient-gold-soft:    linear-gradient(135deg, #EFEAFF 0%, #F6F0FF 100%);
+  --gradient-coral-soft:   linear-gradient(135deg, #FDE9E2 0%, #FBE3E6 100%);
+  --gradient-ink-deep:     linear-gradient(135deg, #1E2440 0%, #0F1222 100%);
+
+  /* Shape + depth */
+  --r-card:     16px;
+  --r-card-lg:  20px;
+  --r-hero:     24px;
+  --r-sm:       8px;
+  --r-md:       12px;
+  --r-lg:       20px;
+
+  --shadow-card:  0 1px 2px rgba(15, 18, 34, 0.04), 0 0 0 1px #E8EAEE;
+  --shadow-soft:  0 12px 32px -18px rgba(15, 18, 34, 0.18);
+  --shadow-flat:  0 0 0 1px #EEF0F4;
+  --shadow-rest:  0 1px 2px rgba(15, 18, 34, 0.04), 0 0 0 1px #E8EAEE;
+  --shadow-raised:   0 8px 24px -12px rgba(15, 18, 34, 0.16), 0 0 0 1px #E8EAEE;
+  --shadow-floating: 0 24px 60px -24px rgba(15, 18, 34, 0.28), 0 0 0 1px #E8EAEE;
+  --shadow-pop:      0 24px 60px -24px rgba(15, 18, 34, 0.28), 0 0 0 1px #E8EAEE;
+  --shadow-soft-card:     0 1px 2px rgba(15, 18, 34, 0.04), 0 0 0 1px #E8EAEE;
+  --shadow-elevated-card: 0 10px 30px -14px rgba(15, 18, 34, 0.18), 0 0 0 1px #E8EAEE;
+
+  /* Typography — one grotesk everywhere, tabular figures */
+  --font-display: var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
+  --font-sans:    var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
+  --font-mono:    var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
+  --display-font: var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
+  --mono-font:    var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
+  --sans-font:    var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
+}
+
+/* ---------- 2. Base type -------------------------------------- */
+
+[data-product="management"],
+[data-product="owner"],
+[data-product="development"] {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+}
+
+/* Display headings were a light serif (mgmt) / Space Grotesk (dev).
+   In a grotesk they read best a touch heavier and tighter. */
+[data-product="management"] :is(.display, .font-display, .text-display, h1, h2),
+[data-product="owner"] :is(.display, .font-display, .text-display, h1, h2),
+[data-product="development"] :is(.display, .font-display, .text-display, h1, h2) {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+/* Italic accent words in headings become the muted half of a two-tone
+   headline (no synthetic italics in the grotesk). */
+[data-product="management"] :is(.display, .font-display, .text-display, h1, h2) em,
+[data-product="owner"] :is(.display, .font-display, .text-display, h1, h2) em,
+[data-product="development"] :is(.display, .font-display, .text-display, h1, h2) em {
+  font-style: normal;
+  color: var(--ink-4);
+}
+/* Small caps-style labels: keep them, but in the grotesk. */
+[data-product="management"] .label,
+[data-product="owner"] .label,
+[data-product="development"] .label {
+  font-family: var(--font-sans);
+  letter-spacing: 0.06em;
+}
+
+/* ---------- 3. Shell: sidebar + topbar ------------------------ */
+
+[data-product="management"] .sidebar,
+[data-product="owner"] .sidebar,
+[data-product="development"] .sidebar {
+  background: #FFFFFF;
+  border-right: 1px solid #E8EAEE;
+}
+[data-product="management"] .sb-group,
+[data-product="development"] .sb-group {
+  border-bottom-color: transparent;
+}
+[data-product="management"] .sb-group-title,
+[data-product="development"] .sb-group-title {
+  font-family: var(--font-sans);
+  color: #8A90A2;
+  letter-spacing: 0.06em;
+}
+[data-product="management"] .sb-item,
+[data-product="development"] .sb-item {
+  /* Inset pill instead of the old full-bleed row + left rule. */
+  width: calc(100% - 20px);
+  margin: 1px 10px;
+  padding: 8px 12px;
+  border-left: 0;
+  border-radius: 10px;
+  color: #343A4F;
+  font-weight: 450;
+}
+[data-product="management"] .sb-sub,
+[data-product="development"] .sb-sub {
+  padding-left: 26px;
+}
+[data-product="management"] .sb-group-title,
+[data-product="development"] .sb-group-title {
+  padding-left: 22px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+[data-product="management"] .sb-item:hover,
+[data-product="development"] .sb-item:hover {
+  background: #F1F3F6;
+  color: #0F1222;
+}
+[data-product="management"] .sb-item.on,
+[data-product="development"] .sb-item.on {
+  background: #0F1222;
+  color: #FFFFFF;
+  box-shadow: 0 8px 20px -8px rgba(15, 18, 34, 0.45);
+}
+[data-product="management"] .sb-item.on .sb-badge,
+[data-product="development"] .sb-item.on .sb-badge {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+}
+[data-product="management"] .sb-item .sb-badge,
+[data-product="development"] .sb-item .sb-badge {
+  background: #E8EDFF;
+  color: #2F4AC0;
+}
+
+[data-product="management"] .topbar,
+[data-product="development"] .topbar {
+  background: rgba(244, 245, 247, 0.85);
+  backdrop-filter: saturate(140%) blur(12px);
+  -webkit-backdrop-filter: saturate(140%) blur(12px);
+  border-bottom-color: #E8EAEE;
+}
+[data-product="management"] .topbar-search input,
+[data-product="development"] .topbar-search input {
+  background: #FFFFFF;
+  border-color: #E4E7EC;
+  border-radius: 12px;
+}
+
+/* ---------- 4. Surfaces: cards, panels, KPI tiles ------------- */
+
+[data-product="management"] :is(.card, .panel, .kpi),
+[data-product="owner"] :is(.card, .panel, .kpi),
+[data-product="development"] :is(.card, .panel, .kpi) {
+  background: #FFFFFF;
+  border-color: #E8EAEE;
+  border-radius: var(--r-card);
+  box-shadow: 0 1px 2px rgba(15, 18, 34, 0.04);
+}
+[data-product="management"] .kpi .v,
+[data-product="owner"] .kpi .v,
+[data-product="development"] .kpi .v {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+/* Dark "ink" cards become the deep-navy hero panel. */
+[data-product="management"] .card-ink,
+[data-product="owner"] .card-ink,
+[data-product="development"] .card-ink {
+  background: linear-gradient(135deg, #1E2440 0%, #0F1222 100%);
+  color: #FFFFFF;
+}
+
+/* ---------- 5. Buttons ---------------------------------------- */
+
+[data-product="management"] .btn,
+[data-product="owner"] .btn,
+[data-product="development"] .btn {
+  border-radius: 12px;
+  font-weight: 500;
+}
+[data-product="management"] .btn-primary,
+[data-product="owner"] .btn-primary,
+[data-product="development"] .btn-primary,
+[data-product="development"] .btn-light {
+  background: #0F1222;
+  color: #FFFFFF;
+}
+[data-product="management"] .btn-primary:hover,
+[data-product="owner"] .btn-primary:hover,
+[data-product="development"] .btn-primary:hover,
+[data-product="development"] .btn-light:hover {
+  background: #1E2440;
+}
+[data-product="management"] :is(.btn-terra, .btn-accent),
+[data-product="owner"] :is(.btn-terra, .btn-accent),
+[data-product="development"] :is(.btn-amber, .btn-accent) {
+  background: #3B5BDB;
+  color: #FFFFFF;
+}
+[data-product="management"] :is(.btn-terra, .btn-accent):hover,
+[data-product="owner"] :is(.btn-terra, .btn-accent):hover,
+[data-product="development"] :is(.btn-amber, .btn-accent):hover {
+  background: #2F4AC0;
+}
+[data-product="management"] .btn-secondary,
+[data-product="owner"] .btn-secondary,
+[data-product="development"] :is(.btn-secondary, .btn-dark) {
+  background: #FFFFFF;
+  color: #0F1222;
+  border-color: #E4E7EC;
+}
+[data-product="management"] .btn-secondary:hover,
+[data-product="owner"] .btn-secondary:hover,
+[data-product="development"] :is(.btn-secondary, .btn-dark):hover {
+  background: #F8F9FB;
+  border-color: #CDD2DB;
+}
+[data-product="management"] .btn-ghost:hover,
+[data-product="owner"] .btn-ghost:hover,
+[data-product="development"] .btn-ghost:hover {
+  background: #F1F3F6;
+}
+
+/* ---------- 6. Badges + chips --------------------------------- */
+
+[data-product="management"] :is(.badge, .chip),
+[data-product="owner"] :is(.badge, .chip),
+[data-product="development"] :is(.badge, .chip) {
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+}
+
+/* ---------- 7. Data tables ------------------------------------ */
+
+[data-product="management"] table.data th,
+[data-product="owner"] table.data th,
+[data-product="development"] table.data th,
+[data-product="management"] table.guests th {
+  font-family: var(--font-sans);
+  color: #646A7C;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+[data-product="management"] table.data td,
+[data-product="owner"] table.data td,
+[data-product="development"] table.data td,
+[data-product="management"] table.guests td {
+  border-bottom-color: #EEF0F4;
+}
+[data-product="management"] table.data tbody tr:hover,
+[data-product="owner"] table.data tbody tr:hover,
+[data-product="development"] table.data tbody tr:hover {
+  background: #F8F9FB;
+}
+
+/* ---------- 8. Forms ------------------------------------------ */
+
+[data-product="management"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+[data-product="owner"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+[data-product="development"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  border-radius: 10px;
+}
+[data-product="management"] :is(input, select, textarea):focus-visible,
+[data-product="owner"] :is(input, select, textarea):focus-visible,
+[data-product="development"] :is(input, select, textarea):focus-visible {
+  outline: 2px solid #3B5BDB;
+  outline-offset: 1px;
+}
