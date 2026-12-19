@@ -28,6 +28,11 @@ import {
   type MarketingAssistantDraft,
 } from "@/lib/development/server/ai/marketing-assistant-queries";
 import { safeQuery } from "@/lib/development/safe-query";
+import {
+  EMPTY_SALES_PORTFOLIO,
+  loadSalesPortfolio,
+} from "@/lib/development/server/cabinets/sales-portfolio-queries";
+import { SalesPortfolioHero } from "@/components/development/sales/sales-portfolio-hero";
 import { redirect } from "next/navigation";
 import { gateCabinetForCurrentOrg } from "@/lib/billing/cabinet-gating";
 import { APP_TIME_ZONE } from "@/lib/timezone";
@@ -205,6 +210,12 @@ export default async function SalesManagerCabinetPage() {
   ];
 
   const funnelStages = buildFunnelStages(data.funnelByLifecycle);
+  const portfolio = await safeQuery("salesPortfolio", loadSalesPortfolio(), EMPTY_SALES_PORTFOLIO);
+  const currentMonthIso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: APP_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+  }).format(new Date());
   const dailyConversations = conversationsLast7Days(
     data.conversationsLast7Days,
     now,
@@ -282,6 +293,8 @@ export default async function SalesManagerCabinetPage() {
         </div>
 
         <KpiRowMixed kpis={kpis} heroTone="emerald-solid" />
+
+        <SalesPortfolioHero data={portfolio} currentMonthIso={currentMonthIso} />
 
         <div>
           <div className="label mb-2.5">
