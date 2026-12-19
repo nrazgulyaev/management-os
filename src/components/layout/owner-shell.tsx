@@ -46,8 +46,8 @@ export function OwnerShell({
       {ownerContext.isImpersonating && (
         <div
           style={{
-            background: "var(--terra, #c4583c)",
-            color: "var(--cream-warm, #f8f3eb)",
+            background: "var(--ink, #0F1222)",
+            color: "#fff",
             fontSize: 12,
             padding: "6px 24px",
             display: "flex",
@@ -81,13 +81,13 @@ export function OwnerShell({
         </div>
       )}
       <header className="sticky top-0 z-40 border-b border-line-soft bg-canvas/90 backdrop-blur">
-        <div className="max-w-[1120px] mx-auto flex items-center justify-between px-6 md:px-8 h-16">
+        <div className="max-w-[1240px] mx-auto flex items-center justify-between gap-4 px-6 md:px-8 h-[68px]">
           <Logo
             href="/owner"
             subtitle="Owner"
             title="Arconique Owner Portal"
           />
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden lg:flex items-center gap-0.5 rounded-full border border-line-soft bg-surface p-1">
             {ownerNav.map((item) => {
               const active = isOwnerNavActive(item.href, pathname);
               return (
@@ -95,10 +95,10 @@ export function OwnerShell({
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "relative px-3 py-2 rounded-sm text-sm whitespace-nowrap transition-colors",
+                    "px-3.5 py-1.5 rounded-full text-[13px] whitespace-nowrap transition-colors",
                     active
-                      ? "text-ink font-medium after:absolute after:left-3 after:right-3 after:-bottom-[14px] after:h-[2px] after:rounded-full after:bg-terra"
-                      : "text-ink-secondary hover:text-ink"
+                      ? "bg-ink text-ink-inverse"
+                      : "text-ink-secondary hover:text-ink hover:bg-inset"
                   )}
                   aria-current={active ? "page" : undefined}
                 >
@@ -115,7 +115,10 @@ export function OwnerShell({
                 {ownerContext.villasCount === 1 ? "villa" : "villas"}
               </span>
             </div>
-            <div className="h-9 w-9 rounded-full bg-gold/90 text-ink-inverse text-sm font-medium inline-flex items-center justify-center">
+            <div
+              className="h-9 w-9 rounded-full text-white text-[13px] font-medium inline-flex items-center justify-center"
+              style={{ background: "linear-gradient(135deg, var(--accent), var(--gold))" }}
+            >
               {ownerContext.initials}
             </div>
             <form action={signOutAction}>
@@ -153,7 +156,7 @@ export function OwnerShell({
           </div>
         </nav>
       </header>
-      <main className="max-w-[1120px] mx-auto px-6 md:px-8 py-10">
+      <main className="max-w-[1240px] mx-auto px-6 md:px-8 py-8">
         {children}
       </main>
     </div>

@@ -13,6 +13,10 @@
  */
 
 import "server-only";
+import {
+  monthlyNetSeries,
+  type MonthlyNetPoint,
+} from "@/features/owner-portal/owner-home-math";
 import { unstable_cache } from "next/cache";
 import { and, asc, desc, eq, gte, inArray, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
@@ -67,6 +71,18 @@ export interface OwnerHome {
   villas: OwnerHomeVilla[];
   upcoming: OwnerHomeUpcoming[];
   recentActivity: OwnerHomeActivity[];
+  /**
+   * Last 12 months of statement net-to-owner (USD), oldest first.
+   * Optional: entries cached before this field existed lack it.
+   */
+  monthlyNet?: MonthlyNetPoint[];
+  /** Portfolio stats from getOwnerDashboardKpis (optional, same reason). */
+  stats?: {
+    occupancy30DayPct: number;
+    adrUsd: number;
+    directPct: number;
+    otaPct: number;
+  } | null;
 }
 
 function nightsBetween(checkIn: string, checkOut: string): number {
@@ -214,8 +230,30 @@ async function readHome(ownerId: string): Promise<OwnerHome> {
     }));
   }
 
-  void kpis; // future expansion: occupancy / ADR badges
+  const endMonthIso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: APP_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+  }).format(today);
+  const monthlyNet = monthlyNetSeries(
+    statements.map((s) => ({
+      periodMonth: s.periodMonth,
+      netUsd: Number(s.netToOwnerUsdMinor) / 100,
+    })),
+    endMonthIso,
+    12,
+  );
+
   return {
+    monthlyNet,
+    stats: kpis
+      ? {
+          occupancy30DayPct: kpis.occupancy30DayPct,
+          adrUsd: Number(kpis.adrUsdMinor) / 100,
+          directPct: kpis.directPct,
+          otaPct: kpis.otaPct,
+        }
+      : null,
     ytdNetUsd,
     pendingStatement: pending
       ? {
