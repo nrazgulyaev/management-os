@@ -4,7 +4,24 @@ import { formatDistanceToNowStrict } from "date-fns";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
-import { getLatestCompanySnapshot } from "@/lib/development/server/executive/metrics-queries";
+import {
+  getLatestCompanySnapshot,
+  listRecentCompanySnapshots,
+} from "@/lib/development/server/executive/metrics-queries";
+import {
+  EMPTY_SALES_PORTFOLIO,
+  loadSalesPortfolio,
+} from "@/lib/development/server/cabinets/sales-portfolio-queries";
+import { SalesPortfolioHero } from "@/components/development/sales/sales-portfolio-hero";
+import { KpiTile, Ring } from "@/components/dashboard/overview-charts";
+import {
+  AgingBars,
+  CashForecastHero,
+  HealthStack,
+  MeterRow,
+} from "@/components/development/executive/executive-charts";
+import { windowDelta } from "@/lib/development/server/executive/dashboard-math";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 import { listRecentAlerts } from "@/lib/development/server/risk-radar/risk-radar-queries";
 import { listDigests } from "@/lib/development/server/executive-digest/digest-queries";
 import { safeQuery } from "@/lib/development/safe-query";
@@ -23,104 +40,6 @@ export const metadata: Metadata = {
   title: "Executive dashboard · Development OS",
 };
 export const dynamic = "force-dynamic";
-
-type KpiTone = "ink" | "amber" | "ok" | "warn" | "danger";
-
-const KPI_VALUE_TONE: Record<KpiTone, string> = {
-  ink: "text-ink",
-  amber: "text-accent",
-  ok: "text-success",
-  warn: "text-warning",
-  danger: "text-danger",
-};
-
-function KpiBig({
-  label,
-  value,
-  ctx,
-  tone = "ink",
-}: {
-  label: string;
-  value: string;
-  ctx?: string;
-  tone?: KpiTone;
-}) {
-  return (
-    <div className="rounded-md bg-surface border border-line-soft px-[18px] py-4">
-      <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-tertiary">
-        {label}
-      </div>
-      <div
-        className={`mt-1.5 font-display text-[36px] leading-none ${KPI_VALUE_TONE[tone]}`}
-      >
-        {value}
-      </div>
-      {ctx ? (
-        <div className="mt-[5px] font-mono text-[10.5px] text-ink-tertiary">
-          {ctx}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-const HEALTH_BUCKET = {
-  ok: {
-    pill: "bg-success-weak text-success",
-    bar: "bg-success",
-    label: "on track",
-  },
-  warn: {
-    pill: "bg-warning-weak text-warning",
-    bar: "bg-warning",
-    label: "attention",
-  },
-  danger: {
-    pill: "bg-danger-weak text-danger",
-    bar: "bg-danger",
-    label: "delayed",
-  },
-} as const;
-
-function HealthRow({
-  name,
-  stage,
-  meta,
-  pct,
-  tone,
-}: {
-  name: string;
-  stage: string;
-  meta: string;
-  pct: number;
-  tone: keyof typeof HEALTH_BUCKET;
-}) {
-  const bucket = HEALTH_BUCKET[tone];
-  const width = Math.max(0, Math.min(100, Math.round(pct)));
-  return (
-    <div className="rounded-md bg-surface border border-line-soft px-4 py-[13px]">
-      <div className="flex items-baseline gap-3">
-        <span className="font-display text-base text-ink">{name}</span>
-        <span className="rounded-[3px] bg-accent-weak px-[7px] py-0.5 font-mono text-[9px] uppercase tracking-[0.06em] text-accent-deep">
-          {stage}
-        </span>
-        <span
-          className={`ml-auto rounded-full px-2 py-0.5 font-mono text-[10.5px] ${bucket.pill}`}
-        >
-          {bucket.label}
-        </span>
-      </div>
-      <div className="mt-1.5 font-mono text-[11px] text-ink-tertiary">{meta}</div>
-      <div className="mt-2 h-[5px] overflow-hidden rounded-[3px] bg-inset">
-        <div
-          className={`h-full ${bucket.bar}`}
-          style={{ width: `${width}%` }}
-          aria-hidden
-        />
-      </div>
-    </div>
-  );
-}
 
 const SEV_BADGE = {
   high: { box: "bg-danger text-ink-inverse", glyph: "H" },
@@ -147,20 +66,28 @@ export default async function ExecutiveDashboardPage() {
     );
   }
 
-  const snapshot = await safeQuery(
-    "getLatestCompanySnapshot",
-    getLatestCompanySnapshot(),
-    null,
+  const [snapshot, history, alerts, digests, portfolio] = await Promise.all([
+    safeQuery("getLatestCompanySnapshot", getLatestCompanySnapshot(), null),
+    safeQuery("listRecentCompanySnapshots", listRecentCompanySnapshots(30), []),
+    safeQuery(
+      "listRecentAlerts",
+      listRecentAlerts({
+        limit: 5,
+        status: ["open", "acknowledged", "investigating"],
+      }),
+      [],
+    ),
+    safeQuery("listDigests", listDigests(3), []),
+    safeQuery("salesPortfolio", loadSalesPortfolio(), EMPTY_SALES_PORTFOLIO),
+  ]);
+  const currentMonthIso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: APP_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+  }).format(new Date());
+  const salesBlock = (
+    <SalesPortfolioHero data={portfolio} currentMonthIso={currentMonthIso} />
   );
-  const alerts = await safeQuery(
-    "listRecentAlerts",
-    listRecentAlerts({
-      limit: 5,
-      status: ["open", "acknowledged", "investigating"],
-    }),
-    [],
-  );
-  const digests = await safeQuery("listDigests", listDigests(3), []);
 
   if (!snapshot) {
     return (
@@ -178,6 +105,7 @@ export default async function ExecutiveDashboardPage() {
             </Link>
           }
         />
+        {salesBlock}
       </DevelopmentShell>
     );
   }
@@ -224,16 +152,6 @@ export default async function ExecutiveDashboardPage() {
     critical: snapshot.criticalQaQcIssues,
   });
 
-  const cashGap30 = snapshot.cashAt30DaysMinor
-    ? formatMinorAsCurrency(Number(snapshot.cashAt30DaysMinor), baseCurrency)
-    : "—";
-  const cashGap60 = snapshot.cashAt60DaysMinor
-    ? formatMinorAsCurrency(Number(snapshot.cashAt60DaysMinor), baseCurrency)
-    : "—";
-  const cashGap90 = snapshot.cashAt90DaysMinor
-    ? formatMinorAsCurrency(Number(snapshot.cashAt90DaysMinor), baseCurrency)
-    : "—";
-
   const receivables = snapshot.receivablesAging as
     | {
         current: number;
@@ -244,16 +162,32 @@ export default async function ExecutiveDashboardPage() {
       }
     | null;
 
-  // Schedule-weighted health → KPI tone band.
+  // Oldest → newest series for sparklines / the cash chart (major units).
+  const series = [...history].reverse();
+  const major = (v: bigint | null | undefined) => (v == null ? 0 : Number(v) / 100);
+  const cashSeries = series.map((h) => major(h.totalCashOnHandMinor));
+  const pipelineSeries = series.map((h) => major(h.totalPipelineValueMinor));
+  const capitalSeries = series.map((h) => major(h.totalCommittedCapitalMinor));
+  const healthSeries = series.map((h) => {
+    const t = h.projectsOnTrack + h.projectsAtRisk + h.projectsDelayed;
+    return t > 0 ? (h.projectsOnTrack / t) * 100 : 0;
+  });
+
+  const forecast = (
+    [
+      ["30d", snapshot.cashAt30DaysMinor],
+      ["60d", snapshot.cashAt60DaysMinor],
+      ["90d", snapshot.cashAt90DaysMinor],
+    ] as const
+  )
+    .filter(([, v]) => v != null)
+    .map(([label, v]) => ({
+      label,
+      value: Number(v) / 100,
+      text: formatMinorAsCurrency(Number(v), baseCurrency),
+    }));
+
   const schedulePct = projHealth.healthPct;
-  const scheduleTone: KpiTone =
-    schedulePct >= 80 ? "ok" : schedulePct >= 60 ? "warn" : "danger";
-
-  // Cashflow tone: amber accent unless 30-day forecast is negative.
-  const cash30Negative =
-    snapshot.cashAt30DaysMinor != null &&
-    Number(snapshot.cashAt30DaysMinor) < 0;
-
   const total = snapshot.activeProjectsCount;
   const cashflowPositive90 =
     snapshot.cashAt90DaysMinor != null &&
@@ -278,10 +212,8 @@ export default async function ExecutiveDashboardPage() {
         sub={headerSub}
         actions={
           <>
-            <span className="inline-flex items-center rounded-md border border-line-soft bg-surface text-[13.5px] font-medium text-ink-secondary">
-              <span className="px-[14px] py-[9px] text-ink">
-                {periodLabel}
-              </span>
+            <span className="inline-flex items-center rounded-[12px] border border-line-soft bg-surface text-[13.5px] font-medium text-ink-secondary overflow-hidden">
+              <span className="px-[14px] py-[9px] text-ink">{periodLabel}</span>
               <Link
                 href="/development-os/executive/quarterly"
                 className="border-l border-line-soft px-[12px] py-[9px] hover:bg-muted/60"
@@ -295,134 +227,136 @@ export default async function ExecutiveDashboardPage() {
                 YTD
               </Link>
             </span>
-            <Link
-              href="/development-os/digests"
-              className="inline-flex items-center rounded-md border border-ink bg-ink px-[14px] py-[9px] text-[13.5px] font-medium text-ink-inverse hover:opacity-90"
-            >
+            <Link href="/development-os/digests" className="btn btn-primary">
               Daily digest
             </Link>
           </>
         }
       />
 
-      {/* KPI strip — portfolio-wide rollup. */}
+      {/* KPI tiles with 30-day sparklines. */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiBig
-          label="cashflow 30d"
-          value={cashGap30}
-          ctx={
-            cash30Negative
-              ? "forecast · watch coverage"
-              : `${cash.value} on hand`
-          }
-          tone={cash30Negative ? "danger" : "amber"}
-        />
-        <KpiBig
-          label="GMV pipeline"
+        <KpiTile
+          label="Sales pipeline"
           value={pipeline.value}
-          ctx={`${pipeline.hotLeadsCount} hot leads`}
+          sub={`${pipeline.hotLeadsCount} hot leads`}
+          delta={windowDelta(pipelineSeries)}
+          spark={pipelineSeries}
+          sparkLabel="Sales pipeline, last 30 days"
         />
-        <KpiBig
-          label="capital committed"
+        <KpiTile
+          label="Investor capital committed"
           value={capital.value}
-          ctx={`${capital.drawnPct.toFixed(0)}% drawn`}
-          tone="ok"
+          sub={`${capital.drawnPct.toFixed(0)}% drawn`}
+          delta={windowDelta(capitalSeries)}
+          spark={capitalSeries}
+          sparkLabel="Committed capital, last 30 days"
         />
-        <KpiBig
-          label="sched weighted"
-          value={`${schedulePct.toFixed(0)}%`}
-          ctx={`${snapshot.highRiskItemsCount} high-risk items`}
-          tone={scheduleTone}
+        <KpiTile
+          label="Projects on schedule"
+          value={total > 0 ? `${schedulePct.toFixed(0)}%` : "—"}
+          sub={`${snapshot.highRiskItemsCount} high-risk items`}
+          spark={healthSeries}
+          sparkLabel="Share of projects on track, last 30 days"
+        />
+        <KpiTile
+          label="QA/QC issues open"
+          value={qaqc.value}
+          sub={`${qaqc.critical} critical · ${snapshot.pendingChangeOrders} change orders`}
         />
       </div>
 
-      {/* Hero body: portfolio rollup (left) · risk radar + digests (right). */}
-      <div className="grid grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-2 lg:divide-x lg:divide-line-soft">
-        {/* Left — portfolio health rollup. */}
-        <section className="lg:pr-8">
-          <h3 className="mb-3.5 flex items-baseline gap-2.5 font-display text-[22px] text-ink">
-            Portfolio{" "}
-            <span className="text-accent">
-              · {total} {total === 1 ? "project" : "projects"}
-            </span>
-          </h3>
-          <div className="flex flex-col gap-2.5">
-            <HealthRow
-              name="On track"
-              stage={`${projHealth.breakdown.onTrack} active`}
-              meta={`${projHealth.healthPct.toFixed(0)}% on time · budget burn ${budgetBurn.value}`}
-              pct={projHealth.healthPct}
-              tone="ok"
-            />
-            <HealthRow
-              name="Needs attention"
-              stage={`${projHealth.breakdown.atRisk} at risk`}
-              meta={`${snapshot.highRiskItemsCount} high-risk items · ${snapshot.pendingChangeOrders} change orders`}
-              pct={
-                total > 0 ? (projHealth.breakdown.atRisk / total) * 100 : 0
-              }
-              tone="warn"
-            />
-            <HealthRow
-              name="Delayed"
-              stage={`${projHealth.breakdown.delayed} delayed`}
-              meta={`${snapshot.identifiedCashGapsCount} cash gaps · runway ${runway.value}`}
-              pct={
-                total > 0 ? (projHealth.breakdown.delayed / total) * 100 : 0
-              }
-              tone="danger"
-            />
-          </div>
+      {/* Hero: cash forecast (dark) · portfolio health. */}
+      <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[1.5fr_1fr]">
+        <CashForecastHero
+          cashOnHand={cash.value}
+          history={cashSeries}
+          forecast={forecast}
+          runway={runway.value}
+          delta={windowDelta(cashSeries)}
+        />
 
-          <div className="mt-5 grid grid-cols-3 gap-2.5">
-            <MiniStat label="cash 60d" value={cashGap60} />
-            <MiniStat label="cash 90d" value={cashGap90} />
-            <MiniStat label="QA/QC open" value={qaqc.value} />
-          </div>
-
-          {receivables ? (
-            <div className="mt-5 rounded-md bg-surface border border-line-soft px-4 py-[13px]">
-              <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-tertiary">
-                Receivables aging
-              </div>
-              <div className="mt-2.5 grid grid-cols-4 gap-2.5">
-                <Aging
-                  k="current"
-                  v={formatMinorAsCurrency(receivables.current, baseCurrency)}
-                />
-                <Aging
-                  k="1–30d"
-                  v={formatMinorAsCurrency(
-                    receivables.days_1_30,
-                    baseCurrency,
-                  )}
-                />
-                <Aging
-                  k="31–60d"
-                  v={formatMinorAsCurrency(
-                    receivables.days_31_60,
-                    baseCurrency,
-                  )}
-                />
-                <Aging
-                  k=">90d"
-                  v={formatMinorAsCurrency(
-                    receivables.days_over_90,
-                    baseCurrency,
-                  )}
-                  tone="warn"
-                />
+        <div className="card p-5 flex flex-col gap-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-[16px] font-medium m-0">Portfolio health</h2>
+              <div className="text-[12px] text-ink-tertiary mt-0.5">
+                {total} active {total === 1 ? "project" : "projects"}
               </div>
             </div>
-          ) : null}
-        </section>
+            <Link href="/development-os/projects" className="text-[13px] text-accent hover:underline">
+              Projects →
+            </Link>
+          </div>
+          <div className="flex items-center gap-5">
+            <Ring
+              id="exec-sched"
+              pct={schedulePct}
+              size={120}
+              stroke={13}
+              ariaLabel={`${schedulePct.toFixed(0)}% of projects on track`}
+            >
+              <span className="text-[24px] font-medium leading-none">
+                {total > 0 ? `${schedulePct.toFixed(0)}%` : "—"}
+              </span>
+              <span className="text-[11px] text-ink-tertiary mt-1">on track</span>
+            </Ring>
+            <div className="flex-1 min-w-0">
+              <HealthStack
+                onTrack={projHealth.breakdown.onTrack}
+                atRisk={projHealth.breakdown.atRisk}
+                delayed={projHealth.breakdown.delayed}
+              />
+            </div>
+          </div>
+          <MeterRow
+            label="Budget burn"
+            value={budgetBurn.value}
+            pct={budgetBurn.burnPct}
+            sub={`${formatMinorAsCurrency(budgetBurn.remainingMinor, baseCurrency)} of committed budget left`}
+          />
+          <MeterRow
+            label="Investor capital drawn"
+            value={`${capital.drawnPct.toFixed(0)}%`}
+            pct={capital.drawnPct}
+            sub={`${formatMinorAsCurrency(capital.availableMinor, baseCurrency)} still available`}
+          />
+          <div className="text-[12px] text-ink-tertiary">
+            {snapshot.identifiedCashGapsCount} cash gaps identified
+          </div>
+        </div>
+      </div>
 
-        {/* Right — risk radar + daily digests. */}
-        <section className="lg:pl-8">
-          <h3 className="mb-3.5 flex items-baseline gap-2.5 font-display text-[22px] text-ink">
-            Risk radar <span className="text-accent">· {alerts.length}</span>
-          </h3>
-          <div className="rounded-md bg-surface border border-line-soft px-4 py-1">
+      {/* Sales: contracted value, inventory map, collections. */}
+      {salesBlock}
+
+      {/* Receivables aging · risk radar · digests. */}
+      <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[1fr_1fr]">
+        <div className="card p-5">
+          <h2 className="text-[16px] font-medium m-0">Receivables aging</h2>
+          <div className="text-[12px] text-ink-tertiary mt-0.5 mb-4">
+            Outstanding by days past due
+          </div>
+          {receivables ? (
+            <AgingBars
+              aging={receivables}
+              format={(m) => formatMinorAsCurrency(m, baseCurrency)}
+            />
+          ) : (
+            <p className="text-[13px] text-ink-tertiary m-0">No receivables data in this snapshot.</p>
+          )}
+        </div>
+
+        <div className="card p-5">
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="text-[16px] font-medium m-0">
+              Risk radar <span className="text-ink-tertiary">· {alerts.length}</span>
+            </h2>
+            <Link href="/development-os/risk-radar" className="text-[13px] text-accent hover:underline">
+              All alerts →
+            </Link>
+          </div>
+          <div className="mt-2">
             {alerts.length === 0 ? (
               <p className="py-3 text-sm text-ink-tertiary">No open alerts.</p>
             ) : (
@@ -433,22 +367,20 @@ export default async function ExecutiveDashboardPage() {
                   <Link
                     key={a.id}
                     href={`/development-os/risk-radar/${a.alertCode}`}
-                    className="grid grid-cols-[28px_1fr_auto] items-center gap-2.5 border-b border-line-soft py-2.5 last:border-b-0 hover:opacity-80"
+                    className="grid grid-cols-[30px_1fr_auto] items-center gap-3 border-b border-line-soft py-2.5 last:border-b-0 hover:opacity-80"
                   >
                     <span
-                      className={`inline-flex h-6 w-6 items-center justify-center rounded-[5px] font-display text-[11px] ${badge.box}`}
+                      className={`inline-flex h-[30px] w-[30px] items-center justify-center rounded-[9px] text-[12px] font-medium ${badge.box}`}
                     >
                       {badge.glyph}
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-[12.5px] font-medium text-ink">
-                        {a.title}
-                      </span>
-                      <span className="mt-px block truncate font-mono text-[10px] text-ink-tertiary">
+                      <span className="block truncate text-[13px] font-medium text-ink">{a.title}</span>
+                      <span className="mt-px block truncate text-[11.5px] text-ink-tertiary">
                         {a.alertCategory.replace(/_/g, " ")}
                       </span>
                     </span>
-                    <span className="text-right font-mono text-[10.5px] uppercase text-ink-tertiary">
+                    <span className="rounded-full bg-inset px-2 py-0.5 text-[11px] capitalize text-ink-tertiary">
                       {a.severity}
                     </span>
                   </Link>
@@ -457,14 +389,12 @@ export default async function ExecutiveDashboardPage() {
             )}
           </div>
 
-          <h3 className="mb-3.5 mt-[22px] flex items-baseline gap-2.5 font-display text-[22px] text-ink">
-            Daily digests{" "}
-            <span className="text-accent">· {digests.length}</span>
-          </h3>
+          <h2 className="text-[16px] font-medium mt-6 mb-2">
+            Digests <span className="text-ink-tertiary">· {digests.length}</span>
+          </h2>
           {digests.length === 0 ? (
-            <p className="rounded-md bg-surface border border-line-soft px-3.5 py-[11px] text-xs text-ink-tertiary">
-              No digest yet — the monthly digest cron will create one on the
-              1st.
+            <p className="text-[13px] text-ink-tertiary m-0">
+              No digest yet — the monthly digest cron will create one on the 1st.
             </p>
           ) : (
             <div className="flex flex-col gap-2">
@@ -472,19 +402,17 @@ export default async function ExecutiveDashboardPage() {
                 <Link
                   key={d.id}
                   href="/development-os/digests"
-                  className="block rounded-md bg-surface border border-line-soft px-3.5 py-[11px] text-xs leading-relaxed text-ink-secondary hover:bg-muted/40"
+                  className="block rounded-[12px] bg-inset px-3.5 py-[11px] text-[12.5px] leading-relaxed text-ink-secondary hover:opacity-85"
                 >
-                  <span className="mb-1 block font-mono text-[10.5px] uppercase tracking-[0.1em] text-ink-tertiary">
-                    {d.periodLabel} ·{" "}
-                    {formatDistanceToNowStrict(new Date(d.periodEnd))} ago
+                  <span className="mb-1 block text-[11.5px] text-ink-tertiary">
+                    {d.periodLabel} · {formatDistanceToNowStrict(new Date(d.periodEnd))} ago
                   </span>
-                  <span className="font-medium text-ink">{d.periodLabel}</span>{" "}
-                  {d.executiveSummary}
+                  <span className="line-clamp-2">{d.executiveSummary}</span>
                 </Link>
               ))}
             </div>
           )}
-        </section>
+        </div>
       </div>
     </DevelopmentShell>
   );
@@ -516,41 +444,5 @@ function ExecutiveHeader({
         <div className="ml-auto flex items-center gap-2">{actions}</div>
       ) : null}
     </header>
-  );
-}
-
-function MiniStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-md bg-surface border border-line-soft px-3 py-2.5">
-      <div className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-tertiary">
-        {label}
-      </div>
-      <div className="mt-0.5 font-display text-[20px] leading-none text-ink">
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function Aging({
-  k,
-  v,
-  tone,
-}: {
-  k: string;
-  v: string;
-  tone?: "warn";
-}) {
-  return (
-    <div>
-      <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-ink-tertiary">
-        {k}
-      </div>
-      <div
-        className={`mt-0.5 font-mono text-[13px] ${tone === "warn" ? "text-warning" : "text-ink"}`}
-      >
-        {v}
-      </div>
-    </div>
   );
 }
