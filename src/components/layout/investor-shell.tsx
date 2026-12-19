@@ -74,25 +74,17 @@ export function InvestorShell({
         </div>
       )}
       <header className="sticky top-0 z-40 border-b border-line-soft bg-canvas/90 backdrop-blur">
-        <div className="max-w-[1200px] mx-auto flex items-center justify-between px-6 md:px-8 h-16">
+        <div className="max-w-[1240px] mx-auto flex items-center justify-between gap-4 px-6 md:px-8 h-[68px]">
           <div className="flex items-center gap-3">
-            <Logo />
+            <Logo subtitle="Development OS" title="Arconique Development OS" />
             <span
-              style={{
-                fontSize: 9,
-                letterSpacing: "0.1em",
-                background: "var(--forest, #2c3a26)",
-                color: "var(--cream-warm, #f8f3eb)",
-                padding: "2px 8px",
-                borderRadius: 999,
-                textTransform: "uppercase",
-                fontWeight: 600,
-              }}
+              className="rounded-full px-2.5 py-0.5 text-[11px] font-medium"
+              style={{ background: "var(--accent-weak)", color: "var(--accent)" }}
             >
               Investor
             </span>
           </div>
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden md:flex items-center gap-0.5 rounded-full border border-line-soft bg-surface p-1">
             {NAV.map((item) => {
               const active =
                 item.href === "/investor-portal"
@@ -103,8 +95,8 @@ export function InvestorShell({
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "px-3 py-2 rounded-sm text-sm transition-colors",
-                    active ? "text-ink" : "text-ink-secondary hover:text-ink",
+                    "px-3.5 py-1.5 rounded-full text-[13px] transition-colors",
+                    active ? "bg-ink text-ink-inverse" : "text-ink-secondary hover:text-ink hover:bg-inset",
                   )}
                 >
                   {item.label}
@@ -115,11 +107,14 @@ export function InvestorShell({
           <div className="flex items-center gap-3">
             <div className="hidden md:flex flex-col text-right leading-tight">
               <span className="text-sm text-ink">{ctx.name}</span>
-              <span className="text-[11px] text-ink-tertiary font-mono">
+              <span className="text-[11px] text-ink-tertiary">
                 {ctx.investorCode}
               </span>
             </div>
-            <div className="h-9 w-9 rounded-full bg-forest/90 text-cream-warm text-sm font-medium inline-flex items-center justify-center">
+            <div
+              className="h-9 w-9 rounded-full text-white text-[13px] font-medium inline-flex items-center justify-center"
+              style={{ background: "linear-gradient(135deg, var(--accent), var(--gold))" }}
+            >
               {ctx.initials}
             </div>
             <SignOutButton variant="icon" />
@@ -148,7 +143,7 @@ export function InvestorShell({
           </div>
         </nav>
       </header>
-      <main className="max-w-[1200px] mx-auto px-6 md:px-8 py-10">{children}</main>
+      <main className="max-w-[1240px] mx-auto px-6 md:px-8 py-8">{children}</main>
     </div>
   );
 }
