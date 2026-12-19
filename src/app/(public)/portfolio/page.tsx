@@ -75,7 +75,7 @@ export default function PortfolioPage() {
               <Link href="/contact">Request management proposal</Link>
             </Button>
             <Button asChild size="lg" variant="secondary">
-              <Link href="/case-studies">Read the case studies</Link>
+              <Link href="/customers">Read the case studies</Link>
             </Button>
           </div>
         </div>

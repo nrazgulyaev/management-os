@@ -93,7 +93,7 @@ export function CaseStudyCard({ study }: { study: CaseStudyMeta }) {
             </div>
           </div>
           <Link
-            href={`/case-studies#${study.slug}`}
+            href={`/customers#${study.slug}`}
             className="inline-flex items-center gap-1 text-sm text-ink hover:text-accent transition-colors"
           >
             Read more

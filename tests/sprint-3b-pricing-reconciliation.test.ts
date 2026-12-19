@@ -39,7 +39,7 @@ const CHECKOUT = "src/app/api/billing/checkout/route.ts";
 const UPGRADE = "src/app/(dashboard)/dashboard/billing/upgrade/page.tsx";
 const UPGRADE_BTN =
   "src/app/(dashboard)/dashboard/billing/upgrade/upgrade-button.tsx";
-const PRICING = "src/app/(public)/pricing/page.tsx";
+const PRICING = "src/app/(os-site)/pricing/page.tsx";
 const CYCLE_TOGGLE = "src/components/marketing/pricing-cycle-toggle.tsx";
 const ENV_EXAMPLE = ".env.example";
 const PACKAGE_JSON = "package.json";

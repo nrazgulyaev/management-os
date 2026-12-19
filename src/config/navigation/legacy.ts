@@ -57,7 +57,7 @@ export const marketingNav: NavItem[] = [
   { href: developmentUrl("/products/development-os"), label: "Development OS" },
   { href: subscriptionUrl("/pricing/management-os"), label: "Pricing" },
   { href: subscriptionUrl("/portfolio"), label: "Portfolio" },
-  { href: subscriptionUrl("/case-studies"), label: "Case studies" },
+  { href: subscriptionUrl("/customers"), label: "Case studies" },
   { href: subscriptionUrl("/contact"), label: "Contact" },
 ];
 

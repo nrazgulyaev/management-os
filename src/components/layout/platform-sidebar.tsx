@@ -46,6 +46,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/platform/organizations", label: "Organizations" },
       { href: "/platform/support", label: "Support" },
+      { href: "/platform/demo-requests", label: "Demo requests" },
       { href: "/platform/revenue", label: "Revenue" },
       { href: "/platform/usage", label: "Usage" },
       { href: "/platform/plans", label: "Plans & pricing" },
