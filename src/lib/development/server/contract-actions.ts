@@ -522,16 +522,27 @@ async function transitionLeadToBuyer(args: {
     })
     .onConflictDoNothing();
 
-  // Freeze the unit type and lock the contract price.
+  // Freeze the unit type and lock the contract price. UPSERT: units created
+  // through the UI never get a unit_development_meta row, so a plain UPDATE
+  // was a silent no-op (Dec-2026 write-path run, B7). villa_id is UNIQUE.
   await db
-    .update(unitDevelopmentMeta)
-    .set({
+    .insert(unitDevelopmentMeta)
+    .values({
+      villaId: args.villaId,
       unitTypeFrozen: true,
       contractPriceMinor: args.contractPriceUsdMinor,
       contractCurrency: "USD",
       updatedAt: args.now,
     })
-    .where(eq(unitDevelopmentMeta.villaId, args.villaId));
+    .onConflictDoUpdate({
+      target: unitDevelopmentMeta.villaId,
+      set: {
+        unitTypeFrozen: true,
+        contractPriceMinor: args.contractPriceUsdMinor,
+        contractCurrency: "USD",
+        updatedAt: args.now,
+      },
+    });
 
   // Suppress unused-var TS lint for villas import (kept for future joins).
   void villas;

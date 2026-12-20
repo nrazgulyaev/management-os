@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
@@ -716,13 +717,13 @@ export async function runPayrollAction(
       );
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Payroll run failed.";
     // The unique index can still race two clicks — surface it cleanly.
+    // (isUniqueViolation unwraps drizzle's "Failed query" wrapper.)
     return {
       ok: false,
-      error: msg.includes("payroll_runs_org_period_unique")
+      error: isUniqueViolation(err, "payroll_runs_org_period_unique")
         ? `Payroll for ${label} has already been posted.`
-        : msg,
+        : dbErrorText(err),
     };
   }
 

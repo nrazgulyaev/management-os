@@ -209,7 +209,16 @@ export async function issueCapitalCallAction(
         `);
         const number =
           Number((countRow as Record<string, unknown> | undefined)?.n ?? 0) + 1;
-        const ref = `CC-${slug}-${String(number).padStart(4, "0")}`;
+        // `capital_calls.ref` is unique ACROSS ALL TENANTS, so a name slug +
+        // per-project counter collides for any two projects whose names share
+        // their first 6 alnum chars (retrying recomputed the same ref forever).
+        // Add a project-id fragment; widen it on retry to escape the rare
+        // fragment collision.
+        const projectTag = parsed.projectId
+          .replace(/-/g, "")
+          .slice(0, attempt === 0 ? 4 : 8)
+          .toUpperCase();
+        const ref = `CC-${slug}-${projectTag}-${String(number).padStart(4, "0")}`;
 
         // Exact integer pro-rata over cents — sum always equals totalCents.
         const draft = draftCapitalCall({

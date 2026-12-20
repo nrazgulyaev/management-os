@@ -10,6 +10,7 @@ import {
   devNotificationDeliveryLog,
 } from "@/lib/db/schema/sales";
 import { buyers } from "@/lib/db/schema/buyers";
+import { markMilestoneInvoicesPaid } from "@/features/payments/installment-settlement";
 import { contractGroupRemindPrefs } from "@/lib/db/schema/contract-remind-prefs";
 import { requireInternalUser, AuthorizationError } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -203,6 +204,8 @@ export async function markMilestonePaidByOperator(
         eq(contractMilestones.organizationId, organizationId),
       ),
     );
+
+  if (fullyPaid) await markMilestoneInvoicesPaid(db, milestone.id, now);
 
   // Cash is flowing — move the group into the `in_payment` collection phase
   // (no-op if already past fully_signed) so the AJB / complete control becomes

@@ -10,6 +10,7 @@ import {
 } from "@/lib/db/schema/sales";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
 import { computeAccrualForDay } from "../late-fee-helpers";
+import { isUniqueViolation } from "@/lib/db/errors";
 
 const FX_FALLBACK_USD_TO_IDR = 16500;
 
@@ -140,8 +141,9 @@ export async function runDevOsLateFeeAccrual(
         deltaUsdMinor: result.todayFeeUsdMinor.toString(),
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "unknown";
-      if (msg.includes("late_fee_accruals_unique_per_day")) {
+      // drizzle wraps the pg error; a raw message.includes() never matched, so
+      // a same-day re-run threw instead of skipping.
+      if (isUniqueViolation(err, "late_fee_accruals_unique_per_day")) {
         skippedAlreadyToday += 1;
         continue;
       }

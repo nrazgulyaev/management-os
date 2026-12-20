@@ -319,6 +319,11 @@ export async function executeDistribution(distributionId: string): Promise<{
           and(
             eq(investorWallets.commitmentId, a.commitmentId),
             eq(investorWallets.organizationId, organizationId),
+            // MONEY GUARD: allocations are sized at DECLARE time; a second
+            // declared capital return executed later could return more
+            // capital than was ever drawn. Re-check against the live wallet
+            // so cumulative returned capital never exceeds drawn capital.
+            sql`${investorWallets.totalReturnedCapitalUsdMinor} + ${cap} <= ${investorWallets.totalDrawnUsdMinor}`,
           ),
         )
         .returning({
@@ -327,8 +332,20 @@ export async function executeDistribution(distributionId: string): Promise<{
           holdBalanceUsdMinor: investorWallets.holdBalanceUsdMinor,
         });
       if (!creditedWallet) {
+        const [w] = await tx
+          .select({ id: investorWallets.id })
+          .from(investorWallets)
+          .where(
+            and(
+              eq(investorWallets.commitmentId, a.commitmentId),
+              eq(investorWallets.organizationId, organizationId),
+            ),
+          )
+          .limit(1);
         throw new Error(
-          `Wallet missing for commitment ${a.commitmentId} — distribution aborted`,
+          w
+            ? `Capital return for commitment ${a.commitmentId} would exceed the capital drawn — re-declare the distribution against current balances`
+            : `Wallet missing for commitment ${a.commitmentId} — distribution aborted`,
         );
       }
       const walletId = creditedWallet.id;

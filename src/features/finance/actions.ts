@@ -2,6 +2,7 @@
 
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
+import { ownerInOrg, payoutMethodInOrg } from "@/lib/tenancy/ownership";
 import { redirect } from "next/navigation";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -697,6 +698,13 @@ export async function createPayoutLineAction(
         error: `Line currency (${d.currency}) must match the batch currency (${batch.currency}).`,
       };
     }
+  }
+  // TENANCY — ownerId / payoutMethodId come from the form.
+  if (!(await ownerInOrg(db, d.ownerId, organizationId))) {
+    return { ok: false, error: "Owner not found." };
+  }
+  if (!(await payoutMethodInOrg(db, nullable(d.payoutMethodId), d.ownerId, organizationId))) {
+    return { ok: false, error: "Payout method not found for this owner." };
   }
   // FC-OWNER-STATEMENTS §4.4 — payout is PAUSED while a statement is disputed.
   // A disputed statement can't have funds released until it is resolved/reissued.
