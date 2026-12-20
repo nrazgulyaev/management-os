@@ -587,7 +587,7 @@ export const developmentAppNav: NavGroup[] = [
       },
       {
         href: `${DEVELOPMENT_APP_PATH}/inventory/items`,
-        label: "Warehouse",
+        label: "Warehouse stock",
         icon: Package,
       },
       {

@@ -176,3 +176,19 @@ export function isDay(v: string): boolean {
 export function dueAtForDay(day: string): Date {
   return new Date(`${day}T01:00:00Z`);
 }
+
+/** Total open items across all kinds. */
+export function digestTotal(counts: Readonly<Record<MyDayKind, number>>): number {
+  return MY_DAY_KINDS.reduce((s, k) => s + (counts[k] ?? 0), 0);
+}
+
+/** One-line summary of the non-zero kinds, e.g. "2 new leads waiting for a reply, 1 task". */
+export function digestBody(counts: Readonly<Record<MyDayKind, number>>): string {
+  return MY_DAY_KINDS.filter((k) => (counts[k] ?? 0) > 0)
+    .map((k) => `${counts[k]} ${MY_DAY_KIND_LABEL[k].toLowerCase()}`)
+    .join(" · ");
+}
+
+export function digestTitle(total: number): string {
+  return `Your sales day: ${total} open item${total === 1 ? "" : "s"}`;
+}

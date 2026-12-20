@@ -90,7 +90,7 @@ export default async function MovementsQuickEntryPage() {
           <div className="left">
             <div className="crumb">
               <Link href="/development-os">Development OS</Link> /{" "}
-              <Link href="/development-os/inventory">Inventory</Link> /{" "}
+              <Link href="/development-os/inventory">Warehouse stock</Link> /{" "}
               <Link href="/development-os/inventory/movements">Movements</Link> /{" "}
               <span>Quick entry</span>
             </div>

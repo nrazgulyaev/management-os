@@ -175,7 +175,7 @@ export const DEV_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: `${DEV}/marketing/campaigns`, label: "Campaigns" },
       { href: `${DEV}/marketing/content`, label: "Content pipeline" },
       { href: `${DEV}/marketing/conversations`, label: "Conversations" },
-      { href: `${DEV}/marketing/manager-performance`, label: "Manager performance" },
+      { href: `${DEV}/marketing/performance`, label: "Manager performance" },
     ],
   },
   {

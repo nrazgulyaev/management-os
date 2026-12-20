@@ -10,7 +10,7 @@ import { getDevelopmentProjects } from "@/lib/development/server/projects";
 import { safeQuery } from "@/lib/development/safe-query";
 import { NewLocationForm } from "./_new-location-form";
 
-export const metadata: Metadata = { title: "Inventory locations · Development OS" };
+export const metadata: Metadata = { title: "Warehouse locations · Development OS" };
 export const dynamic = "force-dynamic";
 
 export default async function InventoryLocationsPage() {
@@ -21,7 +21,7 @@ export default async function InventoryLocationsPage() {
         <header className="page-header">
           <div className="left">
             <div className="crumb">Warehouse · stock</div>
-            <h1>Inventory locations</h1>
+            <h1>Warehouse locations</h1>
           </div>
         </header>
         <EmptyState title="Database not configured" description="Set DATABASE_URL." />

@@ -56,6 +56,7 @@ export { runDevOsContentPublishScheduler } from "./content-publish-scheduler-job
 export { runDevOsManagerPerformanceRecompute } from "./manager-performance-recompute-job";
 export { runDevOsMissedFollowupDetector } from "./missed-followup-detector-job";
 export { runDevOsLeadNurture } from "./lead-nurture-job";
+export { runDevOsSalesDigest } from "./sales-digest-job";
 export { runDevOsBaselineVarianceRecompute } from "./baseline-variance-recompute-job";
 export { runDevOsResourceConflictDetector } from "./resource-conflict-detector-job";
 export { runDevOsProductivityAggregation } from "./productivity-aggregation-job";
@@ -151,6 +152,7 @@ export type DevOsJobKey =
   | "dev_os_manager_performance_recompute"
   | "dev_os_missed_followup_detector"
   | "dev_os_lead_nurture"
+  | "dev_os_sales_digest"
   | "dev_os_baseline_variance_recompute"
   | "dev_os_resource_conflict_detector"
   | "dev_os_productivity_aggregation"
@@ -246,6 +248,7 @@ export const DEV_OS_JOB_KEYS: DevOsJobKey[] = [
   "dev_os_manager_performance_recompute",
   "dev_os_missed_followup_detector",
   "dev_os_lead_nurture",
+  "dev_os_sales_digest",
   "dev_os_baseline_variance_recompute",
   "dev_os_resource_conflict_detector",
   "dev_os_productivity_aggregation",
