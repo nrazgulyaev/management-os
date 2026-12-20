@@ -22,6 +22,10 @@ import { DetailActionBar } from "@/components/dashboard/detail/detail-actionbar"
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { ownerStateMgmtLabel } from "@/features/owner-statements/state-machine";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { requireOrgId } from "@/features/auth/require-org";
+import { loadPayoutBlockerInput } from "@/features/finance/payout-blockers-queries";
+import { explainPayoutBlockers } from "@/features/finance/payout-blockers-pure";
+import { PayoutBlockersPanel } from "@/components/finance/payout-blockers-panel";
 
 /**
  * Phase 2.1 PR 2 — Statement detail uses bricks B1 + B3 + B8 only.
@@ -78,6 +82,8 @@ export default async function StatementDetailPage({
   const period = await getStatementPeriodById(statement.periodId);
   const anomalies = await listStatementAnomalies(id);
   const openAnomalies = anomalies.filter((a) => !a.resolvedAt);
+  const blockerInput = await loadPayoutBlockerInput(await requireOrgId(), id);
+  const blockers = blockerInput ? explainPayoutBlockers(blockerInput) : null;
 
   const transitions: { next: "issued" | "approved" | "paid" | "voided" | "draft"; label: string }[] =
     statement.status === "draft"
@@ -238,6 +244,8 @@ export default async function StatementDetailPage({
             </p>
           </section>
         )}
+
+        {blockers && <PayoutBlockersPanel result={blockers} />}
 
         <StatementDetail statement={statement} lines={lines} audience="internal" />
 

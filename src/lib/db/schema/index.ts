@@ -156,3 +156,5 @@ export * from "./deal-room";
 // Dev OS lead nurture sequences + speed-to-lead SLA (migration 0209).
 export * from "./lead-nurture";
 export * from "./feasibility";
+// Needs-attention inbox snooze/dismiss state (migration 0212).
+export * from "./attention";
