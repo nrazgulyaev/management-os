@@ -1,39 +1,275 @@
 /* =============================================================
-   Theme v2 — "clean dashboards" app redesign (2026-12).
+   Theme v3 — two product families (2026-12-20, founder-approved).
 
    One layer, imported LAST from globals.css, that re-skins the
    signed-in products without touching component code:
 
-     - Management OS        [data-product="management"]
-     - Owner portal         [data-product="owner"]
-     - Development OS       [data-product="development"] (+ data-surface
-                            "development-os" / "investor-portal")
+     Management family  — [data-product="management"] + owner portal
+                          [data-product="owner"]
+       "Tropical hospitality": warm sand canvas, Fraunces serif display,
+       terracotta actions, jungle-green hero panels, villa photography.
+
+     Development family — [data-product="development"] (+ data-surface
+                          "development-os" / "investor-portal")
+       "Limestone & olive": light stone canvas, Instrument Serif display,
+       olive actions, brass signal, architecture photography.
+
+   Both are light, soft and rounded — the families differ in hue, type
+   and imagery, never in harshness (no black / blue base backgrounds).
 
    Not touched: public sales site ("subscription"), Platform OS dark
    console ("platform"), guest stay app ("guest").
 
-   How it works: the existing palette is addressed through product
-   tokens (--cream / --paper / --terra / --forest … for management,
-   --bg / --panel / --amber / --carbon … for development) and generic
-   aliases (--canvas / --surface / --accent …) that the Tailwind
-   `@theme inline` bridge reads directly. This file re-points those
-   tokens at one shared palette:
-
-     canvas  #F4F5F7  cool off-white app background
-     panels  #FFFFFF  with hairline #E8EAEE borders, 16–20px radii
-     ink     #0F1222  near-black, muted #6B7080
-     accent  #3B5BDB  indigo (primary actions, links, charts)
-     second  #7C5CFF  violet (secondary series, highlights)
-     ok      #0B7A55 / warn #9A6200 / danger #B42318 (AA on white)
-
-   and swaps the serif / grotesk display faces for Inter Tight.
+   How it works: product tokens (--cream / --paper / --terra … for
+   management, --bg / --panel / --amber … for development) and the
+   generic aliases the Tailwind `@theme inline` bridge reads (--canvas /
+   --surface / --accent …) are re-pointed per family. Shared rules in
+   §2–8 only read the family-neutral --t-* tokens defined here.
 
    Selectors repeat the `:root[...]` and nested `[data-surface]` forms
    used in tokens.css so equal specificity + later source order wins.
    Remove the import line in globals.css to roll the whole theme back.
    ============================================================= */
 
-/* ---------- 1. Palette ---------------------------------------- */
+/* ---------- 1a. Management family palette --------------------- */
+
+:root[data-product="management"],
+:root[data-product="owner"],
+[data-product="management"],
+[data-product="owner"] {
+  --t-canvas:      #F5EFE6;
+  --t-canvas-2:    #EDE3D3;
+  --t-raised:      #FAF6EF;
+  --t-paper:       #FFFFFF;
+  --t-ink:         #2B211A;
+  --t-ink-2:       #4A3F36;
+  --t-ink-3:       #6A5D51;
+  --t-ink-4:       #706355; /* ≥4.5:1 on white and on the sand canvas */
+  --t-line:        #E9DFCF;
+  --t-line-soft:   #F0E8DB;
+  --t-line-strong: #D9CBB5;
+  --t-hover:       #F3EBDF;
+  --t-accent:      #B04A30; /* terracotta, white text 5:1 */
+  --t-accent-deep: #963C25;
+  --t-accent-fill: #C4583C; /* decorative fills, chart highlights */
+  --t-accent-soft: #EBC3B5;
+  --t-accent-weak: #F8E6DD;
+  --t-second:      #16402F; /* jungle green */
+  --t-second-soft: #BFD6CB;
+  --t-second-weak: #E4F1E9;
+  --t-signal:      #C99A4B;
+  --t-sidebar:     #EDE3D3;
+  --t-hero:        radial-gradient(120% 90% at 100% 0%, #2C6B52 0%, #16402F 45%, #0B1F18 100%);
+  --t-display:     var(--font-fraunces), Georgia, serif;
+  --t-display-wt:  400;
+  --t-display-ls:  -0.015em;
+
+  /* Management / owner token names */
+  --cream:        #F5EFE6;
+  --cream-deep:   #EDE3D3;
+  --cream-warm:   #FAF6EF;
+  --paper:        #FFFFFF;
+  --ink:          #2B211A;
+  --ink-2:        #4A3F36;
+  --ink-3:        #6A5D51;
+  --ink-4:        #706355;
+  --forest:       #16402F;
+  --forest-deep:  #0B1F18;
+  --forest-fade:  #2C6B52;
+  --terra:        #B04A30;
+  --terra-soft:   #EBC3B5;
+  --gold:         #C99A4B;
+  --gold-soft:    #EFDDB8;
+  --sage:         #6F8F6A;
+  --line:         #E9DFCF;
+  --line-soft:    #F0E8DB;
+  --line-strong:  #D9CBB5;
+  --ok:           #2F6B3F;
+  --warn:         #8A5A00;
+  --danger:       #A8341C;
+
+  --mint:         #E4F1E9;
+  --mint-deep:    #BFD6CB;
+  --peach:        #F8E6DD;
+  --peach-deep:   #EBC3B5;
+  --butter:       #F8EDD5;
+  --butter-deep:  #EFDDB8;
+  --sky:          #E8EEF0;
+  --sky-deep:     #C6D5DA;
+
+  /* Generic aliases read by Tailwind utilities (bg-canvas, text-ink-…) */
+  --canvas:          #F5EFE6;
+  --surface:         #FFFFFF;
+  --muted:           #FAF6EF;
+  --inset:           #F0E8DB;
+  --ink-secondary:   #4A3F36;
+  --ink-tertiary:    #706355;
+  --ink-inverse:     #FAF6EF;
+  --inverted-fg:     #FFFFFF;
+
+  --accent:          #B04A30;
+  --accent-deep:     #963C25;
+  --accent-soft:     #EBC3B5;
+  --accent-weak:     #F8E6DD;
+  --accent-contrast: #FFFFFF;
+  --on-accent:       #FFFFFF;
+  --gold-weak:       #F8EDD5;
+
+  --success:      #2F6B3F;
+  --warning:      #8A5A00;
+  --info:         #16402F;
+  --success-weak: #E4F1E9;
+  --warning-weak: #F8EDD5;
+  --danger-weak:  #F8E3DC;
+  --info-weak:    #E4F1E9;
+
+  --data-emerald:    #16402F;
+  --data-gold:       #C99A4B;
+  --data-stone:      #A8998A;
+  --data-sage:       #6F8F6A;
+  --data-terracotta: #C4583C;
+
+  --gradient-emerald-soft: linear-gradient(135deg, #E4F1E9 0%, #F3EBDF 100%);
+  --gradient-gold-soft:    linear-gradient(135deg, #F8EDD5 0%, #FAF6EF 100%);
+  --gradient-coral-soft:   linear-gradient(135deg, #F8E6DD 0%, #FAF6EF 100%);
+  --gradient-ink-deep:     radial-gradient(120% 90% at 100% 0%, #2C6B52 0%, #16402F 45%, #0B1F18 100%);
+}
+
+/* ---------- 1b. Development family palette -------------------- */
+
+:root[data-product="development"],
+[data-product="development"],
+[data-product="development"][data-surface="development-os"],
+[data-product="development"] [data-surface="development-os"],
+[data-product="development"][data-surface="investor-portal"],
+[data-product="development"] [data-surface="investor-portal"] {
+  --t-canvas:      #EFEFE8;
+  --t-canvas-2:    #E5E6DD;
+  --t-raised:      #F6F6F1;
+  --t-paper:       #FFFFFF;
+  --t-ink:         #1E221B;
+  --t-ink-2:       #3A3F35;
+  --t-ink-3:       #5A5F52;
+  --t-ink-4:       #62675A; /* ≥4.5:1 on white and on the stone canvas */
+  --t-line:        #E0E1D6;
+  --t-line-soft:   #EAEBE2;
+  --t-line-strong: #CFD1C2;
+  --t-hover:       #EBECE3;
+  --t-accent:      #4F5D2F; /* olive, white text 7:1 */
+  --t-accent-deep: #3C4723;
+  --t-accent-fill: #7F8F5A;
+  --t-accent-soft: #C9D1AE;
+  --t-accent-weak: #EEF0E2;
+  --t-second:      #B8862B; /* brass signal */
+  --t-second-soft: #E9D3A0;
+  --t-second-weak: #F6EBD2;
+  --t-signal:      #B8862B;
+  --t-sidebar:     #E5E6DD;
+  --t-hero:        radial-gradient(120% 90% at 100% 0%, #7C8A52 0%, #4F5D2F 48%, #2C3519 100%);
+  --t-display:     var(--font-instrument), Georgia, serif;
+  --t-display-wt:  400;
+  --t-display-ls:  -0.005em;
+
+  /* Management token names (shared components read these too) */
+  --cream:        #EFEFE8;
+  --cream-deep:   #E5E6DD;
+  --cream-warm:   #F6F6F1;
+  --paper:        #FFFFFF;
+  --ink:          #1E221B;
+  --ink-2:        #3A3F35;
+  --ink-3:        #5A5F52;
+  --ink-4:        #62675A;
+  --forest:       #4F5D2F;
+  --forest-deep:  #2C3519;
+  --forest-fade:  #7C8A52;
+  --terra:        #4F5D2F;
+  --terra-soft:   #C9D1AE;
+  --gold:         #B8862B;
+  --gold-soft:    #E9D3A0;
+  --sage:         #8FA376;
+  --line:         #E0E1D6;
+  --line-soft:    #EAEBE2;
+  --line-strong:  #CFD1C2;
+  --ok:           #3F6B2F;
+  --warn:         #7A5A12;
+  --danger:       #9A3412;
+
+  --mint:         #EEF0E2;
+  --mint-deep:    #C9D1AE;
+  --peach:        #F6E4DA;
+  --peach-deep:   #E8C2AE;
+  --butter:       #F6EBD2;
+  --butter-deep:  #E9D3A0;
+  --sky:          #E6ECEA;
+  --sky-deep:     #C4D2CE;
+
+  /* Development token names */
+  --bg:           #EFEFE8;
+  --bg-2:         #F6F6F1;
+  --bg-3:         #FFFFFF;
+  --panel:        #FFFFFF;
+  --line-2:       #D8DACD;
+  --line-3:       #C2C5B4;
+  --concrete:     #3A3F35;
+  --concrete-2:   #5A5F52;
+  --concrete-3:   #62675A;
+  --carbon:       #1E221B;
+  --carbon-2:     #2C3519;
+  --amber:        #4F5D2F;
+  --amber-ink:    #3C4723;
+  --amber-soft:   #C9D1AE;
+  --amber-deep:   #3C4723;
+  --steel:        #B8862B;
+  --steel-soft:   #E9D3A0;
+  --lime:         #8FA376;
+
+  --pastel-peach:  #F6E4DA;
+  --pastel-sky:    #E6ECEA;
+  --pastel-butter: #F6EBD2;
+  --pastel-mint:   #EEF0E2;
+  --pastel-cream:  #E5E6DD;
+  --pastel-rose:   #F4E2DE;
+
+  --gradient-amber-hero: radial-gradient(120% 90% at 100% 0%, #7C8A52 0%, #4F5D2F 48%, #2C3519 100%);
+
+  --canvas:          #EFEFE8;
+  --surface:         #FFFFFF;
+  --muted:           #F6F6F1;
+  --inset:           #EAEBE2;
+  --ink-secondary:   #3A3F35;
+  --ink-tertiary:    #62675A;
+  --ink-inverse:     #F6F6F1;
+  --inverted-fg:     #FFFFFF;
+
+  --accent:          #4F5D2F;
+  --accent-deep:     #3C4723;
+  --accent-soft:     #C9D1AE;
+  --accent-weak:     #EEF0E2;
+  --accent-contrast: #FFFFFF;
+  --on-accent:       #FFFFFF;
+  --gold-weak:       #F6EBD2;
+
+  --success:      #3F6B2F;
+  --warning:      #7A5A12;
+  --info:         #4F5D2F;
+  --success-weak: #EEF0E2;
+  --warning-weak: #F6EBD2;
+  --danger-weak:  #F6E2DA;
+  --info-weak:    #EEF0E2;
+
+  --data-emerald:    #4F5D2F;
+  --data-gold:       #B8862B;
+  --data-stone:      #A3A795;
+  --data-sage:       #8FA376;
+  --data-terracotta: #C27A3E;
+
+  --gradient-emerald-soft: linear-gradient(135deg, #EEF0E2 0%, #F6F6F1 100%);
+  --gradient-gold-soft:    linear-gradient(135deg, #F6EBD2 0%, #F6F6F1 100%);
+  --gradient-coral-soft:   linear-gradient(135deg, #F6E4DA 0%, #F6F6F1 100%);
+  --gradient-ink-deep:     radial-gradient(120% 90% at 100% 0%, #7C8A52 0%, #4F5D2F 48%, #2C3519 100%);
+}
+
+/* ---------- 1c. Shared shape, depth, type --------------------- */
 
 :root[data-product="management"],
 :root[data-product="owner"],
@@ -45,130 +281,30 @@
 [data-product="development"] [data-surface="development-os"],
 [data-product="development"][data-surface="investor-portal"],
 [data-product="development"] [data-surface="investor-portal"] {
-  /* Management / owner token names */
-  --cream:        #F4F5F7;
-  --cream-deep:   #EBEDF1;
-  --cream-warm:   #F8F9FB;
-  --paper:        #FFFFFF;
-  --ink:          #0F1222;
-  --ink-2:        #343A4F;
-  --ink-3:        #555B6E;
-  --ink-4:        #646A7C; /* AA ≥4.5:1 on white and canvas */
-  --forest:       #1E2440;
-  --forest-deep:  #0F1222;
-  --forest-fade:  #343A4F;
-  --terra:        #3B5BDB;
-  --terra-soft:   #A9B8F5;
-  --gold:         #7C5CFF;
-  --gold-soft:    #D9D0FF;
-  --sage:         #12B886;
-  --line:         #E4E7EC;
-  --line-soft:    #EEF0F4;
-  --line-strong:  #CDD2DB;
-  --ok:           #0B7A55;
-  --warn:         #9A6200;
-  --danger:       #B42318;
-
-  --mint:         #E3F5EC;
-  --mint-deep:    #B5E5CC;
-  --peach:        #FDE9E2;
-  --peach-deep:   #F7C4B3;
-  --butter:       #FFF4D6;
-  --butter-deep:  #F5DB8C;
-  --sky:          #E5EAFF;
-  --sky-deep:     #B9C6FA;
-
-  /* Development token names */
-  --bg:           #F4F5F7;
-  --bg-2:         #F8F9FB;
-  --bg-3:         #FFFFFF;
-  --panel:        #FFFFFF;
-  --line-2:       #DCE0E7;
-  --line-3:       #C3C8D4;
-  --concrete:     #1E2440;
-  --concrete-2:   #343A4F;
-  --concrete-3:   #646A7C;
-  --carbon:       #0F1222;
-  --carbon-2:     #1E2440;
-  --amber:        #3B5BDB;
-  --amber-ink:    #2F4AC0;
-  --amber-soft:   #A9B8F5;
-  --amber-deep:   #2F4AC0;
-  --steel:        #7C5CFF;
-  --steel-soft:   #B7A6FF;
-  --lime:         #12B886;
-
-  --pastel-peach:  #FDE9E2;
-  --pastel-sky:    #E5EAFF;
-  --pastel-butter: #FFF4D6;
-  --pastel-mint:   #E3F5EC;
-  --pastel-cream:  #EBEDF1;
-  --pastel-rose:   #FBE3E6;
-
-  --gradient-amber-hero: linear-gradient(140deg, #4C6EF5 0%, #7C5CFF 100%);
-
-  /* Generic aliases read by Tailwind utilities (bg-canvas, text-ink-…) */
-  --canvas:          #F4F5F7;
-  --surface:         #FFFFFF;
-  --muted:           #F8F9FB;
-  --inset:           #EEF0F4;
-  --ink-secondary:   #343A4F;
-  --ink-tertiary:    #646A7C;
-  --ink-inverse:     #F8F9FB;
-  --inverted-fg:     #FFFFFF;
-
-  --accent:          #3B5BDB;
-  --accent-deep:     #2F4AC0;
-  --accent-soft:     #A9B8F5;
-  --accent-weak:     #E8EDFF;
-  --accent-contrast: #FFFFFF;
-  --on-accent:       #FFFFFF;
-  --gold-weak:       #EFEAFF;
-
-  --success:      #0B7A55;
-  --warning:      #9A6200;
-  --info:         #3B5BDB;
-  --success-weak: #E3F5EC;
-  --warning-weak: #FFF4D6;
-  --danger-weak:  #FDECEC;
-  --info-weak:    #E8EDFF;
-
-  --data-emerald:    #3B5BDB;
-  --data-gold:       #7C5CFF;
-  --data-stone:      #8A90A2;
-  --data-sage:       #12B886;
-  --data-terracotta: #F59F00;
-
-  --gradient-emerald-soft: linear-gradient(135deg, #E8EDFF 0%, #EFEAFF 100%);
-  --gradient-gold-soft:    linear-gradient(135deg, #EFEAFF 0%, #F6F0FF 100%);
-  --gradient-coral-soft:   linear-gradient(135deg, #FDE9E2 0%, #FBE3E6 100%);
-  --gradient-ink-deep:     linear-gradient(135deg, #1E2440 0%, #0F1222 100%);
-
-  /* Shape + depth */
-  --r-card:     16px;
-  --r-card-lg:  20px;
-  --r-hero:     24px;
+  --r-card:     20px;
+  --r-card-lg:  24px;
+  --r-hero:     28px;
   --r-sm:       8px;
   --r-md:       12px;
-  --r-lg:       20px;
+  --r-lg:       22px;
 
-  --shadow-card:  0 1px 2px rgba(15, 18, 34, 0.04), 0 0 0 1px #E8EAEE;
-  --shadow-soft:  0 12px 32px -18px rgba(15, 18, 34, 0.18);
-  --shadow-flat:  0 0 0 1px #EEF0F4;
-  --shadow-rest:  0 1px 2px rgba(15, 18, 34, 0.04), 0 0 0 1px #E8EAEE;
-  --shadow-raised:   0 8px 24px -12px rgba(15, 18, 34, 0.16), 0 0 0 1px #E8EAEE;
-  --shadow-floating: 0 24px 60px -24px rgba(15, 18, 34, 0.28), 0 0 0 1px #E8EAEE;
-  --shadow-pop:      0 24px 60px -24px rgba(15, 18, 34, 0.28), 0 0 0 1px #E8EAEE;
-  --shadow-soft-card:     0 1px 2px rgba(15, 18, 34, 0.04), 0 0 0 1px #E8EAEE;
-  --shadow-elevated-card: 0 10px 30px -14px rgba(15, 18, 34, 0.18), 0 0 0 1px #E8EAEE;
+  --shadow-card:  0 1px 2px rgba(40, 30, 20, 0.04), 0 0 0 1px var(--t-line);
+  --shadow-soft:  0 12px 32px -18px rgba(40, 30, 20, 0.18);
+  --shadow-flat:  0 0 0 1px var(--t-line-soft);
+  --shadow-rest:  0 1px 2px rgba(40, 30, 20, 0.04), 0 0 0 1px var(--t-line);
+  --shadow-raised:   0 8px 24px -12px rgba(40, 30, 20, 0.16), 0 0 0 1px var(--t-line);
+  --shadow-floating: 0 24px 60px -24px rgba(40, 30, 20, 0.26), 0 0 0 1px var(--t-line);
+  --shadow-pop:      0 24px 60px -24px rgba(40, 30, 20, 0.26), 0 0 0 1px var(--t-line);
+  --shadow-soft-card:     0 1px 2px rgba(40, 30, 20, 0.04), 0 0 0 1px var(--t-line);
+  --shadow-elevated-card: 0 10px 30px -14px rgba(40, 30, 20, 0.18), 0 0 0 1px var(--t-line);
 
-  /* Typography — one grotesk everywhere, tabular figures */
-  --font-display: var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
-  --font-sans:    var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
-  --font-mono:    var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
-  --display-font: var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
-  --mono-font:    var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
-  --sans-font:    var(--font-inter-tight), var(--font-inter), system-ui, sans-serif;
+  /* Display = the family serif; body + figures = Inter (tabular). */
+  --font-display: var(--t-display);
+  --display-font: var(--t-display);
+  --font-sans:    var(--font-inter), system-ui, sans-serif;
+  --sans-font:    var(--font-inter), system-ui, sans-serif;
+  --font-mono:    var(--font-inter), system-ui, sans-serif;
+  --mono-font:    var(--font-inter), system-ui, sans-serif;
 }
 
 /* ---------- 2. Base type -------------------------------------- */
@@ -178,28 +314,23 @@
 [data-product="development"] {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.005em;
-  color: var(--ink);
+  color: var(--t-ink);
 }
 
-/* Display headings were a light serif (mgmt) / Space Grotesk (dev).
-   In a grotesk they read best a touch heavier and tighter. */
 [data-product="management"] :is(.display, .font-display, .text-display, h1, h2),
 [data-product="owner"] :is(.display, .font-display, .text-display, h1, h2),
 [data-product="development"] :is(.display, .font-display, .text-display, h1, h2) {
-  font-family: var(--font-display);
-  font-weight: 500;
-  letter-spacing: -0.025em;
+  font-family: var(--t-display);
+  font-weight: var(--t-display-wt);
+  letter-spacing: var(--t-display-ls);
 }
-/* Italic accent words in headings become the muted half of a two-tone
-   headline (no synthetic italics in the grotesk). */
+/* Italic accent words in headings: real serif italics, softer ink. */
 [data-product="management"] :is(.display, .font-display, .text-display, h1, h2) em,
 [data-product="owner"] :is(.display, .font-display, .text-display, h1, h2) em,
 [data-product="development"] :is(.display, .font-display, .text-display, h1, h2) em {
-  font-style: normal;
-  color: var(--ink-4);
+  font-style: italic;
+  color: var(--t-ink-3);
 }
-/* Small caps-style labels: keep them, but in the grotesk. */
 [data-product="management"] .label,
 [data-product="owner"] .label,
 [data-product="development"] .label {
@@ -212,8 +343,8 @@
 [data-product="management"] .sidebar,
 [data-product="owner"] .sidebar,
 [data-product="development"] .sidebar {
-  background: #FFFFFF;
-  border-right: 1px solid #E8EAEE;
+  background: var(--t-sidebar);
+  border-right: 1px solid var(--t-line);
 }
 [data-product="management"] .sb-group,
 [data-product="development"] .sb-group {
@@ -222,63 +353,60 @@
 [data-product="management"] .sb-group-title,
 [data-product="development"] .sb-group-title {
   font-family: var(--font-sans);
-  color: #8A90A2;
-  letter-spacing: 0.06em;
+  color: var(--t-ink-4);
+  padding-left: 22px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
 }
 [data-product="management"] .sb-item,
 [data-product="development"] .sb-item {
-  /* Inset pill instead of the old full-bleed row + left rule. */
   width: calc(100% - 20px);
   margin: 1px 10px;
   padding: 8px 12px;
   border-left: 0;
   border-radius: 10px;
-  color: #343A4F;
+  color: var(--t-ink-2);
   font-weight: 450;
 }
 [data-product="management"] .sb-sub,
 [data-product="development"] .sb-sub {
   padding-left: 26px;
 }
-[data-product="management"] .sb-group-title,
-[data-product="development"] .sb-group-title {
-  padding-left: 22px;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-}
 [data-product="management"] .sb-item:hover,
 [data-product="development"] .sb-item:hover {
-  background: #F1F3F6;
-  color: #0F1222;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--t-ink);
 }
+/* Active item: a white pill with a family-colour dot, as in the concept. */
 [data-product="management"] .sb-item.on,
 [data-product="development"] .sb-item.on {
-  background: #0F1222;
-  color: #FFFFFF;
-  box-shadow: 0 8px 20px -8px rgba(15, 18, 34, 0.45);
+  background: var(--t-paper);
+  color: var(--t-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(40, 30, 20, 0.06);
 }
 [data-product="management"] .sb-item.on .sb-badge,
 [data-product="development"] .sb-item.on .sb-badge {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--t-accent);
   color: #FFFFFF;
 }
 [data-product="management"] .sb-item .sb-badge,
 [data-product="development"] .sb-item .sb-badge {
-  background: #E8EDFF;
-  color: #2F4AC0;
+  background: var(--t-accent-weak);
+  color: var(--t-accent-deep);
 }
 
 [data-product="management"] .topbar,
 [data-product="development"] .topbar {
-  background: rgba(244, 245, 247, 0.85);
+  background: color-mix(in srgb, var(--t-canvas) 88%, transparent);
   backdrop-filter: saturate(140%) blur(12px);
   -webkit-backdrop-filter: saturate(140%) blur(12px);
-  border-bottom-color: #E8EAEE;
+  border-bottom-color: var(--t-line);
 }
 [data-product="management"] .topbar-search input,
 [data-product="development"] .topbar-search input {
-  background: #FFFFFF;
-  border-color: #E4E7EC;
+  background: var(--t-paper);
+  border-color: var(--t-line);
   border-radius: 12px;
 }
 
@@ -287,23 +415,24 @@
 [data-product="management"] :is(.card, .panel, .kpi),
 [data-product="owner"] :is(.card, .panel, .kpi),
 [data-product="development"] :is(.card, .panel, .kpi) {
-  background: #FFFFFF;
-  border-color: #E8EAEE;
+  background: var(--t-paper);
+  border-color: var(--t-line);
   border-radius: var(--r-card);
-  box-shadow: 0 1px 2px rgba(15, 18, 34, 0.04);
+  box-shadow: 0 1px 2px rgba(40, 30, 20, 0.04);
 }
 [data-product="management"] .kpi .v,
 [data-product="owner"] .kpi .v,
 [data-product="development"] .kpi .v {
-  font-family: var(--font-display);
-  font-weight: 500;
-  letter-spacing: -0.03em;
+  font-family: var(--t-display);
+  font-weight: var(--t-display-wt);
+  letter-spacing: var(--t-display-ls);
+  font-size: 30px;
 }
-/* Dark "ink" cards become the deep-navy hero panel. */
+/* Dark "ink" cards become the family hero panel (jungle / olive). */
 [data-product="management"] .card-ink,
 [data-product="owner"] .card-ink,
 [data-product="development"] .card-ink {
-  background: linear-gradient(135deg, #1E2440 0%, #0F1222 100%);
+  background: var(--t-hero);
   color: #FFFFFF;
 }
 
@@ -318,44 +447,40 @@
 [data-product="management"] .btn-primary,
 [data-product="owner"] .btn-primary,
 [data-product="development"] .btn-primary,
-[data-product="development"] .btn-light {
-  background: #0F1222;
+[data-product="development"] .btn-light,
+[data-product="management"] :is(.btn-terra, .btn-accent),
+[data-product="owner"] :is(.btn-terra, .btn-accent),
+[data-product="development"] :is(.btn-amber, .btn-accent) {
+  background: var(--t-accent);
+  border-color: var(--t-accent);
   color: #FFFFFF;
 }
 [data-product="management"] .btn-primary:hover,
 [data-product="owner"] .btn-primary:hover,
 [data-product="development"] .btn-primary:hover,
-[data-product="development"] .btn-light:hover {
-  background: #1E2440;
-}
-[data-product="management"] :is(.btn-terra, .btn-accent),
-[data-product="owner"] :is(.btn-terra, .btn-accent),
-[data-product="development"] :is(.btn-amber, .btn-accent) {
-  background: #3B5BDB;
-  color: #FFFFFF;
-}
+[data-product="development"] .btn-light:hover,
 [data-product="management"] :is(.btn-terra, .btn-accent):hover,
 [data-product="owner"] :is(.btn-terra, .btn-accent):hover,
 [data-product="development"] :is(.btn-amber, .btn-accent):hover {
-  background: #2F4AC0;
+  background: var(--t-accent-deep);
 }
 [data-product="management"] .btn-secondary,
 [data-product="owner"] .btn-secondary,
 [data-product="development"] :is(.btn-secondary, .btn-dark) {
-  background: #FFFFFF;
-  color: #0F1222;
-  border-color: #E4E7EC;
+  background: var(--t-paper);
+  color: var(--t-ink);
+  border-color: var(--t-line);
 }
 [data-product="management"] .btn-secondary:hover,
 [data-product="owner"] .btn-secondary:hover,
 [data-product="development"] :is(.btn-secondary, .btn-dark):hover {
-  background: #F8F9FB;
-  border-color: #CDD2DB;
+  background: var(--t-raised);
+  border-color: var(--t-line-strong);
 }
 [data-product="management"] .btn-ghost:hover,
 [data-product="owner"] .btn-ghost:hover,
 [data-product="development"] .btn-ghost:hover {
-  background: #F1F3F6;
+  background: var(--t-hover);
 }
 
 /* ---------- 6. Badges + chips --------------------------------- */
@@ -375,7 +500,7 @@
 [data-product="development"] table.data th,
 [data-product="management"] table.guests th {
   font-family: var(--font-sans);
-  color: #646A7C;
+  color: var(--t-ink-4);
   font-weight: 500;
   letter-spacing: 0.01em;
 }
@@ -383,12 +508,12 @@
 [data-product="owner"] table.data td,
 [data-product="development"] table.data td,
 [data-product="management"] table.guests td {
-  border-bottom-color: #EEF0F4;
+  border-bottom-color: var(--t-line-soft);
 }
 [data-product="management"] table.data tbody tr:hover,
 [data-product="owner"] table.data tbody tr:hover,
 [data-product="development"] table.data tbody tr:hover {
-  background: #F8F9FB;
+  background: var(--t-raised);
 }
 
 /* ---------- 8. Forms ------------------------------------------ */
@@ -401,6 +526,46 @@
 [data-product="management"] :is(input, select, textarea):focus-visible,
 [data-product="owner"] :is(input, select, textarea):focus-visible,
 [data-product="development"] :is(input, select, textarea):focus-visible {
-  outline: 2px solid #3B5BDB;
+  outline: 2px solid var(--t-accent);
   outline-offset: 1px;
+}
+
+/* ---------- 9. Photo-texture KPI cards (new overview pages) --- */
+
+.tx-card {
+  position: relative;
+  min-height: 220px;
+  border-radius: var(--r-card-lg, 24px);
+  padding: 20px;
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+  isolation: isolate;
+}
+.tx-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(20, 16, 10, 0.08) 0%, rgba(20, 16, 10, 0.62) 100%);
+}
+.tx-glass {
+  background: rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+.tx-hero {
+  background: var(--t-hero);
+  color: #FFFFFF;
+}
+.tx-serif {
+  font-family: var(--t-display);
+  font-weight: var(--t-display-wt);
+  letter-spacing: var(--t-display-ls);
 }

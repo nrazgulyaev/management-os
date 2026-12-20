@@ -38,13 +38,17 @@ import {
 import { APP_TIME_ZONE } from "@/lib/timezone";
 import { getNext14NightsTimeline } from "@/features/bookings/bookings-cabinet-queries";
 import {
-  AreaTrend,
   ChannelSplit,
   KpiTile,
   NightLegend,
   NightsGrid,
   Ring,
 } from "@/components/dashboard/overview-charts";
+import {
+  AttentionHero,
+  PhotoKpi,
+  RevenueHero,
+} from "@/components/dashboard/overview-v3/overview-top";
 import { lastChangePct } from "@/components/dashboard/overview-charts-math";
 
 /**
@@ -198,8 +202,29 @@ export default async function DashboardOverviewPage() {
           text: `${monthlyChange > 0 ? "+" : ""}${monthlyChange}% vs last month`,
           tone: (monthlyChange > 0 ? "up" : monthlyChange < 0 ? "down" : "flat") as "up" | "down" | "flat",
         };
-  const lastMonth = monthly[monthly.length - 1];
   const sixMonthTotalMinor = monthly.reduce((s, r) => s + r.amountIdrMinor, 0n);
+
+  const openMaintenance = opsHealth?.openMaintenance ?? 0;
+  const stayRequests = opsHealth?.ownerStayRequestsPending ?? 0;
+  const attentionItems: { text: string; href: string }[] = [];
+  if (nudge) {
+    attentionItems.push({
+      text: `Owner statement for ${nudge.ownerName} · ${nudge.villaCode} awaits sign-off`,
+      href: `/dashboard/finance/statements/${nudge.statementId}`,
+    });
+  }
+  if (stayRequests > 0) {
+    attentionItems.push({
+      text: `${stayRequests} owner stay ${stayRequests === 1 ? "request" : "requests"} awaiting decision`,
+      href: "/dashboard/owner-stays/requests",
+    });
+  }
+  if (openMaintenance > 0) {
+    attentionItems.push({
+      text: `${openMaintenance} open maintenance ${openMaintenance === 1 ? "ticket" : "tickets"}`,
+      href: "/dashboard/operations",
+    });
+  }
 
   // Cabinet-map badge counts, derived from the same live aggregates the
   // KPI strip + ops tiles already read — no extra fetches.
@@ -249,100 +274,80 @@ export default async function DashboardOverviewPage() {
         }
       />
 
-      {/* KPI strip — live portfolio metrics */}
-      <div className="grid grid-cols-2 min-[600px]:grid-cols-3 min-[1100px]:grid-cols-5 gap-3 mb-3.5">
-        <KpiTile
-          label="Occupancy YTD"
-          value={metrics ? `${metrics.occupancyYtd}%` : "—"}
-          sub={metrics && metrics.occupancyYtd > 0 ? "live · year to date" : "no bookings yet"}
+      {/* Tropical hospitality top: revenue hero + attention hero */}
+      <div className="grid gap-5 mb-5 items-stretch grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <RevenueHero
+          total={monthly.length > 0 ? fmtIdrB(sixMonthTotalMinor) : null}
+          delta={monthlyDelta}
+          bars={monthly.map((m) => ({
+            label: m.monthLabel,
+            value: Number(m.amountIdrMinor),
+            display: `IDR ${fmtIdrB(m.amountIdrMinor)}`,
+          }))}
+          barsAria={`Gross booking revenue by month: ${monthly
+            .map((m) => `${m.monthLabel} IDR ${fmtIdrB(m.amountIdrMinor)}`)
+            .join(", ")}`}
         />
-        <KpiTile
-          label="ADR"
-          value={metrics && metrics.adrIdrMinor > 0n ? `IDR ${fmtIdrM(metrics.adrIdrMinor)}` : "—"}
-          sub="average daily rate · YTD"
-        />
-        <KpiTile
-          label="RevPAR"
-          value={metrics && metrics.revparIdrMinor > 0n ? `IDR ${fmtIdrM(metrics.revparIdrMinor)}` : "—"}
-          sub="revenue per available night · YTD"
-        />
-        <KpiTile
-          label="Gross MTD"
-          value={metrics && metrics.grossMtdIdrMinor > 0n ? `IDR ${fmtIdrB(metrics.grossMtdIdrMinor)}` : "—"}
-          sub="this month"
-          spark={monthlyValues}
-          sparkLabel="Gross revenue, last six months"
-        />
-        <KpiTile
-          label="Net to owners MTD"
-          value={metrics && metrics.netToOwnersMtdIdrMinor > 0n ? `IDR ${fmtIdrB(metrics.netToOwnersMtdIdrMinor)}` : "—"}
-          sub="gross × (1 − commission)"
+        <AttentionHero
+          pills={[
+            { text: `${arrivalsToday} ${arrivalsToday === 1 ? "arrival" : "arrivals"}` },
+            { text: `${departuresToday} ${departuresToday === 1 ? "departure" : "departures"}` },
+            ...(openMaintenance > 0 ? [{ text: `${openMaintenance} open maintenance`, warm: true }] : []),
+          ]}
+          headline={`${arrivalsToday} ${arrivalsToday === 1 ? "arrival" : "arrivals"}, ${departuresToday} ${
+            departuresToday === 1 ? "departure" : "departures"
+          }, ${turnoversToday} ${turnoversToday === 1 ? "turnover" : "turnovers"} and ${inHouseNow} in-house today.`}
+          items={attentionItems}
+          ctaHref="/dashboard/digests"
+          ctaLabel="Open daily digest"
         />
       </div>
 
-      {/* Hero — six-month gross trend + occupancy / channel mix */}
-      <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-3.5 mb-3.5 items-stretch">
-        <Card className="p-[22px] relative overflow-hidden">
-          <div
-            aria-hidden="true"
-            className="absolute rounded-full pointer-events-none"
-            style={{
-              width: 260,
-              height: 260,
-              right: -60,
-              top: -90,
-              background: "var(--accent-weak)",
-              filter: "blur(60px)",
-              opacity: 0.9,
-            }}
-          />
-          <div className="relative flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="text-[12px] text-ink-tertiary">Gross booking revenue · last 6 months</div>
-              <div className="flex flex-wrap items-baseline gap-2.5 mt-1.5">
-                <span className="text-[38px] font-medium tracking-[-0.04em] leading-none">
-                  {monthly.length > 0 ? `IDR ${fmtIdrB(sixMonthTotalMinor)}` : "—"}
-                </span>
-                {monthlyDelta ? (
-                  <span
-                    className="text-[12px] font-medium rounded-full px-2.5 py-1"
-                    style={
-                      monthlyDelta.tone === "up"
-                        ? { background: "var(--success-weak)", color: "var(--success)" }
-                        : monthlyDelta.tone === "down"
-                          ? { background: "var(--danger-weak)", color: "var(--danger)" }
-                          : { background: "var(--inset)", color: "var(--ink-tertiary)" }
-                    }
-                  >
-                    {monthlyDelta.text}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-            <Link href="/dashboard/finance" className="text-[13px] text-accent hover:underline">
-              Finance →
-            </Link>
-          </div>
-          <div className="relative mt-6">
-            {monthly.length === 0 ? (
-              <p className="text-[13px] text-ink-tertiary m-0">No booking history yet.</p>
-            ) : (
-              <AreaTrend
-                id="gross6m"
-                values={monthlyValues}
-                labels={monthly.map((m) => m.monthLabel)}
-                lastValueLabel={lastMonth ? `IDR ${fmtIdrB(lastMonth.amountIdrMinor)}` : ""}
-                ariaLabel={`Gross booking revenue by month: ${monthly
-                  .map((m) => `${m.monthLabel} IDR ${fmtIdrB(m.amountIdrMinor)}`)
-                  .join(", ")}`}
-              />
-            )}
-          </div>
-        </Card>
+      {/* Photo KPI cards — live portfolio metrics */}
+      <div className="grid gap-5 mb-5 grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))]">
+        <PhotoKpi
+          label="Occupancy YTD"
+          value={metrics ? `${metrics.occupancyYtd}%` : "—"}
+          note={metrics && metrics.occupancyYtd > 0 ? "live · year to date" : "no bookings yet"}
+          image="/os/bali-coast.jpg"
+          href="/dashboard/bookings/calendar"
+        />
+        <PhotoKpi
+          label="Gross MTD"
+          value={metrics && metrics.grossMtdIdrMinor > 0n ? `IDR ${fmtIdrB(metrics.grossMtdIdrMinor)}` : "—"}
+          note="this month"
+          image="/os/villa-hillside.webp"
+          href="/dashboard/finance"
+          chip={monthlyChange === null ? null : `${monthlyChange > 0 ? "+" : ""}${monthlyChange}%`}
+        />
+        <PhotoKpi
+          label="Net to owners MTD"
+          value={metrics && metrics.netToOwnersMtdIdrMinor > 0n ? `IDR ${fmtIdrB(metrics.netToOwnersMtdIdrMinor)}` : "—"}
+          note="gross × (1 − commission)"
+          image="/os/villa-courtyard.webp"
+          href="/dashboard/owners"
+        />
+      </div>
 
+      {/* Rate metrics + occupancy / channel mix */}
+      <div className="grid gap-3.5 mb-3.5 items-stretch grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))]">
+        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] content-start">
+          <KpiTile
+            label="ADR"
+            value={metrics && metrics.adrIdrMinor > 0n ? `IDR ${fmtIdrM(metrics.adrIdrMinor)}` : "—"}
+            sub="average daily rate · YTD"
+          />
+          <KpiTile
+            label="RevPAR"
+            value={metrics && metrics.revparIdrMinor > 0n ? `IDR ${fmtIdrM(metrics.revparIdrMinor)}` : "—"}
+            sub="revenue per available night · YTD"
+            spark={monthlyValues}
+            sparkLabel="Gross revenue, last six months"
+          />
+        </div>
         <Card className="p-5 flex flex-col gap-5">
           <div className="text-[12px] text-ink-tertiary">Occupancy &amp; channel mix</div>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-5">
             <Ring
               id="occ"
               pct={metrics?.occupancyYtd ?? 0}
@@ -353,7 +358,7 @@ export default async function DashboardOverviewPage() {
               </div>
               <div className="text-[11px] text-ink-tertiary mt-1">occupied YTD</div>
             </Ring>
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-[min(100%,160px)]">
               {channels.length === 0 ? (
                 <p className="text-[13px] text-ink-tertiary m-0">No bookings this month yet.</p>
               ) : (
@@ -361,25 +366,9 @@ export default async function DashboardOverviewPage() {
               )}
             </div>
           </div>
-          <div
-            className="mt-auto rounded-[14px] p-3.5 text-[13px] leading-relaxed relative overflow-hidden"
-            style={{ background: "var(--gradient-ink-deep)", color: "#fff" }}
-          >
-            <div
-              aria-hidden="true"
-              className="absolute rounded-full pointer-events-none"
-              style={{ width: 120, height: 120, right: -30, bottom: -40, background: "var(--gold)", filter: "blur(40px)", opacity: 0.55 }}
-            />
-            <div className="relative">
-              <div className="text-[11px] uppercase tracking-[0.08em] opacity-70">Today</div>
-              {arrivalsToday} {arrivalsToday === 1 ? "arrival" : "arrivals"}, {departuresToday}{" "}
-              {departuresToday === 1 ? "departure" : "departures"}, {turnoversToday}{" "}
-              {turnoversToday === 1 ? "turnover" : "turnovers"} and {inHouseNow} in-house.{" "}
-              <Link href="/dashboard/digests" className="underline underline-offset-2">
-                Daily digest →
-              </Link>
-            </div>
-          </div>
+          <Link href="/dashboard/digests" className="inline-flex items-center min-h-[44px] text-[13px] text-accent hover:underline">
+            Daily digest →
+          </Link>
         </Card>
       </div>
 

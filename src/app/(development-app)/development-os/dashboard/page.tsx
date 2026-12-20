@@ -13,10 +13,10 @@ import {
   loadSalesPortfolio,
 } from "@/lib/development/server/cabinets/sales-portfolio-queries";
 import { SalesPortfolioHero } from "@/components/development/sales/sales-portfolio-hero";
+import { ExecutiveOverviewTop } from "@/components/development/overview-v3/executive-overview-top";
 import { KpiTile, Ring } from "@/components/dashboard/overview-charts";
 import {
   AgingBars,
-  CashForecastHero,
   HealthStack,
   MeterRow,
 } from "@/components/development/executive/executive-charts";
@@ -196,19 +196,20 @@ export default async function ExecutiveDashboardPage() {
     (a) => a.severity === "critical" || a.severity === "high",
   ).length;
 
+  const periodLabel = snapshot.snapshotDate;
   const headerSub = [
+    periodLabel,
     `${total} ${total === 1 ? "project" : "projects"}`,
     cashflowPositive90 ? "cashflow positive 90d" : "cash watch 90d",
     `${highSevRisks} high-severity ${highSevRisks === 1 ? "risk" : "risks"}`,
   ].join(" · ");
 
-  const periodLabel = snapshot.snapshotDate;
 
   return (
     <DevelopmentShell>
       <ExecutiveHeader
         title="Executive"
-        emphasis={`· ${periodLabel}`}
+        emphasis="overview"
         sub={headerSub}
         actions={
           <>
@@ -231,6 +232,44 @@ export default async function ExecutiveDashboardPage() {
               Daily digest
             </Link>
           </>
+        }
+      />
+
+      {/* Limestone & olive top block: cash hero, risk radar, photo KPIs. */}
+      <ExecutiveOverviewTop
+        cashOnHand={cash.value}
+        cashDelta={windowDelta(cashSeries)?.text ?? null}
+        runway={runway.value}
+        cashSeries={cashSeries}
+        forecast={forecast}
+        cashGaps={snapshot.identifiedCashGapsCount}
+        alerts={alerts.map((x) => ({
+          id: x.id,
+          alertCode: x.alertCode,
+          title: x.title,
+          severity: x.severity,
+        }))}
+        highSevCount={highSevRisks}
+        unitsSold={portfolio.totals.unitsSold}
+        unitsReserved={portfolio.totals.unitsReserved}
+        unitsAvailable={portfolio.totals.unitsAvailable}
+        onTrackPct={schedulePct}
+        activeProjects={total}
+        highRiskItems={snapshot.highRiskItemsCount}
+        collectedText={
+          portfolio.totals.contractedUsdMinor > 0n
+            ? formatMinorAsCurrency(Number(portfolio.totals.collectedUsdMinor), "USD")
+            : null
+        }
+        contractedText={
+          portfolio.totals.contractedUsdMinor > 0n
+            ? formatMinorAsCurrency(Number(portfolio.totals.contractedUsdMinor), "USD")
+            : null
+        }
+        overdueText={
+          portfolio.totals.overdueUsdMinor > 0n
+            ? formatMinorAsCurrency(Number(portfolio.totals.overdueUsdMinor), "USD")
+            : null
         }
       />
 
@@ -266,16 +305,8 @@ export default async function ExecutiveDashboardPage() {
         />
       </div>
 
-      {/* Hero: cash forecast (dark) · portfolio health. */}
-      <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[1.5fr_1fr]">
-        <CashForecastHero
-          cashOnHand={cash.value}
-          history={cashSeries}
-          forecast={forecast}
-          runway={runway.value}
-          delta={windowDelta(cashSeries)}
-        />
-
+      {/* Portfolio health. */}
+      <div className="grid grid-cols-1 gap-3.5">
         <div className="card p-5 flex flex-col gap-5">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -430,18 +461,20 @@ function ExecutiveHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-baseline gap-6">
+    <header className="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <h1 className="font-display text-[32px] leading-tight text-ink">
-          {title}
-          {emphasis ? <em className="not-italic text-accent"> {emphasis}</em> : null}
-        </h1>
         {sub ? (
-          <p className="mt-1.5 text-[13.5px] text-ink-secondary">{sub}</p>
+          <p className="m-0 text-[13px]" style={{ color: "var(--t-ink-3)" }}>
+            {sub}
+          </p>
         ) : null}
+        <h1 className="tx-serif m-0 mt-0.5 text-[clamp(30px,4vw,40px)] leading-[1.05] text-ink">
+          {title}
+          {emphasis ? <em> {emphasis}</em> : null}
+        </h1>
       </div>
       {actions ? (
-        <div className="ml-auto flex flex-wrap items-center gap-2 max-w-full">{actions}</div>
+        <div className="ml-auto flex max-w-full flex-wrap items-center gap-2">{actions}</div>
       ) : null}
     </header>
   );
