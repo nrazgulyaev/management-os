@@ -180,6 +180,14 @@ export const changeOrders = pgTable(
     costImpactCurrency: text("cost_impact_currency").default("IDR"),
     /** Can be negative (e.g., scope reduction shortens timeline). */
     scheduleImpactDays: integer("schedule_impact_days").notNull().default(0),
+    // Migration 0219 — where an approved CO's cost lands (bare uuids; FKs in SQL).
+    budgetCategoryId: uuid("budget_category_id"),
+    linkedCommitmentId: uuid("linked_commitment_id"),
+    budgetAppliedAt: timestamp("budget_applied_at", { withTimezone: true }),
+    budgetReversedAt: timestamp("budget_reversed_at", { withTimezone: true }),
+    budgetAppliedUsdMinor: bigint("budget_applied_usd_minor", { mode: "bigint" }),
+    budgetAppliedCommitmentMinor: bigint("budget_applied_commitment_minor", { mode: "bigint" }),
+    budgetLineId: uuid("budget_line_id"),
     /**
      * 'requested' | 'under_review' | 'approved' | 'in_progress'
      * | 'completed' | 'rejected' | 'cancelled'

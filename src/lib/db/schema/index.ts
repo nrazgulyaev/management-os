@@ -161,3 +161,4 @@ export * from "./capital-raise";
 export * from "./attention";
 export * from "./investor-updates";
 export * from "./compliance";
+export * from "./construction-money";

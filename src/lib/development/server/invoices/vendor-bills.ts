@@ -10,6 +10,7 @@ import {
 } from "@/lib/db/schema/site-operations";
 import { projects } from "@/lib/db/schema/projects";
 import { devBankAccounts, devCommitmentsLedger } from "@/lib/db/schema/dev-finance";
+import { devSubcontractClaims } from "@/lib/db/schema/construction-money";
 import { getFXAtDate } from "@/lib/development/server/fx";
 import {
   SUPPORTED_CURRENCIES,
@@ -274,6 +275,28 @@ export async function payInvoiceInTx(
     if (c) {
       categoryId = c.categoryId;
       relatedCommitmentId = snap.commitmentLedgerId;
+    }
+  }
+  // A subcontract progress claim's bill books against its ledger commitment.
+  if (!relatedCommitmentId) {
+    const [cl] = await tx
+      .select({
+        commitmentId: devSubcontractClaims.commitmentId,
+        categoryId: devCommitmentsLedger.categoryId,
+      })
+      .from(devSubcontractClaims)
+      .innerJoin(devCommitmentsLedger, eq(devCommitmentsLedger.id, devSubcontractClaims.commitmentId))
+      .where(
+        and(
+          eq(devSubcontractClaims.invoiceId, inv.id),
+          eq(devSubcontractClaims.organizationId, organizationId),
+          eq(devCommitmentsLedger.organizationId, organizationId),
+        ),
+      )
+      .limit(1);
+    if (cl) {
+      categoryId = cl.categoryId;
+      relatedCommitmentId = cl.commitmentId;
     }
   }
   if (!categoryId) {

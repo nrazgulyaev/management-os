@@ -11,7 +11,9 @@ export async function listChangeOrders(filters?: {
   initiatedByType?: string;
 }) {
   const db = requireDb();
-  const conditions = [] as Array<ReturnType<typeof eq>>;
+  // TENANCY: always scope to the caller's org; the filters only narrow further.
+  const organizationId = await requireOrgId();
+  const conditions = [eq(changeOrders.organizationId, organizationId)] as Array<ReturnType<typeof eq>>;
   if (filters?.projectId) {
     conditions.push(eq(changeOrders.projectId, filters.projectId));
   }
