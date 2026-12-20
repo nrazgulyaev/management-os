@@ -160,3 +160,4 @@ export * from "./capital-raise";
 // Needs-attention inbox snooze/dismiss state (migration 0212).
 export * from "./attention";
 export * from "./investor-updates";
+export * from "./compliance";

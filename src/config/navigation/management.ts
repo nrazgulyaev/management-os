@@ -219,6 +219,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
     items: [
       { href: "/dashboard/ai", label: "AI assistants", badge: "8" },
       { href: "/dashboard/documents", label: "Documents" },
+      { href: "/dashboard/compliance", label: "Compliance radar" },
     ],
   },
   {
