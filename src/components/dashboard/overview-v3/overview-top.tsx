@@ -7,12 +7,27 @@ import Link from "next/link";
 
 export type BarDatum = { label: string; value: number; display: string };
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Show a full window even when only the last few months have revenue:
+ *  missing leading months render as zero-height bars with their labels. */
+function padMonths(data: BarDatum[], count: number): BarDatum[] {
+  if (data.length >= count) return data;
+  const first = MONTHS.indexOf(String(data[0]?.label ?? "").slice(0, 3));
+  if (first < 0) return data;
+  const lead: BarDatum[] = [];
+  for (let k = count - data.length; k >= 1; k--) {
+    lead.push({ label: MONTHS[(first - k + 120) % 12]!, value: 0, display: "" });
+  }
+  return [...lead, ...data];
+}
+
 /** Thin-stroke vertical bar chart: 2px bars with a round cap dot, last bar highlighted. */
 export function ThinBars({ data, ariaLabel }: { data: BarDatum[]; ariaLabel: string }) {
   const empty = data.length === 0;
   const rows: (BarDatum & { ghost?: boolean })[] = empty
     ? Array.from({ length: 6 }, (_, i) => ({ label: "", value: [30, 52, 40, 66, 48, 78][i]!, display: "", ghost: true }))
-    : data;
+    : padMonths(data, 6);
   const max = Math.max(...rows.map((r) => r.value), 0) || 1;
   const lastIdx = rows.length - 1;
   return (
@@ -32,7 +47,7 @@ export function ThinBars({ data, ariaLabel }: { data: BarDatum[]; ariaLabel: str
               {on && r.display ? (
                 <span
                   className="absolute whitespace-nowrap text-[12px] font-semibold rounded-lg px-2 py-1"
-                  style={{ bottom: `calc(${h}% + 16px)`, background: "var(--t-accent)", color: "#fff", right: 0, maxWidth: "100%" }}
+                  style={{ bottom: `calc(${h}% + 16px)`, background: "var(--t-accent)", color: "#fff", right: "calc(50% - 14px)" }}
                 >
                   {r.display}
                 </span>

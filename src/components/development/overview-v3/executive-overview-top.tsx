@@ -225,7 +225,10 @@ export function ExecutiveOverviewTop({
             <p className="tx-serif m-0 text-[24px] leading-tight text-white">No open alerts. The radar is quiet.</p>
           ) : (
             <>
-              <p className="tx-serif m-0 break-words text-[24px] leading-tight text-white">{topAlerts[0].title}</p>
+              <p className="tx-serif m-0 break-words text-[24px] leading-tight text-white">
+                {alerts.length >= 5 ? "5+" : alerts.length} open {alerts.length === 1 ? "alert" : "alerts"}
+                {highSevCount > 0 ? `, ${highSevCount} high-severity.` : ". Nothing high-severity right now."}
+              </p>
               <ul className="m-0 flex list-none flex-col gap-2 p-0 text-[14px]">
                 {topAlerts.map((a) => (
                   <li key={a.id} className="min-w-0">

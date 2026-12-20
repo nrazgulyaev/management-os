@@ -214,7 +214,7 @@ export default async function ExecutiveDashboardPage() {
         actions={
           <>
             <span className="inline-flex items-center rounded-[12px] border border-line-soft bg-surface text-[13.5px] font-medium text-ink-secondary overflow-hidden">
-              <span className="px-[14px] py-[9px] text-ink">{periodLabel}</span>
+              <span className="px-[14px] py-[9px] text-ink whitespace-nowrap">{periodLabel}</span>
               <Link
                 href="/development-os/executive/quarterly"
                 className="border-l border-line-soft px-[12px] py-[9px] hover:bg-muted/60"
