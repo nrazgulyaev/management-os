@@ -47,7 +47,11 @@
   gap: 8px;
   flex-wrap: wrap;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
 }
+[data-product] .page-header .actions > div { flex-wrap: wrap; }
+[data-product] .page-header .crumb { flex-wrap: wrap; overflow-wrap: anywhere; }
 
 [data-product] .page-header-meta {
   display: flex; gap: 12px; margin-top: 8px;

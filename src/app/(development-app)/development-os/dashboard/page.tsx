@@ -441,7 +441,7 @@ function ExecutiveHeader({
         ) : null}
       </div>
       {actions ? (
-        <div className="ml-auto flex items-center gap-2">{actions}</div>
+        <div className="ml-auto flex flex-wrap items-center gap-2 max-w-full">{actions}</div>
       ) : null}
     </header>
   );

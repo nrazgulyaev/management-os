@@ -132,6 +132,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
   font-size: 12.5px;
   color: var(--ink-3);
   font-family: var(--mono-font), monospace;
@@ -139,6 +143,21 @@
 [data-product] .topbar .crumb b {
   color: var(--ink);
   font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-product] .topbar .crumb > span { flex: none; }
+[data-product] .topbar-right { flex: none; max-width: 100%; }
+/* Tablets in landscape (iPad / Galaxy Tab ≈1024–1280px): the sidebar eats
+   ~240px, so the fixed 320px search + name block pushed the sign-out button
+   off-screen. Shrink the search and keep only the avatar (name in title). */
+@media (max-width: 1280px) {
+  [data-product] .topbar-search { width: 200px; }
+  [data-product] .topbar-user-name { display: none; }
+}
+@media (max-width: 420px) {
+  [data-product="management"] .topbar,
+  [data-product="development"] .topbar { padding: 10px 12px; gap: 8px; }
 }
 [data-product] .topbar-search {
   position: relative;

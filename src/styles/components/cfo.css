@@ -232,11 +232,12 @@
 /* Two-column console grid — mockup `.cf-grid` (1fr / 320px). */
 [data-product] .cfo-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 1fr;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 18px;
   align-items: start;
   margin-bottom: 18px;
 }
+[data-product] .cfo-grid > * { min-width: 0; }
 
 /* Type chip on ledger rows — mockup `.cf-typchip`. */
 [data-product] .cfo-typchip {
@@ -358,6 +359,6 @@
 
 @media (max-width: 1000px) {
   [data-product] .cfo-kpis { grid-template-columns: repeat(2, 1fr); }
-  [data-product] .cfo-grid { grid-template-columns: 1fr; }
+  [data-product] .cfo-grid { grid-template-columns: minmax(0, 1fr); }
 }
 

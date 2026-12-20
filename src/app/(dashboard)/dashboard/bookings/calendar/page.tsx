@@ -133,7 +133,7 @@ export default async function BookingsCalendarPage({
       </div>
 
       <div className="mt-[18px] flex items-center gap-4 flex-wrap">
-        <div className="inline-flex items-center gap-0.5 bg-cream-deep border border-line rounded-[10px] p-[3px]">
+        <div className="inline-flex flex-wrap max-w-full items-center gap-0.5 bg-cream-deep border border-line rounded-[10px] p-[3px]">
           {RANGE_KEYS.map((r) => (
             <Link
               key={r}
@@ -149,7 +149,7 @@ export default async function BookingsCalendarPage({
             </Link>
           ))}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <Link href={prevHref} className="btn btn-ghost btn-sm" aria-label="Previous window">
             <svg
               viewBox="0 0 24 24"
@@ -163,7 +163,7 @@ export default async function BookingsCalendarPage({
               <path d="M15 18l-6-6 6-6" />
             </svg>
           </Link>
-          <span className="display text-[18px] text-ink min-w-[190px] text-center">
+          <span className="display text-[18px] text-ink min-w-0 sm:min-w-[190px] text-center">
             {label}
             {range !== "month" && <em className="text-terra text-[15px] ml-1">· {nights}n</em>}
           </span>
