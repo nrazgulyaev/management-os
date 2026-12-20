@@ -77,6 +77,12 @@ export default async function DrawingDetailPage({
         <div className="actions">
           <AddRevisionButton drawingId={drawing.id} />
           <Link
+            href={`/development-os/drawings/${encodeURIComponent(drawing.drawingCode)}/sheet`}
+            className="btn btn-secondary btn-sm"
+          >
+            Markup &amp; pins
+          </Link>
+          <Link
             href={`/development-os/drawings/${encodeURIComponent(drawing.drawingCode)}/distribution`}
             className="btn btn-secondary btn-sm"
           >
