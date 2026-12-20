@@ -11,7 +11,7 @@ import { ExportButton } from "@/components/development/bulk-import/export-button
 import { InventoryItemDevAddButton } from "@/components/development/inventory/inventory-item-dev-add-button";
 
 export const metadata: Metadata = {
-  title: "Inventory items · Development OS",
+  title: "Warehouse stock items · Development OS",
 };
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ export default async function InventoryItemsPage() {
         <header className="page-header">
           <div className="left">
             <div className="crumb">Warehouse · stock</div>
-            <h1>Inventory items</h1>
+            <h1>Warehouse stock items</h1>
           </div>
         </header>
         <EmptyState title="Database not configured" description="Set DATABASE_URL." />
@@ -48,7 +48,7 @@ export default async function InventoryItemsPage() {
         <div className="left">
           <div className="crumb">Warehouse · stock</div>
           <h1>
-            Inventory <em>· {items.length} SKUs</em>
+            Warehouse stock <em>· {items.length} SKUs</em>
           </h1>
           <div className="page-header-meta">
             <span>{activeCount} active</span>

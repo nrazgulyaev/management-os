@@ -44,6 +44,12 @@
       "path": "/api/cron/dev-os-whatsapp-inbound-processor",
       "requestMethod": "GET"
     },
+    "dev-os-sales-digest": {
+      "schedule": "0 8 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-sales-digest",
+      "requestMethod": "GET"
+    },
     "dev-os-lead-nurture": {
       "schedule": "*/10 * * * *",
       "timezone": "Asia/Makassar",

@@ -50,7 +50,7 @@ export default async function StocktakePage() {
         <div className="left">
           <div className="crumb">
             <Link href="/development-os">Development OS</Link> /{" "}
-            <Link href="/development-os/inventory/items">Inventory</Link> /{" "}
+            <Link href="/development-os/inventory/items">Warehouse stock</Link> /{" "}
             <span>Stocktake</span>
           </div>
           <div className="label">

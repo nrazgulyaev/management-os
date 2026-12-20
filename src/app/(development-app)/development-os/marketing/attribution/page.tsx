@@ -7,7 +7,7 @@ import {
 } from "@/components/dashboard/primitives";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getDb } from "@/lib/db/client";
-import { listConversionsForUi } from "@/lib/marketing/queries";
+import { listConversionsForUi, listRecentTouchpointsForUi } from "@/lib/marketing/queries";
 import { formatMoneyMinor } from "@/lib/money";
 
 /**
@@ -49,7 +49,12 @@ export default async function AttributionPage() {
       </>
     );
   }
-  const conversions = await listConversionsForUi({ limit: 200 });
+  const [conversions, touchpoints] = await Promise.all([
+    listConversionsForUi({ limit: 200 }),
+    listRecentTouchpointsForUi({ limit: 100 }),
+  ]);
+  const byType = new Map<string, number>();
+  for (const c of conversions) byType.set(c.conversionType, (byType.get(c.conversionType) ?? 0) + 1);
   const totalConversions = conversions.length;
   const attributed = conversions.filter(
     (c) => c.linearAttributionData != null,
@@ -80,13 +85,6 @@ export default async function AttributionPage() {
         subtitle="Multi-touch attribution computed by the hourly engine cron. Default model: last_touch (operator override per-org via the service layer). Conversion → touchpoint matching by contact_id when available, else client_id."
         actions={
           <>
-            <Link
-              href="/development-os/marketing/conversions"
-              prefetch={false}
-              className="btn btn-dark btn-sm"
-            >
-              Conversions
-            </Link>
             <Link
               href="/development-os/marketing/connections"
               prefetch={false}
@@ -214,6 +212,57 @@ export default async function AttributionPage() {
                   <td className="px-4 py-2.5 text-right font-mono text-[11.5px] text-ink-secondary tabular-nums">
                     {c.daysToConvert ?? "—"}
                   </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <h3 className="display text-[22px] font-normal text-ink mt-8 mb-3">
+        Conversions by type
+      </h3>
+      {byType.size === 0 ? (
+        <EmptyState variant="first-run" title="No conversions yet" body="Nothing recorded in the last 200 conversions." />
+      ) : (
+        <div className="flex flex-wrap gap-2 mb-2">
+          {Array.from(byType.entries()).map(([type, count]) => (
+            <span key={type} className="inline-flex items-center gap-2 rounded-[10px] border border-line-soft bg-surface px-3 py-1.5 text-sm">
+              <HandoffBadge tone="soft">{type}</HandoffBadge>
+              <span className="font-mono tabular-nums">{count}</span>
+            </span>
+          ))}
+        </div>
+      )}
+
+      <h3 className="display text-[22px] font-normal text-ink mt-8 mb-3">
+        Recent touchpoints{" "}
+        <span className="text-amber italic">· {touchpoints.length}</span>
+      </h3>
+      {touchpoints.length === 0 ? (
+        <EmptyState variant="first-run" title="No touchpoints yet" body="UTM-tagged visits arrive through the JS tag." />
+      ) : (
+        <div className="bg-surface border border-line-soft rounded-[12px] overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="bg-inset border-b border-line-soft font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-tertiary">
+                <th className="text-left px-4 py-2.5 font-medium">when</th>
+                <th className="text-left px-3 py-2.5 font-medium">channel</th>
+                <th className="text-left px-3 py-2.5 font-medium">source</th>
+                <th className="text-left px-3 py-2.5 font-medium">medium</th>
+                <th className="text-left px-3 py-2.5 font-medium">campaign</th>
+                <th className="text-left px-4 py-2.5 font-medium">landing URL</th>
+              </tr>
+            </thead>
+            <tbody>
+              {touchpoints.map((t) => (
+                <tr key={t.id} className="border-b border-line-soft last:border-b-0 hover:bg-cream-warm">
+                  <td className="px-4 py-2.5 font-mono text-[10.5px] text-ink-tertiary whitespace-nowrap">{fmtWhen(t.touchpointAt)}</td>
+                  <td className="px-3 py-2.5"><HandoffBadge tone="soft">{t.channel}</HandoffBadge></td>
+                  <td className="px-3 py-2.5 text-xs">{t.source ?? "—"}</td>
+                  <td className="px-3 py-2.5 text-xs">{t.medium ?? "—"}</td>
+                  <td className="px-3 py-2.5 text-xs">{t.campaign ?? "—"}</td>
+                  <td className="px-4 py-2.5 text-xs truncate max-w-xs">{t.landingUrl ?? "—"}</td>
                 </tr>
               ))}
             </tbody>
