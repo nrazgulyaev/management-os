@@ -149,3 +149,5 @@ export * from "./owner-commission-rates";
 export * from "./os-demo-requests";
 // MCP connector OAuth 2.1 — clients, grants, codes, tokens (migration 0206).
 export * from "./oauth";
+// Dev OS unit board + shareable offers (migration 0207).
+export * from "./unit-board";

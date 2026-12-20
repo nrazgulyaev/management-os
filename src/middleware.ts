@@ -109,6 +109,8 @@ export const PRODUCT_SUBDOMAINS = {
   development: {
     allowedPrefixes: [
       "/development-os",
+      // Shareable buyer offer links (sales_offers, migration 0207) — public, token-gated.
+      "/offer",
       "/investor-portal",
       "/buyer-portal",
       "/vendor",
