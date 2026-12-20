@@ -42,9 +42,19 @@ type Send = { ok: boolean; error?: string; envelopeId?: string; url?: string; de
 const tokenOf = (url: string) => url.split("/esign/")[1];
 const send = async (group: string, email = "anna.buyer@example.test") =>
   (await act(() => actions.sendBuyerContractForSignature({ contractGroupId: group, signerName: "Anna Buyer", signerEmail: email }))).result as Send;
+// The OTP is redacted in dev_notification_delivery_log, so capture it at the
+// provider seam (same object getBuyerEsignProvider() returns).
+// tsx loads app modules as CJS: require() hits the same instance the service uses.
+const { createRequire } = await import("node:module");
+const providerMod = createRequire(import.meta.url)("../../src/lib/esign/envelope-provider.ts") as typeof import("../../src/lib/esign/envelope-provider");
+const sentCodes = new Map<string, string>();
+const origSendOtp = providerMod.internalEsignProvider.sendOtp.bind(providerMod.internalEsignProvider);
+providerMod.internalEsignProvider.sendOtp = async (t) => {
+  sentCodes.set(t.envelopeId, t.code);
+  return origSendOtp(t);
+};
 async function otpFor(envId: string): Promise<string> {
-  const [row] = await sql`select body from dev_notification_delivery_log where trigger_entity_id = ${envId} and template_name = 'esign_otp' order by created_at desc, id desc limit 1`;
-  return /code is (\d{6})/.exec(row?.body ?? "")?.[1] ?? "";
+  return sentCodes.get(envId) ?? "";
 }
 const env_ = async (id: string) => (await sql`select * from esign_envelopes where id = ${id}`)[0];
 const events = async (id: string) => (await sql`select event_type from esign_events where envelope_id = ${id} order by created_at, id`).map((r) => r.event_type as string);
@@ -207,5 +217,11 @@ check("A still sees own evidence + list", !!(await svc.getEvidence(A.orgId, s8.e
 // a token only reveals its own envelope
 const vA = await svc.viewByToken(tokenOf(s8.url!), { ip: null, userAgent: null });
 check("token view exposes only its own document", vA.ok && vA.view.snapshot.contractGroupId === g8);
+
+// =================== secrets never persisted in the delivery log ===================
+{
+  const leaked = await sql`select body from dev_notification_delivery_log where template_name in ('esign_otp','esign_link') and (body ~ 'code is [0-9]{6}' or body like '%/esign/%')`;
+  check("OTP codes and signing links are redacted in delivery log", leaked.length === 0, String(leaked.length));
+}
 
 await done();

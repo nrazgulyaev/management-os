@@ -51,6 +51,7 @@ async function deliver(
   subject: string,
   text: string,
   html: string,
+  logText: string,
 ): Promise<DeliveryOutcome> {
   try {
     const r = await sendDevOsEmail({
@@ -58,6 +59,7 @@ async function deliver(
       toName: target.toName,
       subject,
       bodyText: text,
+      logBodyText: logText,
       bodyHtml: html,
       metadata: {
         triggerEntityType: "esign_envelope",
@@ -92,7 +94,9 @@ export const internalEsignProvider: ESignProvider = {
       `<p><a href="${esc(t.url)}">Review and sign</a></p>` +
       `<p>The link expires on ${esc(t.expiresAt.toUTCString())}. You will be sent a one-time code before you can sign. ` +
       `If you did not expect this message, ignore it.</p>`;
-    return deliver(t, "esign_link", `Please review and sign: ${t.documentTitle}`, text, html);
+    // The link is a bearer token: never persist it in the delivery log.
+    const logText = text.replace(t.url, "[signing link redacted]");
+    return deliver(t, "esign_link", `Please review and sign: ${t.documentTitle}`, text, html, logText);
   },
   async sendOtp(t) {
     const text =
@@ -101,7 +105,9 @@ export const internalEsignProvider: ESignProvider = {
     const html =
       `<p>Your one-time signing code is <b style="font-size:20px;letter-spacing:3px">${esc(t.code)}</b>.</p>` +
       `<p>It expires in ${t.expiresMinutes} minutes and works only for: ${esc(t.documentTitle)}. Never share it with anyone.</p>`;
-    return deliver(t, "esign_otp", "Your one-time signing code", text, html);
+    // Never persist the OTP plaintext in the delivery log.
+    const logText = text.replace(t.code, "[code redacted]");
+    return deliver(t, "esign_otp", "Your one-time signing code", text, html, logText);
   },
 };
 
