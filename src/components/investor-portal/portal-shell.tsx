@@ -72,6 +72,11 @@ export function PortalShell({
           icon: "forecasts",
         },
         {
+          href: "/investor-portal/updates",
+          label: "Quarterly updates",
+          icon: "documents",
+        },
+        {
           href: "/investor-portal/requests",
           label: "My requests",
           icon: "requests",

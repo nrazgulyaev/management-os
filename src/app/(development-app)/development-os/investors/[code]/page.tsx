@@ -15,6 +15,8 @@ import { KycReviewPanel } from "@/components/development/investors/kyc-review-pa
 import { requireOrgId } from "@/features/auth/require-org";
 import { getKycOverview, listInvestorSignatures } from "@/lib/investor-kyc/core";
 import { KYC_DOC_KIND_LABEL, isKycDocKind } from "@/lib/investor-kyc/rules";
+import { InvestorBriefCard } from "@/components/development/investors/investor-brief-card";
+import { getInvestorBrief } from "@/lib/development/server/investor-updates/updates";
 import { CommitmentModalForm } from "@/components/development/investors/commitment-modal-form";
 import {
   COMMITMENT_STATUS_LABEL,
@@ -70,6 +72,9 @@ export default async function InvestorDetailPage({
   const kycOrgId = await requireOrgId();
   const kyc = db ? await getKycOverview(db, kycOrgId, investor.id) : null;
   const signatures = db ? await listInvestorSignatures(db, kycOrgId, investor.id) : [];
+
+  // Pre-call brief — read-only, all real data, org-scoped.
+  const brief = db ? await getInvestorBrief(kycOrgId, investor.id).catch(() => null) : null;
 
   // Stage 3.B — Investor Q&A drafts (HITL).
   const qaDrafts = await getInvestorDrafts(investor.id, 20).catch(() => []);
@@ -191,6 +196,8 @@ export default async function InvestorDetailPage({
           />
         </div>
       </div>
+
+      {brief ? <InvestorBriefCard brief={brief} /> : null}
 
       <div>
         <div className="flex items-baseline justify-between mb-2.5">
