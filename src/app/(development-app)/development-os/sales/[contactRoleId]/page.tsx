@@ -10,6 +10,7 @@ import {
 } from "@/components/development/project-detail-tabs";
 import { InteractionTimeline } from "@/components/development/sales/interaction-timeline";
 import { AIDraftReviewList } from "@/components/development/sales/ai-draft-review";
+import { CallDebrief } from "@/components/development/sales/call-debrief";
 import { LeadStatusControl } from "@/components/development/sales/lead-status-control";
 import { LeadReservationContractTab } from "@/components/development/sales/lead-reservation-contract-tab";
 import { getLeadDetail } from "@/lib/development/server/leads";
@@ -166,6 +167,9 @@ export default async function LeadDetailPage({
           </div>
 
           <aside className="flex flex-col gap-3">
+            {!lead.endedAt && (
+              <CallDebrief contactRoleId={lead.roleId} leadName={lead.fullName} leadStatus={lead.status} />
+            )}
             <LeadStatusControl
               contactRoleId={lead.roleId}
               currentStatus={lead.status}
