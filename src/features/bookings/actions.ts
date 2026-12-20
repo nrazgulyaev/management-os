@@ -8,6 +8,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { differenceInCalendarDays } from "date-fns";
 import { getDb } from "@/lib/db/client";
+import { villaInOrg } from "@/lib/tenancy/ownership";
 import { bookings } from "@/lib/db/schema/bookings";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
@@ -80,6 +81,13 @@ export async function createBookingAction(
   const d = parsed.data;
   const nights = differenceInCalendarDays(new Date(d.checkOut), new Date(d.checkIn));
   if (nights <= 0) return { ok: false, error: "Check-out must be after check-in." };
+
+  // TENANCY — the villa id comes from the form; without this a caller could
+  // book another tenant's villa (and the overlap check below would leak/block
+  // that tenant's calendar).
+  if (!(await villaInOrg(db, d.villaId, await requireOrgId()))) {
+    return { ok: false, error: "Villa not found.", fieldErrors: { villaId: ["Villa not found."] } };
+  }
 
   // Overlap guard — a villa can't hold two stays on the same nights.
   // Skips cancelled / no-show (they don't occupy the calendar). Reuses
@@ -183,6 +191,13 @@ export async function updateBookingAction(
   const d = parsed.data;
   const nights = differenceInCalendarDays(new Date(d.checkOut), new Date(d.checkIn));
   if (nights <= 0) return { ok: false, error: "Check-out must be after check-in." };
+
+  // TENANCY — the villa id comes from the form; without this a caller could
+  // book another tenant's villa (and the overlap check below would leak/block
+  // that tenant's calendar).
+  if (!(await villaInOrg(db, d.villaId, await requireOrgId()))) {
+    return { ok: false, error: "Villa not found.", fieldErrors: { villaId: ["Villa not found."] } };
+  }
 
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();

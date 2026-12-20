@@ -4,6 +4,7 @@ import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
+import { anchorsInOrg } from "@/lib/tenancy/ownership";
 import {
   checklistTemplateItems,
   checklistTemplates,
@@ -92,6 +93,10 @@ export async function createOperationTaskAction(
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
   const d = parsed.data;
+  // TENANCY — villa/project/booking ids come from the form.
+  if (!(await anchorsInOrg(db, { villaId: d.villaId, projectId: d.projectId, bookingId: d.bookingId }, await requireOrgId()))) {
+    return { ok: false, error: "Villa, project or booking not found." };
+  }
 
   const counter = await nextDailyCounter("OPS");
   const taskCode = buildTaskCode(counter);
@@ -709,6 +714,15 @@ export async function createMaintenanceTicketAction(
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
   const d = parsed.data;
+  // TENANCY — villa/project/booking ids come from the form.
+  if (!(await anchorsInOrg(db, { villaId: d.villaId, projectId: d.projectId, bookingId: d.bookingId }, await requireOrgId()))) {
+    return { ok: false, error: "Villa, project or booking not found." };
+  }
+  // A ticket's only org anchor is villa/project/booking — with none it is
+  // unreachable even to its creator (ticketBelongsToOrg → false).
+  if (!d.villaId && !d.projectId && !d.bookingId) {
+    return { ok: false, error: "Pick a villa or project for this ticket." };
+  }
 
   const counter = await nextDailyCounter("MNT");
   const ticketCode = buildMaintenanceCode(counter);
@@ -816,6 +830,10 @@ export async function createPreventiveScheduleAction(
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
   const d = parsed.data;
+  // TENANCY — villa/project/booking ids come from the form.
+  if (!(await anchorsInOrg(db, { villaId: d.villaId, projectId: d.projectId }, await requireOrgId()))) {
+    return { ok: false, error: "Villa, project or booking not found." };
+  }
 
   const [row] = await db
     .insert(preventiveSchedules)
@@ -974,6 +992,10 @@ export async function createServiceRequestAction(
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
   const d = parsed.data;
+  // TENANCY — villa/project/booking ids come from the form.
+  if (!(await anchorsInOrg(db, { villaId: d.villaId, bookingId: d.bookingId }, await requireOrgId()))) {
+    return { ok: false, error: "Villa, project or booking not found." };
+  }
 
   const counter = await nextDailyCounter("SR");
   const requestCode = buildServiceRequestCode(counter);
@@ -1173,6 +1195,10 @@ export async function createDamageReportAction(
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
   const d = parsed.data;
+  // TENANCY — villa/project/booking ids come from the form.
+  if (!(await anchorsInOrg(db, { villaId: d.villaId, bookingId: d.bookingId }, await requireOrgId()))) {
+    return { ok: false, error: "Villa, project or booking not found." };
+  }
 
   const [row] = await db
     .insert(damageReports)
@@ -1230,6 +1256,10 @@ export async function editOperationTaskAction(
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
   const d = parsed.data;
+  // TENANCY — villa/project/booking ids come from the form.
+  if (!(await anchorsInOrg(db, { villaId: d.villaId, projectId: d.projectId, bookingId: d.bookingId }, await requireOrgId()))) {
+    return { ok: false, error: "Villa, project or booking not found." };
+  }
 
   const [before] = await db
     .select()
@@ -1378,6 +1408,10 @@ export async function editMaintenanceTicketAction(
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
   const d = parsed.data;
+  // TENANCY — villa/project/booking ids come from the form.
+  if (!(await anchorsInOrg(db, { villaId: d.villaId, projectId: d.projectId, bookingId: d.bookingId }, await requireOrgId()))) {
+    return { ok: false, error: "Villa, project or booking not found." };
+  }
 
   const [before] = await db
     .select()
@@ -1505,6 +1539,10 @@ export async function editDamageReportAction(
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
   const d = parsed.data;
+  // TENANCY — villa/project/booking ids come from the form.
+  if (!(await anchorsInOrg(db, { villaId: d.villaId, bookingId: d.bookingId }, await requireOrgId()))) {
+    return { ok: false, error: "Villa, project or booking not found." };
+  }
 
   const [before] = await db
     .select()
@@ -1888,6 +1926,10 @@ export async function editPreventiveScheduleAction(
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
   const d = parsed.data;
+  // TENANCY — villa/project/booking ids come from the form.
+  if (!(await anchorsInOrg(db, { villaId: d.villaId, projectId: d.projectId }, await requireOrgId()))) {
+    return { ok: false, error: "Villa, project or booking not found." };
+  }
   const [row] = await db
     .update(preventiveSchedules)
     .set({

@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { contactRoles } from "@/lib/db/schema/contacts";
+import { contactRoles, contacts } from "@/lib/db/schema/contacts";
+import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { projects, villas } from "@/lib/db/schema/projects";
 import {
   contractGroups,
@@ -115,6 +116,22 @@ export async function createReservation(
     return { ok: false, error: "Project or villa not found." };
   }
 
+  // TENANCY — the buyer contact id comes from the form; it must be one of the
+  // caller's contacts (nullable backfilled column → accept legacy NULL-org).
+  const [buyer] = await db
+    .select({ id: contacts.id })
+    .from(contacts)
+    .where(
+      and(
+        eq(contacts.id, data.contactId),
+        or(eq(contacts.organizationId, organizationId), isNull(contacts.organizationId)),
+      ),
+    )
+    .limit(1);
+  if (!buyer) {
+    return { ok: false, error: "Buyer contact not found." };
+  }
+
   // SCOPE: if a contactRoleId is supplied (the row that gets transitioned to
   // 'reservation'), confirm it exists and is in-org. contactRoles.organizationId
   // is a nullable backfilled column, so accept NULL-org (legacy) rows too.
@@ -207,15 +224,17 @@ export async function createReservation(
     revalidatePath(`${DEVELOPMENT_APP_PATH}/sales`);
     return { ok: true, reservationId: reservation.id };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Unknown error";
-    if (msg.includes("reservations_villa_active_unique")) {
+    // drizzle ≥0.44 wraps the pg error ("Failed query: …"), so a plain
+    // message.includes() on the constraint name no longer matched and the user
+    // got raw SQL. isUniqueViolation unwraps `.cause`.
+    if (isUniqueViolation(err, "reservations_villa_active_unique")) {
       return {
         ok: false,
         error:
           "Another active reservation already exists for this villa. Cancel or expire it first.",
       };
     }
-    return { ok: false, error: msg };
+    return { ok: false, error: dbErrorText(err) };
   }
 }
 

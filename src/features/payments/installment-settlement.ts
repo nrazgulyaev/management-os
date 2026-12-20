@@ -23,9 +23,9 @@
  * verification — never export it to a client surface.
  */
 
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { contractGroups, contractMilestones } from "@/lib/db/schema/sales";
+import { contractGroups, contractMilestones, invoices } from "@/lib/db/schema/sales";
 import { recordAuditEvent } from "@/features/audit/services";
 import { persistMilestoneReceipt } from "@/lib/buyer-portal/document-pdf";
 
@@ -53,6 +53,28 @@ export type SettleInstallmentResult =
       paidAmountUsdMinor: bigint;
     }
   | { ok: false; error: string };
+
+/**
+ * When a milestone is fully settled, its buyer invoice(s) must read `paid` too
+ * — neither the operator desk nor the buyer/webhook settle path touched
+ * `invoices`, so an instalment invoice stayed `draft`/`sent` forever (Dec-2026
+ * write-path run, B8). Caller must already have org-verified `milestoneId`.
+ */
+export async function markMilestoneInvoicesPaid(
+  db: NonNullable<ReturnType<typeof getDb>>,
+  milestoneId: string,
+  paidAt: Date,
+): Promise<void> {
+  await db
+    .update(invoices)
+    .set({ status: "paid", paidAt, updatedAt: paidAt })
+    .where(
+      and(
+        eq(invoices.contractMilestoneId, milestoneId),
+        inArray(invoices.status, ["draft", "sent", "viewed", "overdue"]),
+      ),
+    );
+}
 
 export async function settleContractMilestonePaid(
   input: SettleInstallmentInput,
@@ -123,6 +145,8 @@ export async function settleContractMilestonePaid(
       paidAmountUsdMinor: newPaid,
     };
   }
+
+  await markMilestoneInvoicesPaid(db, milestone.id, now);
 
   // Receipt into the buyer's document vault — best-effort: receipt
   // generation must never fail the recorded payment.
