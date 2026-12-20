@@ -383,7 +383,10 @@ function routeMiddleware(request: NextRequest) {
   const hostname = request.headers.get("host") ?? "";
   const pathname = request.nextUrl.pathname;
 
-  const isApiRoute = pathname === "/api" || pathname.startsWith("/api/");
+  // `/.well-known/*` (OAuth discovery for the MCP connector) is machine
+  // traffic like /api — it must answer on every product host unchanged.
+  const isApiRoute =
+    pathname === "/api" || pathname.startsWith("/api/") || pathname.startsWith("/.well-known/");
 
   // ---- Layer 0: auth wall (SEC-1, Stage 10.7 audit) ----
   // /dashboard, /development-os and /platform used to render for anonymous

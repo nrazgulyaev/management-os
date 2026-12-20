@@ -147,3 +147,5 @@ export * from "./villa-handovers";
 export * from "./owner-commission-rates";
 // os.arconique.com demo / contact requests — platform-level, no org (migration 0205).
 export * from "./os-demo-requests";
+// MCP connector OAuth 2.1 — clients, grants, codes, tokens (migration 0206).
+export * from "./oauth";

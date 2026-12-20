@@ -7,16 +7,52 @@ import { Button } from "@/components/ui/button";
 import { inputCls } from "@/components/admin/form-shell";
 import { createApiKey } from "@/lib/development/server/api/api-key-actions";
 import { ApiKeyRevokeButton } from "@/components/development/platform/api-key-row-actions";
+import { revokeClaudeConnection } from "@/lib/mcp/connection-actions";
 
 /**
  * Arconique OS connector for Claude — setup panel (Management + Development).
  *
  * Creates an org API key with the single scope `mcp:read` (the server derives
  * org + actor; this component never sends an org id), shows it ONCE, and
- * gives copy-paste setup for Claude Code and Claude Desktop. claude.ai web
- * custom connectors need OAuth sign-in, which is not built yet — the copy says
- * so instead of implying it works.
+ * gives copy-paste setup for Claude Code and Claude Desktop. claude.ai (web +
+ * mobile) connects by URL and signs in through OAuth (/auth/claude-connect);
+ * those connections are listed here and can be disconnected.
  */
+
+export interface ConnectorConnectionRow {
+  id: string;
+  clientName: string;
+  userName: string | null;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+function DisconnectButton({ grantId }: { grantId: string }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <button
+        type="button"
+        className="text-[12px] text-danger hover:underline disabled:opacity-50"
+        disabled={pending}
+        onClick={() => {
+          if (!confirming) return setConfirming(true);
+          startTransition(async () => {
+            const r = await revokeClaudeConnection(grantId);
+            if (r.ok) router.refresh();
+            else setError(r.error);
+          });
+        }}
+      >
+        {pending ? "Disconnecting…" : confirming ? "Confirm disconnect" : "Disconnect"}
+      </button>
+      {error ? <span className="text-[12px] text-danger">{error}</span> : null}
+    </span>
+  );
+}
 
 export interface ConnectorKeyRow {
   id: string;
@@ -67,9 +103,11 @@ function CopyField({ value, multiline = false }: { value: string; multiline?: bo
 export function ClaudeConnectorPanel({
   endpointUrl,
   keys,
+  connections = [],
 }: {
   endpointUrl: string;
   keys: ConnectorKeyRow[];
+  connections?: ConnectorConnectionRow[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -123,10 +161,45 @@ export function ClaudeConnectorPanel({
           Lets Claude read this workspace — villas, bookings, arrivals and departures, turnovers,
           maintenance tickets, tasks, owner statements, payouts, and for developers the unit board,
           leads, buyer payment schedules and capital calls. It is <strong>read-only</strong>: Claude
-          cannot create, change or delete anything. Every request is limited to this organization and
-          logged.
+          cannot create, change or delete anything, and every request is limited to this organization.
         </p>
       </section>
+
+      <section className="flex flex-col gap-3">
+        <div className="label">claude.ai (web, desktop app, mobile)</div>
+        <p className="text-[13px] text-ink-2 max-w-[720px]">
+          In Claude open Settings → Connectors → Add custom connector, paste this URL, then sign in
+          with your Arconique account and press “Allow”. No key needed.
+        </p>
+        <CopyField value={endpointUrl} />
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <div className="label">Connected via sign-in ({connections.length})</div>
+        {connections.length === 0 ? (
+          <p className="text-[13px] text-ink-3">No sign-in connections yet.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-line-soft border border-line-soft rounded-md">
+            {connections.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]">
+                <span className="flex flex-col">
+                  <span className="text-ink">
+                    {c.clientName}
+                    {c.userName ? <span className="text-ink-3"> · by {c.userName}</span> : null}
+                  </span>
+                  <span className="text-[12px] text-ink-3">
+                    Connected {c.createdAt}
+                    {c.lastUsedAt ? ` · last used ${c.lastUsedAt}` : " · never used"}
+                  </span>
+                </span>
+                <DisconnectButton grantId={c.id} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <div className="label pt-2 border-t border-line-soft">Claude Code / Claude Desktop config (key-based)</div>
 
       <section className="flex flex-col gap-3">
         <div className="label">1 · Create a connector key</div>
@@ -163,10 +236,6 @@ export function ClaudeConnectorPanel({
           </p>
           <CopyField value={desktop} multiline />
         </div>
-        <p className="text-[12px] text-ink-3 max-w-[720px]">
-          Adding it as a custom connector on claude.ai (web and mobile) needs a sign-in flow that is
-          not available yet. Use Claude Code or Claude Desktop for now.
-        </p>
         <p className="text-[12px] text-ink-3">
           Try asking: “What needs my attention today?” or “Which units are still available?”
         </p>

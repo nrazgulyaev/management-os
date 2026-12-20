@@ -11,7 +11,11 @@ import { ApiKeyModalForm } from "@/components/development/platform/api-key-modal
 import { ApiKeyRevokeButton } from "@/components/development/platform/api-key-row-actions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 import { ClaudeConnectorPanel } from "@/components/integrations/claude-connector-panel";
-import { getConnectorEndpointUrl, listConnectorKeys } from "@/lib/mcp/connector-settings";
+import {
+  getConnectorEndpointUrl,
+  listConnectorConnections,
+  listConnectorKeys,
+} from "@/lib/mcp/connector-settings";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 
 export const metadata: Metadata = { title: "API keys · Settings" };
@@ -27,9 +31,12 @@ export default async function ApiKeysPage() {
   );
 
   const canManage = hasPermission(await getCurrentUserContext(), "integrations.write");
-  const [connectorKeys, endpointUrl] = await Promise.all([
+  const [connectorKeys, connections, endpointUrl] = await Promise.all([
     canManage
       ? safeQuery("settings-api-keys.listConnectorKeys", listConnectorKeys(orgId), [])
+      : Promise.resolve([]),
+    canManage
+      ? safeQuery("settings-api-keys.listConnectorConnections", listConnectorConnections(orgId), [])
       : Promise.resolve([]),
     getConnectorEndpointUrl(),
   ]);
@@ -131,7 +138,7 @@ export default async function ApiKeysPage() {
         <div className="mt-8">
           <div className="label mb-2.5">Claude connector</div>
           <Card padding="default">
-            <ClaudeConnectorPanel endpointUrl={endpointUrl} keys={connectorKeys} />
+            <ClaudeConnectorPanel endpointUrl={endpointUrl} keys={connectorKeys} connections={connections} />
           </Card>
         </div>
       ) : null}
