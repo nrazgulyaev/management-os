@@ -42,7 +42,14 @@ export interface OfflinePhoto extends QueuedPhotoState {
   blob: Blob;
   metadata: {
     siteReportId?: string;
+    /** Dev OS photo inbox: project the photo belongs to (when no siteReportId). */
+    projectId?: string;
+    /** Unit (villa) the photo is about. */
     villaId?: string;
+    /** Free-text place on site (inbox photos). */
+    location?: string;
+    /** ISO capture time. */
+    takenAt?: string;
     description?: string;
     /** Stage 11.B.2 — field-task photo context. Populated when the
      *  photo was captured against an operations task in the field PWA;

@@ -139,3 +139,62 @@ export function cloudPath(x: number, y: number, w: number, h: number, bump = 14)
   };
   return `M ${x} ${y}${edge(x, y, x + w, y)}${edge(x + w, y, x + w, y + h)}${edge(x + w, y + h, x, y + h)}${edge(x, y + h, x, y)} Z`;
 }
+
+// ── PDF sheets ───────────────────────────────────────────────────────────────
+
+/** Keep only markups drawn on the given PDF page (image sheets are always page 1). */
+export function markupsOnPage<T extends { page: number }>(items: T[], page: number): T[] {
+  return items.filter((m) => m.page === page);
+}
+
+/** Clamp a requested page into [1, numPages]; non-finite input falls back to 1. */
+export function clampPage(page: number, numPages: number): number {
+  const n = Math.max(1, Math.floor(Number.isFinite(numPages) ? numPages : 1));
+  if (!Number.isFinite(page)) return 1;
+  return clamp(Math.floor(page), 1, n);
+}
+
+export interface PdfRenderPlan {
+  /** pdf.js viewport scale (canvas px per PDF point). */
+  scale: number;
+  canvasW: number;
+  canvasH: number;
+  /** True when the cap reduced the sharpness the zoom level would have wanted. */
+  capped: boolean;
+}
+
+/**
+ * How big to rasterise a PDF page. The page is displayed at `cssWidth` CSS px
+ * before zoom and then magnified by `viewScale`, so the sharp resolution is
+ * cssWidth * viewScale * dpr canvas px wide. That is capped on the longest side
+ * and on total pixels so deep zoom on a large sheet cannot exhaust memory
+ * (iOS Safari silently fails canvases above ~16.7M px).
+ */
+export function planPdfRender(input: {
+  pageWidthPt: number;
+  pageHeightPt: number;
+  cssWidth: number;
+  viewScale: number;
+  dpr: number;
+  maxSide?: number;
+  maxPixels?: number;
+}): PdfRenderPlan {
+  const maxSide = input.maxSide ?? 8192;
+  const maxPixels = input.maxPixels ?? 16_000_000;
+  const w = Math.max(1, input.pageWidthPt);
+  const h = Math.max(1, input.pageHeightPt);
+  // Never render below the unzoomed fit, never above 4x device pixels.
+  const want = Math.max(1, Math.min(input.viewScale, 8)) * Math.max(1, Math.min(input.dpr, 3));
+  let px = Math.max(1, input.cssWidth) * want;
+  let capped = false;
+  // Convert caps to a max canvas width.
+  const maxWidthBySide = Math.max(w, h) === w ? maxSide : (maxSide * w) / h;
+  const maxWidthByPixels = Math.sqrt((maxPixels * w) / h);
+  const maxW = Math.min(maxWidthBySide, maxWidthByPixels);
+  if (px > maxW) {
+    px = maxW;
+    capped = true;
+  }
+  const scale = px / w;
+  return { scale, canvasW: Math.max(1, Math.round(w * scale)), canvasH: Math.max(1, Math.round(h * scale)), capped };
+}
