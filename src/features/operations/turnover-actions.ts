@@ -180,3 +180,31 @@ export async function assignTurnoverAction(
   revalidatePath("/dashboard/operations");
   return { ok: true };
 }
+
+/**
+ * One-click "auto-assign": runs the deterministic least-loaded allocator over
+ * today's UNASSIGNED turnovers for the caller's org. Manager-triggered (the
+ * allocator was built for a 90s cron that was never scheduled; assigning
+ * cleaners stays a human decision). Already-assigned cards are untouched.
+ */
+export async function autoAssignTurnoversAction(): Promise<
+  TurnoverActionResult & { assigned?: number; unassignable?: number }
+> {
+  await requirePermission("operations.assign");
+  const organizationId = await requireOrgId();
+  const me = await getCurrentAppUser();
+  const { run } = await import("@/features/ai-agents/operations/turnover-allocator");
+  const result = await run({ organizationId });
+  if (result.assigned.length > 0) {
+    await recordAuditEvent({
+      actorUserId: me?.id ?? null,
+      action: "operations.turnover.auto_assign",
+      entityType: "turnover",
+      entityId: null,
+      after: { assigned: result.assigned, unassignable: result.unassignable.length },
+    });
+  }
+  revalidatePath("/dashboard/operations/turnovers");
+  revalidatePath("/dashboard/operations");
+  return { ok: true, assigned: result.assigned.length, unassignable: result.unassignable.length };
+}

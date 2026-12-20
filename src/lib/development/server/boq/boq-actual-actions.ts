@@ -16,6 +16,7 @@ import { assertWritableContext } from "@/features/impersonation/resolve-pure";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
 import { validateBoqActual } from "@/features/boq/actual-input";
+import { run as runVarianceDetector } from "@/features/ai-agents/boq/variance-detector";
 
 /**
  * BOQ actuals — the write side of the estimate-vs-actual workbench.
@@ -140,6 +141,16 @@ export async function recordBoqActualAction(
     );
     return row.id;
   });
+
+  // The variance detector was built but never invoked. Run it for this
+  // project right after an actual lands so >5% drifts reach the QS review
+  // queue. Deduped (skips lines with an open review); best-effort — a
+  // detector failure must never fail the recorded actual.
+  try {
+    await runVarianceDetector({ organizationId, projectId: line.projectId });
+  } catch (err) {
+    console.warn("[boq-actual] variance detector failed", err);
+  }
 
   revalidatePath("/development-os/projects", "layout");
   return { ok: true, id };
