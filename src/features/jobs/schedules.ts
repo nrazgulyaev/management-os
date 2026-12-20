@@ -66,6 +66,7 @@ export const SCHEDULES: Record<string, ScheduleEntry> = {
   "google-workspace-health-check": { path: "/api/cron/google-workspace-health-check", cron: "25 * * * *" },
   "channel-conflict-detector": { path: "/api/cron/channel-conflict-detector", cron: "30 * * * *" },
   "stripe-event-poller": { path: "/api/cron/stripe-event-poller", cron: "35 * * * *" },
+  "concierge-commitments": { path: "/api/cron/concierge-commitments", cron: "45 * * * *" },
   "material-usage-bridge": { path: "/api/cron/material-usage-bridge", cron: "40 */3 * * *" },
   "marketing-metrics-sync": { path: "/api/cron/marketing-metrics-sync", cron: "50 */3 * * *" },
   "marketing-campaigns-sync": { path: "/api/cron/marketing-campaigns-sync", cron: "55 */6 * * *" },

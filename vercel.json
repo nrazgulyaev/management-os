@@ -188,6 +188,12 @@
       "path": "/api/cron/stripe-event-poller",
       "requestMethod": "GET"
     },
+    "concierge-commitments": {
+      "schedule": "45 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/concierge-commitments",
+      "requestMethod": "GET"
+    },
     "material-usage-bridge": {
       "schedule": "40 */3 * * *",
       "timezone": "Asia/Makassar",
