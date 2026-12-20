@@ -4,6 +4,11 @@ import {
   createSignedUploadUrlAction,
   registerUploadedAttachmentAction,
 } from "@/features/attachments/actions";
+import {
+  registerDevPhotoUploadAction,
+  requestDevPhotoUploadAction,
+} from "@/lib/development/server/photos/photo-actions";
+import { resolvePhotoDestination, type DevPhotoTarget } from "@/lib/development/photos/photo-pure";
 import type { OfflinePhoto } from "./offline-queue";
 import type { UploadOutcome } from "./photo-drain";
 
@@ -21,6 +26,8 @@ const PERMANENT_HINTS = [
   "unsupported",
   "exceeds",
   "review the upload",
+  "no destination",
+  "cannot add photos",
   "too large",
 ];
 
@@ -32,19 +39,6 @@ function classify(error: string): UploadOutcome {
   return { kind: "retry", reason: error };
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result as string;
-      const comma = result.indexOf(",");
-      resolve(comma >= 0 ? result.slice(comma + 1) : result);
-    };
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
-
 function extFor(mime: string): string {
   return (mime.split("/")[1] || "jpg").replace("jpeg", "jpg");
 }
@@ -54,31 +48,11 @@ export async function uploadQueuedPhoto(photo: OfflinePhoto): Promise<UploadOutc
   const mime = photo.blob.type || "image/jpeg";
   const fileName = `${photo.id}.${extFor(mime)}`;
 
-  // Legacy dev-os site-report photos use the JSON bridge.
-  if (!m.target && !m.taskId && m.siteReportId) {
-    try {
-      const res = await fetch("/api/development/site-reports/photos/upload", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          reportId: m.siteReportId,
-          caption: m.description ?? null,
-          fileName,
-          mimeType: mime,
-          sizeBytes: photo.blob.size,
-          fileBase64: await blobToBase64(photo.blob),
-          gpsLat: m.geo?.lat ?? null,
-          gpsLng: m.geo?.lng ?? null,
-        }),
-      });
-      if (res.ok) return { kind: "ok" };
-      if (res.status >= 400 && res.status < 500 && res.status !== 401 && res.status !== 408 && res.status !== 429) {
-        return { kind: "permanent", reason: `Rejected (HTTP ${res.status})` };
-      }
-      return { kind: "retry", reason: `HTTP ${res.status}` };
-    } catch (e) {
-      return { kind: "retry", reason: e instanceof Error ? e.message : "Network error" };
-    }
+  // Dev OS photos: site report, or the project photo inbox (no report yet).
+  if (!m.target && !m.taskId && (m.siteReportId || m.projectId)) {
+    const dest = resolvePhotoDestination(m);
+    if (!dest.target) return { kind: "permanent", reason: dest.error ?? "No destination" };
+    return uploadDevOsPhoto(photo, dest.target, mime, fileName);
   }
 
   const target = m.target ?? (m.taskId ? "task" : null);
@@ -109,22 +83,8 @@ export async function uploadQueuedPhoto(photo: OfflinePhoto): Promise<UploadOutc
       return { kind: "retry", reason: "No upload URL returned" };
     }
 
-    const put = await fetch(req.signedUrl, {
-      method: "PUT",
-      headers: { "Content-Type": mime, "Cache-Control": "max-age=3600" },
-      body: photo.blob,
-    });
-    // 400/409 "already exists": the bytes landed on an earlier attempt whose
-    // register step was lost — fall through to register.
-    if (!put.ok && put.status !== 409 && put.status !== 400) {
-      return { kind: "retry", reason: `Storage upload failed (HTTP ${put.status})` };
-    }
-    if (!put.ok && put.status === 400) {
-      const body = (await put.text().catch(() => "")).toLowerCase();
-      if (!body.includes("exist") && !body.includes("duplicate")) {
-        return { kind: "retry", reason: "Storage upload rejected (HTTP 400)" };
-      }
-    }
+    const putFail = await putToSignedUrl(req.signedUrl, mime, photo.blob);
+    if (putFail) return putFail;
 
     const reg = new FormData();
     reg.set("attachmentId", req.attachmentId);
@@ -133,6 +93,57 @@ export async function uploadQueuedPhoto(photo: OfflinePhoto): Promise<UploadOutc
     return { kind: "ok" };
   } catch (e) {
     // Network drop, expired session, server-action transport error: retry.
+    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed" };
+  }
+}
+
+/**
+ * PUT the bytes to a signed upload URL. Returns null on success, or a retry
+ * outcome. 400/409 "already exists" means the bytes landed on an earlier
+ * attempt whose register step was lost, so it counts as success.
+ */
+async function putToSignedUrl(signedUrl: string, mime: string, blob: Blob): Promise<UploadOutcome | null> {
+  const put = await fetch(signedUrl, {
+    method: "PUT",
+    headers: { "Content-Type": mime, "Cache-Control": "max-age=3600" },
+    body: blob,
+  });
+  if (put.ok || put.status === 409) return null;
+  if (put.status === 400) {
+    const body = (await put.text().catch(() => "")).toLowerCase();
+    if (body.includes("exist") || body.includes("duplicate")) return null;
+    return { kind: "retry", reason: "Storage upload rejected (HTTP 400)" };
+  }
+  return { kind: "retry", reason: `Storage upload failed (HTTP ${put.status})` };
+}
+
+async function uploadDevOsPhoto(photo: OfflinePhoto, target: DevPhotoTarget, mime: string, fileName: string): Promise<UploadOutcome> {
+  const m = photo.metadata;
+  try {
+    const req = await requestDevPhotoUploadAction({
+      clientUploadId: photo.id,
+      target,
+      siteReportId: target === "site_report" ? m.siteReportId : null,
+      projectId: target === "inbox" ? m.projectId : null,
+      villaId: m.villaId ?? null,
+      location: m.location ?? null,
+      caption: m.description?.trim() ? m.description.trim().slice(0, 500) : null,
+      fileName,
+      mimeType: mime,
+      sizeBytes: photo.blob.size,
+      takenAt: m.takenAt ?? photo.createdAt,
+      gpsLat: m.geo?.lat ?? null,
+      gpsLng: m.geo?.lng ?? null,
+    });
+    if (!req.ok) return classify(req.error);
+    if (req.alreadyUploaded) return { kind: "ok" };
+    if (!req.signedUrl) return { kind: "retry", reason: "No upload URL returned" };
+    const putFail = await putToSignedUrl(req.signedUrl, mime, photo.blob);
+    if (putFail) return putFail;
+    const done = await registerDevPhotoUploadAction({ uploadId: req.uploadId });
+    if (!done.ok) return classify(done.error);
+    return { kind: "ok" };
+  } catch (e) {
     return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed" };
   }
 }

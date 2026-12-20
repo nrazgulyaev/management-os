@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card } from "@/components/dashboard/primitives";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { SheetViewer } from "@/components/development/drawings/sheet-viewer";
@@ -52,24 +51,18 @@ export default async function SheetPage({
         </div>
       </div>
       {!selected ? (
-        <EmptyState title="No revision yet" description="Add a revision with an attached image to start marking it up." />
-      ) : image?.url && !image.isPdf ? (
+        <EmptyState title="No revision yet" description="Add a revision with an attached image or PDF to start marking it up." />
+      ) : image?.url ? (
         <SheetViewer
+          key={`${selected.id}:${image.isPdf ? "pdf" : "img"}`}
           imageUrl={image.url}
+          isPdf={image.isPdf}
           drawingCode={drawing.code}
           revisions={revisions}
           currentRevisionId={selected.id}
           markups={markups}
           currentUserId={ctx.appUser?.id ?? null}
         />
-      ) : image?.isPdf && image.url ? (
-        <Card padding="default">
-          <p className="text-sm">
-            Rev {selected.revisionLabel} is a PDF. Markup works on image sheets (PNG, JPG); in-browser PDF page rendering is not available yet.
-            Upload an image export of the sheet to pin and mark it up.{" "}
-            <a href={image.url} target="_blank" rel="noopener noreferrer" className="underline">Open PDF</a>
-          </p>
-        </Card>
       ) : (
         <EmptyState title="No sheet image available" description="This revision has no stored image file, or storage is not configured." />
       )}
