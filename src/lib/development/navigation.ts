@@ -470,6 +470,11 @@ export const developmentAppNav: NavGroup[] = [
         icon: Briefcase,
       },
       {
+        href: `${DEVELOPMENT_APP_PATH}/investor-updates`,
+        label: "Investor updates",
+        icon: FileText,
+      },
+      {
         href: `${DEVELOPMENT_APP_PATH}/commitments`,
         label: "Commitments",
         icon: HandCoins,

@@ -141,6 +141,7 @@ export const DEV_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: `${DEV}/finance/document-extractions`, label: "Document extractions" },
       { href: `${DEV}/investors`, label: "Investors" },
       { href: `${DEV}/investors/raise`, label: "Capital raise" },
+      { href: `${DEV}/investor-updates`, label: "Investor updates" },
       { href: `${DEV}/commitments`, label: "Commitments" },
       { href: `${DEV}/distributions`, label: "Distributions" },
       { href: `${DEV}/revenue-streams`, label: "Revenue streams" },
