@@ -12,6 +12,7 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 // NOTE: v6 added Supabase-Storage columns to task_attachments — see
 // drizzle/0006_inventory_procurement_attachments.sql.
 import { appUsers } from "./identity";
@@ -207,6 +208,13 @@ export const maintenanceTickets = pgTable(
     reportedAt: timestamp("reported_at", { withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
     closedAt: timestamp("closed_at", { withTimezone: true }),
+    // W6 triage: emergency | today | this_week | whenever (null = not triaged).
+    triageLevel: text("triage_level"),
+    triageSuggestedLevel: text("triage_suggested_level"),
+    triageReason: text("triage_reason"),
+    triageGuestInHouse: boolean("triage_guest_in_house"),
+    triageBy: uuid("triage_by").references(() => appUsers.id, { onDelete: "set null" }),
+    triageAt: timestamp("triage_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -278,9 +286,14 @@ export const taskAttachments = pgTable(
     sizeBytes: integer("size_bytes"),
     uploadStatus: text("upload_status").notNull().default("pending"),
     signedUrlExpiresAt: timestamp("signed_url_expires_at", { withTimezone: true }),
+    /** Client-generated id for offline-queued uploads (idempotency key). */
+    clientUploadId: uuid("client_upload_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    uniqueIndex("task_attachments_client_upload_uidx")
+      .on(t.clientUploadId)
+      .where(sql`${t.clientUploadId} is not null`),
     index("task_attachments_task_idx").on(t.taskId),
     index("task_attachments_ticket_idx").on(t.maintenanceTicketId),
     index("task_attachments_item_idx").on(t.checklistItemId),

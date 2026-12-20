@@ -40,6 +40,7 @@ export const SCHEDULES: Record<string, ScheduleEntry> = {
   "direct-booking-deposit-expiry": { path: "/api/cron/direct-booking-deposit-expiry", cron: "*/5 * * * *" },
   "dev-os-push-notification-dispatch": { path: "/api/cron/dev-os-push-notification-dispatch", cron: "*/5 * * * *" },
   "dev-os-whatsapp-inbound-processor": { path: "/api/cron/dev-os-whatsapp-inbound-processor", cron: "*/5 * * * *" },
+  "dev-os-sales-digest": { path: "/api/cron/dev-os-sales-digest", cron: "0 8 * * *" },
   "dev-os-lead-nurture": { path: "/api/cron/dev-os-lead-nurture", cron: "*/10 * * * *" },
   "dev-os-bulk-import-processor": { path: "/api/cron/dev-os-bulk-import-processor", cron: "*/5 * * * *" },
   "dev-os-data-export-processor": { path: "/api/cron/dev-os-data-export-processor", cron: "*/5 * * * *" },

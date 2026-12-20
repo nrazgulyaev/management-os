@@ -119,6 +119,7 @@ export async function createSignedUploadUrlAction(
         token?: string;
         bucket?: string;
         path?: string;
+        alreadyUploaded?: boolean;
       })
     | null,
   formData: FormData,
@@ -129,6 +130,7 @@ export async function createSignedUploadUrlAction(
     token?: string;
     bucket?: string;
     path?: string;
+    alreadyUploaded?: boolean;
   }
 > {
   await requirePermission("attachments.write");
@@ -153,6 +155,41 @@ export async function createSignedUploadUrlAction(
   const targetOk = await targetBelongsToOrg(db, d.target, d.targetId, organizationId);
   if (!targetOk) return { ok: false, error: "Attachment target not found." };
 
+  // IDEMPOTENCY — offline-queued photos carry a client-generated id. If a row
+  // with that id already exists (a retry after a lost response) reuse it
+  // instead of creating a duplicate. The row must belong to the caller's org
+  // (resolved through its parent) or the id is treated as unknown/foreign.
+  const clientUploadId = d.clientUploadId ? d.clientUploadId : null;
+  if (clientUploadId) {
+    const [existing] = await db
+      .select()
+      .from(taskAttachments)
+      .where(eq(taskAttachments.clientUploadId, clientUploadId))
+      .limit(1);
+    if (existing) {
+      if (!(await attachmentRowInOrg(db, existing, organizationId))) {
+        return { ok: false, error: "Attachment target not found." };
+      }
+      if (existing.uploadStatus === "uploaded") {
+        return { ok: true, attachmentId: existing.id, alreadyUploaded: true };
+      }
+      const resigned = existing.storagePath
+        ? await createSignedUploadToken(existing.storagePath)
+        : null;
+      if (!resigned) {
+        return { ok: false, error: "Storage is not configured." };
+      }
+      return {
+        ok: true,
+        attachmentId: existing.id,
+        bucket: ATTACHMENT_BUCKET,
+        path: existing.storagePath ?? undefined,
+        signedUrl: resigned.signedUrl,
+        token: resigned.token,
+      };
+    }
+  }
+
   const path = buildStoragePath(d.target, d.targetId, d.fileName);
 
   const signed = await createSignedUploadToken(path);
@@ -174,14 +211,23 @@ export async function createSignedUploadUrlAction(
     storagePath: path,
     uploadStatus: "pending",
     uploadedBy: me?.id ?? null,
+    clientUploadId,
   };
   if (d.target === "task") insertValues.taskId = d.targetId;
   if (d.target === "checklist_item") insertValues.checklistItemId = d.targetId;
   if (d.target === "maintenance_ticket") insertValues.maintenanceTicketId = d.targetId;
 
-  const [row] = await db.insert(taskAttachments).values(insertValues).returning({
-    id: taskAttachments.id,
-  });
+  const [inserted] = await db
+    .insert(taskAttachments)
+    .values(insertValues)
+    .onConflictDoNothing()
+    .returning({ id: taskAttachments.id });
+  if (!inserted) {
+    // Lost a race with a concurrent retry of the same clientUploadId — the
+    // caller retries and takes the "existing" branch above.
+    return { ok: false, error: "Upload already in progress, retry." };
+  }
+  const row = inserted;
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,

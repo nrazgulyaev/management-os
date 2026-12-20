@@ -30,6 +30,7 @@ import { getCurrentUserContext } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getProductsEnabledForOrg } from "@/features/auth/products-access";
 import { recordAuditEvent } from "@/features/audit/services";
+import { openPunchForVilla } from "@/lib/development/server/punch-list/punch-queries";
 import {
   slugify,
   validateOwnersSplit,
@@ -94,7 +95,7 @@ async function loadSourceVilla(orgId: string, villaId: string) {
  */
 export async function getHandoverDefaultsAction(
   villaId: string,
-): Promise<Result<{ owners: HandoverOwner[] }>> {
+): Promise<Result<{ owners: HandoverOwner[]; openSnags: { open: number; critical: number; message: string | null } }>> {
   const auth = await requireCompanyAdmin();
   if (!auth.ok) return auth;
   const parsed = z.string().uuid().safeParse(villaId);
@@ -133,8 +134,10 @@ export async function getHandoverDefaultsAction(
           sharePercent: Number(r.pct),
         },
   );
+  const gate = await openPunchForVilla(auth.orgId, villa.id);
   return {
     ok: true,
+    openSnags: { open: gate.open, critical: gate.critical, message: gate.message },
     owners: list.length > 0 ? list : [{ displayName: companyName, type: "company", email: null, sharePercent: 100 }],
   };
 }
@@ -159,6 +162,8 @@ const createSchema = z.object({
   targetOrganizationCode: z.string().trim().min(1).max(100),
   owners: z.array(ownerSchema).min(1).max(20),
   note: z.string().trim().max(1000).optional(),
+  /** Punch-list gate: required to hand over a unit that still has open snags. */
+  acknowledgeOpenSnags: z.boolean().optional(),
 });
 
 export async function createHandoverAction(
@@ -178,6 +183,11 @@ export async function createHandoverAction(
   }
   const villa = await loadSourceVilla(auth.orgId, data.villaId);
   if (!villa) return { ok: false, error: "Villa not found in your company." };
+
+  const gate = await openPunchForVilla(auth.orgId, villa.id);
+  if (gate.open > 0 && !data.acknowledgeOpenSnags) {
+    return { ok: false, error: `${gate.message}. Close them or confirm you are handing over with open snags.` };
+  }
 
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
@@ -234,7 +244,7 @@ export async function createHandoverAction(
     action: "villa.handover.created",
     entityType: "villa_handover",
     entityId: id,
-    after: { source_villa_id: villa.id, target_organization_id: target.id, owners: data.owners },
+    after: { source_villa_id: villa.id, target_organization_id: target.id, owners: data.owners, open_snags_at_handover: gate.open, open_snags_acknowledged: gate.open > 0 },
   });
   revalidateAll();
   return { ok: true, id };

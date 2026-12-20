@@ -226,11 +226,13 @@ test("webhook routes: meta-pixel has Meta verify-token GET handshake", () => {
 // 4) UI pages
 // ===========================================================================
 
-test("UI: 3 P4.F pages exist (attribution / conversions / connections)", () => {
-  for (const slug of ["attribution", "conversions", "connections"]) {
+test("UI: P4.F pages exist (attribution / connections; conversions folded into attribution)", () => {
+  for (const slug of ["attribution", "connections"]) {
     const path = `src/app/(development-app)/development-os/marketing/${slug}/page.tsx`;
     assert.ok(fileExists(path), `${path} must exist`);
   }
+  const cfg = readFile("next.config.mjs");
+  assert.match(cfg, /development-os\/marketing\/conversions[\s\S]{0,120}marketing\/attribution/, "conversions must redirect to attribution");
 });
 
 test("UI: attribution page reads conversions via queries module", () => {
@@ -240,9 +242,10 @@ test("UI: attribution page reads conversions via queries module", () => {
   assert.match(src, /listConversionsForUi/);
 });
 
-test("UI: conversions page surfaces touchpoints + conversion-type breakdown", () => {
+test("UI: conversions (folded into attribution) surfaces touchpoints + conversion-type breakdown", () => {
+  // /marketing/conversions was merged into /marketing/attribution (308 in next.config.mjs).
   const src = readFile(
-    "src/app/(development-app)/development-os/marketing/conversions/page.tsx",
+    "src/app/(development-app)/development-os/marketing/attribution/page.tsx",
   );
   assert.match(src, /listConversionsForUi/);
   assert.match(src, /listRecentTouchpointsForUi/);

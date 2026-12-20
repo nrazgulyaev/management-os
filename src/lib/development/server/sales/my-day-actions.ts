@@ -113,3 +113,19 @@ export async function submitCallDebrief(input: z.input<typeof debriefSchema>): P
   revalidatePath(`${DEV}/sales/${lead.id}`);
   return { ok: true, taskCreated, statusChanged, warning };
 }
+
+/** Turn the 08:00 Bali "morning summary" notification on/off for the logged-in user. */
+export async function setSalesDigestOptIn(enabled: boolean): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await requireInternalUser();
+  const organizationId = await requireOrgId();
+  const userId = ctx.appUser?.id;
+  if (!userId) return { ok: false, error: "Your account is not linked to a user profile." };
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database unavailable." };
+  await db.execute(sql`
+    INSERT INTO dev_sales_digest_prefs (organization_id, user_id, enabled)
+    VALUES (${organizationId}, ${userId}, ${enabled === true})
+    ON CONFLICT (organization_id, user_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()`);
+  revalidatePath(`${DEV}/sales/my-day`);
+  return { ok: true };
+}

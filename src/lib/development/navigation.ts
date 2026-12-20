@@ -587,12 +587,17 @@ export const developmentAppNav: NavGroup[] = [
       },
       {
         href: `${DEVELOPMENT_APP_PATH}/inventory/items`,
-        label: "Warehouse",
+        label: "Warehouse stock",
         icon: Package,
       },
       {
         href: `${DEVELOPMENT_APP_PATH}/qa-qc`,
         label: "QA / QC",
+        icon: ShieldCheck,
+      },
+      {
+        href: `${DEVELOPMENT_APP_PATH}/punch-list`,
+        label: "Punch list",
         icon: ShieldCheck,
       },
       {

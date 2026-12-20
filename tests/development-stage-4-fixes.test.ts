@@ -121,8 +121,9 @@ test("Sidebar audit: every developmentAppNav href points to an existing page.tsx
 
 test("Sidebar: /warehouse no longer 404s — repointed to /inventory/items", () => {
   const nav = read("src/lib/development/navigation.ts");
-  // The href line is the line immediately above `label: "Warehouse"`.
-  const idx = nav.indexOf('label: "Warehouse"');
+  // The href line is the line immediately above `label: "Warehouse stock"`
+  // (renamed from "Warehouse" so it isn't confused with sellable units).
+  const idx = nav.indexOf('label: "Warehouse stock"');
   assert.ok(idx !== -1, "Warehouse nav entry not found");
   const window = nav.slice(Math.max(0, idx - 200), idx);
   assert.match(

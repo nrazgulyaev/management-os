@@ -15,7 +15,7 @@ export default async function NewInventoryItemPage() {
         <div className="left">
           <div className="crumb">
             <Link href="/development-os">Development OS</Link> /{" "}
-            <Link href="/development-os/inventory/items">Inventory</Link> /{" "}
+            <Link href="/development-os/inventory/items">Warehouse stock</Link> /{" "}
             <span>New SKU</span>
           </div>
           <h1>New inventory SKU</h1>

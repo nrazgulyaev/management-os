@@ -135,6 +135,21 @@ self.addEventListener("sync", (event) => {
   }
 });
 
+// Photos need the page's server-action session + the shared drain module, so the
+// SW only wakes any open client(s) to drain; if none is open the photos stay
+// safely in IndexedDB and drain on the next app open.
+self.addEventListener("sync", (event) => {
+  if (event.tag === "sync-offline-photos") {
+    event.waitUntil(
+      self.clients
+        .matchAll({ type: "window", includeUncontrolled: true })
+        .then((list) => {
+          list.forEach((c) => c.postMessage({ type: "drain-photos" }));
+        }),
+    );
+  }
+});
+
 async function syncOfflineQueue() {
   const db = await openOfflineDB();
   const items = await getQueueItems(db);

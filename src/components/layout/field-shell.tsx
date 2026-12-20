@@ -10,6 +10,7 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 import { FieldProfileMenu } from "@/components/field/field-profile-menu";
 import { ServiceWorkerRegister } from "@/components/development/pwa/service-worker-register";
 import { InstallPrompt } from "@/components/development/pwa/install-prompt";
+import { PhotoSyncStatus } from "@/components/field/photo-sync-status";
 import { OfflineIndicator } from "@/components/development/pwa/offline-indicator";
 
 /**
@@ -61,6 +62,9 @@ export function FieldShell({
         </div>
       </header>
       <main className="flex-1 max-w-[520px] w-full mx-auto px-5 py-6 pb-24">
+        <div className="mb-4 empty:hidden">
+          <PhotoSyncStatus drive />
+        </div>
         {children}
       </main>
       <nav className="fixed bottom-0 inset-x-0 z-30 border-t border-line-soft bg-canvas/95 backdrop-blur">

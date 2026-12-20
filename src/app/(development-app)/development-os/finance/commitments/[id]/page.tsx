@@ -34,6 +34,7 @@ import {
 } from "../_controls";
 
 import { requireOrgId } from "@/features/auth/require-org";
+import { ClaimsSection } from "@/components/development/construction-money/claims-section";
 export const metadata: Metadata = {
   title: "Commitment detail · Development OS",
 };
@@ -336,6 +337,8 @@ export default async function CommitmentLedgerDetailPage({
           </Table>
         )}
       </div>
+
+      <ClaimsSection commitmentId={commitment.id} />
     </DevelopmentShell>
   );
 }

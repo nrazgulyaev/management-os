@@ -194,6 +194,11 @@ export const devBudgetLines = pgTable(
     supersededAt: timestamp("superseded_at", { withTimezone: true }),
     supersededById: uuid("superseded_by_id"),
 
+    /** 'original' (versioned user budget) | 'change_order' (approved CO adjustment, migration 0219) */
+    source: text("source").notNull().default("original"),
+    /** Set on change_order lines; unique so a CO can never be applied twice. */
+    changeOrderId: uuid("change_order_id"),
+
     notes: text("notes"),
     createdBy: uuid("created_by").references(() => appUsers.id, {
       onDelete: "set null",
@@ -262,6 +267,18 @@ export const devCommitmentsLedger = pgTable(
       () => documents.id,
       { onDelete: "set null" },
     ),
+
+    /** Default retention % for progress claims (migration 0219). */
+    retentionPercent: numeric("retention_percent", { precision: 5, scale: 2 })
+      .notNull()
+      .default("0"),
+    /** Approved change-order variations already folded into amount_* (0219). */
+    variationsOriginalMinor: bigint("variations_original_minor", { mode: "bigint" })
+      .notNull()
+      .default(0n),
+    variationsUsdMinor: bigint("variations_usd_minor", { mode: "bigint" })
+      .notNull()
+      .default(0n),
 
     notes: text("notes"),
     createdBy: uuid("created_by").references(() => appUsers.id, {

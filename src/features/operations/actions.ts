@@ -22,6 +22,8 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { suggestTriageForTicket } from "@/features/maintenance/triage-service";
+import { TRIAGE_TO_PRIORITY } from "@/features/maintenance/triage-pure";
 import {
   approveChecklistSchema,
   approveTaskSchema,
@@ -49,6 +51,7 @@ import {
   serviceRequestIdSchema,
   updateChecklistItemSchema,
   updateMaintenanceTicketStatusSchema,
+  triageMaintenanceTicketSchema,
   updateTaskStatusSchema,
 } from "./schema";
 import {
@@ -802,6 +805,85 @@ export async function updateMaintenanceTicketStatusAction(
     entityId: parsed.data.id,
     before: { status: before.status },
     after: { status: parsed.data.status },
+  });
+
+  revalidatePath("/dashboard/operations/maintenance");
+  revalidatePath(`/dashboard/operations/maintenance/${parsed.data.id}`);
+  return { ok: true };
+}
+
+/**
+ * W6 triage — staff confirm or override the rule-based urgency level. The
+ * suggestion is recomputed server-side (never trusted from the client); the
+ * confirmed level also sets `severity` so the existing SLA scan applies.
+ */
+export async function triageMaintenanceTicketAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requirePermission("maintenance.write");
+  const parsed = triageMaintenanceTicketSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { ok: false, error: "Please choose a triage level." };
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database is not configured." };
+  const me = await getCurrentAppUser();
+  const organizationId = await requireOrgId();
+
+  const [before] = await db
+    .select()
+    .from(maintenanceTickets)
+    .where(eq(maintenanceTickets.id, parsed.data.id))
+    .limit(1);
+  if (!before || !(await ticketBelongsToOrg(db, before, organizationId))) {
+    return { ok: false, error: "Ticket not found." };
+  }
+  if (["resolved", "closed", "cancelled"].includes(before.status)) {
+    return { ok: false, error: "This ticket is already closed." };
+  }
+
+  const suggestion = await suggestTriageForTicket(
+    {
+      villaId: before.villaId,
+      issueCategory: before.issueCategory,
+      title: before.title,
+      description: before.description,
+    },
+    organizationId,
+  );
+  const overridden = parsed.data.level !== suggestion.level;
+  const note = parsed.data.reason?.trim() ?? "";
+  if (overridden && !note) {
+    return { ok: false, error: "Add a short reason when you change the suggested level." };
+  }
+  const reason = overridden ? `Override: ${note} (suggested: ${suggestion.reason})` : suggestion.reason;
+
+  await db
+    .update(maintenanceTickets)
+    .set({
+      triageLevel: parsed.data.level,
+      triageSuggestedLevel: suggestion.level,
+      triageReason: reason.slice(0, 700),
+      triageGuestInHouse: suggestion.guestInHouse,
+      triageBy: me?.id ?? null,
+      triageAt: new Date(),
+      severity: TRIAGE_TO_PRIORITY[parsed.data.level],
+      updatedAt: new Date(),
+    })
+    .where(eq(maintenanceTickets.id, parsed.data.id));
+
+  await recordAuditEvent({
+    actorUserId: me?.id ?? null,
+    action: "maintenance.ticket.triage",
+    entityType: "maintenance_ticket",
+    entityId: parsed.data.id,
+    before: { severity: before.severity, triageLevel: before.triageLevel },
+    after: {
+      triageLevel: parsed.data.level,
+      suggested: suggestion.level,
+      overridden,
+      severity: TRIAGE_TO_PRIORITY[parsed.data.level],
+      guestInHouse: suggestion.guestInHouse,
+    },
   });
 
   revalidatePath("/dashboard/operations/maintenance");

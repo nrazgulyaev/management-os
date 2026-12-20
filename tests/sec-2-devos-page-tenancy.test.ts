@@ -38,7 +38,8 @@ const LIST_PAGES = [
   "site-reports/new/page.tsx", "safety/new/page.tsx", "qa-qc/new/page.tsx", "qa-qc/page.tsx",
   "buyers/[code]/page.tsx", "procurement/quotation-comparison/[requestCode]/page.tsx",
   "procurement/quotations/import/page.tsx", "inventory/movements/quick-entry/page.tsx",
-  "channels/page.tsx", "channels/calendar/page.tsx", "integrations/page.tsx",
+  "channels/page.tsx", "channels/calendar/page.tsx",
+  // integrations/page.tsx: no DB reads since the OTA channel card was removed (channels are Mgmt-only).
   "boq/page.tsx", "boq/new/page.tsx", "drawings/page.tsx", "drawings/new/page.tsx",
   "projects/[slug]/work-packages/new/page.tsx", "cashflow-forecast/page.tsx",
   "inventory/movements/page.tsx", "inventory/movements/new/page.tsx",

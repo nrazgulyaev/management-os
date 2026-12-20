@@ -25,6 +25,8 @@ export async function transitionChangeOrderAction(input: {
   to: ChangeOrderStatus;
   approvalNotes?: string;
   rejectionReason?: string;
+  budgetCategoryId?: string;
+  commitmentId?: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     await transitionChangeOrder({
@@ -32,6 +34,8 @@ export async function transitionChangeOrderAction(input: {
       to: input.to,
       approvalNotes: input.approvalNotes?.trim() || null,
       rejectionReason: input.rejectionReason?.trim() || null,
+      budgetCategoryId: input.budgetCategoryId || null,
+      commitmentId: input.commitmentId || null,
     });
     revalidatePath(
       `/development-os/projects/${input.slug}/change-orders/${input.code}`,

@@ -32,6 +32,8 @@ export function ChangeOrderForm({
     "arconique_internal",
   );
   const [costImpact, setCostImpact] = useState("0");
+  // The form used to label the field USD while the server stored IDR (16,000x error).
+  const [currency, setCurrency] = useState<"USD" | "IDR">("USD");
   const [scheduleDays, setScheduleDays] = useState("0");
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +53,7 @@ export function ChangeOrderForm({
           reason,
           scopeChangeDescription: scope,
           costImpactMinor: BigInt(Math.round(Number(costImpact) * 100)),
+          costImpactCurrency: currency,
           scheduleImpactDays: Math.round(Number(scheduleDays)),
         });
         router.push(
@@ -118,15 +121,25 @@ export function ChangeOrderForm({
       <div className="grid grid-cols-2 gap-3">
         <label className="block text-sm">
           <span className="text-ink-secondary">
-            Cost impact (USD, can be negative)
+            Cost impact ({currency}, can be negative)
           </span>
-          <input
-            type="number"
-            step="0.01"
-            value={costImpact}
-            onChange={(e) => setCostImpact(e.target.value)}
-            className="mt-1 block w-full rounded border border-line-soft p-2 text-sm font-mono"
-          />
+          <div className="mt-1 flex gap-2">
+            <input
+              type="number"
+              step="0.01"
+              value={costImpact}
+              onChange={(e) => setCostImpact(e.target.value)}
+              className="block w-full rounded border border-line-soft p-2 text-sm font-mono"
+            />
+            <select
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as "USD" | "IDR")}
+              className="rounded border border-line-soft p-2 text-sm"
+            >
+              <option value="USD">USD</option>
+              <option value="IDR">IDR</option>
+            </select>
+          </div>
         </label>
         <label className="block text-sm">
           <span className="text-ink-secondary">

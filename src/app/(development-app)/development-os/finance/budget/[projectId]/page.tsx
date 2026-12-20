@@ -91,6 +91,12 @@ export default async function ProjectBudgetDetailPage({
             label="+ Add / edit budget line"
           />
           <Link
+            href={`/development-os/finance/budget/${project.id}/cost-report`}
+            className="btn btn-secondary"
+          >
+            Cost report
+          </Link>
+          <Link
             href="/development-os/finance/budget"
             className="btn btn-secondary"
           >

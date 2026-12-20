@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DevelopmentShell } from "@/components/development/development-shell";
+import { DigestToggle } from "@/components/development/sales/digest-toggle";
+import { getSalesDigestOptIn } from "@/lib/development/server/sales/digest";
 import { MyDayList } from "@/components/development/sales/my-day-list";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -36,6 +38,8 @@ export default async function MyDayPage({ searchParams }: { searchParams: Promis
     ? { ...fallback, failed: [] }
     : await safeQuery("my-day", getMyDay(orgId, team ? null : userId), fallback, 12_000);
 
+  const digestOn = userId ? await safeQuery("my-day-digest", getSalesDigestOptIn(orgId, userId), false) : false;
+
   return (
     <DevelopmentShell>
       <div className="page-header">
@@ -58,6 +62,7 @@ export default async function MyDayPage({ searchParams }: { searchParams: Promis
         )}
       </div>
 
+      {userId && <DigestToggle initial={digestOn} />}
       {noUser && <div className="card px-4 py-3 text-[13px] text-ink-2 mb-4">Your account is not linked to a user profile, so there is nothing personal to show.</div>}
       {day.failed.length > 0 && (
         <div className="rounded-sm border border-danger/30 bg-danger-weak/40 px-3 py-2 text-xs text-ink mb-4">
