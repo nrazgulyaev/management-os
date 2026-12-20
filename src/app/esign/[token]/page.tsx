@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { viewByToken } from "@/lib/development/server/esign/envelope-service";
 import { readRequestCtx } from "@/lib/esign/request-ctx";
-import { SignerFlow } from "./signer-flow";
+import { SignerFlow } from "@/components/esign/signer-flow";
 
 /**
  * Public, token-gated signing page. Shows ONLY the one envelope the secret link
@@ -76,7 +76,8 @@ export default async function EsignPage({ params }: { params: Promise<{ token: s
         </section>
 
         <SignerFlow
-          token={token}
+          mode={{ kind: "token", token }}
+          channels={v.otpChannels}
           status={v.status}
           signedAt={v.signedAt ? v.signedAt.toISOString() : null}
           emailMasked={v.signerEmailMasked}

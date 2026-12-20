@@ -33,6 +33,7 @@ import { contractSignatures } from "@/lib/db/schema/contract-signatures";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { documents } from "@/lib/db/schema/documents";
 import { recordAuditEvent } from "@/features/audit/services";
+import { groupEnvelopeState } from "@/lib/buyer-portal/esign";
 import { contractStoragePath, contractReference } from "@/lib/buyer-portal/contracts";
 import {
   renderSignedContractPdf,
@@ -100,6 +101,20 @@ export async function signBuyerContract(input: {
   }
   if (group.fullySignedAt) {
     return { ok: false, error: "This contract is already fully signed." };
+  }
+
+  // 2b. A secure e-sign envelope (emailed/portal OTP ceremony) supersedes this
+  //     weaker typed-name path: refuse while one is live, or once it is signed.
+  const envState = await groupEnvelopeState(group.organizationId, group.id);
+  if (envState === "live") {
+    return {
+      ok: false,
+      error:
+        "A secure signing request with a one-time code is open for this contract. Please use “Review & sign with a one-time code” instead.",
+    };
+  }
+  if (envState === "signed") {
+    return { ok: false, error: "This contract has already been signed through the secure signing flow." };
   }
 
   // 3. Already signed by THIS buyer? (unique index also guards.)

@@ -11,6 +11,7 @@ import {
 } from "@/lib/buyer-portal/contracts";
 import type { BuyerInvoiceState } from "@/lib/buyer-portal/invoices";
 import { formatMoneyMinor } from "@/lib/money";
+import { listBuyerEnvelopes, type BuyerEnvelope } from "@/lib/buyer-portal/esign";
 import { SignContractForm } from "./_sign-form";
 
 export const metadata: Metadata = { title: "Contract · Buyer Portal" };
@@ -116,12 +117,63 @@ function MilestoneRow({ m }: { m: BuyerContractMilestone }) {
   );
 }
 
+const ENV_LABEL: Record<string, string> = {
+  sent: "Awaiting your signature",
+  viewed: "Awaiting your signature",
+  otp_verified: "Code verified, awaiting signature",
+  signed: "Signed",
+  revoked: "Withdrawn",
+  superseded: "Replaced (contract changed)",
+  expired: "Expired",
+};
+
+function EnvelopeList({ envelopes }: { envelopes: BuyerEnvelope[] }) {
+  return (
+    <div className="rounded-md border border-line-soft bg-muted/40 p-3 space-y-2">
+      <div className="text-xs font-medium uppercase tracking-wide text-ink-tertiary">Secure signature requests</div>
+      <ul className="space-y-2">
+        {envelopes.map((e) => (
+          <li key={e.id} className="text-xs text-ink-secondary">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-ink">
+                {e.documentTitle} · {ENV_LABEL[e.status] ?? e.status}
+              </span>
+              {e.actionable && (
+                <Link
+                  href={`/buyer-portal/contract/esign/${e.id}`}
+                  className="rounded border border-line-soft bg-surface px-2.5 py-1 text-ink hover:underline"
+                >
+                  Review &amp; sign with a one-time code
+                </Link>
+              )}
+            </div>
+            {e.status === "signed" && e.signedAt && (
+              <div className="mt-1 break-all text-ink-tertiary">
+                Signed by {e.typedName} on {e.signedAt.toISOString().slice(0, 10)} · document fingerprint (SHA-256){" "}
+                <span className="font-mono">{e.documentHash}</span>
+              </div>
+            )}
+            {e.actionable && (
+              <div className="mt-1 text-ink-tertiary">Valid until {e.expiresAt.toISOString().slice(0, 10)}.</div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default async function BuyerContractPage() {
   const session = await getBuyerSession();
   if (!session) redirect("/buyer-portal/login");
   const buyer = session;
 
-  const contracts = await getBuyerContractDetails(buyer.buyerId);
+  const [contracts, envelopes] = await Promise.all([
+    getBuyerContractDetails(buyer.buyerId),
+    listBuyerEnvelopes(buyer.buyerId),
+  ]);
+  const envByGroup = new Map<string, BuyerEnvelope[]>();
+  for (const e of envelopes) envByGroup.set(e.contractGroupId, [...(envByGroup.get(e.contractGroupId) ?? []), e]);
 
   return (
     <BuyerShell buyerName={buyer.displayName} buyerCode={buyer.buyerCode}>
@@ -206,7 +258,20 @@ export default async function BuyerContractPage() {
                     )}
                   </div>
 
-                  {c.signState === "awaiting_signature" && (
+                  {(envByGroup.get(c.contractGroupId) ?? []).length > 0 && (
+                    <EnvelopeList envelopes={envByGroup.get(c.contractGroupId)!} />
+                  )}
+
+                  {c.signState === "awaiting_signature" &&
+                    (envByGroup.get(c.contractGroupId) ?? []).some((e) => e.actionable || e.status === "signed") && (
+                      <p className="text-xs text-ink-secondary">
+                        A secure signing request (with a one-time code) exists for this contract, so the simple
+                        typed-name form is not offered here.
+                      </p>
+                    )}
+
+                  {c.signState === "awaiting_signature" &&
+                    !(envByGroup.get(c.contractGroupId) ?? []).some((e) => e.actionable || e.status === "signed") && (
                     <SignContractForm
                       contractGroupId={c.contractGroupId}
                       defaultName={buyer.displayName}

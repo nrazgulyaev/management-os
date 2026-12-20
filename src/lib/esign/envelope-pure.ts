@@ -211,6 +211,13 @@ export function maskEmail(email: string): string {
   return `${u.slice(0, 1)}***@${d}`;
 }
 
+/** "+62•••••1234": country prefix + last 4 digits only. */
+export function maskPhone(phone: string): string {
+  const d = phone.replace(/[^\d]/g, "");
+  if (d.length < 8) return "***";
+  return `+${d.slice(0, 2)}•••••${d.slice(-4)}`;
+}
+
 /** Case/space-insensitive name match used as a soft check (typed vs expected). */
 export function namesMatch(a: string, b: string): boolean {
   const n = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
