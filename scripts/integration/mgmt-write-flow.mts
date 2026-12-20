@@ -137,11 +137,10 @@ const mt = (status: string) => act(() => ops.updateMaintenanceTicketStatusAction
 for (const s of ["in_progress", "resolved"]) await mt(s);
 const [tk2] = await sql`select status, resolved_at from maintenance_tickets where id=${tk.id}`;
 check("F maintenance ticket open→in_progress→resolved (resolved_at)", tk2.status === "resolved" && !!tk2.resolved_at, JSON.stringify(tk2));
-// ticket WITHOUT a villa/project: who can ever move it?
-await act(() => ops.createMaintenanceTicketAction(null, fd({ title: "General lobby bulb " + tag, issueCategory: "electrical", severity: "p3" })));
-const [orphan] = await sql`select id from maintenance_tickets where title=${'General lobby bulb ' + tag}`;
-const rOrph = await act(() => ops.updateMaintenanceTicketStatusAction(null, fd({ id: orphan.id, status: "in_progress" })));
-check("F ticket created without villa can still be worked by its own org", (rOrph.result as { ok?: boolean })?.ok === true, JSON.stringify(rOrph.result ?? rOrph.error));
+// ticket WITHOUT a villa/project: now refused up-front (B2) instead of creating an unworkable orphan
+const rOrph = await act(() => ops.createMaintenanceTicketAction(null, fd({ title: "General lobby bulb " + tag, issueCategory: "electrical", severity: "p3" })));
+const orphans = await sql`select id from maintenance_tickets where title=${'General lobby bulb ' + tag}`;
+check("F ticket without villa/project is refused (no orphan row)", orphans.length === 0 && /Pick a villa or project/.test(JSON.stringify(rOrph.result ?? rOrph.error)), JSON.stringify(rOrph.result ?? rOrph.error));
 
 // ---------------- G. TENANCY: org B attacks org A ids ----------------
 loginAs(B);
