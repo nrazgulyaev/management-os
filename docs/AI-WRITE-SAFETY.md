@@ -39,3 +39,7 @@ AI **never writes business data on its own** today:
    instructions: a run that ingested such content may only call read tools and draft tools.
 8. **Facts, not guesses.** Numbers shown by AI come from the engine/DB (cite the source row/page);
    when data is insufficient, say so instead of estimating.
+
+## Shared read-only tool registry (wave 7)
+
+All AI tools — the MCP connector's 16 and the scheduled-digest 6 — are defined once in `src/lib/ai/tools/definitions.ts` and run through `runToolDefinition` (`core.ts`): access check (MCP scope / user permissions / product) -> zod input validation (unknown keys such as an `organizationId` are stripped) -> execute with the org from the authenticated context -> result cap (60k chars) -> audit hook. `readOnly: true` is a literal type; there are no write tools. Adapters: `adapters.ts` (MCP server + Vercel AI SDK). In-app agents only get tools listed in `AGENT_TOOL_ACCESS` (`src/lib/agents/tools/registry.ts`); chat agents have none until listed. Audit trail: MCP -> `api_request_log`; agent runs -> `agent_runs.metadata.tool_calls`.

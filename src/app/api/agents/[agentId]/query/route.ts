@@ -20,7 +20,7 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentAppUser } from "@/features/auth/current-user";
-import { getCurrentUserContext } from "@/features/auth/permissions";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import {
   streamAgentResponse,
   AgentInferenceError,
@@ -64,10 +64,10 @@ export async function POST(
   // Test mode is requested by the caller but only honored when the
   // session is a verified super_admin. Anyone else asking for
   // testMode=true gets it silently flipped back to false.
+  const userCtx = await getCurrentUserContext();
   let testMode = false;
   if (body.testMode === true) {
-    const ctx = await getCurrentUserContext();
-    testMode = ctx.isSuperAdmin === true;
+    testMode = userCtx.isSuperAdmin === true;
   }
 
   if (!message.trim()) {
@@ -91,6 +91,7 @@ export async function POST(
       threadId,
       userMessage: message,
       testMode,
+      hasPermission: (permission) => hasPermission(userCtx, permission),
     });
   } catch (err) {
     if (err instanceof BudgetExceededError) {
