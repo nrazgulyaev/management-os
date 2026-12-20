@@ -133,7 +133,7 @@ export default async function BookingsCalendarPage({
       </div>
 
       <div className="mt-[18px] flex items-center gap-4 flex-wrap">
-        <div className="inline-flex items-center gap-0.5 bg-cream-deep border border-line rounded-[10px] p-[3px]">
+        <div className="inline-flex flex-wrap max-w-full items-center gap-0.5 bg-cream-deep border border-line rounded-[10px] p-[3px]">
           {RANGE_KEYS.map((r) => (
             <Link
               key={r}
