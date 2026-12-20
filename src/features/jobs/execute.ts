@@ -36,6 +36,7 @@ import {
   runDevOsBalanceAlert,
   runDevOsBalanceReconciliation,
   runDevOsFxSnapshot,
+  runDevOsMarketSignalSnapshot,
   runDevOsLateFeeAccrual,
   runDevOsMilestoneInvoice,
   runDevOsMilestoneOverdue,
@@ -169,6 +170,7 @@ export const KNOWN_JOBS = new Set([
   // Development OS · Stage 2.3.B
   "dev_os_overdue_drawdown",
   "dev_os_fx_snapshot",
+  "dev_os_market_signal_snapshot",
   "dev_os_balance_alert",
   "dev_os_self_sustaining_check",
   "dev_os_balance_reconciliation",
@@ -308,6 +310,7 @@ export type JobKey =
   | "dev_os_notification_dispatch"
   | "dev_os_overdue_drawdown"
   | "dev_os_fx_snapshot"
+  | "dev_os_market_signal_snapshot"
   | "dev_os_balance_alert"
   | "dev_os_self_sustaining_check"
   | "dev_os_balance_reconciliation"
@@ -508,6 +511,8 @@ export async function executeJob(
         return runDevOsOverdueDrawdown(handle);
       case "dev_os_fx_snapshot":
         return runDevOsFxSnapshot(handle);
+      case "dev_os_market_signal_snapshot":
+        return runDevOsMarketSignalSnapshot(handle);
       case "dev_os_balance_alert":
         return runDevOsBalanceAlert(handle);
       case "dev_os_self_sustaining_check":

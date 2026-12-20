@@ -218,6 +218,12 @@
       "path": "/api/cron/dev-os-fx-snapshot",
       "requestMethod": "GET"
     },
+    "dev-os-market-signal-snapshot": {
+      "schedule": "40 1 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-market-signal-snapshot",
+      "requestMethod": "GET"
+    },
     "ai-aggregate-daily": {
       "schedule": "20 1 * * *",
       "timezone": "Asia/Makassar",
