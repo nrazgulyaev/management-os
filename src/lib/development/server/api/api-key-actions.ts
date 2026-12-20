@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { apiKeys } from "@/lib/db/schema/saas";
-import { requireInternalUser } from "@/features/auth/permissions";
+import { requireInternalUser, requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { generateApiKey } from "./api-key-helpers";
 
@@ -26,6 +26,17 @@ const createSchema = z.object({
  */
 export async function createApiKey(input: z.input<typeof createSchema>) {
   const ctx = await requireInternalUser();
+  // An org API key reads (and with write scopes, changes) the whole tenant —
+  // minting/rotating/revoking is an integrations-admin action, not something
+  // every internal user (housekeeper, concierge…) may do.
+  try {
+    await requirePermission("integrations.write");
+  } catch {
+    return {
+      ok: false as const,
+      error: "Only an admin with integrations access can manage API keys.",
+    };
+  }
   if (!ctx.appUser) {
     return { ok: false as const, error: "Authenticated user required" };
   }
@@ -69,6 +80,17 @@ export async function revokeApiKey(args: {
   reason?: string;
 }) {
   const ctx = await requireInternalUser();
+  // An org API key reads (and with write scopes, changes) the whole tenant —
+  // minting/rotating/revoking is an integrations-admin action, not something
+  // every internal user (housekeeper, concierge…) may do.
+  try {
+    await requirePermission("integrations.write");
+  } catch {
+    return {
+      ok: false as const,
+      error: "Only an admin with integrations access can manage API keys.",
+    };
+  }
   const organizationId = await requireOrgId();
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
@@ -105,6 +127,17 @@ const rotateSchema = z.object({
 
 export async function rotateApiKey(input: z.input<typeof rotateSchema>) {
   const ctx = await requireInternalUser();
+  // An org API key reads (and with write scopes, changes) the whole tenant —
+  // minting/rotating/revoking is an integrations-admin action, not something
+  // every internal user (housekeeper, concierge…) may do.
+  try {
+    await requirePermission("integrations.write");
+  } catch {
+    return {
+      ok: false as const,
+      error: "Only an admin with integrations access can manage API keys.",
+    };
+  }
   if (!ctx.appUser) {
     return { ok: false as const, error: "Authenticated user required" };
   }
