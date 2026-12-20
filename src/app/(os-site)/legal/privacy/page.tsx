@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy · Arconique",
+  title: "Privacy Policy",
   description: "Privacy policy for the Arconique platform.",
 };
 

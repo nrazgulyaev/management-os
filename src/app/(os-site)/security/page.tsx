@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Eyebrow, FinalCta, SectionHead, TintCard, TwoTone, type Tint } from "@/components/os-site/primitives";
 
 export const metadata: Metadata = {
-  title: "Security & data · Arconique OS",
+  title: "Security & data",
   description:
     "How Arconique OS protects company data: per-company isolation, role-based permissions, two-factor sign-in, login throttling, encrypted integration credentials and an append-only audit log.",
 };

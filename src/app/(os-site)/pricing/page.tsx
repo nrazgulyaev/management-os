@@ -28,7 +28,7 @@ import { packagingKeyFor } from "@/lib/billing/marketing-mapping";
 import { PricingCycleToggle } from "@/components/marketing/pricing-cycle-toggle";
 
 export const metadata: Metadata = {
-  title: "Pricing · Arconique OS",
+  title: "Pricing",
   description:
     "Management OS, Development OS or both. Plans from $79 per month. 14-day free trial, no credit card.",
 };

@@ -5,7 +5,7 @@ import { Eyebrow, TwoTone } from "@/components/os-site/primitives";
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 
 export const metadata: Metadata = {
-  title: "Book a demo · Arconique OS",
+  title: "Book a demo",
   description:
     "A 30-minute walkthrough of Arconique OS on a sample portfolio, with time for your questions. We reply within one business day.",
 };

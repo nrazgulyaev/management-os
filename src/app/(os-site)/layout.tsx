@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { OsHeader } from "@/components/os-site/os-header";
 import { OsFooter } from "@/components/os-site/os-footer";
@@ -8,6 +9,11 @@ import "./os-site.css";
  * Own chrome + design system scoped under `.osx`
  * (see docs/OS-LANDINGS-SITEMAP.md). The app surfaces never load this.
  */
+/** Overrides the root "· Arconique Management OS" suffix for the marketing site. */
+export const metadata: Metadata = {
+  title: { template: "%s · Arconique OS", default: "Arconique OS" },
+};
+
 export default function OsSiteLayout({ children }: { children: ReactNode }) {
   return (
     <div className="osx">
