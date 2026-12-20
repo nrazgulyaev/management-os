@@ -83,7 +83,7 @@ export async function DevelopmentAppShell({
       <DevelopmentSidebar />
       <div className="flex-1 min-w-0 flex flex-col">
         <DemoReadOnlyBanner />
-        <PastDueBanner />
+        <PastDueBanner billingHref="/development-os/settings/billing" />
         <BillingGraceBanner />
         {trial && <TrialBanner state={trial.state} />}
         <DashboardTopbar

@@ -12,6 +12,7 @@ import {
   Calendar,
   ClipboardList,
   Cloud,
+  CreditCard,
   Code,
   Download,
   Coins,
@@ -710,6 +711,11 @@ export const developmentAppNav: NavGroup[] = [
         href: `${DEVELOPMENT_APP_PATH}/settings/webhooks`,
         label: "Webhooks",
         icon: Cloud,
+      },
+      {
+        href: `${DEVELOPMENT_APP_PATH}/settings/billing`,
+        label: "Billing",
+        icon: CreditCard,
       },
       {
         href: `${DEVELOPMENT_APP_PATH}/settings/data-export`,

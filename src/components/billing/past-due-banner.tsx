@@ -15,7 +15,7 @@ export async function pastDueBannerApplies(): Promise<boolean> {
 }
 
 /** Wave 7 — "payment failed" strip for org admins while the subscription is past due. */
-export async function PastDueBanner() {
+export async function PastDueBanner({ billingHref = "/dashboard/billing" }: { billingHref?: string } = {}) {
   const ctx = await getCurrentUserContext().catch(() => null);
   const orgId = ctx?.appUser?.organizationId;
   if (!orgId || !ctx?.roles.some((r) => ADMIN_ROLES.has(r))) return null;
@@ -23,7 +23,7 @@ export async function PastDueBanner() {
   if (!pd) return null;
   return (
     <PastDueBannerClient
-      href={pd.hasStripeCustomer ? "/api/billing/portal" : "/dashboard/billing"}
+      href={pd.hasStripeCustomer ? "/api/billing/portal" : billingHref}
       label={pd.hasStripeCustomer ? "Update payment method" : "Open billing"}
       suspendOn={pd.suspendOn.toISOString().slice(0, 10)}
     />

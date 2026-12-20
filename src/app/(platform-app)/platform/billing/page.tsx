@@ -26,8 +26,10 @@ import {
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { getRevenueSnapshot } from "@/lib/subscription-os/queries";
 import { safeQuery } from "@/lib/development/safe-query";
+import { requirePlatformViewer } from "@/features/auth/require-super-admin";
 import {
   listBillingOrgRows,
+  listDunningOrgs,
   type BillingOrgRow,
   type BillingState,
 } from "./queries";
@@ -85,7 +87,9 @@ export default async function PlatformBillingPage({
 }: {
   searchParams: Promise<{ state?: string; plan?: string }>;
 }) {
+  await requirePlatformViewer();
   const sp = await searchParams;
+  const dunning = await safeQuery("platform-billing.dunning", listDunningOrgs(), []);
   const stateFilter = STATE_VALUES.includes(sp.state as BillingState)
     ? (sp.state as BillingState)
     : "";
@@ -325,6 +329,70 @@ export default async function PlatformBillingPage({
                     >
                       <ArrowUpRight className="w-4 h-4" strokeWidth={1.75} />
                     </Link>
+                  </TD>
+                </TR>
+              ))
+            )}
+          </TBody>
+        </Table>
+      </Card>
+
+      <Card padding="none" overflowHidden>
+        <div className="pf-card-h">
+          <h3>Failed payments · dunning · {dunning.length}</h3>
+        </div>
+        <Table>
+          <THead>
+            <TR>
+              <TH>Org</TH>
+              <TH>State</TH>
+              <TH>Past due since</TH>
+              <TH>Reminders sent</TH>
+              <TH>Last invoice</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {dunning.length === 0 ? (
+              <TR>
+                <TD colSpan={5} className="text-ink-tertiary text-center py-6">
+                  No organizations with a failed payment. Complimentary orgs are never dunned.
+                </TD>
+              </TR>
+            ) : (
+              dunning.map((d) => (
+                <TR key={d.organizationId}>
+                  <TD>
+                    <Link href={`/platform/billing/${d.organizationCode}`} className="flex flex-col gap-0.5 hover:text-accent transition-colors">
+                      <span className="text-ink font-medium truncate">{d.name}</span>
+                      <span className="text-xs text-ink-tertiary font-mono">{d.organizationCode}</span>
+                    </Link>
+                  </TD>
+                  <TD>
+                    <Badge tone={d.status === "suspended" ? "danger" : "warning"}>
+                      {d.status === "suspended" ? "Suspended" : "In grace"}
+                    </Badge>
+                  </TD>
+                  <TD className="text-sm">
+                    {fmtDate(d.pastDueSince)}{" "}
+                    <span className="text-xs text-ink-tertiary">({d.daysPastDue}d ago)</span>
+                  </TD>
+                  <TD className="text-sm">
+                    {d.remindersSent}
+                    {d.lastReminderAt ? (
+                      <span className="text-xs text-ink-tertiary"> · last {fmtDate(d.lastReminderAt)}</span>
+                    ) : null}
+                  </TD>
+                  <TD className="text-sm">
+                    {d.lastInvoiceStatus ? (
+                      <>
+                        {d.lastInvoiceStatus}
+                        {d.lastInvoiceNumber ? (
+                          <span className="text-xs text-ink-tertiary"> · {d.lastInvoiceNumber}</span>
+                        ) : null}
+                      </>
+                    ) : (
+                      <span className="text-ink-tertiary">—</span>
+                    )}
                   </TD>
                 </TR>
               ))
