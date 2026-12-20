@@ -5,12 +5,17 @@ import {
   logApiRequest,
 } from "@/lib/development/server/api/api-auth";
 import { MCP_SERVER_INSTRUCTIONS, registerReadTools } from "@/lib/mcp/tools";
+import { verifyAccessToken } from "@/lib/mcp/oauth";
+import { ACCESS_PREFIX, corsPreflight, requestOrigin } from "@/lib/mcp/oauth-pure";
 
 /**
  * Arconique OS connector for Claude — remote MCP server (Streamable HTTP,
  * stateless, read-only).
  *
- * Auth: `Authorization: Bearer <org API key>` with scope `mcp:read` (or `*`).
+ * Auth: `Authorization: Bearer <token>`, either
+ *   - an org API key with scope `mcp:read` (or `*`) — Claude Code / Desktop, or
+ *   - an OAuth access token (`arq_oat_…`, migration 0206) — claude.ai custom
+ *     connectors, discovered via /.well-known/oauth-protected-resource.
  * The key's organization is the ONLY tenant the tools can see; no tool takes
  * an org id. Keys are created in Settings → API keys and are rate-limited and
  * logged like the REST API (api_request_log, endpoint "mcp:<method>").
@@ -45,18 +50,44 @@ function describeCall(body: unknown): string {
   return `mcp:${method}${tool}`.slice(0, 120);
 }
 
-export async function POST(req: Request) {
-  const started = Date.now();
-  const auth = await authenticateApiRequest({
-    authorizationHeader: req.headers.get("authorization"),
-    requiredScope: SCOPE,
-  });
+type Principal = {
+  organizationId: string;
+  scopes: string[];
+  apiKeyId: string | null; // null for OAuth (request log is keyed by API key)
+};
+
+async function authenticate(req: Request): Promise<{ ok: true; p: Principal } | { ok: false; res: Response }> {
+  const header = req.headers.get("authorization");
+  const bearer = /^Bearer\s+(\S+)\s*$/i.exec(header ?? "")?.[1] ?? null;
+  const challenge = {
+    "WWW-Authenticate": `Bearer realm="arconique-os", resource_metadata="${requestOrigin(req)}/.well-known/oauth-protected-resource"`,
+  };
+
+  if (bearer?.startsWith(ACCESS_PREFIX)) {
+    const principal = await verifyAccessToken(bearer);
+    if (!principal) return { ok: false, res: jsonRpcError(401, "Invalid or expired token", challenge) };
+    if (!principal.scopes.includes(SCOPE)) return { ok: false, res: jsonRpcError(403, `Missing scope: ${SCOPE}`) };
+    return { ok: true, p: { organizationId: principal.organizationId, scopes: principal.scopes, apiKeyId: null } };
+  }
+
+  const auth = await authenticateApiRequest({ authorizationHeader: header, requiredScope: SCOPE });
   if (!auth.ok) {
     const headers: Record<string, string> = {};
-    if (auth.status === 401) headers["WWW-Authenticate"] = 'Bearer realm="arconique-os"';
+    if (auth.status === 401) Object.assign(headers, challenge);
     if (auth.retryAfterSeconds) headers["Retry-After"] = String(auth.retryAfterSeconds);
-    return jsonRpcError(auth.status, auth.error, headers);
+    return { ok: false, res: jsonRpcError(auth.status, auth.error, headers) };
   }
+  return {
+    ok: true,
+    p: { organizationId: auth.ctx.organizationId, scopes: auth.ctx.scopes, apiKeyId: auth.ctx.apiKeyId },
+  };
+}
+
+export async function POST(req: Request) {
+  const started = Date.now();
+  const authed = await authenticate(req);
+  if (!authed.ok) return authed.res;
+  const principal = authed.p;
 
   let body: unknown;
   try {
@@ -70,8 +101,8 @@ export async function POST(req: Request) {
     { instructions: MCP_SERVER_INSTRUCTIONS },
   );
   registerReadTools(server, {
-    organizationId: auth.ctx.organizationId,
-    scopes: auth.ctx.scopes,
+    organizationId: principal.organizationId,
+    scopes: principal.scopes,
   });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -89,9 +120,9 @@ export async function POST(req: Request) {
     void server.close().catch(() => undefined);
   }
 
-  void logApiRequest({
-    apiKeyId: auth.ctx.apiKeyId,
-    organizationId: auth.ctx.organizationId,
+  if (principal.apiKeyId) void logApiRequest({
+    apiKeyId: principal.apiKeyId,
+    organizationId: principal.organizationId,
     method: "POST",
     endpoint: describeCall(body),
     statusCode: response.status,
@@ -115,3 +146,4 @@ function methodNotAllowed() {
 
 export const GET = methodNotAllowed;
 export const DELETE = methodNotAllowed;
+export const OPTIONS = corsPreflight;

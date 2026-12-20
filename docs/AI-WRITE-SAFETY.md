@@ -16,7 +16,7 @@ AI **never writes business data on its own** today:
 | Operations copilot (`features/ai/operations-copilot/`) | Read-only tool allowlist (8 tools) + text recommendations | — |
 | Weekly report / investor relations | Markdown drafts | Human sends |
 | Guest concierge | Answers the guest from the villa knowledge base, hands off to staff | Staff on handoff |
-| Claude connector (`app/api/mcp/route.ts`, `lib/mcp/tools.ts`) | 16 read-only MCP tools; org = the API key's org; `mcp:read` scope; logged in `api_request_log` | — (no write tools) |
+| Claude connector (`app/api/mcp/route.ts`, `lib/mcp/tools.ts`) | 16 read-only MCP tools; org = the API key's org or the OAuth grant's org (consent by an `integrations.write` admin); `mcp:read` scope | — (no write tools) |
 
 ## Rules (must hold for every new AI surface)
 

@@ -3,7 +3,11 @@ import "server-only";
 import { headers } from "next/headers";
 import { listApiKeysForOrg } from "@/lib/development/server/api/api-key-queries";
 import { APP_TIME_ZONE } from "@/lib/timezone";
-import type { ConnectorKeyRow } from "@/components/integrations/claude-connector-panel";
+import type {
+  ConnectorConnectionRow,
+  ConnectorKeyRow,
+} from "@/components/integrations/claude-connector-panel";
+import { listOrgConnections } from "./oauth";
 
 /** Public URL of the MCP endpoint, from the host the user is browsing on. */
 export async function getConnectorEndpointUrl(): Promise<string> {
@@ -38,4 +42,14 @@ export async function listConnectorKeys(organizationId: string): Promise<Connect
       createdAt: fmt(k.createdAt) ?? "",
       lastUsedAt: fmt(k.lastUsedAt),
     }));
+}
+
+/** This org's live claude.ai (OAuth) connections. */
+export async function listConnectorConnections(organizationId: string): Promise<ConnectorConnectionRow[]> {
+  const rows = await listOrgConnections(organizationId);
+  return rows.map((r) => ({
+    ...r,
+    createdAt: fmt(r.createdAt) ?? "",
+    lastUsedAt: fmt(r.lastUsedAt),
+  }));
 }

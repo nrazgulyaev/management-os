@@ -13,7 +13,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { ClaudeConnectorPanel } from "@/components/integrations/claude-connector-panel";
-import { getConnectorEndpointUrl, listConnectorKeys } from "@/lib/mcp/connector-settings";
+import {
+  getConnectorEndpointUrl,
+  listConnectorConnections,
+  listConnectorKeys,
+} from "@/lib/mcp/connector-settings";
 import { safeQuery } from "@/lib/development/safe-query";
 
 export const metadata: Metadata = { title: "Claude connector · Settings" };
@@ -23,9 +27,12 @@ export default async function ClaudeConnectorPage() {
   const orgId = await requireOrgId();
   const ctx = await getCurrentUserContext();
   const canManage = hasPermission(ctx, "integrations.write");
-  const [keys, endpointUrl] = await Promise.all([
+  const [keys, connections, endpointUrl] = await Promise.all([
     canManage
       ? safeQuery("settings-claude-connector.keys", listConnectorKeys(orgId), [])
+      : Promise.resolve([]),
+    canManage
+      ? safeQuery("settings-claude-connector.connections", listConnectorConnections(orgId), [])
       : Promise.resolve([]),
     getConnectorEndpointUrl(),
   ]);
@@ -45,7 +52,7 @@ export default async function ClaudeConnectorPage() {
       </div>
       <Card padding="default">
         {canManage ? (
-          <ClaudeConnectorPanel endpointUrl={endpointUrl} keys={keys} />
+          <ClaudeConnectorPanel endpointUrl={endpointUrl} keys={keys} connections={connections} />
         ) : (
           <EmptyState
             title="Admins only"
