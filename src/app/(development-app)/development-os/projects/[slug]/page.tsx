@@ -36,6 +36,8 @@ import { DistributionSuggestionCard } from "@/components/development/projects/di
 import { getProjectBalance } from "@/lib/development/server/bank-accounts";
 import { getTransactions } from "@/lib/development/server/transactions";
 import { safeQuery } from "@/lib/development/safe-query";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getBaselineForProject } from "@/lib/development/server/feasibility/feasibility";
 import {
   COMMITMENT_STATUS_LABEL,
   formatUsdMinor,
@@ -306,6 +308,16 @@ export default async function ProjectDetailPage({
           4000,
         )
       : [];
+
+  const feasibilityBaseline =
+    detail.source === "db"
+      ? await safeQuery(
+          "feasibility.baseline(project)",
+          requireOrgId().then((orgId) => getBaselineForProject(orgId, project.realProjectId)),
+          null,
+          4000,
+        )
+      : null;
 
   const sourceOptions = allSourcesRaw.map((s) => ({
     id: s.id,
@@ -1394,6 +1406,23 @@ export default async function ProjectDetailPage({
             <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
             All projects
           </Link>
+          {detail.source === "db" && (
+            <Link
+              href={
+                feasibilityBaseline
+                  ? `/development-os/feasibility/${feasibilityBaseline.id}`
+                  : "/development-os/feasibility"
+              }
+              className="btn btn-dark btn-sm"
+              title={
+                feasibilityBaseline
+                  ? `Baseline model: ${feasibilityBaseline.name}`
+                  : "No baseline feasibility model yet"
+              }
+            >
+              Feasibility
+            </Link>
+          )}
           <Link
             href={`/development-os/projects/${slug}/rfis`}
             className="btn btn-dark btn-sm"

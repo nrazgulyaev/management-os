@@ -9,6 +9,8 @@ import { PortalShell } from "@/components/investor-portal/portal-shell";
 import { PortalKpi } from "@/components/investor-portal/portal-primitives";
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
 import { loadLpFundAnalytics } from "@/lib/development/server/investor/fund-analytics-queries";
+import { listPublishedForecastsForInvestor } from "@/lib/development/server/feasibility/feasibility";
+import { ProjectForecasts } from "@/components/investor-portal/project-forecasts";
 import {
   XirrCurveChart,
   type XirrCurvePoint,
@@ -46,9 +48,10 @@ export default async function PortalForecastsPage() {
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
   const strings = getPortalStrings(session.reportingLanguage);
-  const [result, fund] = await Promise.all([
+  const [result, fund, projectForecasts] = await Promise.all([
     getMyForecast({ horizonQuarters: 4 }),
     loadLpFundAnalytics().catch(() => null),
+    listPublishedForecastsForInvestor(session.investorId).catch(() => []),
   ]);
 
   const analytics = fund?.analytics ?? null;
@@ -185,6 +188,9 @@ export default async function PortalForecastsPage() {
             hint="distributed ÷ paid-in"
           />
         </div>
+
+        {/* Developer-published project scenarios (feasibility snapshots). */}
+        <ProjectForecasts forecasts={projectForecasts} />
 
         {/* XIRR curve card — plots the LP's REAL current Net IRR. No
             fabricated ramp or projection line. */}

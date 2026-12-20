@@ -365,6 +365,11 @@ export const developmentAppNav: NavGroup[] = [
         icon: Building2,
       },
       {
+        href: `${DEVELOPMENT_APP_PATH}/feasibility`,
+        label: "Feasibility",
+        icon: Calculator,
+      },
+      {
         href: `${DEVELOPMENT_APP_PATH}/assets`,
         label: "Assets",
         icon: Layers,

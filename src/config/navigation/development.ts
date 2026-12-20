@@ -105,6 +105,7 @@ export const DEV_DASHBOARD_NAV: DashboardNavGroup[] = [
     icon: "hammer" as IconKey,
     items: [
       { href: `${DEV}/projects`, label: "Projects" },
+      { href: `${DEV}/feasibility`, label: "Feasibility" },
       { href: `${DEV}/assets`, label: "Assets" },
       { href: `${DEV}/handovers`, label: "Villa handovers" },
       { href: `${DEV}/asset-types`, label: "Asset types" },
