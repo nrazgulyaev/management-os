@@ -61,12 +61,15 @@ export default async function TransparencyStatementDetail({
           <div className="flex items-center gap-2">
             <TransparencyStatusBadge status={recon.status} />
             <RebuildStatementButton statementId={id} />
-            <Link
-              href={`/owner/statements/${id}`}
+            {/* The owner-portal route only resolves for the owner themself (and
+                never for drafts), so staff got a 404 here. The statement PDF is
+                exactly what the owner receives and is staff-accessible. */}
+            <a
+              href={`/dashboard/finance/statements/${id}/pdf`}
               className="btn btn-secondary btn-sm"
             >
-              Open owner view
-            </Link>
+              Owner PDF
+            </a>
           </div>
         </div>
       </div>

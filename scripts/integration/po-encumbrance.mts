@@ -2,7 +2,7 @@
 // local Postgres (refuses any other URL). Setup: see xendit-webhook.mts.
 // Run:
 //   env -i PATH="$PATH" HOME="$HOME" NODE_ENV=test DATABASE_URL=postgres://postgres@localhost:54329/t \
-//     npx tsx --conditions=react-server scripts/integration/po-encumbrance.mts
+//     npx tsx --conditions=react-server --import ./scripts/integration/_harness/register.mjs scripts/integration/po-encumbrance.mts
 import postgres from "postgres";
 const LOCAL = process.env.DATABASE_URL!;
 if (!LOCAL.includes("localhost:54329")) throw new Error("refusing: not the local test DB");
@@ -13,6 +13,7 @@ const enc = await import("../../src/lib/development/server/procurement/po-encumb
 const { poMoneyFromQuotation, awardImpact } = await import("../../src/lib/development/server/procurement/po-money-pure");
 const { recordTransaction } = await import("../../src/lib/development/server/transaction-actions");
 const { getBudgetVsActual } = await import("../../src/lib/development/server/budget");
+const { makeOrg, loginAs } = await import("./_harness/world.mts");
 const db = getDb()!;
 
 let fails = 0;
@@ -20,7 +21,10 @@ const check = (name: string, ok: boolean, extra = "") => { console.log(ok ? "PAS
 const tag = Math.random().toString(36).slice(2, 8);
 
 await sql`set session_replication_role = replica`;
-const [org] = await sql`insert into organizations (organization_code, name, organization_type) values (${"E" + tag}, 'Dev', 'developer') returning id`;
+// recordTransaction() is an auth-gated server action: act as a real org admin.
+const W = await makeOrg("E", "developer");
+loginAs(W);
+const org = { id: W.orgId };
 const [proj] = await sql`insert into projects (organization_id, slug, name, location) values (${org.id}, ${"p" + tag}, 'P', 'Bali') returning id`;
 const [cat] = await sql`insert into dev_cost_categories (organization_id, category_code, display_name, category_type) values (${org.id}, ${"MAT-" + tag}, 'Materials', 'capex') returning id`;
 // Budget: USD 1,000.00
