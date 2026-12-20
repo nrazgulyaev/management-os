@@ -54,7 +54,7 @@ export function SalesPortfolioHero({
       <div className="grid grid-cols-1 xl:grid-cols-[1.5fr_1fr] gap-3.5">
         {/* Dark hero */}
         <div
-          className="relative overflow-hidden rounded-[var(--r-card-lg,20px)] p-6 text-white"
+          className="relative overflow-hidden rounded-[var(--r-card-lg,20px)] p-6 text-white flex flex-col"
           style={{ background: "var(--gradient-ink-deep)" }}
         >
           <div
@@ -90,15 +90,16 @@ export function SalesPortfolioHero({
               </div>
             </dl>
           </div>
-          <div className="relative mt-6">
+          <div className="relative mt-6 flex-1 flex flex-col">
             {hasTrend ? (
               <>
+                <div className="relative flex-1" style={{ minHeight: h }}>
                 <svg
                   role="img"
                   aria-label={`Cumulative contracted value over the last 12 months, now ${usdCompact(t.contractedUsdMinor)}`}
                   viewBox={`0 0 ${w} ${h}`}
                   preserveAspectRatio="none"
-                  style={{ width: "100%", height: h, display: "block", overflow: "visible" }}
+                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", overflow: "visible" }}
                 >
                   <defs>
                     <linearGradient id="sph-f" x1="0" y1="0" x2="0" y2="1">
@@ -120,9 +121,10 @@ export function SalesPortfolioHero({
                   <span
                     aria-hidden="true"
                     className="absolute rounded-full"
-                    style={{ right: -5, top: last.y - 5, width: 10, height: 10, background: "#B197FC", boxShadow: "0 0 0 6px rgba(177,151,252,0.25)" }}
+                    style={{ right: -5, top: `calc(${(last.y / h) * 100}% - 5px)`, width: 10, height: 10, background: "#B197FC", boxShadow: "0 0 0 6px rgba(177,151,252,0.25)" }}
                   />
                 ) : null}
+                </div>
                 <div className="flex justify-between text-[11px] opacity-50 mt-2">
                   {contracted
                     .filter((_, i) => i % 2 === 1)
@@ -132,9 +134,20 @@ export function SalesPortfolioHero({
                 </div>
               </>
             ) : (
-              <p className="text-[13px] opacity-65 m-0">
-                No signed contracts in the last 12 months yet. Convert a paid reservation to a contract to start the trend.
-              </p>
+              <div className="flex-1 flex flex-col justify-end gap-4" style={{ minHeight: h }}>
+                <div aria-hidden="true" className="flex items-end gap-1.5 flex-1" style={{ minHeight: 90 }}>
+                  {Array.from({ length: 12 }, (_, i) => (
+                    <span
+                      key={i}
+                      className="flex-1 rounded-[4px]"
+                      style={{ height: `${18 + i * 6}%`, background: "rgba(255,255,255,0.07)", border: "1px dashed rgba(255,255,255,0.14)" }}
+                    />
+                  ))}
+                </div>
+                <p className="text-[13px] opacity-65 m-0">
+                  No signed contracts in the last 12 months yet. Convert a paid reservation to a contract to start the trend.
+                </p>
+              </div>
             )}
           </div>
         </div>

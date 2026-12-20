@@ -91,7 +91,7 @@ export function OwnerHomeView({
             <div>
               <div className="text-[12px] opacity-65">Net to you · {year}</div>
               <div className="text-[42px] font-medium tracking-[-0.04em] leading-none mt-2">
-                {home.ytdNetUsd > 0 ? fmtUsd(home.ytdNetUsd) : "—"}
+                {home.ytdNetUsd > 0 ? fmtUsd(home.ytdNetUsd) : fmtUsd(0)}
               </div>
               <div className="text-[12px] opacity-65 mt-2">Across your villas · paid monthly</div>
             </div>
@@ -142,7 +142,18 @@ export function OwnerHomeView({
                 </div>
               </>
             ) : (
-              <p className="text-[13px] opacity-65 m-0">Monthly payouts appear here after your first statement.</p>
+              <div className="flex flex-col gap-3">
+                <div aria-hidden="true" className="flex items-end gap-2" style={{ height: 120 }}>
+                  {Array.from({ length: 12 }, (_, i) => (
+                    <span
+                      key={i}
+                      className="flex-1 rounded-[6px]"
+                      style={{ height: `${20 + ((i * 37) % 60)}%`, background: "rgba(255,255,255,0.07)", border: "1px dashed rgba(255,255,255,0.14)" }}
+                    />
+                  ))}
+                </div>
+                <p className="text-[13px] opacity-65 m-0">Monthly payouts appear here after your first statement.</p>
+              </div>
             )}
           </div>
         </div>
