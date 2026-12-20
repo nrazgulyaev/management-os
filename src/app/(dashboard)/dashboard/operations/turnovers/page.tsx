@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { TurnoverBoardClient } from "@/components/operations/turnover-board-client";
+import { AutoAssignTurnoversButton } from "@/components/operations/auto-assign-turnovers-button";
 import {
   getCleanerWorkloads,
   getTodaysTurnovers,
@@ -43,12 +44,13 @@ export default async function TurnoversPage() {
           <h1>Turnovers</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
             {cards.length} turnover{cards.length === 1 ? "" : "s"} · today. Drag
-            cards between columns as cleaners progress. The turnover-allocator
-            agent fills empty assignees every 90 seconds during the 10:00–14:00
-            window.
+            cards between columns as cleaners progress. Auto-assign gives every
+            unassigned card to the least-loaded cleaner; you can still change
+            any assignment by hand.
           </p>
         </div>
         <div className="actions">
+          <AutoAssignTurnoversButton />
           <Link
             href="/dashboard/operations/turnover-policy"
             className="btn btn-secondary btn-sm inline-flex items-center gap-1"
