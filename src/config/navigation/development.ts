@@ -110,6 +110,7 @@ export const DEV_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: `${DEV}/handovers`, label: "Villa handovers" },
       { href: `${DEV}/asset-types`, label: "Asset types" },
       { href: `${DEV}/site-reports`, label: "Site reports" },
+      { href: `${DEV}/sales/my-day`, label: "My day" },
       { href: `${DEV}/sales`, label: "Sales & buyers" },
       { href: `${DEV}/sales/units`, label: "Unit board" },
       { href: `${DEV}/sales/deals`, label: "Deals" },
