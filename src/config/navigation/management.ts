@@ -241,6 +241,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: "/dashboard/system/health", label: "System health" },
       { href: "/dashboard/notifications", label: "Notifications" },
       { href: "/dashboard/audit", label: "Audit log" },
+      { href: "/dashboard/billing", label: "Billing" },
       { href: "/dashboard/settings", label: "Settings" },
     ],
   },

@@ -1,5 +1,6 @@
 "use server";
 
+import { limitBlockMessage } from "@/lib/billing/entitlements";
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -59,6 +60,10 @@ export async function createProjectAction(
   const data = emptyToNull(parsed.data);
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
+  const planBlock = await limitBlockMessage(organizationId, "limit.project_count", {
+    action: "createProjectAction",
+  });
+  if (planBlock) return { ok: false, error: planBlock };
 
   let createdId: string;
   try {

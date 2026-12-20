@@ -79,6 +79,12 @@ export interface StreamAgentParams {
    * ever true for a verified super_admin context.
    */
   testMode?: boolean;
+  /**
+   * The signed-in user's permission check. Forwarded to the shared AI tool
+   * registry so any tools allowlisted for this agent_code (AGENT_TOOL_ACCESS)
+   * are limited to what this user's role may read.
+   */
+  hasPermission?: (permission: string) => boolean;
 }
 
 export async function streamAgentResponse(
@@ -322,8 +328,17 @@ export async function streamAgentResponse(
   // -------------------------------------------------------------------
   const startedAt = Date.now();
 
+  // Shared read-only registry tools (none unless the agent_code is allowlisted).
+  const chatTools = getToolsForAgent(agent.agentCode, {
+    orgId: organizationId,
+    userId,
+    hasPermission: params.hasPermission ?? (() => false),
+  });
+  const hasChatTools = Object.keys(chatTools).length > 0;
+
   const result = streamText({
     model,
+    ...(hasChatTools ? { tools: chatTools, stopWhen: stepCountIs(MAX_TOOL_STEPS) } : {}),
     system: composedSystem,
     messages: [
       ...historyMessages,

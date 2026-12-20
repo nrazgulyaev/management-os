@@ -9,7 +9,10 @@ import {
   cloudPath,
   filterMarkups,
   ghostMarkups,
+  clampPage,
   isPinKind,
+  markupsOnPage,
+  planPdfRender,
   screenToNorm,
   zoomAt,
   type Geometry,
@@ -39,15 +42,29 @@ const DISCIPLINES = ["architectural", "structural", "mep", "finishes", "other"];
 
 type Draft = { kind: MarkupKind; geometry: unknown };
 
+// pdf.js is loaded lazily (dynamic import) so it never lands in other bundles.
+type PdfDoc = import("pdfjs-dist").PDFDocumentProxy;
+type PdfRenderTask = import("pdfjs-dist").RenderTask;
+
+async function loadPdfjs() {
+  const pdfjs = await import("pdfjs-dist");
+  if (!pdfjs.GlobalWorkerOptions.workerSrc) {
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+  }
+  return pdfjs;
+}
+
 export function SheetViewer(props: {
   imageUrl: string;
+  /** Sheet is a PDF: rendered page-by-page to a canvas instead of an <img>. */
+  isPdf?: boolean;
   drawingCode: string;
   revisions: SheetRevision[];
   currentRevisionId: string;
   markups: SheetMarkup[];
   currentUserId: string | null;
 }) {
-  const { imageUrl, revisions, currentRevisionId, markups, currentUserId, drawingCode } = props;
+  const { imageUrl, isPdf = false, revisions, currentRevisionId, markups, currentUserId, drawingCode } = props;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const vpRef = useRef<HTMLDivElement>(null);
@@ -69,6 +86,97 @@ export function SheetViewer(props: {
   const [msg, setMsg] = useState<string | null>(null);
   const [rfiFor, setRfiFor] = useState<string | null>(null);
   const [rfiDisc, setRfiDisc] = useState("other");
+  const [page, setPage] = useState(1);
+  const [numPages, setNumPages] = useState(1);
+  const [pdfState, setPdfState] = useState<"idle" | "loading" | "ready" | "error">(isPdf ? "loading" : "idle");
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [renderScale, setRenderScale] = useState(1);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const pdfRef = useRef<PdfDoc | null>(null);
+  const [pdfDocVersion, setPdfDocVersion] = useState(0);
+
+  // Load the PDF document (client only, lazily).
+  useEffect(() => {
+    if (!isPdf) return;
+    let cancelled = false;
+    let doc: PdfDoc | null = null;
+    setPdfState("loading");
+    setPdfError(null);
+    (async () => {
+      try {
+        const pdfjs = await loadPdfjs();
+        const task = pdfjs.getDocument({ url: imageUrl });
+        doc = await task.promise;
+        if (cancelled) { void doc.destroy(); return; }
+        pdfRef.current = doc;
+        setNumPages(doc.numPages);
+        setPage((p) => clampPage(p, doc!.numPages));
+        setPdfDocVersion((v) => v + 1);
+        setPdfState("ready");
+      } catch (e) {
+        if (cancelled) return;
+        setPdfError(e instanceof Error ? e.message : "Could not load the PDF");
+        setPdfState("error");
+      }
+    })();
+    return () => {
+      cancelled = true;
+      pdfRef.current = null;
+      if (doc) void doc.destroy();
+    };
+  }, [isPdf, imageUrl]);
+
+  // Re-render sharpness only after zoom settles.
+  useEffect(() => {
+    const t = setTimeout(() => setRenderScale(view.scale), 180);
+    return () => clearTimeout(t);
+  }, [view.scale]);
+
+  // Render the selected page to the canvas.
+  useEffect(() => {
+    const doc = pdfRef.current;
+    const canvas = canvasRef.current;
+    if (!isPdf || !doc || !canvas || pdfState !== "ready") return;
+    let cancelled = false;
+    let task: PdfRenderTask | null = null;
+    (async () => {
+      try {
+        const pg = await doc.getPage(page);
+        if (cancelled) return;
+        const base = pg.getViewport({ scale: 1 });
+        setAspect(base.height / base.width);
+        const plan = planPdfRender({
+          pageWidthPt: base.width, pageHeightPt: base.height, cssWidth: vp.w,
+          viewScale: renderScale, dpr: typeof window === "undefined" ? 1 : window.devicePixelRatio || 1,
+        });
+        const viewport = pg.getViewport({ scale: plan.scale });
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) { setPdfError("Canvas is not available in this browser"); setPdfState("error"); return; }
+        task = pg.render({ canvasContext: ctx, canvas, viewport });
+        await task.promise;
+      } catch (e) {
+        const name = (e as { name?: string } | null)?.name;
+        if (cancelled || name === "RenderingCancelledException") return;
+        setPdfError(e instanceof Error ? e.message : "Could not render this page");
+        setPdfState("error");
+      }
+    })();
+    return () => {
+      cancelled = true;
+      task?.cancel();
+    };
+  }, [isPdf, page, pdfState, pdfDocVersion, renderScale, vp.w]);
+
+  const changePage = (n: number) => {
+    const next = clampPage(n, numPages);
+    if (next === page) return;
+    setPage(next);
+    setView({ scale: 1, tx: 0, ty: 0 });
+    setSelected(null);
+    setDraft(null);
+  };
 
   useEffect(() => {
     const el = vpRef.current;
@@ -84,12 +192,14 @@ export function SheetViewer(props: {
 
   const current = useMemo(() => markups.filter((m) => m.revisionId === currentRevisionId), [markups, currentRevisionId]);
   const ghosts = useMemo(() => ghostMarkups(markups, currentRevisionId), [markups, currentRevisionId]);
+  const ghostsHere = useMemo(() => markupsOnPage(ghosts, page), [ghosts, page]);
   const authors = useMemo(() => {
     const s = new Map<string, string>();
     for (const m of markups) if (m.createdBy) s.set(m.createdBy, m.authorName ?? "Unknown");
     return [...s.entries()];
   }, [markups]);
-  const visible = useMemo(() => filterMarkups(current, { status: fStatus, author: fAuthor, kind: fKind }), [current, fStatus, fAuthor, fKind]);
+  const visibleAll = useMemo(() => filterMarkups(current, { status: fStatus, author: fAuthor, kind: fKind }), [current, fStatus, fAuthor, fKind]);
+  const visible = useMemo(() => markupsOnPage(visibleAll, page), [visibleAll, page]);
 
   const pointer = (e: React.PointerEvent | React.WheelEvent) => {
     const r = vpRef.current!.getBoundingClientRect();
@@ -156,13 +266,14 @@ export function SheetViewer(props: {
     if (!draft) return;
     const d = draft;
     run(async () => {
-      const r = await createMarkupAction({ revisionId: currentRevisionId, page: 1, kind: d.kind, geometry: d.geometry, body: draftBody || null });
+      const r = await createMarkupAction({ revisionId: currentRevisionId, page, kind: d.kind, geometry: d.geometry, body: draftBody || null });
       if (r.ok) { setDraft(null); setDraftBody(""); }
       return r;
     });
   };
 
   const jumpTo = (m: SheetMarkup) => {
+    if (m.page !== page) setPage(clampPage(m.page, numPages));
     setSelected(m.id);
     setView({ scale: 2, tx: vp.w / 2 - m.anchorX * size.w * 2, ty: vp.h / 2 - m.anchorY * size.h * 2 });
   };
@@ -208,6 +319,15 @@ export function SheetViewer(props: {
           <Button size="sm" variant="secondary" onClick={() => setView((v) => zoomAt(v, 1 / 1.3, vp.w / 2, vp.h / 2))}>−</Button>
           <Button size="sm" variant="secondary" onClick={() => setView({ scale: 1, tx: 0, ty: 0 })}>Fit</Button>
           <span className="text-[12px] text-ink-3">{Math.round(view.scale * 100)}%</span>
+          {isPdf && numPages > 1 && (
+            <span className="inline-flex items-center gap-1 ml-1" data-testid="pdf-pages">
+              <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => changePage(page - 1)} aria-label="Previous page">‹</Button>
+              <select className={selectCls + " !w-auto"} value={page} onChange={(e) => changePage(Number(e.target.value))} aria-label="Page">
+                {Array.from({ length: numPages }, (_, i) => (<option key={i + 1} value={i + 1}>Page {i + 1} of {numPages}</option>))}
+              </select>
+              <Button size="sm" variant="secondary" disabled={page >= numPages} onClick={() => changePage(page + 1)} aria-label="Next page">›</Button>
+            </span>
+          )}
         </div>
         <div
           ref={vpRef}
@@ -220,18 +340,31 @@ export function SheetViewer(props: {
           data-testid="sheet-viewport"
         >
           <div style={{ position: "absolute", left: 0, top: 0, width: size.w, height: size.h, transformOrigin: "0 0", transform: `translate(${view.tx}px, ${view.ty}px) scale(${view.scale})` }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={imageUrl} alt={`${drawingCode} sheet`} draggable={false} style={{ width: "100%", height: "100%", display: "block" }}
-              onLoad={(e) => { const i = e.currentTarget; if (i.naturalWidth) setAspect(i.naturalHeight / i.naturalWidth); }} />
+            {isPdf ? (
+              <>
+                <canvas ref={canvasRef} aria-label={`${drawingCode} sheet, page ${page}`} style={{ width: "100%", height: "100%", display: "block", background: "#fff" }} />
+                {pdfState === "loading" && <div className="absolute inset-0 flex items-center justify-center text-[13px] text-ink-3">Loading PDF…</div>}
+                {pdfState === "error" && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-[13px] text-danger p-4 text-center">
+                    <span>Could not display this PDF{pdfError ? `: ${pdfError}` : ""}.</span>
+                    <a href={imageUrl} target="_blank" rel="noopener noreferrer" className="underline text-ink">Open PDF in a new tab</a>
+                  </div>
+                )}
+              </>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={imageUrl} alt={`${drawingCode} sheet`} draggable={false} style={{ width: "100%", height: "100%", display: "block" }}
+                onLoad={(e) => { const i = e.currentTarget; if (i.naturalWidth) setAspect(i.naturalHeight / i.naturalWidth); }} />
+            )}
             <svg width={size.w} height={size.h} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-              {showShapes && showGhosts && ghosts.filter((m) => m.page === 1 && shapeKinds.includes(m.kind)).map((m) => renderShape(m, true))}
+              {showShapes && showGhosts && ghostsHere.filter((m) => shapeKinds.includes(m.kind)).map((m) => renderShape(m, true))}
               {showShapes && visible.filter((m) => shapeKinds.includes(m.kind)).map((m) => renderShape(m, false))}
               {rubberEl}
             </svg>
             {showShapes && [...visible, ...(showGhosts ? [] : [])].filter((m) => m.kind === "text").map((m) => (
               <div key={m.id} data-pin onClick={() => setSelected(m.id)} style={{ position: "absolute", left: `${m.anchorX * 100}%`, top: `${m.anchorY * 100}%`, transform: `scale(${1 / view.scale})`, transformOrigin: "0 0", color: m.color, fontSize: 13, fontWeight: 600, whiteSpace: "pre", cursor: "pointer", opacity: m.status === "resolved" ? 0.4 : 1, background: selected === m.id ? "#fef9c3" : undefined }}>{m.body}</div>
             ))}
-            {showPins && showGhosts && ghosts.filter((m) => isPinKind(m.kind)).map((m) => (
+            {showPins && showGhosts && ghostsHere.filter((m) => isPinKind(m.kind)).map((m) => (
               <Pin key={m.id} m={m} ghost scale={view.scale} selected={false} onClick={() => {}} />
             ))}
             {showPins && visible.filter((m) => isPinKind(m.kind)).map((m, i) => (
@@ -272,9 +405,9 @@ export function SheetViewer(props: {
         </div>
 
         <div className="card p-3">
-          <div className="label mb-2">Markups ({visible.length})</div>
+          <div className="label mb-2">Markups ({visible.length}{isPdf && numPages > 1 ? ` on page ${page}` : ""})</div>
           {visible.length === 0 ? (
-            <p className="text-[13px] text-ink-3">{current.length === 0 ? "No markups on this revision yet." : "Nothing matches these filters."}</p>
+            <p className="text-[13px] text-ink-3">{current.length === 0 ? "No markups on this revision yet." : visibleAll.length > 0 && visible.length === 0 ? "No markups on this page; others are on different pages." : "Nothing matches these filters."}</p>
           ) : (
             <ul className="space-y-2">
               {visible.map((m, i) => (
@@ -315,7 +448,7 @@ export function SheetViewer(props: {
                 <li key={m.id} className="flex items-start gap-2">
                   <span className="inline-block w-3 h-3 rounded-full mt-1 shrink-0 bg-[#9ca3af]" />
                   <span className="flex-1">
-                    <span className="text-ink-3">Rev {m.revisionLabel} · {KIND_LABEL[m.kind] ?? m.kind}</span>
+                    <span className="text-ink-3">Rev {m.revisionLabel}{isPdf || m.page > 1 ? ` · p.${m.page}` : ""} · {KIND_LABEL[m.kind] ?? m.kind}</span>
                     {m.body ? ` — ${m.body}` : ""}
                   </span>
                   <a className="underline text-[12px]" href={`/development-os/drawings/${encodeURIComponent(drawingCode)}/sheet?rev=${encodeURIComponent(m.revisionLabel)}`}>View</a>

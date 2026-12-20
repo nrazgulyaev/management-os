@@ -2,12 +2,15 @@ import "server-only";
 
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { getOrgBillingAccess } from "@/features/billing/access";
+import { pastDueBannerApplies } from "@/components/billing/past-due-banner";
 
 /** Stage 6 — warning during the 7-day grace before the company is closed. */
 export async function BillingGraceBanner() {
   const ctx = await getCurrentUserContext().catch(() => null);
   const orgId = ctx?.appUser?.organizationId;
   if (!orgId) return null;
+  // Admins of a payment-failed org already see the dedicated PastDueBanner.
+  if (await pastDueBannerApplies().catch(() => false)) return null;
   const access = await getOrgBillingAccess(orgId).catch(() => null);
   if (access?.state !== "grace" || !access.lockAt) return null;
   const when = access.lockAt.toLocaleDateString("en-GB", {

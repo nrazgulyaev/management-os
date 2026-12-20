@@ -73,6 +73,11 @@ export interface DevOsEmailMessage {
   subject: string;
   bodyHtml: string;
   bodyText: string;
+  /**
+   * Optional redacted copy of bodyText to store in dev_notification_delivery_log
+   * (use when the body carries a secret such as an OTP or a bearer link).
+   */
+  logBodyText?: string;
   fromName?: string;
   replyTo?: string;
   /** Extra MIME headers (e.g. List-Unsubscribe for marketing mail). */
@@ -227,7 +232,7 @@ export async function sendDevOsEmail(
       channel: "email",
       templateName: message.metadata?.templateName ?? "ad_hoc",
       subject: message.subject,
-      body: message.bodyText,
+      body: message.logBodyText ?? message.bodyText,
       status: "queued",
     })
     .returning({ id: devNotificationDeliveryLog.id });

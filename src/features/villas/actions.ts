@@ -1,5 +1,6 @@
 "use server";
 
+import { limitBlockMessage } from "@/lib/billing/entitlements";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -65,6 +66,11 @@ export async function createVillaAction(
   if (!proj) {
     return { ok: false, error: "Project not found in your organization." };
   }
+
+  const planBlock = await limitBlockMessage(organizationId, "limit.villa_count", {
+    action: "createVillaAction",
+  });
+  if (planBlock) return { ok: false, error: planBlock };
 
   let id: string;
   try {

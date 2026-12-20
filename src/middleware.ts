@@ -113,6 +113,8 @@ export const PRODUCT_SUBDOMAINS = {
       "/development-os",
       // Shareable buyer offer links (sales_offers, migration 0207) — public, token-gated.
       "/offer",
+      // Buyer-contract e-sign links (esign_envelopes, migration 0224) — public, token-gated.
+      "/esign",
       // Lead nurture email unsubscribe (migration 0209) — public, token-gated.
       "/unsubscribe",
       "/investor-portal",

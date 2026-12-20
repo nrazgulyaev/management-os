@@ -385,6 +385,11 @@ export const developmentAppNav: NavGroup[] = [
         icon: ClipboardList,
       },
       {
+        href: `${DEVELOPMENT_APP_PATH}/site-reports/photo-inbox`,
+        label: "Photo inbox",
+        icon: ClipboardList,
+      },
+      {
         href: `${DEVELOPMENT_APP_PATH}/sales/my-day`,
         label: "My day",
         icon: ListChecks,

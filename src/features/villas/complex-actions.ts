@@ -1,5 +1,6 @@
 "use server";
 
+import { limitBlockMessage } from "@/lib/billing/entitlements";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -90,6 +91,15 @@ export async function createComplexAction(
   const d = parsed.data;
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
+  const projectBlock = await limitBlockMessage(organizationId, "limit.project_count", {
+    action: "createComplexAction",
+  });
+  if (projectBlock) return { ok: false, error: projectBlock };
+  const villaBlock = await limitBlockMessage(organizationId, "limit.villa_count", {
+    adding: d.types.reduce((n, t) => n + t.count, 0),
+    action: "createComplexAction",
+  });
+  if (villaBlock) return { ok: false, error: villaBlock };
   const stamp = Date.now().toString(36).slice(-5);
   const projectSlug = `${slugify(d.name)}-${stamp}`;
   const prefix = codeAbbr(d.name);

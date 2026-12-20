@@ -135,6 +135,7 @@ export const SCHEDULES: Record<string, ScheduleEntry> = {
   "subscription-advance-lifecycle": { path: "/api/cron/subscription-advance-lifecycle", cron: "20 10 * * *" },
   "subscription-attempt-renewal": { path: "/api/cron/subscription-attempt-renewal", cron: "30 10 * * *" },
   "subscription-archive-expired": { path: "/api/cron/subscription-archive-expired", cron: "40 10 * * *" },
+  "billing-dunning": { path: "/api/cron/billing-dunning", cron: "10 10 * * *" },
   "subscription-purge-archived": { path: "/api/cron/subscription-purge-archived", cron: "50 10 * * *" },
 
   // ── Afternoon / evening ──────────────────────────────────────────────────

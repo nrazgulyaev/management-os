@@ -578,6 +578,12 @@
       "path": "/api/cron/subscription-archive-expired",
       "requestMethod": "GET"
     },
+    "billing-dunning": {
+      "schedule": "10 10 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/billing-dunning",
+      "requestMethod": "GET"
+    },
     "subscription-purge-archived": {
       "schedule": "50 10 * * *",
       "timezone": "Asia/Makassar",

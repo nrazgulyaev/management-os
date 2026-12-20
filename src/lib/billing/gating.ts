@@ -24,6 +24,7 @@ import {
   orgSubscriptions,
   planFeatures,
 } from "@/lib/db/schema/subscriptions";
+import { getEntitlementsMode } from "./entitlements";
 
 export class FeatureNotAvailableError extends Error {
   readonly code = "FEATURE_NOT_AVAILABLE";
@@ -149,29 +150,34 @@ export async function requireFeature(
 
 /**
  * Action-level numeric-limit guard. Throws `FeatureLimitExceededError`
- * when `current >= limit`. Pass `current` from a `count(*)` query.
+ * only when ENTITLEMENTS_MODE=enforce and `current + 1 > limit`.
  *
- * Usage:
- *   const villaCount = ...await db.select({ c: count() }).from(villas)...;
- *   await requireWithinLimit(orgId, "limit.villa_count", villaCount);
+ * W7 semantics (safe to turn on): mode off/observe never throw; comp /
+ * internal orgs and platform admins are exempt; a limit row missing from
+ * the plan means "no cap" (enterprise has none); any lookup error fails
+ * OPEN. Prefer `checkLimit` / `limitBlockMessage` from `./entitlements`
+ * in actions — they count usage and record observations; this wrapper is
+ * for callers that already hold a `current` count.
  */
 export async function requireWithinLimit(
   organizationId: string,
   flagCode: string,
   current: bigint | number,
 ): Promise<void> {
-  const result = await getFeatureForOrg(organizationId, flagCode);
-  if (!result.enabled) {
-    // Limit-class flags absent from the plan are treated as 0 (block).
-    throw new FeatureNotAvailableError(
-      flagCode,
-      (await getActiveOrgSubscription(organizationId))?.planCode ?? "none",
-    );
-  }
-  if (result.limit == null) return; // null limit = unlimited
-  const cur = typeof current === "bigint" ? current : BigInt(current);
-  if (cur >= result.limit) {
-    throw new FeatureLimitExceededError(flagCode, result.limit, cur);
+  if (getEntitlementsMode() !== "enforce") return;
+  try {
+    const sub = await getActiveOrgSubscription(organizationId);
+    if (!sub || sub.isInternalComp) return;
+    const result = await getFeatureForOrg(organizationId, flagCode);
+    if (!result.enabled) return; // not in plan => no cap defined => fail open
+    if (result.limit == null) return; // null limit = unlimited
+    const cur = typeof current === "bigint" ? current : BigInt(current);
+    if (cur >= result.limit) {
+      throw new FeatureLimitExceededError(flagCode, result.limit, cur);
+    }
+  } catch (err) {
+    if (err instanceof FeatureLimitExceededError) throw err;
+    console.error("[gating] requireWithinLimit lookup failed — allowing", err);
   }
 }
 
