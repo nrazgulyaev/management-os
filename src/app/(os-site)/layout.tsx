@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { OS_SITE_ORIGIN } from "@/lib/os-site/metadata";
 import { OsHeader } from "@/components/os-site/os-header";
 import { OsFooter } from "@/components/os-site/os-footer";
 import "./os-site.css";
@@ -11,6 +12,7 @@ import "./os-site.css";
  */
 /** Overrides the root "· Arconique Management OS" suffix for the marketing site. */
 export const metadata: Metadata = {
+  metadataBase: new URL(OS_SITE_ORIGIN),
   title: { template: "%s · Arconique OS", default: "Arconique OS" },
 };
 

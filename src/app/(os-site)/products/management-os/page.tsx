@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import {
   ActivityFeedMock,
@@ -38,11 +39,11 @@ import {
 } from "@/components/os-site/primitives";
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/products/management-os", {
   title: "Management OS · Run every villa, booking and payout in one place",
   description:
     "Management OS is software for villa management companies: bookings and pricing, housekeeping and turnovers, maintenance, guests, owner statements and payouts — with a login for every role.",
-};
+});
 
 export default function ManagementOsPage() {
   return (

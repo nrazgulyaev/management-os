@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import { CostLedgerMock, InvestorPortalMock, ConstructionMock, MiniArea } from "@/components/os-site/mock-screens";
 import {
@@ -24,11 +25,11 @@ import {
 } from "@/components/os-site/primitives";
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/products/development-os/investor-portal", {
   title: "Investor portal · Your investors see every cost until completion",
   description:
     "Give investors a live portal with their capital, every construction cost against the budget, site progress, capital calls, distributions and documents. Part of Development OS.",
-};
+});
 
 export default function InvestorPortalPage() {
   return (

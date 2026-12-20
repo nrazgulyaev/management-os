@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import { DemoForm } from "@/components/os-site/pages/demo-form";
 import { Eyebrow, TwoTone } from "@/components/os-site/primitives";
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/demo", {
   title: "Book a demo",
   description:
     "A 30-minute walkthrough of Arconique OS on a sample portfolio, with time for your questions. We reply within one business day.",
-};
+});
 
 const AGENDA = [
   { t: "Your setup, in two minutes", d: "How many villas or projects you run, and where the work gets stuck today." },

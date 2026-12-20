@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import {
   CashForecastMock,
@@ -36,11 +37,11 @@ import {
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 import { PRICING_PLANS, PRICING_COPY } from "@/lib/marketing/pricing-tiers";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/products/development-os", {
   title: "Development OS · From land to handover",
   description:
     "Software for villa developers: budget and BOQ, construction, sales CRM, payment plans, investors and handover to management, in one system.",
-};
+});
 
 export default function DevelopmentOsPage() {
   const dev = PRICING_PLANS.find((p) => p.key === "development-only");

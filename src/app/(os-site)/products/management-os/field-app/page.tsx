@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import { FieldPhoneMock } from "@/components/os-site/mock-screens";
 import {
@@ -24,11 +25,11 @@ import {
 } from "@/components/os-site/primitives";
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/products/management-os/field-app", {
   title: "Field app · Turnovers, tasks and stock for villa staff",
   description:
     "A phone app for housekeepers, security and villa managers: today's tasks, turnover checklists, issue reports with photos and stock counts. Part of Management OS.",
-};
+});
 
 export default function FieldAppPage() {
   return (

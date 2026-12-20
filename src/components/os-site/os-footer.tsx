@@ -31,7 +31,10 @@ export function OsFooter() {
           ))}
         </div>
         <div className="mt-12 pt-6 flex flex-wrap justify-between gap-3 osx-small" style={{ borderTop: "1px solid var(--os-line)" }}>
-          <span>© {new Date().getFullYear()} Arconique. All rights reserved.</span>
+          <span>
+            © {new Date().getFullYear()}{" "}
+            <a href="https://arconique.com" className="hover:underline">Arconique</a>. All rights reserved.
+          </span>
           <span>Made in Bali for property teams everywhere.</span>
         </div>
       </div>

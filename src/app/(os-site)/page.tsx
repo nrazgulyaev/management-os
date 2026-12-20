@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -27,11 +28,11 @@ import {
 import { OS_ROUTES, PORTALS } from "@/components/os-site/site-nav";
 import { PRICING_PLANS } from "@/lib/marketing/pricing-tiers";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/", {
   title: { absolute: "Arconique OS · Software to build, sell and run villas" },
   description:
     "Two operating systems for property teams: Management OS for villa management companies and Development OS for developers — with portals for owners, investors, buyers, guests and staff.",
-};
+});
 
 export const dynamic = "force-dynamic";
 

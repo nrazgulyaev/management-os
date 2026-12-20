@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import { GuestPhoneMock } from "@/components/os-site/mock-screens";
 import {
@@ -24,11 +25,11 @@ import {
 } from "@/components/os-site/primitives";
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/products/management-os/guest-experience", {
   title: "Guest app & direct booking · Check-in, house guide and concierge",
   description:
     "A guest app on the phone with online check-in, house guide, services and an AI concierge, plus a direct booking page for commission-free reservations. Part of Management OS.",
-};
+});
 
 export default function GuestExperiencePage() {
   return (
