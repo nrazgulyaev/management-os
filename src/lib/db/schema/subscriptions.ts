@@ -168,6 +168,8 @@ export const orgSubscriptions = pgTable(
     purgedAt: timestamp("purged_at", { withTimezone: true }),
     reactivatedAt: timestamp("reactivated_at", { withTimezone: true }),
     reactivationCount: integer("reactivation_count").notNull().default(0),
+    /** Wave 7 — set when a Stripe payment fails; cleared on recovery. Drives dunning. */
+    pastDueSince: timestamp("past_due_since", { withTimezone: true }),
     stripeSubscriptionId: text("stripe_subscription_id"),
     stripeCustomerId: text("stripe_customer_id"),
     stripePriceId: text("stripe_price_id"),
@@ -282,3 +284,57 @@ export const planPackaging = pgTable(
 
 export type PlanPackaging = typeof planPackaging.$inferSelect;
 export type NewPlanPackaging = typeof planPackaging.$inferInsert;
+
+/** Wave 7 — invoices mirrored from Stripe billing webhooks (migration 0223). */
+export const billingInvoices = pgTable(
+  "billing_invoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    subscriptionId: uuid("subscription_id"),
+    stripeInvoiceId: text("stripe_invoice_id").notNull(),
+    number: text("number"),
+    status: text("status").notNull().default("open"),
+    currency: text("currency").notNull().default("usd"),
+    amountDueMinor: bigint("amount_due_minor", { mode: "bigint" }).notNull().default(0n),
+    amountPaidMinor: bigint("amount_paid_minor", { mode: "bigint" }).notNull().default(0n),
+    attemptCount: integer("attempt_count").notNull().default(0),
+    hostedInvoiceUrl: text("hosted_invoice_url"),
+    invoicePdfUrl: text("invoice_pdf_url"),
+    periodStart: timestamp("period_start", { withTimezone: true }),
+    periodEnd: timestamp("period_end", { withTimezone: true }),
+    invoiceCreatedAt: timestamp("invoice_created_at", { withTimezone: true }),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    lastStripeEventId: text("last_stripe_event_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("billing_invoices_org_stripe_uq").on(t.organizationId, t.stripeInvoiceId),
+    index("billing_invoices_org_created_idx").on(t.organizationId, t.invoiceCreatedAt),
+  ],
+);
+
+/** Wave 7 — dunning reminder idempotency gate (migration 0223). */
+export const billingDunningReminders = pgTable(
+  "billing_dunning_reminders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    subscriptionId: uuid("subscription_id").notNull(),
+    pastDueSince: timestamp("past_due_since", { withTimezone: true }).notNull(),
+    stageDay: integer("stage_day").notNull(),
+    kind: text("kind").notNull().default("reminder"),
+    recipients: integer("recipients").notNull().default(0),
+    emailStatus: text("email_status"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("billing_dunning_reminders_uq").on(t.subscriptionId, t.pastDueSince, t.stageDay),
+    index("billing_dunning_reminders_org_idx").on(t.organizationId),
+  ],
+);

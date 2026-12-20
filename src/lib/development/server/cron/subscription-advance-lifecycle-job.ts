@@ -29,6 +29,8 @@ export async function runSubscriptionAdvanceLifecycle(
     .where(
       and(
         sql`${orgSubscriptions.status} = 'grace'`,
+        // Internal/comp orgs are never suspended for non-payment.
+        sql`${orgSubscriptions.isInternalComp} = false`,
         lte(orgSubscriptions.gracePeriodEndsAt, now),
       ),
     );
