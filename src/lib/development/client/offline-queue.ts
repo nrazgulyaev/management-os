@@ -10,6 +10,17 @@
  * unit testing and reused server-side via the same code surface.
  */
 
+import {
+  drainPhotoQueue,
+  resetFailedPhotos,
+  summarizeQueue,
+  newClientId,
+  type PhotoStore,
+  type QueueSummary,
+  type QueuedPhotoState,
+  type UploadOutcome,
+} from "./photo-drain";
+
 const DB_NAME = "arconique-offline";
 const DB_VERSION = 1;
 const QUEUE_STORE = "queue";
@@ -26,7 +37,7 @@ export interface OfflineAction {
   lastFailureReason?: string;
 }
 
-export interface OfflinePhoto {
+export interface OfflinePhoto extends QueuedPhotoState {
   id: string;
   blob: Blob;
   metadata: {
@@ -38,6 +49,10 @@ export interface OfflinePhoto {
      *  the background-sync drain knows to attach via the existing
      *  /attachments registry instead of the site-report flow. */
     taskId?: string;
+    /** Generic attachment parent (preferred over taskId when set). The
+     *  server re-checks the parent belongs to the caller's org. */
+    target?: "task" | "checklist_item" | "maintenance_ticket";
+    targetId?: string;
     /** Stage 11.B.2 — geo fix at capture time (from <GeoCheckIn>). */
     geo?: {
       lat: number;
@@ -53,15 +68,7 @@ export interface OfflinePhoto {
 // ---------------------------------------------------------------------------
 
 export function generateClientActionId(): string {
-  // RFC 4122 v4 — uses crypto.randomUUID where available.
-  if (
-    typeof crypto !== "undefined" &&
-    typeof (crypto as Crypto).randomUUID === "function"
-  ) {
-    return (crypto as Crypto).randomUUID();
-  }
-  // Fallback (test env): millis + random.
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return newClientId();
 }
 
 export function isDuplicateAction(
@@ -166,6 +173,7 @@ export async function queueOfflinePhoto(input: {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+  notifyPhotoQueueChanged();
   return id;
 }
 
@@ -189,19 +197,29 @@ export async function clearPhoto(id: string): Promise<void> {
   });
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result as string;
-      // Strip the "data:<mime>;base64," prefix — the server wants raw base64.
-      const comma = result.indexOf(",");
-      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+export async function updateOfflinePhoto(
+  id: string,
+  patch: Partial<QueuedPhotoState>,
+): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(PHOTO_STORE, "readwrite");
+    const store = tx.objectStore(PHOTO_STORE);
+    const getReq = store.get(id);
+    getReq.onsuccess = () => {
+      const cur = getReq.result as OfflinePhoto | undefined;
+      if (cur) store.put({ ...cur, ...patch });
     };
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
   });
 }
+
+const idbPhotoStore: PhotoStore<OfflinePhoto> = {
+  list: getPendingPhotos,
+  remove: clearPhoto,
+  update: updateOfflinePhoto,
+};
 
 export interface PhotoDrainResult {
   uploaded: number;
@@ -209,82 +227,81 @@ export interface PhotoDrainResult {
   remaining: number;
 }
 
-/**
- * OFFLINE-FIELD-PHOTO-FIX — drain queued field photos to their server
- * endpoint. This is the missing consumer of `getPendingPhotos()` (the audit
- * found it had ZERO callers, so offline photos were stranded forever). Call
- * on field-app mount + on the `online` event. Photos tagged with `taskId` go
- * to the task-attachment endpoint; `siteReportId` photos to the site-report
- * endpoint. Each photo is deleted from IndexedDB ONLY on a 2xx response, so a
- * failed/offline upload stays queued and retries on the next drain — no data
- * loss. Never throws.
- */
-export async function drainPendingPhotos(): Promise<PhotoDrainResult> {
-  if (!isBrowser()) return { uploaded: 0, failed: 0, remaining: 0 };
-  let photos: OfflinePhoto[];
-  try {
-    photos = await getPendingPhotos();
-  } catch {
-    return { uploaded: 0, failed: 0, remaining: 0 };
-  }
-  // Offline — nothing to do; report what's still queued.
-  if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    return { uploaded: 0, failed: 0, remaining: photos.length };
-  }
+export const PHOTO_QUEUE_EVENT = "arconique:photo-queue-changed";
 
-  let uploaded = 0;
-  let failed = 0;
-  for (const photo of photos) {
-    const endpoint = photo.metadata.taskId
-      ? "/api/operations/task-photos/upload"
-      : photo.metadata.siteReportId
-        ? "/api/development/site-reports/photos/upload"
-        : null;
-    if (!endpoint) {
-      // No known destination — leave queued rather than silently drop.
-      failed++;
-      continue;
-    }
-    try {
-      const fileBase64 = await blobToBase64(photo.blob);
-      const mimeType = photo.blob.type || "image/jpeg";
-      const ext = (mimeType.split("/")[1] || "jpg").replace("jpeg", "jpg");
-      const common = {
-        caption: photo.metadata.description ?? null,
-        fileName: `${photo.id}.${ext}`,
-        mimeType,
-        sizeBytes: photo.blob.size,
-        fileBase64,
-        gpsLat: photo.metadata.geo?.lat ?? null,
-        gpsLng: photo.metadata.geo?.lng ?? null,
-      };
-      const payload = photo.metadata.taskId
-        ? { taskId: photo.metadata.taskId, ...common }
-        : { reportId: photo.metadata.siteReportId, ...common };
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
-        await clearPhoto(photo.id);
-        uploaded++;
-      } else {
-        // Server rejected (e.g. still offline-proxied / transient) — retry later.
-        failed++;
-      }
-    } catch {
-      // Network or encode failure — leave queued for the next drain.
-      failed++;
-    }
+function notifyPhotoQueueChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(PHOTO_QUEUE_EVENT));
   }
-  let remaining = photos.length;
+}
+
+export async function getPhotoQueueSummary(): Promise<QueueSummary> {
   try {
-    remaining = (await getPendingPhotos()).length;
+    return summarizeQueue(await getPendingPhotos());
+  } catch {
+    return { total: 0, waiting: 0, failed: 0 };
+  }
+}
+
+/** Mark all failed/backing-off photos for an immediate retry, then drain. */
+export async function retryFailedPhotos(): Promise<PhotoDrainResult> {
+  try {
+    await resetFailedPhotos(idbPhotoStore);
   } catch {
     /* ignore */
   }
-  return { uploaded, failed, remaining };
+  return drainPendingPhotos({ ignoreBackoff: true });
+}
+
+export async function discardOfflinePhoto(id: string): Promise<void> {
+  await clearPhoto(id);
+  notifyPhotoQueueChanged();
+}
+
+let draining: Promise<PhotoDrainResult> | null = null;
+
+export function isDrainingPhotos(): boolean {
+  return draining !== null;
+}
+
+/**
+ * Drain queued field photos through the SAME pipeline the online
+ * AttachmentUploader uses (signed upload URL -> PUT -> register), keyed by
+ * the photo's client id so a retry never duplicates. Single-flight; never
+ * throws. Photos are deleted from IndexedDB only after the server confirms.
+ */
+export function drainPendingPhotos(
+  opts: { ignoreBackoff?: boolean } = {},
+): Promise<PhotoDrainResult> {
+  if (draining) return draining;
+  draining = (async (): Promise<PhotoDrainResult> => {
+    if (!isBrowser()) return { uploaded: 0, failed: 0, remaining: 0 };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return {
+        uploaded: 0,
+        failed: 0,
+        remaining: (await getPhotoQueueSummary()).total,
+      };
+    }
+    notifyPhotoQueueChanged();
+    let r = { uploaded: 0, failed: 0, skipped: 0 };
+    try {
+      const { uploadQueuedPhoto } = await import("./photo-upload-client");
+      r = await drainPhotoQueue<OfflinePhoto>({
+        store: idbPhotoStore,
+        upload: (p): Promise<UploadOutcome> => uploadQueuedPhoto(p),
+        ignoreBackoff: opts.ignoreBackoff,
+      });
+    } catch {
+      /* IndexedDB unavailable */
+    }
+    const summary = await getPhotoQueueSummary();
+    notifyPhotoQueueChanged();
+    return { uploaded: r.uploaded, failed: r.failed, remaining: summary.total };
+  })().finally(() => {
+    draining = null;
+  });
+  return draining;
 }
 
 /**
@@ -301,6 +318,7 @@ export async function requestBackgroundSync(): Promise<void> {
     }).sync;
     if (syncReg) {
       await syncReg.register("sync-offline-queue");
+      await syncReg.register("sync-offline-photos");
     }
   } catch {
     // Background Sync unsupported — caller should fall through to immediate POST.

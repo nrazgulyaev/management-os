@@ -408,3 +408,10 @@ export type EditChecklistTemplateInput = z.input<
 export const deleteChecklistTemplateSchema = z.object({
   id: z.string().uuid(),
 });
+
+export const triageMaintenanceTicketSchema = z.object({
+  id: z.string().uuid(),
+  level: z.enum(["emergency", "today", "this_week", "whenever"]),
+  /** Required when the chosen level differs from the rule suggestion. */
+  reason: z.string().trim().max(500).optional().or(z.literal("")),
+});

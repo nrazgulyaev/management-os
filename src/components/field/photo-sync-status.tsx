@@ -1,0 +1,107 @@
+"use client";
+
+import * as React from "react";
+import { CloudUpload, AlertTriangle, RefreshCw } from "lucide-react";
+import {
+  PHOTO_QUEUE_EVENT,
+  drainPendingPhotos,
+  getPhotoQueueSummary,
+  isDrainingPhotos,
+  retryFailedPhotos,
+} from "@/lib/development/client/offline-queue";
+
+/**
+ * Offline photo queue: drives the background drain (mount, `online`,
+ * tab visibility, service-worker sync message, 60s poll) and renders an
+ * honest status: "N photos waiting", "uploading", or "N failed — retry".
+ * Renders nothing when the queue is empty.
+ */
+export function usePhotoSync(drive: boolean) {
+  const [summary, setSummary] = React.useState({ total: 0, waiting: 0, failed: 0 });
+  const [uploading, setUploading] = React.useState(false);
+
+  const refresh = React.useCallback(async () => {
+    setSummary(await getPhotoQueueSummary());
+    setUploading(isDrainingPhotos());
+  }, []);
+
+  const drain = React.useCallback(async () => {
+    setUploading(true);
+    await drainPendingPhotos();
+    await refresh();
+  }, [refresh]);
+
+  const retry = React.useCallback(async () => {
+    setUploading(true);
+    await retryFailedPhotos();
+    await refresh();
+  }, [refresh]);
+
+  React.useEffect(() => {
+    void refresh();
+    const onChange = () => void refresh();
+    window.addEventListener(PHOTO_QUEUE_EVENT, onChange);
+    if (!drive) {
+      return () => window.removeEventListener(PHOTO_QUEUE_EVENT, onChange);
+    }
+    const tryDrain = () => {
+      if (navigator.onLine) void drain();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") tryDrain();
+    };
+    const onSwMessage = (e: MessageEvent) => {
+      if (e.data && e.data.type === "drain-photos") tryDrain();
+    };
+    tryDrain();
+    window.addEventListener("online", tryDrain);
+    document.addEventListener("visibilitychange", onVisible);
+    navigator.serviceWorker?.addEventListener("message", onSwMessage);
+    const t = setInterval(tryDrain, 60_000);
+    return () => {
+      window.removeEventListener(PHOTO_QUEUE_EVENT, onChange);
+      window.removeEventListener("online", tryDrain);
+      document.removeEventListener("visibilitychange", onVisible);
+      navigator.serviceWorker?.removeEventListener("message", onSwMessage);
+      clearInterval(t);
+    };
+  }, [drive, drain, refresh]);
+
+  return { summary, uploading, retry };
+}
+
+export function PhotoSyncStatus({ drive = false }: { drive?: boolean }) {
+  const { summary, uploading, retry } = usePhotoSync(drive);
+  if (summary.total === 0) return null;
+  const plural = (n: number) => `${n} photo${n === 1 ? "" : "s"}`;
+  return (
+    <div
+      role="status"
+      className="flex items-center justify-between gap-2 rounded-md border border-line-soft bg-surface px-3 py-2 text-xs"
+    >
+      <span className="inline-flex items-center gap-1.5 text-ink-2">
+        {summary.failed > 0 ? (
+          <AlertTriangle className="w-3.5 h-3.5 text-danger" strokeWidth={1.75} />
+        ) : (
+          <CloudUpload className="w-3.5 h-3.5" strokeWidth={1.75} />
+        )}
+        {uploading
+          ? `Uploading ${plural(summary.waiting)}…`
+          : summary.failed > 0
+            ? `${plural(summary.failed)} failed to upload` +
+              (summary.waiting > 0 ? `, ${summary.waiting} waiting` : "")
+            : `${plural(summary.waiting)} waiting to upload`}
+      </span>
+      {summary.failed > 0 && !uploading && (
+        <button
+          type="button"
+          onClick={() => void retry()}
+          className="inline-flex items-center gap-1 min-h-[32px] px-2 rounded border border-line-soft text-ink hover:bg-muted/30"
+        >
+          <RefreshCw className="w-3 h-3" strokeWidth={1.75} />
+          Retry
+        </button>
+      )}
+    </div>
+  );
+}

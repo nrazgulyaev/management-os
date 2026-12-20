@@ -7,6 +7,7 @@ import { listVillas } from "@/features/villas/services";
 import { listProjects } from "@/features/projects/services";
 import { requireOrgId } from "@/features/auth/require-org";
 import { OperationsRowActions } from "@/components/dashboard/operations/operations-row-actions";
+import { compareByUrgency } from "@/features/maintenance/triage-pure";
 import { NoItemsYet } from "@/components/ui/primitives";
 
 export const metadata = { title: "Operations · Maintenance" };
@@ -19,6 +20,9 @@ export default async function MaintenancePage() {
     listVillas(),
     listProjects(),
   ]);
+  // Most urgent open tickets first (triage level, then least SLA time left).
+  const nowMs = Date.now();
+  tickets.sort((a, b) => compareByUrgency(a, b, nowMs));
   const villaOpts = villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }));
   const projectOpts = projects.map((p) => ({ id: p.id, label: p.name }));
   return (
@@ -31,7 +35,7 @@ export default async function MaintenancePage() {
           </div>
           <h1>Maintenance tickets</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Reported issues, repair triage, and parts coordination.
+            Reported issues, repair triage, and parts coordination. Sorted by urgency, then time left on the SLA.
           </p>
         </div>
         <div className="actions">
