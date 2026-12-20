@@ -157,3 +157,5 @@ export * from "./deal-room";
 export * from "./lead-nurture";
 export * from "./feasibility";
 export * from "./capital-raise";
+// Needs-attention inbox snooze/dismiss state (migration 0212).
+export * from "./attention";

@@ -81,6 +81,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
     icon: "home",
     items: [
       { href: "/dashboard", label: "Overview" },
+      { href: "/dashboard/attention", label: "Needs attention" },
       { href: "/dashboard/tasks", label: "My tasks" },
       { href: "/dashboard/setup", label: "Setup guide" },
     ],

@@ -1,0 +1,108 @@
+import "server-only";
+
+import { and, eq, sql } from "drizzle-orm";
+import { getDb } from "@/lib/db/client";
+import { attentionItemStates } from "@/lib/db/schema/attention";
+import { collectAttentionItems } from "./attention-signals";
+import {
+  applyStates,
+  countByKind,
+  rankItems,
+  type AttentionItem,
+  type ItemState,
+} from "./attention-pure";
+
+/** Snooze/dismiss rows for ONE user in ONE org. */
+export async function listItemStates(organizationId: string, userId: string): Promise<ItemState[]> {
+  const db = getDb();
+  if (!db) return [];
+  const rows = await db
+    .select()
+    .from(attentionItemStates)
+    .where(and(eq(attentionItemStates.organizationId, organizationId), eq(attentionItemStates.userId, userId)));
+  return rows.map((r) => ({
+    itemKey: r.itemKey,
+    fingerprint: r.fingerprint,
+    action: r.action as "snoozed" | "dismissed",
+    snoozedUntil: r.snoozedUntil,
+  }));
+}
+
+export interface AttentionInbox {
+  visible: (AttentionItem & { score: number })[];
+  hiddenCount: number;
+  counts: ReturnType<typeof countByKind>;
+  failedSources: string[];
+}
+
+export async function loadAttentionInbox(
+  organizationId: string,
+  userId: string | null,
+  now = new Date(),
+): Promise<AttentionInbox> {
+  const [{ items, failedSources }, states] = await Promise.all([
+    collectAttentionItems(organizationId),
+    userId ? listItemStates(organizationId, userId) : Promise.resolve([] as ItemState[]),
+  ]);
+  const { visible, hidden } = applyStates(items, states, now);
+  return {
+    visible: rankItems(visible),
+    hiddenCount: hidden.length,
+    counts: countByKind(visible),
+    failedSources,
+  };
+}
+
+/** Hidden (snoozed / dismissed, state unchanged) items, for the "Show hidden" view. */
+export async function loadHiddenItems(organizationId: string, userId: string, now = new Date()) {
+  const [{ items }, states] = await Promise.all([
+    collectAttentionItems(organizationId),
+    listItemStates(organizationId, userId),
+  ]);
+  const { hidden } = applyStates(items, states, now);
+  const byKey = new Map(states.map((s) => [s.itemKey, s]));
+  return rankItems(hidden).map((i) => ({ ...i, state: byKey.get(i.key)! }));
+}
+
+export async function upsertItemState(args: {
+  organizationId: string;
+  userId: string;
+  item: AttentionItem;
+  action: "snoozed" | "dismissed";
+  snoozedUntil: Date | null;
+}) {
+  const db = getDb();
+  if (!db) throw new Error("Database unavailable");
+  const { organizationId, userId, item, action, snoozedUntil } = args;
+  await db
+    .insert(attentionItemStates)
+    .values({
+      organizationId,
+      userId,
+      itemKey: item.key,
+      kind: item.kind,
+      entityId: item.entityId,
+      fingerprint: item.fingerprint,
+      action,
+      snoozedUntil,
+    })
+    .onConflictDoUpdate({
+      target: [attentionItemStates.organizationId, attentionItemStates.userId, attentionItemStates.itemKey],
+      set: { fingerprint: item.fingerprint, action, snoozedUntil, updatedAt: sql`now()` },
+    });
+}
+
+export async function deleteItemState(organizationId: string, userId: string, itemKeyValue: string) {
+  const db = getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db
+    .delete(attentionItemStates)
+    .where(
+      and(
+        eq(attentionItemStates.organizationId, organizationId),
+        eq(attentionItemStates.userId, userId),
+        eq(attentionItemStates.itemKey, itemKeyValue),
+      ),
+    );
+}
+
