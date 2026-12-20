@@ -80,9 +80,13 @@ function fmtIdrM(minor: bigint): string {
   const m = Number(minor) / IDR_MILLION_MINOR;
   return `${m.toFixed(1)}M`;
 }
+/** Compact IDR: 1.23B / 20.4M / 450K — never "0.02B" for small months. */
 function fmtIdrB(minor: bigint): string {
-  const b = Number(minor) / IDR_BILLION_MINOR;
-  return `${b.toFixed(2)}B`;
+  const idr = Number(minor) / 100;
+  if (Number(minor) >= IDR_BILLION_MINOR) return `${(Number(minor) / IDR_BILLION_MINOR).toFixed(2)}B`;
+  if (idr >= 1_000_000) return `${(idr / 1_000_000).toFixed(1)}M`;
+  if (idr >= 1_000) return `${Math.round(idr / 1_000)}K`;
+  return `${Math.round(idr)}`;
 }
 function fmtUsdK(usdMinor: bigint): string {
   const k = Number(usdMinor) / 100_000;
