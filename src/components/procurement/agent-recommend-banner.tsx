@@ -31,7 +31,7 @@ export function AgentRecommendBanner({
       </div>
       <div className="arb-body">
         <div className="arb-title">
-          vendor-matcher · award to <b>{winner}</b>
+          Recommendation · award to <b>{winner}</b>
         </div>
         <div className="arb-rationale">{rationale}</div>
       </div>
