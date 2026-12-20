@@ -12,6 +12,11 @@ import { listMaintenanceTicketAttachments } from "@/features/attachments/service
 import { listAppUsers } from "@/features/auth/users-service";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { formatMoneyMinor } from "@/lib/money";
+import { MaintenanceTriagePanel } from "@/components/operations/maintenance-triage-panel";
+import { TriageBadge } from "@/components/operations/triage-badge";
+import { suggestTriageForTicket } from "@/features/maintenance/triage-service";
+import { isTriageLevel } from "@/features/maintenance/triage-pure";
+import { requireOrgId } from "@/features/auth/require-org";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Maintenance ticket" };
@@ -29,6 +34,9 @@ export default async function MaintenanceTicketDetail({
   const ctx = await getCurrentUserContext();
   const canUpload = hasPermission(ctx, "attachments.write");
   const canAssign = hasPermission(ctx, "operations.assign");
+  const canTriage = hasPermission(ctx, "maintenance.write");
+  const suggestion = await suggestTriageForTicket(ticket, await requireOrgId());
+  const ticketOpen = !["resolved", "closed", "cancelled"].includes(ticket.status);
   const attachments = await listMaintenanceTicketAttachments(id);
   const users = canAssign
     ? (await listAppUsers()).filter((u) => u.status === "active")
@@ -94,6 +102,30 @@ export default async function MaintenanceTicketDetail({
           label="Resolved"
           value={ticket.resolvedAt ? ticket.resolvedAt.slice(0, 16).replace("T", " ") : <span className="text-ink-tertiary">—</span>}
         />
+      </div>
+
+      <div>
+        <div className="flex items-center gap-3 mb-2.5">
+          <div className="label">Triage</div>
+          <TriageBadge
+            triageLevel={ticket.triageLevel}
+            severity={ticket.severity}
+            status={ticket.status}
+            reportedAt={ticket.reportedAt}
+          />
+        </div>
+        <Card padding="default">
+          <MaintenanceTriagePanel
+            ticketId={ticket.id}
+            suggestedLevel={suggestion.level}
+            suggestedReason={suggestion.reason}
+            guestInHouse={suggestion.guestInHouse}
+            currentLevel={isTriageLevel(ticket.triageLevel) ? ticket.triageLevel : null}
+            currentReason={ticket.triageReason}
+            triagedAt={ticket.triageAt}
+            disabled={!canTriage || !ticketOpen}
+          />
+        </Card>
       </div>
 
       {canAssign && (

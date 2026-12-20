@@ -8,11 +8,11 @@ import {
   type CapturedPhoto,
   type GeoFix,
 } from "@/components/ui/primitives";
+import { PhotoSyncStatus } from "@/components/field/photo-sync-status";
 import {
   queueOfflinePhoto,
   requestBackgroundSync,
   drainPendingPhotos,
-  getPendingPhotos,
 } from "@/lib/development/client/offline-queue";
 
 /**
@@ -56,33 +56,17 @@ export function FieldCaptureBlock({
 }: FieldCaptureBlockProps) {
   const [photos, setPhotos] = React.useState<CapturedPhoto[]>([]);
   const [lastFix, setLastFix] = React.useState<GeoFix | null>(null);
-  const [queuedCount, setQueuedCount] = React.useState(0);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(
     null,
   );
   const [isOnline, setIsOnline] = React.useState(true);
 
-  // Upload any photos stranded in IndexedDB (from this or a prior session) and
-  // sync the queued badge to what's actually still pending. This is the client
-  // consumer of the offline photo queue — the audit found photos were never
-  // drained, so they were lost forever. Deletes only happen on a 2xx.
-  const drain = React.useCallback(async () => {
-    const result = await drainPendingPhotos();
-    setQueuedCount(result.remaining);
-  }, []);
-
+  // The field shell drives the drain (mount / online / visibility / SW sync);
+  // here we only track connectivity and nudge a drain after a capture.
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     setIsOnline(navigator.onLine);
-    // Seed the badge from IndexedDB, then drain anything stranded if online.
-    void getPendingPhotos()
-      .then((p) => setQueuedCount(p.length))
-      .catch(() => {});
-    if (navigator.onLine) void drain();
-    const onOnline = () => {
-      setIsOnline(true);
-      void drain();
-    };
+    const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
@@ -90,7 +74,7 @@ export function FieldCaptureBlock({
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
     };
-  }, [drain]);
+  }, []);
 
   async function onPhotoCapture(photo: CapturedPhoto) {
     setErrorMessage(null);
@@ -106,6 +90,8 @@ export function FieldCaptureBlock({
         blob: photo.file,
         metadata: {
           taskId,
+          target: "task",
+          targetId: taskId,
           villaId: villaId ?? undefined,
           description: photo.caption,
           geo: lastFix
@@ -117,11 +103,10 @@ export function FieldCaptureBlock({
             : undefined,
         },
       });
-      setQueuedCount((c) => c + 1);
-      // If online, upload immediately (client drain). Otherwise register a
-      // background-sync so the SW retries when connectivity returns.
+      // If online, upload immediately. Otherwise register a background-sync
+      // so the SW wakes the app to retry when connectivity returns.
       if (typeof navigator !== "undefined" && navigator.onLine) {
-        void drain();
+        void drainPendingPhotos();
       } else {
         try {
           await requestBackgroundSync();
@@ -177,9 +162,7 @@ export function FieldCaptureBlock({
           ) : (
             <WifiOff className="w-3 h-3" strokeWidth={1.75} />
           )}
-          {isOnline
-            ? `${queuedCount} queued`
-            : `Offline · ${queuedCount} queued, will sync`}
+          {isOnline ? "Online" : "Offline, photos will upload when back online"}
         </span>
       </header>
 
@@ -210,6 +193,8 @@ export function FieldCaptureBlock({
         onPhotoRemove={onPhotoRemove}
         label="Add photo"
       />
+
+      <PhotoSyncStatus />
 
       {errorMessage && (
         <p className="text-xs text-warning leading-relaxed">

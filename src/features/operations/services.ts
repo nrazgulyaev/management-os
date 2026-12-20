@@ -78,6 +78,11 @@ export interface MaintenanceTicketRow {
   taskId: string | null;
   assignedTo: string | null;
   assigneeName: string | null;
+  /** W6 triage — null until a human confirms a level. */
+  triageLevel: string | null;
+  triageSuggestedLevel: string | null;
+  triageReason: string | null;
+  triageAt: string | null;
 }
 
 export interface PreventiveScheduleRow {
@@ -333,6 +338,10 @@ export async function listMaintenanceTickets(opts?: {
     taskId: r.m.taskId,
     assignedTo: null,
     assigneeName: null,
+    triageLevel: r.m.triageLevel,
+    triageSuggestedLevel: r.m.triageSuggestedLevel,
+    triageReason: r.m.triageReason,
+    triageAt: r.m.triageAt?.toISOString() ?? null,
   }));
 }
 
@@ -412,6 +421,10 @@ export async function getMaintenanceTicketById(
     taskId: r.m.taskId,
     assignedTo: r.taskAssignedTo ?? null,
     assigneeName,
+    triageLevel: r.m.triageLevel,
+    triageSuggestedLevel: r.m.triageSuggestedLevel,
+    triageReason: r.m.triageReason,
+    triageAt: r.m.triageAt?.toISOString() ?? null,
   };
 }
 

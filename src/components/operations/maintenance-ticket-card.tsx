@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight, Wrench } from "lucide-react";
 import { MaintenanceStatusPill } from "./task-status-pill";
 import { PriorityPill } from "./priority-pill";
+import { TriageBadge } from "./triage-badge";
 
 export interface MaintenanceTicketCardData {
   id: string;
@@ -12,6 +13,7 @@ export interface MaintenanceTicketCardData {
   status: string;
   villaCode: string | null;
   reportedAt: string;
+  triageLevel?: string | null;
 }
 
 export function MaintenanceTicketCard({
@@ -34,6 +36,14 @@ export function MaintenanceTicketCard({
           <span className="text-[11px] text-ink-tertiary capitalize">
             {ticket.issueCategory}
           </span>
+        </div>
+        <div className="mt-1.5">
+          <TriageBadge
+            triageLevel={ticket.triageLevel ?? null}
+            severity={ticket.severity}
+            status={ticket.status}
+            reportedAt={ticket.reportedAt}
+          />
         </div>
         <div className="text-ink font-medium text-sm mt-2 flex items-center gap-2">
           <Wrench className="w-3.5 h-3.5 text-ink-tertiary" strokeWidth={1.75} />
