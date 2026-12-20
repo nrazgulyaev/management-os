@@ -151,3 +151,5 @@ export * from "./os-demo-requests";
 export * from "./oauth";
 // Dev OS unit board + shareable offers (migration 0207).
 export * from "./unit-board";
+// Dev OS Deal Room checklist + org closed days (migration 0208).
+export * from "./deal-room";
