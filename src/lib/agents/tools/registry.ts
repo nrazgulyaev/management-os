@@ -8,8 +8,8 @@ import "server-only";
  *
  * Per-agent allowlist: `AGENT_TOOL_ACCESS` maps agent_code -> permitted tool
  * names. Adding a tool to the registry does NOT make it callable by every
- * agent. Agents with no entry get no tools (chat agents stay tool-less until
- * listed here).
+ * agent. Agents with no entry get no tools. Draft tools (kind "draft") are
+ * never listed here: they are MCP / explicit-confirm only.
  */
 
 import type { Tool } from "ai";
@@ -47,6 +47,13 @@ export const AGENT_TOOL_ACCESS: Record<string, readonly string[]> = {
     "get_construction_expenses_for_date",
     "get_milestone_changes_for_date",
   ],
+  // In-app CHAT agents (user-facing, /api/agents/[id]/query). READ tools only:
+  // the chat UI has no preview + confirm step, so draft tools are never granted
+  // here. Per-tool app permissions are enforced for the signed-in user
+  // (toolContextFor -> principal "user"), so a user without finance.read cannot
+  // reach list_payment_schedule through the chat. Degrades gracefully: with no
+  // AI key / no entry the chat simply has no tools.
+  tax_assistant: ["list_payment_schedule", "list_capital_calls", "list_units"],
 };
 
 export function listRegisteredToolNames(): string[] {

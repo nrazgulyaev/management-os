@@ -5,10 +5,18 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { listTools, getToolDefinition } from "./registry";
-import { runToolDefinition, type ToolContext } from "./core";
+import { isDraftTool, runToolDefinition, type ToolContext } from "./core";
 
 const READ_ONLY_HINTS = {
   readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const;
+
+/** Draft tools write (a pending draft) but never destructively; same key = same draft. */
+const DRAFT_HINTS = {
+  readOnlyHint: false,
   destructiveHint: false,
   idempotentHint: true,
   openWorldHint: false,
@@ -23,7 +31,7 @@ export function registerRegistryOnMcp(server: McpServer, ctx: ToolContext) {
         title: def.title,
         description: def.description,
         ...(Object.keys(def.inputShape).length ? { inputSchema: def.inputShape } : {}),
-        annotations: READ_ONLY_HINTS,
+        annotations: isDraftTool(def) ? DRAFT_HINTS : READ_ONLY_HINTS,
       },
       (async (args: unknown): Promise<CallToolResult> => {
         const r = await runToolDefinition(def, ctx, args);
