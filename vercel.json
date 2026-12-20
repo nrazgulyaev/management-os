@@ -482,6 +482,12 @@
       "path": "/api/cron/trial-expiry-reminder",
       "requestMethod": "GET"
     },
+    "compliance-expiry-alerts": {
+      "schedule": "0 8 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/compliance-expiry-alerts",
+      "requestMethod": "GET"
+    },
     "dev-os-inventory-low-stock-alert": {
       "schedule": "0 9 * * *",
       "timezone": "Asia/Makassar",

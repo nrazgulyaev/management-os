@@ -123,6 +123,7 @@ import {
 import { runWarmRoutesJob } from "./warm-routes-job";
 import { runTrialStatusJob } from "./trial-status-job";
 import { runTrialExpiryReminderJob } from "./trial-expiry-reminder-job";
+import { runComplianceExpiryAlertsJob } from "@/features/compliance/job";
 import { ensureDefaultJobDefinitions } from "./services";
 import { acquireJobLock, releaseJobLock } from "./locks";
 import { recordSecurityEvent } from "@/features/security-baseline/security-events";
@@ -272,6 +273,8 @@ export const KNOWN_JOBS = new Set([
   "trial_status",
   // Stage 10.L — trial-expiry email reminder
   "trial_expiry_reminder",
+  // Villa compliance radar — daily expiry alerts
+  "compliance_expiry_alerts",
 ]);
 
 export type JobKey =
@@ -380,7 +383,8 @@ export type JobKey =
   | "subscription_purge_archived"
   | "warm_routes"
   | "trial_status"
-  | "trial_expiry_reminder";
+  | "trial_expiry_reminder"
+  | "compliance_expiry_alerts";
 
 /**
  * Dispatch table — maps job key to runner. Cron routes call into this
@@ -658,6 +662,8 @@ export async function executeJob(
         return runTrialStatusJob(handle);
       case "trial_expiry_reminder":
         return runTrialExpiryReminderJob(handle);
+      case "compliance_expiry_alerts":
+        return runComplianceExpiryAlertsJob(handle);
       default:
         // unreachable — KNOWN_JOBS keeps us honest
         throw new Error(`Unhandled job key: ${jobKey}`);
