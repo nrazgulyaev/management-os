@@ -113,6 +113,7 @@ export function ClaudeConnectorPanel({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [fullKey, setFullKey] = useState<string | null>(null);
+  const [allowDrafts, setAllowDrafts] = useState(false);
 
   const create = () => {
     setError(null);
@@ -121,7 +122,7 @@ export function ClaudeConnectorPanel({
         const res = await createApiKey({
           keyLabel: "Claude connector",
           keyType: "live",
-          scopes: ["mcp:read"],
+          scopes: allowDrafts ? ["mcp:read", "mcp:draft"] : ["mcp:read"],
           rateLimitPerMinute: 120,
         });
         if (!res.ok) {
@@ -160,8 +161,10 @@ export function ClaudeConnectorPanel({
         <p className="text-[13px] text-ink-2 max-w-[720px]">
           Lets Claude read this workspace — villas, bookings, arrivals and departures, turnovers,
           maintenance tickets, tasks, owner statements, payouts, and for developers the unit board,
-          leads, buyer payment schedules and capital calls. It is <strong>read-only</strong>: Claude
-          cannot create, change or delete anything, and every request is limited to this organization.
+          leads, buyer payment schedules and capital calls. It is <strong>read-only</strong> by default:
+          Claude cannot create, change or delete anything, and every request is limited to this organization.
+          A key created with &ldquo;Allow drafts&rdquo; can also propose a maintenance ticket, an inbox reply or a lead
+          follow-up as a <strong>draft</strong>; nothing is created or sent until a person approves it under AI drafts.
         </p>
       </section>
 
@@ -212,7 +215,11 @@ export function ClaudeConnectorPanel({
             <CopyField value={fullKey} />
           </div>
         ) : (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <label className="flex items-center gap-2 text-[13px] text-ink-2">
+              <input type="checkbox" checked={allowDrafts} onChange={(e) => setAllowDrafts(e.target.checked)} />
+              Allow drafts (Claude can propose tickets, replies, follow-ups for a person to approve)
+            </label>
             <Button type="button" onClick={create} disabled={pending} data-testid="claude-connector-create">
               <KeyRound className="w-4 h-4" strokeWidth={1.75} />
               {pending ? "Creating…" : "Create connector key"}

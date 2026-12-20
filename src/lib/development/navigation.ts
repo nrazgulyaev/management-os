@@ -354,6 +354,11 @@ export const developmentAppNav: NavGroup[] = [
         label: "Executive digests",
         icon: FileText,
       },
+      {
+        href: `${DEVELOPMENT_APP_PATH}/ai-drafts`,
+        label: "AI drafts",
+        icon: FileText,
+      },
     ],
   },
   {

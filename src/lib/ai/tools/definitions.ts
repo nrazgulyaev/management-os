@@ -128,7 +128,10 @@ tool(
       organization: o ?? null,
       scopes: ctx.principal.kind === "mcp" ? ctx.principal.scopes : undefined,
       today_bali: d?.today,
-      access: "read-only",
+      access:
+        ctx.principal.kind === "mcp" && ctx.principal.scopes.includes("mcp:draft")
+          ? "read + drafts (drafts are never applied until a person approves them in the app)"
+          : "read-only",
     });
   },
 );

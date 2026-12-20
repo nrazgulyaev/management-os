@@ -98,6 +98,7 @@ export const DEV_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: `${DEV}/reports`, label: "Visual reports" },
       { href: `${DEV}/risk-radar`, label: "Risk radar" },
       { href: `${DEV}/digests`, label: "Daily digests" },
+      { href: `${DEV}/ai-drafts`, label: "AI drafts" },
     ],
   },
   {
