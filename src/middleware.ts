@@ -103,6 +103,8 @@ export const PRODUCT_SUBDOMAINS = {
       // layout's `isSuperAdminContext()` check is the real security
       // boundary; the host is not.
       "/platform",
+      // Lead nurture email unsubscribe (migration 0209) — public, token-gated.
+      "/unsubscribe",
     ],
     defaultLanding: "/",
   },
@@ -111,6 +113,8 @@ export const PRODUCT_SUBDOMAINS = {
       "/development-os",
       // Shareable buyer offer links (sales_offers, migration 0207) — public, token-gated.
       "/offer",
+      // Lead nurture email unsubscribe (migration 0209) — public, token-gated.
+      "/unsubscribe",
       "/investor-portal",
       "/buyer-portal",
       "/vendor",

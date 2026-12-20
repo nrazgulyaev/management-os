@@ -78,6 +78,7 @@ import {
   runDevOsContentPublishScheduler,
   runDevOsManagerPerformanceRecompute,
   runDevOsMissedFollowupDetector,
+  runDevOsLeadNurture,
   runDevOsBaselineVarianceRecompute,
   runDevOsResourceConflictDetector,
   runDevOsProductivityAggregation,
@@ -213,6 +214,7 @@ export const KNOWN_JOBS = new Set([
   "dev_os_content_publish_scheduler",
   "dev_os_manager_performance_recompute",
   "dev_os_missed_followup_detector",
+  "dev_os_lead_nurture",
   // Development OS · Stage 5.H
   "dev_os_baseline_variance_recompute",
   "dev_os_resource_conflict_detector",
@@ -335,6 +337,7 @@ export type JobKey =
   | "dev_os_content_publish_scheduler"
   | "dev_os_manager_performance_recompute"
   | "dev_os_missed_followup_detector"
+  | "dev_os_lead_nurture"
   | "dev_os_baseline_variance_recompute"
   | "dev_os_resource_conflict_detector"
   | "dev_os_productivity_aggregation"
@@ -567,6 +570,8 @@ export async function executeJob(
         return runDevOsManagerPerformanceRecompute(handle);
       case "dev_os_missed_followup_detector":
         return runDevOsMissedFollowupDetector(handle);
+      case "dev_os_lead_nurture":
+        return runDevOsLeadNurture(handle);
       case "dev_os_baseline_variance_recompute":
         return runDevOsBaselineVarianceRecompute(handle);
       case "dev_os_resource_conflict_detector":

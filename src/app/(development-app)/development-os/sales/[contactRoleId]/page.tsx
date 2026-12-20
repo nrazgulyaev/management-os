@@ -27,6 +27,14 @@ import { getCurrentUserContext } from "@/features/auth/permissions";
 import { listDocuments } from "@/features/documents/services";
 import { LeadDocumentsTab } from "./_documents-tab";
 import { formatDate } from "@/lib/utils";
+import { requireOrgId } from "@/features/auth/require-org";
+import { safeQuery } from "@/lib/development/safe-query";
+import { LeadNurturePanel } from "@/components/development/sales/nurture-client";
+import {
+  getContactOptOut,
+  listEnrollmentsForLead,
+  listSequences,
+} from "@/lib/development/server/sales/nurture";
 
 export const metadata: Metadata = { title: "Lead · Development OS" };
 export const dynamic = "force-dynamic";
@@ -75,6 +83,12 @@ export default async function LeadDetailPage({
     ),
   ]);
   const canManageCrm = ctx.mode === "demo" || ctx.isInternal;
+  const orgId = await requireOrgId();
+  const [nurtureEnrollments, nurtureSequences, optOut] = await Promise.all([
+    safeQuery("nurture.lead", listEnrollmentsForLead(orgId, lead.roleId), []),
+    safeQuery("nurture.seqs", listSequences(orgId), []),
+    safeQuery("nurture.optout", getContactOptOut(orgId, lead.roleId), null),
+  ]);
 
   const crmActivity = [...crmContact, ...crmLead].sort((a, b) =>
     a.occurredAt < b.occurredAt ? 1 : a.occurredAt > b.occurredAt ? -1 : 0,
@@ -155,6 +169,14 @@ export default async function LeadDetailPage({
             <LeadStatusControl
               contactRoleId={lead.roleId}
               currentStatus={lead.status}
+            />
+            <LeadNurturePanel
+              contactRoleId={lead.roleId}
+              leadName={lead.fullName}
+              enrollments={nurtureEnrollments}
+              sequences={nurtureSequences.map((s) => ({ id: s.id, name: s.name, isActive: s.isActive }))}
+              optedOutAt={optOut?.optedOutAt ?? null}
+              optOutSource={optOut?.source ?? null}
             />
             <div className="rounded-md border border-line-soft bg-surface p-4 flex flex-col gap-2">
               <span className="text-label">Lead lineage</span>

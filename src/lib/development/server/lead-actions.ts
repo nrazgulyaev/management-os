@@ -30,6 +30,7 @@ import { recordCrmActivity } from "@/features/crm-activity/services";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { recordAuditEvent } from "@/features/audit/services";
 import { recordConversion } from "@/lib/marketing/service";
+import { autoEnrollNewLead } from "./sales/nurture-enroll";
 
 const createLeadSchema = z
   .object({
@@ -164,10 +165,14 @@ export async function createLead(formData: FormData): Promise<CreateLeadResult> 
     }
   }
 
-  // 3. Insert the lead role.
+  // 3. Insert the lead role. TENANCY — stamp the caller's org (a supplied
+  //    projectId was verified to be in that org above). Without it the role
+  //    was invisible in the org-scoped pipeline (backfilled by mig 0209).
+  const roleOrgId = await requireOrgId();
   const insertedRoles = await db
     .insert(contactRoles)
     .values({
+      organizationId: roleOrgId,
       contactId: contact.id,
       role: "lead",
       scope: data.projectId ? "project" : "global",
@@ -260,6 +265,10 @@ export async function createLead(formData: FormData): Promise<CreateLeadResult> 
       console.warn("[lead-actions] recordConversion(lead_created) failed", err);
     }
   }
+
+  // LEAD NURTURE (mig 0209) — enroll into active sequences with auto-enroll
+  // on for this project (or company-wide). Best effort, never blocks.
+  await autoEnrollNewLead(roleOrgId, role.id, data.projectId ?? null, null);
 
   return {
     ok: true,

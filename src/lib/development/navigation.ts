@@ -23,6 +23,7 @@ import {
   HandCoins,
   LayoutGrid,
   ListChecks,
+  Send,
   HardHat,
   Home,
   Inbox,
@@ -392,6 +393,11 @@ export const developmentAppNav: NavGroup[] = [
         href: `${DEVELOPMENT_APP_PATH}/sales/deals`,
         label: "Deals",
         icon: ListChecks,
+      },
+      {
+        href: `${DEVELOPMENT_APP_PATH}/sales/nurture`,
+        label: "Follow-ups",
+        icon: Send,
       },
       {
         href: `${DEVELOPMENT_APP_PATH}/reservations`,

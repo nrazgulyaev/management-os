@@ -44,6 +44,12 @@
       "path": "/api/cron/dev-os-whatsapp-inbound-processor",
       "requestMethod": "GET"
     },
+    "dev-os-lead-nurture": {
+      "schedule": "*/10 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-lead-nurture",
+      "requestMethod": "GET"
+    },
     "dev-os-bulk-import-processor": {
       "schedule": "*/5 * * * *",
       "timezone": "Asia/Makassar",

@@ -55,6 +55,12 @@ export const contacts = pgTable(
     /** Stage 3.D — WhatsApp routing flag (whatsapp_phone column added separately for E.164 normalised lookups). */
     whatsappPhone: text("whatsapp_phone"),
     prefersWhatsapp: boolean("prefers_whatsapp").notNull().default(false),
+    /** Migration 0209 — marketing opt-out (unsubscribe link, WhatsApp STOP, manual). */
+    marketingOptOutAt: timestamp("marketing_opt_out_at", { withTimezone: true }),
+    /** 'email_link' | 'whatsapp_stop' | 'manual' */
+    marketingOptOutSource: text("marketing_opt_out_source"),
+    /** Set when a user re-subscribes the contact; older STOP messages are ignored. */
+    marketingOptInAt: timestamp("marketing_opt_in_at", { withTimezone: true }),
     preferredLanguage: text("preferred_language").notNull().default("en"),
     /** 'email' | 'whatsapp' | 'phone' | 'in_person' */
     preferredCommunicationChannel: text("preferred_communication_channel"),

@@ -75,6 +75,8 @@ export interface DevOsEmailMessage {
   bodyText: string;
   fromName?: string;
   replyTo?: string;
+  /** Extra MIME headers (e.g. List-Unsubscribe for marketing mail). */
+  headers?: Record<string, string>;
   attachments?: Array<{
     /** Display filename in the email client. */
     filename: string;
@@ -160,6 +162,7 @@ async function callResend(
         text: msg.bodyText,
         html: msg.bodyHtml,
         reply_to: msg.replyTo,
+        headers: msg.headers,
         attachments: msg.attachments?.map((a) => ({
           filename: a.filename,
           content: a.content,
