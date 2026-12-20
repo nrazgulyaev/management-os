@@ -10,6 +10,11 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { DealRoomPanel } from "@/components/development/sales/deal-room-panel";
 import { getDealRoom } from "@/lib/development/server/sales/deal-room";
 import { safeQuery } from "@/lib/development/safe-query";
+import { EsignPanel } from "@/components/development/esign/esign-panel";
+import { listEnvelopes } from "@/lib/development/server/esign/envelope-service";
+import { getDb } from "@/lib/db/client";
+import { contacts } from "@/lib/db/schema/contacts";
+import { and, eq } from "drizzle-orm";
 import { DiscountProposalModalForm } from "@/components/development/sales/discount-proposal-modal-form";
 import {
   SignContractButton,
@@ -87,6 +92,23 @@ export default async function ContractDetailPage({
   if (!detail) notFound();
   const orgId = await requireOrgId();
   const dealRoom = await safeQuery("deal-room.detail", getDealRoom(orgId, id), null);
+
+  const esignEnvelopesList = await safeQuery("esign.list", listEnvelopes(orgId, id), []);
+  const contactRow = await safeQuery(
+    "esign.contact",
+    (async () => {
+      const db = getDb();
+      if (!db) return null;
+      const [c] = await db
+        .select({ email: contacts.email })
+        .from(contacts)
+        .where(and(eq(contacts.id, detail.contactId), eq(contacts.organizationId, orgId)))
+        .limit(1);
+      return c ?? null;
+    })(),
+    null,
+  );
+  const canSendEsign = ["draft", "pending_signature", "partial_signed"].includes(detail.status);
 
   const signedCount = detail.contracts.filter((c) => c.status === "signed").length;
 
@@ -286,6 +308,15 @@ export default async function ContractDetailPage({
           </div>
         </div>
       </section>
+
+      <EsignPanel
+        contractGroupId={id}
+        envelopes={esignEnvelopesList}
+        defaultName={detail.contactFullName}
+        defaultEmail={contactRow?.email ?? ""}
+        canSend={canSendEsign}
+        canEdit={!!ctx.appUser}
+      />
 
       <section>
         <div className="flex items-baseline justify-between mb-3">
