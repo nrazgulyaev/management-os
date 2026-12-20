@@ -9,6 +9,7 @@ import { getCurrentUserContext } from "@/features/auth/permissions";
 import { canUseAppSwitcher } from "@/features/auth/products-access";
 import { getCurrentOrgTrial } from "@/features/billing/trial-services";
 import { TrialBanner } from "@/components/billing/trial-banner";
+import { PastDueBanner } from "@/components/billing/past-due-banner";
 import { MobileTabbar } from "@/components/dashboard/mobile-tabbar";
 import { AppSwitcher } from "./app-switcher";
 import { humaniseRole } from "@/lib/role-display";
@@ -83,6 +84,7 @@ export async function DashboardShell({
       <DashboardSidebar />
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
         <DemoReadOnlyBanner />
+        <PastDueBanner />
         <BillingGraceBanner />
         {trial && <TrialBanner state={trial.state} />}
         <DashboardTopbar

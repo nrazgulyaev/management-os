@@ -11,6 +11,7 @@ import { canUseAppSwitcher } from "@/features/auth/products-access";
 import { countUnreadForCurrentUser } from "@/features/notifications/services";
 import { getCurrentOrgTrial } from "@/features/billing/trial-services";
 import { TrialBanner } from "@/components/billing/trial-banner";
+import { PastDueBanner } from "@/components/billing/past-due-banner";
 import { DevelopmentMobileTabbar } from "@/components/development/mobile-tabbar";
 import { AppSwitcher } from "@/components/layout/app-switcher";
 import { humaniseRole } from "@/lib/role-display";
@@ -82,6 +83,7 @@ export async function DevelopmentAppShell({
       <DevelopmentSidebar />
       <div className="flex-1 min-w-0 flex flex-col">
         <DemoReadOnlyBanner />
+        <PastDueBanner />
         <BillingGraceBanner />
         {trial && <TrialBanner state={trial.state} />}
         <DashboardTopbar

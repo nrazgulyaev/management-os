@@ -123,6 +123,7 @@ import {
 } from "@/lib/development/server/cron";
 import { runWarmRoutesJob } from "./warm-routes-job";
 import { runTrialStatusJob } from "./trial-status-job";
+import { runBillingDunningJob } from "./billing-dunning-job";
 import { runTrialExpiryReminderJob } from "./trial-expiry-reminder-job";
 import { runComplianceExpiryAlertsJob } from "@/features/compliance/job";
 import { ensureDefaultJobDefinitions } from "./services";
@@ -269,6 +270,7 @@ export const KNOWN_JOBS = new Set([
   "subscription_advance_lifecycle",
   "subscription_archive_expired",
   "subscription_purge_archived",
+  "billing_dunning",
   // Stage 8.E.1 — cold-start mitigation.
   "warm_routes",
   // Stage 10.I.6 — trial state machine
@@ -384,6 +386,7 @@ export type JobKey =
   | "subscription_advance_lifecycle"
   | "subscription_archive_expired"
   | "subscription_purge_archived"
+  | "billing_dunning"
   | "warm_routes"
   | "trial_status"
   | "trial_expiry_reminder"
@@ -659,6 +662,8 @@ export async function executeJob(
         return runSubscriptionAdvanceLifecycle(handle);
       case "subscription_archive_expired":
         return runSubscriptionArchiveExpired(handle);
+      case "billing_dunning":
+        return runBillingDunningJob(handle);
       case "subscription_purge_archived":
         return runSubscriptionPurgeArchived(handle);
       case "warm_routes":
