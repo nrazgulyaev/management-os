@@ -8,6 +8,7 @@ import { DetailRelated, type RelatedItem } from "@/components/dashboard/detail/d
 import { BookingDetailTabs } from "./_detail-client";
 import { BookingStatusActions } from "./_status-actions";
 import { BookingNotesEditor } from "./_notes-editor";
+import { CommitmentsPanel } from "@/components/concierge/commitments-panel";
 import { ExtendStayButton } from "./_extend-stay";
 import { AddGuestButton } from "./_guest-add";
 import { AddChargeButton } from "./_charge-add";
@@ -775,6 +776,8 @@ export default async function BookingDetailPage({
           </Row>
         </div>
       </div>
+
+      <CommitmentsPanel bookingId={b.id} />
 
       {chargesPanel(b, chargeLines)}
 

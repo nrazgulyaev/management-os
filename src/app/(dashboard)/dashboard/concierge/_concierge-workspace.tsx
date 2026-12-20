@@ -17,6 +17,7 @@ import {
 } from "@/features/guest-ai-concierge/quickactions-actions";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { HandoffBadge } from "@/components/dashboard/primitives";
+import { CommitmentsPanel } from "@/components/concierge/commitments-panel";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export interface SessionRow {
@@ -330,6 +331,12 @@ export function ConciergeWorkspace({ sessions }: { sessions: SessionRow[] }) {
             )
           )}
         </div>
+
+        {active && (
+          <div className="px-4 pb-3">
+            <CommitmentsPanel key={active.id} sessionId={active.id} />
+          </div>
+        )}
 
         {/* Spawn-work quick actions — contextual to the active session. */}
         <div className="ct-quick">

@@ -20,6 +20,7 @@ export const ATTENTION_KINDS = [
   "guest_message",
   "review_unanswered",
   "job_failed",
+  "commitment_due",
 ] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 
@@ -35,6 +36,7 @@ export const KIND_LABEL: Record<AttentionKind, string> = {
   guest_message: "Guest messages",
   review_unanswered: "Reviews to answer",
   job_failed: "Failed jobs",
+  commitment_due: "Guest promises due",
 };
 
 export type Severity = "critical" | "high" | "medium" | "low";
