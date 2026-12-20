@@ -42,7 +42,7 @@ export function CashflowForecast({ months, className }: CashflowForecastProps) {
   if (months.length === 0) {
     return (
       <div className={`cashflow-forecast empty${className ? ` ${className}` : ""}`}>
-        No forecast available. Run the cashflow-forecaster agent.
+        No forecast available yet.
       </div>
     );
   }

@@ -51,7 +51,7 @@ export default async function CapitalCallsListPage() {
         <EmptyState
           variant="caught-up"
           title="No active capital calls"
-          body="Calls drafted by the capital-call-drafter agent, or issued by finance, will appear here."
+          body="Capital calls issued by finance will appear here."
         />
       ) : (
         <div className="capital-calls-list">

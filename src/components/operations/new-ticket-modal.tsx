@@ -52,7 +52,7 @@ export function NewTicketModal({ open, onOpenChange, villas, onSubmit }: NewTick
         }
         glyphTone="accent"
         title="New ticket"
-        description="Open a maintenance ticket. The arrival-prep + maintenance-triage agents react automatically."
+        description="Open a maintenance ticket for a villa or project."
         onClose={() => onOpenChange(false)}
       />
       <ModalBody>
