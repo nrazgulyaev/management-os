@@ -64,7 +64,7 @@ export function OsHeader() {
         <details className="osx-menu lg:hidden">
           <summary className="osx-btn osx-btn-light osx-btn-sm" aria-label="Menu">Menu</summary>
           <div
-            className="absolute right-0 top-[calc(100%+10px)] w-[300px] rounded-[20px] p-3 flex flex-col gap-1"
+            className="absolute right-0 top-[calc(100%+10px)] w-[min(300px,calc(100vw-24px))] rounded-[20px] p-3 flex flex-col gap-1"
             style={{ background: "#fff", border: "1px solid var(--os-line)", boxShadow: "var(--os-shadow-lg)" }}
           >
             <Link href={OS_ROUTES.management} className="osx-menu-item">Management OS</Link>

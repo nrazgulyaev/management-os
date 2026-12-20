@@ -365,7 +365,10 @@
   gap: 12px;
 }
 @media (max-width: 720px) {
-  [data-product] .quick-action-grid { grid-template-columns: repeat(2, 1fr); }
+  [data-product] .quick-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  [data-product] .quick-action-grid { grid-template-columns: minmax(0, 1fr); }
 }
 /* 01-home.html: horizontal card — icon plate left, label + mono desc
    right. Icon 36px / radius 10px, label serif 14px, desc mono 10px. */

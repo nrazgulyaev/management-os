@@ -482,7 +482,7 @@ export default async function SalesManagerCabinetPage() {
                   href={`/development-os/ai-agents/marketing-assistant/outputs/${d.outputCode}`}
                   className="rounded-3xl border border-line-soft bg-gradient-ink-deep text-ink-inverse shadow-soft-card p-6 md:p-7 flex flex-col gap-3 hover:opacity-95 transition-opacity"
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[10px] font-mono uppercase tracking-[0.16em] opacity-70">
                       {d.channel}
                       {" · "}
