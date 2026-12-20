@@ -14,6 +14,8 @@ export function NewHandoverForm({ villas }: { villas: Array<{ id: string; label:
   const [code, setCode] = useState("");
   const [note, setNote] = useState("");
   const [owners, setOwners] = useState<HandoverOwner[]>([]);
+  const [snags, setSnags] = useState<{ open: number; critical: number; message: string | null } | null>(null);
+  const [ackSnags, setAckSnags] = useState(false);
   const [pending, startTransition] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const total = owners.reduce((s, o) => s + (Number(o.sharePercent) || 0), 0);
@@ -21,10 +23,15 @@ export function NewHandoverForm({ villas }: { villas: Array<{ id: string; label:
   function pickVilla(id: string) {
     setVillaId(id);
     setMsg(null);
+    setSnags(null);
+    setAckSnags(false);
     if (!id) return setOwners([]);
     startTransition(async () => {
       const res = await getHandoverDefaultsAction(id);
-      if (res.ok) setOwners(res.owners);
+      if (res.ok) {
+        setOwners(res.owners);
+        setSnags(res.openSnags);
+      }
       else setMsg({ ok: false, text: res.error });
     });
   }
@@ -41,6 +48,7 @@ export function NewHandoverForm({ villas }: { villas: Array<{ id: string; label:
         targetOrganizationCode: code,
         owners: owners.map((o) => ({ ...o, email: o.email || null })),
         note: note || undefined,
+        acknowledgeOpenSnags: ackSnags,
       });
       if (!res.ok) return setMsg({ ok: false, text: res.error });
       setMsg({ ok: true, text: "Handover sent. The management company will see it and accept it." });
@@ -48,6 +56,8 @@ export function NewHandoverForm({ villas }: { villas: Array<{ id: string; label:
       setOwners([]);
       setCode("");
       setNote("");
+      setSnags(null);
+      setAckSnags(false);
     });
   }
 
@@ -80,6 +90,21 @@ export function NewHandoverForm({ villas }: { villas: Array<{ id: string; label:
         </label>
       </div>
 
+      {villaId && snags && snags.open > 0 && (
+        <div className="rounded border border-danger/40 bg-danger/5 p-3 text-sm" role="alert">
+          <div className="font-medium text-danger">{snags.message}</div>
+          <p className="text-[12px] text-ink-3 mt-1">
+            Unresolved punch-list items go to the management company with the villa.{" "}
+            <a className="underline" href={`/development-os/punch-list?unit=${villaId}`} target="_blank" rel="noreferrer">
+              Review the snags
+            </a>
+          </p>
+          <label className="flex items-center gap-2 mt-2 text-[12px]">
+            <input type="checkbox" checked={ackSnags} onChange={(e) => setAckSnags(e.target.checked)} />
+            Hand over anyway with {snags.open} open snag{snags.open === 1 ? "" : "s"}
+          </label>
+        </div>
+      )}
       {villaId && (
         <div className="flex flex-col gap-2">
           <div className="text-sm text-ink-secondary">Owners and shares after handover</div>
@@ -149,7 +174,7 @@ export function NewHandoverForm({ villas }: { villas: Array<{ id: string; label:
         <button
           type="button"
           className="btn btn-accent btn-sm"
-          disabled={pending || !villaId || !code || owners.length === 0}
+          disabled={pending || !villaId || !code || owners.length === 0 || Boolean(snags && snags.open > 0 && !ackSnags)}
           onClick={submit}
         >
           {pending ? "Working…" : "Send handover"}

@@ -596,6 +596,11 @@ export const developmentAppNav: NavGroup[] = [
         icon: ShieldCheck,
       },
       {
+        href: `${DEVELOPMENT_APP_PATH}/punch-list`,
+        label: "Punch list",
+        icon: ShieldCheck,
+      },
+      {
         href: `${DEVELOPMENT_APP_PATH}/schedule`,
         label: "Schedule",
         icon: CalendarRange,
