@@ -54,18 +54,28 @@ export function ChangeOrderControls({
   code,
   status,
   requiredApprovalRole,
+  categories = [],
+  commitments = [],
+  defaultCategoryId = "",
+  defaultCommitmentId = "",
 }: {
   changeOrderId: string;
   slug: string;
   code: string;
   status: string;
   requiredApprovalRole: string | null;
+  categories?: Array<{ id: string; label: string }>;
+  commitments?: Array<{ id: string; label: string }>;
+  defaultCategoryId?: string;
+  defaultCommitmentId?: string;
 }) {
   const router = useRouter();
   const [pending, start] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
   const [collecting, setCollecting] = React.useState<Status | null>(null);
   const [note, setNote] = React.useState("");
+  const [categoryId, setCategoryId] = React.useState(defaultCategoryId);
+  const [commitmentId, setCommitmentId] = React.useState(defaultCommitmentId);
 
   const next = VALID_NEXT[(status as Status)] ?? [];
 
@@ -89,6 +99,8 @@ export function ChangeOrderControls({
         to,
         approvalNotes: to === "approved" ? withNote : undefined,
         rejectionReason: to === "rejected" ? withNote : undefined,
+        budgetCategoryId: to === "approved" && categoryId ? categoryId : undefined,
+        commitmentId: to === "approved" && commitmentId ? commitmentId : undefined,
       });
       if (!res.ok) {
         setError(res.error);
@@ -152,6 +164,22 @@ export function ChangeOrderControls({
             }
             className="w-full text-sm rounded border border-line-soft bg-surface px-2 py-1.5"
           />
+          {collecting === "approved" && (
+            <div className="space-y-2">
+              <p className="text-xs text-ink-secondary">
+                Where does the cost land? Choosing a category adds the cost to that category&apos;s revised budget;
+                choosing a commitment also raises the commitment value. Leave blank to apply later.
+              </p>
+              <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="w-full text-sm rounded border border-line-soft bg-surface px-2 py-1.5">
+                <option value="">Cost category (apply later)</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+              <select value={commitmentId} onChange={(e) => setCommitmentId(e.target.value)} className="w-full text-sm rounded border border-line-soft bg-surface px-2 py-1.5">
+                <option value="">No commitment (budget only)</option>
+                {commitments.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <button
               type="button"

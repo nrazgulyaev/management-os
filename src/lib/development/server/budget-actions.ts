@@ -62,6 +62,8 @@ export async function createBudgetLine(
       eq(devBudgetLines.projectId, parsed.projectId),
       eq(devBudgetLines.categoryId, parsed.categoryId),
       isNull(devBudgetLines.supersededAt),
+      // Change-order adjustment lines are never superseded by a manual edit.
+      eq(devBudgetLines.source, "original"),
     ];
     if (parsed.unitId) {
       conditions.push(eq(devBudgetLines.unitId, parsed.unitId));
@@ -143,6 +145,7 @@ export async function updateBudgetLine(
       categoryId: devBudgetLines.categoryId,
       unitId: devBudgetLines.unitId,
       budgetedAtCurrency: devBudgetLines.budgetedAtCurrency,
+      source: devBudgetLines.source,
     })
     .from(devBudgetLines)
     .innerJoin(projects, eq(projects.id, devBudgetLines.projectId))
@@ -154,6 +157,9 @@ export async function updateBudgetLine(
     )
     .limit(1);
   if (!old) throw new Error("Budget line not found");
+  if (old.source !== "original") {
+    throw new Error("This line comes from an approved change order; edit or cancel the change order instead.");
+  }
   // Reuse createBudgetLine semantics — supersedes the old row.
   return await createBudgetLine({
     projectId: old.projectId,
@@ -187,12 +193,16 @@ export async function deleteBudgetLine(id: string): Promise<void> {
     .select({
       projectId: devBudgetLines.projectId,
       categoryId: devBudgetLines.categoryId,
+      source: devBudgetLines.source,
     })
     .from(devBudgetLines)
     .innerJoin(projects, eq(projects.id, devBudgetLines.projectId))
     .where(and(eq(devBudgetLines.id, id), eq(projects.organizationId, orgId)))
     .limit(1);
   if (!line) throw new Error("Budget line not found");
+  if (line.source !== "original") {
+    throw new Error("This line comes from an approved change order; cancel the change order to remove it.");
+  }
 
   const [refs] = await db.execute(sql`
     SELECT

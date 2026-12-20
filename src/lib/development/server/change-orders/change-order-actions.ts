@@ -6,6 +6,13 @@ import { requireDb } from "@/lib/db/client";
 import { changeOrders } from "@/lib/db/schema/project-memory";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
+import { recordAuditEvent } from "@/features/audit/services";
+import {
+  applyChangeOrderInTx,
+  reverseChangeOrderInTx,
+  type ApplyCoResult,
+} from "../construction-money/change-order-budget";
 import {
   lookupRequiredApproval,
   type ApprovalThresholdRow,
@@ -62,9 +69,17 @@ export async function createChangeOrder(input: z.input<typeof createSchema>) {
   const db = requireDb();
   // HF-5: change_orders is multi-tenant — scope insert by org.
   const organizationId = await requireOrgId();
+  // The project must be this org's (a client-supplied id).
+  await assertRefsInOrg(db, organizationId, { projectId: parsed.projectId });
   const [{ count }] = await db
     .select({ count: sql<string>`COUNT(*)::text` })
-    .from(changeOrders);
+    .from(changeOrders)
+    .where(
+      and(
+        eq(changeOrders.projectId, parsed.projectId),
+        eq(changeOrders.organizationId, organizationId),
+      ),
+    );
   const year = new Date().getFullYear();
   const seq = String(Number(count ?? "0") + 1).padStart(3, "0");
   const changeOrderCode = `CO-${parsed.projectId.slice(0, 8)}-${year}-${seq}`;
@@ -97,6 +112,9 @@ const transitionSchema = z.object({
   to: z.enum(STATUSES),
   approvalNotes: z.string().nullable().optional(),
   rejectionReason: z.string().nullable().optional(),
+  /** On approve: cost category + (optional) commitment the cost lands in. */
+  budgetCategoryId: z.string().uuid().nullable().optional(),
+  commitmentId: z.string().uuid().nullable().optional(),
 });
 
 export async function transitionChangeOrder(
@@ -123,6 +141,12 @@ export async function transitionChangeOrder(
       `cannot transition change_order from '${current.status}' to '${parsed.to}'`,
     );
   }
+  if (parsed.budgetCategoryId || parsed.commitmentId) {
+    await assertRefsInOrg(db, organizationId, {
+      categoryId: parsed.budgetCategoryId ?? null,
+      commitmentLedgerId: parsed.commitmentId ?? null,
+    });
+  }
   const updates: Record<string, unknown> = {
     status: parsed.to,
     statusChangedAt: new Date(),
@@ -135,17 +159,56 @@ export async function transitionChangeOrder(
   if (parsed.to === "rejected") {
     updates.rejectionReason = parsed.rejectionReason ?? null;
   }
-  const [row] = await db
-    .update(changeOrders)
-    .set(updates)
-    .where(
-      and(
-        eq(changeOrders.id, parsed.changeOrderId),
-        eq(changeOrders.organizationId, organizationId),
-      ),
-    )
-    .returning();
-  return row;
+  // Status change + budget/commitment propagation are ONE transaction: an
+  // approved CO can never exist half-applied.
+  const out = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(changeOrders)
+      .set(updates)
+      .where(
+        and(
+          eq(changeOrders.id, parsed.changeOrderId),
+          eq(changeOrders.organizationId, organizationId),
+          eq(changeOrders.status, current.status),
+        ),
+      )
+      .returning();
+    if (!row) throw new Error("change_order changed concurrently; reload and retry");
+    let budget: ApplyCoResult | null = null;
+    let reversed = false;
+    if (parsed.to === "approved") {
+      budget = await applyChangeOrderInTx(tx, organizationId, ctx.appUser?.id ?? null, {
+        changeOrderId: row.id,
+        categoryId: parsed.budgetCategoryId ?? null,
+        commitmentId: parsed.commitmentId ?? null,
+        requireCategory: false,
+      });
+    } else if (parsed.to === "cancelled") {
+      reversed = (await reverseChangeOrderInTx(tx, organizationId, row.id)).reversed;
+    }
+    return { row, budget, reversed };
+  });
+  if (out.budget && out.budget.status === "applied") {
+    await recordAuditEvent({
+      organizationId,
+      actorUserId: ctx.appUser?.id ?? null,
+      action: "change_order.budget_applied",
+      entityType: "change_order",
+      entityId: out.row.id,
+      metadata: { budgetUsdMinor: out.budget.budgetUsdMinor.toString(), commitmentDeltaMinor: out.budget.commitmentDeltaMinor?.toString() ?? null },
+    });
+  }
+  if (out.reversed) {
+    await recordAuditEvent({
+      organizationId,
+      actorUserId: ctx.appUser?.id ?? null,
+      action: "change_order.budget_reversed",
+      entityType: "change_order",
+      entityId: out.row.id,
+      metadata: {},
+    });
+  }
+  return { ...out.row, budget: out.budget };
 }
 
 /**

@@ -12,6 +12,10 @@ import { listApprovalThresholds } from "@/lib/development/server/procurement/pro
 import { safeQuery } from "@/lib/development/safe-query";
 import { ChangeOrderControls } from "./_controls";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
+import { devCommitmentsLedger, devCostCategories } from "@/lib/db/schema/dev-finance";
+import { ChangeOrderBudgetPanel } from "@/components/development/construction-money/change-order-budget-panel";
 
 export const metadata: Metadata = { title: "Change order · Development OS" };
 export const dynamic = "force-dynamic";
@@ -72,6 +76,28 @@ export default async function ChangeOrderDetailPage({
     }
   }
 
+  const organizationId = await requireOrgId();
+  const [catRows, commitRows] = await Promise.all([
+    db
+      .select({ id: devCostCategories.id, code: devCostCategories.categoryCode, name: devCostCategories.displayName })
+      .from(devCostCategories)
+      .where(and(eq(devCostCategories.organizationId, organizationId), eq(devCostCategories.isActive, true)))
+      .orderBy(asc(devCostCategories.categoryCode)),
+    db
+      .select({ id: devCommitmentsLedger.id, code: devCommitmentsLedger.commitmentCode, desc: devCommitmentsLedger.description })
+      .from(devCommitmentsLedger)
+      .where(
+        and(
+          eq(devCommitmentsLedger.organizationId, organizationId),
+          eq(devCommitmentsLedger.projectId, co.projectId),
+          inArray(devCommitmentsLedger.status, ["open", "partially_paid"]),
+        ),
+      )
+      .orderBy(asc(devCommitmentsLedger.commitmentCode)),
+  ]);
+  const categoryOptions = catRows.map((c) => ({ id: c.id, label: `${c.code} - ${c.name}` }));
+  const commitmentOptions = commitRows.map((c) => ({ id: c.id, label: `${c.code} - ${c.desc}` }));
+
   return (
     <DevelopmentShell>
       <div className="page-header">
@@ -115,7 +141,33 @@ export default async function ChangeOrderDetailPage({
             code={decodeURIComponent(code)}
             status={co.status}
             requiredApprovalRole={requiredApprovalRole}
+            categories={categoryOptions}
+            commitments={commitmentOptions}
+            defaultCategoryId={co.budgetCategoryId ?? ""}
+            defaultCommitmentId={co.linkedCommitmentId ?? ""}
           />
+        </Card>
+      </div>
+
+      <div className="mt-[18px]">
+        <div className="label mb-2.5">Budget &amp; commitment effect</div>
+        <Card padding="default">
+          <ChangeOrderBudgetPanel
+            changeOrderId={co.id}
+            status={co.status}
+            impactMinor={co.costImpactMinor.toString()}
+            impactCurrency={co.costImpactCurrency ?? "IDR"}
+            applied={!!co.budgetAppliedAt}
+            reversed={!!co.budgetReversedAt}
+            appliedUsdMinor={co.budgetAppliedUsdMinor?.toString() ?? null}
+            categoryLabel={categoryOptions.find((c) => c.id === co.budgetCategoryId)?.label ?? null}
+            commitmentLabel={commitmentOptions.find((c) => c.id === co.linkedCommitmentId)?.label ?? null}
+            categories={categoryOptions}
+            commitments={commitmentOptions}
+          />
+          <p className="text-[11px] text-ink-tertiary mt-2">
+            <Link className="underline" href={`/development-os/finance/budget/${co.projectId}/cost-report`}>Open the project cost report</Link>
+          </p>
         </Card>
       </div>
 
@@ -125,7 +177,7 @@ export default async function ChangeOrderDetailPage({
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
             <Field
               label="Cost impact"
-              value={`${Number(co.costImpactMinor) >= 0 ? "+" : ""}$${(Number(co.costImpactMinor) / 100).toLocaleString()} ${co.costImpactCurrency}`}
+              value={`${Number(co.costImpactMinor) >= 0 ? "+" : ""}${(Number(co.costImpactMinor) / 100).toLocaleString()} ${co.costImpactCurrency}`}
             />
             <Field
               label="Schedule impact"

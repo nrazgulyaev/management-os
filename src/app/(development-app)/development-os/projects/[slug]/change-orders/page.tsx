@@ -94,6 +94,12 @@ export default async function ChangeOrdersPage({
             New change order
           </Link>
           <Link
+            href={`/development-os/finance/budget/${project.realProjectId}/cost-report`}
+            className="btn btn-secondary"
+          >
+            Cost report
+          </Link>
+          <Link
             href={`/development-os/projects/${slug}`}
             className="btn btn-secondary"
           >
@@ -120,6 +126,7 @@ export default async function ChangeOrdersPage({
                 <TH>Cost impact</TH>
                 <TH>Schedule</TH>
                 <TH>Status</TH>
+                <TH>Budget</TH>
                 <TH>Requested</TH>
               </TR>
             </THead>
@@ -145,7 +152,7 @@ export default async function ChangeOrdersPage({
                           : ""
                     }
                   >
-                    {Number(c.costImpactMinor) >= 0 ? "+" : ""}$
+                    {Number(c.costImpactMinor) >= 0 ? "+" : ""}
                     {(Number(c.costImpactMinor) / 100).toLocaleString()}{" "}
                     {c.costImpactCurrency}
                   </TDNum>
@@ -165,6 +172,15 @@ export default async function ChangeOrdersPage({
                     <HandoffBadge tone={STATUS_TONE[c.status] ?? "soft"}>
                       {c.status}
                     </HandoffBadge>
+                  </TD>
+                  <TD className="text-xs">
+                    {c.budgetAppliedAt && !c.budgetReversedAt
+                      ? "Applied"
+                      : c.budgetReversedAt
+                        ? "Reversed"
+                        : ["approved", "in_progress", "completed"].includes(c.status)
+                          ? "Not applied"
+                          : "-"}
                   </TD>
                   <TD className="text-xs">{c.requestedAt}</TD>
                 </TR>
