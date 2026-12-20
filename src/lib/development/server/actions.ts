@@ -1,5 +1,6 @@
 "use server";
 
+import { limitBlockMessage } from "@/lib/billing/entitlements";
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -76,6 +77,10 @@ export async function createDevelopmentProject(
   // HF-5: scope inserts to caller's org so projectPhases (multi-tenant)
   // gets a valid organization_id.
   const organizationId = await requireOrgId();
+  const planBlock = await limitBlockMessage(organizationId, "limit.project_count", {
+    action: "createDevelopmentProject",
+  });
+  if (planBlock) return { ok: false, error: planBlock } as CreateProjectResult;
 
   try {
     const inserted = await db

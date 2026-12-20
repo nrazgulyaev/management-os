@@ -203,6 +203,9 @@ export default async function PlatformBillingPage({
           title="Billing console"
           subtitle="Subscription billing per org — plan, derived billing state and MRR from the plan catalog. No payment provider is connected yet, so there are no invoices or payments here; see the band below for what unlocks at launch."
         />
+        <Link href="/platform/billing/entitlements" className="text-sm underline mt-2 inline-block">
+          Plan limits &amp; would-block events →
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">

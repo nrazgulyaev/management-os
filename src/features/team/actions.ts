@@ -18,6 +18,7 @@
  * "Invite teammate" would have landed in the operator's org).
  */
 
+import { limitBlockMessage } from "@/lib/billing/entitlements";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
@@ -174,6 +175,11 @@ export async function inviteTeamMemberAction(
     .then((rows) => rows[0]);
   if (!orgRow) return { ok: false, error: "Organization not found." };
   const org = { id: orgId, name: orgRow.name };
+
+  const seatBlock = await limitBlockMessage(orgId, "limit.user_seats", {
+    action: "inviteTeamMemberAction",
+  });
+  if (seatBlock) return { ok: false, error: seatBlock };
 
   const now = new Date();
   const token = newToken();

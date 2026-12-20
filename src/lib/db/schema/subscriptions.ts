@@ -282,3 +282,34 @@ export const planPackaging = pgTable(
 
 export type PlanPackaging = typeof planPackaging.$inferSelect;
 export type NewPlanPackaging = typeof planPackaging.$inferInsert;
+
+/** W7 — would-block / blocked observations for plan limits (migration 0221). */
+export const entitlementEvents = pgTable(
+  "entitlement_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    limitCode: text("limit_code").notNull(),
+    planCode: text("plan_code"),
+    decision: text("decision").notNull(),
+    mode: text("mode").notNull(),
+    limitValue: bigint("limit_value", { mode: "bigint" }),
+    currentValue: bigint("current_value", { mode: "bigint" }).notNull().default(0n),
+    requested: bigint("requested", { mode: "bigint" }).notNull().default(1n),
+    action: text("action"),
+    eventDay: text("event_day").notNull(),
+    hits: integer("hits").notNull().default(1),
+    firstAt: timestamp("first_at", { withTimezone: true }).notNull().defaultNow(),
+    lastAt: timestamp("last_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("entitlement_events_org_limit_day_uniq").on(
+      t.organizationId,
+      t.limitCode,
+      t.eventDay,
+      t.decision,
+    ),
+  ],
+);

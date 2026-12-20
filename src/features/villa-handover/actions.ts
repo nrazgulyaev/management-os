@@ -16,6 +16,7 @@
  * receiving company until its own admin accepts.
  */
 
+import { limitBlockMessage } from "@/lib/billing/entitlements";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
@@ -304,6 +305,18 @@ export async function acceptHandoverAction(
   if (!myProducts?.includes("mgmt")) {
     return { ok: false, error: "Handovers are accepted by a Management OS company." };
   }
+
+  // Plan limits: accepting adds one villa (and a project when none chosen).
+  if (!data.projectId) {
+    const pb = await limitBlockMessage(auth.orgId, "limit.project_count", {
+      action: "acceptHandoverAction",
+    });
+    if (pb) return { ok: false, error: pb };
+  }
+  const vb = await limitBlockMessage(auth.orgId, "limit.villa_count", {
+    action: "acceptHandoverAction",
+  });
+  if (vb) return { ok: false, error: vb };
 
   // The accepting company's OWN 'villa' type (created on first use).
   const villaTypeId = await ensureOrgAssetTypeId(db, auth.orgId, "villa");

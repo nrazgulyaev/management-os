@@ -18,6 +18,7 @@
  * (migration 0199) — grants hang off that row, never the other company's.
  */
 
+import { limitBlockMessage } from "@/lib/billing/entitlements";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
@@ -166,6 +167,11 @@ export async function addStaffMemberAction(
       error: "This person is already in your team. Change their role in the list below.",
     };
   }
+
+  const seatBlock = await limitBlockMessage(orgId, "limit.user_seats", {
+    action: "addStaffMemberAction",
+  });
+  if (seatBlock) return { ok: false, error: seatBlock };
 
   const admin = getSupabaseAdmin();
   if (!admin) return { ok: false, error: "Sign-in service is not configured." };

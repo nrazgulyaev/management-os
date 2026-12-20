@@ -191,6 +191,11 @@ export default async function UpgradePage({
               ? `Your workspace is on the ${currentPackagingKey} packaging. Switching takes effect at the next billing cycle.`
               : "Pick a packaging to activate your workspace."}
           </p>
+          <p className="text-[13px] mt-2">
+            <Link href="/dashboard/billing/usage" className="underline">
+              Plan &amp; usage →
+            </Link>
+          </p>
         </div>
       </div>
 

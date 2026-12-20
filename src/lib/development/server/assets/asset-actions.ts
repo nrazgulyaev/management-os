@@ -1,5 +1,6 @@
 import "server-only";
 
+import { limitBlockMessage } from "@/lib/billing/entitlements";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
@@ -108,6 +109,11 @@ export async function createAsset(input: z.input<typeof createAssetSchema>) {
   if (!type.isActive) {
     throw new Error(`asset type '${parsed.assetTypeKey}' is inactive`);
   }
+
+  const planBlock = await limitBlockMessage(organizationId, "limit.villa_count", {
+    action: "createAsset",
+  });
+  if (planBlock) throw new Error(planBlock);
 
   const [row] = await db
     .insert(villas)
