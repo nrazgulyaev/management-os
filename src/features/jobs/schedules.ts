@@ -74,6 +74,7 @@ export const SCHEDULES: Record<string, ScheduleEntry> = {
   // ── Nightly recomputes / housekeeping (01:00–05:59) ─────────────────────
   "refresh-fx-daily": { path: "/api/cron/refresh-fx-daily", cron: "0 1 * * *" },
   "dev-os-fx-snapshot": { path: "/api/cron/dev-os-fx-snapshot", cron: "10 1 * * *" },
+  "dev-os-market-signal-snapshot": { path: "/api/cron/dev-os-market-signal-snapshot", cron: "40 1 * * *" },
   "ai-aggregate-daily": { path: "/api/cron/ai-aggregate-daily", cron: "20 1 * * *" },
   "dev-os-ai-memory-aggregator": { path: "/api/cron/dev-os-ai-memory-aggregator", cron: "0 2 * * *" },
   "dev-os-failed-subscriptions-cleanup": { path: "/api/cron/dev-os-failed-subscriptions-cleanup", cron: "10 2 * * *" },

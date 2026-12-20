@@ -10,6 +10,9 @@ import { Pencil, CalendarDays } from "lucide-react";
 import { getVillaById } from "@/features/villas/services";
 import { archiveVillaAction, unarchiveVillaAction } from "@/features/villas/actions";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { requireOrgId } from "@/features/auth/require-org";
+import { MarketSignalCard } from "@/components/market-signal/market-signal-card";
+import { getLatestAreaSignal, getVillaArea, marketSignalUrl } from "@/lib/market-signal/server/market-signal";
 import {
   formatCoordinates,
   googleDirectionsUrl,
@@ -29,6 +32,19 @@ export default async function VillaDetailPage({
   notFoundUnlessUuid(id);
   const villa = await getVillaById(id);
   if (!villa) notFound();
+
+  // External rental-demand signal for the villa's area (org-scoped lookup).
+  let signalArea: Awaited<ReturnType<typeof getVillaArea>> = null;
+  let signal: Awaited<ReturnType<typeof getLatestAreaSignal>> = null;
+  const signalEnabled = marketSignalUrl() !== null;
+  if (villa.source === "db") {
+    try {
+      signalArea = await getVillaArea(await requireOrgId(), villa.id);
+      signal = signalEnabled && signalArea ? await getLatestAreaSignal(signalArea) : null;
+    } catch {
+      signalArea = null;
+    }
+  }
 
   return (
     <div className="flex flex-col gap-10">
@@ -118,6 +134,10 @@ export default async function VillaDetailPage({
           }
         />
       </div>
+
+      {villa.source === "db" && (
+        <MarketSignalCard area={signalArea} enabled={signalEnabled} signal={signal} />
+      )}
 
       <div className="rounded-md border border-line-soft bg-surface p-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

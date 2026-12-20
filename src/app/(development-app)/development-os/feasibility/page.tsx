@@ -8,6 +8,8 @@ import { safeQuery } from "@/lib/development/safe-query";
 import { listFeasibilityProjects, listModels } from "@/lib/development/server/feasibility/feasibility";
 import { computeFeasibility, fmtPct, fmtUsd, validateInputs } from "@/lib/development/feasibility/feasibility-pure";
 import { formatDate } from "@/lib/utils";
+import { MarketSignalCard } from "@/components/market-signal/market-signal-card";
+import { getLatestAreaSignal, listOrgProjectAreas, marketSignalUrl } from "@/lib/market-signal/server/market-signal";
 
 /**
  * Project feasibility models: land + build + sales → profit, IRR, max land
@@ -22,6 +24,12 @@ export default async function FeasibilityPage() {
     safeQuery("feasibility.models", listModels(orgId), []),
     safeQuery("feasibility.projects", listFeasibilityProjects(orgId), []),
   ]);
+
+  const signalEnabled = marketSignalUrl() !== null;
+  const areaGroups = await safeQuery("feasibility.market-areas", listOrgProjectAreas(orgId), []);
+  const areaSignals = await Promise.all(
+    areaGroups.map(async (g) => ({ ...g, signal: signalEnabled ? await getLatestAreaSignal(g.area) : null })),
+  );
 
   return (
     <DevelopmentShell>
@@ -93,6 +101,20 @@ export default async function FeasibilityPage() {
             </table>
           )}
         </section>
+
+        {areaSignals.length > 0 && (
+          <div className="grid gap-4 md:grid-cols-2">
+            {areaSignals.map((g) => (
+              <MarketSignalCard
+                key={g.area}
+                area={g.area}
+                enabled={signalEnabled}
+                signal={g.signal}
+                context={`Your projects here: ${g.projects.slice(0, 4).join(", ")}`}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </DevelopmentShell>
   );

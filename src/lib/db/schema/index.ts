@@ -170,3 +170,4 @@ export * from "./dev-photo-uploads";
 export * from "./esign-envelopes";
 export * from "./concierge-commitments";
 export * from "./ai-drafts";
+export * from "./market-signal";
