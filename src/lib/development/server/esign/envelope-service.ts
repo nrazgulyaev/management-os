@@ -39,7 +39,12 @@ import {
   type ContractSnapshot,
 } from "@/lib/esign/envelope-pure";
 import { isPlausibleSignerName, normalizeSignerName } from "@/lib/esign/agreement";
-import { getBuyerEsignProvider, type DeliveryOutcome } from "@/lib/esign/envelope-provider";
+import {
+  getBuyerEsignProvider,
+  type DeliveryOutcome,
+  type OtpChannel,
+  type OtpChannelOption,
+} from "@/lib/esign/envelope-provider";
 
 type Db = NonNullable<ReturnType<typeof getDb>>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -378,7 +383,27 @@ export async function getEvidence(
 
 // ---- signer (token) side ----------------------------------------------------------------
 
-async function findByToken(w: Writer, token: string): Promise<EsignEnvelope | null> {
+/**
+ * How a signer addresses their envelope: the secret emailed link token, or —
+ * for a logged-in buyer in the portal — the envelope id plus the org. The
+ * `{envelopeId}` form carries NO authority of its own: only the buyer-portal
+ * actions build it, after proving the envelope belongs to the session's buyer.
+ * OTP + typed name + consent are required either way.
+ */
+export type EnvelopeRef = string | { envelopeId: string; organizationId: string };
+
+const viaOf = (ref: EnvelopeRef): "link" | "portal" => (typeof ref === "string" ? "link" : "portal");
+
+async function findByToken(w: Writer, ref: EnvelopeRef): Promise<EsignEnvelope | null> {
+  if (typeof ref !== "string") {
+    const [r] = await w
+      .select()
+      .from(esignEnvelopes)
+      .where(and(eq(esignEnvelopes.id, ref.envelopeId), eq(esignEnvelopes.organizationId, ref.organizationId)))
+      .limit(1);
+    return r ?? null;
+  }
+  const token = ref;
   if (typeof token !== "string" || token.length < 20 || token.length > 200) return null;
   const [row] = await w
     .select()
@@ -442,10 +467,12 @@ export interface SignerView {
   consentText: string;
   otpMaxAttempts: number;
   otpTtlMinutes: number;
+  /** Channels the one-time code can be sent on for this envelope right now. */
+  otpChannels: OtpChannelOption[];
 }
 
 export async function viewByToken(
-  token: string,
+  token: EnvelopeRef,
   ctx: RequestCtx,
 ): Promise<{ ok: true; view: SignerView } | Fail> {
   const db = getDb();
@@ -453,6 +480,13 @@ export async function viewByToken(
   const e = await findByToken(db, token);
   if (!e) return { ok: false, code: "not_found", error: "This signing link is not valid." };
   const now = new Date();
+  const channels = await getBuyerEsignProvider()
+    .availableOtpChannels({
+      organizationId: e.organizationId,
+      contractGroupId: e.contractGroupId,
+      signerEmail: e.signerEmail,
+    })
+    .catch(() => [{ channel: "email" as const, hint: maskEmail(e.signerEmail) }]);
   const base = (status: string, row: EsignEnvelope): SignerView => ({
     status,
     documentTitle: row.documentTitle,
@@ -467,6 +501,7 @@ export async function viewByToken(
     consentText: ESIGN_CONSENT_TEXT,
     otpMaxAttempts: ESIGN_OTP_MAX_ATTEMPTS,
     otpTtlMinutes: ESIGN_OTP_TTL_MINUTES,
+    otpChannels: channels,
   });
   const st = effectiveStatus(e, now);
   if (st === "signed") return { ok: true, view: base(st, e) };
@@ -488,18 +523,22 @@ export async function viewByToken(
       .returning();
     if (upd) {
       row = upd;
-      await logEvent(db, e, "viewed", ctx);
-      await audit(e, "esign.envelope.viewed", null, ctx, { documentHash: e.documentHash });
+      await logEvent(db, e, "viewed", ctx, { via: viaOf(token) });
+      await audit(e, "esign.envelope.viewed", null, ctx, { documentHash: e.documentHash, via: viaOf(token) });
     }
   }
   return { ok: true, view: base(effectiveStatus(row, now), row) };
 }
 
 export type OtpSendResult =
-  | { ok: true; delivery: DeliveryOutcome; to: string; expiresMinutes: number }
+  | { ok: true; delivery: DeliveryOutcome; to: string; channel: OtpChannel; expiresMinutes: number }
   | (Fail & { retryInSeconds?: number });
 
-export async function requestOtp(token: string, ctx: RequestCtx): Promise<OtpSendResult> {
+export async function requestOtp(
+  token: EnvelopeRef,
+  ctx: RequestCtx,
+  channel: OtpChannel = "email",
+): Promise<OtpSendResult> {
   const db = getDb();
   if (!db) return { ok: false, error: "Not available." };
   const e = await findByToken(db, token);
@@ -521,6 +560,16 @@ export async function requestOtp(token: string, ctx: RequestCtx): Promise<OtpSen
         };
   }
   const provider = getBuyerEsignProvider();
+  if (channel !== "email") {
+    const avail = await provider.availableOtpChannels({
+      organizationId: e.organizationId,
+      contractGroupId: e.contractGroupId,
+      signerEmail: e.signerEmail,
+    });
+    if (!avail.some((c) => c.channel === channel)) {
+      return { ok: false, code: "channel_unavailable", error: "That delivery channel is not available. Use email instead." };
+    }
+  }
   const code = generateOtp();
   const salt = generateSalt();
   // Claim the send slot atomically (guards double-click / parallel requests).
@@ -532,7 +581,7 @@ export async function requestOtp(token: string, ctx: RequestCtx): Promise<OtpSen
       otpExpiresAt: otpExpiry(now),
       otpAttempts: 0,
       otpSentCount: e.otpSentCount + 1,
-      otpChannel: "email",
+      otpChannel: channel,
       otpLastSentAt: now,
       updatedAt: now,
     })
@@ -553,15 +602,22 @@ export async function requestOtp(token: string, ctx: RequestCtx): Promise<OtpSen
     code,
     expiresMinutes: ESIGN_OTP_TTL_MINUTES,
     documentTitle: e.documentTitle,
+    channel,
+    contractGroupId: e.contractGroupId,
   });
-  await logEvent(db, e, "otp_sent", ctx, { channel: "email", to: maskEmail(e.signerEmail), delivery: delivery.status });
-  await audit(e, "esign.otp.sent", null, ctx, { channel: "email", delivery: delivery.status });
-  return { ok: true, delivery, to: maskEmail(e.signerEmail), expiresMinutes: ESIGN_OTP_TTL_MINUTES };
+  const via = viaOf(token);
+  await logEvent(db, e, "otp_sent", ctx, { channel, to: maskEmail(e.signerEmail), delivery: delivery.status, via });
+  await audit(e, "esign.otp.sent", null, ctx, { channel, delivery: delivery.status, via });
+  const options = await provider
+    .availableOtpChannels({ organizationId: e.organizationId, contractGroupId: e.contractGroupId, signerEmail: e.signerEmail })
+    .catch(() => []);
+  const to = options.find((o) => o.channel === channel)?.hint ?? maskEmail(e.signerEmail);
+  return { ok: true, delivery, to, channel, expiresMinutes: ESIGN_OTP_TTL_MINUTES };
 }
 
 export type OtpVerifyResult = { ok: true } | (Fail & { attemptsLeft?: number });
 
-export async function verifyOtp(token: string, submitted: string, ctx: RequestCtx): Promise<OtpVerifyResult> {
+export async function verifyOtp(token: EnvelopeRef, submitted: string, ctx: RequestCtx): Promise<OtpVerifyResult> {
   const db = getDb();
   if (!db) return { ok: false, error: "Not available." };
   const e = await findByToken(db, token);
@@ -634,7 +690,7 @@ export type SignResult =
   | Fail;
 
 export async function signByToken(
-  token: string,
+  token: EnvelopeRef,
   input: { typedName: string; consent: boolean },
   ctx: RequestCtx,
 ): Promise<SignResult> {
@@ -692,6 +748,8 @@ export async function signByToken(
       expectedName: e.signerName,
       nameMatchesExpected: typed.toLowerCase() === e.signerName.toLowerCase(),
       documentHash: e.documentHash,
+      via: viaOf(token),
+      otpChannel: e.otpChannel,
     });
     // The buyer's signature is recorded; the group moves to partial_signed.
     // Child parts stay for the operator's counter-signature (existing flow).
@@ -743,6 +801,7 @@ export async function signByToken(
     documentHash: signed.documentHash,
     typedName: signed.typedName,
     method: "internal_otp_typed_name",
+    via: viaOf(token),
     provider: signed.provider,
   });
   return { ok: true, signedAt: signed.signedAt ?? new Date(), documentHash: signed.documentHash };

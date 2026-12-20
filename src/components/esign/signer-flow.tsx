@@ -4,12 +4,20 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { requestSigningCode, submitSignature, verifySigningCode } from "@/lib/esign/signer-actions";
+import {
+  requestPortalSigningCode,
+  submitPortalSignature,
+  verifyPortalSigningCode,
+} from "@/lib/buyer-portal/esign-actions";
+
+export type SignerMode = { kind: "token"; token: string } | { kind: "portal"; envelopeId: string };
 
 const box = "rounded-2xl border border-line-soft bg-surface p-6 flex flex-col gap-3";
 const input = "w-full rounded border border-line-soft bg-surface px-3 py-2 text-sm text-ink";
 
 export function SignerFlow(props: {
-  token: string;
+  mode: SignerMode;
+  channels: { channel: string; hint: string }[];
   status: string;
   signedAt: string | null;
   emailMasked: string;
@@ -29,6 +37,14 @@ export function SignerFlow(props: {
   const [consent, setConsent] = React.useState(false);
   const [codeSent, setCodeSent] = React.useState(props.otpSent);
   const [verified, setVerified] = React.useState(props.otpVerified);
+  const m = props.mode;
+  const api = {
+    request: (ch: string) =>
+      m.kind === "token" ? requestSigningCode(m.token, ch) : requestPortalSigningCode(m.envelopeId, ch),
+    verify: (c: string) => (m.kind === "token" ? verifySigningCode(m.token, c) : verifyPortalSigningCode(m.envelopeId, c)),
+    sign: (n: string, c: boolean) =>
+      m.kind === "token" ? submitSignature(m.token, n, c) : submitPortalSignature(m.envelopeId, n, c),
+  };
   const [done, setDone] = React.useState(props.status === "signed");
 
   if (done) {
@@ -44,21 +60,26 @@ export function SignerFlow(props: {
     );
   }
 
-  function sendCode() {
+  function sendCode(channel: string) {
     setErr(null);
     setMsg(null);
     start(async () => {
-      const r = await requestSigningCode(props.token);
+      const r = await api.request(channel);
       if (!r.ok) return setErr(r.error);
       setCodeSent(true);
+      const wa = r.channel === "whatsapp";
       if (r.testMode) {
         setErr(
           "Email delivery is not configured on this platform (test mode), so the code was NOT emailed. Ask the sender to enable email delivery.",
         );
       } else if (r.deliveryFailed) {
-        setErr("We could not send the email. Please try again in a minute.");
+        setErr(
+          wa
+            ? "We could not send the WhatsApp message (the number may not have opted in). Please use email instead."
+            : "We could not send the email. Please try again in a minute.",
+        );
       } else {
-        setMsg(`A 6-digit code was sent to ${r.to}. It expires in ${r.expiresMinutes} minutes.`);
+        setMsg(`A 6-digit code was sent by ${wa ? "WhatsApp" : "email"} to ${r.to}. It expires in ${r.expiresMinutes} minutes.`);
       }
     });
   }
@@ -67,7 +88,7 @@ export function SignerFlow(props: {
     e.preventDefault();
     setErr(null);
     start(async () => {
-      const r = await verifySigningCode(props.token, code);
+      const r = await api.verify(code);
       if (!r.ok) {
         setErr(r.error);
         if (/new link|withdrawn|changed|expired/i.test(r.error) && !/code has expired/i.test(r.error)) router.refresh();
@@ -82,7 +103,7 @@ export function SignerFlow(props: {
     e.preventDefault();
     setErr(null);
     start(async () => {
-      const r = await submitSignature(props.token, name, consent);
+      const r = await api.sign(name, consent);
       if (!r.ok) return setErr(r.error);
       setDone(true);
       router.refresh();
@@ -94,15 +115,22 @@ export function SignerFlow(props: {
       <section className={box}>
         <h2 className="text-sm font-semibold text-ink">1. Confirm it is you</h2>
         <p className="text-sm text-ink-2">
-          We email a one-time code to <b>{props.emailMasked}</b>. Link valid until{" "}
+          We send a one-time code to <b>{props.emailMasked}</b>
+          {props.channels.some((c) => c.channel === "whatsapp") ? " (or by WhatsApp, if you prefer)" : ""}. Valid until{" "}
           {new Date(props.expiresAt).toUTCString()}.
         </p>
         {!verified && (
           <>
-            <div>
-              <Button type="button" variant="secondary" size="sm" onClick={sendCode} disabled={pending}>
-                {codeSent ? "Send a new code" : "Email me a code"}
-              </Button>
+            <div className="flex flex-wrap gap-2">
+              {(props.channels.length ? props.channels : [{ channel: "email", hint: props.emailMasked }]).map((c) => (
+                <Button key={c.channel} type="button" variant="secondary" size="sm" onClick={() => sendCode(c.channel)} disabled={pending}>
+                  {c.channel === "whatsapp"
+                    ? `${codeSent ? "Send a new code" : "Send code"} by WhatsApp (${c.hint})`
+                    : codeSent
+                      ? "Send a new code by email"
+                      : "Email me a code"}
+                </Button>
+              ))}
             </div>
             {codeSent && (
               <form onSubmit={verify} className="flex flex-wrap items-center gap-2">
