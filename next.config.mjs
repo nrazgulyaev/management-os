@@ -44,6 +44,7 @@ const INDEX_REDIRECTS = [
   { source: "/development-os/marketing/campaigns/new", destination: "/development-os/marketing/campaigns", permanent: false },
   { source: "/development-os/marketing/lead-sources/new", destination: "/development-os/marketing/lead-sources", permanent: false },
   { source: "/development-os/marketing/manager-performance", destination: "/development-os/marketing/performance", permanent: true },
+  { source: "/development-os/marketing/manager-performance/:managerId", destination: "/development-os/marketing/performance/:managerId", permanent: true },
   // Villa OTA channel manager belongs to Management OS only (/dashboard/channels).
   { source: "/development-os/channels", destination: "/development-os", permanent: true },
   { source: "/development-os/channels/:path*", destination: "/development-os", permanent: true },

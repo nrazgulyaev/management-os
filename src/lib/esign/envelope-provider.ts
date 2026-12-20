@@ -1,7 +1,14 @@
 import "server-only";
 
+import { and, eq } from "drizzle-orm";
+import { getDb } from "@/lib/db/client";
+import { contacts } from "@/lib/db/schema/contacts";
+import { contractGroups } from "@/lib/db/schema/sales";
 import { sendDevOsEmail } from "@/lib/development/server/email";
-import { maskEmail } from "./envelope-pure";
+import { loadOrgWhatsAppCredentials } from "@/lib/whatsapp/org-credentials";
+import { TwilioWhatsAppProvider } from "@/lib/whatsapp/providers/twilio";
+import { normalisePhone } from "@/lib/whatsapp/providers/types";
+import { maskEmail, maskPhone } from "./envelope-pure";
 
 /**
  * Buyer-contract e-sign provider seam (migration 0224).
@@ -20,6 +27,21 @@ export type DeliveryOutcome =
   | { status: "dry_run" }
   | { status: "failed"; reason: string };
 
+export type OtpChannel = "email" | "whatsapp";
+
+export interface OtpChannelOption {
+  channel: OtpChannel;
+  /** Masked destination, safe to show to the signer. */
+  hint: string;
+}
+
+/** The envelope fields a provider needs to work out which channels it can use. */
+export interface EnvelopeChannelContext {
+  organizationId: string;
+  contractGroupId: string;
+  signerEmail: string;
+}
+
 export interface EsignDeliveryTarget {
   organizationId: string;
   envelopeId: string;
@@ -30,14 +52,22 @@ export interface EsignDeliveryTarget {
 export interface ESignProvider {
   readonly id: string;
   /** Channels the one-time code can be delivered on by this provider. */
-  readonly otpChannels: readonly string[];
+  readonly otpChannels: readonly OtpChannel[];
+  /** Channels actually usable for THIS envelope right now (config + recipient data). */
+  availableOtpChannels(ctx: EnvelopeChannelContext): Promise<OtpChannelOption[]>;
   /** Called once at envelope creation; returns the provider's own reference. */
   prepare(input: { envelopeId: string; documentHash: string }): Promise<{ providerRef: string | null }>;
   sendSigningLink(
     target: EsignDeliveryTarget & { url: string; documentTitle: string; expiresAt: Date },
   ): Promise<DeliveryOutcome>;
   sendOtp(
-    target: EsignDeliveryTarget & { code: string; expiresMinutes: number; documentTitle: string },
+    target: EsignDeliveryTarget & {
+      code: string;
+      expiresMinutes: number;
+      documentTitle: string;
+      channel: OtpChannel;
+      contractGroupId: string;
+    },
   ): Promise<DeliveryOutcome>;
 }
 
@@ -76,10 +106,46 @@ async function deliver(
   }
 }
 
-/** Email-only provider. WhatsApp OTP is NOT offered (no org-agnostic OTP send path exists). */
+/**
+ * WhatsApp OTP target. Offered ONLY when (a) the org has its OWN active
+ * per-org Twilio WhatsApp credentials saved (oauth_connections; the platform
+ * env fallback is deliberately not used so one tenant's code is never sent
+ * from another's number) and (b) the contract's contact — whose email equals
+ * the signer's email, i.e. it is the same person — has a phone number.
+ */
+async function resolveWhatsAppTarget(
+  ctx: EnvelopeChannelContext,
+): Promise<{ phone: string; provider: TwilioWhatsAppProvider; fromNumber: string } | null> {
+  const db = getDb();
+  if (!db) return null;
+  const creds = await loadOrgWhatsAppCredentials(ctx.organizationId);
+  if (!creds) return null;
+  const provider = new TwilioWhatsAppProvider(creds);
+  if (!provider.isAvailable()) return null;
+  const [c] = await db
+    .select({ email: contacts.email, whatsappPhone: contacts.whatsappPhone, phone: contacts.phone })
+    .from(contractGroups)
+    .innerJoin(contacts, eq(contacts.id, contractGroups.contactId))
+    .where(and(eq(contractGroups.id, ctx.contractGroupId), eq(contractGroups.organizationId, ctx.organizationId)))
+    .limit(1);
+  if (!c?.email || c.email.trim().toLowerCase() !== ctx.signerEmail.trim().toLowerCase()) return null;
+  const raw = c.whatsappPhone ?? c.phone;
+  if (!raw) return null;
+  const phone = normalisePhone(raw);
+  if (!/^\+\d{8,15}$/.test(phone)) return null;
+  return { phone, provider, fromNumber: creds.fromNumber };
+}
+
+/** Email + (when the org has connected WhatsApp and we know the signer's number) WhatsApp. */
 export const internalEsignProvider: ESignProvider = {
   id: "internal",
-  otpChannels: ["email"],
+  otpChannels: ["email", "whatsapp"],
+  async availableOtpChannels(ctx) {
+    const out: OtpChannelOption[] = [{ channel: "email", hint: maskEmail(ctx.signerEmail) }];
+    const wa = await resolveWhatsAppTarget(ctx).catch(() => null);
+    if (wa) out.push({ channel: "whatsapp", hint: maskPhone(wa.phone) });
+    return out;
+  },
   async prepare() {
     return { providerRef: null };
   },
@@ -99,6 +165,29 @@ export const internalEsignProvider: ESignProvider = {
     return deliver(t, "esign_link", `Please review and sign: ${t.documentTitle}`, text, html, logText);
   },
   async sendOtp(t) {
+    if (t.channel === "whatsapp") {
+      const wa = await resolveWhatsAppTarget({
+        organizationId: t.organizationId,
+        contractGroupId: t.contractGroupId,
+        signerEmail: t.toEmail,
+      }).catch(() => null);
+      if (!wa) return { status: "failed", reason: "WhatsApp is not available for this signer." };
+      const body =
+        `Your one-time signing code is ${t.code}. It expires in ${t.expiresMinutes} minutes ` +
+        `and works only for: ${t.documentTitle}. Never share it with anyone.`;
+      try {
+        // Goes straight to the org's Twilio account: no local message log is
+        // written, so the code is never persisted by us (Twilio keeps its own copy).
+        const r = await wa.provider.sendMessage({ fromPhone: wa.fromNumber, toPhone: wa.phone, body });
+        if (r.status === "failed") {
+          return { status: "failed", reason: (r.errorReason ?? "WhatsApp send failed").split(t.code).join("[code]") };
+        }
+        return { status: "sent" };
+      } catch (err) {
+        const m = err instanceof Error ? err.message : "WhatsApp send failed";
+        return { status: "failed", reason: m.split(t.code).join("[code]") };
+      }
+    }
     const text =
       `Your one-time signing code is ${t.code}. It expires in ${t.expiresMinutes} minutes ` +
       `and works only for: ${t.documentTitle}. Never share it with anyone.`;

@@ -362,6 +362,41 @@ async function failedJobs(db: Db, org: string) {
   return toItems(rows, "job_failed", (id) => `/dashboard/jobs/runs/${id}`, () => "medium");
 }
 
+/** Open guest commitments (staff promises) that are overdue or due within 2 hours. */
+async function commitmentsDue(db: Db, org: string) {
+  const rows = rowsOf<Row>(
+    await db.execute(sql`
+      SELECT c.id::text AS id,
+             left(c.text, 120) AS title,
+             CASE WHEN c.due_at < now() THEN 'Promised to the guest — overdue since ' ELSE 'Promised to the guest — due ' END
+               || to_char(c.due_at AT TIME ZONE 'Asia/Makassar', 'DD Mon HH24:MI')
+               || coalesce(' · ' || b.booking_code, '') AS detail,
+             floor(extract(epoch FROM (now() - c.due_at)) / 86400)::int AS age_days,
+             NULL::text AS money_minor,
+             NULL::text AS currency,
+             c.status || '|' || c.due_at::text AS fingerprint,
+             CASE WHEN c.due_at < now() THEN 'overdue' ELSE 'soon' END AS sev,
+             c.booking_id::text AS booking_id
+        FROM concierge_commitments c
+        LEFT JOIN bookings b ON b.id = c.booking_id AND b.organization_id = ${org}
+       WHERE c.organization_id = ${org}
+         AND c.status = 'open'
+         AND c.due_at IS NOT NULL
+         AND c.due_at < now() + interval '2 hours'
+       LIMIT 100`),
+  );
+  const bookingOf = new Map(rows.map((r) => [r.id, (r as Row & { booking_id?: string | null }).booking_id ?? null]));
+  return toItems(
+    rows,
+    "commitment_due",
+    (id) => {
+      const bk = bookingOf.get(id);
+      return bk ? `/dashboard/bookings/${bk}` : "/dashboard/concierge";
+    },
+    (r, a) => (r.sev === "overdue" ? (a >= 1 ? "high" : "medium") : "low"),
+  );
+}
+
 export interface SignalResult {
   items: AttentionItem[];
   /** Sources whose query failed — surfaced honestly in the UI. */
@@ -383,6 +418,7 @@ export async function collectAttentionItems(organizationId: string): Promise<Sig
     ["guest_message", guestMessages],
     ["review_unanswered", reviews],
     ["job_failed", failedJobs],
+    ["commitment_due", commitmentsDue],
   ];
   const settled = await Promise.allSettled(sources.map(([, fn]) => fn(db, organizationId)));
   const items: AttentionItem[] = [];

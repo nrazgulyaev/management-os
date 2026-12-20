@@ -10,10 +10,12 @@ import { ACCESS_PREFIX, corsPreflight, requestOrigin } from "@/lib/mcp/oauth-pur
 
 /**
  * Arconique OS connector for Claude — remote MCP server (Streamable HTTP,
- * stateless, read-only).
+ * stateless; read tools + opt-in draft tools).
  *
  * Auth: `Authorization: Bearer <token>`, either
- *   - an org API key with scope `mcp:read` (or `*`) — Claude Code / Desktop, or
+ *   - an org API key with scope `mcp:read` (or `*`) — Claude Code / Desktop. Add the
+ *     separate scope `mcp:draft` to also get the draft_* tools (they create pending
+ *     drafts a human approves in the app; `*` does NOT grant them), or
  *   - an OAuth access token (`arq_oat_…`, migration 0206) — claude.ai custom
  *     connectors, discovered via /.well-known/oauth-protected-resource.
  * The key's organization is the ONLY tenant the tools can see; no tool takes
@@ -30,6 +32,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const SCOPE = "mcp:read";
+const DRAFT_SCOPE = "mcp:draft";
 
 function jsonRpcError(status: number, message: string, extraHeaders?: HeadersInit) {
   return new Response(
@@ -54,6 +57,7 @@ type Principal = {
   organizationId: string;
   scopes: string[];
   apiKeyId: string | null; // null for OAuth (request log is keyed by API key)
+  actor: { via: "api_key" | "oauth"; ref: string | null; userId: string | null };
 };
 
 async function authenticate(req: Request): Promise<{ ok: true; p: Principal } | { ok: false; res: Response }> {
@@ -67,10 +71,25 @@ async function authenticate(req: Request): Promise<{ ok: true; p: Principal } | 
     const principal = await verifyAccessToken(bearer);
     if (!principal) return { ok: false, res: jsonRpcError(401, "Invalid or expired token", challenge) };
     if (!principal.scopes.includes(SCOPE)) return { ok: false, res: jsonRpcError(403, `Missing scope: ${SCOPE}`) };
-    return { ok: true, p: { organizationId: principal.organizationId, scopes: principal.scopes, apiKeyId: null } };
+    // OAuth tokens only ever carry mcp:read: draft tools are API-key only (no consent UI for writes yet).
+    const scopes = principal.scopes.filter((x) => x !== DRAFT_SCOPE);
+    return {
+      ok: true,
+      p: {
+        organizationId: principal.organizationId,
+        scopes,
+        apiKeyId: null,
+        actor: { via: "oauth", ref: principal.grantId, userId: principal.userId },
+      },
+    };
   }
 
-  const auth = await authenticateApiRequest({ authorizationHeader: header, requiredScope: SCOPE });
+  let auth = await authenticateApiRequest({ authorizationHeader: header, requiredScope: SCOPE });
+  // A key that only has mcp:draft (no mcp:read) may still connect; it just sees the draft tools.
+  if (!auth.ok && auth.status === 403) {
+    const retry = await authenticateApiRequest({ authorizationHeader: header, requiredScope: DRAFT_SCOPE });
+    if (retry.ok) auth = retry;
+  }
   if (!auth.ok) {
     const headers: Record<string, string> = {};
     if (auth.status === 401) Object.assign(headers, challenge);
@@ -79,7 +98,12 @@ async function authenticate(req: Request): Promise<{ ok: true; p: Principal } | 
   }
   return {
     ok: true,
-    p: { organizationId: auth.ctx.organizationId, scopes: auth.ctx.scopes, apiKeyId: auth.ctx.apiKeyId },
+    p: {
+      organizationId: auth.ctx.organizationId,
+      scopes: auth.ctx.scopes,
+      apiKeyId: auth.ctx.apiKeyId,
+      actor: { via: "api_key", ref: auth.ctx.apiKeyId, userId: null },
+    },
   };
 }
 
@@ -103,6 +127,7 @@ export async function POST(req: Request) {
   registerReadTools(server, {
     organizationId: principal.organizationId,
     scopes: principal.scopes,
+    actor: principal.actor,
   });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,

@@ -43,3 +43,13 @@ AI **never writes business data on its own** today:
 ## Shared read-only tool registry (wave 7)
 
 All AI tools — the MCP connector's 16 and the scheduled-digest 6 — are defined once in `src/lib/ai/tools/definitions.ts` and run through `runToolDefinition` (`core.ts`): access check (MCP scope / user permissions / product) -> zod input validation (unknown keys such as an `organizationId` are stripped) -> execute with the org from the authenticated context -> result cap (60k chars) -> audit hook. `readOnly: true` is a literal type; there are no write tools. Adapters: `adapters.ts` (MCP server + Vercel AI SDK). In-app agents only get tools listed in `AGENT_TOOL_ACCESS` (`src/lib/agents/tools/registry.ts`); chat agents have none until listed. Audit trail: MCP -> `api_request_log`; agent runs -> `agent_runs.metadata.tool_calls`.
+
+## Draft tools (wave 8, "v1.5")
+
+A separate, explicit tool kind (`kind: "draft"`, `readOnly: false`, built with `defineDraftTool` in `core.ts`). Read tools are unchanged.
+
+- **What they do:** only INSERT a pending row into `ai_drafts` (migration 0225). A person approves/rejects it in the app (`/dashboard/ai-drafts`, `/development-os/ai-drafts`); only approval creates the real record, after re-checking ownership, with the per-kind permission (`AI_DRAFT_APPROVE_PERMISSION`). Tools: `draft_maintenance_ticket` (approve -> ticket, not owner-chargeable, no cost), `draft_lead_followup` (approve -> CRM task), `draft_thread_reply` (text only; nothing is ever sent from the app or the tool).
+- **Contract:** `idempotency_key` required; no `confirm` = preview (writes nothing, returns exact payload + `payload_hash`); `confirm=true` must echo that `payload_hash` (changed input is refused); same key + same content = replay (no duplicate); same key + different content = refused. Keys are per organization.
+- **Scopes:** MCP needs the explicit scope `mcp:draft` (the `*` wildcard and `mcp:read` do NOT grant it; read-only keys never list these tools). OAuth/claude.ai tokens are `mcp:read` only: draft tools are API-key only until a consent screen for write scopes exists. In-app: per-tool user permission (`maintenance.write`, `crm_tasks.write`). Scheduled agents can never call draft tools; no `AGENT_TOOL_ACCESS` entry may list one (the in-app chat has no preview/confirm UI).
+- **Audit:** `ai_draft.create` (actor user when known, `metadata.actor = "ai"`, `via = "ai"`, tool, api key / grant ref, payload hash), `ai_draft.approve` / `ai_draft.reject` by the human.
+- **Never drafts:** money, prices, booking dates/status, contracts, permissions, tenant settings.

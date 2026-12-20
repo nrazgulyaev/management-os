@@ -21,7 +21,7 @@
 
 import "server-only";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { getDb } from "@/lib/db/client";
+import { getDb, rowsOf } from "@/lib/db/client";
 import { organizations } from "@/lib/db/schema/saas";
 import {
   orgSubscriptions,
@@ -232,4 +232,85 @@ export async function getOrgBillingAuditTrail(
     metadata: r.metadata as Record<string, unknown> | null,
     createdAt: r.createdAt,
   }));
+}
+
+// ============================================================================
+// Wave 8 — dunning view: orgs with a failed payment (grace / suspended)
+// ============================================================================
+
+export interface DunningOrgRow {
+  organizationId: string;
+  organizationCode: string;
+  name: string;
+  /** "grace" = in the retry/grace window; "suspended" = locked out by dunning. */
+  status: "grace" | "suspended";
+  pastDueSince: Date;
+  daysPastDue: number;
+  /** Reminders (day 3/7 …) + the suspension notice sent for THIS failure episode. */
+  remindersSent: number;
+  lastReminderAt: Date | null;
+  lastInvoiceStatus: string | null;
+  lastInvoiceNumber: string | null;
+}
+
+/**
+ * Platform-only (caller must requirePlatformViewer). Orgs whose LATEST
+ * subscription is in grace or suspended with a recorded failed payment
+ * (past_due_since). Complimentary / internal orgs are excluded, as dunning
+ * never applies to them. Reminder counts are limited to the current episode
+ * (same past_due_since).
+ */
+export async function listDunningOrgs(now: Date = new Date()): Promise<DunningOrgRow[]> {
+  const db = getDb();
+  if (!db) return [];
+  const rows = rowsOf<{
+    organization_id: string;
+    organization_code: string;
+    name: string;
+    status: string;
+    past_due_since: Date | string;
+    reminders: number | string;
+    last_reminder_at: Date | string | null;
+    inv_status: string | null;
+    inv_number: string | null;
+  }>(
+    await db.execute(sql`
+      select o.id as organization_id, o.organization_code, o.name, s.status, s.past_due_since,
+             (select count(*) from billing_dunning_reminders r
+               where r.subscription_id = s.id and r.past_due_since = s.past_due_since) as reminders,
+             (select max(r.created_at) from billing_dunning_reminders r
+               where r.subscription_id = s.id and r.past_due_since = s.past_due_since) as last_reminder_at,
+             li.status as inv_status, li.number as inv_number
+        from organizations o
+        join lateral (
+          select * from org_subscriptions x
+           where x.organization_id = o.id
+           order by x.created_at desc limit 1
+        ) s on true
+        left join lateral (
+          select i.status, i.number from billing_invoices i
+           where i.organization_id = o.id
+           order by i.invoice_created_at desc nulls last limit 1
+        ) li on true
+       where s.is_internal_comp = false
+         and s.past_due_since is not null
+         and s.status in ('grace', 'suspended')
+       order by s.past_due_since asc
+    `),
+  );
+  return rows.map((r) => {
+    const since = new Date(r.past_due_since);
+    return {
+      organizationId: r.organization_id,
+      organizationCode: r.organization_code,
+      name: r.name,
+      status: r.status as "grace" | "suspended",
+      pastDueSince: since,
+      daysPastDue: Math.max(0, Math.floor((now.getTime() - since.getTime()) / 86_400_000)),
+      remindersSent: Number(r.reminders),
+      lastReminderAt: r.last_reminder_at ? new Date(r.last_reminder_at) : null,
+      lastInvoiceStatus: r.inv_status,
+      lastInvoiceNumber: r.inv_number,
+    };
+  });
 }

@@ -66,6 +66,7 @@ export const SCHEDULES: Record<string, ScheduleEntry> = {
   "google-workspace-health-check": { path: "/api/cron/google-workspace-health-check", cron: "25 * * * *" },
   "channel-conflict-detector": { path: "/api/cron/channel-conflict-detector", cron: "30 * * * *" },
   "stripe-event-poller": { path: "/api/cron/stripe-event-poller", cron: "35 * * * *" },
+  "concierge-commitments": { path: "/api/cron/concierge-commitments", cron: "45 * * * *" },
   "material-usage-bridge": { path: "/api/cron/material-usage-bridge", cron: "40 */3 * * *" },
   "marketing-metrics-sync": { path: "/api/cron/marketing-metrics-sync", cron: "50 */3 * * *" },
   "marketing-campaigns-sync": { path: "/api/cron/marketing-campaigns-sync", cron: "55 */6 * * *" },
@@ -73,6 +74,7 @@ export const SCHEDULES: Record<string, ScheduleEntry> = {
   // ── Nightly recomputes / housekeeping (01:00–05:59) ─────────────────────
   "refresh-fx-daily": { path: "/api/cron/refresh-fx-daily", cron: "0 1 * * *" },
   "dev-os-fx-snapshot": { path: "/api/cron/dev-os-fx-snapshot", cron: "10 1 * * *" },
+  "dev-os-market-signal-snapshot": { path: "/api/cron/dev-os-market-signal-snapshot", cron: "40 1 * * *" },
   "ai-aggregate-daily": { path: "/api/cron/ai-aggregate-daily", cron: "20 1 * * *" },
   "dev-os-ai-memory-aggregator": { path: "/api/cron/dev-os-ai-memory-aggregator", cron: "0 2 * * *" },
   "dev-os-failed-subscriptions-cleanup": { path: "/api/cron/dev-os-failed-subscriptions-cleanup", cron: "10 2 * * *" },

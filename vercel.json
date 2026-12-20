@@ -188,6 +188,12 @@
       "path": "/api/cron/stripe-event-poller",
       "requestMethod": "GET"
     },
+    "concierge-commitments": {
+      "schedule": "45 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/concierge-commitments",
+      "requestMethod": "GET"
+    },
     "material-usage-bridge": {
       "schedule": "40 */3 * * *",
       "timezone": "Asia/Makassar",
@@ -216,6 +222,12 @@
       "schedule": "10 1 * * *",
       "timezone": "Asia/Makassar",
       "path": "/api/cron/dev-os-fx-snapshot",
+      "requestMethod": "GET"
+    },
+    "dev-os-market-signal-snapshot": {
+      "schedule": "40 1 * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/dev-os-market-signal-snapshot",
       "requestMethod": "GET"
     },
     "ai-aggregate-daily": {

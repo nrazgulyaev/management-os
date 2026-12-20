@@ -12,13 +12,14 @@ import { requestOtp, signByToken, verifyOtp } from "@/lib/development/server/esi
 
 const tokenSchema = z.string().min(20).max(200);
 
-export async function requestSigningCode(token: string) {
+export async function requestSigningCode(token: string, channel: string = "email") {
   if (!tokenSchema.safeParse(token).success) return { ok: false as const, error: "This signing link is not valid." };
-  const r = await requestOtp(token, await readRequestCtx());
+  const r = await requestOtp(token, await readRequestCtx(), channel === "whatsapp" ? "whatsapp" : "email");
   if (!r.ok) return { ok: false as const, error: r.error, retryInSeconds: "retryInSeconds" in r ? r.retryInSeconds : undefined };
   return {
     ok: true as const,
     to: r.to,
+    channel: r.channel,
     expiresMinutes: r.expiresMinutes,
     delivered: r.delivery.status === "sent",
     testMode: r.delivery.status === "dry_run",

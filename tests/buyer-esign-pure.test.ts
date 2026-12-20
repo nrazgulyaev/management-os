@@ -137,3 +137,10 @@ test("email helpers", () => {
   assert.ok(!isPlausibleEmail("nope"));
   assert.equal(maskEmail("jane@example.com"), "j***@example.com");
 });
+
+test("maskPhone keeps only the country prefix and last 4 digits", async () => {
+  const { maskPhone } = await import("../src/lib/esign/envelope-pure");
+  assert.equal(maskPhone("+6281234567890"), "+62•••••7890");
+  assert.equal(maskPhone("whatsapp:+62 812-3456-7890"), "+62•••••7890");
+  assert.equal(maskPhone("123"), "***");
+});

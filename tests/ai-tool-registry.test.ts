@@ -64,8 +64,14 @@ test("names are unique", () => {
   assert.equal(new Set(names).size, names.length);
 });
 
-test("all tools are read-only and take no org/tenant input", () => {
+test("all READ tools are read-only and take no org/tenant input (draft tools: tests/ai-draft-tools.test.ts)", () => {
   for (const d of allToolDefinitions()) {
+    if (d.kind === "draft") {
+      assert.match(d.name, /^draft_/, d.name);
+      assert.equal(d.mcpScope, "mcp:draft", d.name);
+      for (const key of Object.keys(d.inputShape)) assert.doesNotMatch(key, /org|tenant|account/i, `${d.name}.${key}`);
+      continue;
+    }
     assert.equal(d.readOnly, true, d.name);
     for (const key of Object.keys(d.inputShape)) {
       assert.doesNotMatch(key, /org|tenant|account/i, `${d.name}.${key}`);

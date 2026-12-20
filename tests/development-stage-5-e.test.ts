@@ -1139,16 +1139,21 @@ test("conversations pages exist (list + detail)", () => {
   }
 });
 
-test("manager performance: index redirects to /marketing/performance; detail page exists", () => {
+test("manager performance: legacy index + detail 308 to /marketing/performance; canonical detail exists", () => {
   assert.ok(cfgRedirect("/development-os/marketing/manager-performance", "/development-os/marketing/performance"));
-  for (const path of ["[managerId]/page.tsx"]) {
-    assert.ok(
-      exists(
-        `src/app/(development-app)/development-os/marketing/manager-performance/${path}`,
-      ),
-      `manager-performance/${path} missing`,
-    );
-  }
+  assert.ok(
+    cfgRedirect(
+      "/development-os/marketing/manager-performance/:managerId",
+      "/development-os/marketing/performance/:managerId",
+    ),
+  );
+  assert.ok(
+    !exists("src/app/(development-app)/development-os/marketing/manager-performance/[managerId]/page.tsx"),
+    "redirect-only legacy page must stay deleted (config redirect instead)",
+  );
+  assert.ok(
+    exists("src/app/(development-app)/development-os/marketing/performance/[managerId]/page.tsx"),
+  );
 });
 
 // ===========================================================================

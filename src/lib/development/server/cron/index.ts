@@ -115,6 +115,7 @@ export type DevOsJobKey =
   | "dev_os_notification_dispatch"
   | "dev_os_overdue_drawdown"
   | "dev_os_fx_snapshot"
+  | "dev_os_market_signal_snapshot"
   | "dev_os_balance_alert"
   | "dev_os_self_sustaining_check"
   | "dev_os_balance_reconciliation"
@@ -211,6 +212,7 @@ export const DEV_OS_JOB_KEYS: DevOsJobKey[] = [
   "dev_os_notification_dispatch",
   "dev_os_overdue_drawdown",
   "dev_os_fx_snapshot",
+  "dev_os_market_signal_snapshot",
   "dev_os_balance_alert",
   "dev_os_self_sustaining_check",
   "dev_os_balance_reconciliation",
@@ -290,3 +292,4 @@ export const DEV_OS_JOB_KEYS: DevOsJobKey[] = [
   "subscription_archive_expired",
   "subscription_purge_archived",
 ];
+export { runDevOsMarketSignalSnapshot } from "./market-signal-job";
