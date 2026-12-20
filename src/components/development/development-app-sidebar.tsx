@@ -13,6 +13,14 @@ import { AppSwitcher } from "@/components/layout/app-switcher";
 
 export function DevelopmentAppSidebar() {
   const pathname = usePathname();
+  const activeHref = developmentAppNav
+    .flatMap((g) => g.items.map((i) => i.href))
+    .filter((href) =>
+      href === DEVELOPMENT_APP_PATH
+        ? pathname === DEVELOPMENT_APP_PATH
+        : pathname === href || pathname?.startsWith(href + "/"),
+    )
+    .sort((a, b) => b.length - a.length)[0];
 
   // Arconique OS redesign — same treatment as DashboardSidebar.
   // Warm-off-white background, AppSwitcher above the nav, active
@@ -43,11 +51,9 @@ export function DevelopmentAppSidebar() {
             )}
             {group.items.map((item) => {
               const Icon = item.icon;
-              const active =
-                item.href === DEVELOPMENT_APP_PATH
-                  ? pathname === DEVELOPMENT_APP_PATH
-                  : pathname === item.href ||
-                    pathname?.startsWith(item.href + "/");
+              // Only the most specific matching item is active (so "Sales & buyers"
+              // doesn't light up together with "Unit board" on /sales/units).
+              const active = item.href === activeHref;
               return (
                 <Link
                   key={item.href}
