@@ -6,6 +6,10 @@ import { HandoffBadge } from "@/components/dashboard/primitives";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { getContractGroupById } from "@/lib/development/server/contracts";
 import { getCurrentUserContext } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { DealRoomPanel } from "@/components/development/sales/deal-room-panel";
+import { getDealRoom } from "@/lib/development/server/sales/deal-room";
+import { safeQuery } from "@/lib/development/safe-query";
 import { DiscountProposalModalForm } from "@/components/development/sales/discount-proposal-modal-form";
 import {
   SignContractButton,
@@ -81,6 +85,8 @@ export default async function ContractDetailPage({
     getCurrentUserContext(),
   ]);
   if (!detail) notFound();
+  const orgId = await requireOrgId();
+  const dealRoom = await safeQuery("deal-room.detail", getDealRoom(orgId, id), null);
 
   const signedCount = detail.contracts.filter((c) => c.status === "signed").length;
 
@@ -202,6 +208,16 @@ export default async function ContractDetailPage({
           </div>
         </div>
       </div>
+
+      {dealRoom ? (
+        <DealRoomPanel
+          contractGroupId={id}
+          room={dealRoom.room}
+          today={dealRoom.today}
+          closedDays={dealRoom.closedDays.map((d) => d.date)}
+          canEdit={!!ctx.appUser}
+        />
+      ) : null}
 
       <section>
         <div className="flex items-baseline justify-between mb-3">

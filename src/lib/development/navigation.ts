@@ -22,6 +22,7 @@ import {
   Gauge,
   HandCoins,
   LayoutGrid,
+  ListChecks,
   HardHat,
   Home,
   Inbox,
@@ -386,6 +387,11 @@ export const developmentAppNav: NavGroup[] = [
         href: `${DEVELOPMENT_APP_PATH}/sales/units`,
         label: "Unit board",
         icon: LayoutGrid,
+      },
+      {
+        href: `${DEVELOPMENT_APP_PATH}/sales/deals`,
+        label: "Deals",
+        icon: ListChecks,
       },
       {
         href: `${DEVELOPMENT_APP_PATH}/reservations`,
