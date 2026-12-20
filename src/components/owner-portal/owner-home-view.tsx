@@ -5,12 +5,24 @@
  */
 import * as React from "react";
 import Link from "next/link";
-import { Ring } from "@/components/dashboard/overview-charts";
-import { UpcomingList } from "@/components/owner-portal/upcoming-list";
 import { OwnerQuickActions } from "@/components/owner-portal/owner-quick-actions";
 import type { OwnerHome } from "@/features/owner-portal/get-home";
 import type { OwnerVillaOption } from "@/features/owner-portal/engagement-types";
 import { usdCompactMajor as fmtUsd } from "@/features/owner-portal/owner-home-math";
+
+const MONTH_NAMES: Record<string, string> = {
+  Jan: "January", Feb: "February", Mar: "March", Apr: "April", May: "May", Jun: "June",
+  Jul: "July", Aug: "August", Sep: "September", Oct: "October", Nov: "November", Dec: "December",
+};
+
+const CARD: React.CSSProperties = {
+  background: "var(--t-paper, #fff)",
+  border: "1px solid var(--t-line, #E9DFCF)",
+  borderRadius: 24,
+  minWidth: 0,
+};
+const MUTED = "var(--t-ink-4, #706355)";
+const SERIF = "tx-serif";
 
 function fmtDay(iso: string): string {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -61,285 +73,363 @@ export function OwnerHomeView({
     label: v.code && v.code !== "—" ? `${v.code} · ${v.name}` : v.name,
   }));
 
-  return (
-    <div className="flex flex-col gap-3.5">
-      <header className="mb-3">
-        <div className="text-[12.5px] text-ink-tertiary">{dateLine}</div>
-        <h1 className="text-[34px] leading-tight font-medium tracking-[-0.03em] mt-1 mb-0">
-          Welcome back, {ownerName.split(/\s+/)[0]}. <em>Here is how your villas are doing.</em>
-        </h1>
-        <p className="text-[14px] text-ink-secondary mt-2 mb-0 max-w-[760px]">{narrative}</p>
-      </header>
+  // ---- Hero figures: latest month with a real payout + delta vs the month before.
+  let latestIdx = -1;
+  for (let i = monthly.length - 1; i >= 0; i--) {
+    if (monthly[i].netUsd > 0) { latestIdx = i; break; }
+  }
+  const latest = latestIdx >= 0 ? monthly[latestIdx] : null;
+  const prev = latestIdx > 0 ? monthly[latestIdx - 1] : null;
+  const deltaPct =
+    latest && prev && prev.netUsd > 0
+      ? Math.round(((latest.netUsd - prev.netUsd) / prev.netUsd) * 100)
+      : null;
+  const latestMonthName = latest ? (MONTH_NAMES[latest.label] ?? latest.label) : "";
+  const prevMonthName = prev ? (MONTH_NAMES[prev.label] ?? prev.label) : "";
 
-      {/* Hero: net payouts (dark) · statement + occupancy */}
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[1.55fr_1fr]">
-        <div
-          className="relative overflow-hidden rounded-[var(--r-card-lg,20px)] p-6 text-white flex flex-col"
-          style={{ background: "var(--gradient-ink-deep)" }}
-        >
-          <div
-            aria-hidden="true"
-            className="absolute rounded-full pointer-events-none"
-            style={{ width: 320, height: 320, left: -90, bottom: -170, background: "var(--accent)", filter: "blur(80px)", opacity: 0.5 }}
-          />
-          <div
-            aria-hidden="true"
-            className="absolute rounded-full pointer-events-none"
-            style={{ width: 220, height: 220, right: -50, top: -100, background: "var(--gold)", filter: "blur(70px)", opacity: 0.45 }}
-          />
-          <div className="relative flex flex-wrap items-start justify-between gap-5">
-            <div>
-              <div className="text-[12px] opacity-65">Net to you · {year}</div>
-              <div className="text-[42px] font-medium tracking-[-0.04em] leading-none mt-2">
-                {home.ytdNetUsd > 0 ? fmtUsd(home.ytdNetUsd) : fmtUsd(0)}
-              </div>
-              <div className="text-[12px] opacity-65 mt-2">Across your villas · paid monthly</div>
-            </div>
-            <dl className="flex gap-6 text-[12px] m-0">
-              <div>
-                <dt className="opacity-65">Next statement</dt>
-                <dd className="text-[20px] font-medium m-0 mt-1">{home.nextStatementLabel}</dd>
-              </div>
-            </dl>
+  const firstVilla = home.villas[0];
+  const heroPhoto = firstVilla?.imageUrl || "/os/villa-pool.webp";
+  const heroPlace =
+    home.villas.length === 1
+      ? [firstVilla.name, firstVilla.location].filter(Boolean).join(" · ")
+      : home.villas.length > 1
+        ? `${home.villas.length} villas in your portfolio`
+        : "Your portfolio";
+
+  const occPct = stats ? Math.max(0, Math.min(100, Math.round(stats.occupancy30DayPct))) : 0;
+  const pending = home.pendingStatement ?? null;
+
+  return (
+    <div className="flex flex-col gap-4 min-w-0">
+      {/* 1. Photo hero */}
+      <section
+        className="relative overflow-hidden flex flex-col justify-between gap-10 text-white"
+        style={{
+          borderRadius: 28,
+          padding: "clamp(16px, 3vw, 28px)",
+          minHeight: 340,
+          backgroundImage: `linear-gradient(180deg, rgba(30,20,12,0.12) 0%, rgba(30,20,12,0.72) 100%), url(${heroPhoto})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="tx-glass" style={{ padding: "8px 14px", borderRadius: 999, fontSize: 13, fontWeight: 500 }}>
+            Owner portal
+          </span>
+          <span style={{ fontSize: 13, opacity: 0.92 }}>{dateLine}</span>
+        </div>
+        <div className="min-w-0">
+          <div style={{ fontSize: 13, opacity: 0.92 }}>
+            Welcome back, {ownerName.split(/\s+/)[0]} · {heroPlace}
           </div>
-          <div className="relative mt-auto pt-6">
+          <h1
+            className={SERIF}
+            style={{
+              margin: "6px 0 14px",
+              fontSize: "clamp(28px, 5vw, 46px)",
+              lineHeight: 1.06,
+              maxWidth: 760,
+              overflowWrap: "anywhere",
+              color: "#fff",
+            }}
+          >
+            {latest
+              ? `Your ${home.villas.length > 1 ? "villas" : "villa"} earned ${fmtUsd(latest.netUsd)} in ${latestMonthName}`
+              : `${fmtUsd(0)} paid out so far`}
+          </h1>
+          <div className="flex flex-wrap gap-2">
+            {deltaPct !== null ? (
+              <span className="tx-glass" style={{ padding: "6px 12px", borderRadius: 999, fontSize: 12, fontWeight: 600 }}>
+                {deltaPct > 0 ? "+" : ""}{deltaPct}% vs {prevMonthName}
+              </span>
+            ) : null}
+            {home.ytdNetUsd > 0 ? (
+              <span className="tx-glass" style={{ padding: "6px 12px", borderRadius: 999, fontSize: 12, fontWeight: 600 }}>
+                {fmtUsd(home.ytdNetUsd)} net in {year}
+              </span>
+            ) : null}
+            <span className="tx-glass" style={{ padding: "6px 12px", borderRadius: 999, fontSize: 12, fontWeight: 600 }}>
+              Next statement {home.nextStatementLabel}
+            </span>
+          </div>
+          {!latest ? (
+            <p style={{ margin: "12px 0 0", fontSize: 13.5, maxWidth: 520 }}>
+              Your first statement will appear here once your operator generates it.
+            </p>
+          ) : null}
+        </div>
+      </section>
+
+      <p className="sr-only">{narrative}</p>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start">
+        {/* Left column */}
+        <div className="flex flex-col gap-4 min-w-0">
+          {/* 3. Upcoming stays */}
+          <section style={{ ...CARD, padding: 20 }}>
+            <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+              <div className="min-w-0">
+                <h2 className={SERIF} style={{ margin: 0, fontSize: 22 }}>Upcoming stays</h2>
+                <div style={{ fontSize: 12.5, color: MUTED, marginTop: 2 }}>Next 14 days · guest arrivals and your own stays</div>
+              </div>
+              <Link href="/owner/calendar" className="inline-flex items-center min-h-[44px] text-[13px] hover:underline" style={{ color: "var(--t-accent)" }}>
+                Calendar →
+              </Link>
+            </div>
+            {home.upcoming.length === 0 ? (
+              <p style={{ margin: 0, fontSize: 13.5, color: MUTED }}>No arrivals or stays in the next 14 days.</p>
+            ) : (
+              <ul className="m-0 p-0 list-none flex flex-col">
+                {home.upcoming.map((u) => {
+                  const [dd, mm] = fmtDay(u.dateLabel).split(" ");
+                  return (
+                    <li key={u.id} style={{ borderTop: "1px solid var(--t-line-soft, #F0E8DB)" }}>
+                      <Link href={u.href} className="flex items-center gap-3 py-3 min-h-[44px]" style={{ color: "var(--t-ink)" }}>
+                        <span
+                          aria-hidden="true"
+                          className="shrink-0 flex flex-col items-center justify-center"
+                          style={{ width: 52, height: 56, borderRadius: 14, background: "var(--t-accent-weak, #F8E6DD)", color: "var(--t-accent-deep, #963C25)" }}
+                        >
+                          <span className={SERIF} style={{ fontSize: 20, lineHeight: 1 }}>{dd}</span>
+                          <span style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: "0.04em" }}>{mm}</span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate" style={{ fontSize: 14.5, fontWeight: 500 }}>{u.guest}</span>
+                          <span className="block truncate" style={{ fontSize: 12.5, color: MUTED }}>
+                            {u.nights} night{u.nights === 1 ? "" : "s"} · {u.villaCode}
+                          </span>
+                        </span>
+                        {u.state ? (
+                          <span className="shrink-0" style={{ fontSize: 11.5, fontWeight: 600, padding: "4px 10px", borderRadius: 999, background: "var(--t-second-weak, #E4F1E9)", color: "var(--t-second, #16402F)" }}>
+                            {u.state === "checked_in" ? "In stay" : u.state === "confirmed" ? "Arriving" : u.state === "approved" ? "Your stay" : u.state === "requested" ? "Requested" : "Pre-arrival"}
+                          </span>
+                        ) : null}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          {/* Monthly net chart */}
+          <section style={{ ...CARD, padding: 20 }}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className={SERIF} style={{ margin: 0, fontSize: 22 }}>Net to you by month</h2>
+                <div style={{ fontSize: 12.5, color: MUTED, marginTop: 2 }}>Last 12 months of statements</div>
+              </div>
+              <Link href="/owner/revenue" className="inline-flex items-center min-h-[44px] text-[13px] hover:underline" style={{ color: "var(--t-accent)" }}>
+                Revenue →
+              </Link>
+            </div>
             {hasChart ? (
               <>
                 <div
                   role="img"
                   aria-label={`Net to you by month: ${monthly.map((m) => `${m.label} ${fmtUsd(m.netUsd)}`).join(", ")}`}
-                  className="flex items-end gap-2"
-                  style={{ height: 190 }}
+                  className="flex items-end gap-1.5 mt-4"
+                  style={{ height: 150 }}
                 >
                   {monthly.map((m, i) => {
-                    const last = i === monthly.length - 1;
+                    const last = i === latestIdx;
                     return (
-                      <div key={m.monthIso} className="flex-1 flex flex-col items-center justify-end h-full gap-1.5">
-                        {last && m.netUsd > 0 ? (
-                          <span className="text-[10.5px] font-medium rounded-full px-1.5 py-0.5 bg-white/15 whitespace-nowrap">
-                            {fmtUsd(m.netUsd)}
-                          </span>
-                        ) : null}
+                      <div key={m.monthIso} className="flex-1 min-w-0 flex flex-col items-center justify-end h-full">
                         <div
-                          className="w-full rounded-[6px]"
+                          className="w-full"
                           style={{
-                            height: Math.max(3, (Math.max(0, m.netUsd) / maxNet) * 158),
-                            background: m.netUsd > 0
-                              ? last
-                                ? "linear-gradient(180deg, #B197FC, #748FFC)"
-                                : "rgba(116,143,252,0.55)"
-                              : "rgba(255,255,255,0.12)",
+                            height: Math.max(4, (Math.max(0, m.netUsd) / maxNet) * 140),
+                            borderRadius: 8,
+                            background: m.netUsd > 0 ? (last ? "var(--t-accent-fill, #C4583C)" : "var(--t-accent-soft, #EBC3B5)") : "var(--t-line, #E9DFCF)",
                           }}
                         />
                       </div>
                     );
                   })}
                 </div>
-                <div className="flex gap-2 text-[11px] opacity-50 mt-2">
+                <div aria-hidden="true" className="flex gap-1.5 mt-2" style={{ fontSize: 10.5, color: MUTED }}>
                   {monthly.map((m) => (
-                    <span key={m.monthIso} className="flex-1 text-center">{m.label}</span>
+                    <span key={m.monthIso} className="flex-1 min-w-0 text-center overflow-hidden">{m.label.slice(0, 1)}</span>
                   ))}
                 </div>
               </>
             ) : (
-              <div className="flex flex-col gap-3">
-                <div aria-hidden="true" className="flex items-end gap-2" style={{ height: 120 }}>
+              <div className="mt-4">
+                <div aria-hidden="true" className="flex items-end gap-1.5" style={{ height: 90 }}>
                   {Array.from({ length: 12 }, (_, i) => (
-                    <span
-                      key={i}
-                      className="flex-1 rounded-[6px]"
-                      style={{ height: `${20 + ((i * 37) % 60)}%`, background: "rgba(255,255,255,0.07)", border: "1px dashed rgba(255,255,255,0.14)" }}
-                    />
+                    <span key={i} className="flex-1 min-w-0" style={{ height: `${25 + ((i * 37) % 55)}%`, borderRadius: 8, background: "var(--t-canvas)", border: "1px dashed var(--t-line-strong)" }} />
                   ))}
                 </div>
-                <p className="text-[13px] opacity-65 m-0">Monthly payouts appear here after your first statement.</p>
+                <p style={{ margin: "10px 0 0", fontSize: 13, color: MUTED }}>Monthly payouts appear here after your first statement.</p>
               </div>
             )}
-          </div>
-        </div>
+          </section>
 
-        <div className="flex flex-col gap-3.5">
-          {home.pendingStatement ? (
-            <div className="card p-5" style={{ background: "var(--accent-weak)" }}>
-              <div className="text-[12px] text-ink-tertiary">Waiting for your review</div>
-              <div className="text-[22px] font-medium mt-1">{home.pendingStatement.periodLabel}</div>
-              <div className="text-[12.5px] text-ink-secondary mt-1">
-                {home.pendingStatement.statementCode} · {fmtUsd(home.pendingStatement.netUsd)} net
+          {/* Villas */}
+          <section style={{ ...CARD, padding: 20 }}>
+            <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+              <div className="min-w-0">
+                <h2 className={SERIF} style={{ margin: 0, fontSize: 22 }}>{home.villas.length === 1 ? "Your villa" : "Your villas"}</h2>
+                <div style={{ fontSize: 12.5, color: MUTED, marginTop: 2 }}>Occupancy and net to you this month</div>
               </div>
-              <Link href={home.pendingStatement.href} className="btn btn-primary btn-sm mt-4 inline-flex">
-                Review statement →
+              <Link href="/owner/villas" className="inline-flex items-center min-h-[44px] text-[13px] hover:underline" style={{ color: "var(--t-accent)" }}>
+                All villas ({home.villas.length}) →
               </Link>
             </div>
-          ) : (
-            <Link href="/owner/statements" className="card p-5 flex items-center justify-between gap-3 hover:opacity-90">
-              <span>
-                <span className="block text-[12px] text-ink-tertiary">Statements</span>
-                <span className="block text-[18px] font-medium mt-1">All clear</span>
-                <span className="block text-[12.5px] text-ink-secondary mt-0.5">Nothing awaiting your review</span>
-              </span>
-              <span className="text-[13px] text-accent">All →</span>
-            </Link>
-          )}
-
-          <div className="card p-5 flex-1">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[16px] font-medium m-0">Last 30 days</h2>
-                <div className="text-[12px] text-ink-tertiary mt-0.5">Across your villas</div>
-              </div>
-              <Link href="/owner/revenue" className="text-[13px] text-accent hover:underline">
-                Revenue →
-              </Link>
-            </div>
-            <div className="flex items-center gap-5 mt-4">
-              <Ring
-                id="owner-occ"
-                pct={stats?.occupancy30DayPct ?? 0}
-                size={112}
-                stroke={12}
-                ariaLabel={`Occupancy ${Math.round(stats?.occupancy30DayPct ?? 0)}% over the last 30 days`}
-              >
-                <span className="text-[22px] font-medium leading-none">
-                  {stats ? `${Math.round(stats.occupancy30DayPct)}%` : "—"}
-                </span>
-                <span className="text-[11px] text-ink-tertiary mt-1">occupied</span>
-              </Ring>
-              <dl className="flex-1 min-w-0 flex flex-col gap-3 m-0 text-[13px]">
-                <div className="flex justify-between gap-2">
-                  <dt className="text-ink-tertiary">Avg nightly rate</dt>
-                  <dd className="m-0 font-medium">{stats && stats.adrUsd > 0 ? fmtUsd(stats.adrUsd) : "—"}</dd>
-                </div>
-                <div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-ink-tertiary">Direct · OTA</dt>
-                    <dd className="m-0 font-medium">
-                      {stats && stats.directPct + stats.otaPct > 0
-                        ? `${Math.round(stats.directPct)}% · ${Math.round(stats.otaPct)}%`
-                        : "—"}
-                    </dd>
-                  </div>
-                  {stats && stats.directPct + stats.otaPct > 0 ? (
-                    <div
-                      aria-hidden="true"
-                      className="flex h-2 rounded-full overflow-hidden gap-[3px] mt-2"
+            {home.villas.length === 0 ? (
+              <p style={{ margin: 0, fontSize: 13.5, color: MUTED }}>
+                No villa ownership recorded. Contact your operator to confirm shares.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                {home.villas.map((v) => {
+                  const occ = Math.max(0, Math.min(100, v.occupancyPct));
+                  return (
+                    <Link
+                      key={v.id}
+                      href={v.href}
+                      className="flex gap-3 items-center min-w-0"
+                      style={{ border: "1px solid var(--t-line)", borderRadius: 18, padding: 12, color: "var(--t-ink)" }}
                     >
-                      <div style={{ flex: Math.max(stats.directPct, 0.5), background: "var(--accent)" }} />
-                      <div style={{ flex: Math.max(stats.otaPct, 0.5), background: "var(--gold)" }} />
-                    </div>
-                  ) : null}
-                </div>
-              </dl>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Villas */}
-      <section className="card p-5">
-        <div className="flex items-start justify-between gap-3 mb-4">
-          <div>
-            <h2 className="text-[16px] font-medium m-0">{home.villas.length === 1 ? "Your villa" : "Your villas"}</h2>
-            <div className="text-[12px] text-ink-tertiary mt-0.5">Occupancy and net to you this month</div>
-          </div>
-          <Link href="/owner/villas" className="text-[13px] text-accent hover:underline">
-            All villas ({home.villas.length}) →
-          </Link>
-        </div>
-        {home.villas.length === 0 ? (
-          <p className="text-[13px] text-ink-tertiary m-0">
-            No villa ownership recorded. Contact your operator to confirm shares.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {home.villas.map((v) => {
-              const occ = Math.max(0, Math.min(100, v.occupancyPct));
-              return (
-                <Link
-                  key={v.id}
-                  href={v.href}
-                  className="rounded-[16px] border border-line-soft p-4 flex gap-4 items-center hover:border-line-strong transition-colors"
-                >
-                  <div
-                    aria-hidden="true"
-                    className="w-[72px] h-[72px] rounded-[14px] shrink-0 bg-cover bg-center flex items-center justify-center text-white text-[12.5px] font-medium px-1 text-center"
-                    style={
-                      v.imageUrl
-                        ? { backgroundImage: `url(${v.imageUrl})` }
-                        : { background: "linear-gradient(135deg, var(--accent), var(--gold))" }
-                    }
-                  >
-                    {v.imageUrl ? null : v.code !== "—" ? v.code.slice(0, 6) : "V"}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-[15px] font-medium truncate">{v.name}</span>
-                      <span className="text-[14px] font-medium whitespace-nowrap">
-                        {v.netUsd > 0 ? fmtUsd(v.netUsd) : "—"}
-                      </span>
-                    </div>
-                    <div className="text-[12px] text-ink-tertiary mt-0.5 truncate">
-                      {[v.code !== "—" ? v.code : null, v.location, v.bedrooms ? `${v.bedrooms} BR` : null]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </div>
-                    <div className="flex items-center gap-2.5 mt-2.5">
-                      <div className="flex-1 h-2 rounded-full bg-inset overflow-hidden">
-                        <div
-                          className="h-full rounded-full"
-                          style={{ width: `${occ}%`, background: "linear-gradient(90deg, var(--accent), var(--gold))" }}
-                        />
+                      <div
+                        aria-hidden="true"
+                        className="w-[64px] h-[64px] shrink-0 bg-cover bg-center flex items-center justify-center text-white text-[12px] font-medium px-1 text-center"
+                        style={{
+                          borderRadius: 14,
+                          ...(v.imageUrl
+                            ? { backgroundImage: `url(${v.imageUrl})` }
+                            : { backgroundImage: "linear-gradient(135deg, var(--t-second), var(--t-accent-fill))" }),
+                        }}
+                      >
+                        {v.imageUrl ? null : v.code !== "—" ? v.code.slice(0, 6) : "V"}
                       </div>
-                      <span className="text-[11.5px] text-ink-tertiary whitespace-nowrap">{occ}% occupied</span>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="truncate" style={{ fontSize: 15, fontWeight: 500 }}>{v.name}</span>
+                          <span className="whitespace-nowrap" style={{ fontSize: 14, fontWeight: 500 }}>{v.netUsd > 0 ? fmtUsd(v.netUsd) : "—"}</span>
+                        </div>
+                        <div className="truncate" style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>
+                          {[v.code !== "—" ? v.code : null, v.location, v.bedrooms ? `${v.bedrooms} BR` : null].filter(Boolean).join(" · ")}
+                        </div>
+                        <div className="flex items-center gap-2 mt-2">
+                          <div className="flex-1 min-w-0 overflow-hidden" style={{ height: 8, borderRadius: 999, background: "var(--t-line-soft)" }}>
+                            <div style={{ height: "100%", width: `${occ}%`, borderRadius: 999, background: "var(--t-accent-fill)" }} />
+                          </div>
+                          <span className="whitespace-nowrap" style={{ fontSize: 11.5, color: MUTED }}>{occ}%</span>
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
 
-      {/* Upcoming · activity */}
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[1.3fr_1fr]">
-        <section className="card p-5">
-          <div className="flex items-start justify-between gap-3 mb-3">
-            <div>
-              <h2 className="text-[16px] font-medium m-0">Next 14 days</h2>
-              <div className="text-[12px] text-ink-tertiary mt-0.5">Guest arrivals and your stays</div>
+        {/* Right column */}
+        <div className="flex flex-col gap-4 min-w-0">
+          {/* 2. Occupancy ring */}
+          <section style={{ ...CARD, padding: 20 }} className="flex flex-wrap gap-x-5 gap-y-3 items-center">
+            <div
+              role="img"
+              aria-label={stats ? `Occupancy ${occPct} percent over the last 30 days` : "Occupancy not available yet"}
+              className="shrink-0 grid place-items-center"
+              style={{
+                width: 96,
+                height: 96,
+                borderRadius: "50%",
+                background: stats
+                  ? `conic-gradient(var(--t-accent-fill, #C4583C) 0 ${occPct}%, var(--t-line, #E9DFCF) ${occPct}% 100%)`
+                  : "var(--t-line, #E9DFCF)",
+              }}
+            >
+              <div className={`${SERIF} grid place-items-center`} style={{ width: 74, height: 74, borderRadius: "50%", background: "#fff", fontSize: 24 }}>
+                {stats ? `${occPct}%` : "—"}
+              </div>
             </div>
-            <Link href="/owner/calendar" className="text-[13px] text-accent hover:underline">
-              Calendar →
-            </Link>
-          </div>
-          <UpcomingList
-            items={home.upcoming.map((u) => ({ ...u, dateLabel: fmtDay(u.dateLabel) }))}
-            emptyMessage="No arrivals or stays in the next 14 days."
-          />
-        </section>
+            <div className="min-w-0 flex-1" style={{ flexBasis: 150 }}>
+              <div style={{ fontSize: 13, color: MUTED }}>Last 30 days occupancy</div>
+              <div className={SERIF} style={{ fontSize: 21, lineHeight: 1.2, marginTop: 4 }}>
+                {stats ? `${occPct}% booked · last 30 days` : "No occupancy data yet"}
+              </div>
+              <div style={{ fontSize: 13, color: MUTED, marginTop: 4 }}>
+                {stats && stats.adrUsd > 0 ? `ADR ${fmtUsd(stats.adrUsd)}` : "ADR —"}
+                {stats && stats.directPct + stats.otaPct > 0
+                  ? ` · Direct ${Math.round(stats.directPct)}% · OTA ${Math.round(stats.otaPct)}%`
+                  : ""}
+              </div>
+            </div>
+          </section>
 
-        <section className="card p-5">
-          <h2 className="text-[16px] font-medium m-0">Recent updates</h2>
-          <div className="text-[12px] text-ink-tertiary mt-0.5 mb-3">From your operator</div>
-          {home.recentActivity.length === 0 ? (
-            <p className="text-[13px] text-ink-tertiary m-0">No updates yet.</p>
-          ) : (
-            <ul className="m-0 p-0 list-none flex flex-col">
-              {home.recentActivity.slice(0, 6).map((a) => (
-                <li key={a.id} className="flex gap-3 py-2.5 border-b border-line-soft last:border-b-0">
-                  <span aria-hidden="true" className="w-2 h-2 rounded-full mt-1.5 shrink-0" style={{ background: "var(--accent)" }} />
-                  <span className="min-w-0">
-                    <span className="block text-[13px] leading-snug">{a.what}</span>
-                    <span className="block text-[11.5px] text-ink-tertiary mt-0.5">{a.when}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+          {/* 5. Latest statement */}
+          <section style={{ ...CARD, padding: 20, background: pending ? "var(--t-accent-weak, #F8E6DD)" : "var(--t-paper)" }}>
+            <div style={{ fontSize: 12.5, color: MUTED }}>{pending ? "Waiting for your review" : "Statements"}</div>
+            <div className={SERIF} style={{ fontSize: 22, marginTop: 2 }}>
+              {pending ? pending.periodLabel : "All clear"}
+            </div>
+            <div style={{ fontSize: 13, color: "var(--t-ink-3)", marginTop: 2 }}>
+              {pending ? `${pending.statementCode} · ${fmtUsd(pending.netUsd)} net` : "Nothing awaiting your review"}
+            </div>
+            <div className="flex flex-wrap gap-2 mt-3">
+              {pending ? (
+                <>
+                  <Link href={pending.href} className="btn btn-primary btn-sm inline-flex items-center justify-center min-h-[44px]">
+                    Review statement →
+                  </Link>
+                  <a href={`${pending.href}/pdf`} className="btn btn-sm inline-flex items-center justify-center min-h-[44px]" aria-label={`Download PDF of ${pending.periodLabel} statement`}>
+                    Download PDF
+                  </a>
+                </>
+              ) : (
+                <Link href="/owner/statements" className="btn btn-sm inline-flex items-center justify-center min-h-[44px]">
+                  All statements →
+                </Link>
+              )}
+            </div>
+          </section>
+
+          {/* 4. Jungle suggestion: existing actions */}
+          <section className="tx-hero" style={{ borderRadius: 24, padding: 20, minWidth: 0 }}>
+            <div style={{ fontSize: 12.5, opacity: 0.85 }}>Your villa, your calendar</div>
+            <div className={SERIF} style={{ fontSize: 22, lineHeight: 1.2, marginTop: 4 }}>
+              Plan a stay of your own, or talk to your manager
+            </div>
+            <div className="flex flex-wrap gap-2 mt-4">
+              <Link href="/owner/stays/new" className="inline-flex items-center justify-center min-h-[44px] px-4" style={{ borderRadius: 999, background: "#fff", color: "var(--t-second, #16402F)", fontSize: 13.5, fontWeight: 600 }}>
+                Book an owner stay
+              </Link>
+              <Link href="/owner/inbox" className="tx-glass inline-flex items-center justify-center min-h-[44px] px-4" style={{ borderRadius: 999, color: "#fff", fontSize: 13.5, fontWeight: 600 }}>
+                Message operator
+              </Link>
+            </div>
+          </section>
+
+          {/* Recent updates */}
+          <section style={{ ...CARD, padding: 20 }}>
+            <h2 className={SERIF} style={{ margin: 0, fontSize: 22 }}>Recent updates</h2>
+            <div style={{ fontSize: 12.5, color: MUTED, margin: "2px 0 8px" }}>From your operator</div>
+            {home.recentActivity.length === 0 ? (
+              <p style={{ margin: 0, fontSize: 13.5, color: MUTED }}>No updates yet.</p>
+            ) : (
+              <ul className="m-0 p-0 list-none flex flex-col">
+                {home.recentActivity.slice(0, 6).map((a) => (
+                  <li key={a.id} className="flex gap-3 py-2.5" style={{ borderTop: "1px solid var(--t-line-soft)" }}>
+                    <span aria-hidden="true" className="w-2 h-2 rounded-full mt-1.5 shrink-0" style={{ background: "var(--t-accent-fill)" }} />
+                    <span className="min-w-0">
+                      <span className="block text-[13.5px] leading-snug" style={{ overflowWrap: "anywhere" }}>{a.what}</span>
+                      <span className="block text-[12px] mt-0.5" style={{ color: MUTED }}>{a.when}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
 
-      <section className="card p-5">
-        <h2 className="text-[16px] font-medium m-0 mb-4">Quick actions</h2>
+      <section style={{ ...CARD, padding: 20 }}>
+        <h2 className={SERIF} style={{ margin: "0 0 14px", fontSize: 22 }}>Quick actions</h2>
         <OwnerQuickActions villas={villaOptions} />
       </section>
     </div>

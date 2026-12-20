@@ -7,6 +7,7 @@ import {
   IBM_Plex_Mono,
   Fraunces,
   Inter_Tight,
+  Instrument_Serif,
 } from "next/font/google";
 import { headers } from "next/headers";
 import { Analytics } from "@vercel/analytics/next";
@@ -88,6 +89,16 @@ const fraunces = Fraunces({
   weight: ["400", "500"],
 });
 
+// Theme v3 (2026-12-20): Development OS family display serif.
+// Management family uses Fraunces (above). Wired via src/styles/theme-v2.css.
+const instrument = Instrument_Serif({
+  subsets: ["latin"],
+  variable: "--font-instrument",
+  display: "swap",
+  style: ["normal", "italic"],
+  weight: "400",
+});
+
 export const metadata: Metadata = {
   title: {
     default: "Arconique Management OS",
@@ -118,7 +129,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F4EFE6" },
+    { media: "(prefers-color-scheme: light)", color: "#F5EFE6" },
     { media: "(prefers-color-scheme: dark)", color: "#0C0E0D" },
   ],
 };
@@ -156,6 +167,7 @@ export default async function RootLayout({
     plex.variable,
     fraunces.variable,
     interTight.variable,
+    instrument.variable,
   ].join(" ");
   // Legacy `--font-display` / `--font-sans` / `--font-mono` are aliased
   // to the new typeface variables in globals.css :root so existing

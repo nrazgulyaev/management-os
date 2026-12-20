@@ -4,7 +4,6 @@
  * investor) and passes it in.
  */
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import { PortalBadge } from "@/components/investor-portal/portal-primitives";
 import { Ring } from "@/components/dashboard/overview-charts";
 import type { InvestorProjectCosts } from "@/features/investor-portal/investor-costs";
@@ -13,6 +12,9 @@ import {
   costBar,
   usdShort as fmtUsd,
 } from "@/features/investor-portal/investor-home-math";
+import { HomeHero } from "@/components/investor-portal/home-v3/hero";
+import { CostsTable } from "@/components/investor-portal/home-v3/costs-table";
+import { CapitalCalls, QuarterReportCard } from "@/components/investor-portal/home-v3/calls-and-report";
 import { trendPaths } from "@/lib/development/server/cabinets/sales-portfolio-math";
 import type {
   CapitalLedgerEvent,
@@ -67,7 +69,7 @@ export function InvestorOverview({
   const split = capitalSplit(committed, drawn);
   const navExposure = kpis?.currentNavExposureUsdMinor ?? 0n;
 
-  // NAV chart geometry (dark hero).
+  // NAV chart geometry.
   const W = 640;
   const H = 150;
   const navValues = nav.map((p) => Number(p.totalNavUsdMinor) / 100);
@@ -75,54 +77,42 @@ export function InvestorOverview({
   const navDot = navGeo.points[navGeo.points.length - 1];
 
   return (
-    <div className="flex flex-col gap-3.5">
-      {/* Greeting */}
-      <header className="flex flex-wrap items-end justify-between gap-4 mb-3">
-        <div className="min-w-0">
-          <div className="text-[12.5px] text-ink-tertiary">
-            {kpis?.projectsCount ?? 0} {kpis?.projectsCount === 1 ? "project" : "projects"} ·{" "}
-            {kpis ? `${kpis.averageProfitSharePct.toFixed(1)}%` : "—"} avg profit share
-          </div>
-          <h1 className="text-[34px] leading-tight font-medium tracking-[-0.03em] mt-1 mb-0">
-            Welcome back, {investorName.split(" ")[0]}. <em>Here is your capital.</em>
-          </h1>
-          <p className="text-[14px] text-ink-secondary mt-2 mb-0">{insight}</p>
-        </div>
-        <Link href="/investor-portal/q4-brief" className="btn btn-secondary inline-flex items-center gap-1.5">
-          Read the Q-brief
-          <ArrowUpRight className="w-4 h-4" strokeWidth={1.75} />
-        </Link>
-      </header>
+    <div className="flex flex-col gap-5 min-w-0">
+      <HomeHero
+        investorName={investorName}
+        projectsCount={kpis?.projectsCount ?? 0}
+        projectLabel={interest.length === 1 ? interest[0].projectName : null}
+        committed={committed}
+        drawn={drawn}
+        navExposure={navExposure}
+        distributed={kpis?.totalDistributedUsdMinor ?? 0n}
+        avgProfitSharePct={kpis && kpis.projectsCount > 0 ? kpis.averageProfitSharePct : null}
+        insight={insight}
+      />
 
-      {/* Hero: NAV (dark) · capital ring */}
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[1.55fr_1fr]">
-        <div
-          className="relative overflow-hidden rounded-[var(--r-card-lg,20px)] p-6 text-white"
-          style={{ background: "var(--gradient-ink-deep)" }}
-        >
-          <div
-            aria-hidden="true"
-            className="absolute rounded-full pointer-events-none"
-            style={{ width: 320, height: 320, left: -90, bottom: -170, background: "var(--accent)", filter: "blur(80px)", opacity: 0.5 }}
-          />
-          <div
-            aria-hidden="true"
-            className="absolute rounded-full pointer-events-none"
-            style={{ width: 220, height: 220, right: -50, top: -100, background: "var(--gold)", filter: "blur(70px)", opacity: 0.45 }}
-          />
-          <div className="relative flex flex-wrap items-start justify-between gap-5">
-            <div>
-              <div className="text-[12px] opacity-65">Your NAV share</div>
-              <div className="flex items-center gap-3 mt-2">
-                <span className="text-[42px] font-medium tracking-[-0.04em] leading-none">
+      <CostsTable costs={costs} />
+
+      <div className="flex flex-wrap gap-3.5">
+        <CapitalCalls ledger={ledger} undrawn={split.undrawn} />
+        <QuarterReportCard insight={insight} quarterLabel={nav[nav.length - 1]?.quarterLabel ?? null} />
+      </div>
+
+      {/* NAV trend + capital split */}
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <div className="card p-5 min-w-0">
+          <div className="flex flex-wrap items-start justify-between gap-5">
+            <div className="min-w-0">
+              <div className="text-[12px] text-ink-tertiary">Your NAV share</div>
+              <div className="flex flex-wrap items-center gap-3 mt-2">
+                <span className="tx-serif text-[40px] leading-none">
                   {navExposure > 0n ? fmtUsd(navExposure) : "—"}
                 </span>
                 {nav.length >= 2 ? (
                   <span
                     className="text-[11.5px] font-medium rounded-full px-2 py-0.5"
                     style={{
-                      background: "rgba(255,255,255,0.12)",
-                      color: navGrowthPct > 0 ? "#8CE99A" : navGrowthPct < 0 ? "#FFA8A8" : "#fff",
+                      background: navGrowthPct < 0 ? "var(--danger-weak, #F6E2DA)" : "var(--t-accent-weak)",
+                      color: navGrowthPct < 0 ? "var(--danger, #9A3412)" : "var(--t-accent)",
                     }}
                   >
                     {navGrowthPct > 0 ? "+" : ""}
@@ -130,17 +120,17 @@ export function InvestorOverview({
                   </span>
                 ) : null}
               </div>
-              <div className="text-[12px] opacity-65 mt-2">Latest quarter valuation of your stake</div>
+              <div className="text-[12px] text-ink-tertiary mt-2">Latest quarter valuation of your stake</div>
             </div>
-            <dl className="flex gap-6 text-[12px] m-0">
+            <dl className="flex flex-wrap gap-6 text-[12px] m-0">
               <div>
-                <dt className="opacity-65">Distributed</dt>
+                <dt className="text-ink-tertiary">Distributed</dt>
                 <dd className="text-[20px] font-medium m-0 mt-1">
                   {kpis && kpis.totalDistributedUsdMinor > 0n ? fmtUsd(kpis.totalDistributedUsdMinor) : "—"}
                 </dd>
               </div>
               <div>
-                <dt className="opacity-65">This year</dt>
+                <dt className="text-ink-tertiary">This year</dt>
                 <dd className="text-[20px] font-medium m-0 mt-1">{ytdDist > 0n ? fmtUsd(ytdDist) : "—"}</dd>
               </div>
             </dl>
@@ -157,52 +147,48 @@ export function InvestorOverview({
                 >
                   <defs>
                     <linearGradient id="inv-nav-f" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0" stopColor="#748FFC" stopOpacity="0.38" />
-                      <stop offset="1" stopColor="#748FFC" stopOpacity="0" />
-                    </linearGradient>
-                    <linearGradient id="inv-nav-s" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0" stopColor="#748FFC" />
-                      <stop offset="1" stopColor="#B197FC" />
+                      <stop offset="0" stopColor="#7F8F5A" stopOpacity="0.35" />
+                      <stop offset="1" stopColor="#7F8F5A" stopOpacity="0" />
                     </linearGradient>
                   </defs>
                   {[1, 2, 3].map((k) => (
-                    <line key={k} x1={0} x2={W} y1={(H * k) / 4} y2={(H * k) / 4} stroke="rgba(255,255,255,0.10)" strokeDasharray="3 5" vectorEffect="non-scaling-stroke" />
+                    <line key={k} x1={0} x2={W} y1={(H * k) / 4} y2={(H * k) / 4} stroke="#E0E1D6" strokeDasharray="3 5" vectorEffect="non-scaling-stroke" />
                   ))}
                   <path d={navGeo.area} fill="url(#inv-nav-f)" />
-                  <path d={navGeo.line} fill="none" stroke="url(#inv-nav-s)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                  <path d={navGeo.line} fill="none" stroke="#4F5D2F" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                 </svg>
                 {navDot ? (
                   <span
                     aria-hidden="true"
                     className="absolute rounded-full"
-                    style={{ right: -5, top: navDot.y - 5, width: 10, height: 10, background: "#B197FC", boxShadow: "0 0 0 6px rgba(177,151,252,0.25)" }}
+                    style={{ right: -5, top: navDot.y - 5, width: 10, height: 10, background: "#B8862B", boxShadow: "0 0 0 6px rgba(184,134,43,0.2)" }}
                   />
                 ) : null}
-                <div className="flex justify-between text-[11px] opacity-50 mt-2">
+                <div className="flex justify-between gap-1 text-[11px] text-ink-tertiary mt-2">
                   {nav.map((p) => (
                     <span key={p.quarterEndDate}>{p.quarterLabel}</span>
                   ))}
                 </div>
               </>
             ) : (
-              <p className="text-[13px] opacity-65 m-0">
+              <p className="text-[13px] text-ink-tertiary m-0">
                 The NAV trend appears after two quarterly valuations.
               </p>
             )}
           </div>
         </div>
 
-        <div className="card p-5 flex flex-col gap-5">
+        <div className="card p-5 flex flex-col gap-5 min-w-0">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-[16px] font-medium m-0">Your capital</h2>
               <div className="text-[12px] text-ink-tertiary mt-0.5">Committed vs drawn</div>
             </div>
-            <Link href="/investor-portal/capital" className="text-[13px] text-accent hover:underline">
+            <Link href="/investor-portal/capital" className="text-[13px] text-accent hover:underline inline-flex items-center min-h-[44px]">
               Ledger →
             </Link>
           </div>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-5">
             <Ring
               id="inv-capital"
               pct={split.drawnPct}
@@ -243,7 +229,7 @@ export function InvestorOverview({
               Your stake and every cost booked to the project, against its budget
             </div>
           </div>
-          <Link href="/investor-portal/costs" className="text-[13px] text-accent hover:underline">
+          <Link href="/investor-portal/costs" className="text-[13px] text-accent hover:underline inline-flex items-center min-h-[44px]">
             All costs →
           </Link>
         </div>
@@ -312,7 +298,7 @@ export function InvestorOverview({
                     </div>
                   ) : null}
 
-                  <div className="grid grid-cols-3 gap-3 pt-3 border-t border-line-soft">
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-3 pt-3 border-t border-line-soft">
                     <Cell label="Committed" value={fmtUsd(p.committedUsdMinor)} />
                     <Cell label="Drawn" value={fmtUsd(p.drawnUsdMinor)} />
                     <Cell
@@ -335,7 +321,7 @@ export function InvestorOverview({
               <h2 className="text-[16px] font-medium m-0">Recent activity</h2>
               <div className="text-[12px] text-ink-tertiary mt-0.5">Commitments, capital calls and payouts</div>
             </div>
-            <Link href="/investor-portal/capital" className="text-[13px] text-accent hover:underline">
+            <Link href="/investor-portal/capital" className="text-[13px] text-accent hover:underline inline-flex items-center min-h-[44px]">
               Full ledger →
             </Link>
           </div>
@@ -371,7 +357,7 @@ export function InvestorOverview({
               <h2 className="text-[16px] font-medium m-0">On site</h2>
               <div className="text-[12px] text-ink-tertiary mt-0.5">Construction activity on your projects</div>
             </div>
-            <Link href="/investor-portal/construction" className="text-[13px] text-accent hover:underline">
+            <Link href="/investor-portal/construction" className="text-[13px] text-accent hover:underline inline-flex items-center min-h-[44px]">
               Full view →
             </Link>
           </div>
@@ -387,7 +373,7 @@ export function InvestorOverview({
                       {c.latestReportDate ? `Last report ${c.latestReportDate}` : "No reports yet"}
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 mt-2.5">
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-2 mt-2.5">
                     <Cell label="Work packages" value={String(c.workPackagesCount)} />
                     <Cell label="Site reports" value={String(c.siteReportsCount)} />
                     <Cell label="QA issues" value={String(c.qaInspectionsCount)} />

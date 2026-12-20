@@ -96,7 +96,7 @@ export function AppSwitcher({
           "flex-1 inline-flex items-center justify-center px-3 py-1.5 rounded-full transition-colors",
           "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-terra",
           onMgmt
-            ? "bg-ink-deep text-white"
+            ? "bg-accent text-white"
             : "text-ink-2 hover:text-ink",
         )}
       >
@@ -110,7 +110,7 @@ export function AppSwitcher({
           "flex-1 inline-flex items-center justify-center px-3 py-1.5 rounded-full transition-colors",
           "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-terra",
           onDev
-            ? "bg-ink-deep text-white"
+            ? "bg-accent text-white"
             : "text-ink-2 hover:text-ink",
         )}
       >
