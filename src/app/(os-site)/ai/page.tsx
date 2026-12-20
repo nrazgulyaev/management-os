@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import { AiAnswerMock } from "@/components/os-site/mock-screens";
 import {
   CompareTable,
@@ -11,11 +12,11 @@ import {
 } from "@/components/os-site/primitives";
 import { PRICING_COPY, PRICING_PLANS } from "@/lib/marketing/pricing-tiers";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/ai", {
   title: "AI in Arconique OS · Digests, risk radar, cost analyst",
   description:
     "AI agents that read your own villa and project data: daily and monthly digests, a risk radar for construction, cost analysis and guest concierge replies. AI calls are included in every plan.",
-};
+});
 
 const AGENTS = [
   {

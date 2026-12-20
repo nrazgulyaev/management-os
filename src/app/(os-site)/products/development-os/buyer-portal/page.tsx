@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import { BuyerPhoneMock, PaymentScheduleMock, PhoneFrame } from "@/components/os-site/mock-screens";
 import {
@@ -21,11 +22,11 @@ import {
 } from "@/components/os-site/primitives";
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/products/development-os/buyer-portal", {
   title: "Buyer portal · Payments, progress and documents for your buyers",
   description:
     "Each buyer sees their payment schedule, construction progress reports and contract documents in their own portal. Part of Development OS.",
-};
+});
 
 export default function BuyerPortalPage() {
   return (

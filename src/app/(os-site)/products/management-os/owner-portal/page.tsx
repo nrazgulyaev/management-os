@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import { OwnerPortalMock } from "@/components/os-site/mock-screens";
 import {
@@ -22,11 +23,11 @@ import {
 } from "@/components/os-site/primitives";
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/products/management-os/owner-portal", {
   title: "Owner portal · Statements, bookings and payouts for villa owners",
   description:
     "Give every villa owner a portal with their calendar, monthly statements, owner stays, payouts and documents. Part of Management OS.",
-};
+});
 
 export default function OwnerPortalPage() {
   return (

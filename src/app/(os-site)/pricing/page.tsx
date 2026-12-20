@@ -9,6 +9,7 @@
  */
 
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import {
   CompareTable,
@@ -27,11 +28,11 @@ import {
 import { packagingKeyFor } from "@/lib/billing/marketing-mapping";
 import { PricingCycleToggle } from "@/components/marketing/pricing-cycle-toggle";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/pricing", {
   title: "Pricing",
   description:
     "Management OS, Development OS or both. Plans from $79 per month. 14-day free trial, no credit card.",
-};
+});
 
 function formatPrice(monthlyUsd: number | null): string {
   if (monthlyUsd === null) return "Custom";

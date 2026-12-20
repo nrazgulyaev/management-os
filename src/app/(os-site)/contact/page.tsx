@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import { DemoForm } from "@/components/os-site/pages/demo-form";
 import { Eyebrow, TwoTone } from "@/components/os-site/primitives";
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/contact", {
   title: "Contact",
   description: "Questions about Arconique OS, pricing or Enterprise plans? Send us a message and we will reply within one business day.",
-};
+});
 
 export default async function ContactPage({
   searchParams,

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import { Chip, CtaPair, Eyebrow, FinalCta, SectionHead, TwoTone } from "@/components/os-site/primitives";
 import { caseStudies } from "@/lib/mock/case-studies";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/customers", {
   title: "Customers",
   description:
     "Arconique runs its own villa projects and management on Arconique OS. Sample case studies show how pooled, hybrid and individual ownership models run on the same software.",
-};
+});
 
 const TINTS = ["osx-tint-sky", "osx-tint-lemon", "osx-tint-sand"];
 

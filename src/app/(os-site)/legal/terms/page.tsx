@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/legal/terms", {
   title: "Terms of Service",
   description: "Terms of service for the Arconique platform.",
-};
+});
 
 const LAST_UPDATED = "2026-05-29";
 

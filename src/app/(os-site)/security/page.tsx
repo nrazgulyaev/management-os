@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import { Eyebrow, FinalCta, SectionHead, TintCard, TwoTone, type Tint } from "@/components/os-site/primitives";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/security", {
   title: "Security & data",
   description:
     "How Arconique OS protects company data: per-company isolation, role-based permissions, two-factor sign-in, login throttling, encrypted integration credentials and an append-only audit log.",
-};
+});
 
 const PILLARS: { tint: Tint; title: string; body: string }[] = [
   {

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { osPageMetadata } from "@/lib/os-site/metadata";
 import Link from "next/link";
 import {
   ConstructionMock,
@@ -23,11 +24,11 @@ import {
 import { OS_ROUTES } from "@/components/os-site/site-nav";
 import { PRICING_PLANS, PRICING_COPY, type TierKey } from "@/lib/marketing/pricing-tiers";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = osPageMetadata("/bundle", {
   title: "Bundle · Build it, sell it, run it",
   description:
     "Management OS and Development OS in one plan, with villa handover from construction to management. Compare the bundle with buying both products separately.",
-};
+});
 
 const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
 
