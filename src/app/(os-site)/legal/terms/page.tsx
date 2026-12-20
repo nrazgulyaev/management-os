@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Terms of Service · Arconique",
+  title: "Terms of Service",
   description: "Terms of service for the Arconique platform.",
 };
 

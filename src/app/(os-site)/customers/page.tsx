@@ -3,7 +3,7 @@ import { Chip, CtaPair, Eyebrow, FinalCta, SectionHead, TwoTone } from "@/compon
 import { caseStudies } from "@/lib/mock/case-studies";
 
 export const metadata: Metadata = {
-  title: "Customers · Arconique OS",
+  title: "Customers",
   description:
     "Arconique runs its own villa projects and management on Arconique OS. Sample case studies show how pooled, hybrid and individual ownership models run on the same software.",
 };
