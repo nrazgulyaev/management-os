@@ -127,6 +127,12 @@ export default async function SettingsPage() {
       label: "Integrations",
       hint: "Connect, test, and disconnect channels, payments and AI.",
     },
+    {
+      href: "/dashboard/settings/claude-connector",
+      icon: <Bot className="w-4 h-4" strokeWidth={1.7} />,
+      label: "Claude connector",
+      hint: "Let Claude read your workspace (read-only).",
+    },
   ];
 
   const cfg: Array<{

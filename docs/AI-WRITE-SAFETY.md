@@ -1,7 +1,7 @@
 # AI write-safety contract
 
 Applies to every AI surface: in-app agents, copilots, WhatsApp/guest/owner/investor assistants, and the
-planned Arconique OS connector for Claude (MCP). Patterns taken from the Dec-2026 plugin benchmark
+Arconique OS connector for Claude (MCP, `/api/mcp`). Patterns taken from the Dec-2026 plugin benchmark
 (`docs/benchmarks/claude-plugins-2026-12/`: Casapay, PAM, Nogbase, REMO).
 
 ## Current state (audited 2026-12-20)
@@ -16,6 +16,7 @@ AI **never writes business data on its own** today:
 | Operations copilot (`features/ai/operations-copilot/`) | Read-only tool allowlist (8 tools) + text recommendations | — |
 | Weekly report / investor relations | Markdown drafts | Human sends |
 | Guest concierge | Answers the guest from the villa knowledge base, hands off to staff | Staff on handoff |
+| Claude connector (`app/api/mcp/route.ts`, `lib/mcp/tools.ts`) | 16 read-only MCP tools; org = the API key's org; `mcp:read` scope; logged in `api_request_log` | — (no write tools) |
 
 ## Rules (must hold for every new AI surface)
 
