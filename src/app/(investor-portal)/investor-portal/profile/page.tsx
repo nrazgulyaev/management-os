@@ -149,6 +149,12 @@ export default async function PortalProfilePage({
           </dl>
         </section>
 
+        <section className="rounded-[18px] border border-line bg-panel p-[22px] shadow-soft-card">
+          <h3 className="mb-2 font-display text-[17px] font-medium tracking-[-0.01em] text-ink">Payout account &amp; classification</h3>
+          <p className="mb-3 text-xs text-ink-tertiary">Manage the bank account used for payouts (approval required) and view your investor classification.</p>
+          <a href="/investor-portal/profile/payout-account" className="btn btn-amber btn-sm">Manage payout account</a>
+        </section>
+
         {/* Reporting language */}
         <section className="rounded-[18px] border border-line bg-panel p-[22px] shadow-soft-card">
           <h3 className="mb-3 font-display text-[17px] font-medium tracking-[-0.01em] text-ink">

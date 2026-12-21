@@ -14,3 +14,9 @@ Once you answer (1)–(3), the replay can be made exact and the cron flipped ont
 ### Known config foot-guns (documented, not bugs)
 - `revenue_source='bookings'` yields an empty statement for a **pool-only** owner (no villa share) — only set it where owners hold villa shares. Default `ledger` is unaffected.
 - Custom-deduction scope precedence resolves independently of the settings-row precedence (owner's custom rows if any, else project's, else org's) — an owner-level settings row without owner-level custom deductions still gets the project/org custom deductions.
+
+---
+
+## Investor withholding tax — still deferred; classification data now available — added 2026-12-21
+
+Investor-side withholding on distributions remains **deferred** (founder decision): no withholding is computed or deducted anywhere. As of migration 0238 the **classification data it will need now exists** (`investor_classifications`): individual/company, resident/non-resident, tax-residency country, accredited/professional flag + evidence note, PEP self-declaration, source-of-funds note. It is GP-editable (Dev OS → investor → "Payout account approval & investor classification") and read-only for the investor in the portal. When withholding is built, read residency/kind from this table; no payout or distribution calculation uses it today.
