@@ -74,10 +74,12 @@ export function scopeAllowed(
   granted: string[],
 ): boolean {
   if (granted.includes(required)) return true;
-  if (required.endsWith(":read")) {
+  if (required.endsWith(":read") && !required.startsWith("partner:")) {
     const writeEquivalent = required.replace(/:read$/, ":write");
     if (granted.includes(writeEquivalent)) return true;
   }
+  // Partner-API scopes are EXPLICIT opt-in (like mcp:draft): `*` never grants them.
+  if (required.startsWith("partner:")) return false;
   // Wildcard: `*` grants everything.
   if (granted.includes("*")) return true;
   return false;
