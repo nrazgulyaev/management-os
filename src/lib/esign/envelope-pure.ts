@@ -76,8 +76,90 @@ export interface ContractSnapshot {
   parts: SnapshotPart[];
 }
 
-export function hashSnapshot(snapshot: ContractSnapshot): string {
+export function hashSnapshot(snapshot: ContractSnapshot | InvestorCommitmentSnapshot): string {
   return createHash("sha256").update(canonicalJson(snapshot)).digest("hex");
+}
+
+// ---- investor subscription / commitment document (migration 0230) -----------
+
+export const ESIGN_SUBJECT_CONTRACT_GROUP = "contract_group";
+export const ESIGN_SUBJECT_INVESTOR_COMMITMENT = "investor_commitment";
+export type EsignSubjectType = typeof ESIGN_SUBJECT_CONTRACT_GROUP | typeof ESIGN_SUBJECT_INVESTOR_COMMITMENT;
+
+export const ESIGN_INVESTOR_CONSENT_TEXT =
+  "I have read the subscription / capital commitment terms shown on this page. " +
+  "By typing my full legal name below I confirm that I intend it to be my " +
+  "electronic signature on this commitment, and that I received the one-time " +
+  "code at my own email address. This is an electronic signature with an audit " +
+  "trail (document fingerprint, one-time code, IP address, timestamps) recorded " +
+  "by Arconique; it is not a certified (PSrE) digital signature.";
+
+/** Consent wording shown to (and stored with) a signature of the given subject. */
+export function consentTextFor(subjectType: string): string {
+  return subjectType === ESIGN_SUBJECT_INVESTOR_COMMITMENT ? ESIGN_INVESTOR_CONSENT_TEXT : ESIGN_CONSENT_TEXT;
+}
+
+/** The commitment terms bound to an investor signature by hash. Strings only, stable keys. */
+export interface InvestorCommitmentSnapshot {
+  version: 1;
+  kind: "investor_commitment";
+  commitmentId: string;
+  commitmentCode: string;
+  investorId: string;
+  investorCode: string;
+  investorLegalName: string;
+  projectId: string | null;
+  projectName: string | null;
+  committedAmountMinor: string;
+  committedCurrency: string;
+  committedAmountUsdMinor: string;
+  fxRateAtCommitment: string;
+  profitSharePercent: string;
+  capitalReturnPriority: number;
+  isLandownerJv: boolean;
+}
+
+export function isInvestorSnapshot(s: unknown): s is InvestorCommitmentSnapshot {
+  return !!s && typeof s === "object" && (s as { kind?: unknown }).kind === "investor_commitment";
+}
+
+export interface InvestorCommitmentFacts {
+  commitmentId: string;
+  commitmentCode: string;
+  investorId: string;
+  investorCode: string;
+  investorLegalName: string;
+  projectId: string | null;
+  projectName: string | null;
+  committedAmountMinor: bigint | string;
+  committedCurrency: string;
+  committedAmountUsdMinor: bigint | string;
+  fxRateAtCommitment: string | number;
+  profitSharePercent: string | number;
+  capitalReturnPriority: number;
+  isLandownerJv: boolean;
+}
+
+/** Pure: DB facts -> the frozen snapshot (volatile fields like status/signedAt are NOT part of it). */
+export function buildInvestorCommitmentSnapshot(f: InvestorCommitmentFacts): InvestorCommitmentSnapshot {
+  return {
+    version: 1,
+    kind: "investor_commitment",
+    commitmentId: f.commitmentId,
+    commitmentCode: f.commitmentCode,
+    investorId: f.investorId,
+    investorCode: f.investorCode,
+    investorLegalName: f.investorLegalName,
+    projectId: f.projectId,
+    projectName: f.projectName,
+    committedAmountMinor: f.committedAmountMinor.toString(),
+    committedCurrency: f.committedCurrency,
+    committedAmountUsdMinor: f.committedAmountUsdMinor.toString(),
+    fxRateAtCommitment: String(f.fxRateAtCommitment),
+    profitSharePercent: String(f.profitSharePercent),
+    capitalReturnPriority: f.capitalReturnPriority,
+    isLandownerJv: f.isLandownerJv,
+  };
 }
 
 // ---- tokens ------------------------------------------------------------------

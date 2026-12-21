@@ -13,6 +13,7 @@ import { eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { investors } from "@/lib/db/schema/investor-capital";
 import { getKycOverview, listInvestorSignatures } from "@/lib/investor-kyc/core";
+import { listMyEsignRequests } from "@/lib/investor-portal/esign";
 import { INVESTOR_ESIGN_CONSENT_TEXT } from "@/lib/esign/agreement";
 import { SignCommitmentForm } from "./_sign-form";
 import { PortalShell } from "@/components/investor-portal/portal-shell";
@@ -63,6 +64,9 @@ export default async function CommitmentDetailPage({
     listInvestorSignatures(db, invRow.organizationId, session.investorId, id),
   ]);
   const signature = signatures[0] ?? null;
+  // A verified (one-time-code) signing request sent by the operator for THIS commitment.
+  const pendingRequest =
+    (await listMyEsignRequests(session.investorId)).find((e) => e.commitmentId === id && e.actionable) ?? null;
   const kycCleared = kyc?.kycStatus === "approved" || Boolean(kyc?.override);
 
   const [drawdowns, walletBundle, irr] = await Promise.all([
@@ -148,7 +152,7 @@ export default async function CommitmentDetailPage({
             <div className="space-y-1 text-sm text-ink-2">
               <p>
                 Signed by <strong>{signature.signerName}</strong> on{" "}
-                {signature.signedAt.toLocaleString(undefined, { timeZone: APP_TIME_ZONE })} (typed-name electronic signature).
+                {signature.signedAt.toLocaleString(undefined, { timeZone: APP_TIME_ZONE })} ({signature.method === "esign_envelope" ? "electronic signature with one-time-code verification" : "typed-name electronic signature"}).
               </p>
               <p className="break-all font-mono text-[11px] text-ink-3">
                 Agreement hash (SHA-256): {signature.agreementHash}
@@ -156,6 +160,13 @@ export default async function CommitmentDetailPage({
             </div>
           ) : commitment.status !== "active" ? (
             <p className="text-sm text-ink-3">This commitment can no longer be signed.</p>
+          ) : pendingRequest ? (
+            <p className="text-sm text-ink-2">
+              Arconique sent you this subscription agreement for signature with a one-time-code check.{" "}
+              <Link href={`/investor-portal/esign/${pendingRequest.id}`} className="font-semibold text-amber-deep">
+                Review and sign →
+              </Link>
+            </p>
           ) : !kycCleared ? (
             <p className="text-sm text-ink-2">
               Your identity verification must be approved before you can sign.{" "}

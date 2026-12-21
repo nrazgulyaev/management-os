@@ -27,6 +27,7 @@ import {
   investorKycSubmissions,
 } from "@/lib/db/schema/investor-kyc-esign";
 import { projects } from "@/lib/db/schema/projects";
+import { esignEnvelopes } from "@/lib/db/schema/esign-envelopes";
 import { recordAuditEvent } from "@/features/audit/services";
 import {
   agreementDateUtc,
@@ -574,6 +575,28 @@ export async function signCommitmentCore(
           .limit(1);
         if (already || c.signedAt) {
           return { ok: false, error: "This commitment is already signed." };
+        }
+
+        // A verified (one-time-code) signing request is open for this commitment:
+        // the typed-name shortcut must not bypass it (revoke the request to use it).
+        const [pendingEnvelope] = await tx
+          .select({ id: esignEnvelopes.id })
+          .from(esignEnvelopes)
+          .where(
+            and(
+              eq(esignEnvelopes.organizationId, organizationId),
+              eq(esignEnvelopes.subjectType, "investor_commitment"),
+              eq(esignEnvelopes.subjectId, c.id),
+              inArray(esignEnvelopes.status, ["sent", "viewed", "otp_verified"]),
+              sql`${esignEnvelopes.tokenExpiresAt} > now()`,
+            ),
+          )
+          .limit(1);
+        if (pendingEnvelope) {
+          return {
+            ok: false,
+            error: "A signing request with one-time-code verification is open for this commitment. Please sign it there.",
+          };
         }
 
         const decision = kycGateDecision(inv);

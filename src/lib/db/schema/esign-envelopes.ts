@@ -11,6 +11,7 @@ import {
 import { sql } from "drizzle-orm";
 import { appUsers } from "./identity";
 import { organizations } from "./saas";
+import { investors } from "./investor-capital";
 import { contractGroups } from "./sales";
 
 /** Migration 0224 — buyer-contract e-signature envelopes (see SQL header). */
@@ -21,9 +22,14 @@ export const esignEnvelopes = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "restrict" }),
-    contractGroupId: uuid("contract_group_id")
-      .notNull()
-      .references(() => contractGroups.id, { onDelete: "cascade" }),
+    /** NULL for investor envelopes (migration 0230). */
+    contractGroupId: uuid("contract_group_id").references(() => contractGroups.id, { onDelete: "cascade" }),
+    /** 'contract_group' (buyer) | 'investor_commitment' (migration 0230). */
+    subjectType: text("subject_type").notNull().default("contract_group"),
+    /** contract_groups.id or capital_commitments.id, per subject_type. */
+    subjectId: uuid("subject_id"),
+    /** The signing investor (investor_commitment envelopes only). */
+    investorId: uuid("investor_id").references(() => investors.id, { onDelete: "restrict" }),
     provider: text("provider").notNull().default("internal"),
     providerRef: text("provider_ref"),
     status: text("status").notNull().default("sent"),
@@ -60,6 +66,11 @@ export const esignEnvelopes = pgTable(
     uniqueIndex("esign_envelopes_one_live_per_group")
       .on(t.contractGroupId)
       .where(sql`status IN ('sent', 'viewed', 'otp_verified')`),
+    uniqueIndex("esign_envelopes_one_live_per_commitment")
+      .on(t.subjectId)
+      .where(sql`subject_type = 'investor_commitment' AND status IN ('sent', 'viewed', 'otp_verified')`),
+    index("esign_envelopes_org_investor_idx").on(t.organizationId, t.investorId),
+    index("esign_envelopes_org_subject_idx").on(t.organizationId, t.subjectType, t.subjectId),
   ],
 );
 
