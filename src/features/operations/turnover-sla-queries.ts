@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { getTurnoverPolicy } from "./turnover-policy";
+import { inspectBufferMinutes } from "./inspection-pure";
 import {
   evaluateAll,
   localDate,
@@ -32,11 +33,14 @@ export async function collectTurnoverSlaFlags(
     turnover_date: string;
     status: string | null;
     started_at: string | null;
+    inspected_at: string | null;
+    inspection_result: string | null;
     same_day: boolean;
   }>(
     await db.execute(sql`
       SELECT t.id::text AS turnover_id, v.id::text AS villa_id, v.unit_code AS villa_code,
              ${today}::text AS turnover_date, t.status, t.started_at::text AS started_at,
+             t.inspected_at::text AS inspected_at, t.inspection_result,
              EXISTS (SELECT 1 FROM bookings nb
                       WHERE nb.villa_id = v.id AND nb.organization_id = ${organizationId}::uuid
                         AND nb.check_in = ${today}::date
@@ -49,7 +53,7 @@ export async function collectTurnoverSlaFlags(
                         AND ob.check_out = ${today}::date
                         AND ob.status IN ('confirmed', 'checked_in', 'checked_out'))
       UNION ALL
-      SELECT t.id::text, v.id::text, v.unit_code, t.turnover_date::text, t.status, t.started_at::text, false
+      SELECT t.id::text, v.id::text, v.unit_code, t.turnover_date::text, t.status, t.started_at::text, t.inspected_at::text, t.inspection_result, false
         FROM turnovers t
         JOIN villas v ON v.id = t.villa_id
         JOIN projects p ON p.id = v.project_id AND p.organization_id = ${organizationId}::uuid
@@ -68,6 +72,18 @@ export async function collectTurnoverSlaFlags(
       : "todo") as TurnoverSlaStatus,
     startedAt: r.started_at ? new Date(r.started_at) : null,
     sameDayArrival: r.same_day,
+    inspectedAt: r.inspected_at ? new Date(r.inspected_at) : null,
+    inspectionResult: r.inspection_result === "failed" || r.inspection_result === "passed" ? r.inspection_result : null,
   }));
-  return evaluateAll(inputs, policy, now);
+  // Measured inspection duration (median of the org's last completed inspections)
+  // replaces the 60-min constant once there are enough samples.
+  const dur = rowsOf<{ m: string }>(
+    await db.execute(sql`
+      SELECT (EXTRACT(EPOCH FROM (completed_at - started_at)) / 60)::text AS m
+        FROM inspections
+       WHERE organization_id = ${organizationId}::uuid AND status = 'completed'
+         AND completed_at IS NOT NULL AND turnover_id IS NOT NULL
+       ORDER BY completed_at DESC LIMIT 30`),
+  ).map((r) => Number(r.m));
+  return evaluateAll(inputs, policy, now, inspectBufferMinutes(dur));
 }

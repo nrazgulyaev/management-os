@@ -15,7 +15,11 @@
  */
 
 export const MAKASSAR_OFFSET_HOURS = 8;
-/** Inspection should be finished this long before the guest arrives. */
+/**
+ * Default: inspection should be finished this long before the guest arrives.
+ * Orgs with enough completed inspections pass their own measured buffer
+ * (inspectBufferMinutes in inspection-pure.ts) instead of this constant.
+ */
 export const INSPECT_BUFFER_MIN = 60;
 
 export type TurnoverSlaStatus = "todo" | "in-progress" | "inspection" | "done";
@@ -24,6 +28,7 @@ export type TurnoverSlaState =
   | "past_checkin" // arrival time passed, villa not done (critical)
   | "not_started" // should already have started to meet check-in
   | "inspection_pending" // cleaned but not inspected close to check-in
+  | "failed_inspection" // inspected and failed; needs a re-clean + re-inspection
   | "at_risk" // in progress, little time left
   | "stale_unfinished"; // an earlier day's turnover never completed
 
@@ -36,6 +41,9 @@ export interface TurnoverSlaInput {
   status: TurnoverSlaStatus;
   startedAt: Date | null;
   sameDayArrival: boolean;
+  /** Wave 10: last completed inspection of this turnover (null = never inspected). */
+  inspectedAt?: Date | null;
+  inspectionResult?: "passed" | "failed" | null;
 }
 
 export interface TurnoverPolicyClock {
@@ -80,6 +88,7 @@ export function evaluateTurnoverSla(
   t: TurnoverSlaInput,
   policy: TurnoverPolicyClock,
   now: Date,
+  inspectBufferMin: number = INSPECT_BUFFER_MIN,
 ): TurnoverSlaFlag | null {
   if (t.status === "done") return null;
   const today = localDate(now);
@@ -108,7 +117,7 @@ export function evaluateTurnoverSla(
   const checkoutAt = localInstant(t.turnoverDate, policy.checkoutTime);
   const checkinAt = localInstant(t.turnoverDate, policy.checkinTime);
   const latestStart = new Date(checkinAt.getTime() - policy.minTurnoverMinutes * 60_000);
-  const inspectBy = new Date(checkinAt.getTime() - INSPECT_BUFFER_MIN * 60_000);
+  const inspectBy = new Date(checkinAt.getTime() - inspectBufferMin * 60_000);
   if (now < checkoutAt) return null; // guests may still be in the villa
 
   if (!t.sameDayArrival) {
@@ -139,6 +148,18 @@ export function evaluateTurnoverSla(
       overdueMinutes: minutes(checkinAt, now),
     };
   }
+  if (t.inspectionResult === "failed" && t.inspectedAt && t.status !== "inspection") {
+    // Inspected and sent back: the clock is the re-clean + re-inspection.
+    return {
+      ...base,
+      state: "failed_inspection",
+      severity: "high",
+      title: `${t.villaCode} failed inspection — re-clean needed`,
+      detail: `Failed inspection at ${hhmmLocal(t.inspectedAt)}; arrival at ${policy.checkinTime}. Fix the failed items and re-inspect.`,
+      fingerprint: fp("failed_inspection"),
+      overdueMinutes: Math.max(0, minutes(inspectBy, now)),
+    };
+  }
   if (t.status === "todo" && !t.startedAt && now >= latestStart) {
     return {
       ...base,
@@ -167,7 +188,7 @@ export function evaluateTurnoverSla(
       state: "at_risk",
       severity: "medium",
       title: `${t.villaCode} turnover at risk`,
-      detail: `Still cleaning less than ${INSPECT_BUFFER_MIN} min before the ${policy.checkinTime} arrival; inspection not reached.`,
+      detail: `Still cleaning less than ${inspectBufferMin} min before the ${policy.checkinTime} arrival; inspection not reached.`,
       fingerprint: fp("at_risk"),
       overdueMinutes: minutes(inspectBy, now),
     };
@@ -183,9 +204,10 @@ export function evaluateAll(
   list: TurnoverSlaInput[],
   policy: TurnoverPolicyClock,
   now: Date,
+  inspectBufferMin: number = INSPECT_BUFFER_MIN,
 ): TurnoverSlaFlag[] {
   return list
-    .map((t) => evaluateTurnoverSla(t, policy, now))
+    .map((t) => evaluateTurnoverSla(t, policy, now, inspectBufferMin))
     .filter((f): f is TurnoverSlaFlag => f !== null);
 }
 

@@ -63,6 +63,11 @@ export const turnovers = pgTable(
     assignmentRationale: text("assignment_rationale"),
     startedAt: timestamp("started_at", { withTimezone: true }),
     completedAt: timestamp("completed_at", { withTimezone: true }),
+    /** Wave 10: last completed inspection (migration 0236). */
+    inspectedAt: timestamp("inspected_at", { withTimezone: true }),
+    inspectedBy: uuid("inspected_by").references(() => appUsers.id, { onDelete: "set null" }),
+    /** passed | failed — result of the last completed inspection. */
+    inspectionResult: text("inspection_result"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
