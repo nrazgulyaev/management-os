@@ -381,6 +381,11 @@ export const developmentAppNav: NavGroup[] = [
         icon: FileText,
       },
       {
+        href: `${DEVELOPMENT_APP_PATH}/selections`,
+        label: "Buyer selections",
+        icon: Tags,
+      },
+      {
         href: `${DEVELOPMENT_APP_PATH}/assets`,
         label: "Assets",
         icon: Layers,

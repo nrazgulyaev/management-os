@@ -7,6 +7,7 @@ import {
   Folder,
   FileSignature,
   ShieldCheck,
+  Palette,
 } from "lucide-react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 
@@ -29,6 +30,7 @@ export function BuyerShell({
     { href: "/buyer-portal/units", label: "My Villas", Icon: Building },
     { href: "/buyer-portal/reports", label: "Progress reports", Icon: FileText },
     { href: "/buyer-portal/payments", label: "Payments", Icon: CreditCard },
+    { href: "/buyer-portal/selections", label: "Selections", Icon: Palette },
     { href: "/buyer-portal/contract", label: "Contract", Icon: FileSignature },
     { href: "/buyer-portal/documents", label: "Documents", Icon: Folder },
     { href: "/buyer-portal/kyc", label: "Verification", Icon: ShieldCheck },
