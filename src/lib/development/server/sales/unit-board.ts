@@ -2,11 +2,9 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
-import {
-  deriveUnitSaleStatus,
-  type SchemeMilestoneInput,
-  type UnitSaleStatus,
-} from "@/lib/development/sales/unit-board-pure";
+import { type SchemeMilestoneInput, type UnitSaleStatus } from "@/lib/development/sales/unit-board-pure";
+import { isSellable, toBoardStatus } from "@/lib/development/sales/unit-availability-pure";
+import { getUnitAvailability } from "./unit-availability";
 
 /**
  * Unit board + offer reads. Every staff query takes the caller's org and
@@ -82,13 +80,8 @@ export async function getUnitBoard(organizationId: string, projectId: string | n
     land_area_sqm: string | null;
     construction_status: string | null;
     price_usd_minor: string | null;
-    release_status: string | null;
     hold_until: string | null;
     hold_note: string | null;
-    reservation_status: string | null;
-    reservation_expires_at: string | null;
-    contract_status: string | null;
-    buyer_name: string | null;
     active_offers: number;
     offer_views: number;
   }>(
@@ -99,10 +92,7 @@ export async function getUnitBoard(organizationId: string, projectId: string | n
              COALESCE(m.override_plot_area_sqm, v.land_area_sqm)::text AS land_area_sqm,
              m.construction_status,
              (${PRICE_SQL})::text AS price_usd_minor,
-             c.release_status, c.hold_until::text AS hold_until, c.hold_note,
-             r.status AS reservation_status, r.expires_at::text AS reservation_expires_at,
-             g.status AS contract_status,
-             COALESCE(gc.full_name, rc.full_name) AS buyer_name,
+             c.hold_until::text AS hold_until, c.hold_note,
              COALESCE(o.active, 0)::int AS active_offers,
              COALESCE(o.views, 0)::int AS offer_views
         FROM villas v
@@ -110,17 +100,6 @@ export async function getUnitBoard(organizationId: string, projectId: string | n
         LEFT JOIN unit_development_meta m ON m.villa_id = v.id
         LEFT JOIN unit_types ut ON ut.id = m.unit_type_id
         LEFT JOIN unit_sales_controls c ON c.villa_id = v.id AND c.organization_id = ${organizationId}
-        LEFT JOIN LATERAL (
-          SELECT status, expires_at, contact_id FROM reservations
-           WHERE villa_id = v.id AND status IN ('pending_payment','active')
-           ORDER BY created_at DESC LIMIT 1) r ON true
-        LEFT JOIN contacts rc ON rc.id = r.contact_id
-        LEFT JOIN LATERAL (
-          SELECT status, contact_id FROM contract_groups
-           WHERE villa_id = v.id AND organization_id = ${organizationId}
-             AND status NOT IN ('draft','cancelled')
-           ORDER BY created_at DESC LIMIT 1) g ON true
-        LEFT JOIN contacts gc ON gc.id = g.contact_id
         LEFT JOIN LATERAL (
           SELECT count(*) FILTER (WHERE revoked_at IS NULL AND valid_until > now()) AS active,
                  sum(view_count) AS views
@@ -130,7 +109,10 @@ export async function getUnitBoard(organizationId: string, projectId: string | n
        ORDER BY p.name, v.unit_code, v.name
        LIMIT 1000`),
   );
-  const now = new Date();
+  // Status, buyer and hold come from the ONE availability resolver.
+  const avail = new Map(
+    (await getUnitAvailability(organizationId, { unitIds: rows.map((r) => r.id) })).map((a) => [a.villaId, a]),
+  );
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -143,17 +125,10 @@ export async function getUnitBoard(organizationId: string, projectId: string | n
     landAreaSqm: r.land_area_sqm == null ? null : Number(r.land_area_sqm),
     constructionStatus: r.construction_status,
     priceUsdMinor: r.price_usd_minor == null ? null : Number(r.price_usd_minor),
-    status: deriveUnitSaleStatus({
-      contractStatus: r.contract_status,
-      reservationStatus: r.reservation_status,
-      reservationExpiresAt: r.reservation_expires_at,
-      releaseStatus: r.release_status,
-      holdUntil: r.hold_until,
-      now,
-    }),
-    holdUntil: r.hold_until,
-    holdNote: r.hold_note,
-    buyerName: r.buyer_name,
+    status: toBoardStatus(avail.get(r.id)?.state ?? "available"),
+    holdUntil: avail.get(r.id)?.heldUntil ?? null,
+    holdNote: avail.get(r.id)?.state === "held" ? r.hold_note : null,
+    buyerName: avail.get(r.id)?.buyerName ?? null,
     activeOffers: r.active_offers,
     offerViews: r.offer_views,
   }));
@@ -322,16 +297,8 @@ export async function getPublicOffer(token: string): Promise<PublicOffer | null>
   if (!o) return null;
 
   // Is the unit still on the market? (another buyer may have reserved it)
-  const [avail] = rowsOf<{ taken: boolean }>(
-    await db().execute(sql`
-      SELECT EXISTS (SELECT 1 FROM reservations WHERE villa_id = ${o.villa_id}
-                       AND (status = 'active' OR (status = 'pending_payment' AND (expires_at IS NULL OR expires_at > now()))))
-          OR EXISTS (SELECT 1 FROM contract_groups WHERE villa_id = ${o.villa_id}
-                       AND organization_id = ${o.organization_id}
-                       AND status NOT IN ('draft','cancelled'))
-          OR EXISTS (SELECT 1 FROM unit_sales_controls WHERE villa_id = ${o.villa_id}
-                       AND release_status = 'not_released') AS taken`),
-  );
+  const [availability] = await getUnitAvailability(o.organization_id, { unitIds: [o.villa_id] });
+  const taken = availability ? !isSellable(availability.state) : true;
 
   const schemeIds = o.scheme_ids ?? [];
   const schemes = schemeIds.length
@@ -375,7 +342,7 @@ export async function getPublicOffer(token: string): Promise<PublicOffer | null>
     ? "revoked"
     : o.expired
       ? "expired"
-      : avail?.taken
+      : taken
         ? "unavailable"
         : "active";
 
