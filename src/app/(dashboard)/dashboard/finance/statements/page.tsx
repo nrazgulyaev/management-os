@@ -62,6 +62,9 @@ export default async function StatementsPage() {
           </p>
         </div>
         <div className="actions">
+          <Link href="/dashboard/finance/statements/annual" className="text-[13px] underline mr-3">
+            Annual owner summary
+          </Link>
           <StatementAddButton
             owners={ownerOpts}
             villas={villaOpts}

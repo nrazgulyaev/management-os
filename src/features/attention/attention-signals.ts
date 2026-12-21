@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import {
@@ -8,6 +9,7 @@ import {
   type AttentionKind,
   type Severity,
 } from "./attention-pure";
+import { collectTurnoverSlaFlags } from "@/features/operations/turnover-sla-queries";
 
 /**
  * Needs-attention signal sources. Each function is ONE read scoped to the
@@ -397,6 +399,30 @@ async function commitmentsDue(db: Db, org: string) {
   );
 }
 
+/** Same-day turnovers not started / not inspected / not ready by the org turnover policy. */
+async function turnoversAtRisk(_db: Db, org: string): Promise<AttentionItem[]> {
+  const flags = await collectTurnoverSlaFlags(org);
+  // Snooze/dismiss actions require a uuid entity id; a villa-day has none when the
+  // board row was never created, so derive a stable uuid from (villa, date).
+  const uuidOf = (villaId: string, date: string) => {
+    const h = createHash("md5").update(`turnover_at_risk:${villaId}:${date}`).digest("hex");
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+  };
+  return flags.map((f) => ({
+    key: itemKey("turnover_at_risk", uuidOf(f.villaId, f.turnoverDate)),
+    kind: "turnover_at_risk" as const,
+    entityId: uuidOf(f.villaId, f.turnoverDate),
+    title: f.title,
+    detail: f.detail,
+    href: "/dashboard/operations/turnovers",
+    severity: f.severity,
+    ageDays: 0,
+    moneyMinor: null,
+    currency: null,
+    fingerprint: f.fingerprint,
+  }));
+}
+
 export interface SignalResult {
   items: AttentionItem[];
   /** Sources whose query failed — surfaced honestly in the UI. */
@@ -419,6 +445,7 @@ export async function collectAttentionItems(organizationId: string): Promise<Sig
     ["review_unanswered", reviews],
     ["job_failed", failedJobs],
     ["commitment_due", commitmentsDue],
+    ["turnover_at_risk", turnoversAtRisk],
   ];
   const settled = await Promise.allSettled(sources.map(([, fn]) => fn(db, organizationId)));
   const items: AttentionItem[] = [];

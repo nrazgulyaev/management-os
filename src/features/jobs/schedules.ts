@@ -47,6 +47,7 @@ export const SCHEDULES: Record<string, ScheduleEntry> = {
   "dev-os-webhook-delivery": { path: "/api/cron/dev-os-webhook-delivery", cron: "*/5 * * * *" },
   "notifications-deliver": { path: "/api/cron/notifications-deliver", cron: "*/10 * * * *" },
   "dev-os-notification-dispatch": { path: "/api/cron/dev-os-notification-dispatch", cron: "*/10 * * * *" },
+  "turnover-sla": { path: "/api/cron/turnover-sla", cron: "*/15 * * * *" },
   "guest-journey": { path: "/api/cron/guest-journey", cron: "*/15 * * * *" },
   "dev-os-photo-analyst": { path: "/api/cron/dev-os-photo-analyst", cron: "*/15 * * * *" },
   "calendar-sync": { path: "/api/cron/calendar-sync", cron: "*/30 * * * *" },

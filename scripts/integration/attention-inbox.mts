@@ -108,8 +108,8 @@ const rb = await signals.collectAttentionItems(B.orgId);
 check("no source failed (A)", ra.failedSources.length === 0, JSON.stringify(ra.failedSources));
 check("no source failed (B)", rb.failedSources.length === 0, JSON.stringify(rb.failedSources));
 const kindsA = new Set(ra.items.map((i) => i.kind));
-// commitment_due (wave 8) is seeded + asserted in concierge-commitments.mts.
-check("A: all seeded kinds present", pure.ATTENTION_KINDS.filter((k) => k !== "commitment_due").every((k) => kindsA.has(k)), [...kindsA].join(","));
+// commitment_due (wave 8) is seeded + asserted in concierge-commitments.mts; turnover_at_risk (wave 9) in owner-year-turnover-sla.mts.
+check("A: all seeded kinds present", pure.ATTENTION_KINDS.filter((k) => k !== "commitment_due" && k !== "turnover_at_risk").every((k) => kindsA.has(k)), [...kindsA].join(","));
 const hasEntity = (items: { entityId: string }[], id: string) => items.some((i) => i.entityId === id);
 check("A has its disputed stmt (critical, 10d)", ra.items.find((i) => i.entityId === ids.A.disputed)?.severity === "critical");
 check("A: draft/issued stuck stmt present", hasEntity(ra.items, ids.A.stuckStmt));
