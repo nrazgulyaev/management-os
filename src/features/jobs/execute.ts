@@ -126,6 +126,7 @@ import { runWarmRoutesJob } from "./warm-routes-job";
 import { runTrialStatusJob } from "./trial-status-job";
 import { runBillingDunningJob } from "./billing-dunning-job";
 import { runConciergeCommitmentsJob } from "./concierge-commitments-job";
+import { runTurnoverSlaJob } from "@/features/operations/turnover-sla-job";
 import { runTrialExpiryReminderJob } from "./trial-expiry-reminder-job";
 import { runComplianceExpiryAlertsJob } from "@/features/compliance/job";
 import { ensureDefaultJobDefinitions } from "./services";
@@ -275,6 +276,7 @@ export const KNOWN_JOBS = new Set([
   "subscription_purge_archived",
   "billing_dunning",
   "concierge_commitments",
+  "turnover_sla",
   // Stage 8.E.1 — cold-start mitigation.
   "warm_routes",
   // Stage 10.I.6 — trial state machine
@@ -393,6 +395,7 @@ export type JobKey =
   | "subscription_purge_archived"
   | "billing_dunning"
   | "concierge_commitments"
+  | "turnover_sla"
   | "warm_routes"
   | "trial_status"
   | "trial_expiry_reminder"
@@ -674,6 +677,8 @@ export async function executeJob(
         return runBillingDunningJob(handle);
       case "concierge_commitments":
         return runConciergeCommitmentsJob(handle);
+      case "turnover_sla":
+        return runTurnoverSlaJob(handle);
       case "subscription_purge_archived":
         return runSubscriptionPurgeArchived(handle);
       case "warm_routes":

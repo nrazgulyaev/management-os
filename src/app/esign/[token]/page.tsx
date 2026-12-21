@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { viewByToken } from "@/lib/development/server/esign/envelope-service";
 import { readRequestCtx } from "@/lib/esign/request-ctx";
 import { SignerFlow } from "@/components/esign/signer-flow";
+import { InvestorCommitmentSummary } from "@/components/esign/investor-summary";
+import { isInvestorSnapshot } from "@/lib/esign/envelope-pure";
 
 /**
  * Public, token-gated signing page. Shows ONLY the one envelope the secret link
@@ -37,27 +39,32 @@ export default async function EsignPage({ params }: { params: Promise<{ token: s
   }
   const v = res.view;
   const s = v.snapshot;
+  const inv = isInvestorSnapshot(s) ? s : null;
+  const k = inv ? null : (s as Exclude<typeof s, { kind: "investor_commitment" }>);
 
   return (
     <main className="min-h-screen bg-canvas px-5 py-10">
       <div className="mx-auto max-w-2xl flex flex-col gap-5">
-        <div className="text-xs uppercase tracking-[0.18em] text-ink-3">{s.projectName}</div>
+        <div className="text-xs uppercase tracking-[0.18em] text-ink-3">{inv ? (inv.projectName ?? "Multi-project") : k!.projectName}</div>
         <h1 className="text-2xl font-semibold text-ink">{v.documentTitle}</h1>
 
+        {inv ? (
+          <InvestorCommitmentSummary s={inv} fingerprint={v.documentHash} />
+        ) : k ? (
         <section className="rounded-2xl border border-line-soft bg-surface p-6 flex flex-col gap-4">
           <h2 className="text-sm font-semibold text-ink">Contract summary</h2>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
-            <div><dt className="text-ink-3">Buyer</dt><dd className="text-ink">{s.buyerName}</dd></div>
-            <div><dt className="text-ink-3">Unit</dt><dd className="text-ink">{s.unitCode}</dd></div>
-            <div><dt className="text-ink-3">Contract date</dt><dd className="text-ink">{s.contractDate}</dd></div>
-            <div><dt className="text-ink-3">Total value</dt><dd className="text-ink">{usd(s.totalUsdMinor)}</dd></div>
+            <div><dt className="text-ink-3">Buyer</dt><dd className="text-ink">{k.buyerName}</dd></div>
+            <div><dt className="text-ink-3">Unit</dt><dd className="text-ink">{k.unitCode}</dd></div>
+            <div><dt className="text-ink-3">Contract date</dt><dd className="text-ink">{k.contractDate}</dd></div>
+            <div><dt className="text-ink-3">Total value</dt><dd className="text-ink">{usd(k.totalUsdMinor)}</dd></div>
           </dl>
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-ink-3"><th className="py-1 font-normal">#</th><th className="font-normal">Part</th><th className="text-right font-normal">Amount</th></tr>
             </thead>
             <tbody>
-              {s.parts.map((p) => (
+              {k.parts.map((p) => (
                 <tr key={p.sequence} className="border-t border-line-soft">
                   <td className="py-2 text-ink-3">{p.sequence}</td>
                   <td className="text-ink">{p.componentName}</td>
@@ -74,6 +81,7 @@ export default async function EsignPage({ params }: { params: Promise<{ token: s
             link stops working and you will need a new one.
           </p>
         </section>
+        ) : null}
 
         <SignerFlow
           mode={{ kind: "token", token }}
@@ -87,6 +95,7 @@ export default async function EsignPage({ params }: { params: Promise<{ token: s
           consentText={v.consentText}
           expiresAt={v.expiresAt.toISOString()}
           otpTtlMinutes={v.otpTtlMinutes}
+          docNoun={inv ? "commitment" : "contract"}
         />
       </div>
     </main>

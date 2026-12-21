@@ -376,6 +376,11 @@ export const developmentAppNav: NavGroup[] = [
         icon: Calculator,
       },
       {
+        href: `${DEVELOPMENT_APP_PATH}/data-rooms`,
+        label: "Data rooms",
+        icon: FileText,
+      },
+      {
         href: `${DEVELOPMENT_APP_PATH}/assets`,
         label: "Assets",
         icon: Layers,

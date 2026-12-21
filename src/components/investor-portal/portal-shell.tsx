@@ -92,6 +92,16 @@ export function PortalShell({
           icon: "documents",
         },
         {
+          href: "/investor-portal/data-room",
+          label: "Data room",
+          icon: "documents",
+        },
+        {
+          href: "/investor-portal/statements",
+          label: "Capital statement",
+          icon: "documents",
+        },
+        {
           href: "/investor-portal/verification",
           label: "Verification (KYC)",
           icon: "verification",

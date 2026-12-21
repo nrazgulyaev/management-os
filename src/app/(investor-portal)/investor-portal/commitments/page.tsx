@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getInvestorSession } from "@/lib/investor-portal/session";
 import { getMyCommitments } from "@/lib/investor-portal/queries";
+import { listMyEsignRequests } from "@/lib/investor-portal/esign";
 import { getPortalStrings } from "@/lib/investor-portal/translations";
 import { PortalShell } from "@/components/investor-portal/portal-shell";
 import {
@@ -28,6 +29,7 @@ export default async function CommitmentsPage() {
   if (!session) redirect("/investor-portal/login");
   const strings = getPortalStrings(session.reportingLanguage);
   const commitments = await getMyCommitments();
+  const pendingSignatures = (await listMyEsignRequests(session.investorId)).filter((e) => e.actionable);
 
   return (
     <PortalShell
@@ -41,6 +43,23 @@ export default async function CommitmentsPage() {
         title={strings.navCommitments}
         sub={`${commitments.length} commitment${commitments.length === 1 ? "" : "s"} across all projects`}
       />
+
+      {pendingSignatures.length > 0 && (
+        <div className="mb-4 rounded-lg border border-line-soft bg-surface p-4">
+          <div className="text-sm font-semibold text-ink">
+            {pendingSignatures.length} document{pendingSignatures.length === 1 ? "" : "s"} waiting for your signature
+          </div>
+          <ul className="mt-2 flex flex-col gap-1 text-sm">
+            {pendingSignatures.map((e) => (
+              <li key={e.id}>
+                <Link href={`/investor-portal/esign/${e.id}`} className="font-semibold text-amber-deep hover:underline">
+                  {e.documentTitle} →
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {commitments.length === 0 ? (
         <PortalEmpty

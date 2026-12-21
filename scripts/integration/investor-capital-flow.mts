@@ -43,15 +43,13 @@ const acct0 = await rc.computeInvestorCapitalAccount(db, A.orgId, inv1);
 const [wA] = await sql`select available_balance_usd_minor, total_drawn_usd_minor from investor_wallets where id=${w1}`;
 check("I3 received capital-call wire is reflected in LP capital account (contributed 60,000.00)", acct0.total.contributed === 6_000_000n, `contributed=${acct0.total.contributed} wallet.available=${wA.available_balance_usd_minor} drawn=${wA.total_drawn_usd_minor}`);
 
-// ---- drawdown path (the one that credits wallets) ----
-const reqDd = async (c: string, usd: number) => act(() => dd.requestDrawdown({ commitmentId: c, amountMinor: String(usd), currency: "USD", fxRateAtDrawdown: "1", dueDate: "2027-01-15", triggerReason: "milestone_call" }));
-const d1 = await reqDd(c1, 6_000_000), d2 = await reqDd(c2, 4_000_000);
-check("I4 drawdowns requested (#1 each)", d1.result?.drawdownNumber === 1 && d2.result?.drawdownNumber === 1, d1.error ?? d2.error ?? "");
-const cf = (id: string) => act(() => dd.confirmDrawdownReceipt({ drawdownId: id, paymentMethod: "bank_wire", paymentReference: "W-" + id.slice(0, 4), receivedAt: "2027-01-12" }));
-const cf1 = await cf(d1.result!.id), cf2 = await cf(d2.result!.id);
-check("I4 confirm credits wallets (60,000.00 / 40,000.00)", cf1.result?.newAvailableBalanceUsdMinor === "6000000" && cf2.result?.newAvailableBalanceUsdMinor === "4000000", cf1.error ?? cf2.error ?? JSON.stringify(cf1.result));
-const cfAgain = await cf(d1.result!.id);
-check("I4 double confirm refused, wallet not double-credited", !!cfAgain.error && (await sql`select available_balance_usd_minor a from investor_wallets where id=${w1}`)[0].a === "6000000", cfAgain.error ?? "");
+// ---- wallet credit comes from the received capital-call wires (wave 9: receipt credits the wallet) ----
+// (the separate request-drawdown/confirm path is covered in capital-call-receipt.mts; using it for the SAME
+// money here would credit twice, which is exactly what the receipt credit now makes visible.)
+const wAfter = await sql`select id, available_balance_usd_minor a from investor_wallets where id in (${w1}, ${w2})`;
+check("I4 received wires credited wallets (60,000.00 / 40,000.00)", wAfter.find((w) => w.id === w1)?.a === "6000000" && wAfter.find((w) => w.id === w2)?.a === "4000000", JSON.stringify(wAfter));
+const rRecAgain = await act(() => cc.recordCapitalReceivedAction({ allocationId: r1.id, receivedUsdMinor: "6000000", receivedAt: "2027-01-10", wireRef: "WIRE-1" }));
+check("I4 same wire recorded again: no second credit", rRecAgain.result?.alreadyCredited === true && (await sql`select available_balance_usd_minor a from investor_wallets where id=${w1}`)[0].a === "6000000", rRecAgain.error ?? JSON.stringify(rRecAgain.result));
 
 // ---- distribution (capital return $20,000 -> 12,000 / 8,000) ----
 const rDecl = await act(() => dist.declareDistribution({ projectId: proj.id, totalAmountUsdMinor: "2000000", distributionType: "capital_return", triggerReason: "manual", effectiveDate: "2027-02-01" }));
@@ -102,8 +100,8 @@ const tAtt = async (name: string, p: Promise<{ result?: unknown; error?: string 
 await tAtt("B cannot record a wire on A's allocation", act(() => cc.recordCapitalReceivedAction({ allocationId: r1.id, receivedUsdMinor: "1", receivedAt: "2027-02-01", wireRef: "EVIL" })), async () => (await sql`select wire_ref from capital_call_allocations where id=${r1.id}`)[0].wire_ref === "EVIL");
 await tAtt("B cannot issue a call on A's project", act(() => cc.issueCapitalCallAction({ projectId: proj.id, totalUsdMinor: "100", purpose: "x", dueAt: "2027-02-01" })), async () => (await sql`select 1 from capital_calls where project_id=${proj.id} and organization_id=${B.orgId}`).length > 0);
 await tAtt("B cannot request a drawdown on A's commitment", act(() => dd.requestDrawdown({ commitmentId: c1, amountMinor: "100", currency: "USD", fxRateAtDrawdown: "1", dueDate: "2027-02-01", triggerReason: "manual" })), async () => (await sql`select 1 from capital_drawdowns where commitment_id=${c1} and drawdown_number=2`).length > 0);
-const dX = await act(() => dd.requestDrawdown({ commitmentId: c1, amountMinor: "1", currency: "USD", fxRateAtDrawdown: "1", dueDate: "2027-02-01", triggerReason: "manual" }));
-await tAtt("B cannot confirm A's (pending) drawdown", act(() => dd.confirmDrawdownReceipt({ drawdownId: d1.result!.id, paymentMethod: "cash" })), async () => false);
+const dXid = (await sql`insert into capital_drawdowns (organization_id, commitment_id, drawdown_number, amount_minor, currency, amount_usd_minor, fx_rate_at_drawdown, due_date, status, trigger_reason) values (${A.orgId}, ${c1}, 99, 100, 'USD', 100, 1, '2027-02-01', 'requested', 'manual') returning id`)[0].id as string;
+await tAtt("B cannot confirm A's (pending) drawdown", act(() => dd.confirmDrawdownReceipt({ drawdownId: dXid, paymentMethod: "cash" })), async () => false);
 // B tries to execute / cancel A's declared distribution
 await tAtt("B cannot execute A's declared distribution", act(() => dist.executeDistribution(dB.result!.distributionId)), async () => (await sql`select status from distributions where id=${dB.result!.distributionId}`)[0].status !== "declared");
 await tAtt("B cannot cancel A's declared distribution", act(() => dist.cancelDistribution(dB.result!.distributionId, "evil")), async () => (await sql`select status from distributions where id=${dB.result!.distributionId}`)[0].status !== "declared");

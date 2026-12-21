@@ -159,6 +159,11 @@ export default async function CapitalAccountPage({
             wallets={walletOptions}
           />
           <Button asChild variant="secondary">
+            <Link href={`/development-os/investors/${investor.investorCode}/statements`}>
+              Statement &amp; withholding
+            </Link>
+          </Button>
+          <Button asChild variant="secondary">
             <Link href={`/development-os/investors/${investor.investorCode}`}>
               <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
               Investor

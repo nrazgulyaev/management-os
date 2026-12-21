@@ -9,6 +9,7 @@ import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { env } from "@/lib/env";
 import { contacts } from "@/lib/db/schema/contacts";
+import { capitalCommitments, investors } from "@/lib/db/schema/investor-capital";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { contractGroups, contracts } from "@/lib/db/schema/sales";
 import {
@@ -19,7 +20,6 @@ import {
 } from "@/lib/db/schema/esign-envelopes";
 import { recordAuditEvent } from "@/features/audit/services";
 import {
-  ESIGN_CONSENT_TEXT,
   ESIGN_OTP_MAX_ATTEMPTS,
   ESIGN_OTP_TTL_MINUTES,
   canSendOtp,
@@ -36,8 +36,13 @@ import {
   maskEmail,
   otpExpiry,
   tokenExpiry,
+  consentTextFor,
+  ESIGN_SUBJECT_CONTRACT_GROUP,
+  ESIGN_SUBJECT_INVESTOR_COMMITMENT,
   type ContractSnapshot,
+  type InvestorCommitmentSnapshot,
 } from "@/lib/esign/envelope-pure";
+import { applyInvestorEnvelopeSignature, buildLiveInvestorDocument } from "./investor-document";
 import { isPlausibleSignerName, normalizeSignerName } from "@/lib/esign/agreement";
 import {
   getBuyerEsignProvider,
@@ -129,6 +134,59 @@ export async function buildLiveDocument(
     groupStatus: g.status,
     contactEmail: head.contactEmail,
     contactName: head.contactName,
+  };
+}
+
+// ---- subject dispatch (buyer contract vs investor commitment) -------------------
+
+const isInvestorEnv = (e: Pick<EsignEnvelope, "subjectType">) => e.subjectType === ESIGN_SUBJECT_INVESTOR_COMMITMENT;
+const noun = (e: Pick<EsignEnvelope, "subjectType">) => (isInvestorEnv(e) ? "commitment" : "contract");
+
+interface LiveCheck {
+  /** Hash of the terms as they are in the DB right now (null = document gone). */
+  hash: string | null;
+  /** Document still matches the frozen hash AND is still in a signable state. */
+  ok: boolean;
+  /** Human reason when !ok (stored as voided_reason). */
+  reason: string;
+  /** Investor envelopes: KYC gate message when the signer is not cleared, else null. */
+  kycBlock: string | null;
+  statusNow: string | null;
+}
+
+async function liveCheck(w: Writer, e: EsignEnvelope, opts?: { lock?: boolean }): Promise<LiveCheck> {
+  if (isInvestorEnv(e)) {
+    const live =
+      e.subjectId && e.investorId
+        ? await buildLiveInvestorDocument(w, e.organizationId, e.subjectId, e.investorId, opts)
+        : null;
+    const same = !!live && live.hash === e.documentHash;
+    return {
+      hash: live?.hash ?? null,
+      ok: same && !!live?.signable,
+      reason: !live
+        ? "Commitment no longer available"
+        : !same
+          ? "Commitment terms changed after sending"
+          : live.alreadySigned
+            ? "Commitment is already signed"
+            : `Commitment is now "${live.commitmentStatus}"`,
+      kycBlock: live && !live.kycCleared ? live.kycMessage : null,
+      statusNow: live?.commitmentStatus ?? null,
+    };
+  }
+  const live = e.contractGroupId ? await buildLiveDocument(w, e.organizationId, e.contractGroupId) : null;
+  const same = !!live && live.hash === e.documentHash;
+  return {
+    hash: live?.hash ?? null,
+    ok: same && SIGNABLE_GROUP_STATUSES.includes(live!.groupStatus),
+    reason: !live
+      ? "Contract no longer available"
+      : !same
+        ? "Contract terms changed after sending"
+        : `Contract is now "${live.groupStatus}"`,
+    kycBlock: null,
+    statusNow: live?.groupStatus ?? null,
   };
 }
 
@@ -229,6 +287,8 @@ export async function createEnvelope(args: {
       .values({
         organizationId: args.organizationId,
         contractGroupId: args.contractGroupId,
+        subjectType: ESIGN_SUBJECT_CONTRACT_GROUP,
+        subjectId: args.contractGroupId,
         provider: provider.id,
         status: "sent",
         documentTitle: doc.title,
@@ -281,10 +341,168 @@ export async function createEnvelope(args: {
   return { ok: true, envelopeId: row.id, url, delivery };
 }
 
+/**
+ * Sends an investor subscription / commitment document for signature
+ * (migration 0230). The investor + commitment are re-verified against the org;
+ * the terms are frozen as a SHA-256 snapshot exactly like a buyer contract.
+ * The investor must have cleared KYC (same gate as the typed-name flow).
+ */
+export async function createInvestorEnvelope(args: {
+  organizationId: string;
+  actorUserId: string | null;
+  commitmentId: string;
+  signerName: string;
+  signerEmail: string;
+}): Promise<SendResult> {
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database is not configured." };
+  const signerName = normalizeSignerName(args.signerName);
+  const signerEmail = args.signerEmail.trim().toLowerCase();
+  if (!isPlausibleSignerName(signerName)) return { ok: false, error: "Enter the signer's full name." };
+  if (!isPlausibleEmail(signerEmail)) return { ok: false, error: "Enter a valid signer email address." };
+
+  const provider = getBuyerEsignProvider();
+  const token = generateToken();
+  const now = new Date();
+  const expiresAt = tokenExpiry(now);
+
+  const created = await db.transaction(async (tx) => {
+    // Resolve the investor FROM the commitment inside the org (never from input).
+    const [own] = await tx
+      .select({ investorId: capitalCommitments.investorId })
+      .from(capitalCommitments)
+      .innerJoin(investors, eq(investors.id, capitalCommitments.investorId))
+      .where(and(eq(capitalCommitments.id, args.commitmentId), eq(investors.organizationId, args.organizationId)))
+      .limit(1);
+    if (!own) return { error: "Commitment not found." } as const;
+    const doc = await buildLiveInvestorDocument(tx, args.organizationId, args.commitmentId, own.investorId, {
+      lock: true,
+    });
+    if (!doc) return { error: "Commitment not found." } as const;
+    if (doc.alreadySigned) return { error: "This commitment is already signed." } as const;
+    if (doc.commitmentStatus !== "active") {
+      return { error: `A commitment in status "${doc.commitmentStatus}" cannot be sent for signature.` } as const;
+    }
+    if (!doc.kycCleared) return { error: doc.kycMessage ?? "The investor's KYC is not approved." } as const;
+
+    const live = await tx
+      .select({ id: esignEnvelopes.id, organizationId: esignEnvelopes.organizationId })
+      .from(esignEnvelopes)
+      .where(
+        and(
+          eq(esignEnvelopes.subjectType, ESIGN_SUBJECT_INVESTOR_COMMITMENT),
+          eq(esignEnvelopes.subjectId, args.commitmentId),
+          eq(esignEnvelopes.organizationId, args.organizationId),
+          inArray(esignEnvelopes.status, LIVE_STATUSES),
+        ),
+      );
+    for (const l of live) {
+      await tx
+        .update(esignEnvelopes)
+        .set({ status: "revoked", voidedReason: "Replaced by a newer envelope", updatedAt: now })
+        .where(and(eq(esignEnvelopes.id, l.id), eq(esignEnvelopes.organizationId, args.organizationId)));
+      await logEvent(tx, l, "revoked", null, { reason: "replaced" });
+    }
+
+    const [row] = await tx
+      .insert(esignEnvelopes)
+      .values({
+        organizationId: args.organizationId,
+        contractGroupId: null,
+        subjectType: ESIGN_SUBJECT_INVESTOR_COMMITMENT,
+        subjectId: args.commitmentId,
+        investorId: own.investorId,
+        provider: provider.id,
+        status: "sent",
+        documentTitle: doc.title,
+        documentSnapshot: doc.snapshot,
+        documentHash: doc.hash,
+        signerName,
+        signerEmail,
+        tokenHash: hashToken(token),
+        tokenExpiresAt: expiresAt,
+        sentBy: args.actorUserId,
+        sentAt: now,
+      })
+      .returning();
+    await logEvent(tx, row, "sent", null, {
+      documentHash: doc.hash,
+      signerEmail: maskEmail(signerEmail),
+      provider: provider.id,
+      subjectType: ESIGN_SUBJECT_INVESTOR_COMMITMENT,
+    });
+    return { row, replaced: live.length } as const;
+  });
+  if ("error" in created) return { ok: false, error: created.error ?? "Could not create envelope." };
+
+  const { row } = created;
+  const { providerRef } = await provider.prepare({ envelopeId: row.id, documentHash: row.documentHash });
+  if (providerRef) {
+    await db
+      .update(esignEnvelopes)
+      .set({ providerRef })
+      .where(and(eq(esignEnvelopes.id, row.id), eq(esignEnvelopes.organizationId, args.organizationId)));
+  }
+  const url = `${baseUrl()}/esign/${token}`;
+  const delivery = await provider.sendSigningLink({
+    organizationId: args.organizationId,
+    envelopeId: row.id,
+    toEmail: signerEmail,
+    toName: signerName,
+    url,
+    documentTitle: row.documentTitle,
+    expiresAt,
+  });
+  await logEvent(db, row, "link_emailed", null, { delivery: delivery.status });
+  await audit(row, "esign.envelope.sent", args.actorUserId, null, {
+    subjectType: ESIGN_SUBJECT_INVESTOR_COMMITMENT,
+    commitmentId: args.commitmentId,
+    investorId: row.investorId,
+    documentHash: row.documentHash,
+    signerEmail: maskEmail(signerEmail),
+    provider: provider.id,
+    delivery: delivery.status,
+    replacedLive: created.replaced,
+  });
+  return { ok: true, envelopeId: row.id, url, delivery };
+}
+
+export async function listInvestorEnvelopes(
+  organizationId: string,
+  commitmentId: string,
+): Promise<EnvelopeListItem[]> {
+  const db = getDb();
+  if (!db) return [];
+  const rows = await db
+    .select()
+    .from(esignEnvelopes)
+    .where(
+      and(
+        eq(esignEnvelopes.organizationId, organizationId),
+        eq(esignEnvelopes.subjectType, ESIGN_SUBJECT_INVESTOR_COMMITMENT),
+        eq(esignEnvelopes.subjectId, commitmentId),
+      ),
+    )
+    .orderBy(desc(esignEnvelopes.sentAt));
+  const now = new Date();
+  return rows.map((r) => ({
+    id: r.id,
+    status: effectiveStatus(r, now),
+    signerName: r.signerName,
+    signerEmail: r.signerEmail,
+    sentAt: r.sentAt,
+    signedAt: r.signedAt,
+    tokenExpiresAt: r.tokenExpiresAt,
+    documentHash: r.documentHash,
+  }));
+}
+
 export async function revokeEnvelope(args: {
   organizationId: string;
   actorUserId: string | null;
   envelopeId: string;
+  /** When given, the envelope must belong to this subject (contract group / commitment id). */
+  subjectId?: string;
 }): Promise<{ ok: true } | Fail> {
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
@@ -295,13 +513,18 @@ export async function revokeEnvelope(args: {
       and(
         eq(esignEnvelopes.id, args.envelopeId),
         eq(esignEnvelopes.organizationId, args.organizationId),
+        args.subjectId ? eq(esignEnvelopes.subjectId, args.subjectId) : undefined,
         inArray(esignEnvelopes.status, LIVE_STATUSES),
       ),
     )
     .returning();
   if (!row) return { ok: false, error: "Envelope not found or already finished." };
   await logEvent(db, row, "revoked", null, { by: args.actorUserId });
-  await audit(row, "esign.envelope.revoked", args.actorUserId, null, { contractGroupId: row.contractGroupId });
+  await audit(row, "esign.envelope.revoked", args.actorUserId, null, {
+    contractGroupId: row.contractGroupId,
+    subjectType: row.subjectType,
+    subjectId: row.subjectId,
+  });
   return { ok: true };
 }
 
@@ -371,13 +594,13 @@ export async function getEvidence(
     .from(esignEvents)
     .where(and(eq(esignEvents.envelopeId, envelopeId), eq(esignEvents.organizationId, organizationId)))
     .orderBy(asc(esignEvents.createdAt));
-  const live = await buildLiveDocument(db, organizationId, envelope.contractGroupId);
+  const lc = await liveCheck(db, envelope);
   return {
     envelope,
     status: effectiveStatus(envelope, new Date()),
     events,
-    currentHash: live?.hash ?? null,
-    documentUnchanged: live?.hash === envelope.documentHash,
+    currentHash: lc.hash,
+    documentUnchanged: lc.hash === envelope.documentHash,
   };
 }
 
@@ -419,7 +642,11 @@ function refusal(e: EsignEnvelope, now: Date): Fail | null {
   if (st === "signed") return { ok: false, code: "signed", error: "This document has already been signed." };
   if (st === "revoked") return { ok: false, code: "revoked", error: "This signing link was withdrawn by the sender." };
   if (st === "superseded")
-    return { ok: false, code: "superseded", error: "The contract changed after it was sent. Ask the sender for a new link." };
+    return {
+      ok: false,
+      code: "superseded",
+      error: `The ${noun(e)} changed after it was sent. Ask the sender for a new link.`,
+    };
   if (st === "expired") return { ok: false, code: "expired", error: "This signing link has expired. Ask the sender for a new one." };
   return null;
 }
@@ -430,26 +657,22 @@ async function voidIfDocumentChanged(
   e: EsignEnvelope,
   ctx: RequestCtx | null,
 ): Promise<Fail | null> {
-  const live = await buildLiveDocument(w, e.organizationId, e.contractGroupId);
-  if (live && live.hash === e.documentHash && SIGNABLE_GROUP_STATUSES.includes(live.groupStatus)) return null;
-  const reason = !live
-    ? "Contract no longer available"
-    : live.hash !== e.documentHash
-      ? "Contract terms changed after sending"
-      : `Contract is now "${live.groupStatus}"`;
+  const lc = await liveCheck(w, e);
+  if (lc.ok) return null;
+  const reason = lc.reason;
   const [voided] = await w
     .update(esignEnvelopes)
     .set({ status: "superseded", voidedReason: reason, updatedAt: new Date() })
     .where(and(eq(esignEnvelopes.id, e.id), inArray(esignEnvelopes.status, LIVE_STATUSES)))
     .returning({ id: esignEnvelopes.id });
   if (voided) {
-    await logEvent(w, e, "voided", ctx, { reason, frozenHash: e.documentHash, currentHash: live?.hash ?? null });
+    await logEvent(w, e, "voided", ctx, { reason, frozenHash: e.documentHash, currentHash: lc.hash });
     await audit(e, "esign.envelope.voided", null, ctx, { reason, frozenHash: e.documentHash });
   }
   return {
     ok: false,
     code: "superseded",
-    error: "The contract changed after it was sent, so it cannot be signed. Ask the sender for a new link.",
+    error: `The ${noun(e)} changed after it was sent, so it cannot be signed. Ask the sender for a new link.`,
   };
 }
 
@@ -457,7 +680,9 @@ export interface SignerView {
   status: string;
   documentTitle: string;
   documentHash: string;
-  snapshot: ContractSnapshot;
+  snapshot: ContractSnapshot | InvestorCommitmentSnapshot;
+  /** 'contract_group' (buyer) | 'investor_commitment'. */
+  subjectType: string;
   signerEmailMasked: string;
   expectedName: string;
   expiresAt: Date;
@@ -484,6 +709,7 @@ export async function viewByToken(
     .availableOtpChannels({
       organizationId: e.organizationId,
       contractGroupId: e.contractGroupId,
+      investorId: e.investorId,
       signerEmail: e.signerEmail,
     })
     .catch(() => [{ channel: "email" as const, hint: maskEmail(e.signerEmail) }]);
@@ -491,14 +717,15 @@ export async function viewByToken(
     status,
     documentTitle: row.documentTitle,
     documentHash: row.documentHash,
-    snapshot: row.documentSnapshot as ContractSnapshot,
+    snapshot: row.documentSnapshot as ContractSnapshot | InvestorCommitmentSnapshot,
+    subjectType: row.subjectType,
     signerEmailMasked: maskEmail(row.signerEmail),
     expectedName: row.signerName,
     expiresAt: row.tokenExpiresAt,
     otpSent: row.otpSentCount > 0 && !!row.otpHash,
     otpVerified: !!row.otpVerifiedAt,
     signedAt: row.signedAt,
-    consentText: ESIGN_CONSENT_TEXT,
+    consentText: consentTextFor(row.subjectType),
     otpMaxAttempts: ESIGN_OTP_MAX_ATTEMPTS,
     otpTtlMinutes: ESIGN_OTP_TTL_MINUTES,
     otpChannels: channels,
@@ -564,6 +791,7 @@ export async function requestOtp(
     const avail = await provider.availableOtpChannels({
       organizationId: e.organizationId,
       contractGroupId: e.contractGroupId,
+      investorId: e.investorId,
       signerEmail: e.signerEmail,
     });
     if (!avail.some((c) => c.channel === channel)) {
@@ -604,12 +832,18 @@ export async function requestOtp(
     documentTitle: e.documentTitle,
     channel,
     contractGroupId: e.contractGroupId,
+    investorId: e.investorId,
   });
   const via = viaOf(token);
   await logEvent(db, e, "otp_sent", ctx, { channel, to: maskEmail(e.signerEmail), delivery: delivery.status, via });
   await audit(e, "esign.otp.sent", null, ctx, { channel, delivery: delivery.status, via });
   const options = await provider
-    .availableOtpChannels({ organizationId: e.organizationId, contractGroupId: e.contractGroupId, signerEmail: e.signerEmail })
+    .availableOtpChannels({
+      organizationId: e.organizationId,
+      contractGroupId: e.contractGroupId,
+      investorId: e.investorId,
+      signerEmail: e.signerEmail,
+    })
     .catch(() => []);
   const to = options.find((o) => o.channel === channel)?.hint ?? maskEmail(e.signerEmail);
   return { ok: true, delivery, to, channel, expiresMinutes: ESIGN_OTP_TTL_MINUTES };
@@ -725,9 +959,41 @@ export async function signByToken(
           : "Verify the one-time code before signing.";
       return { fail: { ok: false, code: gate.reason, error } as Fail, refused: gate.reason };
     }
-    const live = await buildLiveDocument(tx, e.organizationId, e.contractGroupId);
-    if (!live || live.hash !== e.documentHash || !SIGNABLE_GROUP_STATUSES.includes(live.groupStatus)) {
-      return { stale: e, liveHash: live?.hash ?? null, groupStatus: live?.groupStatus ?? null };
+    const lc = await liveCheck(tx, e, { lock: isInvestorEnv(e) });
+    if (!lc.ok) {
+      return { stale: e, liveHash: lc.hash, groupStatus: lc.statusNow };
+    }
+    if (lc.kycBlock) {
+      return {
+        fail: {
+          ok: false,
+          code: "kyc",
+          error: "Your identity verification (KYC) must be approved before you can sign.",
+        } as Fail,
+        refused: "kyc",
+      };
+    }
+    if (isInvestorEnv(e)) {
+      // Writes investor_commitment_signatures + capital_commitments.signed_at in
+      // THIS transaction (same records the older typed-name flow produces).
+      const applied = await applyInvestorEnvelopeSignature(
+        tx,
+        {
+          id: e.id,
+          organizationId: e.organizationId,
+          investorId: e.investorId!,
+          subjectId: e.subjectId!,
+          documentHash: e.documentHash,
+          documentSnapshot: e.documentSnapshot,
+          signerEmail: e.signerEmail,
+          provider: e.provider,
+        },
+        typed,
+        ctx.ip,
+        ctx.userAgent,
+        now,
+      );
+      if (!applied.ok) return { fail: { ok: false, code: "unavailable", error: applied.error } as Fail };
     }
     const [signed] = await tx
       .update(esignEnvelopes)
@@ -735,14 +1001,14 @@ export async function signByToken(
         status: "signed",
         signedAt: now,
         typedName: typed,
-        consentText: ESIGN_CONSENT_TEXT,
+        consentText: consentTextFor(e.subjectType),
         signedIp: ctx.ip,
         signedUserAgent: ctx.userAgent,
         updatedAt: now,
       })
       .where(and(eq(esignEnvelopes.id, e.id), eq(esignEnvelopes.status, "otp_verified")))
       .returning();
-    if (!signed) return { fail: { ok: false, code: "busy", error: "Could not record the signature." } as Fail };
+    if (!signed) throw new Error("esign: could not record the signature (envelope changed concurrently)");
     await logEvent(tx, e, "signed", ctx, {
       typedName: typed,
       expectedName: e.signerName,
@@ -751,22 +1017,24 @@ export async function signByToken(
       via: viaOf(token),
       otpChannel: e.otpChannel,
     });
-    // The buyer's signature is recorded; the group moves to partial_signed.
-    // Child parts stay for the operator's counter-signature (existing flow).
-    await tx
-      .update(contractGroups)
-      .set({
-        status: "partial_signed",
-        firstSignedAt: sql`COALESCE(${contractGroups.firstSignedAt}, ${now})`,
-        updatedAt: now,
-      })
-      .where(
-        and(
-          eq(contractGroups.id, e.contractGroupId),
-          eq(contractGroups.organizationId, e.organizationId),
-          inArray(contractGroups.status, ["draft", "pending_signature"]),
-        ),
-      );
+    if (!isInvestorEnv(e) && e.contractGroupId) {
+      // The buyer's signature is recorded; the group moves to partial_signed.
+      // Child parts stay for the operator's counter-signature (existing flow).
+      await tx
+        .update(contractGroups)
+        .set({
+          status: "partial_signed",
+          firstSignedAt: sql`COALESCE(${contractGroups.firstSignedAt}, ${now})`,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(contractGroups.id, e.contractGroupId),
+            eq(contractGroups.organizationId, e.organizationId),
+            inArray(contractGroups.status, ["draft", "pending_signature"]),
+          ),
+        );
+    }
     return { signed };
   });
 
@@ -774,7 +1042,11 @@ export async function signByToken(
     const e = outcome.stale;
     const [v] = await db
       .update(esignEnvelopes)
-      .set({ status: "superseded", voidedReason: "Contract terms changed after sending", updatedAt: new Date() })
+      .set({
+        status: "superseded",
+        voidedReason: `${isInvestorEnv(e) ? "Commitment" : "Contract"} terms changed after sending`,
+        updatedAt: new Date(),
+      })
       .where(and(eq(esignEnvelopes.id, e.id), inArray(esignEnvelopes.status, LIVE_STATUSES)))
       .returning({ id: esignEnvelopes.id });
     if (v) {
@@ -788,7 +1060,7 @@ export async function signByToken(
     return {
       ok: false,
       code: "superseded",
-      error: "The contract changed after it was sent, so it cannot be signed. Ask the sender for a new link.",
+      error: `The ${noun(e)} changed after it was sent, so it cannot be signed. Ask the sender for a new link.`,
     };
   }
   if ("fail" in outcome && outcome.fail) {
@@ -798,6 +1070,9 @@ export async function signByToken(
   const signed = (outcome as { signed: EsignEnvelope }).signed;
   await audit(signed, "esign.envelope.signed", null, ctx, {
     contractGroupId: signed.contractGroupId,
+    subjectType: signed.subjectType,
+    subjectId: signed.subjectId,
+    investorId: signed.investorId,
     documentHash: signed.documentHash,
     typedName: signed.typedName,
     method: "internal_otp_typed_name",

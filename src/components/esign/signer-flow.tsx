@@ -9,8 +9,16 @@ import {
   submitPortalSignature,
   verifyPortalSigningCode,
 } from "@/lib/buyer-portal/esign-actions";
+import {
+  requestInvestorSigningCode,
+  submitInvestorSignature,
+  verifyInvestorSigningCode,
+} from "@/lib/investor-portal/esign-actions";
 
-export type SignerMode = { kind: "token"; token: string } | { kind: "portal"; envelopeId: string };
+export type SignerMode =
+  | { kind: "token"; token: string }
+  | { kind: "portal"; envelopeId: string }
+  | { kind: "investor"; envelopeId: string };
 
 const box = "rounded-2xl border border-line-soft bg-surface p-6 flex flex-col gap-3";
 const input = "w-full rounded border border-line-soft bg-surface px-3 py-2 text-sm text-ink";
@@ -27,7 +35,10 @@ export function SignerFlow(props: {
   consentText: string;
   expiresAt: string;
   otpTtlMinutes: number;
+  /** What is being signed, for button / checkbox copy. */
+  docNoun?: "contract" | "commitment";
 }) {
+  const noun = props.docNoun ?? "contract";
   const router = useRouter();
   const [pending, start] = React.useTransition();
   const [msg, setMsg] = React.useState<string | null>(null);
@@ -40,10 +51,23 @@ export function SignerFlow(props: {
   const m = props.mode;
   const api = {
     request: (ch: string) =>
-      m.kind === "token" ? requestSigningCode(m.token, ch) : requestPortalSigningCode(m.envelopeId, ch),
-    verify: (c: string) => (m.kind === "token" ? verifySigningCode(m.token, c) : verifyPortalSigningCode(m.envelopeId, c)),
+      m.kind === "token"
+        ? requestSigningCode(m.token, ch)
+        : m.kind === "investor"
+          ? requestInvestorSigningCode(m.envelopeId, ch)
+          : requestPortalSigningCode(m.envelopeId, ch),
+    verify: (c: string) =>
+      m.kind === "token"
+        ? verifySigningCode(m.token, c)
+        : m.kind === "investor"
+          ? verifyInvestorSigningCode(m.envelopeId, c)
+          : verifyPortalSigningCode(m.envelopeId, c),
     sign: (n: string, c: boolean) =>
-      m.kind === "token" ? submitSignature(m.token, n, c) : submitPortalSignature(m.envelopeId, n, c),
+      m.kind === "token"
+        ? submitSignature(m.token, n, c)
+        : m.kind === "investor"
+          ? submitInvestorSignature(m.envelopeId, n, c)
+          : submitPortalSignature(m.envelopeId, n, c),
   };
   const [done, setDone] = React.useState(props.status === "signed");
 
@@ -170,11 +194,11 @@ export function SignerFlow(props: {
           </label>
           <label className="flex items-start gap-2 text-xs text-ink-2">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" />
-            <span>I have read the contract summary and consent to sign it electronically.</span>
+            <span>I have read the {noun} summary and consent to sign it electronically.</span>
           </label>
           <div>
             <Button type="submit" variant="primary" size="sm" disabled={pending || !consent || name.trim().length < 2 || !verified}>
-              {pending ? "Working…" : "Sign contract"}
+              {pending ? "Working…" : `Sign ${noun}`}
             </Button>
           </div>
         </form>

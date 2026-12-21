@@ -71,7 +71,8 @@ async function tool(bearer: string, name: string, args: Record<string, unknown> 
 }
 const names = async (bearer: string) =>
   ((await rpc(bearer, "tools/list")).json.result?.tools as Array<{ name: string }> | undefined ?? []).map((t) => t.name);
-const count = async (where = sql`true`) => Number((await sql`select count(*)::int as c from ai_drafts where ${where}`)[0].c);
+// Scoped to this run's orgs so the script is re-runnable on the same DB.
+const count = async (where = sql`true`) => Number((await sql`select count(*)::int as c from ai_drafts where organization_id in (${A.orgId}, ${B.orgId}) and ${where}`)[0].c);
 
 // ---- scope gating on the wire ----
 const nRead = await names(readA.full);
@@ -91,8 +92,8 @@ const args = { villa_id: sa.villaId, title: "Leaky tap in kitchen", description:
 const prev = await tool(draftA.full, "draft_maintenance_ticket", args);
 check("preview ok, mode=preview, written=false", !prev.isError && prev.data?.mode === "preview" && prev.data?.written === false, prev.body.slice(0, 200));
 check("preview wrote NOTHING (no draft, no ticket, no audit)", (await count()) === 0
-  && Number((await sql`select count(*)::int c from maintenance_tickets where title = ${args.title}`)[0].c) === 0
-  && Number((await sql`select count(*)::int c from audit_events where action like 'ai_draft.%'`)[0].c) === 0);
+  && Number((await sql`select count(*)::int c from maintenance_tickets where title = ${args.title} and villa_id = ${sa.villaId}`)[0].c) === 0
+  && Number((await sql`select count(*)::int c from audit_events where action like 'ai_draft.%' and organization_id in (${A.orgId}, ${B.orgId})`)[0].c) === 0);
 const hash = prev.data?.payload_hash as string;
 check("preview returns payload_hash + exact payload", /^[a-f0-9]{64}$/.test(hash) && JSON.stringify(prev.data).includes("Leaky tap in kitchen"));
 
@@ -106,7 +107,7 @@ check("confirm with changed payload refused (hash mismatch)", tampered.isError &
 const made = await tool(draftA.full, "draft_maintenance_ticket", { ...args, confirm: true, payload_hash: hash });
 check("confirm creates the draft (mode=created, pending_review)", made.data?.mode === "created" && made.data?.written === true && made.data?.status === "pending_review", made.body.slice(0, 200));
 check("exactly one pending draft row, org A", (await count(sql`organization_id = ${A.orgId} and status = 'pending' and kind = 'maintenance_ticket'`)) === 1);
-check("NO maintenance ticket exists until a human approves", Number((await sql`select count(*)::int c from maintenance_tickets where title = ${args.title}`)[0].c) === 0);
+check("NO maintenance ticket exists until a human approves", Number((await sql`select count(*)::int c from maintenance_tickets where title = ${args.title} and villa_id = ${sa.villaId}`)[0].c) === 0);
 const draftId = made.data?.draft_id as string;
 
 // ---- idempotent replay ----
@@ -160,7 +161,7 @@ const ap = await approveAiDraft({ organizationId: A.orgId, userId: A.userId, dra
 check("A approves: ticket created, org-anchored via villa, not owner-chargeable, no cost", ap.ok && ap.entityType === "maintenance_ticket"
   && (await sql`select count(*)::int c from maintenance_tickets where id = ${ap.ok ? ap.entityId! : null} and villa_id = ${sa.villaId} and owner_chargeable = false and estimated_cost_minor is null and reported_by = ${A.userId}`)[0].c === 1);
 const ap2 = await approveAiDraft({ organizationId: A.orgId, userId: A.userId, draftId });
-check("double approve creates no second ticket", !ap2.ok && Number((await sql`select count(*)::int c from maintenance_tickets where title = ${args.title}`)[0].c) === 1);
+check("double approve creates no second ticket", !ap2.ok && Number((await sql`select count(*)::int c from maintenance_tickets where title = ${args.title} and villa_id = ${sa.villaId}`)[0].c) === 1);
 check("approval audited (ai_draft.approve)", Number((await sql`select count(*)::int c from audit_events where action = 'ai_draft.approve' and entity_id = ${draftId}`)[0].c) === 1);
 const lfApprove = await approveAiDraft({ organizationId: A.orgId, userId: A.userId, draftId: lfMade.data?.draft_id as string });
 check("lead follow-up approved -> crm_task on A's lead", lfApprove.ok && (await sql`select count(*)::int c from crm_tasks where organization_id = ${A.orgId} and subject_type = 'lead' and subject_id = ${sa.leadId} and priority = 'high'`)[0].c === 1);

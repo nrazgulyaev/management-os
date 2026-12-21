@@ -237,6 +237,12 @@ export const capitalDrawdowns = pgTable(
     ),
 
     notes: text("notes"),
+    /**
+     * Migration 0230: set when this received drawdown was created by recording a
+     * capital-call wire (capital_call_allocations.id). Unique with commitment_id
+     * so a receipt credits each commitment's wallet exactly once.
+     */
+    capitalCallAllocationId: uuid("capital_call_allocation_id"),
     createdBy: uuid("created_by").references(() => appUsers.id, {
       onDelete: "set null",
     }),

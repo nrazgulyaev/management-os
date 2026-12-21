@@ -86,6 +86,12 @@
       "path": "/api/cron/dev-os-notification-dispatch",
       "requestMethod": "GET"
     },
+    "turnover-sla": {
+      "schedule": "*/15 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/turnover-sla",
+      "requestMethod": "GET"
+    },
     "guest-journey": {
       "schedule": "*/15 * * * *",
       "timezone": "Asia/Makassar",

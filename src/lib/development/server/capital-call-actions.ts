@@ -17,6 +17,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { listKycBlockedInvestors } from "@/lib/investor-kyc/core";
 import { recordAuditEvent } from "@/features/audit/services";
 import { draftCapitalCall } from "@/features/investors/capital-call-issuer";
+import { creditCapitalCallReceipt } from "@/lib/development/server/capital-call-receipt";
 
 /**
  * W1a — Issue a capital call against a project's LPs.
@@ -317,7 +318,8 @@ export async function issueCapitalCallAction(
 // ---------------------------------------------------------------------------
 // W1c — Record a wire receipt against one capital-call allocation.
 //
-// Sets received_usd / received_at / wire_ref on the allocation, then
+// Sets received_usd / received_at / wire_ref on the allocation, CREDITS the
+// investor's wallet(s) exactly once (see capital-call-receipt.ts), then
 // recomputes the parent call's status (issued → partial → received) from
 // the aggregate of its allocations, all in one transaction. The allocation
 // is reached ONLY through its parent call, whose organization_id must match
@@ -339,6 +341,10 @@ export interface RecordCapitalReceivedResult {
   allocationId: string;
   callId: string;
   callStatus: "issued" | "partial" | "received";
+  /** Wallet credits made by THIS call (empty on an exact repeat). */
+  walletCredits: Array<{ commitmentId: string; usdMinor: string }>;
+  /** True when this exact receipt had already been credited (nothing new happened). */
+  alreadyCredited: boolean;
 }
 
 export async function recordCapitalReceivedAction(
@@ -360,10 +366,17 @@ export async function recordCapitalReceivedAction(
 
   const result = await db.transaction(async (tx) => {
     // Resolve the allocation's parent call AND org-gate it in one read.
+    // The allocation row is LOCKED so a double click / concurrent submit
+    // serialises: the second one sees the credit made by the first.
     const [row] = await tx
       .select({
         allocationId: capitalCallAllocations.id,
         callId: capitalCalls.id,
+        callRef: capitalCalls.ref,
+        callStatus: capitalCalls.status,
+        projectId: capitalCalls.projectId,
+        dueAt: capitalCalls.dueAt,
+        investorId: capitalCallAllocations.investorId,
       })
       .from(capitalCallAllocations)
       .innerJoin(
@@ -376,19 +389,41 @@ export async function recordCapitalReceivedAction(
           eq(capitalCalls.organizationId, organizationId),
         ),
       )
+      .for("update", { of: capitalCallAllocations })
       .limit(1);
     if (!row) {
       throw new Error("Capital-call allocation not found.");
     }
+    if (row.callStatus === "cancelled") {
+      throw new Error("This capital call has been cancelled.");
+    }
 
-    await tx
-      .update(capitalCallAllocations)
-      .set({
-        receivedUsd: centsToNumericString(receivedCents),
-        receivedAt,
-        wireRef: parsed.wireRef,
-      })
-      .where(eq(capitalCallAllocations.id, row.allocationId));
+    // Credit the investor's wallet(s) exactly once (migration 0230). Throws
+    // (rolling the whole transaction back) if there is nothing to credit.
+    const credit = await creditCapitalCallReceipt(tx, {
+      organizationId,
+      allocationId: row.allocationId,
+      callRef: row.callRef,
+      projectId: row.projectId,
+      investorId: row.investorId,
+      receivedCents,
+      receivedAt,
+      dueDate: row.dueAt.toISOString().slice(0, 10),
+      wireRef: parsed.wireRef,
+      actorUserId: ctx.appUser?.id ?? null,
+    });
+
+    // An exact repeat of an already-credited receipt changes nothing.
+    if (!credit.alreadyCredited) {
+      await tx
+        .update(capitalCallAllocations)
+        .set({
+          receivedUsd: centsToNumericString(receivedCents),
+          receivedAt,
+          wireRef: parsed.wireRef,
+        })
+        .where(eq(capitalCallAllocations.id, row.allocationId));
+    }
 
     // Recompute the parent call status from its allocations.
     const [agg] = await tx.execute(sql`
@@ -418,7 +453,12 @@ export async function recordCapitalReceivedAction(
       .set({ status: nextStatus, updatedAt: new Date() })
       .where(eq(capitalCalls.id, row.callId));
 
-    return { callId: row.callId, callStatus: nextStatus };
+    return {
+      callId: row.callId,
+      callStatus: nextStatus,
+      credits: credit.credits,
+      alreadyCredited: credit.alreadyCredited,
+    };
   });
 
   await recordAuditEvent({
@@ -433,6 +473,8 @@ export async function recordCapitalReceivedAction(
       receivedAt: receivedAt.toISOString(),
       wireRef: parsed.wireRef,
       callStatus: result.callStatus,
+      walletCredits: result.credits,
+      alreadyCredited: result.alreadyCredited,
     },
   });
 
@@ -444,5 +486,7 @@ export async function recordCapitalReceivedAction(
     allocationId: parsed.allocationId,
     callId: result.callId,
     callStatus: result.callStatus,
+    walletCredits: result.credits.map((c) => ({ commitmentId: c.commitmentId, usdMinor: c.usdMinor })),
+    alreadyCredited: result.alreadyCredited,
   };
 }

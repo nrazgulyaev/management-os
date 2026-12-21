@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { contacts } from "@/lib/db/schema/contacts";
 import { contractGroups } from "@/lib/db/schema/sales";
+import { investors } from "@/lib/db/schema/investor-capital";
 import { sendDevOsEmail } from "@/lib/development/server/email";
 import { loadOrgWhatsAppCredentials } from "@/lib/whatsapp/org-credentials";
 import { TwilioWhatsAppProvider } from "@/lib/whatsapp/providers/twilio";
@@ -38,7 +39,10 @@ export interface OtpChannelOption {
 /** The envelope fields a provider needs to work out which channels it can use. */
 export interface EnvelopeChannelContext {
   organizationId: string;
-  contractGroupId: string;
+  /** Buyer-contract envelopes; null for investor envelopes. */
+  contractGroupId: string | null;
+  /** Investor-commitment envelopes (migration 0230); null for buyer envelopes. */
+  investorId?: string | null;
   signerEmail: string;
 }
 
@@ -66,7 +70,8 @@ export interface ESignProvider {
       expiresMinutes: number;
       documentTitle: string;
       channel: OtpChannel;
-      contractGroupId: string;
+      contractGroupId: string | null;
+      investorId?: string | null;
     },
   ): Promise<DeliveryOutcome>;
 }
@@ -122,12 +127,22 @@ async function resolveWhatsAppTarget(
   if (!creds) return null;
   const provider = new TwilioWhatsAppProvider(creds);
   if (!provider.isAvailable()) return null;
-  const [c] = await db
-    .select({ email: contacts.email, whatsappPhone: contacts.whatsappPhone, phone: contacts.phone })
-    .from(contractGroups)
-    .innerJoin(contacts, eq(contacts.id, contractGroups.contactId))
-    .where(and(eq(contractGroups.id, ctx.contractGroupId), eq(contractGroups.organizationId, ctx.organizationId)))
-    .limit(1);
+  let c: { email: string | null; whatsappPhone: string | null; phone: string | null } | undefined;
+  if (ctx.investorId) {
+    // Investor envelope: the investor record (inside THIS org) carries the contact data.
+    [c] = await db
+      .select({ email: investors.contactEmail, whatsappPhone: investors.whatsappPhone, phone: investors.contactPhone })
+      .from(investors)
+      .where(and(eq(investors.id, ctx.investorId), eq(investors.organizationId, ctx.organizationId)))
+      .limit(1);
+  } else if (ctx.contractGroupId) {
+    [c] = await db
+      .select({ email: contacts.email, whatsappPhone: contacts.whatsappPhone, phone: contacts.phone })
+      .from(contractGroups)
+      .innerJoin(contacts, eq(contacts.id, contractGroups.contactId))
+      .where(and(eq(contractGroups.id, ctx.contractGroupId), eq(contractGroups.organizationId, ctx.organizationId)))
+      .limit(1);
+  }
   if (!c?.email || c.email.trim().toLowerCase() !== ctx.signerEmail.trim().toLowerCase()) return null;
   const raw = c.whatsappPhone ?? c.phone;
   if (!raw) return null;
@@ -169,6 +184,7 @@ export const internalEsignProvider: ESignProvider = {
       const wa = await resolveWhatsAppTarget({
         organizationId: t.organizationId,
         contractGroupId: t.contractGroupId,
+        investorId: t.investorId ?? null,
         signerEmail: t.toEmail,
       }).catch(() => null);
       if (!wa) return { status: "failed", reason: "WhatsApp is not available for this signer." };

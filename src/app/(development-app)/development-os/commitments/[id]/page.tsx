@@ -11,6 +11,14 @@ import {
   DrawdownRowControls,
 } from "./_controls";
 import { getDb } from "@/lib/db/client";
+import { and, eq } from "drizzle-orm";
+import { requireOrgId } from "@/features/auth/require-org";
+import { investors } from "@/lib/db/schema/investor-capital";
+import { investorCommitmentSignatures } from "@/lib/db/schema/investor-kyc-esign";
+import { safeQuery } from "@/lib/development/safe-query";
+import { kycGateDecision } from "@/lib/investor-kyc/rules";
+import { InvestorEsignPanel } from "@/components/development/esign/investor-esign-panel";
+import { listInvestorEnvelopes } from "@/lib/development/server/esign/envelope-service";
 import { getCommitment } from "@/lib/development/server/commitments";
 import {
   getWalletByCommitment,
@@ -87,6 +95,49 @@ export default async function CommitmentDetailPage({
 
   const walletBundle = await getWalletByCommitment(commitment.id);
 
+  // E-signature panel data (all org-scoped; the investor row must be in the org).
+  const orgId = await requireOrgId();
+  const esignEnvelopes = await safeQuery("esign.investor.list", listInvestorEnvelopes(orgId, commitment.id), []);
+  const [esignInv] = await safeQuery(
+    "esign.investor.row",
+    db
+      .select({
+        contactEmail: investors.contactEmail,
+        legalName: investors.legalName,
+        kycStatus: investors.kycStatus,
+        kycOverrideAt: investors.kycOverrideAt,
+      })
+      .from(investors)
+      .where(and(eq(investors.id, commitment.investorId), eq(investors.organizationId, orgId)))
+      .limit(1),
+    [],
+  );
+  const [esignSig] = await safeQuery(
+    "esign.investor.sig",
+    db
+      .select({ id: investorCommitmentSignatures.id })
+      .from(investorCommitmentSignatures)
+      .where(
+        and(
+          eq(investorCommitmentSignatures.commitmentId, commitment.id),
+          eq(investorCommitmentSignatures.organizationId, orgId),
+        ),
+      )
+      .limit(1),
+    [],
+  );
+  const esignAlreadySigned = !!esignSig || !!commitment.signedAt;
+  const esignKyc = esignInv ? kycGateDecision(esignInv) : null;
+  const esignBlocked = !esignInv
+    ? "Investor not found."
+    : esignAlreadySigned
+      ? "This commitment is already signed."
+      : commitment.status !== "active"
+        ? `A commitment in status "${commitment.status}" cannot be sent for signature.`
+        : esignKyc && !esignKyc.cleared
+          ? esignKyc.message
+          : null;
+
   return (
     <DevelopmentShell>
       <header className="page-header">
@@ -154,6 +205,15 @@ export default async function CommitmentDetailPage({
           {commitment.notes}
         </p>
       )}
+
+      <InvestorEsignPanel
+        commitmentId={commitment.id}
+        envelopes={esignEnvelopes}
+        defaultName={esignInv?.legalName ?? commitment.investorLegalName}
+        defaultEmail={esignInv?.contactEmail ?? ""}
+        canSend={esignBlocked === null}
+        blockedReason={esignBlocked}
+      />
 
       <section>
         <div className="label mb-3">Negotiated commitment terms</div>
