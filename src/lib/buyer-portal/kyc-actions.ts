@@ -27,6 +27,8 @@ import { getDb } from "@/lib/db/client";
 import { getBuyerSession } from "@/lib/buyer-portal/session";
 import { buyers } from "@/lib/db/schema/buyers";
 import { recordAuditEvent } from "@/features/audit/services";
+import { listIdentityDocs, submitSubjectDocsTx } from "@/lib/identity-docs/core";
+import { getIdentityStorage } from "@/lib/identity-docs/storage";
 
 export type BuyerKycSubmitResult = { ok: true } | { ok: false; error: string };
 
@@ -67,19 +69,38 @@ export async function submitBuyerKyc(): Promise<BuyerKycSubmitResult> {
     };
   }
 
+  // When secure storage is live the buyer must have uploaded their ID first;
+  // without storage the portal cannot take files and our team collects them.
+  if (getIdentityStorage().configured) {
+    const docs = await listIdentityDocs(db, buyer.organizationId, "buyer", session.buyerId);
+    const id = docs.find((d) => d.slot === 0);
+    if (!id) {
+      return { ok: false, error: "Please upload your passport or ID before submitting." };
+    }
+    if (id.effectiveStatus === "expired") {
+      return { ok: false, error: "Your ID has expired - please upload a valid one." };
+    }
+  }
+
   const now = new Date();
-  const updated = await db
-    .update(buyers)
-    .set({ kycStatus: "submitted", updatedAt: now })
-    .where(
-      and(
-        eq(buyers.id, session.buyerId),
-        eq(buyers.organizationId, buyer.organizationId),
-        // Guard against a race: only advance a still-submittable row.
-        inArray(buyers.kycStatus, ["not_started", "in_progress"]),
-      ),
-    )
-    .returning({ id: buyers.id });
+  const updated = await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(buyers)
+      .set({ kycStatus: "submitted", updatedAt: now })
+      .where(
+        and(
+          eq(buyers.id, session.buyerId),
+          eq(buyers.organizationId, buyer.organizationId),
+          // Guard against a race: only advance a still-submittable row.
+          inArray(buyers.kycStatus, ["not_started", "in_progress"]),
+        ),
+      )
+      .returning({ id: buyers.id });
+    if (rows.length > 0) {
+      await submitSubjectDocsTx(tx, buyer.organizationId, "buyer", session.buyerId);
+    }
+    return rows;
+  });
 
   if (updated.length === 0) {
     return {

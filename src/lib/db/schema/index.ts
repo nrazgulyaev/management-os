@@ -177,3 +177,4 @@ export * from "./buyer-selections";
 export * from "./inbox";
 export * from "./investor-bank-classification";
 export * from "./partner-api";
+export * from "./identity-documents";

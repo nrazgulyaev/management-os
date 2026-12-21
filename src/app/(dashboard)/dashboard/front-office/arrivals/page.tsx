@@ -5,6 +5,9 @@ import { CheckInButton } from "@/components/front-office/check-in-out-buttons";
 import { CheckinApproveButton } from "@/components/front-office/checkin-approve-button";
 import { getCheckinStatusMap, getGuestIdMap } from "@/features/checkins/queries";
 import { readinessBlocksCheckin } from "@/features/checkins/readiness";
+import { requireDb } from "@/lib/db/client";
+import { requireOrgId } from "@/features/auth/require-org";
+import { guestIdReadinessForBookings } from "@/lib/identity-docs/core";
 import { GuestIdReview } from "@/components/front-office/guest-id-review";
 
 export const metadata = { title: "Arrivals" };
@@ -36,6 +39,11 @@ export default async function ArrivalsPage({
   const rows = await listArrivals(date);
   const checkinMap = await getCheckinStatusMap(rows.map((r) => r.bookingId));
   const guestIdMap = await getGuestIdMap(rows.map((r) => r.bookingId));
+  const idReadiness = await guestIdReadinessForBookings(
+    requireDb(),
+    await requireOrgId(),
+    rows.map((r) => r.bookingId),
+  );
   const dateStr = date.toISOString().slice(0, 10);
 
   // KPI roll-ups — derived from the rows already fetched above.
@@ -160,6 +168,19 @@ export default async function ArrivalsPage({
                         ) : (
                           <span className="text-ink-3 text-xs">—</span>
                         )}
+                        {idReadiness[r.bookingId] ? (
+                          <HandoffBadge
+                            tone={
+                              idReadiness[r.bookingId].level === "verified"
+                                ? "ok"
+                                : idReadiness[r.bookingId].level === "none"
+                                  ? "soft"
+                                  : "warn"
+                            }
+                          >
+                            {idReadiness[r.bookingId].label}
+                          </HandoffBadge>
+                        ) : null}
                         {(cstatus === "submitted" || idDoc) && (
                           <GuestIdReview bookingId={r.bookingId} idDoc={idDoc} />
                         )}

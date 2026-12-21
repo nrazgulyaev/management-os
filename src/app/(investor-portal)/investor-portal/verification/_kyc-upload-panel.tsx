@@ -3,6 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  EMPTY_IDENTITY_META,
+  IdentityMetaFields,
+  metaPayload,
+  type IdentityMetaValue,
+} from "@/components/identity-docs/identity-meta-fields";
+import { allowedDocTypes } from "@/lib/identity-docs/rules";
+import {
   completeInvestorKycUploadAction,
   removeInvestorKycDocumentAction,
   requestInvestorKycUploadAction,
@@ -34,12 +41,25 @@ export function KycUploadPanel({
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [meta, setMeta] = useState<Record<string, IdentityMetaValue>>({});
+  /** ID / company-deed kinds carry document type, country and expiry. */
+  const slotOf = (kind: string): number | null => (kind === "id_document" ? 0 : kind === "company_deed" ? 1 : null);
+  const metaFor = (kind: string): IdentityMetaValue =>
+    meta[kind] ?? EMPTY_IDENTITY_META(kind === "company_deed" ? "company_deed" : "passport");
 
   async function onPick(kind: string, file: File | undefined) {
     if (!file) return;
     setError(null);
     const invalid = kycValidateFile(file);
     if (invalid) return setError(invalid);
+    const slot = slotOf(kind);
+    if (slot !== null) {
+      const m = metaFor(kind);
+      if (!m.country && kind !== "company_deed") return setError("Choose the issuing country before uploading.");
+      if (!m.expiryDate && m.docType !== "ktp" && kind !== "company_deed") {
+        return setError("Enter the expiry date before uploading.");
+      }
+    }
     setBusy(kind);
     try {
       const req = await requestInvestorKycUploadAction({
@@ -61,6 +81,7 @@ export function KycUploadPanel({
         fileName: file.name,
         mimeType: file.type,
         sizeBytes: file.size,
+        ...(slotOf(kind) !== null ? { identity: metaPayload(metaFor(kind)) } : {}),
       });
       if (!done.ok) return setError(done.error);
       router.refresh();
@@ -101,6 +122,16 @@ export function KycUploadPanel({
               <div className="text-xs text-ink-3">{s.hint}</div>
               {s.uploaded ? (
                 <div className="mt-1 text-xs text-ink-2">Uploaded: {s.current ?? "file"}</div>
+              ) : null}
+              {editable && slotOf(s.kind) !== null ? (
+                <div className="mt-2 max-w-[480px]">
+                  <IdentityMetaFields
+                    value={metaFor(s.kind)}
+                    docTypes={allowedDocTypes("investor", slotOf(s.kind) as number)}
+                    disabled={busy !== null}
+                    onChange={(v) => setMeta((m) => ({ ...m, [s.kind]: v }))}
+                  />
+                </div>
               ) : null}
             </div>
             {editable ? (

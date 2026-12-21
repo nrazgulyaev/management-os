@@ -6,6 +6,8 @@ import { DetailHeader } from "@/components/dashboard/detail/detail-header";
 import { DetailSide, type SideCard } from "@/components/dashboard/detail/detail-side";
 import { DetailRelated, type RelatedItem } from "@/components/dashboard/detail/detail-related";
 import { BookingDetailTabs } from "./_detail-client";
+import { IdentityDocsSection } from "@/components/identity-docs/identity-docs-section";
+import { canManageEntity } from "@/features/auth/permissions";
 import { BookingStatusActions } from "./_status-actions";
 import { BookingNotesEditor } from "./_notes-editor";
 import { CommitmentsPanel } from "@/components/concierge/commitments-panel";
@@ -590,6 +592,7 @@ export default async function BookingDetailPage({
     )
     .catch(() => [] as { id: string; label: string }[]);
 
+  const canReviewIds = await canManageEntity("booking").catch(() => false);
   const m = makeMoney(b.currency);
   const pax = (b.adults ?? 0) + (b.children ?? 0);
   const hasPax = b.adults !== null || b.children !== null;
@@ -942,6 +945,20 @@ export default async function BookingDetailPage({
           )}
         </>
       )}
+
+      <div className="rounded-lg border border-line-soft bg-surface p-5">
+        <div className="text-label mb-1">Passports / IDs (guest registration)</div>
+        <p className="mb-3 text-xs text-ink-tertiary">
+          Uploaded by guests in online check-in, one per adult. Files are private; opening one is
+          logged. They are deleted automatically after checkout per your retention setting.
+        </p>
+        <IdentityDocsSection
+          subjectType="guest"
+          subjectId={b.id}
+          adults={b.adults}
+          canReview={canReviewIds}
+        />
+      </div>
     </div>
   );
 

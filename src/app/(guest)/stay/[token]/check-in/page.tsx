@@ -14,6 +14,10 @@ import { RateLimitedView } from "@/components/stay/rate-limited";
 import { RevealSecretButton } from "@/components/stay/reveal-button";
 import { getCheckinByBooking } from "@/features/checkins/queries";
 import { GuestCheckinForm } from "@/components/stay/guest-checkin-form";
+import { GuestIdentityDocs } from "@/components/stay/guest-identity-docs";
+import { requireDb } from "@/lib/db/client";
+import { loadSubject, listIdentityDocs } from "@/lib/identity-docs/core";
+import { getIdentityStorage } from "@/lib/identity-docs/storage";
 
 export const metadata = { title: "Check-in" };
 export const dynamic = "force-dynamic";
@@ -58,10 +62,35 @@ export default async function CheckInPage({
   const checkin = await getCheckinByBooking(summary.base.bookingId);
   const status = checkin?.status ?? "not_started";
 
+  // Passport / ID per adult (org + booking come from the verified token).
+  const idDb = requireDb();
+  const subject = await loadSubject(idDb, summary.base.organizationId, "guest", summary.base.bookingId);
+  const idDocs = subject
+    ? await listIdentityDocs(idDb, summary.base.organizationId, "guest", summary.base.bookingId)
+    : [];
+
   return (
     <StayShell villaName={villaLabel} dates={dateRange} basePath={`/stay/${token}`}>
       <div className="flex flex-col gap-6">
         <StayHeader title="Online check-in" backHref={`/stay/${token}`} />
+
+        {status !== "code_issued" && subject ? (
+          <GuestIdentityDocs
+            token={token}
+            adults={subject.adults}
+            storageReady={getIdentityStorage().configured}
+            docs={idDocs.map((d) => ({
+              slot: d.slot,
+              docType: d.docType,
+              country: d.country,
+              expiryDate: d.expiryDate,
+              numberMasked: d.numberMasked,
+              fileName: d.fileName,
+              effectiveStatus: d.effectiveStatus,
+              reviewReason: d.reviewReason,
+            }))}
+          />
+        ) : null}
 
         {status === "code_issued" ? (
           <section className="rounded-[var(--r-card)] border border-line-soft bg-surface shadow-[var(--shadow-card)] p-5">

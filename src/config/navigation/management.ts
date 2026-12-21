@@ -159,6 +159,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: "/dashboard/operations/preventive", label: "Preventive" },
       { href: "/dashboard/operations/service-requests", label: "Service requests" },
       { href: "/dashboard/operations/turnover-policy", label: "Check-in/out times" },
+      { href: "/dashboard/operations/identity-retention", label: "Guest ID retention" },
       { href: "/dashboard/operations/checklists", label: "Checklist templates" },
     ],
   },

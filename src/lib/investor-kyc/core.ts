@@ -36,6 +36,14 @@ import {
 } from "@/lib/esign/agreement";
 import { getEsignProvider, getKycProvider } from "@/lib/esign/provider";
 import {
+  mirrorInvestorKycDecisionTx,
+  purgeSlotTx,
+  registerStagedIdentityDocTx,
+  removeObjectsBestEffort,
+  submitSubjectDocsTx,
+} from "@/lib/identity-docs/core";
+import { validateIdentityMeta, type IdentityMetaInput } from "@/lib/identity-docs/rules";
+import {
   KYC_BUCKET,
   KYC_UPLOAD_MAX_BYTES,
   KYC_UPLOAD_MIME_TYPES,
@@ -153,7 +161,17 @@ export interface StageKycDocInput {
   mimeType: string;
   sizeBytes: number;
   uploadedBy: string | null;
+  /**
+   * Identity metadata (doc type / country / expiry / optional number) for the
+   * ID and company-deed kinds. The portal always sends it; when present it is
+   * validated and registered in the shared identity_documents store so staff
+   * can view (audited) and the retention job can manage the file.
+   */
+  identity?: IdentityMetaInput;
 }
+
+/** KYC doc kinds that are identity documents -> identity_documents slot. */
+const KYC_IDENTITY_SLOT: Partial<Record<KycDocKind, number>> = { id_document: 0, company_deed: 1 };
 
 export async function stageKycDocumentCore(
   db: Db,
@@ -186,6 +204,13 @@ export async function stageKycDocumentCore(
     return { ok: false, error: "Upload not recognised." };
   }
 
+  const identitySlot = KYC_IDENTITY_SLOT[input.docKind];
+  if (identitySlot !== undefined && input.identity) {
+    const m = validateIdentityMeta(input.identity, { subject: "investor", slot: identitySlot });
+    if (!m.ok) return { ok: false, error: m.error };
+  }
+
+  const replacedPaths: string[] = [];
   try {
     const documentId = await db.transaction(async (tx) => {
       // Replace any staged document of the same kind.
@@ -233,8 +258,26 @@ export async function stageKycDocumentCore(
         docKind: input.docKind,
         documentId: doc!.id,
       });
+      if (identitySlot !== undefined && input.identity) {
+        const reg = await registerStagedIdentityDocTx(tx, {
+          organizationId,
+          subjectType: "investor",
+          subjectId: investorId,
+          slot: identitySlot,
+          path: input.path,
+          fileName: input.fileName,
+          mimeType: input.mimeType,
+          sizeBytes: input.sizeBytes,
+          meta: input.identity,
+          uploadedBy: input.uploadedBy,
+          sourceDocumentId: doc!.id,
+        });
+        if (!reg.ok) throw new Error(reg.error);
+        replacedPaths.push(...reg.replacedPaths);
+      }
       return doc!.id;
     });
+    await removeObjectsBestEffort(replacedPaths);
     return { ok: true, documentId };
   } catch (e) {
     if (isUniqueViolation(e)) return { ok: false, error: "This file was already attached." };
@@ -252,6 +295,7 @@ export async function removeStagedKycDocumentCore(
   if (!canSubmitKyc(normalizeKycStatus(inv.kycStatus))) {
     return { ok: false, error: "Documents cannot be changed while KYC is under review or approved." };
   }
+  const removedPaths: string[] = [];
   await db.transaction(async (tx) => {
     const old = await tx
       .select({ id: investorKycDocuments.id, documentId: investorKycDocuments.documentId })
@@ -271,7 +315,12 @@ export async function removeStagedKycDocumentCore(
         .set({ status: "archived", updatedAt: new Date() })
         .where(and(eq(documents.id, o.documentId), eq(documents.organizationId, organizationId)));
     }
+    const slot = isKycDocKind(input.docKind) ? KYC_IDENTITY_SLOT[input.docKind] : undefined;
+    if (slot !== undefined && old.length > 0) {
+      removedPaths.push(...(await purgeSlotTx(tx, organizationId, "investor", investorId, slot, "removed_by_investor")));
+    }
   });
+  await removeObjectsBestEffort(removedPaths);
   return { ok: true };
 }
 
@@ -341,6 +390,7 @@ export async function submitKycCore(
           isNull(investorKycDocuments.submissionId),
         ),
       );
+    await submitSubjectDocsTx(tx, organizationId, "investor", investorId);
     await tx
       .update(investors)
       .set({
@@ -416,6 +466,13 @@ export async function reviewKycCore(
       }
       return { ok: false, error: "KYC was just reviewed by someone else." };
     }
+    await mirrorInvestorKycDecisionTx(tx, {
+      organizationId,
+      investorId,
+      decision,
+      reason: decision === "reject" ? reason : null,
+      actorUserId: actor.userId,
+    });
     await tx
       .update(investorKycSubmissions)
       .set({
