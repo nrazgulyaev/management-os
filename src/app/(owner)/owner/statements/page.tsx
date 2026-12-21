@@ -119,6 +119,9 @@ export default async function OwnerStatementsPage() {
           Your portal{owner.ownerName ? ` · ${owner.ownerName}` : ""}
         </div>
         <h1 className="owner-h1">Your statements</h1>
+        <p className="text-[13px] mb-2">
+          <Link href="/owner/statements/annual" className="underline">Annual summary of monthly statements</Link>
+        </p>
         <p className="owner-narr">
           {list.length === 0
             ? "No statements yet. Once your operator generates one, it will appear here."
