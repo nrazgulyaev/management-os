@@ -174,3 +174,4 @@ export * from "./market-signal";
 export * from "./data-room";
 export * from "./inspections";
 export * from "./buyer-selections";
+export * from "./inbox";
