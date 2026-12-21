@@ -126,3 +126,23 @@ export const journalLines = pgTable(
 export type ChartOfAccount = typeof chartOfAccounts.$inferSelect;
 export type JournalEntry = typeof journalEntries.$inferSelect;
 export type JournalLine = typeof journalLines.$inferSelect;
+
+/** gl_export_account_mappings — our chart account code -> external accounting
+ *  system code, per org and target system (xero | jurnal). Migration 0234. */
+export const glExportAccountMappings = pgTable(
+  "gl_export_account_mappings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    system: text("system").notNull(),
+    accountCode: text("account_code").notNull(),
+    externalCode: text("external_code").notNull(),
+    externalName: text("external_name"),
+    updatedBy: uuid("updated_by").references(() => appUsers.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("gl_export_map_org_sys_code_uq").on(t.organizationId, t.system, t.accountCode)],
+);
+export type GlExportAccountMapping = typeof glExportAccountMappings.$inferSelect;
