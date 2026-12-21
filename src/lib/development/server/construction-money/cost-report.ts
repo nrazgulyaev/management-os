@@ -125,9 +125,11 @@ export async function getProjectCostReport(
         WHERE organization_id = ${organizationId} AND project_id = ${projectId}
           AND status IN ('requested','under_review') AND cost_impact_minor <> 0`),
       db.execute(sql`
-        SELECT category_id::text AS category_id, cost_to_complete_usd_minor::text AS amt, note
-        FROM dev_cost_forecast_overrides
-        WHERE organization_id = ${organizationId} AND project_id = ${projectId}`),
+        SELECT o.category_id::text AS category_id, o.cost_to_complete_usd_minor::text AS amt, o.note,
+               u.full_name AS set_by_name, o.updated_at::text AS set_at
+        FROM dev_cost_forecast_overrides o
+        LEFT JOIN app_users u ON u.id = o.set_by
+        WHERE o.organization_id = ${organizationId} AND o.project_id = ${projectId}`),
       db.execute(sql`
         SELECT cost_impact_minor::text AS impact, cost_impact_currency AS currency
         FROM change_orders
@@ -246,10 +248,12 @@ export async function getProjectCostReport(
     }
   }
 
-  for (const r of rowsOf<{ category_id: string; amt: string; note: string }>(overrideRows)) {
+  for (const r of rowsOf<{ category_id: string; amt: string; note: string; set_by_name: string | null; set_at: string | null }>(overrideRows)) {
     const b = bucket(r.category_id);
     b.overrideCostToCompleteUsd = big(r.amt);
     b.overrideNote = r.note;
+    b.overrideSetByName = r.set_by_name;
+    b.overrideSetAt = r.set_at;
   }
 
   for (const r of rowsOf<{ impact: string; currency: string | null }>(unappliedRows)) {

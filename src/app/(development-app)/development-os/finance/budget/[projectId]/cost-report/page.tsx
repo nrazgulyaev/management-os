@@ -116,6 +116,9 @@ export default async function ProjectCostReportPage({
             pending: r.pendingCoExposureUsd.toString(),
             overridden: r.isOverridden,
             overrideNote: r.overrideNote,
+            overrideSetBy: r.overrideSetByName ?? null,
+            overrideSetAt: r.overrideSetAt ?? null,
+            percentComplete: r.percentCompleteBps === null ? null : Number(r.percentCompleteBps) / 100,
             isOverrun: r.isOverrun,
             isUnbudgeted: r.isUnbudgeted,
             canOverride: r.categoryId !== "uncategorised",
@@ -132,6 +135,7 @@ export default async function ProjectCostReportPage({
             afc: report.totals.anticipatedFinalCostUsd.toString(),
             variance: report.totals.varianceUsd.toString(),
             pending: report.totals.pendingCoExposureUsd.toString(),
+            percentComplete: report.totals.percentCompleteBps === null ? null : Number(report.totals.percentCompleteBps) / 100,
           }}
         />
       )}

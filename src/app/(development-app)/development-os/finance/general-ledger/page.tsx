@@ -98,6 +98,9 @@ export default async function GeneralLedgerPage() {
             <BookOpen className="w-4 h-4" strokeWidth={1.75} />
             Journal
           </Link>
+          <Link href="/development-os/finance/general-ledger/export" className="btn btn-secondary btn-sm">
+            Accounting export
+          </Link>
           <Link href="/development-os/finance" className="btn btn-secondary btn-sm">
             <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
             Finance

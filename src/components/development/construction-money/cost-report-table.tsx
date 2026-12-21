@@ -26,13 +26,16 @@ interface Row {
   pending: string;
   overridden: boolean;
   overrideNote: string | null;
+  overrideSetBy: string | null;
+  overrideSetAt: string | null;
+  percentComplete: number | null;
   isOverrun: boolean;
   isUnbudgeted: boolean;
   canOverride: boolean;
 }
 interface Totals {
   original: string; approvedCo: string; revised: string; committed: string; incurred: string;
-  paid: string; retention: string; ctc: string; afc: string; variance: string; pending: string;
+  paid: string; retention: string; ctc: string; afc: string; variance: string; pending: string; percentComplete: number | null;
 }
 
 const f = (v: string) => formatMinorGrouped(v, "USD").replace(" USD", "");
@@ -84,6 +87,7 @@ export function CostReportTable({ projectId, slug, rows, totals }: { projectId: 
                 <th className="num">Cost to complete</th>
                 <th className="num">Anticipated final</th>
                 <th className="num">Variance</th>
+                <th className="num">% complete</th>
                 <th className="num">Pending COs</th>
               </tr>
             </thead>
@@ -105,7 +109,9 @@ export function CostReportTable({ projectId, slug, rows, totals }: { projectId: 
                   <td className={tdNum}>
                     {f(r.ctc)}
                     {r.overridden && (
-                      <div className="text-[11px] text-ink-3" title={r.overrideNote ?? ""}>manual (est. {f(r.autoCtc)})</div>
+                      <div className="text-[11px] text-ink-3" title={r.overrideNote ?? ""}>manual (est. {f(r.autoCtc)})
+                        {r.overrideSetBy ? ` · ${r.overrideSetBy}` : ""}{r.overrideSetAt ? ` · ${r.overrideSetAt.slice(0, 10)}` : ""}
+                      </div>
                     )}
                     {r.canOverride && (
                       <button
@@ -126,6 +132,7 @@ export function CostReportTable({ projectId, slug, rows, totals }: { projectId: 
                     {BigInt(r.variance) > 0n ? "+" : ""}{f(r.variance)}
                     {r.variancePct !== null && <div className="text-[11px]">{r.variancePct > 0 ? "+" : ""}{r.variancePct.toFixed(2)}%</div>}
                   </td>
+                  <td className={tdNum}>{r.percentComplete === null ? "-" : `${r.percentComplete.toFixed(1)}%`}</td>
                   <td className={tdNum}>{BigInt(r.pending) === 0n ? "-" : f(r.pending)}</td>
                 </tr>
               ))}
@@ -143,6 +150,7 @@ export function CostReportTable({ projectId, slug, rows, totals }: { projectId: 
                 <td className={tdNum}>{f(totals.ctc)}</td>
                 <td className={tdNum}>{f(totals.afc)}</td>
                 <td className={`${tdNum} ${BigInt(totals.variance) > 0n ? "text-danger" : "text-ok"}`}>{BigInt(totals.variance) > 0n ? "+" : ""}{f(totals.variance)}</td>
+                <td className={tdNum}>{totals.percentComplete === null ? "-" : `${totals.percentComplete.toFixed(1)}%`}</td>
                 <td className={tdNum}>{f(totals.pending)}</td>
               </tr>
             </tfoot>

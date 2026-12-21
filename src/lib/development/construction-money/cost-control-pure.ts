@@ -330,6 +330,9 @@ export interface CostReportCategoryInput {
   pendingCoExposureUsd: bigint;
   overrideCostToCompleteUsd: bigint | null;
   overrideNote: string | null;
+  /** Who set the manual estimate / when (display only; null when not overridden). */
+  overrideSetByName?: string | null;
+  overrideSetAt?: string | null;
 }
 
 export interface CostReportRow extends CostReportCategoryInput {
@@ -344,6 +347,8 @@ export interface CostReportRow extends CostReportCategoryInput {
   isOverrun: boolean;
   isUnbudgeted: boolean;
   isOverridden: boolean;
+  /** incurred / anticipated final cost in bps; null when AFC is 0. */
+  percentCompleteBps: bigint | null;
 }
 
 /**
@@ -372,6 +377,7 @@ export function buildCostReportRow(i: CostReportCategoryInput): CostReportRow {
     isOverrun: variance > ZERO,
     isUnbudgeted: revised === ZERO && afc > ZERO,
     isOverridden: i.overrideCostToCompleteUsd !== null,
+    percentCompleteBps: afc > ZERO ? roundHalfUpDiv(i.incurredUsd * BPS, afc) : null,
   };
 }
 
@@ -387,6 +393,8 @@ export interface CostReportTotals {
   anticipatedFinalCostUsd: bigint;
   varianceUsd: bigint;
   pendingCoExposureUsd: bigint;
+  /** Project-level % complete = total incurred / total AFC (bps); null when AFC is 0. */
+  percentCompleteBps: bigint | null;
 }
 
 export function buildCostReport(inputs: CostReportCategoryInput[]): { rows: CostReportRow[]; totals: CostReportTotals } {
@@ -394,7 +402,7 @@ export function buildCostReport(inputs: CostReportCategoryInput[]): { rows: Cost
   const t: CostReportTotals = {
     originalBudgetUsd: ZERO, approvedCoUsd: ZERO, revisedBudgetUsd: ZERO, committedUsd: ZERO,
     incurredUsd: ZERO, paidUsd: ZERO, retentionHeldUsd: ZERO, costToCompleteUsd: ZERO,
-    anticipatedFinalCostUsd: ZERO, varianceUsd: ZERO, pendingCoExposureUsd: ZERO,
+    anticipatedFinalCostUsd: ZERO, varianceUsd: ZERO, pendingCoExposureUsd: ZERO, percentCompleteBps: null,
   };
   for (const r of rows) {
     t.originalBudgetUsd += r.originalBudgetUsd;
@@ -409,6 +417,8 @@ export function buildCostReport(inputs: CostReportCategoryInput[]): { rows: Cost
     t.varianceUsd += r.varianceUsd;
     t.pendingCoExposureUsd += r.pendingCoExposureUsd;
   }
+  t.percentCompleteBps =
+    t.anticipatedFinalCostUsd > ZERO ? roundHalfUpDiv(t.incurredUsd * BPS, t.anticipatedFinalCostUsd) : null;
   return { rows, totals: t };
 }
 
@@ -420,7 +430,7 @@ export const COST_REPORT_CSV_HEADER = [
   "Category code", "Category", "Original budget", "Approved change orders", "Revised budget",
   "Committed", "Invoiced / incurred", "Paid", "Retention held", "Cost to complete",
   "Cost to complete source", "Anticipated final cost", "Variance vs revised budget",
-  "Variance %", "Pending change orders (exposure)", "Flag", "Override note",
+  "Variance %", "Pending change orders (exposure)", "Flag", "Override note", "% complete", "Override set by", "Override set at",
 ] as const;
 
 /** All amounts are USD major units with 2 decimals. */
@@ -434,6 +444,8 @@ export function costReportToCsv(report: { rows: CostReportRow[]; totals: CostRep
       r.isOverridden ? "manual override" : "estimate", d(r.anticipatedFinalCostUsd), d(r.varianceUsd),
       r.variancePercentBps === null ? "" : (Number(r.variancePercentBps) / 100).toFixed(2),
       d(r.pendingCoExposureUsd), r.isUnbudgeted ? "unbudgeted" : r.isOverrun ? "overrun" : "", r.overrideNote ?? "",
+      r.percentCompleteBps === null ? "" : (Number(r.percentCompleteBps) / 100).toFixed(2),
+      r.overrideSetByName ?? "", r.overrideSetAt ?? "",
     ].map(csvCell).join(","));
   }
   const t = report.totals;
@@ -441,6 +453,7 @@ export function costReportToCsv(report: { rows: CostReportRow[]; totals: CostRep
     "", "TOTAL", d(t.originalBudgetUsd), d(t.approvedCoUsd), d(t.revisedBudgetUsd), d(t.committedUsd),
     d(t.incurredUsd), d(t.paidUsd), d(t.retentionHeldUsd), d(t.costToCompleteUsd), "",
     d(t.anticipatedFinalCostUsd), d(t.varianceUsd), "", d(t.pendingCoExposureUsd), "", "",
+    t.percentCompleteBps === null ? "" : (Number(t.percentCompleteBps) / 100).toFixed(2), "", "",
   ].map(csvCell).join(","));
   return lines.join("\r\n") + "\r\n";
 }
