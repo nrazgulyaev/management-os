@@ -6,6 +6,7 @@ import { SignerFlow } from "@/components/esign/signer-flow";
 import { getBuyerSession } from "@/lib/buyer-portal/session";
 import { resolveBuyerEnvelopeRef } from "@/lib/buyer-portal/esign";
 import { viewByToken } from "@/lib/development/server/esign/envelope-service";
+import { isInvestorSnapshot } from "@/lib/esign/envelope-pure";
 import { readRequestCtx } from "@/lib/esign/request-ctx";
 import { formatMoneyMinor } from "@/lib/money";
 
@@ -38,7 +39,8 @@ export default async function PortalEsignPage({ params }: { params: Promise<{ id
       ) : (
         (() => {
           const v = res.view;
-          const s = v.snapshot;
+          if (isInvestorSnapshot(v.snapshot)) notFound();
+          const s = v.snapshot as Exclude<typeof v.snapshot, { kind: "investor_commitment" }>;
           const usd = (minor: string) => formatMoneyMinor(BigInt(minor), "USD");
           return (
             <>

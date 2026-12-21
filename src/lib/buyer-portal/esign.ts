@@ -65,14 +65,20 @@ export async function listBuyerEnvelopes(buyerId: string): Promise<BuyerEnvelope
         eq(contractGroups.organizationId, esignEnvelopes.organizationId),
       ),
     )
-    .where(and(eq(esignEnvelopes.organizationId, buyer.organizationId), ownership))
+    .where(
+      and(
+        eq(esignEnvelopes.organizationId, buyer.organizationId),
+        eq(esignEnvelopes.subjectType, "contract_group"),
+        ownership,
+      ),
+    )
     .orderBy(desc(esignEnvelopes.sentAt));
   const now = new Date();
   return rows.map(({ e }) => {
     const status = effectiveStatus(e, now);
     return {
       id: e.id,
-      contractGroupId: e.contractGroupId,
+      contractGroupId: e.contractGroupId as string, // inner join on contract_groups: never null here
       documentTitle: e.documentTitle,
       status,
       actionable: LIVE.has(status),
