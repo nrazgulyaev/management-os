@@ -3,6 +3,8 @@
  * tests/unit-board-pure.test.ts).
  */
 
+import { resolveUnitState, toBoardStatus } from "./unit-availability-pure";
+
 export const UNIT_SALE_STATUSES = [
   "available",
   "on_hold",
@@ -22,13 +24,10 @@ export const UNIT_SALE_STATUS_LABEL: Record<UnitSaleStatus, string> = {
   not_released: "Not released",
 };
 
-/** Contract-group statuses that take a unit off the market. */
-const CONTRACT_ACTIVE = new Set(["pending_signature", "partial_signed", "fully_signed", "in_payment"]);
-
 /**
- * Status precedence: a real contract or reservation always wins over the
- * board's own controls (release / hold), so the board can never show a
- * reserved unit as available.
+ * @deprecated Kept for the board's vocabulary/tests. The precedence now lives in
+ * unit-availability-pure.ts (resolveUnitState); this delegates to it so the two
+ * can never disagree.
  */
 export function deriveUnitSaleStatus(args: {
   contractStatus: string | null;
@@ -38,17 +37,21 @@ export function deriveUnitSaleStatus(args: {
   holdUntil: Date | string | null;
   now?: Date;
 }): UnitSaleStatus {
-  const now = args.now ?? new Date();
-  if (args.contractStatus === "completed") return "sold";
-  if (args.contractStatus && CONTRACT_ACTIVE.has(args.contractStatus)) return "under_contract";
-  if (args.reservationStatus === "active") return "reserved";
-  if (args.reservationStatus === "pending_payment") {
-    const exp = args.reservationExpiresAt ? new Date(args.reservationExpiresAt) : null;
-    if (!exp || exp > now) return "reserved";
-  }
-  if (args.releaseStatus === "not_released") return "not_released";
-  if (args.holdUntil && new Date(args.holdUntil) > now) return "on_hold";
-  return "available";
+  const res = resolveUnitState(
+    {
+      villaStatus: null,
+      contract: args.contractStatus ? { id: "", status: args.contractStatus } : null,
+      reservation: args.reservationStatus ? { id: "", status: args.reservationStatus, expiresAt: args.reservationExpiresAt } : null,
+      releaseStatus: args.releaseStatus,
+      holdUntil: args.holdUntil,
+      holdBy: null,
+      assignmentHandedOver: false,
+      constructionHandedOver: false,
+      residualStatus: null,
+    },
+    args.now,
+  );
+  return toBoardStatus(res.state);
 }
 
 /** Units a seller may share an offer for. */

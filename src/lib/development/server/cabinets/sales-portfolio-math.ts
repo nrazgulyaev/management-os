@@ -5,6 +5,9 @@
 export type UnitSaleStatus = "sold" | "reserved" | "available";
 
 /**
+ * @deprecated The portfolio now reads the canonical resolver
+ * (unit-availability-pure.ts toPortfolioBucket); kept for its unit test.
+ *
  * A unit is SOLD once a contract group is fully signed (or beyond).
  * It is RESERVED while a reservation is open or a contract is being
  * prepared/signed. Otherwise it is AVAILABLE.

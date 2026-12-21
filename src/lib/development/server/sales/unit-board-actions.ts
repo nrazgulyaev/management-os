@@ -9,17 +9,17 @@ import { salesOffers } from "@/lib/db/schema/unit-board";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
-import {
-  OFFER_VALIDITY_DAYS,
-  deriveUnitSaleStatus,
-  isOfferable,
-} from "@/lib/development/sales/unit-board-pure";
+import { OFFER_VALIDITY_DAYS } from "@/lib/development/sales/unit-board-pure";
+import { checkBoardWrite, isSellable, refusalMessage } from "@/lib/development/sales/unit-availability-pure";
+import { getUnitAvailability } from "./unit-availability";
 
 /**
  * Unit board writes. Org + actor come from the session; every villa id from
  * the client is re-checked against the caller's org (villas → projects).
  * These actions never touch reservations, contracts or prices — the board's
- * own release/hold controls and offer links only.
+ * own release/hold controls and offer links only. Release/hold are refused for
+ * units whose stronger record (reservation, contract, sale, handover) wins —
+ * see unit-availability-pure.ts.
  */
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -50,6 +50,18 @@ async function countOwnedUnits(
   return r?.n ?? 0;
 }
 
+/** Refuse board writes that would contradict a stronger record; null = allowed. */
+async function boardWriteRefusal(
+  organizationId: string,
+  villaIds: string[],
+  kind: "release" | "unrelease" | "hold" | "unhold",
+  action: string,
+): Promise<string | null> {
+  const units = await getUnitAvailability(organizationId, { unitIds: villaIds });
+  const refusals = checkBoardWrite(units.map((u) => ({ villaId: u.villaId, label: u.label, state: u.state, reason: u.reason })), kind);
+  return refusals.length ? refusalMessage(refusals, action) : null;
+}
+
 export async function setUnitsReleaseAction(input: {
   villaIds: string[];
   releaseStatus: "released" | "not_released";
@@ -63,6 +75,13 @@ export async function setUnitsReleaseAction(input: {
   if ((await countOwnedUnits(db, organizationId, villaIds)) !== villaIds.length) {
     return { ok: false, error: "Some units were not found." };
   }
+  const refusedRelease = await boardWriteRefusal(
+    organizationId,
+    villaIds,
+    parsed.data.releaseStatus === "released" ? "release" : "unrelease",
+    parsed.data.releaseStatus === "released" ? "mark as released" : "mark as not released",
+  );
+  if (refusedRelease) return { ok: false, error: refusedRelease };
   for (const villaId of villaIds) {
     await db.execute(sql`
       INSERT INTO unit_sales_controls (villa_id, organization_id, release_status, updated_by, updated_at)
@@ -98,6 +117,8 @@ export async function holdUnitsAction(input: {
   }
   const days = parsed.data.days;
   const note = parsed.data.note?.trim() || null;
+  const refusedHold = await boardWriteRefusal(organizationId, villaIds, days > 0 ? "hold" : "unhold", "put on hold");
+  if (refusedHold) return { ok: false, error: refusedHold };
   for (const villaId of villaIds) {
     // days = 0 clears the hold.
     await db.execute(sql`
@@ -137,40 +158,22 @@ export async function createOfferAction(
   const { db, organizationId, userId } = await ctx();
   const d = parsed.data;
 
-  // Unit must be this org's, priced, and on the market.
-  const [u] = rowsOf<{
-    project_id: string;
-    price: string | null;
-    release_status: string | null;
-    hold_until: string | null;
-    reservation_status: string | null;
-    reservation_expires_at: string | null;
-    contract_status: string | null;
-  }>(
+  // Unit must be this org's, priced, and on the market (canonical availability).
+  const [avail] = await getUnitAvailability(organizationId, { unitIds: [d.villaId] });
+  if (!avail) return { ok: false, error: "Unit not found." };
+  if (!isSellable(avail.state)) return { ok: false, error: "This unit is not available for an offer." };
+  const [u] = rowsOf<{ project_id: string; price: string | null }>(
     await db.execute(sql`
       SELECT v.project_id,
              COALESCE(
                (SELECT s.price_usd_minor FROM unit_price_snapshots s WHERE s.villa_id = v.id ORDER BY s.snapshot_date DESC LIMIT 1),
-               CASE WHEN m.current_market_currency = 'USD' THEN m.current_market_price_minor END)::text AS price,
-             c.release_status, c.hold_until::text AS hold_until,
-             (SELECT status FROM reservations WHERE villa_id = v.id AND status IN ('pending_payment','active') ORDER BY created_at DESC LIMIT 1) AS reservation_status,
-             (SELECT expires_at::text FROM reservations WHERE villa_id = v.id AND status IN ('pending_payment','active') ORDER BY created_at DESC LIMIT 1) AS reservation_expires_at,
-             (SELECT status FROM contract_groups WHERE villa_id = v.id AND organization_id = ${organizationId} AND status NOT IN ('draft','cancelled') ORDER BY created_at DESC LIMIT 1) AS contract_status
+               CASE WHEN m.current_market_currency = 'USD' THEN m.current_market_price_minor END)::text AS price
         FROM villas v
         JOIN projects p ON p.id = v.project_id
         LEFT JOIN unit_development_meta m ON m.villa_id = v.id
-        LEFT JOIN unit_sales_controls c ON c.villa_id = v.id AND c.organization_id = ${organizationId}
        WHERE v.id = ${d.villaId} AND p.organization_id = ${organizationId}`),
   );
   if (!u) return { ok: false, error: "Unit not found." };
-  const status = deriveUnitSaleStatus({
-    contractStatus: u.contract_status,
-    reservationStatus: u.reservation_status,
-    reservationExpiresAt: u.reservation_expires_at,
-    releaseStatus: u.release_status,
-    holdUntil: u.hold_until,
-  });
-  if (!isOfferable(status)) return { ok: false, error: "This unit is not available for an offer." };
   const price = u.price == null ? 0 : Number(u.price);
   if (!(price > 0)) return { ok: false, error: "Set a price for this unit first (pricing rule or price snapshot)." };
 

@@ -3,10 +3,9 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
-import {
-  deriveUnitSaleStatus,
-  type UnitSaleStatus,
-} from "./sales-portfolio-math";
+import type { UnitSaleStatus } from "./sales-portfolio-math";
+import { toPortfolioBucket } from "@/lib/development/sales/unit-availability-pure";
+import { getUnitAvailability } from "@/lib/development/server/sales/unit-availability";
 
 /**
  * Dev OS redesign (2026-12) — portfolio-level sales picture for the Sales
@@ -82,46 +81,23 @@ export async function loadSalesPortfolio(): Promise<SalesPortfolio> {
   const db = getDb();
   if (!db) return EMPTY_SALES_PORTFOLIO;
 
-  const unitRows = rowsOf<{
-    project_id: string;
-    project_name: string;
-    villa_id: string;
-    unit_code: string;
-    signed: boolean;
-    in_progress: boolean;
-    reserved: boolean;
-  }>(
-    await db.execute(sql`
-      SELECT
-        p.id::text AS project_id,
-        p.name AS project_name,
-        v.id::text AS villa_id,
-        COALESCE(NULLIF(v.unit_code, ''), v.name, v.slug) AS unit_code,
-        EXISTS (
-          SELECT 1 FROM contract_groups cg
-          WHERE cg.villa_id = v.id
-            AND cg.organization_id = ${orgId}
-            AND cg.status IN ('fully_signed', 'in_payment', 'completed')
-        ) AS signed,
-        EXISTS (
-          SELECT 1 FROM contract_groups cg
-          WHERE cg.villa_id = v.id
-            AND cg.organization_id = ${orgId}
-            AND cg.status NOT IN ('fully_signed', 'in_payment', 'completed', 'cancelled')
-        ) AS in_progress,
-        EXISTS (
-          SELECT 1 FROM reservations r
-          WHERE r.villa_id = v.id
-            AND r.project_id = p.id
-            AND r.status IN ('pending_payment', 'active')
-        ) AS reserved
-      FROM projects p
-      JOIN villas v ON v.project_id = p.id
-      WHERE p.organization_id = ${orgId}
-        AND p.status <> 'archived'
-      ORDER BY p.name, v.unit_code NULLS LAST, v.name
-    `),
+  // Unit states come from the single availability resolver (draft contracts and
+  // expired reservations no longer count as reserved; units not for sale are
+  // left out of the buckets). The project list keeps the non-archived filter.
+  const liveProjects = new Set(
+    rowsOf<{ id: string }>(
+      await db.execute(sql`SELECT id::text AS id FROM projects WHERE organization_id = ${orgId} AND status <> 'archived'`),
+    ).map((r) => r.id),
   );
+  const unitRows = (await getUnitAvailability(orgId))
+    .filter((u) => liveProjects.has(u.projectId))
+    .map((u) => ({
+      project_id: u.projectId,
+      project_name: u.projectName,
+      villa_id: u.villaId,
+      unit_code: u.unitCode,
+      bucket: toPortfolioBucket(u.state, u.contractStatus),
+    }));
 
   const byProject = new Map<string, InventoryProject>();
   const totals = { ...EMPTY_SALES_PORTFOLIO.totals };
@@ -132,11 +108,8 @@ export async function loadSalesPortfolio(): Promise<SalesPortfolio> {
       proj = { projectId: r.project_id, name: r.project_name, units: [] };
       byProject.set(r.project_id, proj);
     }
-    const status = deriveUnitSaleStatus({
-      signed: r.signed,
-      contractInProgress: r.in_progress,
-      reserved: r.reserved,
-    });
+    const status = r.bucket;
+    if (!status) continue; // not for sale
     if (status === "sold") totals.unitsSold += 1;
     else if (status === "reserved") totals.unitsReserved += 1;
     else totals.unitsAvailable += 1;

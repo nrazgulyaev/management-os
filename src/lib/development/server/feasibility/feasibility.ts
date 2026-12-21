@@ -1,4 +1,5 @@
 import "server-only";
+import { getUnitAvailability } from "@/lib/development/server/sales/unit-availability";
 
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -234,9 +235,18 @@ export async function getProjectPrefill(organizationId: string, projectId: strin
         ) px ON true
        WHERE v.project_id = ${projectId}`),
   );
-  if (units && units.units > 0) {
-    inputs.sales.units = units.units;
-    sources.push({ field: "Units", label: `${units.units} units in the project` });
+  // Unit count + state breakdown come from the single availability resolver:
+  // archived units are not part of the sales plan.
+  const avail = await getUnitAvailability(organizationId, { projectId });
+  const archivedUnits = avail.filter((a) => a.source.kind === "villa").length;
+  const salesUnits = units ? Math.max(0, units.units - archivedUnits) : 0;
+  const byState = (...st: string[]) => avail.filter((a) => st.includes(a.state)).length;
+  if (units && salesUnits > 0) {
+    inputs.sales.units = salesUnits;
+    sources.push({
+      field: "Units",
+      label: `${salesUnits} units in the project (${byState("sold", "handed_over", "under_contract")} sold or under contract, ${byState("reserved")} reserved, ${byState("available", "held", "not_for_sale") - archivedUnits} unsold)`,
+    });
     if (units.priced > 0 && units.avg_usd) {
       inputs.sales.avgPrice = Math.round(Number(units.avg_usd));
       sources.push({
