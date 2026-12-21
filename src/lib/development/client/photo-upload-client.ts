@@ -9,6 +9,14 @@ import {
   requestDevPhotoUploadAction,
 } from "@/lib/development/server/photos/photo-actions";
 import { resolvePhotoDestination, type DevPhotoTarget } from "@/lib/development/photos/photo-pure";
+import {
+  registerInspectionPhotoUploadAction,
+  requestInspectionPhotoUploadAction,
+} from "@/features/operations/inspection-sync-actions";
+import {
+  registerPunchPhotoUploadAction,
+  requestPunchPhotoUploadAction,
+} from "@/lib/development/server/punch-list/punch-sync-actions";
 import type { OfflinePhoto } from "./offline-queue";
 import type { UploadOutcome } from "./photo-drain";
 
@@ -47,6 +55,9 @@ export async function uploadQueuedPhoto(photo: OfflinePhoto): Promise<UploadOutc
   const m = photo.metadata;
   const mime = photo.blob.type || "image/jpeg";
   const fileName = `${photo.id}.${extFor(mime)}`;
+
+  if (m.target === "inspection_item") return uploadInspectionPhoto(photo, mime);
+  if (m.target === "punch_item") return uploadPunchPhoto(photo, mime, fileName);
 
   // Dev OS photos: site report, or the project photo inbox (no report yet).
   if (!m.target && !m.taskId && (m.siteReportId || m.projectId)) {
@@ -143,6 +154,74 @@ async function uploadDevOsPhoto(photo: OfflinePhoto, target: DevPhotoTarget, mim
     const done = await registerDevPhotoUploadAction({ uploadId: req.uploadId });
     if (!done.ok) return classify(done.error);
     return { kind: "ok" };
+  } catch (e) {
+    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed" };
+  }
+}
+
+type FieldPhotoReply = {
+  ok: boolean;
+  error?: string;
+  retry?: boolean;
+  wrongUser?: boolean;
+  alreadyUploaded?: boolean;
+  dryRun?: boolean;
+  signedUrl?: string;
+};
+
+function replyOutcome(r: FieldPhotoReply): UploadOutcome | null {
+  if (r.ok) return null;
+  if (r.wrongUser) return { kind: "skip" };
+  return r.retry ? { kind: "retry", reason: r.error ?? "Retry" } : classify(r.error ?? "Upload failed");
+}
+
+/** Queued inspection photo: request -> PUT -> register; the client id is the idempotency key. */
+async function uploadInspectionPhoto(photo: OfflinePhoto, mime: string): Promise<UploadOutcome> {
+  const m = photo.metadata;
+  if (!m.targetId) return { kind: "permanent", reason: "Photo has no inspection item" };
+  const a = { clientUploadId: photo.id, queuedBy: m.owner ?? "", itemId: m.targetId, mimeType: mime, sizeBytes: photo.blob.size };
+  try {
+    const req: FieldPhotoReply = await requestInspectionPhotoUploadAction(a);
+    const bad = replyOutcome(req);
+    if (bad) return bad;
+    if (req.alreadyUploaded) return { kind: "ok" };
+    if (!req.dryRun && req.signedUrl) {
+      const putFail = await putToSignedUrl(req.signedUrl, mime, photo.blob);
+      if (putFail) return putFail;
+    }
+    const done: FieldPhotoReply = await registerInspectionPhotoUploadAction({ ...a, dryRun: req.dryRun === true });
+    return replyOutcome(done) ?? { kind: "ok" };
+  } catch (e) {
+    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed" };
+  }
+}
+
+/** Queued punch photo (snag by id, or by the client id of its offline create). */
+async function uploadPunchPhoto(photo: OfflinePhoto, mime: string, fileName: string): Promise<UploadOutcome> {
+  const m = photo.metadata;
+  if (!m.targetId && !m.targetClientId) return { kind: "permanent", reason: "Photo has no snag" };
+  const a = {
+    clientUploadId: photo.id,
+    queuedBy: m.owner ?? "",
+    itemId: m.targetId ?? null,
+    itemClientId: m.targetClientId ?? null,
+    kind: m.photoKind ?? ("before" as const),
+    caption: m.description?.trim() ? m.description.trim().slice(0, 500) : null,
+    fileName: m.fileName ?? fileName,
+    mimeType: mime,
+    sizeBytes: photo.blob.size,
+  };
+  try {
+    const req: FieldPhotoReply = await requestPunchPhotoUploadAction(a);
+    const bad = replyOutcome(req);
+    if (bad) return bad;
+    if (req.alreadyUploaded) return { kind: "ok" };
+    if (!req.dryRun && req.signedUrl) {
+      const putFail = await putToSignedUrl(req.signedUrl, mime, photo.blob);
+      if (putFail) return putFail;
+    }
+    const done: FieldPhotoReply = await registerPunchPhotoUploadAction({ ...a, dryRun: req.dryRun === true });
+    return replyOutcome(done) ?? { kind: "ok" };
   } catch (e) {
     return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed" };
   }

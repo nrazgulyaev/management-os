@@ -1,16 +1,17 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form-shell";
 import {
-  bulkCreatePunchItemsAction,
-  createPunchItemAction,
   deletePunchItemAction,
-  transitionPunchItemAction,
   updatePunchItemAction,
 } from "@/lib/development/server/punch-list/punch-actions";
+import { FieldQueueBanner, useFieldGroup, wakeSync } from "@/components/field/field-queue-status";
+import { enqueueFieldOp, queueOfflinePhoto } from "@/lib/development/client/offline-queue";
+import { effectiveStatus } from "@/lib/development/client/field-op-pure";
+import { newClientId } from "@/lib/development/client/photo-drain";
 import { deletePunchPhotoAction } from "@/lib/development/server/punch-list/punch-photo-actions";
 import { PUNCH_PRIORITIES, PUNCH_TRADES, parseBulkLines, type PunchStatus } from "@/lib/development/punch-list/punch-pure";
 
@@ -20,6 +21,25 @@ export interface Opts {
   vendors: { id: string; name: string }[];
   users: { id: string; name: string }[];
   drawings: { id: string; project_id: string; label: string }[];
+}
+
+const PUNCH_SCOPE = { kindPrefix: "punch.", photoTarget: "punch_item" } as const;
+
+/**
+ * Drives the offline queue for the punch list and tells the truth about it
+ * ("Saved on this device · N waiting to sync", failures, retry). Refreshes the
+ * page when the queue finishes draining so synced snags appear.
+ */
+export function PunchSyncBanner({ viewerId }: { viewerId: string }) {
+  const router = useRouter();
+  const q = useFieldGroup("*", viewerId, true, PUNCH_SCOPE);
+  const had = useRef(0);
+  const open = q.summary.waiting + q.summary.failed;
+  useEffect(() => {
+    if (had.current > 0 && open === 0) router.refresh();
+    had.current = open;
+  }, [open, router]);
+  return <FieldQueueBanner q={q} noun="punch list" />;
 }
 
 const human = (s: string) => s.replace(/_/g, " ");
@@ -34,8 +54,7 @@ function Msg({ m }: { m: { ok: boolean; text: string } | null }) {
 }
 
 /** Add one snag, or paste a walk-through list (one per line). */
-export function AddPunch({ opts, defaultProjectId, defaultVillaId }: { opts: Opts; defaultProjectId?: string; defaultVillaId?: string }) {
-  const router = useRouter();
+export function AddPunch({ opts, viewerId, defaultProjectId, defaultVillaId }: { opts: Opts; viewerId: string; defaultProjectId?: string; defaultVillaId?: string }) {
   const [mode, setMode] = useState<"one" | "bulk">("bulk");
   const [projectId, setProjectId] = useState(defaultProjectId ?? opts.projects[0]?.id ?? "");
   const [villaId, setVillaId] = useState(defaultVillaId ?? "");
@@ -54,6 +73,7 @@ export function AddPunch({ opts, defaultProjectId, defaultVillaId }: { opts: Opt
   const villas = useMemo(() => opts.villas.filter((v) => v.project_id === projectId), [opts.villas, projectId]);
   const drawings = useMemo(() => opts.drawings.filter((d) => d.project_id === projectId), [opts.drawings, projectId]);
   const preview = useMemo(() => (mode === "bulk" ? parseBulkLines(text) : null), [mode, text]);
+  const q = useFieldGroup("*", viewerId, false, PUNCH_SCOPE);
 
   function submit() {
     setMsg(null);
@@ -61,20 +81,23 @@ export function AddPunch({ opts, defaultProjectId, defaultVillaId }: { opts: Opt
       projectId, villaId: villaId || null, trade: trade as (typeof PUNCH_TRADES)[number], priority: priority as (typeof PUNCH_PRIORITIES)[number],
       vendorId: vendorId || null, assigneeUserId: assignee || null, dueDate: due || null,
     };
+    // Offline-first: each snag is queued on this device (own client id), then synced in order.
+    const lines = mode === "bulk"
+      ? parseBulkLines(text).lines.map((l) => ({ location: l.location, trade: l.trade ?? common.trade, description: l.description }))
+      : [{ location: location || null, trade: common.trade, description: description.trim() }];
     start(async () => {
-      if (mode === "bulk") {
-        const r = await bulkCreatePunchItemsAction({ ...common, text });
-        if (!r.ok) return setMsg({ ok: false, text: r.error });
-        setMsg({ ok: true, text: `${r.created} snag${r.created === 1 ? "" : "s"} added${r.skipped ? `, ${r.skipped} skipped` : ""}.` });
-        setText("");
-      } else {
-        const r = await createPunchItemAction({ ...common, location: location || null, description, drawingId: drawingId || null, sheetRef: sheetRef || null });
-        if (!r.ok) return setMsg({ ok: false, text: r.error });
-        setMsg({ ok: true, text: "Snag added." });
-        setDescription("");
-        setLocation("");
+      if (lines.length === 0) return setMsg({ ok: false, text: "No snags found. Write one per line." });
+      for (const l of lines) {
+        const id = newClientId();
+        await enqueueFieldOp({
+          id, kind: "punch.create", group: id, owner: viewerId, barrier: true,
+          payload: { projectId: common.projectId, villaId: common.villaId, trade: l.trade, priority: common.priority, vendorId: common.vendorId, assigneeUserId: common.assigneeUserId, dueDate: common.dueDate, location: l.location, description: l.description },
+        });
       }
-      router.refresh();
+      wakeSync();
+      setMsg({ ok: true, text: `${lines.length} snag${lines.length === 1 ? "" : "s"} saved on this device; syncing when online.` });
+      setText(""); setDescription(""); setLocation("");
+      void q.kick();
     });
   }
 
@@ -158,31 +181,72 @@ export function AddPunch({ opts, defaultProjectId, defaultVillaId }: { opts: Opt
       )}
       <div className="flex items-center gap-3">
         <Button size="sm" variant="accent" disabled={pending || !canSubmit} onClick={submit}>{pending ? "Saving…" : mode === "bulk" ? "Add all" : "Add snag"}</Button>
+        {!q.online && <span className="text-[11px] text-ink-3">Offline: snags are saved on this device.</span>}
         <Msg m={msg} />
       </div>
+      <PendingSnags viewerId={viewerId} />
+    </div>
+  );
+}
+
+/** Snags created on this device that the server has not confirmed yet: can already take photos / status moves. */
+function PendingSnags({ viewerId }: { viewerId: string }) {
+  const q = useFieldGroup("*", viewerId, false, PUNCH_SCOPE);
+  const creates = q.ops.filter((o) => o.kind === "punch.create" && o.owner === viewerId);
+  if (creates.length === 0) return null;
+  const toStatus = (id: string, to: PunchStatus) =>
+    enqueueFieldOp({ kind: "punch.transition", group: id, owner: viewerId, payload: { itemClientId: id, to } }).then(() => { wakeSync(); void q.kick(); });
+  const addPhoto = async (id: string, files: FileList | null) => {
+    for (const file of Array.from(files ?? [])) {
+      if (!ALLOWED.includes(file.type) || file.size > 10 * 1024 * 1024) continue;
+      await queueOfflinePhoto({ blob: file, metadata: { target: "punch_item", targetClientId: id, group: id, owner: viewerId, photoKind: "before", fileName: file.name } });
+    }
+    wakeSync();
+    void q.kick();
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="text-[12px] text-ink-3">Saved on this device, not yet on the server</div>
+      {creates.map((o) => {
+        const st = effectiveStatus("open", q.ops, o.id, viewerId);
+        const nPhotos = q.photos.filter((p) => p.metadata.targetClientId === o.id).length;
+        return (
+          <div key={o.id} className="flex flex-wrap items-center gap-2 rounded border border-line-soft px-3 py-2 text-[13px]">
+            <span className="flex-1 min-w-[160px] text-ink">{String(o.payload.description)}{o.payload.location ? ` · ${String(o.payload.location)}` : ""}</span>
+            <span className="text-[11px] text-ink-3">{o.failed ? `Could not sync: ${o.lastError ?? ""}` : `${human(st)} · waiting to sync`}{nPhotos ? ` · ${nPhotos} photo${nPhotos === 1 ? "" : "s"}` : ""}</span>
+            {st === "open" && <Button size="sm" variant="secondary" onClick={() => void toStatus(o.id, "in_progress")}>Start</Button>}
+            {(st === "open" || st === "in_progress") && <Button size="sm" variant="secondary" onClick={() => void toStatus(o.id, "ready_for_review")}>Ready for review</Button>}
+            <label className="text-[12px] underline cursor-pointer">
+              Add photo
+              <input type="file" accept="image/*" multiple capture="environment" className="sr-only" onChange={(e) => void addPhoto(o.id, e.target.files)} />
+            </label>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 /** Status buttons for one row; sending back from review asks for a reason. */
-export function PunchStatusButtons({ id, status }: { id: string; status: string }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [err, setErr] = useState<string | null>(null);
+export function PunchStatusButtons({ id, status, viewerId }: { id: string; status: string; viewerId: string }) {
+  const q = useFieldGroup(id, viewerId, false);
+  const [pending, setPending] = useState(false);
+  // Optimistic: show the status this snag will have once queued moves are applied.
+  const st = effectiveStatus(status, q.ops, id, viewerId);
+  const queued = st !== status;
   function go(to: PunchStatus, reason?: string) {
-    setErr(null);
-    start(async () => {
-      const r = await transitionPunchItemAction({ id, to, reason });
-      if (!r.ok) setErr(r.error);
-      else router.refresh();
-    });
+    setPending(true);
+    void enqueueFieldOp({ kind: "punch.transition", group: id, owner: viewerId, payload: { itemId: id, to, reason: reason ?? null } })
+      .then(() => { wakeSync(); return q.kick(); })
+      .finally(() => setPending(false));
   }
+  const status_ = st;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {status === "open" && <Button size="sm" variant="secondary" disabled={pending} onClick={() => go("in_progress")}>Start</Button>}
-      {(status === "open" || status === "in_progress") && <Button size="sm" variant="secondary" disabled={pending} onClick={() => go("ready_for_review")}>Ready for review</Button>}
-      {status === "in_progress" && <Button size="sm" variant="ghost" disabled={pending} onClick={() => go("open")}>Back to open</Button>}
-      {status === "ready_for_review" && (
+      {status_ === "open" && <Button size="sm" variant="secondary" disabled={pending} onClick={() => go("in_progress")}>Start</Button>}
+      {(status_ === "open" || status_ === "in_progress") && <Button size="sm" variant="secondary" disabled={pending} onClick={() => go("ready_for_review")}>Ready for review</Button>}
+      {status_ === "in_progress" && <Button size="sm" variant="ghost" disabled={pending} onClick={() => go("open")}>Back to open</Button>}
+      {status_ === "ready_for_review" && (
         <>
           <Button size="sm" variant="accent" disabled={pending} onClick={() => go("closed")}>Accept and close</Button>
           <Button size="sm" variant="ghost" disabled={pending} onClick={() => {
@@ -191,8 +255,9 @@ export function PunchStatusButtons({ id, status }: { id: string; status: string 
           }}>Reject</Button>
         </>
       )}
-      {status === "closed" && <Button size="sm" variant="ghost" disabled={pending} onClick={() => go("open")}>Reopen</Button>}
-      {err && <span className="text-[11px] text-danger">{err}</span>}
+      {status_ === "closed" && <Button size="sm" variant="ghost" disabled={pending} onClick={() => go("open")}>Reopen</Button>}
+      {queued && <span className="text-[11px] text-ink-3">saved on this device</span>}
+      {q.summary.failed > 0 && <span className="text-[11px] text-danger" title={q.summary.errors.join(" ")}>sync failed</span>}
     </div>
   );
 }
@@ -281,36 +346,32 @@ export function DeletePunchButton({ id }: { id: string }) {
 
 const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/heic"];
 
-/** Before/after photo upload (same JSON/base64 bridge as the QA/QC uploader). */
-export function PunchPhotoUpload({ itemId }: { itemId: string }) {
-  const router = useRouter();
+/** Before/after photo upload: queued on this device first, then synced (works offline). */
+export function PunchPhotoUpload({ itemId, viewerId }: { itemId: string; viewerId: string }) {
   const [kind, setKind] = useState<"before" | "after">("before");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
+  const q = useFieldGroup(itemId, viewerId, false);
 
   async function onFiles(files: FileList | null) {
     if (!files?.length) return;
     setBusy(true);
     setMsg(null);
-    let done = 0;
+    let queued = 0;
     for (const file of Array.from(files)) {
       if (!ALLOWED.includes(file.type)) { setMsg({ ok: false, text: `${file.name}: unsupported type` }); continue; }
       if (file.size > 10 * 1024 * 1024) { setMsg({ ok: false, text: `${file.name}: over 10 MB` }); continue; }
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      let bin = "";
-      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      const res = await fetch("/api/development/punch/photos/upload", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ punchItemId: itemId, kind, fileName: file.name, mimeType: file.type, sizeBytes: file.size, fileBase64: btoa(bin) }),
-      });
-      const j = (await res.json()) as { error?: string; dryRun?: boolean };
-      if (!res.ok) setMsg({ ok: false, text: j.error ?? "Upload failed" });
-      else { done++; if (j.dryRun) setMsg({ ok: true, text: "Recorded, but photo storage is not configured here so the image itself was not saved." }); }
+      await queueOfflinePhoto({ blob: file, metadata: { target: "punch_item", targetId: itemId, group: itemId, owner: viewerId, photoKind: kind, fileName: file.name } });
+      queued++;
     }
     setBusy(false);
     if (ref.current) ref.current.value = "";
-    if (done) { setMsg((m) => m ?? { ok: true, text: `${done} photo${done === 1 ? "" : "s"} added.` }); router.refresh(); }
+    if (queued) {
+      wakeSync();
+      setMsg((m) => m ?? { ok: true, text: `${queued} photo${queued === 1 ? "" : "s"} saved on this device${q.online ? "; uploading." : "; will upload when you are online."}` });
+      void q.kick();
+    }
   }
 
   return (

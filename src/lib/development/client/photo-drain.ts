@@ -28,7 +28,9 @@ export interface PhotoStore<P extends QueuedPhotoState> {
 export type UploadOutcome =
   | { kind: "ok" }
   | { kind: "retry"; reason: string }
-  | { kind: "permanent"; reason: string };
+  | { kind: "permanent"; reason: string }
+  /** Not this user's photo / not ready yet: leave untouched, no attempt counted. */
+  | { kind: "skip" };
 
 export const MAX_PHOTO_ATTEMPTS = 8;
 const BASE_BACKOFF_MS = 5_000;
@@ -80,6 +82,10 @@ export async function drainPhotoQueue<P extends QueuedPhotoState>(opts: {
         kind: "retry",
         reason: e instanceof Error ? e.message : "Upload failed",
       };
+    }
+    if (outcome.kind === "skip") {
+      result.skipped++;
+      continue;
     }
     if (outcome.kind === "ok") {
       // Confirmed server success — only now is it safe to delete.

@@ -31,6 +31,8 @@ export const punchItems = pgTable(
     sheetRef: text("sheet_ref"),
     createdBy: uuid("created_by").references(() => appUsers.id, { onDelete: "set null" }),
     closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** Offline create key (migration 0241), unique per org. */
+    clientOpId: uuid("client_op_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -52,6 +54,8 @@ export const punchItemPhotos = pgTable(
     caption: text("caption"),
     uploadedBy: uuid("uploaded_by").references(() => appUsers.id, { onDelete: "set null" }),
     uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Offline upload idempotency key (migration 0241), unique per org. */
+    clientUploadId: uuid("client_upload_id"),
   },
   (t) => ({ itemIdx: index("punch_item_photos_item_idx").on(t.punchItemId) }),
 );
