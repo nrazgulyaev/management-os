@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getInspection } from "@/features/operations/inspection-queries";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function InspectionPage({ params }: { params: Promise<{ id: string }> }) {
   await requirePermission("operations.read");
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  notFoundUnlessUuid(id);
   const insp = await getInspection(await requireOrgId(), id);
   if (!insp) notFound();
   return (
