@@ -1,6 +1,5 @@
 import * as React from "react";
 import Link from "next/link";
-import { Logo } from "@/components/brand/logo";
 import { accentCssVars, footerLines, type OrgBrand } from "@/lib/branding/branding-pure";
 
 /**
