@@ -176,3 +176,4 @@ export * from "./inspections";
 export * from "./buyer-selections";
 export * from "./inbox";
 export * from "./investor-bank-classification";
+export * from "./partner-api";
