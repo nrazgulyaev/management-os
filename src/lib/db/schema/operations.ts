@@ -215,6 +215,8 @@ export const maintenanceTickets = pgTable(
     triageGuestInHouse: boolean("triage_guest_in_house"),
     triageBy: uuid("triage_by").references(() => appUsers.id, { onDelete: "set null" }),
     triageAt: timestamp("triage_at", { withTimezone: true }),
+    /** Wave 10: inspection item that raised this ticket (migration 0236). */
+    inspectionItemId: uuid("inspection_item_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -325,6 +327,8 @@ export const damageReports = pgTable(
     expenseLineId: uuid("expense_line_id"),
     recoveryRevenueLineId: uuid("recovery_revenue_line_id"),
     bookingChargeId: uuid("booking_charge_id"),
+    /** Wave 10: inspection item that raised this report (migration 0236). */
+    inspectionItemId: uuid("inspection_item_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

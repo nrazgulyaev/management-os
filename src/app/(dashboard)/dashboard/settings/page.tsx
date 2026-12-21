@@ -133,6 +133,12 @@ export default async function SettingsPage() {
       label: "Claude connector",
       hint: "Let Claude read your workspace (read-only).",
     },
+    {
+      href: "/dashboard/settings/partner-api",
+      icon: <Plug className="w-4 h-4" strokeWidth={1.7} />,
+      label: "Partner API",
+      hint: "REST API for partners: availability, quotes and booking inquiries.",
+    },
   ];
 
   const cfg: Array<{

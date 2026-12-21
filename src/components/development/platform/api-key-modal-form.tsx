@@ -23,6 +23,8 @@ import { createApiKey } from "@/lib/development/server/api/api-key-actions";
 const COMMON_SCOPES = [
   { value: "mcp:read", label: "mcp:read (Claude connector, read-only)" },
   { value: "mcp:draft", label: "mcp:draft (Claude connector, may create drafts for human approval)" },
+  { value: "partner:read", label: "partner:read (Partner API: villas, availability, quotes)" },
+  { value: "partner:inquiry", label: "partner:inquiry (Partner API: create booking inquiries / holds)" },
   { value: "projects:read", label: "projects:read" },
   { value: "projects:write", label: "projects:write" },
   { value: "investors:read", label: "investors:read" },

@@ -93,6 +93,8 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
   "finance.close_period": ["super_admin", "director", "finance_manager"],
   "finance.issue_statement": ["super_admin", "director", "finance_manager"],
   "finance.approve_payout": ["super_admin", "director", "finance_manager"],
+  // investors: payout-account approval + classification (Wave 10 D)
+  "investors.manage": ["super_admin", "director", "finance_manager"],
   "owner_statement.read": ["super_admin", "director", "finance_manager", "accountant"],
   "owner_statement.manage": ["super_admin", "director", "finance_manager"],
   // owner-portal access grants

@@ -365,6 +365,14 @@ export default async function InvestorDetailPage({
                 </ul>
               )}
             </div>
+            <div className="mt-4 border-t border-line-soft pt-4 text-sm">
+              <Link
+                href={`/development-os/investors/${investor.investorCode}/bank-classification`}
+                className="underline"
+              >
+                Payout account approval &amp; investor classification
+              </Link>
+            </div>
             <div className="mt-4 border-t border-line-soft pt-4">
               <KycReviewPanel
                 investorId={investor.id}
