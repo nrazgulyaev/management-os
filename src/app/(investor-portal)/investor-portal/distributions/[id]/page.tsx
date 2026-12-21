@@ -23,6 +23,11 @@ import {
   formatUsdMinor,
 } from "@/lib/development/constants/investor-constants";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import {
+  loadDistributionBreakdown,
+  orgIdOfSessionInvestor,
+} from "@/lib/development/server/investor-statements/statement-queries";
+import { fmtMinorUsd } from "@/lib/development/server/investor-statements/statement-pure";
 
 export const metadata: Metadata = {
   title: "Distribution · Arconique Investor Portal",
@@ -43,6 +48,10 @@ export default async function PortalDistributionDetailPage({
   const distribution = list.find((d) => d.id === id);
   if (!distribution) notFound();
   const myAllocation = await getMyDistributionAllocation(id);
+  const orgId = await orgIdOfSessionInvestor(session.investorId);
+  const breakdowns = orgId
+    ? await loadDistributionBreakdown(orgId, session.investorId, id).catch(() => null)
+    : null;
 
   const allocTotal = myAllocation
     ? BigInt(myAllocation.totalAmountUsdMinor)
@@ -191,6 +200,36 @@ export default async function PortalDistributionDetailPage({
           ) : null}
         </PortalCard>
       </div>
+      {breakdowns && breakdowns.length > 0 ? (
+        <PortalCard>
+          <PortalSectionTitle title="How this distribution was calculated" />
+          <p className="mb-3 text-[12.5px] text-ink-3">
+            Read from the allocation stored when this distribution was declared; nothing is recalculated here. Pool figures are totals across all investors in the distribution.
+          </p>
+          {breakdowns.map((b) => (
+            <div key={b.commitmentCode} className="mb-4">
+              <div className="mb-1 font-mono text-xs text-ink-3">Commitment {b.commitmentCode}</div>
+              {b.steps.map((st) => (
+                <div key={st.step} className="border-b border-line-soft py-2.5">
+                  <div className="flex items-baseline justify-between text-[13px]">
+                    <span className="font-medium">Step {st.step}: {st.title}</span>
+                    <span className="tnum">
+                      {fmtMinorUsd(st.mineUsdMinor)}
+                      <span className="text-ink-3"> of {fmtMinorUsd(st.poolUsdMinor)}{st.shareBp !== null ? ` (${(st.shareBp / 100).toFixed(2)}%)` : ""}</span>
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[12px] text-ink-3">{st.rule}</p>
+                </div>
+              ))}
+              <PortalBreakdownRow
+                label="Your total"
+                value={`${fmtMinorUsd(b.mineTotalUsdMinor)}${b.shareOfTotalBp !== null ? ` (${(b.shareOfTotalBp / 100).toFixed(2)}% of ${fmtMinorUsd(b.poolTotalUsdMinor)})` : ""}`}
+                emphasis
+              />
+            </div>
+          ))}
+        </PortalCard>
+      ) : null}
     </PortalShell>
   );
 }
