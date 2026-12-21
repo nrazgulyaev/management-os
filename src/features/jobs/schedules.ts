@@ -124,6 +124,7 @@ export const SCHEDULES: Record<string, ScheduleEntry> = {
   "trial-status": { path: "/api/cron/trial-status", cron: "45 8 * * *" },
   "trial-expiry-reminder": { path: "/api/cron/trial-expiry-reminder", cron: "50 8 * * *" },
   "compliance-expiry-alerts": { path: "/api/cron/compliance-expiry-alerts", cron: "0 8 * * *" },
+  "identity-docs-retention": { path: "/api/cron/identity-docs-retention", cron: "30 3 * * *" },
   "dev-os-inventory-low-stock-alert": { path: "/api/cron/dev-os-inventory-low-stock-alert", cron: "0 9 * * *" },
   "dev-os-investor-request-escalation": { path: "/api/cron/dev-os-investor-request-escalation", cron: "3 9 * * *" },
   "dev-os-land-installment-due": { path: "/api/cron/dev-os-land-installment-due", cron: "6 9 * * *" },

@@ -10,6 +10,10 @@ import { BuyerShell } from "@/components/buyer-portal/buyer-shell";
 import { getBuyerSession } from "@/lib/buyer-portal/session";
 import { getBuyerKyc, type BuyerKycStatus } from "@/lib/buyer-portal/kyc";
 import { SubmitKycForm } from "./_submit-form";
+import { BuyerIdentityDocs } from "./_identity-docs";
+import { requireDb } from "@/lib/db/client";
+import { listIdentityDocs } from "@/lib/identity-docs/core";
+import { getIdentityStorage } from "@/lib/identity-docs/storage";
 
 export const metadata: Metadata = { title: "Identity verification · Buyer Portal" };
 export const dynamic = "force-dynamic";
@@ -51,6 +55,23 @@ export default async function BuyerKycPage() {
 
   const kyc = await getBuyerKyc(buyer.buyerId);
   const status: BuyerKycStatus = kyc?.status ?? "not_started";
+  const idDocs = await listIdentityDocs(requireDb(), buyer.organizationId, "buyer", buyer.buyerId);
+  const storageReady = getIdentityStorage().configured;
+  const editable = storageReady && (status === "not_started" || status === "in_progress" || status === "rejected");
+  const toExisting = (slot: number) => {
+    const d = idDocs.find((x) => x.slot === slot);
+    return d
+      ? {
+          docType: d.docType,
+          country: d.country,
+          expiryDate: d.expiryDate,
+          numberMasked: d.numberMasked,
+          fileName: d.fileName,
+          effectiveStatus: d.effectiveStatus,
+          reviewReason: d.reviewReason,
+        }
+      : null;
+  };
   const pill = STATE_PILL[status];
   const StateIcon = STATE_ICON[status];
 
@@ -61,9 +82,9 @@ export default async function BuyerKycPage() {
           Identity verification
         </h2>
         <p className="text-sm text-ink-secondary">
-          Before handover we verify the identity of every buyer (KYC). Confirm
-          your details here and submit them for review — our team completes the
-          verification and lets you know if anything else is needed.
+          Before handover we verify the identity of every buyer (KYC). Upload
+          your passport or ID, then submit for review — our team checks it by
+          hand and lets you know if anything else is needed.
         </p>
       </section>
 
@@ -117,21 +138,31 @@ export default async function BuyerKycPage() {
           {(status === "rejected" || status === "expired") && (
             <p className="text-xs text-danger">
               {status === "expired"
-                ? "Your verification has expired and needs to be renewed."
-                : "Your verification needs attention."}{" "}
-              Our team will contact you to re-open it. You will be able to
-              re-submit here once they do.
+                ? "Your verification has expired and needs to be renewed. Our team will contact you to re-open it."
+                : storageReady
+                  ? "Your document was not accepted - see the reason below. Upload a corrected document, then submit again."
+                  : "Your verification needs attention. Our team will contact you to re-open it."}
             </p>
           )}
         </div>
       </section>
 
-      <p className="text-xs text-ink-tertiary">
-        Identity documents (passport, proof of address) are collected and
-        verified directly with your account manager — secure in-portal document
-        upload is coming soon. Submitting here lets our team know you are ready
-        for the verification step.
-      </p>
+      <section className="space-y-2">
+        <h3 className="font-display text-lg tracking-wide text-ink">Documents</h3>
+        {storageReady ? (
+          <BuyerIdentityDocs idDoc={toExisting(0)} deedDoc={toExisting(1)} editable={editable} />
+        ) : (
+          <p className="text-xs text-ink-secondary">
+            Secure document upload is not enabled on this account yet. Your account manager
+            will collect your passport or ID directly; you can still submit your details above.
+          </p>
+        )}
+        <p className="text-xs text-ink-tertiary">
+          Files are stored privately, visible only to our compliance team, and every view is
+          logged. Verification is a manual review by our team — it is not an automated
+          third-party check.
+        </p>
+      </section>
     </BuyerShell>
   );
 }

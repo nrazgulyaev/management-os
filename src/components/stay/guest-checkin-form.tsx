@@ -6,8 +6,8 @@ import { submitStayCheckinAction } from "@/features/checkins/guest-actions";
 
 /**
  * Guest online check-in (FC-GUEST-STAY-PORTAL §online-check-in). Phase 1
- * backbone: party size + ETA + passport-ready confirmation. The full 4-step
- * stepper + passport OCR land in later phases. Submitting flips the check-in to
+ * backbone: party size + ETA. Passports / IDs are uploaded in the section
+ * above (one per adult); the server derives "passport on file" from them. Submitting flips the check-in to
  * `submitted`; the operator then approves in Front office and the door code
  * unlocks here.
  */
@@ -17,7 +17,6 @@ export function GuestCheckinForm({ token }: { token: string }) {
   const [error, setError] = React.useState<string | null>(null);
   const [guestCount, setGuestCount] = React.useState(2);
   const [eta, setEta] = React.useState("");
-  const [passport, setPassport] = React.useState(false);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,7 +26,6 @@ export function GuestCheckinForm({ token }: { token: string }) {
         token,
         guestCount,
         eta: eta.trim() || undefined,
-        passportUploaded: passport,
       });
       if (!res.ok) {
         setError(res.error);
@@ -73,16 +71,6 @@ export function GuestCheckinForm({ token }: { token: string }) {
           placeholder="e.g. 3:30 PM, evening flight"
           className={inputCls}
         />
-      </label>
-
-      <label className="flex items-center gap-2.5 text-sm text-ink">
-        <input
-          type="checkbox"
-          checked={passport}
-          onChange={(e) => setPassport(e.target.checked)}
-          className="h-4 w-4"
-        />
-        I have my passport ready for verification at arrival
       </label>
 
       {error && <span className="text-xs text-danger">{error}</span>}
