@@ -2,6 +2,7 @@ import "server-only";
 
 import * as React from "react";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { InvestorStatementPdf } from "./statement-pdf";
 import {
   loadInvestorStatement,
@@ -30,6 +31,7 @@ export async function renderInvestorStatementPdf(
   const element = React.createElement(InvestorStatementPdf, {
     data: {
       organizationName: inv.organizationName,
+      brand: await getOrgBranding(organizationId),
       investorName: inv.legalName,
       investorCode: inv.code,
       taxResidency: inv.taxResidency,

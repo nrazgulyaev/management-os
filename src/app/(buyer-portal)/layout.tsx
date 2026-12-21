@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { getBuyerSession } from "@/lib/buyer-portal/session";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
+import { OrgBrandingScope } from "@/components/branding/org-branding";
 
 export const metadata: Metadata = {
   title: "Arconique Buyer Portal",
@@ -21,17 +24,20 @@ export const metadata: Metadata = {
  * background then resolves via the `bg-canvas` token instead of a
  * hardcoded hex.
  */
-export default function BuyerPortalLayout({
+export default async function BuyerPortalLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // White-label accent from the signed-in buyer's own org; login page = default.
+  const session = await getBuyerSession().catch(() => null);
+  const brand = await getOrgBranding(session?.organizationId);
   return (
     <div
       data-product="management"
       className="min-h-screen bg-canvas text-ink antialiased"
     >
-      {children}
+      <OrgBrandingScope brand={brand}>{children}</OrgBrandingScope>
     </div>
   );
 }

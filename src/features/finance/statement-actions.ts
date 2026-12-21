@@ -160,6 +160,7 @@ export async function markStatementSent(
     try {
       const result = await sendEmail({
         to: sentToEmail,
+        organizationId: statement.organizationId ?? undefined,
         subject: tpl.subject,
         html: tpl.html,
         text: tpl.text,

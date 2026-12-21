@@ -205,7 +205,7 @@ export default async function PlatformBillingPage({
         <SectionHeading
           eyebrow="Platform · billing"
           title="Billing console"
-          subtitle="Subscription billing per org — plan, derived billing state and MRR from the plan catalog. No payment provider is connected yet, so there are no invoices or payments here; see the band below for what unlocks at launch."
+          subtitle="Subscription billing per org — plan, derived billing state and MRR from the plan catalog. MRR is derived from plan prices, not collected cash. The band at the bottom shows the real Stripe / webhook configuration state."
         />
         <Link href="/platform/billing/entitlements" className="text-sm underline mt-2 inline-block">
           Plan limits &amp; would-block events →

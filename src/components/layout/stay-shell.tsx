@@ -1,5 +1,8 @@
 import * as React from "react";
 import { Logo } from "@/components/brand/logo";
+import { BrandFooter, BrandLogo } from "@/components/branding/org-branding";
+import { accentCssVars } from "@/lib/branding/branding-pure";
+import { getStayTokenBranding } from "@/lib/branding/branding-queries";
 import { StayTabBar } from "@/components/stay/stay-tabbar";
 
 /**
@@ -18,7 +21,7 @@ import { StayTabBar } from "@/components/stay/stay-tabbar";
  * SOS target route under it. Generic public wrappers (e.g. the booking
  * hold flow) keep using <GuestShell>; this shell is stay-portal only.
  */
-export function StayShell({
+export async function StayShell({
   children,
   villaName,
   dates,
@@ -29,15 +32,24 @@ export function StayShell({
   dates?: string;
   basePath: string;
 }) {
+  // White-label: org that issued this stay token (token → guest_stay_tokens.organization_id).
+  const brand = await getStayTokenBranding(basePath.split("/")[2] ?? "");
   return (
     <div
       data-product="guest"
       data-surface="guest-stay"
       className="min-h-screen bg-canvas text-ink"
+      style={brand.isCustom ? (accentCssVars(brand.accentHex) as React.CSSProperties) : undefined}
     >
       <header className="sticky top-0 z-30 border-b border-line-soft bg-canvas/90 backdrop-blur">
         <div className="max-w-[620px] mx-auto flex items-center justify-between px-6 h-14">
-          <Logo />
+          <BrandLogo
+            brand={brand}
+            href="/"
+            subtitle="Guest stay"
+            title="Arconique"
+            fallback={<Logo />}
+          />
           {villaName && (
             <div className="flex flex-col text-right leading-tight">
               <span className="text-display text-[17px] text-ink">
@@ -51,6 +63,7 @@ export function StayShell({
         </div>
       </header>
       <main className="max-w-[620px] mx-auto px-6 py-7 pb-32">{children}</main>
+      <BrandFooter brand={brand} />
       <StayTabBar basePath={basePath} />
     </div>
   );

@@ -3,6 +3,8 @@ import { InvestorShell } from "@/components/layout/investor-shell";
 import { getCurrentInvestorContext } from "@/features/investor-portal/investor-context";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { enforcePortalProduct } from "@/features/auth/products-access";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
+import { OrgBrandingScope } from "@/components/branding/org-branding";
 
 /**
  * INVESTOR-ROUTES — Server-side gate for /investor-portal/*.
@@ -33,8 +35,12 @@ export default async function InvestorPortalLayout({
     .slice(0, 2)
     .join("")
     .toUpperCase();
+  // Branding comes from the investor's own org row (ctx.organizationId), never a param.
+  const brand = await getOrgBranding(ctx.organizationId);
   return (
+    <OrgBrandingScope brand={brand}>
     <InvestorShell
+      brand={brand}
       ctx={{
         name: ctx.investorName,
         initials,
@@ -44,5 +50,6 @@ export default async function InvestorPortalLayout({
     >
       {children}
     </InvestorShell>
+    </OrgBrandingScope>
   );
 }

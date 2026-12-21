@@ -4,6 +4,8 @@ import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { listMyVillas } from "@/features/owner-portal/owner-portal-queries";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { enforcePortalProduct } from "@/features/auth/products-access";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
+import { OrgBrandingScope } from "@/components/branding/org-branding";
 
 /**
  * Sprint OWNER-PORTAL-1A — Server-side gate for /owner/*.
@@ -47,8 +49,12 @@ export default async function OwnerLayout({
     .join("")
     .toUpperCase();
 
+  // Viewer's own org (auth user) — never from a query param.
+  const brand = await getOrgBranding(user.organizationId);
   return (
+    <OrgBrandingScope brand={brand}>
     <OwnerShell
+      brand={brand}
       ownerContext={{
         name: ownerContext.ownerName,
         initials,
@@ -58,5 +64,6 @@ export default async function OwnerLayout({
     >
       {children}
     </OwnerShell>
+    </OrgBrandingScope>
   );
 }

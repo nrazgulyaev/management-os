@@ -9,6 +9,8 @@ import { getDb } from "@/lib/db/client";
 import { devNotificationDeliveryLog } from "@/lib/db/schema/sales";
 import { env, isResendConfigured } from "@/lib/env";
 import { requireOrgId } from "@/features/auth/require-org";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
+import { brandEmailBodies } from "@/lib/branding/branding-pure";
 import { getOrganizationByCode } from "./organizations/organization-queries";
 
 /**
@@ -255,7 +257,21 @@ export async function sendDevOsEmail(
     return { status: "dry_run", deliveryId };
   }
 
-  const sent = await callResend(message);
+  // White-label: display name + logo header + legal/support footer from the SENDING org's
+  // branding (organizationId resolved above, never client input). No custom brand = unchanged.
+  const brand = await getOrgBranding(organizationId);
+  let outgoing = message;
+  if (brand.isCustom) {
+    const bodies = brandEmailBodies(brand, message.bodyHtml, message.bodyText);
+    outgoing = {
+      ...message,
+      bodyHtml: bodies.html,
+      bodyText: bodies.text,
+      fromName: message.fromName ?? brand.displayName,
+      replyTo: message.replyTo ?? brand.supportEmail ?? undefined,
+    };
+  }
+  const sent = await callResend(outgoing);
   if (sent.ok) {
     await db
       .update(devNotificationDeliveryLog)

@@ -24,6 +24,7 @@ export async function GET(req: NextRequest) {
     : null;
   const buffer = await renderAnnualSummaryPdf({
     organizationName: org?.name ?? "Arconique",
+    organizationId: orgId,
     ownerName: data.ownerName,
     summary: data.summary,
   });
