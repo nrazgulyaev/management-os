@@ -115,6 +115,8 @@ export const PRODUCT_SUBDOMAINS = {
       "/offer",
       // Buyer-contract e-sign links (esign_envelopes, migration 0224) — public, token-gated.
       "/esign",
+      // Data-room prospect links (data_room_grants, migration 0232) — public, token-gated.
+      "/data-room",
       // Lead nurture email unsubscribe (migration 0209) — public, token-gated.
       "/unsubscribe",
       "/investor-portal",
