@@ -67,6 +67,7 @@ export const DEV_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: `${DEV}/cabinets/qs`, label: "QS / Cost analyst" },
       { href: `${DEV}/cabinets/procurement-manager`, label: "Procurement manager" },
       { href: `${DEV}/cabinets/warehouse-manager`, label: "Warehouse manager" },
+      { href: `${DEV}/inventory/valuation`, label: "Stock valuation" },
       { href: `${DEV}/cabinets/site-supervisor`, label: "Site supervisor" },
       { href: `${DEV}/cabinets/marketing-staff`, label: "Marketing staff" },
       { href: `${DEV}/cabinets/sales-manager`, label: "Sales manager" },

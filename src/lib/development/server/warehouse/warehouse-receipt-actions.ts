@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { requireInternalUser } from "@/features/auth/permissions";
+import { revalueItemSafely } from "../inventory/valuation";
 import { recordAuditEvent } from "@/features/audit/services";
 import {
   materialPurchaseOrders,
@@ -154,6 +155,7 @@ export async function receivePurchaseOrder(
     const year = new Date().getFullYear();
     let seq = Number(count ?? "0");
 
+    const touchedItemIds = new Set<string>();
     let movementsWritten = 0;
     let unmatchedPassed = 0;
     const today = new Date().toISOString().slice(0, 10);
@@ -270,6 +272,12 @@ export async function receivePurchaseOrder(
         });
       }
       movementsWritten += 1;
+      touchedItemIds.add(item.id);
+    }
+
+    // Perpetual WAC valuation ledger (receipt cost = PO line USD price). Best-effort.
+    for (const itemId of touchedItemIds) {
+      await revalueItemSafely(tx, organizationId, itemId);
     }
 
     // 4) Recompute the PO status from the (now updated) line totals.
