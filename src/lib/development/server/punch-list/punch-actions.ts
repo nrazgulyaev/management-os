@@ -12,10 +12,10 @@ import {
   PUNCH_TRADES,
   PUNCH_STATUSES,
   canTransition,
-  genPunchCode,
   isRejection,
   parseBulkLines,
 } from "@/lib/development/punch-list/punch-pure";
+import { checkRefs, insertItem, ownItem, type PunchCtx } from "./punch-service";
 
 /**
  * Punch-list writes. Org + actor come from the session. Every client-supplied
@@ -41,7 +41,7 @@ async function ctx() {
   if (!db) throw new Error("Database unavailable");
   return { db, organizationId, userId: user.appUser?.id ?? null };
 }
-type Ctx = Awaited<ReturnType<typeof ctx>>;
+type Ctx = PunchCtx;
 
 async function audit(c: Ctx, action: string, entityId: string, metadata: Record<string, unknown> = {}) {
   await recordAuditEvent({
@@ -52,60 +52,6 @@ async function audit(c: Ctx, action: string, entityId: string, metadata: Record<
     entityId,
     metadata,
   });
-}
-
-interface Refs {
-  projectId: string;
-  villaId?: string | null;
-  vendorId?: string | null;
-  assigneeUserId?: string | null;
-  drawingId?: string | null;
-}
-
-/** Returns an error string when any reference is outside the org / project. */
-async function checkRefs(c: Ctx, r: Refs): Promise<string | null> {
-  const [p] = rowsOf<{ id: string }>(
-    await c.db.execute(sql`SELECT id FROM projects WHERE id = ${r.projectId} AND organization_id = ${c.organizationId}`),
-  );
-  if (!p) return "Project not found.";
-  if (r.villaId) {
-    const [v] = rowsOf<{ id: string }>(
-      await c.db.execute(sql`SELECT id FROM villas WHERE id = ${r.villaId} AND project_id = ${r.projectId}`),
-    );
-    if (!v) return "Unit not found in this project.";
-  }
-  if (r.vendorId) {
-    const [v] = rowsOf<{ id: string }>(
-      await c.db.execute(sql`SELECT id FROM vendors WHERE id = ${r.vendorId} AND organization_id = ${c.organizationId}`),
-    );
-    if (!v) return "Contractor not found.";
-  }
-  if (r.assigneeUserId) {
-    const [u] = rowsOf<{ id: string }>(
-      await c.db.execute(sql`SELECT id FROM app_users WHERE id = ${r.assigneeUserId} AND organization_id = ${c.organizationId}`),
-    );
-    if (!u) return "Assignee not found.";
-  }
-  if (r.drawingId) {
-    const [d] = rowsOf<{ id: string }>(
-      await c.db.execute(
-        sql`SELECT id FROM drawings WHERE id = ${r.drawingId} AND organization_id = ${c.organizationId} AND project_id = ${r.projectId}`,
-      ),
-    );
-    if (!d) return "Drawing not found in this project.";
-  }
-  return null;
-}
-
-async function ownItem(c: Ctx, id: string) {
-  const [r] = rowsOf<{ id: string; project_id: string; status: string; code: string }>(
-    await c.db.execute(
-      sql`SELECT pi.id, pi.project_id, pi.status, pi.code FROM punch_items pi
-            JOIN projects p ON p.id = pi.project_id AND p.organization_id = ${c.organizationId}
-           WHERE pi.id = ${id} AND pi.organization_id = ${c.organizationId}`,
-    ),
-  );
-  return r ?? null;
 }
 
 const fields = {
@@ -125,29 +71,6 @@ const createSchema = z.object({
   drawingId: optUuid,
   sheetRef: optText(100),
 });
-
-async function insertItem(
-  c: Ctx,
-  d: {
-    projectId: string; villaId: string | null; location: string | null; trade: string; description: string; priority: string;
-    vendorId: string | null; assigneeUserId: string | null; dueDate: string | null; drawingId: string | null; sheetRef: string | null;
-  },
-): Promise<string> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const code = genPunchCode();
-    const rows = rowsOf<{ id: string }>(
-      await c.db.execute(sql`
-        INSERT INTO punch_items (organization_id, project_id, villa_id, code, location, trade, description, priority,
-                                 vendor_id, assignee_user_id, due_date, drawing_id, sheet_ref, created_by)
-        VALUES (${c.organizationId}, ${d.projectId}, ${d.villaId}, ${code}, ${d.location}, ${d.trade}, ${d.description}, ${d.priority},
-                ${d.vendorId}, ${d.assigneeUserId}, ${d.dueDate}, ${d.drawingId}, ${d.sheetRef}, ${c.userId})
-        ON CONFLICT (organization_id, code) DO NOTHING
-        RETURNING id`),
-    );
-    if (rows[0]) return rows[0].id;
-  }
-  throw new Error("Could not allocate a snag code.");
-}
 
 export async function createPunchItemAction(input: z.input<typeof createSchema>): Promise<Result<{ id: string }>> {
   const c = await ctx();

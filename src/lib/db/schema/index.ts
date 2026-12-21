@@ -179,3 +179,4 @@ export * from "./investor-bank-classification";
 export * from "./partner-api";
 export * from "./org-branding";
 export * from "./identity-documents";
+export * from "./field-sync";

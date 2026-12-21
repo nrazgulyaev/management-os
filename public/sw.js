@@ -154,6 +154,9 @@ async function syncOfflineQueue() {
   const db = await openOfflineDB();
   const items = await getQueueItems(db);
   for (const item of items) {
+    // Field ops (inspection / punch, kind + no endpoint) need the page's server-action
+    // session and ordering rules: they drain from the open page, never from here.
+    if (!item.endpoint) continue;
     try {
       const response = await fetch(item.endpoint, {
         method: item.method,

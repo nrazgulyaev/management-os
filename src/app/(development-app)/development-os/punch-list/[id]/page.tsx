@@ -4,9 +4,10 @@ import { notFound } from "next/navigation";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import {
-  DeletePhotoButton, DeletePunchButton, PunchDetailEditor, PunchPhotoUpload, PunchStatusButtons,
+  DeletePhotoButton, DeletePunchButton, PunchDetailEditor, PunchPhotoUpload, PunchStatusButtons, PunchSyncBanner,
 } from "@/components/development/punch-list/punch-client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { requireInternalUser } from "@/features/auth/permissions";
 import { getPunchItem, punchOptions } from "@/lib/development/server/punch-list/punch-queries";
 import { STATUS_LABEL } from "@/lib/development/punch-list/punch-pure";
 
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function PunchDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const orgId = await requireOrgId();
+  const viewerId = (await requireInternalUser()).appUser?.id ?? "";
   const data = await getPunchItem(orgId, id);
   if (!data) notFound();
   const opts = await punchOptions(orgId);
@@ -34,15 +36,16 @@ export default async function PunchDetailPage({ params }: { params: Promise<{ id
           </p>
           {item.rejection_reason && item.status === "open" && <p className="text-[12px] text-danger mt-1">Sent back: {item.rejection_reason}</p>}
         </div>
-        <div className="flex items-center gap-2"><PunchStatusButtons id={item.id} status={item.status} /><DeletePunchButton id={item.id} /></div>
+        <div className="flex items-center gap-2"><PunchStatusButtons id={item.id} status={item.status} viewerId={viewerId} /><DeletePunchButton id={item.id} /></div>
       </div>
 
+      <div className="mb-3"><PunchSyncBanner viewerId={viewerId} /></div>
       <div className="label mb-2.5">Details</div>
       <Card padding="default"><PunchDetailEditor item={item} opts={opts} /></Card>
 
       <div className="label mt-6 mb-2.5">Photos</div>
       <Card padding="default">
-        <PunchPhotoUpload itemId={item.id} />
+        <PunchPhotoUpload itemId={item.id} viewerId={viewerId} />
         {(["before", "after"] as const).map((k) => (
           <div key={k} className="mt-4">
             <div className="text-[12px] text-ink-3 mb-1.5">{k === "before" ? "Before" : "After"} ({group(k).length})</div>
