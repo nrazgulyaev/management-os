@@ -148,6 +148,8 @@ test("server unreachable: a visited page reopens from the device and the queue a
     state.down = true;
     await answer(page, "Pool clean", "Pass");
     await answer(page, "Kitchen clean", "Fail");
+    // The button flips before the write lands; the banner count is what says "saved".
+    await expectWaiting(page, 2);
     await page.reload();
     await hydrated(page);
     await expectWaiting(page, 2);
