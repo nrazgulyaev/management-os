@@ -8,10 +8,12 @@ import {
   discardOfflinePhoto,
   drainPendingPhotos,
   getFieldQueueSnapshot,
+  getQueueViewer,
   requestBackgroundSync,
   retryFailedPhotos,
 } from "@/lib/development/client/offline-queue";
 import { summarizeGroup, type FieldOp, type GroupSummary } from "@/lib/development/client/field-op-pure";
+import { SignInToSync } from "@/components/field/sign-in-to-sync";
 import type { OfflinePhoto } from "@/lib/development/client/offline-queue";
 
 /**
@@ -25,6 +27,8 @@ export interface FieldGroupState {
   photos: OfflinePhoto[];
   online: boolean;
   syncing: boolean;
+  /** The server says the session has ended: nothing can be sent until sign-in. */
+  signedOut: boolean;
   retry: () => Promise<void>;
   discardFailed: () => Promise<void>;
   kick: () => Promise<void>;
@@ -41,8 +45,12 @@ export function useFieldGroup(
   const [snap, setSnap] = React.useState<{ ops: FieldOp[]; photos: OfflinePhoto[] }>({ ops: [], photos: [] });
   const [online, setOnline] = React.useState(true);
   const [syncing, setSyncing] = React.useState(false);
+  const [signedOut, setSignedOut] = React.useState(false);
 
-  const refresh = React.useCallback(async () => setSnap(await getFieldQueueSnapshot()), []);
+  const refresh = React.useCallback(async () => {
+    setSnap(await getFieldQueueSnapshot());
+    setSignedOut(getQueueViewer() === null);
+  }, []);
   const kick = React.useCallback(async (ignoreBackoff?: boolean) => {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
     setSyncing(true);
@@ -101,7 +109,7 @@ export function useFieldGroup(
     await refresh();
   }, [group, owner, snap, scope, refresh]);
 
-  return { summary, ops: snap.ops, photos: snap.photos, online, syncing, retry, discardFailed, kick };
+  return { summary, ops: snap.ops, photos: snap.photos, online, syncing, signedOut, retry, discardFailed, kick };
 }
 
 /** Queue a one-shot SW background sync (wakes the page to drain when connectivity returns). */
@@ -110,7 +118,7 @@ export function wakeSync() {
 }
 
 export function FieldQueueBanner({ q, noun }: { q: FieldGroupState; noun: string }) {
-  const { summary: s, online, syncing } = q;
+  const { summary: s, online, syncing, signedOut } = q;
   if (s.waiting === 0 && s.failed === 0 && online) return null;
   if (s.waiting === 0 && s.failed === 0) {
     return (
@@ -137,6 +145,7 @@ export function FieldQueueBanner({ q, noun }: { q: FieldGroupState; noun: string
           </span>
         )}
       </div>
+      {signedOut && online && s.waiting > 0 && <SignInToSync />}
       {s.conflicts.map((c, i) => <p key={`c${i}`} className="text-danger">{c}</p>)}
       {s.errors.filter((e) => !s.conflicts.includes(e)).slice(0, 3).map((e, i) => <p key={`e${i}`} className="text-ink-3">{e}</p>)}
     </div>

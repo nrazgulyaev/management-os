@@ -395,9 +395,36 @@ export async function getFieldQueueSnapshot(): Promise<{ ops: FieldOp[]; photos:
 
 export async function getPhotoQueueSummary(): Promise<QueueSummary> {
   try {
-    return summarizeQueue(await getPendingPhotos());
+    const photos = await getPendingPhotos();
+    // On a shared device, another user's photos are not this user's to send.
+    return summarizeQueue(photos.filter((p) => !queueViewer || !p.metadata.owner || p.metadata.owner === queueViewer));
   } catch {
     return { total: 0, waiting: 0, failed: 0 };
+  }
+}
+
+/**
+ * Who the queue would send as: an app-user id, null when signed out, undefined
+ * while unknown (offline, or the server has not answered yet).
+ */
+let queueViewer: string | null | undefined;
+
+export function getQueueViewer(): string | null | undefined {
+  return queueViewer;
+}
+
+/** Ask the server who is signed in. Keeps the last answer when it cannot be reached. */
+export async function refreshQueueViewer(): Promise<void> {
+  if (!isBrowser() || navigator.onLine === false) return;
+  try {
+    const res = await fetch("/api/offline-sync/viewer", { cache: "no-store" });
+    if (!res.ok) return;
+    const { viewerId } = (await res.json()) as { viewerId: string | null };
+    if (viewerId === queueViewer) return;
+    queueViewer = viewerId;
+    notifyPhotoQueueChanged();
+  } catch {
+    /* unreachable: not the same as signed out */
   }
 }
 
@@ -468,11 +495,13 @@ export function drainPendingPhotos(
         });
         r.uploaded += ph.uploaded + opsSynced;
         r.failed += ph.failed;
+        r.skipped += ph.skipped;
         if (opsSynced === 0 && ph.uploaded === 0) break;
       }
     } catch {
       /* IndexedDB unavailable */
     }
+    if (r.failed > 0 || r.skipped > 0) await refreshQueueViewer();
     const summary = await getPhotoQueueSummary();
     notifyPhotoQueueChanged();
     return { uploaded: r.uploaded, failed: r.failed, remaining: summary.total };

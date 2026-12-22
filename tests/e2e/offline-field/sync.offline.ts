@@ -210,6 +210,7 @@ test("session expires while offline: nothing is discarded and it syncs after sig
   const q = await deviceQueue(page);
   expect(q.ops).toHaveLength(3);
   expect(q.ops.filter((o) => o.failed)).toEqual([]);
+  await expect(banner(page).getByRole("link", { name: "Sign in to send it" })).toHaveAttribute("href", /^\/login\?next=/);
 
   await context.clearCookies();
   await signIn(page, w.a);

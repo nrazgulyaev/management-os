@@ -6,9 +6,13 @@ import {
   PHOTO_QUEUE_EVENT,
   drainPendingPhotos,
   getPhotoQueueSummary,
+  getQueueViewer,
   isDrainingPhotos,
+  refreshQueueViewer,
   retryFailedPhotos,
 } from "@/lib/development/client/offline-queue";
+
+import { SignInToSync } from "@/components/field/sign-in-to-sync";
 
 /**
  * Offline photo queue: drives the background drain (mount, `online`,
@@ -19,10 +23,12 @@ import {
 export function usePhotoSync(drive: boolean) {
   const [summary, setSummary] = React.useState({ total: 0, waiting: 0, failed: 0 });
   const [uploading, setUploading] = React.useState(false);
+  const [signedOut, setSignedOut] = React.useState(false);
 
   const refresh = React.useCallback(async () => {
     setSummary(await getPhotoQueueSummary());
     setUploading(isDrainingPhotos());
+    setSignedOut(getQueueViewer() === null);
   }, []);
 
   const drain = React.useCallback(async (ignoreBackoff = false) => {
@@ -53,6 +59,7 @@ export function usePhotoSync(drive: boolean) {
     const onSwMessage = (e: MessageEvent) => {
       if (e.data && e.data.type === "drain-photos") tryDrain();
     };
+    void refreshQueueViewer();
     tryDrain(true);
     // Signal is back: send now instead of waiting out the retry timer.
     const onOnline = () => void drain(true);
@@ -69,17 +76,17 @@ export function usePhotoSync(drive: boolean) {
     };
   }, [drive, drain, refresh]);
 
-  return { summary, uploading, retry };
+  return { summary, uploading, signedOut, retry };
 }
 
 export function PhotoSyncStatus({ drive = false }: { drive?: boolean }) {
-  const { summary, uploading, retry } = usePhotoSync(drive);
+  const { summary, uploading, signedOut, retry } = usePhotoSync(drive);
   if (summary.total === 0) return null;
   const plural = (n: number) => `${n} photo${n === 1 ? "" : "s"}`;
   return (
     <div
       role="status"
-      className="flex items-center justify-between gap-2 rounded-md border border-line-soft bg-surface px-3 py-2 text-xs"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line-soft bg-surface px-3 py-2 text-xs"
     >
       <span className="inline-flex items-center gap-1.5 text-ink-2">
         {summary.failed > 0 ? (
@@ -104,6 +111,7 @@ export function PhotoSyncStatus({ drive = false }: { drive?: boolean }) {
           Retry
         </button>
       )}
+      {signedOut && !uploading && summary.waiting > 0 && <SignInToSync />}
     </div>
   );
 }

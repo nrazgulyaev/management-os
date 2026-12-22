@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { AlertTriangle, ArrowRight, KeyRound } from "lucide-react";
+import { ReplaceRoute } from "@/components/owner-portal/replace-route";
 import { getInvestorSession } from "@/lib/investor-portal/session";
 import { getCurrentAuthUser } from "@/lib/supabase/server";
 import { getPortalStrings } from "@/lib/investor-portal/translations";
@@ -25,7 +25,9 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage() {
   // If the user is already a valid investor session, redirect to dashboard.
   const investor = await getInvestorSession();
-  if (investor) redirect("/investor-portal/dashboard");
+  // On the client: a server redirect() under investor-portal/loading.tsx flashes
+  // the error page (React #310) before it lands.
+  if (investor) return <ReplaceRoute href="/investor-portal/dashboard" />;
 
   // Authenticated but not an investor — show the gating message.
   const auth = await getCurrentAuthUser();
