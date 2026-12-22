@@ -287,6 +287,7 @@ export async function suggestDistribution(input: {
   const [suggestion] = await db
     .insert(aiDistributionSuggestions)
     .values({
+      organizationId: proj.organizationId,
       projectId: proj.id,
       suggestedAmountUsdMinor: clamped.suggestedAmountUsdMinor,
       suggestedDistributionType: clamped.suggestedDistributionType,

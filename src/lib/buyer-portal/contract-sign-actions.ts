@@ -155,6 +155,7 @@ export async function signBuyerContract(input: {
 
   // 4. Record the signature (append-only legal record).
   await db.insert(contractSignatures).values({
+    organizationId: group.organizationId,
     contractGroupId: group.id,
     buyerId: session.buyerId,
     buyerCode: session.buyerCode,

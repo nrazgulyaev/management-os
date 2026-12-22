@@ -193,6 +193,7 @@ export async function createLead(formData: FormData): Promise<CreateLeadResult> 
 
   // 4. Log the inbound interaction.
   await db.insert(contactInteractions).values({
+    organizationId: roleOrgId,
     contactId: contact.id,
     projectId: data.projectId ?? null,
     interactionType: data.initialMessage ? "note" : "system_event",
@@ -383,6 +384,7 @@ async function maybeQueueAIDraft(args: {
 
   // Persist the draft as a contact_interactions row in `pending` review state.
   await db.insert(contactInteractions).values({
+    organizationId: args.organizationId,
     contactId: args.contact.id,
     projectId: args.projectId,
     interactionType: "ai_draft",
@@ -588,6 +590,7 @@ async function applyLeadStageMove(args: {
 
   // Mirror the status change into the interaction timeline.
   await db.insert(contactInteractions).values({
+    organizationId: organizationId,
     contactId: current.contactId,
     interactionType: "system_event",
     direction: "internal_note",

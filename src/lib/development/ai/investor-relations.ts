@@ -340,6 +340,7 @@ export async function draftInvestorResponse(
   const [draft] = await db
     .insert(aiInvestorQaDrafts)
     .values({
+      organizationId: investor.organizationId,
       investorId: investor.id,
       question: parsed.question,
       questionLanguage: parsed.questionLanguage ?? null,

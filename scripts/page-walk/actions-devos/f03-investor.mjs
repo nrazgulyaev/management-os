@@ -34,6 +34,7 @@ await openCommit();
 await fill(page, { ...commitment, profitSharePercent: "150" }, c);
 await press(page, "Create commitment", { root: c });
 report("commitment add (share 150%)", (await cq()).length === 0, `${await dlg(page)}`);
+await sql`update investors set kyc_status = 'approved' where id = ${inv}`;
 await openCommit(); markLog();
 await fill(page, commitment, c);
 await press(page, "Create commitment", { dbl: true, root: c });
