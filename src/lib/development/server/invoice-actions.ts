@@ -265,7 +265,7 @@ const sendInvoiceSchema = z.object({
  */
 export async function sendInvoice(
   formData: FormData,
-): Promise<{ ok: boolean; error?: string; settingsHref?: string; deliveryId?: string }> {
+): Promise<{ ok: boolean; error?: string; settingsHref?: string; deliveryId?: string; notice?: string }> {
   return userFacing(async () => {
   const parsed = sendInvoiceSchema.safeParse({
     invoiceId: formData.get("invoiceId"),
@@ -389,13 +389,20 @@ export async function sendInvoice(
       status: sendResult.status === "sent" ? "sent" : invoiceRow.status,
       sentAt: sendResult.status === "sent" ? sentAt : invoiceRow.sentAt,
       issuedAt: sendResult.status === "sent" ? issuedAt : invoiceRow.issuedAt,
-      sentTo: recipient,
+      sentTo: sendResult.status === "sent" ? recipient : invoiceRow.sentTo,
       updatedAt: new Date(),
     })
     .where(eq(invoices.id, invoiceRow.id));
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/invoices`);
-  return { ok: true, deliveryId: sendResult.deliveryId };
+  return {
+    ok: true,
+    deliveryId: sendResult.deliveryId,
+    notice:
+      sendResult.status === "sent"
+        ? `Sent to ${recipient}.`
+        : "Email is not configured (test mode): the invoice was NOT emailed. Download the PDF and send it yourself.",
+  };
 });
 }
 
