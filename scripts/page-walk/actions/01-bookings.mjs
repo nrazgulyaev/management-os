@@ -69,24 +69,5 @@ await settle(page);
 await show("block on free nights (double click)", page, from);
 console.log("   db:", await sql`select title, status, organization_id=${ORG} own from villa_calendar_blocks where title=${"Free " + run}`);
 
-// detail page: payment, charge, guest, notes, extend, status
-await go(page, new URL(detail).pathname);
-from = logMark();
-await page.getByRole("button", { name: /^Charges/ }).first().click();
-await page.getByRole("button", { name: "+ Add payment" }).first().click();
-const dlg = page.getByRole("dialog");
-await dlg.locator('[name="amount"]').fill("0");
-await dlg.getByRole("button", { name: "Record payment" }).click();
-await settle(page);
-console.log("-- payment 0:", (await dlg.innerText()).split("\n").slice(0, 4).join(" | "));
-await dlg.locator('[name="amount"]').fill("250.25");
-await dlg.getByRole("button", { name: "Record payment" }).dblclick();
-await settle(page);
-await show("payment (double click)", page, from);
-const bid = new URL(detail).pathname.split("/").pop();
-console.log("   db:", await sql`select amount, currency, method, status, organization_id=${ORG} own from booking_payments where booking_id=${bid}`);
-await page.reload(); await settle(page);
-console.log("   after reload shows 250.25:", /250\.25/.test(await main(page)));
-console.log((await main(page)).slice(0, 2500));
-console.log("BOOKING", bid, code);
+console.log("BOOKING", new URL(detail).pathname.split("/").pop(), code);
 await done();

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, lte, ne, sql } from "drizzle-orm";
+import { and, eq, gt, lt, ne, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import {
@@ -75,8 +75,9 @@ export async function assertHoldDatesStillAvailable(
       and(
         eq(villaCalendarBlocks.villaId, villaId),
         eq(villaCalendarBlocks.status, "active"),
-        lte(villaCalendarBlocks.startsAt, endsAt),
-        gte(villaCalendarBlocks.endsAt, startsAt),
+        // half-open [start, end): a block that ends as the stay begins is free
+        lt(villaCalendarBlocks.startsAt, endsAt),
+        gt(villaCalendarBlocks.endsAt, startsAt),
       ),
     );
 
