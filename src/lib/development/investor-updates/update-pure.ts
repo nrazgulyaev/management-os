@@ -260,7 +260,7 @@ export interface UpdateText {
   body: string;
 }
 
-export function renderUpdate(f: UpdateFacts, lang: UpdateLang): UpdateText {
+export function renderUpdate(f: UpdateFacts, lang: UpdateLang, brandName = "Arconique"): UpdateText {
   const d = DICTS[lang];
   const L: string[] = [d.hello, ""];
   const m = f.milestones;
@@ -318,13 +318,13 @@ export function renderUpdate(f: UpdateFacts, lang: UpdateLang): UpdateText {
     L.push(d.decisions);
     for (const x of f.decisions) L.push(`- ${x.title} (${x.date})`);
   }
-  L.push("", d.close, "", d.sign);
+  L.push("", d.close, "", d.sign.replace("Arconique", brandName));
 
   return { title: d.title(f.projectName, f.period.label), body: L.join("\n") };
 }
 
-export function renderAll(f: UpdateFacts): Record<UpdateLang, UpdateText> {
-  return { en: renderUpdate(f, "en"), ru: renderUpdate(f, "ru"), id: renderUpdate(f, "id") };
+export function renderAll(f: UpdateFacts, brandName?: string): Record<UpdateLang, UpdateText> {
+  return { en: renderUpdate(f, "en", brandName), ru: renderUpdate(f, "ru", brandName), id: renderUpdate(f, "id", brandName) };
 }
 
 // ---------------------------------------------------------------------------

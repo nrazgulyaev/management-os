@@ -15,10 +15,12 @@ export function UpgradeButton({
   packagingKey,
   displayName,
   billingCycle = "monthly",
+  scope = "mgmt",
 }: {
   packagingKey: string;
   displayName: string;
   billingCycle?: "monthly" | "annual";
+  scope?: "mgmt" | "dev";
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +34,7 @@ export function UpgradeButton({
         body: JSON.stringify({
           packaging_key: packagingKey,
           billing_cycle: billingCycle,
+          scope,
         }),
       });
       const body = (await resp.json().catch(() => ({}))) as {

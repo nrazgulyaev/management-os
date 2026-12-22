@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Download } from "lucide-react";
@@ -12,7 +14,11 @@ import {
   orgIdOfSessionInvestor,
 } from "@/lib/development/server/investor-statements/statement-queries";
 
-export const metadata: Metadata = { title: "Capital account statement · Arconique Investor Portal" };
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Capital account statement · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PortalStatementsPage({

@@ -20,6 +20,7 @@
  * own counter-signature flow remains the place the heavy cascade fires.
  */
 
+import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -239,6 +240,7 @@ export async function signBuyerContract(input: {
     const storagePath = contractStoragePath(group.id, session.buyerId);
 
     const bytes = await renderSignedContractPdf({
+      brand: await getOrgBranding(villa?.organizationId ?? session.organizationId),
       contractReference: reference,
       buyerName: session.displayName,
       buyerCode: session.buyerCode,

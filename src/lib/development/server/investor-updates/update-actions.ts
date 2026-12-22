@@ -9,6 +9,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
 import { aiExecute } from "@/lib/ai/execute";
 import { env, isAiConfigured, isAiDryRun } from "@/lib/env";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { sendDevOsEmail } from "@/lib/development/server/email";
 import {
   UPDATE_LANGS,
@@ -98,7 +99,7 @@ export async function createUpdateAction(input: unknown): Promise<Result<{ id: s
   const c = await ctx();
   const facts = await collectFacts(c.organizationId, parsed.data.projectId, period);
   if (!facts) return { ok: false, error: "Project not found." };
-  const bodies = renderAll(facts);
+  const bodies = renderAll(facts, (await getOrgBranding(c.organizationId)).displayName);
   const [row] = rowsOf<{ id: string }>(
     await c.db.execute(sql`
       INSERT INTO investor_updates
@@ -150,7 +151,7 @@ export async function rebuildDraftAction(input: unknown): Promise<Result> {
   if (!facts) return { ok: false, error: "Project not found." };
   await c.db.execute(sql`
     UPDATE investor_updates
-       SET facts = ${JSON.stringify(facts)}::jsonb, facts_generated_at = now(), bodies = ${JSON.stringify(renderAll(facts))}::jsonb,
+       SET facts = ${JSON.stringify(facts)}::jsonb, facts_generated_at = now(), bodies = ${JSON.stringify(renderAll(facts, (await getOrgBranding(c.organizationId)).displayName))}::jsonb,
            draft_mode = 'template', ai_note = NULL, status = 'draft', approved_by = NULL, approved_at = NULL,
            updated_by = ${c.userId}, updated_at = now()
      WHERE id = ${u.id} AND organization_id = ${c.organizationId} AND status <> 'sent'`);
@@ -182,7 +183,7 @@ export async function polishWithAiAction(input: unknown): Promise<Result<{ note:
   if (!isAiConfigured() || isAiDryRun()) return { ok: false, error: "AI is not configured — the template draft is kept." };
 
   const lang = parsed.data.lang;
-  const template = renderUpdate(u.facts, lang);
+  const template = renderUpdate(u.facts, lang, (await getOrgBranding(c.organizationId)).displayName);
   const langName = { en: "English", ru: "Russian", id: "Indonesian" }[lang];
   const exec = await aiExecute({
     organizationId: c.organizationId,

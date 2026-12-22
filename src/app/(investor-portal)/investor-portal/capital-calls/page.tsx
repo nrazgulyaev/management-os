@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -22,9 +24,11 @@ import {
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
-export const metadata: Metadata = {
-  title: "Capital calls · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Capital calls · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 function statusBadge(call: LpCapitalCallListItem): {
@@ -42,6 +46,7 @@ function statusBadge(call: LpCapitalCallListItem): {
 }
 
 export default async function CapitalCallsPage() {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
   const strings = getPortalStrings(session.reportingLanguage);
@@ -80,7 +85,7 @@ export default async function CapitalCallsPage() {
       {calls.length === 0 ? (
         <PortalEmpty
           title="No capital calls yet"
-          body="When Arconique issues a capital call against one of your commitments, your pro-rata share will appear here with the amount due, the due date, and a way to confirm your wire."
+          body={`When ${brandName} issues a capital call against one of your commitments, your pro-rata share will appear here with the amount due, the due date, and a way to confirm your wire.`}
         />
       ) : (
         <>

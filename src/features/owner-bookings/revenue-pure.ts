@@ -297,13 +297,14 @@ export interface OwnerBookingSummaryShape {
 export function formatOwnerRevenueExplanation(
   summary: OwnerBookingSummaryShape,
   breakdowns: ReadonlyArray<RevenueBreakdownEntry>,
+  brandName = "Arconique",
 ): string {
   const status = summary.publicStatus;
   const hasBreakdown = breakdowns.length > 0;
   if (status === "completed" || status === "in_house" || status === "confirmed") {
     if (summary.revenuePosted && summary.statementId) {
       return summary.sourceType === "direct_booking"
-        ? "This booking was made directly through Arconique and has been posted to your owner statement."
+        ? `This booking was made directly through ${brandName} and has been posted to your owner statement.`
         : "This booking has been posted to your owner statement.";
     }
     if (summary.revenuePosted && !summary.statementId) {

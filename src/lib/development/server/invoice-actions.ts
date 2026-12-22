@@ -13,6 +13,7 @@ import { documents } from "@/lib/db/schema/documents";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { DEVELOPMENT_APP_PATH } from "@/lib/development/constants";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { renderInvoicePdfFromInvoice } from "@/lib/development/pdf/render-invoice-pdf";
 import { sendDevOsEmail } from "./email";
 import { contacts } from "@/lib/db/schema/contacts";
@@ -319,7 +320,8 @@ export async function sendInvoice(
     return { ok: false, error: `PDF generation failed: ${pdfResult.error}` };
   }
 
-  const subject = `Invoice ${invoiceRow.invoiceNumber} — Arconique`;
+  const { displayName } = await getOrgBranding(organizationId);
+  const subject = `Invoice ${invoiceRow.invoiceNumber} — ${displayName}`;
   const intro =
     "Please find attached the invoice for your contract milestone. Use the reference on the invoice when initiating the payment.";
 

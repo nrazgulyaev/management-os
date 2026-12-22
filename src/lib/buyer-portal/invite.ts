@@ -9,6 +9,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { authEmailLinkOrigin } from "@/lib/auth/email-link-origin";
+import { getRecipientBrand } from "@/lib/branding/recipient-brand";
 import { sendDevOsEmail } from "@/lib/development/server/email";
 import {
   buildBuyerInviteLink,
@@ -153,17 +154,18 @@ export async function inviteBuyerToPortal(
   }
   const link = buildBuyerInviteLink(await authEmailLinkOrigin(), hashedToken);
 
+  const brand = await getRecipientBrand(organizationId, email);
   const text = [
     `Hello ${buyer.displayName},`,
     ``,
-    `Arconique has opened your Buyer Portal: construction progress of your villa, your payment schedule and your documents in one place.`,
+    `${brand.displayName} has opened your Buyer Portal: construction progress of your villa, your payment schedule and your documents in one place.`,
     ``,
     `Open this link to set your password (it works once and expires in about an hour):`,
     link,
     ``,
     `Afterwards, sign in any time at ${(await authEmailLinkOrigin()).replace(/\/+$/, "")}/buyer-portal/login with ${email}.`,
     ``,
-    `The Arconique team`,
+    `The ${brand.displayName} team`,
   ].join("\n");
   const esc = (v: string) =>
     v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
@@ -180,7 +182,8 @@ export async function inviteBuyerToPortal(
   const mail = await sendDevOsEmail({
     to: email,
     toName: buyer.displayName,
-    subject: "Your Arconique Buyer Portal access",
+    brand,
+    subject: `Your ${brand.displayName} Buyer Portal access`,
     bodyText: text,
     bodyHtml: html,
     metadata: {

@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -7,7 +9,11 @@ import { PortalShell } from "@/components/investor-portal/portal-shell";
 import { listRoomsForInvestor } from "@/lib/development/server/data-room/data-room-access";
 import { formatDate } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Data room · Arconique Investor Portal" };
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Data room · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PortalDataRoomsPage() {

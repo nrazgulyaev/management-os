@@ -52,7 +52,7 @@ export function BillingOverviewPanel({
         </div>
         <div className="right flex gap-2">
           {sub?.hasStripeCustomer ? (
-            <a href="/api/billing/portal" className="btn">Manage payment method</a>
+            <a href={upgradeHref.startsWith("/development-os") ? "/api/billing/portal?from=dev" : "/api/billing/portal"} className="btn">Manage payment method</a>
           ) : null}
           <Link href={upgradeHref} className="btn">Change plan</Link>
         </div>

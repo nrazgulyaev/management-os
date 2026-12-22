@@ -9,6 +9,7 @@ import { devNotificationDeliveryLog } from "@/lib/db/schema/sales";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { getRecipientBrand } from "@/lib/branding/recipient-brand";
 import { sendDevOsEmail } from "./email";
 import { authEmailLinkOrigin } from "@/lib/auth/email-link-origin";
 // Generic one-time "set your password" link (/auth/confirm → /reset-password).
@@ -285,10 +286,12 @@ export async function grantInvestorPortalAccess(
   }
 
   // 8. Send welcome email (dry-run unless EMAIL_DRY_RUN=0 + RESEND_API_KEY).
+  const brand = await getRecipientBrand(investorOrgId, parsed.email);
   const emailResult = await sendDevOsEmail({
     to: parsed.email,
     toName: investor.legalName,
-    subject: `Welcome to the Arconique Investor Portal`,
+    brand,
+    subject: `Welcome to the ${brand.displayName} Investor Portal`,
     bodyHtml: buildWelcomeBodyHtml({
       legalName: investor.legalName,
       welcomeMessage: parsed.welcomeMessage ?? null,
@@ -298,6 +301,7 @@ export async function grantInvestorPortalAccess(
       setPasswordLink,
       portalUrl: PORTAL_BASE_URL,
       language: parsed.language,
+      brandName: brand.displayName,
     }),
     bodyText: buildWelcomeBodyText({
       legalName: investor.legalName,
@@ -308,6 +312,7 @@ export async function grantInvestorPortalAccess(
       setPasswordLink,
       portalUrl: PORTAL_BASE_URL,
       language: parsed.language,
+      brandName: brand.displayName,
     }),
     metadata: {
       triggerEntityType: "investor_portal_access",
@@ -451,7 +456,9 @@ export async function sendInvestorSignInLink(
   const language = (REPORTING_LANGUAGES as readonly string[]).includes(investor.reportingLanguage)
     ? (investor.reportingLanguage as WelcomeArgs["language"])
     : "en";
+  const brand = await getRecipientBrand(organizationId, user.email);
   const args: WelcomeArgs = {
+    brandName: brand.displayName,
     legalName: investor.legalName,
     welcomeMessage: null,
     authMethod: "magic_link",
@@ -463,7 +470,8 @@ export async function sendInvestorSignInLink(
   const mail = await sendDevOsEmail({
     to: user.email,
     toName: investor.legalName,
-    subject: language === "ru" ? "Ссылка для входа в Инвесторский портал Arconique" : "Your Arconique Investor Portal sign-in link",
+    brand,
+    subject: language === "ru" ? `Ссылка для входа в Инвесторский портал ${brand.displayName}` : `Your ${brand.displayName} Investor Portal sign-in link`,
     bodyHtml: buildWelcomeBodyHtml(args),
     bodyText: buildWelcomeBodyText(args),
     metadata: {
@@ -686,6 +694,8 @@ interface WelcomeArgs {
   setPasswordLink?: string | null;
   portalUrl: string;
   language: "en" | "ru" | "id" | "zh";
+  /** "Arconique" unless the investor's org is white-labelled. */
+  brandName: string;
 }
 
 function buildWelcomeBodyText(a: WelcomeArgs): string {
@@ -693,35 +703,35 @@ function buildWelcomeBodyText(a: WelcomeArgs): string {
     return [
       `Здравствуйте, ${a.legalName}.`,
       ``,
-      a.welcomeMessage ?? `Arconique создал для вас доступ к Инвесторскому порталу.`,
+      a.welcomeMessage ?? `${a.brandName} создал для вас доступ к Инвесторскому порталу.`,
       ``,
       `Войдите по адресу: ${a.portalUrl}`,
       a.authMethod === "password"
         ? `Временный пароль: ${a.initialPassword}\nПожалуйста, измените его при первом входе.`
         : a.setPasswordLink
           ? `Откройте эту ссылку, чтобы задать пароль (работает один раз, около часа):\n${a.setPasswordLink}\nПотом входите на ${a.portalUrl} с этой почтой и паролем.`
-          : `Ссылку для входа вам пришлёт менеджер Arconique.`,
+          : `Ссылку для входа вам пришлёт менеджер ${a.brandName}.`,
       ``,
-      `С уважением, команда Arconique.`,
+      `С уважением, команда ${a.brandName}.`,
     ].join("\n");
   }
   return [
     `Hello ${a.legalName},`,
     ``,
     a.welcomeMessage ??
-      `Arconique has set up your Investor Portal access. You can now view your commitments, distributions, and wallet activity at any time.`,
+      `${a.brandName} has set up your Investor Portal access. You can now view your commitments, distributions, and wallet activity at any time.`,
     ``,
     `Sign in at: ${a.portalUrl}`,
     a.authMethod === "password"
       ? `Temporary password: ${a.initialPassword}\nPlease change it on first sign-in.`
       : a.setPasswordLink
         ? `Open this link to set your password (it works once and expires in about an hour):\n${a.setPasswordLink}\nAfterwards, sign in at ${a.portalUrl} with this email and your password.`
-        : `Your Arconique account manager will send you a sign-in link.`,
+        : `Your ${a.brandName} account manager will send you a sign-in link.`,
     ``,
     `If you have questions, reply to this email or contact your account manager.`,
     ``,
     `Best regards,`,
-    `The Arconique team`,
+    `The ${a.brandName} team`,
   ].join("\n");
 }
 

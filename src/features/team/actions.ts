@@ -34,6 +34,7 @@ import { auditEvents } from "@/lib/db/schema/audit";
 import { requirePermission } from "@/features/auth/permissions";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { getRecipientBrand } from "@/lib/branding/recipient-brand";
 import { sendDevOsEmail } from "@/lib/development/server/email";
 import { env } from "@/lib/env";
 import {
@@ -520,13 +521,17 @@ export async function resendInvitationAction(
     .then((rows) => rows[0]);
   const orgName = orgRow?.name ?? "your team";
   const url = inviteUrl(inv.token);
+  // Owner-portal invitations are external; staff invitations stay as they were.
+  const brand = inv.roleKey === "owner" ? await getRecipientBrand(me.organizationId, inv.email) : null;
+  const joinName = brand?.isCustom ? brand.displayName : `${orgName} on Arconique`;
   const bodyText =
-    `Hi,\n\nThis is a reminder of your invitation to join ${orgName} on Arconique.\n\n` +
+    `Hi,\n\nThis is a reminder of your invitation to join ${joinName}.\n\n` +
     `Accept the invitation here:\n${url}\n\n` +
-    `If you no longer want to accept, you can ignore this email.\n\n— Arconique`;
+    `If you no longer want to accept, you can ignore this email.\n\n— ${brand?.displayName ?? "Arconique"}`;
   const result = await sendDevOsEmail({
     to: inv.email,
-    subject: `Reminder: invitation to join ${orgName}`,
+    brand: brand ?? undefined,
+    subject: `Reminder: invitation to join ${brand?.isCustom ? brand.displayName : orgName}`,
     bodyText,
     bodyHtml: `<p>${bodyText.replace(/\n/g, "<br/>")}</p>`,
     metadata: {
@@ -1227,15 +1232,19 @@ export async function inviteOwnerToPortalAction(
   }
 
   const url = inviteUrl(token);
+  const brand = await getRecipientBrand(orgId, email);
+  const portalName = brand.isCustom ? `${brand.displayName} owner portal` : `${orgRow.name} owner portal`;
+  const via = brand.isCustom ? "" : " on Arconique";
   const bodyText =
     `Hi ${owner.displayName},\n\n` +
-    `You've been invited to access the ${orgRow.name} owner portal on Arconique.\n\n` +
+    `You've been invited to access the ${portalName}${via}.\n\n` +
     `Accept the invitation here:\n${url}\n\n` +
     `This link expires in ${INVITE_EXPIRY_DAYS} days. If you didn't expect this you can ignore this email.\n\n` +
-    `— Arconique`;
+    `— ${brand.displayName}`;
   const emailResult = await sendDevOsEmail({
     to: email,
-    subject: `You're invited to the ${orgRow.name} owner portal`,
+    brand,
+    subject: `You're invited to the ${portalName}`,
     bodyText,
     bodyHtml: `<p>${bodyText.replace(/\n/g, "<br/>")}</p>`,
     metadata: {

@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
+import { brandedLayoutMetadata } from "@/lib/branding/portal-metadata";
 
-export const metadata: Metadata = {
-  title: "Arconique Investor Portal",
-  description: "Read-only investor capital + distribution dashboard.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return brandedLayoutMetadata(
+    await getViewerOrgBranding(),
+    { title: "Arconique Investor Portal", description: "Read-only investor capital + distribution dashboard." },
+    "Investor Portal",
+  );
+}
 
 /**
  * Route-group layout for `/investor-portal/*`. Distinct visual treatment

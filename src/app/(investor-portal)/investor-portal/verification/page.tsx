@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -22,9 +24,11 @@ import {
 import { KycUploadPanel } from "./_kyc-upload-panel";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
-export const metadata: Metadata = {
-  title: "Verification · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Verification · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 const STATUS_COPY = {

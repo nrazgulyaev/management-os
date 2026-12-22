@@ -1,5 +1,6 @@
 "use server";
 
+import { getStayTokenBranding } from "@/lib/branding/branding-queries";
 import { headers } from "next/headers";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -232,7 +233,10 @@ export async function submitConciergeMessageAction(
 
   if (isAiConfigured() && !isAiDryRun()) {
     const userPrompt = buildUserPrompt(context, message, recent);
-    const llm = await callGuestConcierge(GUEST_AI_SYSTEM_PROMPT, userPrompt);
+    const llm = await callGuestConcierge(
+      GUEST_AI_SYSTEM_PROMPT.replaceAll("Arconique", (await getStayTokenBranding(token)).displayName),
+      userPrompt,
+    );
     if (llm.ok && llm.text) {
       rawText = llm.text;
       inputTokens = llm.inputTokens ?? null;

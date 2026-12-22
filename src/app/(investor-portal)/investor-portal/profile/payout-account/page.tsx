@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -17,7 +19,11 @@ import {
 import { PAYOUT_ACCOUNT_COOLING_OFF_HOURS } from "@/lib/investor-bank/pure";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
-export const metadata: Metadata = { title: "Payout account · Arconique Investor Portal" };
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Payout account · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 const fmt = (d: Date | null) =>

@@ -15,10 +15,12 @@ import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
  * money moves. Manual settlement only (PSP / payout capture deferred).
  */
 export function WithdrawRequestForm({
+  brandName,
   commitmentId,
   sourceProjectId,
   availableMinor,
 }: {
+  brandName: string;
   /** Retained for call-site compatibility; the action resolves the
    * investor from the portal session and ignores any client value. */
   investorId?: string;
@@ -61,7 +63,7 @@ export function WithdrawRequestForm({
           investorNotes: notes || null,
         });
         setSuccess(
-          `Request ${out.requestCode} submitted. The Arconique team will review and execute.`,
+          `Request ${out.requestCode} submitted. The ${brandName} team will review and execute.`,
         );
         setAmount("");
         setNotes("");
@@ -105,7 +107,7 @@ export function WithdrawRequestForm({
           onChange={(e) => setNotes(e.target.value)}
           rows={3}
           className="mt-1"
-          placeholder="Any context for the Arconique team"
+          placeholder={`Any context for the ${brandName} team`}
         />
       </label>
       <Button type="submit" variant="primary" size="sm" disabled={pending}>
@@ -118,7 +120,7 @@ export function WithdrawRequestForm({
       </Button>
       {error && <p className="text-xs text-danger">{error}</p>}
       <p className="text-[11px] text-ink-tertiary">
-        Submitting creates a request — no money moves until Arconique reviews,
+        Submitting creates a request — no money moves until {brandName} reviews,
         approves, and explicitly executes it.
       </p>
     </form>

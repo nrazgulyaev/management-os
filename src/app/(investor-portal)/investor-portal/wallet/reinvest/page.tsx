@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -17,12 +19,15 @@ import {
 import { projects } from "@/lib/db/schema/projects";
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
 
-export const metadata: Metadata = {
-  title: "Reinvest · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Reinvest · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function ReinvestPage() {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
   const strings = getPortalStrings(session.reportingLanguage);
@@ -96,7 +101,7 @@ export default async function ReinvestPage() {
           </h1>
           <p className="mt-1.5 text-[13.5px] text-ink-3">
             Move cash from one of your existing commitments into another
-            Arconique project. Operator review + execution required.
+            {brandName} project. Operator review + execution required.
           </p>
         </header>
 
@@ -143,6 +148,7 @@ export default async function ReinvestPage() {
                   </div>
                 </div>
                 <ReinvestRequestForm
+                  brandName={brandName}
                   sourceProjectId={c.projectId as string}
                   availableMinor={Number(c.cashBalanceMinor)}
                   targetProjects={allProjects}

@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -22,12 +24,15 @@ import {
 } from "@/lib/development/constants/investor-request-constants";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
-export const metadata: Metadata = {
-  title: "My requests · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `My requests · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PortalRequestsPage() {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
   const strings = getPortalStrings(session.reportingLanguage);
@@ -70,7 +75,7 @@ export default async function PortalRequestsPage() {
             </h1>
             <p className="mt-1.5 max-w-2xl text-[13.5px] text-ink-3">
               Withdrawal, reinvest, and transfer requests you&apos;ve submitted
-              against your wallet. Each is reviewed by the Arconique team and
+              against your wallet. Each is reviewed by the {brandName} team and
               executed manually — no money moves on submit.
             </p>
           </div>
@@ -95,7 +100,7 @@ export default async function PortalRequestsPage() {
         {open > 0 && (
           <div className="flex items-center gap-2.5 rounded-[10px] border border-line bg-bg-2 px-4 py-2.5 text-xs text-ink-2">
             <span className="h-1.5 w-1.5 flex-none rounded-full bg-amber" />
-            {open} request{open === 1 ? "" : "s"} awaiting Arconique review.
+            {open} request{open === 1 ? "" : "s"} awaiting {brandName} review.
           </div>
         )}
 
@@ -110,7 +115,7 @@ export default async function PortalRequestsPage() {
             </p>
             <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-ink-tertiary">
               Submit a withdrawal, reinvestment, or transfer request from the
-              Wallet. The Arconique team reviews every request before execution.
+              Wallet. The {brandName} team reviews every request before execution.
             </p>
             <div className="mt-4 flex justify-center gap-2">
               <Link
@@ -171,7 +176,7 @@ export default async function PortalRequestsPage() {
                   </div>
 
                   <div className="mt-4 overflow-x-auto border-t border-line-soft pt-3.5">
-                    <RequestLifecycle status={r.status} />
+                    <RequestLifecycle status={r.status} brandName={brandName} />
                   </div>
 
                   {(r.investorNotes ||
@@ -202,7 +207,7 @@ export default async function PortalRequestsPage() {
                       {r.approvalNotes && r.status !== "rejected" && (
                         <p className="border-l-2 border-line-strong pl-3 text-xs text-ink-secondary">
                           <span className="text-ink-tertiary">
-                            Arconique note:{" "}
+                            {brandName} note:{" "}
                           </span>
                           {r.approvalNotes}
                         </p>

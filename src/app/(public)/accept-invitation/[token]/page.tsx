@@ -11,6 +11,11 @@
  */
 
 import type { Metadata } from "next";
+import { cache } from "react";
+import { BrandLogo } from "@/components/branding/org-branding";
+import { defaultBrand } from "@/lib/branding/branding-pure";
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getRecipientBrand } from "@/lib/branding/recipient-brand";
 import { staffRoleLabel } from "@/features/team/product-staff-roles";
 import Link from "next/link";
 import { and, eq, gt } from "drizzle-orm";
@@ -19,15 +24,8 @@ import { getDb } from "@/lib/db/client";
 import { teamInvitations } from "@/lib/db/schema/team-invitations";
 import { AcceptForm } from "./accept-form";
 
-export const metadata: Metadata = { title: "Accept invitation · Arconique" };
-export const dynamic = "force-dynamic";
-
-export default async function AcceptInvitationPage({
-  params,
-}: {
-  params: Promise<{ token: string }>;
-}) {
-  const { token } = await params;
+/** Pending invitation behind the token; owner-portal invites carry the org's brand. */
+const loadInvitation = cache(async (token: string) => {
   const db = getDb();
   const invitation = db
     ? await db
@@ -43,11 +41,32 @@ export default async function AcceptInvitationPage({
         .limit(1)
         .then((rows) => rows[0])
     : null;
+  // Staff invitations are to the product itself and stay Arconique.
+  const brand =
+    invitation?.roleKey === "owner"
+      ? await getRecipientBrand(invitation.organizationId, invitation.email)
+      : defaultBrand();
+  return { invitation, brand };
+});
+
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { brand } = await loadInvitation((await params).token);
+  return brandedPageTitle(brand, (name) => `Accept invitation · ${name}`);
+}
+export const dynamic = "force-dynamic";
+
+export default async function AcceptInvitationPage({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
+  const { token } = await params;
+  const { invitation, brand } = await loadInvitation(token);
 
   return (
     <div className="min-h-screen grid lg:grid-cols-2 bg-canvas">
       <div className="flex flex-col px-6 md:px-12 lg:px-16 py-10">
-        <Logo />
+        <BrandLogo brand={brand} href="/" subtitle="Owner" title="Arconique" fallback={<Logo />} />
         <div className="flex-1 flex items-center">
           <div className="max-w-sm w-full mx-auto">
             <span className="text-label">Invitation</span>
@@ -69,7 +88,7 @@ export default async function AcceptInvitationPage({
             ) : (
               <>
                 <h1 className="text-display text-[40px] leading-[1.05] font-medium mt-4 text-ink">
-                  Welcome to Arconique
+                  Welcome to {brand.displayName}
                 </h1>
                 <p className="mt-3 text-ink-secondary">
                   You've been invited to join as{" "}
@@ -99,11 +118,17 @@ export default async function AcceptInvitationPage({
       <div className="hidden lg:flex bg-stone-50 items-center justify-center">
         <div className="max-w-md text-center px-8">
           <h2 className="font-display text-3xl text-stone-900 mb-3">
-            Operate together
+            {brand.isCustom ? "Your owner portal" : "Operate together"}
           </h2>
           <p className="text-stone-600 leading-relaxed">
-            Arconique runs the workflows your team depends on — bookings,
-            construction, finance, and AI agents — all in one workspace.
+            {brand.isCustom ? (
+              `Your villas, bookings and statements with ${brand.displayName}, in one place.`
+            ) : (
+              <>
+                Arconique runs the workflows your team depends on — bookings,
+                construction, finance, and AI agents — all in one workspace.
+              </>
+            )}
           </p>
         </div>
       </div>

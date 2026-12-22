@@ -45,6 +45,7 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requireOrgId } from "@/features/auth/require-org";
 import { StripeClient } from "@/lib/payment-processors/providers/stripe/client";
 import { env } from "@/lib/env";
+import { billingReturnPaths } from "@/lib/billing/return-paths-pure";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -67,6 +68,8 @@ const PACKAGING_KEYS = [
 const inputSchema = z.object({
   packaging_key: z.enum(PACKAGING_KEYS),
   billing_cycle: z.enum(["monthly", "annual"]).default("monthly"),
+  // Which product's plan page to come back to; unknown values mean Management.
+  scope: z.unknown().optional(),
 });
 
 interface CheckoutResult {
@@ -183,10 +186,10 @@ export async function POST(
   const baseUrl =
     env.server.APP_BASE_URL?.replace(/\/$/, "") ??
     new URL(request.url).origin;
-  // Land on the real /dashboard/billing/upgrade page (there is no bare
-  // /dashboard/billing route) so post-checkout doesn't 404.
-  const successUrl = `${baseUrl}/dashboard/billing/upgrade?checkout=success&session_id={CHECKOUT_SESSION_ID}`;
-  const cancelUrl = `${baseUrl}/dashboard/billing/upgrade?checkout=cancelled`;
+  // Back to the plan page the customer started from (server-side allow-list).
+  const { upgrade } = billingReturnPaths(parsed.data.scope);
+  const successUrl = `${baseUrl}${upgrade}?checkout=success&session_id={CHECKOUT_SESSION_ID}`;
+  const cancelUrl = `${baseUrl}${upgrade}?checkout=cancelled`;
 
   const client = new StripeClient({
     provider: "stripe",

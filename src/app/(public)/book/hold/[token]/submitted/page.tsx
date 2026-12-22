@@ -1,3 +1,4 @@
+import { getHoldTokenBranding } from "@/lib/branding/branding-queries";
 import { GuestShell } from "@/components/layout/guest-shell";
 import { Section } from "@/components/ui/section";
 import { Badge } from "@/components/ui/badge";
@@ -5,9 +6,14 @@ import { Badge } from "@/components/ui/badge";
 export const metadata = { title: "Request received" };
 export const dynamic = "force-dynamic";
 
-export default async function HoldSubmittedPage() {
+export default async function HoldSubmittedPage({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
+  const brand = await getHoldTokenBranding((await params).token);
   return (
-    <GuestShell villaName="Arconique">
+    <GuestShell brand={brand} villaName={brand.displayName}>
       <div className="flex flex-col gap-8">
         <header className="flex flex-col gap-2">
           <Badge tone="success">Submitted</Badge>

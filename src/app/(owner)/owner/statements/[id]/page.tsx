@@ -1,3 +1,4 @@
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import {
@@ -37,6 +38,7 @@ export default async function OwnerStatementDetail({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const { id } = await params;
   const statement = await getOwnerStatementById(id);
   if (!statement) notFound();
@@ -166,7 +168,13 @@ export default async function OwnerStatementDetail({
           fallbackBullets={[]}
         />
         <StatementSourceBreakdown
-          groups={groups.filter((g) => g.ownerVisible)}
+          groups={groups
+            .filter((g) => g.ownerVisible)
+            .map((g) => ({
+              ...g,
+              // Stored at rebuild time with the platform name.
+              groupDescription: g.groupDescription?.replaceAll("through Arconique", `through ${brandName}`) ?? null,
+            }))}
           groupLines={groupLines}
           audience="owner"
         />

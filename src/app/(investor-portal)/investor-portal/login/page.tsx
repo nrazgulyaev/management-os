@@ -89,7 +89,7 @@ export default async function LoginPage() {
               />
             </span>
             <span>
-              Sign in with the email and password from your Arconique welcome
+              Sign in with the email and password from your welcome
               email. You will return to the investor portal after sign-in.
             </span>
           </div>

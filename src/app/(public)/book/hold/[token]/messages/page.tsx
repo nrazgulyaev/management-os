@@ -1,3 +1,4 @@
+import { getHoldTokenBranding } from "@/lib/branding/branding-queries";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { GuestShell } from "@/components/layout/guest-shell";
@@ -46,6 +47,7 @@ export default async function GuestMessagesPage({
   const disabled = isTerminalStage(stage) || stage === "failed";
   return (
     <GuestShell
+      brand={await getHoldTokenBranding(token)}
       villaName={snapshot.villaLabel ?? "Villa"}
       dates={`${snapshot.checkIn ?? ""} → ${snapshot.checkOut ?? ""}`}
     >

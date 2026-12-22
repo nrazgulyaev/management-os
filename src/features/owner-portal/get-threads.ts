@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 
 /**
  * Owner inbox — two-way conversation threads (owner_threads /
@@ -135,6 +136,7 @@ export async function getOwnerThreadDetail(
     `),
   )[0];
   if (!head) return null;
+  const operatorName = (await getViewerOrgBranding()).displayName;
 
   const messages = rowsOf<{
     id: string;
@@ -170,7 +172,7 @@ export async function getOwnerThreadDetail(
           ? "Concierge"
           : r.actor_kind === "system"
             ? "System"
-            : "Arconique"),
+            : operatorName),
     body: r.body,
     sentAt: r.sent_at,
     scheduling: parseScheduling(r.inline_actions),
