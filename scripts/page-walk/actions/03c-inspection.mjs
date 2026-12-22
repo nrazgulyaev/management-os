@@ -22,15 +22,17 @@ else {
   await page.waitForTimeout(3000); await settle(page);
   console.log("items", total, await sql`select result, count(*)::int from inspection_items where inspection_id=${id} group by 1`);
   from = logMark();
-  await page.getByRole("button", { name: "Create ticket…" }).click();
-  await page.getByRole("button", { name: "Maintenance ticket" }).dblclick();
+  if (await page.getByRole("button", { name: "Create ticket…" }).count()) {
+    await page.getByRole("button", { name: "Create ticket…" }).click();
+    await page.getByRole("button", { name: "Maintenance ticket" }).dblclick();
+  }
   await settle(page);
   await show("raise ticket", page, from);
   from = logMark();
   await page.getByRole("button", { name: "Finish inspection" }).dblclick();
   await page.waitForTimeout(3000); await settle(page);
   await show("finish", page, from);
-  console.log("  ", await sql`select status, result, score_pct from inspections where id=${id}`, (await main(page)).match(/Completed[^\n]*|Finish[^\n]*/)?.[0]);
+  console.log("  ", await sql`select status, result, score_pct from inspections where id=${id}`, (await main(page)).match(/Completed[^\n]*|Finish[^\n]*/)?.[0], "enabled:", await page.getByRole("button", { name: "Finish inspection" }).isEnabled().catch(() => "-"));
   await page.reload(); await settle(page);
   console.log("   after reload:", (await main(page)).match(/Completed[^\n]*/)?.[0]);
 }
