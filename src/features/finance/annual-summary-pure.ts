@@ -15,7 +15,7 @@
  */
 
 /** Statements that count toward the annual summary (issued drafts / voided never do). */
-export const ANNUAL_STATEMENT_STATUSES = ["approved", "paid"] as const;
+export const ANNUAL_STATEMENT_STATUSES = ["approved", "sent", "paid"] as const;
 
 export interface AnnualStatementRow {
   id: string;

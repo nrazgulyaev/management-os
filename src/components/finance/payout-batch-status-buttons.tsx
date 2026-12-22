@@ -59,23 +59,25 @@ export function PayoutBatchStatusButtons({
   }
 
   return (
-    <form action={dispatch} className="flex items-center gap-1.5 justify-end">
-      <input type="hidden" name="id" value={batchId} />
+    // One form per transition with the target in a hidden field: a field named
+    // "id" shadows form.id, and React then loses a clicked button's name/value.
+    <div className="flex items-center gap-1.5 justify-end">
       {state && !state.ok && state.error && (
-        <span className="text-[11px] text-danger mr-1">{state.error}</span>
+        <span role="alert" className="text-[11px] text-danger mr-1">{state.error}</span>
       )}
       {nexts.map((next) => (
-        <button
-          key={next}
-          type="submit"
-          name="next"
-          value={next}
-          disabled={pending}
-          className={`btn btn-sm ${NEXT_CLASS[next] ?? "btn-secondary"}`}
-        >
-          {NEXT_LABEL[next] ?? next}
-        </button>
+        <form key={next} action={dispatch}>
+          <input type="hidden" name="id" value={batchId} />
+          <input type="hidden" name="next" value={next} />
+          <button
+            type="submit"
+            disabled={pending}
+            className={`btn btn-sm ${NEXT_CLASS[next] ?? "btn-secondary"}`}
+          >
+            {NEXT_LABEL[next] ?? next}
+          </button>
+        </form>
       ))}
-    </form>
+    </div>
   );
 }

@@ -9,7 +9,7 @@ import {
 } from "@/features/finance/services";
 import { StatementDetail } from "@/components/finance/statement-detail";
 import { StatementWorkflowButtons } from "@/components/finance/statement-workflow-buttons";
-import { setStatementStatusAction } from "@/features/finance/actions";
+import { StatementStatusButtons } from "@/components/finance/statement-status-buttons";
 import { resolveDisputeAndReissue } from "@/features/finance/statement-actions";
 import {
   listStatementAnomalies,
@@ -93,7 +93,7 @@ export default async function StatementDetailPage({
             { next: "approved", label: "Approve" },
             { next: "voided", label: "Void" },
           ]
-        : statement.status === "approved"
+        : statement.status === "approved" || (statement.status as string) === "sent"
           ? [{ next: "paid", label: "Mark paid" }, { next: "voided", label: "Void" }]
           : [];
 
@@ -109,6 +109,7 @@ export default async function StatementDetailPage({
     draft: { tone: "warn", label: "Draft · awaiting director" },
     issued: { tone: "gold", label: "Issued · awaiting approval" },
     approved: { tone: "info", label: "Approved · awaiting send" },
+    sent: { tone: "info", label: "Sent to owner" },
     paid: { tone: "ok", label: "Settled" },
     voided: { tone: "ink", label: "Voided" },
   };
@@ -116,7 +117,7 @@ export default async function StatementDetailPage({
     tone: "ink" as const,
     label: statement.status,
   };
-  const sealed = statement.status === "approved" || statement.status === "paid";
+  const sealed = ["approved", "sent", "paid"].includes(statement.status);
   const hashShort = (statement.statementCode || statement.id).slice(0, 12);
   const actionLabel =
     statement.status === "draft"
@@ -173,21 +174,7 @@ export default async function StatementDetailPage({
                 Run anomaly scan
               </Button>
             </form>
-            {transitions.map((t) => (
-              <form
-                key={t.next}
-                action={async (formData: FormData) => {
-                  "use server";
-                  formData.set("id", id);
-                  formData.set("next", t.next);
-                  await setStatementStatusAction(null, formData);
-                }}
-              >
-                <Button type="submit" size="sm" variant="secondary">
-                  {t.label}
-                </Button>
-              </form>
-            ))}
+            <StatementStatusButtons statementId={id} transitions={transitions} />
             {statement.ownerState === "disputed" && (
               <form
                 action={async () => {

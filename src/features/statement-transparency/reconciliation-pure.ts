@@ -221,7 +221,7 @@ export function shouldOwnerSeeWarning(
     type === "pending_service_fulfilment_bridge" ||
     type === "locked_period_skipped"
   ) {
-    return status === "issued" || status === "approved" || status === "paid";
+    return status === "issued" || status === "approved" || status === "sent" || status === "paid";
   }
   return true;
 }

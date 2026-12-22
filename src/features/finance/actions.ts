@@ -77,6 +77,7 @@ const STATEMENT_TRANSITIONS: Record<string, readonly string[]> = {
   draft: ["issued", "voided"],
   issued: ["approved", "voided"],
   approved: ["paid", "voided"],
+  sent: ["paid", "voided"],
   paid: ["voided"],
   voided: [],
 };
@@ -626,15 +627,21 @@ export async function setStatementStatusAction(
   const updates: Record<string, unknown> = { status: parsed.data.next };
   if (parsed.data.next === "issued") updates.issuedAt = new Date();
   if (parsed.data.next === "approved") updates.approvedAt = new Date();
-  await db
-    .update(ownerStatements)
-    .set(updates)
-    .where(
-      and(
-        eq(ownerStatements.id, parsed.data.id),
-        eq(ownerStatements.organizationId, organizationId),
-      ),
-    );
+  try {
+    await db
+      .update(ownerStatements)
+      .set(updates)
+      .where(
+        and(
+          eq(ownerStatements.id, parsed.data.id),
+          eq(ownerStatements.organizationId, organizationId),
+        ),
+      );
+  } catch (err) {
+    // The status CHECK constraint does not list every lifecycle state yet.
+    if (!dbErrorText(err).includes("owner_statements_status_check")) throw err;
+    return { ok: false, error: `The database cannot store the "${parsed.data.next}" status yet. Nothing was changed.` };
+  }
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: `owner_statement.${parsed.data.next}`,
