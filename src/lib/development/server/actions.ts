@@ -1,7 +1,7 @@
 "use server";
 
 import { limitBlockMessage } from "@/lib/billing/entitlements";
-import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
+import { dbErrorText } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
@@ -73,7 +73,9 @@ export async function createDevelopmentProject(
     };
   }
 
-  const slug = slugify(parsed.data.name);
+  // projects.slug is unique across the whole platform and part of the URL: a
+  // name that is taken (or has no latin letters) gets a suffix, not an error.
+  const base = slugify(parsed.data.name) || "project";
   // HF-5: scope inserts to caller's org so projectPhases (multi-tenant)
   // gets a valid organization_id.
   const organizationId = await requireOrgId();
@@ -83,20 +85,26 @@ export async function createDevelopmentProject(
   if (planBlock) return { ok: false, error: planBlock } as CreateProjectResult;
 
   try {
-    const inserted = await db
-      .insert(projects)
-      .values({
-        organizationId,
-        slug,
-        name: parsed.data.name,
-        location: parsed.data.location,
-        status: "planning",
-        managementStatus: "onboarding",
-      })
-      .returning({ id: projects.id, slug: projects.slug });
-
-    const project = inserted[0];
-    if (!project) throw new Error("Insert returned no row");
+    const values = {
+      organizationId,
+      name: parsed.data.name,
+      location: parsed.data.location,
+      status: "planning" as const,
+      managementStatus: "onboarding" as const,
+    };
+    let project: { id: string; slug: string } | undefined;
+    for (let attempt = 0; !project && attempt < 3; attempt += 1) {
+      const slug =
+        attempt === 0 && base !== "project"
+          ? base
+          : `${base}-${crypto.randomUUID().slice(0, 6)}`;
+      [project] = await db
+        .insert(projects)
+        .values({ ...values, slug })
+        .onConflictDoNothing({ target: projects.slug })
+        .returning({ id: projects.id, slug: projects.slug });
+    }
+    if (!project) throw new Error("Could not reserve a project address. Try again.");
 
     await db.insert(developmentProjectMeta).values({
       projectId: project.id,
@@ -119,13 +127,6 @@ export async function createDevelopmentProject(
 
     return { ok: true, slug: project.slug };
   } catch (err) {
-    const msg = dbErrorText(err);
-    if (isUniqueViolation(err)) {
-      return {
-        ok: false,
-        error: `A project with the slug "${slug}" already exists. Pick a different name.`,
-      };
-    }
-    return { ok: false, error: msg };
+    return { ok: false, error: dbErrorText(err) };
   }
 }

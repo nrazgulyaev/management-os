@@ -121,6 +121,9 @@ export default async function ProjectsPage() {
         </div>
         <div className="actions">
           <div className="flex flex-wrap items-center gap-2">
+            <Button asChild>
+              <Link href="/development-os/projects/new">New project +</Link>
+            </Button>
             <Button asChild variant="ghost">
               <Link
                 href="/development-os/projects/export"
