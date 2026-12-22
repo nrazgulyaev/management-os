@@ -10,7 +10,7 @@ import {
 import { FieldQueueBanner, useFieldGroup, wakeSync } from "@/components/field/field-queue-status";
 import { enqueueFieldOp, getFieldQueueSnapshot, queueOfflinePhoto } from "@/lib/development/client/offline-queue";
 import { overlayInspectionItems } from "@/lib/development/client/field-op-pure";
-import { scoreInspection } from "@/features/operations/inspection-pure";
+import { completionBlockers, scoreInspection } from "@/features/operations/inspection-pure";
 import type { InspectionDetail, InspectionItemRow } from "@/features/operations/inspection-queries";
 import { textareaCls, selectCls } from "@/components/admin/form-shell";
 
@@ -125,6 +125,10 @@ export function InspectionRunner({ inspection, viewerId }: { inspection: Inspect
     });
   };
   const finish = () => {
+    // Queuing a finish locks the form, so refuse here what the server would
+    // refuse later, while the missing answers and photos can still be added.
+    const blockers = completionBlockers(items);
+    if (blockers.length) { setMsg(blockers.join(" · ")); return; }
     setBusy("complete");
     start(async () => {
       await enqueueFieldOp({
