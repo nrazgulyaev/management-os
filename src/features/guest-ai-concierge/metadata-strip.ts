@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { guestAiHandoffReplyAttachments } from "@/lib/db/schema/guest-ai-concierge";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
@@ -11,6 +11,7 @@ import {
   type MetadataStripResult,
   type SecurityScanStatus,
 } from "./metadata-strip-pure";
+import { handoffChildOwnedByOrg } from "./session-scope";
 
 /**
  * Server-side wrapper that downloads an uploaded attachment from the
@@ -262,12 +263,10 @@ export async function processPendingAttachments(opts: {
     .where(
       and(
         eq(guestAiHandoffReplyAttachments.metadataStatus, "pending"),
-        or(
-          isNull(guestAiHandoffReplyAttachments.organizationId),
-          eq(
-            guestAiHandoffReplyAttachments.organizationId,
-            opts.organizationId,
-          ),
+        handoffChildOwnedByOrg(
+          guestAiHandoffReplyAttachments.organizationId,
+          guestAiHandoffReplyAttachments.handoffId,
+          opts.organizationId,
         ),
       ),
     )

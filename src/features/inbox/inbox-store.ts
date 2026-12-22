@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import type { InboxKind, InboxStatus } from "./inbox-pure";
+import { holdChildOwnedByOrg } from "@/features/direct-booking/org-scope";
 
 /**
  * Writes to the inbox triage tables. Callers (the "use server" actions) have ALREADY verified that the
@@ -33,9 +34,11 @@ export async function clearNativeUnread(org: string, kind: InboxKind, id: string
   } else if (kind === "direct") {
     await db.execute(sql`UPDATE direct_booking_guest_message_threads SET staff_unread_count = 0, updated_at = now()
                           WHERE id = ${id}
-                            AND (organization_id = ${org} OR (organization_id IS NULL AND (
-                                  EXISTS (SELECT 1 FROM bookings b WHERE b.id = booking_id AND b.organization_id = ${org})
-                               OR EXISTS (SELECT 1 FROM direct_booking_requests r WHERE r.id = request_id AND r.organization_id = ${org}))))`);
+                            AND ${holdChildOwnedByOrg(
+                              sql`direct_booking_guest_message_threads.organization_id`,
+                              sql`direct_booking_guest_message_threads.hold_id`,
+                              org,
+                            )}`);
   }
 }
 

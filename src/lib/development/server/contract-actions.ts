@@ -451,6 +451,7 @@ export async function signContract(
 
     // Lead → Buyer transition + freeze the villa.
     await transitionLeadToBuyer({
+      organizationId,
       contactId: groupRow.contactId,
       projectId: groupRow.projectId,
       villaId: groupRow.villaId,
@@ -474,6 +475,7 @@ export async function signContract(
 }
 
 async function transitionLeadToBuyer(args: {
+  organizationId: string;
   contactId: string;
   projectId: string;
   villaId: string;
@@ -513,6 +515,7 @@ async function transitionLeadToBuyer(args: {
   await db
     .insert(contactRoles)
     .values({
+      organizationId: args.organizationId,
       contactId: args.contactId,
       role: "buyer",
       scope: "project",

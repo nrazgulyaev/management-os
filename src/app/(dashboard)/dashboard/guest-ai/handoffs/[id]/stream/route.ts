@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { guestAiHandoffs } from "@/lib/db/schema/guest-ai-concierge";
 import { getCurrentUserContext } from "@/features/auth/permissions";
@@ -14,6 +14,7 @@ import {
   pollAdminEvents,
   seedGuestCursor,
 } from "@/features/guest-ai-concierge/realtime-services";
+import { handoffOwnedByOrg } from "@/features/guest-ai-concierge/session-scope";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -46,22 +47,13 @@ export async function GET(
       { status: 503 },
     );
   }
-  // Tenancy: the handoff must belong to the caller's org (a null org is
-  // a legacy/unbackfilled row). Without this, any staff with the read
-  // permission could open another tenant's handoff stream by id.
+  // Tenancy: the handoff must belong to the caller's org. Without this, any
+  // staff with the read permission could open another tenant's stream by id.
   const organizationId = await requireOrgId();
   const [exists] = await db
     .select({ id: guestAiHandoffs.id })
     .from(guestAiHandoffs)
-    .where(
-      and(
-        eq(guestAiHandoffs.id, id),
-        or(
-          isNull(guestAiHandoffs.organizationId),
-          eq(guestAiHandoffs.organizationId, organizationId),
-        ),
-      ),
-    )
+    .where(and(eq(guestAiHandoffs.id, id), handoffOwnedByOrg(organizationId)))
     .limit(1);
   if (!exists) {
     return NextResponse.json(

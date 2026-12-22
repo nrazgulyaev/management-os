@@ -7,7 +7,7 @@ import "server-only";
 // org-scoped through the investor row, and the commitment must belong to the
 // named investor.
 
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { capitalCommitments, investors } from "@/lib/db/schema/investor-capital";
 import { investorCommitmentSignatures } from "@/lib/db/schema/investor-kyc-esign";
@@ -19,6 +19,7 @@ import {
   hashSnapshot,
   type InvestorCommitmentSnapshot,
 } from "@/lib/esign/envelope-pure";
+import { commitmentOwnedByOrg } from "@/lib/development/server/commitment-scope";
 
 type Db = NonNullable<ReturnType<typeof getDb>>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -62,7 +63,7 @@ export async function buildLiveInvestorDocument(
         eq(capitalCommitments.id, commitmentId),
         eq(capitalCommitments.investorId, investorId),
         eq(investors.organizationId, organizationId),
-        or(isNull(capitalCommitments.organizationId), eq(capitalCommitments.organizationId, organizationId)),
+        commitmentOwnedByOrg(organizationId),
       ),
     );
   const [row] = await (opts?.lock ? q.for("update", { of: capitalCommitments }) : q).limit(1);

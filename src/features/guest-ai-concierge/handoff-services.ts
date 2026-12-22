@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -17,6 +17,7 @@ import type {
   HandoffType,
   MessageSnapshot,
 } from "./handoff-pure";
+import { handoffOwnedByOrg } from "./session-scope";
 
 // -----------------------------------------------------------------------------
 // Read helpers used by guest + admin surfaces
@@ -43,15 +44,7 @@ export async function listHandoffs(opts?: {
   const db = getDb();
   if (!db) return [];
   const organizationId = await requireOrgId();
-  // Tenancy: guest_ai_handoffs.organization_id is a nullable 0154 backfill
-  // anchor. NULL = pre-threading row (shared); set-but-mismatched = another
-  // tenant's row (excluded). Mirrors the acknowledge/resolve write guards.
-  const filters = [
-    or(
-      isNull(guestAiHandoffs.organizationId),
-      eq(guestAiHandoffs.organizationId, organizationId),
-    ),
-  ];
+  const filters = [handoffOwnedByOrg(organizationId)];
   if (opts?.status) filters.push(eq(guestAiHandoffs.status, opts.status));
   if (opts?.priority)
     filters.push(eq(guestAiHandoffs.priority, opts.priority));
@@ -118,17 +111,8 @@ export async function getHandoffDetail(
       serviceRequests,
       eq(serviceRequests.id, guestAiHandoffs.serviceRequestId),
     )
-    // Tenancy: nullable 0154 anchor — NULL allowed (pre-threading),
-    // set-but-mismatched returns null (cross-org → notFound on the page).
-    .where(
-      and(
-        eq(guestAiHandoffs.id, id),
-        or(
-          isNull(guestAiHandoffs.organizationId),
-          eq(guestAiHandoffs.organizationId, organizationId),
-        ),
-      ),
-    )
+    // Tenancy: cross-org id returns null (notFound on the page).
+    .where(and(eq(guestAiHandoffs.id, id), handoffOwnedByOrg(organizationId)))
     .limit(1);
   if (!row) return null;
   return {
@@ -170,14 +154,10 @@ export async function listHandoffsForSession(
       serviceRequests,
       eq(serviceRequests.id, guestAiHandoffs.serviceRequestId),
     )
-    // Tenancy: nullable 0154 anchor — NULL allowed, set-but-mismatched excluded.
     .where(
       and(
         eq(guestAiHandoffs.guestAiConciergeSessionId, sessionId),
-        or(
-          isNull(guestAiHandoffs.organizationId),
-          eq(guestAiHandoffs.organizationId, organizationId),
-        ),
+        handoffOwnedByOrg(organizationId),
       ),
     )
     .orderBy(desc(guestAiHandoffs.createdAt));
@@ -217,13 +197,7 @@ export async function countHandoffsByStatus(): Promise<{
       urgent: sql<number>`count(*) filter (where ${guestAiHandoffs.priority} = 'urgent' and ${guestAiHandoffs.status} not in ('resolved','cancelled'))`,
     })
     .from(guestAiHandoffs)
-    // Tenancy: nullable 0154 anchor — count this org's rows + shared NULL rows.
-    .where(
-      or(
-        isNull(guestAiHandoffs.organizationId),
-        eq(guestAiHandoffs.organizationId, organizationId),
-      ),
-    );
+    .where(handoffOwnedByOrg(organizationId));
   return {
     created: Number(agg?.created ?? 0),
     linked: Number(agg?.linked ?? 0),

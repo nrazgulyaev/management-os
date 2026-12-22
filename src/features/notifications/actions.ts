@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
+import { preferenceOwnedByOrg, queueOwnedByOrg } from "./queue-scope";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import {
@@ -36,17 +37,15 @@ export async function markNotificationSentAction(
   if (!parsed.success) return { ok: false, error: "Missing notification id." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
-  // TENANCY — notification_queue.organization_id is a nullable legacy anchor
-  // (migration 0151, backfilled). NULL = pre-threading row (allowed);
-  // set-but-mismatched = foreign org (rejected as not-found).
+  // TENANCY: only this company's queue rows.
   const organizationId = await requireOrgId();
 
   const [before] = await db
     .select()
     .from(notificationQueue)
-    .where(eq(notificationQueue.id, parsed.data.id))
+    .where(and(eq(notificationQueue.id, parsed.data.id), queueOwnedByOrg(organizationId)))
     .limit(1);
-  if (!before || (before.organizationId && before.organizationId !== organizationId))
+  if (!before)
     return { ok: false, error: "Notification not found." };
 
   await db
@@ -77,16 +76,16 @@ export async function markNotificationFailedAction(
   if (!parsed.success) return { ok: false, error: "Missing notification id." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
-  // TENANCY — nullable legacy org anchor; NULL allowed, mismatch rejected.
+  // TENANCY: only this company's queue rows.
   const organizationId = await requireOrgId();
 
   const reason = String(formData.get("reason") ?? "manual");
   const [before] = await db
     .select()
     .from(notificationQueue)
-    .where(eq(notificationQueue.id, parsed.data.id))
+    .where(and(eq(notificationQueue.id, parsed.data.id), queueOwnedByOrg(organizationId)))
     .limit(1);
-  if (!before || (before.organizationId && before.organizationId !== organizationId))
+  if (!before)
     return { ok: false, error: "Notification not found." };
 
   await db
@@ -117,15 +116,15 @@ export async function cancelNotificationAction(
   if (!parsed.success) return { ok: false, error: "Missing notification id." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
-  // TENANCY — nullable legacy org anchor; NULL allowed, mismatch rejected.
+  // TENANCY: only this company's queue rows.
   const organizationId = await requireOrgId();
 
   const [before] = await db
-    .select({ organizationId: notificationQueue.organizationId })
+    .select()
     .from(notificationQueue)
-    .where(eq(notificationQueue.id, parsed.data.id))
+    .where(and(eq(notificationQueue.id, parsed.data.id), queueOwnedByOrg(organizationId)))
     .limit(1);
-  if (!before || (before.organizationId && before.organizationId !== organizationId))
+  if (!before)
     return { ok: false, error: "Notification not found." };
 
   await db
@@ -177,16 +176,18 @@ export async function updateNotificationPreferenceAction(
   };
 
   if (d.id) {
-    // TENANCY — notification_preferences.organization_id is a nullable legacy
-    // anchor (migration 0151). Guard the target row: NULL = pre-threading
-    // (allowed), set-but-mismatched = foreign org (rejected).
+    // TENANCY: the target row must be this company's preference.
     const [existing] = await db
-      .select({ organizationId: notificationPreferences.organizationId })
+      .select({ id: notificationPreferences.id })
       .from(notificationPreferences)
-      .where(eq(notificationPreferences.id, d.id))
+      .where(
+        and(
+          eq(notificationPreferences.id, d.id),
+          preferenceOwnedByOrg(organizationId),
+        ),
+      )
       .limit(1);
-    if (!existing || (existing.organizationId && existing.organizationId !== organizationId))
-      return { ok: false, error: "Preference not found." };
+    if (!existing) return { ok: false, error: "Preference not found." };
     await db
       .update(notificationPreferences)
       .set(values)

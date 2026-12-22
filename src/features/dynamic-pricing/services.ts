@@ -3,6 +3,7 @@ import "server-only";
 import { and, desc, eq, gte, lt, lte, sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { orgOfVilla, ownedRow } from "@/lib/tenancy/row-owner";
 import {
   channelPushEvents,
   pricingChannelRules,
@@ -401,7 +402,11 @@ export async function getVillaRateOverridesByDate(
         // supplied (dashboard / operator entrypoints) AND it in so a cross-org
         // villaId yields no overrides. The public quote path passes no org.
         organizationId
-          ? eq(villaRateOverrides.organizationId, organizationId)
+          ? ownedRow(
+              villaRateOverrides.organizationId,
+              organizationId,
+              orgOfVilla(villaRateOverrides.villaId),
+            )
           : undefined,
       ),
     );
@@ -427,7 +432,11 @@ export async function listVillaRateOverrides(
     .where(
       and(
         eq(villaRateOverrides.villaId, villaId),
-        eq(villaRateOverrides.organizationId, organizationId),
+        ownedRow(
+          villaRateOverrides.organizationId,
+          organizationId,
+          orgOfVilla(villaRateOverrides.villaId),
+        ),
         gte(villaRateOverrides.stayDate, startIso),
         lt(villaRateOverrides.stayDate, endIso),
       ),

@@ -3,6 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
+import { orgOfTicket, ownedRow } from "@/lib/tenancy/row-owner";
 import { requireOrgId } from "@/features/auth/require-org";
 import { mapPool } from "@/lib/db/map-pool";
 import { listBookingConflicts } from "@/features/integrations/calendar-sync/services";
@@ -136,7 +137,7 @@ async function slaBreachItems(organizationId: string): Promise<AttentionItem[]> 
         JOIN maintenance_tickets mt ON mt.id = b.ticket_id
         LEFT JOIN villas v ON v.id = mt.villa_id
        WHERE b.resolved_at IS NULL
-         AND b.organization_id = ${organizationId}::uuid
+         AND ${ownedRow(sql`b.organization_id`, organizationId, orgOfTicket(sql`b.ticket_id`))}
        ORDER BY b.breached_at ASC
        LIMIT 15
     `),

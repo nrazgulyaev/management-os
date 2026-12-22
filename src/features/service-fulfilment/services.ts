@@ -32,6 +32,7 @@ import {
   type Villa,
 } from "@/lib/db/schema/projects";
 import { hashVendorToken } from "./vendor-token";
+import { serviceVendorOwnedByOrg } from "./vendor-scope";
 
 /**
  * Read-only services for the service-fulfilment domain.
@@ -47,8 +48,8 @@ export async function listServiceVendors(opts?: {
   if (!db) return [];
   const organizationId = await requireOrgId();
   const filters = [
-    eq(serviceVendors.organizationId, organizationId),
-  ] as ReturnType<typeof eq>[];
+    serviceVendorOwnedByOrg(organizationId),
+  ];
   if (opts?.status) filters.push(eq(serviceVendors.status, opts.status));
   if (opts?.vendorType)
     filters.push(eq(serviceVendors.vendorType, opts.vendorType));
@@ -72,7 +73,7 @@ export async function getServiceVendorById(
     .where(
       and(
         eq(serviceVendors.id, id),
-        eq(serviceVendors.organizationId, organizationId),
+        serviceVendorOwnedByOrg(organizationId),
       ),
     )
     .limit(1);

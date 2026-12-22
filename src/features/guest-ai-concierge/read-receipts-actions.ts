@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   guestAiHandoffs,
@@ -21,6 +21,7 @@ import {
   recordGuestReadReceipts,
   recordStaffReadReceipts,
 } from "./read-receipts-services";
+import { handoffOwnedByOrg } from "./session-scope";
 
 export type ReadActionResult = { ok: boolean; marked?: number };
 
@@ -84,23 +85,21 @@ export async function markStaffRepliesReadAction(
   if (!parsed.success) return { ok: false };
 
   // Tenancy: verify the target handoff belongs to the caller's org
-  // before mutating its read receipts / unread counter. A handoff with
-  // a different (non-null) org is a cross-tenant write attempt.
+  // before mutating its read receipts / unread counter.
   const organizationId = await requireOrgId();
   const db = getDb();
   if (!db) return { ok: false };
   const [handoff] = await db
-    .select({ organizationId: guestAiHandoffs.organizationId })
+    .select({ id: guestAiHandoffs.id })
     .from(guestAiHandoffs)
-    .where(eq(guestAiHandoffs.id, parsed.data.handoffId))
+    .where(
+      and(
+        eq(guestAiHandoffs.id, parsed.data.handoffId),
+        handoffOwnedByOrg(organizationId),
+      ),
+    )
     .limit(1);
   if (!handoff) return { ok: false };
-  if (
-    handoff.organizationId !== null &&
-    handoff.organizationId !== organizationId
-  ) {
-    return { ok: false };
-  }
 
   const me = await getCurrentAppUser();
   const result = await recordStaffReadReceipts({

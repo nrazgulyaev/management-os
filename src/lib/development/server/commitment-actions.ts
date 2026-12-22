@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq, and, or, isNull } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
 import {
@@ -13,22 +13,10 @@ import { projects } from "@/lib/db/schema/projects";
 import { SUPPORTED_CURRENCIES } from "@/lib/development/constants/investor-constants";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
-import type { SQL } from "drizzle-orm";
 import { assertInvestorKycCleared } from "@/lib/investor-kyc/core";
 
-/**
- * TENANCY: capital_commitments.organization_id is a NULLABLE legacy
- * column (added by migration 0072 for pre-threading rows). A NULL org
- * means a pre-threading row (operate as before); a set-but-mismatched
- * org means a cross-org commitment and must NOT be mutable. This builds
- * the legacy-safe org predicate for an UPDATE/SELECT WHERE.
- */
-const orgScoped = (organizationId: string): SQL | undefined =>
-  or(
-    isNull(capitalCommitments.organizationId),
-    eq(capitalCommitments.organizationId, organizationId),
-  );
 import type { CreateCommitmentInput } from "@/lib/development/types/investors";
+import { commitmentOwnedByOrg } from "@/lib/development/server/commitment-scope";
 
 const createCommitmentSchema = z.object({
   investorId: z.string().uuid(),
@@ -204,7 +192,7 @@ export async function updateCommitmentTerms(
     const [cm] = await db
       .select({ investorId: capitalCommitments.investorId })
       .from(capitalCommitments)
-      .where(and(eq(capitalCommitments.id, id), orgScoped(organizationId)))
+      .where(and(eq(capitalCommitments.id, id), commitmentOwnedByOrg(organizationId)))
       .limit(1);
     if (!cm) throw new Error("Commitment not found");
     await assertInvestorKycCleared(db, organizationId, cm.investorId);
@@ -225,7 +213,7 @@ export async function updateCommitmentTerms(
       ...(parsed.notes !== undefined && { notes: parsed.notes }),
       updatedAt: new Date(),
     })
-    .where(and(eq(capitalCommitments.id, id), orgScoped(organizationId)));
+    .where(and(eq(capitalCommitments.id, id), commitmentOwnedByOrg(organizationId)));
 }
 
 /**
@@ -252,7 +240,7 @@ export async function cancelCommitment(
     const [commitment] = await tx
       .select({ id: capitalCommitments.id })
       .from(capitalCommitments)
-      .where(and(eq(capitalCommitments.id, id), orgScoped(organizationId)))
+      .where(and(eq(capitalCommitments.id, id), commitmentOwnedByOrg(organizationId)))
       .limit(1);
     if (!commitment) {
       throw new Error("Commitment not found");
@@ -274,7 +262,7 @@ export async function cancelCommitment(
         notes: reason,
         updatedAt: new Date(),
       })
-      .where(and(eq(capitalCommitments.id, id), orgScoped(organizationId)));
+      .where(and(eq(capitalCommitments.id, id), commitmentOwnedByOrg(organizationId)));
   });
 }
 
@@ -320,7 +308,7 @@ export async function closeCommitment(id: string): Promise<void> {
       .where(
         and(
           eq(capitalCommitments.id, id),
-          orgScoped(organizationId),
+          commitmentOwnedByOrg(organizationId),
           // Don't downgrade an already-cancelled or already-closed commitment
         ),
       );

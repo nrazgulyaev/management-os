@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   aiAssistantRuns,
@@ -21,6 +21,7 @@ import {
   type OperationsSnapshot,
   type RunStatus,
 } from "./types";
+import { aiRunOwnedByOrg } from "@/features/ai/run-scope";
 
 export interface RefreshSummaryOutcome {
   runId: string | null;
@@ -61,10 +62,7 @@ export async function generateOperationsCopilotSummary(opts?: {
 
   const me = await getCurrentAppUser();
   // AI FOLLOW-ON (a) — attribute the run to its org (migration 0148). The
-  // scheduled cron has no user session; requireOrgId() falls back to the
-  // ARCONIQUE_DEFAULT seed org there (the backfill target). When neither a
-  // session nor a seed org exists we leave it null — the read layer treats
-  // a null-org run as a platform run visible to every org.
+  // scheduled job runs once per company inside that company's scope.
   const organizationId = await requireOrgId().catch(() => null);
 
   // Insert the run row up-front so tool-call rows have a parent FK and
@@ -131,30 +129,24 @@ export async function generateOperationsCopilotSummary(opts?: {
   // Mark prior summaries inactive so the dashboard always shows the
   // newest one. TENANCY — ai_operations_summaries has no org column of
   // its own, so scope the archive by the run anchor: only archive THIS
-  // org's (and platform/null-org) active summaries. Without this, one
-  // tenant's refresh would archive every other org's active summary.
-  await db
-    .update(aiOperationsSummaries)
-    .set({ status: "archived" })
-    .where(
-      and(
-        eq(aiOperationsSummaries.status, "active"),
-        inArray(
-          aiOperationsSummaries.runId,
-          db
-            .select({ id: aiAssistantRuns.id })
-            .from(aiAssistantRuns)
-            .where(
-              organizationId
-                ? or(
-                    eq(aiAssistantRuns.organizationId, organizationId),
-                    isNull(aiAssistantRuns.organizationId),
-                  )
-                : isNull(aiAssistantRuns.organizationId),
-            ),
+  // org's active summaries.
+  if (organizationId) {
+    await db
+      .update(aiOperationsSummaries)
+      .set({ status: "archived" })
+      .where(
+        and(
+          eq(aiOperationsSummaries.status, "active"),
+          inArray(
+            aiOperationsSummaries.runId,
+            db
+              .select({ id: aiAssistantRuns.id })
+              .from(aiAssistantRuns)
+              .where(aiRunOwnedByOrg(organizationId)),
+          ),
         ),
-      ),
-    );
+      );
+  }
 
   const [summaryRow] = await db
     .insert(aiOperationsSummaries)
@@ -256,16 +248,10 @@ export async function getLatestOperationsSummary(): Promise<OperationsSummaryRow
   const db = getDb();
   if (!db) return null;
   // TENANCY — ai_operations_summaries has no org column; anchor via
-  // runId -> ai_assistant_runs.organizationId. Show the caller's org rows
-  // plus null-org (platform / un-attributed) rows. leftJoin so a summary
-  // with a null runId still surfaces under the isNull branch.
+  // runId -> ai_assistant_runs.organizationId.
   const orgId = await requireOrgId().catch(() => null);
-  const orgFilter = orgId
-    ? or(
-        eq(aiAssistantRuns.organizationId, orgId),
-        isNull(aiAssistantRuns.organizationId),
-      )
-    : isNull(aiAssistantRuns.organizationId);
+  if (!orgId) return null;
+  const orgFilter = aiRunOwnedByOrg(orgId);
   const [row] = await db
     .select({ s: aiOperationsSummaries })
     .from(aiOperationsSummaries)
@@ -290,16 +276,10 @@ export async function listOperationsSummaries(opts?: {
 }): Promise<OperationsSummaryRow[]> {
   const db = getDb();
   if (!db) return [];
-  // TENANCY — anchor via runId -> ai_assistant_runs.organizationId (same
-  // null-org-visible pattern as listAssistantRuns). leftJoin so null-runId
-  // summaries remain visible under the isNull branch.
+  // TENANCY — anchor via runId -> ai_assistant_runs.organizationId.
   const orgId = await requireOrgId().catch(() => null);
-  const orgFilter = orgId
-    ? or(
-        eq(aiAssistantRuns.organizationId, orgId),
-        isNull(aiAssistantRuns.organizationId),
-      )
-    : isNull(aiAssistantRuns.organizationId);
+  if (!orgId) return [];
+  const orgFilter = aiRunOwnedByOrg(orgId);
   const rows = await db
     .select({ s: aiOperationsSummaries })
     .from(aiOperationsSummaries)
@@ -339,14 +319,9 @@ export async function listAssistantRuns(opts?: {
   const db = getDb();
   if (!db) return [];
   // AI FOLLOW-ON (a) — org-scope the runs inspector (migration 0148). Shows
-  // the caller's org runs plus null-org (platform / un-attributed) runs.
+  // the caller's org runs only.
   const orgId = await requireOrgId().catch(() => null);
-  const orgFilter = orgId
-    ? or(
-        eq(aiAssistantRuns.organizationId, orgId),
-        isNull(aiAssistantRuns.organizationId),
-      )
-    : undefined;
+  const orgFilter = orgId ? aiRunOwnedByOrg(orgId) : sql`false`;
   const rows = await db
     .select()
     .from(aiAssistantRuns)
@@ -397,15 +372,9 @@ export async function getAssistantRunDetail(runId: string): Promise<{
   const db = getDb();
   if (!db) return { run: null, toolCalls: [] };
   // AI FOLLOW-ON (a) — org-scope the detail lookup (migration 0148) so a
-  // guessed run UUID can't read another tenant's run. Null-org (platform)
-  // runs stay readable by any org.
+  // guessed run UUID can't read another tenant's run.
   const orgId = await requireOrgId().catch(() => null);
-  const orgFilter = orgId
-    ? or(
-        eq(aiAssistantRuns.organizationId, orgId),
-        isNull(aiAssistantRuns.organizationId),
-      )
-    : undefined;
+  const orgFilter = orgId ? aiRunOwnedByOrg(orgId) : sql`false`;
   const [r] = await db
     .select()
     .from(aiAssistantRuns)

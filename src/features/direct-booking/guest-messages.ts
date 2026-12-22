@@ -1,7 +1,6 @@
 import "server-only";
 
 import { and, asc, desc, eq, gt, sql, type SQL } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -15,6 +14,7 @@ import {
   validateGuestMessageBody,
   guestCanMessage,
 } from "./guest-messages-pure";
+import { holdChildOwnedByOrg } from "./org-scope";
 import { buildPublicDirectBookingStage, type PublicGuestStage } from "./guest-status-pure";
 import { resolveGuestChainByToken } from "./guest-status-services";
 
@@ -27,21 +27,6 @@ import { resolveGuestChainByToken } from "./guest-status-services";
 // -----------------------------------------------------------------------------
 // Tenancy
 // -----------------------------------------------------------------------------
-
-/**
- * A thread / snapshot belongs to the org stamped on it, or — for rows written
- * before the stamp existed (NULL) — to the org that owns its hold. A bare
- * `organization_id IS NULL` must never match: that showed the row to everyone.
- */
-function ownedByOrg(
-  orgColumn: AnyPgColumn,
-  holdIdColumn: AnyPgColumn,
-  organizationId: string,
-) {
-  return sql`(${orgColumn} = ${organizationId} or (${orgColumn} is null and exists (
-    select 1 from direct_booking_holds h
-     where h.id = ${holdIdColumn} and h.organization_id = ${organizationId})))`;
-}
 
 // -----------------------------------------------------------------------------
 // Thread resolution
@@ -174,6 +159,7 @@ export async function createGuestMessageByToken(
   const [row] = await db
     .insert(directBookingGuestMessages)
     .values({
+      organizationId: thread.organizationId,
       threadId: thread.id,
       authorType: "guest",
       body,
@@ -216,7 +202,7 @@ export async function createStaffMessageInThread(
     .where(
       and(
         eq(directBookingGuestMessageThreads.id, threadId),
-        ownedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
+        holdChildOwnedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
       ),
     )
     .limit(1);
@@ -226,6 +212,7 @@ export async function createStaffMessageInThread(
   const [row] = await db
     .insert(directBookingGuestMessages)
     .values({
+      organizationId: thread.organizationId ?? organizationId,
       threadId: thread.id,
       authorType: "staff",
       body,
@@ -287,7 +274,7 @@ export async function markStaffThreadRead(
     .where(
       and(
         eq(directBookingGuestMessageThreads.id, threadId),
-        ownedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
+        holdChildOwnedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
       ),
     )
     .limit(1);
@@ -334,7 +321,7 @@ export async function listAdminThreads(opts?: {
   if (!db) return [];
   const organizationId = await requireOrgId();
   const conditions: SQL[] = [
-    ownedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
+    holdChildOwnedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
   ];
   if (opts?.status) {
     conditions.push(eq(directBookingGuestMessageThreads.status, opts.status));
@@ -380,7 +367,7 @@ export async function getAdminThreadById(
     .where(
       and(
         eq(directBookingGuestMessageThreads.id, threadId),
-        ownedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
+        holdChildOwnedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
       ),
     )
     .limit(1);
@@ -408,7 +395,7 @@ export async function setThreadStatus(
     .where(
       and(
         eq(directBookingGuestMessageThreads.id, threadId),
-        ownedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
+        holdChildOwnedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
       ),
     );
   return { ok: true };
@@ -443,7 +430,7 @@ export async function listAdminSnapshots(opts?: {
     "@/lib/db/schema/direct-booking-guest"
   );
   // TENANCY: list only the caller's tenant snapshots.
-  const orgFilter = ownedByOrg(directBookingGuestStatusSnapshots.organizationId, directBookingGuestStatusSnapshots.holdId, organizationId);
+  const orgFilter = holdChildOwnedByOrg(directBookingGuestStatusSnapshots.organizationId, directBookingGuestStatusSnapshots.holdId, organizationId);
   const where = opts?.stage
     ? and(eq(directBookingGuestStatusSnapshots.publicStage, opts.stage), orgFilter)
     : orgFilter;
@@ -490,7 +477,7 @@ export async function getAdminSnapshotById(
     .where(
       and(
         eq(directBookingGuestStatusSnapshots.id, id),
-        ownedByOrg(directBookingGuestStatusSnapshots.organizationId, directBookingGuestStatusSnapshots.holdId, organizationId),
+        holdChildOwnedByOrg(directBookingGuestStatusSnapshots.organizationId, directBookingGuestStatusSnapshots.holdId, organizationId),
       ),
     )
     .limit(1);

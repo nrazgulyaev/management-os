@@ -112,10 +112,8 @@ export async function markDepositManuallyPaidAction(
   if (!parsed.success) return { ok: false, error: "Invalid input." };
   const organizationId = await requireOrgId();
   const me = await getCurrentAppUser();
-  const deposit = await getDepositById(parsed.data.id);
-  // TENANCY: reject a deposit owned by another org (NULL org = legacy pre-
-  // backfill, allowed for the internal caller).
-  if (!deposit || (deposit.organizationId && deposit.organizationId !== organizationId)) {
+  const deposit = await getDepositById(parsed.data.id, organizationId);
+  if (!deposit) {
     return { ok: false, error: "Deposit not found." };
   }
   if (
@@ -177,9 +175,8 @@ export async function markDepositFailedAction(
   const me = await getCurrentAppUser();
   const reason = (formData.get("reason") as string | null) ?? null;
   const organizationId = await requireOrgId();
-  const deposit = await getDepositById(parsed.data.id);
-  // TENANCY: reject a deposit owned by another org (NULL = legacy, allowed).
-  if (!deposit || (deposit.organizationId && deposit.organizationId !== organizationId)) {
+  const deposit = await getDepositById(parsed.data.id, organizationId);
+  if (!deposit) {
     return { ok: false, error: "Deposit not found." };
   }
   if (
@@ -227,9 +224,8 @@ export async function cancelDepositAction(
   if (!parsed.success) return { ok: false, error: "Invalid input." };
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
-  const deposit = await getDepositById(parsed.data.id);
-  // TENANCY: reject a deposit owned by another org (NULL = legacy, allowed).
-  if (!deposit || (deposit.organizationId && deposit.organizationId !== organizationId)) {
+  const deposit = await getDepositById(parsed.data.id, organizationId);
+  if (!deposit) {
     return { ok: false, error: "Deposit not found." };
   }
   if (
@@ -283,9 +279,8 @@ export async function refundDepositPlaceholderAction(
   if (!parsed.success) return { ok: false, error: "Invalid input." };
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
-  const deposit = await getDepositById(parsed.data.id);
-  // TENANCY: reject a deposit owned by another org (NULL = legacy, allowed).
-  if (!deposit || (deposit.organizationId && deposit.organizationId !== organizationId)) {
+  const deposit = await getDepositById(parsed.data.id, organizationId);
+  if (!deposit) {
     return { ok: false, error: "Deposit not found." };
   }
   if (

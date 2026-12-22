@@ -17,6 +17,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { orgOfVilla, ownedRow } from "@/lib/tenancy/row-owner";
 import { projects, villas } from "@/lib/db/schema/projects";
 import {
   adminQuoteStaySchema,
@@ -699,7 +700,8 @@ export async function upsertVillaRateOverrideAction(
     })
     .onConflictDoUpdate({
       target: [villaRateOverrides.villaId, villaRateOverrides.stayDate],
-      set: { nightlyRateMinor: rateMinor, note: note ?? null, updatedAt: new Date() },
+      // The villa was verified above, so an unstamped row is stamped on rewrite.
+      set: { organizationId, nightlyRateMinor: rateMinor, note: note ?? null, updatedAt: new Date() },
     });
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
@@ -730,7 +732,11 @@ export async function deleteVillaRateOverrideAction(
     .where(
       and(
         eq(villaRateOverrides.villaId, villaId),
-        eq(villaRateOverrides.organizationId, organizationId),
+        ownedRow(
+          villaRateOverrides.organizationId,
+          organizationId,
+          orgOfVilla(villaRateOverrides.villaId),
+        ),
         eq(villaRateOverrides.stayDate, stayDate),
       ),
     );

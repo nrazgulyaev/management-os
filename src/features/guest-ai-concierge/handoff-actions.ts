@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { sessionOwnedByOrg } from "./session-scope";
+import { sessionOwnedByOrg, handoffOwnedByOrg } from "./session-scope";
 import {
   guestAiConciergeSessions,
   guestAiHandoffs,
@@ -357,15 +357,15 @@ export async function acknowledgeHandoffAction(
   const [handoff] = await db
     .select()
     .from(guestAiHandoffs)
-    .where(eq(guestAiHandoffs.id, parsed.data.id))
+    .where(
+      and(
+        eq(guestAiHandoffs.id, parsed.data.id),
+        handoffOwnedByOrg(organizationId),
+      ),
+    )
     .limit(1);
-  // Tenancy guard: guest_ai_handoffs.organization_id is a nullable 0154
-  // backfill anchor. NULL = pre-threading row (allowed); set-but-mismatched
-  // = another tenant's handoff (rejected as not-found).
-  if (
-    !handoff ||
-    (handoff.organizationId && handoff.organizationId !== organizationId)
-  ) {
+  // Tenancy guard: another tenant's handoff is not found.
+  if (!handoff) {
     return { ok: false, error: "Handoff not found." };
   }
   await db
@@ -413,14 +413,14 @@ export async function resolveHandoffAction(
   const [handoff] = await db
     .select()
     .from(guestAiHandoffs)
-    .where(eq(guestAiHandoffs.id, parsed.data.id))
+    .where(
+      and(
+        eq(guestAiHandoffs.id, parsed.data.id),
+        handoffOwnedByOrg(callerOrgId),
+      ),
+    )
     .limit(1);
-  // Tenancy guard: nullable 0154 backfill anchor. NULL = pre-threading
-  // (allowed); set-but-mismatched = cross-org (rejected as not-found).
-  if (
-    !handoff ||
-    (handoff.organizationId && handoff.organizationId !== callerOrgId)
-  ) {
+  if (!handoff) {
     return { ok: false, error: "Handoff not found." };
   }
   await db

@@ -7,13 +7,14 @@ import "server-only";
  * any handoff by id without auth. Callers are already-authorised actions.
  */
 
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   guestAiHandoffReplies,
   guestAiHandoffs,
 } from "@/lib/db/schema/guest-ai-concierge";
 import { buildSystemStatusReply, type HandoffStatus } from "./replies-pure";
+import { handoffOwnedByOrg } from "./session-scope";
 
 export async function appendSystemStatusReply(args: {
   handoffId: string;
@@ -21,18 +22,14 @@ export async function appendSystemStatusReply(args: {
   actorLabel: string | null;
   actorAppUserId: string | null;
   serviceRequestId: string | null;
-  /** Caller's resolved org — the handoff must belong to it (or be legacy
-   *  org-less, the same rule the acknowledge/resolve actions apply). */
+  /** Caller's resolved org — the handoff must belong to it. */
   organizationId: string;
 }): Promise<string | null> {
   const db = getDb();
   if (!db) return null;
   const handoffInOrg = and(
     eq(guestAiHandoffs.id, args.handoffId),
-    or(
-      eq(guestAiHandoffs.organizationId, args.organizationId),
-      isNull(guestAiHandoffs.organizationId),
-    ),
+    handoffOwnedByOrg(args.organizationId),
   );
   const [owned] = await db
     .select({ id: guestAiHandoffs.id })
@@ -44,6 +41,7 @@ export async function appendSystemStatusReply(args: {
   const [row] = await db
     .insert(guestAiHandoffReplies)
     .values({
+      organizationId: args.organizationId,
       handoffId: args.handoffId,
       serviceRequestId: args.serviceRequestId,
       authorType: "system",

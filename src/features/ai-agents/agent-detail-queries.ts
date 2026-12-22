@@ -14,7 +14,7 @@ import "server-only";
  *   · output payload  ← ai_assistant_runs (single row by id)
  */
 
-import { and, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { aiAssistantRuns, aiOrgUsageMonthly } from "@/lib/db/schema/ai";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -23,6 +23,7 @@ import {
   CONFIGURABLE_AGENTS,
   type ConfigurableAgentKey,
 } from "./agent-config-keys";
+import { aiRunOwnedByOrg } from "@/features/ai/run-scope";
 
 // ============================================================================
 // Mgmt hyphenated code <-> runtime assistant key mapping
@@ -131,17 +132,10 @@ export async function listRunsForAgent(
   if (!db) return { runs: [], total: 0 };
   const assistantKey = assistantKeyForMgmtCode(agentCode);
 
-  // AI FOLLOW-ON (a) — org-scope the Logs panel (migration 0148). Rows are
-  // attributed to the caller's org OR left null (platform/un-attributed
-  // runs from writers without org context — never hidden). requireOrgId
-  // falls back to ARCONIQUE_DEFAULT for anonymous/curl reads.
+  // AI FOLLOW-ON (a) — org-scope the Logs panel (migration 0148).
   const orgId = await requireOrgId().catch(() => null);
-  const orgFilter = orgId
-    ? or(
-        eq(aiAssistantRuns.organizationId, orgId),
-        isNull(aiAssistantRuns.organizationId),
-      )
-    : undefined;
+  // No company, no rows.
+  const orgFilter = orgId ? aiRunOwnedByOrg(orgId) : sql`false`;
   const where = and(eq(aiAssistantRuns.assistantKey, assistantKey), orgFilter);
 
   const rows = await db
@@ -199,14 +193,10 @@ export async function getRunPayload(runId: string): Promise<AgentRunPayload | nu
   if (!db) return null;
   // AI FOLLOW-ON (a) — org-scope the payload lookup (migration 0148) so a
   // guessed run UUID can't export another tenant's run via the JSON / PDF
-  // routes. Null-org (platform) runs stay readable by any org.
+  // routes.
   const orgId = await requireOrgId().catch(() => null);
-  const orgFilter = orgId
-    ? or(
-        eq(aiAssistantRuns.organizationId, orgId),
-        isNull(aiAssistantRuns.organizationId),
-      )
-    : undefined;
+  // No company, no rows.
+  const orgFilter = orgId ? aiRunOwnedByOrg(orgId) : sql`false`;
   const [r] = await db
     .select()
     .from(aiAssistantRuns)
@@ -300,8 +290,7 @@ export async function getTokenUsageView(): Promise<TokenUsageView> {
 
   // Live per-agent breakdown for the current month, derived from runs.
   // AI FOLLOW-ON (a) — now org-scoped (migration 0148): the breakdown counts
-  // this org's runs plus null-org (platform / un-attributed) runs, so it no
-  // longer leaks other tenants' agent activity. The monthly aggregate above
+  // this org's runs only. The monthly aggregate above
   // remains the authoritative per-org figure.
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const breakdownRows = await db
@@ -315,10 +304,7 @@ export async function getTokenUsageView(): Promise<TokenUsageView> {
     .where(
       and(
         gte(aiAssistantRuns.createdAt, monthStart),
-        or(
-          eq(aiAssistantRuns.organizationId, orgId),
-          isNull(aiAssistantRuns.organizationId),
-        ),
+        aiRunOwnedByOrg(orgId),
       ),
     )
     .groupBy(aiAssistantRuns.assistantKey)
