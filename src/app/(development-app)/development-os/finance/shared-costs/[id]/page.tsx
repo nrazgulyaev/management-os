@@ -11,6 +11,7 @@ import { getDb } from "@/lib/db/client";
 import { getSharedCostAllocation } from "@/lib/development/server/shared-costs/shared-cost-actions";
 import { SharedCostApproveButton } from "@/components/development/finance/shared-cost-approve-button";
 import { SharedCostReverseButton } from "@/components/development/finance/shared-cost-reverse-button";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = {
   title: "Shared cost allocation · Development OS",
@@ -31,6 +32,7 @@ export default async function SharedCostDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) {
     return (

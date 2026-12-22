@@ -90,7 +90,6 @@ export function HalfDonutGauge({
       <svg
         viewBox={`0 0 ${W} ${H}`}
         width="100%"
-        height="auto"
         className="max-w-[240px]"
         role="img"
         aria-label={ariaLabel ?? `${Math.round(ratio * 100)} percent`}

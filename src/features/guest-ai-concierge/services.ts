@@ -1,8 +1,9 @@
 import "server-only";
 
-import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { sessionOwnedByOrg } from "./session-scope";
 import {
   guestAiConciergeMessages,
   guestAiConciergeRuns,
@@ -37,9 +38,17 @@ export async function ensureActiveSession(args: {
     )
     .limit(1);
   if (existing) return existing.id;
+  const [booking] = args.bookingId
+    ? await db
+        .select({ organizationId: bookings.organizationId })
+        .from(bookings)
+        .where(eq(bookings.id, args.bookingId))
+        .limit(1)
+    : [];
   const [row] = await db
     .insert(guestAiConciergeSessions)
     .values({
+      organizationId: booking?.organizationId ?? null,
       guestStayTokenId: args.guestStayTokenId,
       bookingId: args.bookingId,
     })
@@ -127,6 +136,7 @@ export async function appendMessage(
   const [row] = await db
     .insert(guestAiConciergeMessages)
     .values({
+      organizationId: await getConciergeSessionOrganizationId(input.sessionId),
       sessionId: input.sessionId,
       role: input.role,
       content: input.content,
@@ -225,10 +235,7 @@ export async function listAdminSessions(opts?: {
     .leftJoin(counts, eq(counts.sessionId, guestAiConciergeSessions.id))
     .where(
       and(
-        or(
-          isNull(guestAiConciergeSessions.organizationId),
-          eq(guestAiConciergeSessions.organizationId, organizationId),
-        ),
+        sessionOwnedByOrg(organizationId),
         opts?.status
           ? eq(guestAiConciergeSessions.status, opts.status)
           : undefined,
@@ -274,10 +281,7 @@ export async function getAdminSessionDetail(id: string): Promise<{
     .where(
       and(
         eq(guestAiConciergeSessions.id, id),
-        or(
-          isNull(guestAiConciergeSessions.organizationId),
-          eq(guestAiConciergeSessions.organizationId, organizationId),
-        ),
+        sessionOwnedByOrg(organizationId),
       ),
     )
     .limit(1);
@@ -318,18 +322,15 @@ export async function countSessionsByStatus(): Promise<{
       refused: sql<number>`(
         SELECT count(*) FROM ${guestAiConciergeMessages}
          WHERE ${guestAiConciergeMessages.safetyStatus} = 'refused'
-           AND (
-             ${guestAiConciergeMessages.organizationId} IS NULL
-             OR ${guestAiConciergeMessages.organizationId} = ${organizationId}
+           AND ${guestAiConciergeMessages.sessionId} IN (
+             SELECT id FROM ${guestAiConciergeSessions}
+              WHERE ${sessionOwnedByOrg(organizationId)}
            )
       )`,
     })
     .from(guestAiConciergeSessions)
     .where(
-      or(
-        isNull(guestAiConciergeSessions.organizationId),
-        eq(guestAiConciergeSessions.organizationId, organizationId),
-      ),
+      sessionOwnedByOrg(organizationId),
     );
   return {
     active: Number(agg?.active ?? 0),

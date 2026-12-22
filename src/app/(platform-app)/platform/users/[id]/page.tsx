@@ -16,6 +16,7 @@ import { DetailPageHero, ListTableCard } from "@/components/ui/primitives";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { getUserDetail } from "@/lib/platform-users/queries";
 import { UserDetailActions } from "@/components/platform-users/user-detail-actions";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "User · Platform Admin OS" };
 export const dynamic = "force-dynamic";
@@ -68,6 +69,7 @@ export default async function PlatformUserDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   // Support tier = view only; mutation UI hidden (actions also refuse server-side).
   const canMutate = (await isPlatformViewerContext()).tier === "admin";
   const u = await getUserDetail(id);

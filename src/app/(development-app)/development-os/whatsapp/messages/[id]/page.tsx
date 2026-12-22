@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { getWhatsappMessage } from "@/lib/development/server/whatsapp-actions";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = {
   title: "WhatsApp message · Development OS",
@@ -19,6 +20,7 @@ export default async function WhatsappMessageDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) {
     return (

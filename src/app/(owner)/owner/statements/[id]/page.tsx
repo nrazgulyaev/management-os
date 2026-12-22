@@ -29,6 +29,7 @@ import { StatementSourceBreakdown } from "@/components/finance/statement-source-
 import { StatementWarningList } from "@/components/finance/statement-warning-list";
 import { StatementExplanationCard } from "@/components/finance/statement-explanation-card";
 import { StatementLinkedActivity } from "@/components/finance/statement-linked-activity";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Statement" };
 export const dynamic = "force-dynamic";
@@ -40,6 +41,7 @@ export default async function OwnerStatementDetail({
 }) {
   const brandName = (await getViewerOrgBranding()).displayName;
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const statement = await getOwnerStatementById(id);
   if (!statement) notFound();
 

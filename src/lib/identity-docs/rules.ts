@@ -34,6 +34,12 @@ export const IDENTITY_STATUS_LABEL: Record<IdentityStatus, string> = {
   purged: "Deleted",
 };
 
+/** Heading of one document slot: guests count adults; other subjects have an ID and a deed. */
+export function identitySlotLabel(subject: IdentitySubjectType, slot: number): string {
+  if (subject === "guest") return `Adult ${slot + 1}`;
+  return slot === 1 ? "Company deed" : "ID";
+}
+
 /** Doc types a person may pick per subject. Company deed is investor/buyer only. */
 export function allowedDocTypes(subject: IdentitySubjectType, slot: number): IdentityDocType[] {
   if (subject === "guest") return ["passport", "kitas", "ktp"];

@@ -11,6 +11,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { getProjectCostReport } from "@/lib/development/server/construction-money/cost-report";
 import { formatMinorGrouped } from "@/lib/development/construction-money/cost-control-pure";
 import { CostReportTable } from "@/components/development/construction-money/cost-report-table";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Cost report · Development OS" };
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export default async function ProjectCostReportPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = await params;
+  notFoundUnlessUuid(projectId);
   const db = getDb();
   if (!db) {
     return (

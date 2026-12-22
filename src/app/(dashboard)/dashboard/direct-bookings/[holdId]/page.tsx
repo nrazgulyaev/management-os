@@ -8,6 +8,7 @@ import { getDirectBookingDetailByHoldId } from "@/features/direct-booking/direct
 import { adminHoldStatusLabel } from "@/features/direct-booking/hold-pure";
 import { adminDepositStatusLabel } from "@/features/direct-booking/deposits-pure";
 import { formatMinor, guestInitials } from "@/features/direct-booking/detail-pure";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Direct booking" };
 export const dynamic = "force-dynamic";
@@ -42,6 +43,7 @@ export default async function DirectBookingDetailPage({
   params: Promise<{ holdId: string }>;
 }) {
   const { holdId } = await params;
+  notFoundUnlessUuid(holdId);
   const organizationId = await requireOrgId();
   const detail = await getDirectBookingDetailByHoldId(holdId, organizationId);
   if (!detail) notFound();

@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { QuoteCompareClient } from "./_compare-client";
 import type { QuoteCompareColumn } from "@/components/procurement/quote-compare";
 import { getRfqCompareModel } from "@/lib/development/server/procurement/rfq-compare-queries";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 /**
  * RFQ quote comparison — real reads.
@@ -27,6 +28,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   return { title: `RFQ ${id} · Quote compare` };
 }
 
@@ -54,6 +56,7 @@ export default async function RfqComparePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const model = await getRfqCompareModel(id);
   if (!model) notFound();
 

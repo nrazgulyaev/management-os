@@ -39,6 +39,7 @@ import {
   type ConsumptionPoLineOption,
 } from "./_material-consumption";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Site report · Development OS" };
 export const dynamic = "force-dynamic";
@@ -49,6 +50,7 @@ export default async function SiteReportDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) {
     return (

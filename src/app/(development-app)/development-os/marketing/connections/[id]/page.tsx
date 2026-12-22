@@ -10,6 +10,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { marketingConnections } from "@/lib/db/schema/p4-marketing";
 import { MarketingConnectionActions } from "@/components/marketing/connection-actions-buttons";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = {
   title: "Connection detail · Marketing",
@@ -33,6 +34,7 @@ export default async function MarketingConnectionDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) {
     return (

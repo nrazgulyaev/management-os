@@ -12,6 +12,7 @@ import { InvoicePaymentForm } from "@/components/development/finance/invoice-pay
 import { RetentionReleaseForm } from "@/components/development/finance/retention-release-form";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getInvoicePaymentContext } from "@/lib/development/server/invoices/vendor-bills";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Invoice · Development OS" };
 export const dynamic = "force-dynamic";
@@ -52,6 +53,7 @@ export default async function InvoiceDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) {
     return (

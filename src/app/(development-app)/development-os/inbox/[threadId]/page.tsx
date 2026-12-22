@@ -18,6 +18,7 @@ import {
 import { listAppUsers } from "@/features/auth/users-service";
 import type { MessagingChannel } from "@/lib/db/schema/messaging";
 import { InboxAiComposer } from "./inbox-ai-composer";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Thread · Inbox" };
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ export default async function ThreadDetailPage({
   params: Promise<{ threadId: string }>;
 }) {
   const { threadId } = await params;
+  notFoundUnlessUuid(threadId);
   const db = getDb();
   if (!db) {
     return (

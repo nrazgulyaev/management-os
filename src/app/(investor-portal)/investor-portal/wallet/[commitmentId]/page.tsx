@@ -20,6 +20,7 @@ import {
 import { PORTAL_REQUEST_TYPE_LABEL } from "@/lib/development/constants/investor-request-constants";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 import { withdrawableCash } from "@/lib/development/server/capital-account/capital-account-pure";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -35,6 +36,7 @@ export default async function PortalWalletPage({
 }) {
   const brandName = (await getViewerOrgBranding()).displayName;
   const { commitmentId } = await params;
+  notFoundUnlessUuid(commitmentId);
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
   const strings = getPortalStrings(session.reportingLanguage);

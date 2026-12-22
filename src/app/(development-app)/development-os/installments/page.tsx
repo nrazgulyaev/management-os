@@ -4,6 +4,7 @@ import { ArrowLeft, Wallet } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
+import { requireOrgId } from "@/features/auth/require-org";
 import { listInstallmentPlans } from "@/lib/development/server/installments";
 import { InstallmentDesk } from "@/components/development/installments/installment-desk";
 import { InstallmentDeskKpis } from "@/components/development/installments/installment-desk-kpis";
@@ -30,7 +31,7 @@ export default async function InstallmentsPage() {
     );
   }
 
-  const plans = await listInstallmentPlans();
+  const plans = await listInstallmentPlans(await requireOrgId());
 
   // Serialise bigint money to strings for the client desk.
   const rows = plans.map((p) => ({

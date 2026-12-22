@@ -8,6 +8,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { getEvidence } from "@/lib/development/server/esign/envelope-service";
 import { ENVELOPE_STATUS_LABEL, isInvestorSnapshot } from "@/lib/esign/envelope-pure";
 import { PrintButton } from "@/app/(development-app)/development-os/contracts/[id]/esign/[envelopeId]/print-button";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Signature evidence · Development OS" };
 export const dynamic = "force-dynamic";
@@ -35,6 +36,8 @@ export default async function InvestorEvidencePage({
   params: Promise<{ id: string; envelopeId: string }>;
 }) {
   const { id, envelopeId } = await params;
+  notFoundUnlessUuid(id);
+  notFoundUnlessUuid(envelopeId);
   const orgId = await requireOrgId();
   const ev = await getEvidence(orgId, envelopeId);
   // The envelope must belong to the commitment in the URL (and to this org).

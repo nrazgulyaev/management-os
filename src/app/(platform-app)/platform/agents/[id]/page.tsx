@@ -18,6 +18,7 @@ import {
 } from "@/lib/agents/knowledge-actions";
 import { AgentTestChat } from "./test-chat";
 import { KnowledgePoller } from "./knowledge-poller";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Agent · Platform Admin" };
 export const dynamic = "force-dynamic";
@@ -119,6 +120,7 @@ export default async function PlatformAgentDetailPage({
   }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const sp = await searchParams;
   const tab: Tab = (VALID_TABS.find((t) => t === sp.tab) ?? "config") as Tab;
 

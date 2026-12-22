@@ -11,6 +11,7 @@ import { bankConnections } from "@/lib/db/schema/banking";
 import { BankConnectionActions } from "@/components/banking/connection-actions-buttons";
 
 import { requireOrgId } from "@/features/auth/require-org";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 export const metadata: Metadata = {
   title: "Bank connection · Development OS",
 };
@@ -32,6 +33,7 @@ export default async function BankConnectionDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) {
     return (

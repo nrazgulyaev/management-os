@@ -29,6 +29,7 @@ import { ChangeRoleForm } from "./change-role-form";
 import { InternalRolesForm } from "./internal-roles-form";
 import { CompanyAdminToggle } from "@/components/team/company-admin-toggle";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Team member · Settings" };
 export const dynamic = "force-dynamic";
@@ -49,6 +50,7 @@ export default async function TeamMemberPage({
   params: Promise<{ user_id: string }>;
 }) {
   const { user_id: userId } = await params;
+  notFoundUnlessUuid(userId);
   const db = getDb();
   if (!db) {
     return (

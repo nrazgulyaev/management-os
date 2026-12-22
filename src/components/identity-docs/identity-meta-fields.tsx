@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import {
   IDENTITY_DOC_TYPE_LABEL,
   countryOptions,
@@ -36,7 +36,10 @@ export function IdentityMetaFields({
   docTypes: IdentityDocType[];
   disabled?: boolean;
 }) {
-  const countries = useMemo(() => countryOptions(), []);
+  // Filled after mount: Intl country names and sort order differ between the
+  // server and the browser, so rendering them on the server breaks hydration.
+  const [countries, setCountries] = useState<ReturnType<typeof countryOptions>>([]);
+  useEffect(() => setCountries(countryOptions()), []);
   const set = (patch: Partial<IdentityMetaValue>) => onChange({ ...value, ...patch });
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ReplaceRoute } from "@/components/owner-portal/replace-route";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { listMyVillas } from "@/features/owner-portal/owner-portal-queries";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
@@ -24,7 +25,9 @@ export default async function OwnerVillasPage() {
   const villas = await listMyVillas(owner.ownerId);
 
   // Prototype: list only for 2+ villas; otherwise jump to the detail.
-  if (villas.length === 1) redirect(`/owner/villas/${villas[0].villaId}`);
+  // Redirected on the client: a server redirect() under owner/loading.tsx
+  // crashes the app router with React error #310 on a full page load.
+  if (villas.length === 1) return <ReplaceRoute href={`/owner/villas/${villas[0].villaId}`} />;
 
   const heroUrls = await getVillaHeroUrls(villas.map((v) => v.villaId)).catch(
     () => ({}) as Record<string, string>,

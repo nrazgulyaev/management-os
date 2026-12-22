@@ -13,6 +13,7 @@ import {
   AddShareholder,
   EditShareholderOwnership,
 } from "./_controls";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Company structure · Development OS" };
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export default async function CompanyStructureDetailPage({
   params: Promise<{ slug: string; id: string }>;
 }) {
   const { slug, id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) {
     return (

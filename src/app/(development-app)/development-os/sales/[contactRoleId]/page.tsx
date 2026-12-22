@@ -36,6 +36,7 @@ import {
   listEnrollmentsForLead,
   listSequences,
 } from "@/lib/development/server/sales/nurture";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Lead · Development OS" };
 export const dynamic = "force-dynamic";
@@ -53,6 +54,7 @@ export default async function LeadDetailPage({
   params: Promise<{ contactRoleId: string }>;
 }) {
   const { contactRoleId } = await params;
+  notFoundUnlessUuid(contactRoleId);
   const lead = await getLeadDetail(contactRoleId);
   if (!lead) notFound();
 
