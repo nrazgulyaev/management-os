@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 /**
  * Wire-up sweep — reverse an applied/draft shared-cost allocation.
  * reverseSharedCostAllocation existed ("use server") with no UI caller.
@@ -9,12 +10,14 @@ import { useState, useTransition } from "react";
 import { Loader2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { reverseSharedCostAllocation } from "@/lib/development/server/shared-costs/shared-cost-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export function SharedCostReverseButton({
   allocationId,
 }: {
   allocationId: string;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -45,9 +48,10 @@ export function SharedCostReverseButton({
         startTransition(async () => {
           try {
             await reverseSharedCostAllocation({ allocationId, reason });
+            router.refresh();
             setDone(true);
           } catch (err) {
-            setError(err instanceof Error ? err.message : "Reverse failed");
+            setError(errorText(err, "Reverse failed"));
           }
         });
       }}

@@ -34,6 +34,7 @@ import {
   type ZoneChip,
 } from "@/lib/development/server/cabinets/site-supervisor-capture-actions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 type Mode = "idle" | "note" | "incident";
 
@@ -91,7 +92,7 @@ export function CaptureConsole({
         setIncidentBody("");
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Action failed.");
+        setError(errorText(e, "Action failed."));
       }
     });
   }

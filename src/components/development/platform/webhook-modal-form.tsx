@@ -8,6 +8,7 @@ import { Field, inputCls, textareaCls } from "@/components/admin/form-shell";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { subscribeWebhook } from "@/lib/development/server/webhooks/webhook-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.6 — Subscribe Webhook modal (Tier 5 admin).
@@ -62,7 +63,7 @@ export function WebhookModalForm() {
         setGenerated({ signingSecret: result.signingSecret });
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to subscribe webhook");
+        setError(errorText(e, "Failed to subscribe webhook"));
       }
     });
   }

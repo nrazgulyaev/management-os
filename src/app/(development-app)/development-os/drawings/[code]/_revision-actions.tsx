@@ -15,6 +15,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { transitionDrawingRevision } from "@/lib/development/server/drawings/drawing-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 type RevStatus =
   | "draft"
@@ -75,7 +76,7 @@ export function RevisionActions({
         await transitionDrawingRevision({ revisionId, to: to as RevStatus });
         router.refresh();
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Transition failed.");
+        setErr(errorText(e, "Transition failed."));
       }
     });
   }

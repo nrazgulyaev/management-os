@@ -18,6 +18,8 @@ export interface QueuedPhotoState {
   failed?: boolean;
   lastError?: string;
 }
+import { errorText } from "@/lib/errors/user-error-pure";
+
 
 export interface PhotoStore<P extends QueuedPhotoState> {
   list(): Promise<P[]>;
@@ -81,7 +83,7 @@ export async function drainPhotoQueue<P extends QueuedPhotoState>(opts: {
     } catch (e) {
       outcome = {
         kind: "retry",
-        reason: e instanceof Error ? e.message : "Upload failed",
+        reason: errorText(e, "Upload failed"),
         network: true,
       };
     }

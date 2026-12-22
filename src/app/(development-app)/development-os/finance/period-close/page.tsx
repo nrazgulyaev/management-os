@@ -19,6 +19,7 @@ import {
   closePeriodAction,
   reopenPeriodAction,
 } from "@/lib/banking/bookkeeper-actions";
+import { SubmitButton } from "@/components/admin/submit-button";
 
 export const metadata: Metadata = { title: "Period close · Finance" };
 export const dynamic = "force-dynamic";
@@ -119,10 +120,10 @@ export default async function PeriodClosePage() {
             <input type="text" name="notes" className={inputCls} />
           </Field>
           <div className="md:col-span-3 flex justify-end">
-            <Button type="submit" variant="primary">
+            <SubmitButton pendingLabel="Working…" variant="primary">
               <Lock className="w-4 h-4" strokeWidth={1.75} />
               Close period
-            </Button>
+            </SubmitButton>
           </div>
         </form>
       </div>
@@ -197,13 +198,13 @@ export default async function PeriodClosePage() {
                             placeholder="Reason"
                             className="rounded-md border border-line-soft bg-surface px-2 py-1 text-xs"
                           />
-                          <Button
-                            type="submit"
+                          <SubmitButton
+                            pendingLabel="Working…"
                             variant="secondary"
                             size="sm"
                           >
                             Reopen
-                          </Button>
+                          </SubmitButton>
                         </form>
                       )}
                     </TD>

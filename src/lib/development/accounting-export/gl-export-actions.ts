@@ -8,6 +8,7 @@ import { chartOfAccounts, glExportAccountMappings } from "@/lib/db/schema/genera
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const schema = z.object({
   system: z.enum(["xero", "jurnal"]),
@@ -21,6 +22,7 @@ const schema = z.object({
 export async function setAccountMapping(
   input: z.input<typeof schema>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   try {
     const me = await requireInternalUser();
     const organizationId = await requireOrgId();
@@ -67,6 +69,7 @@ export async function setAccountMapping(
     revalidatePath("/development-os/finance/general-ledger/export");
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Could not save the mapping." };
+    return { ok: false, error: errorText(e, "Could not save the mapping.") };
   }
+});
 }

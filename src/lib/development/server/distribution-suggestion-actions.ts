@@ -13,6 +13,7 @@ import {
   type SuggestDistributionResult,
 } from "@/lib/development/ai/distribution-preview";
 import { declareDistribution } from "@/lib/development/server/distribution-actions";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * HITL actions for distribution suggestions. Approving a suggestion
@@ -33,6 +34,7 @@ const reqSchema = z.object({
 export async function requestDistributionSuggestion(
   input: z.input<typeof reqSchema>,
 ): Promise<SuggestDistributionResult> {
+  return userFacing(async () => {
   const parsed = reqSchema.parse(input);
   await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -52,11 +54,13 @@ export async function requestDistributionSuggestion(
   });
   await revalidateProjectPath(parsed.projectId);
   return out;
+});
 }
 
 export async function regenerateSuggestion(
   input: z.input<typeof idSchema>,
 ): Promise<SuggestDistributionResult> {
+  return userFacing(async () => {
   const parsed = idSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -99,6 +103,7 @@ export async function regenerateSuggestion(
   });
   await revalidateProjectPath(existing.projectId);
   return out;
+});
 }
 
 const approveSchema = z.object({
@@ -128,6 +133,7 @@ const approveSchema = z.object({
 export async function approveDistributionSuggestion(
   input: z.input<typeof approveSchema>,
 ): Promise<{ ok: true; distributionId: string }> {
+  return userFacing(async () => {
   const parsed = approveSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -231,6 +237,7 @@ export async function approveDistributionSuggestion(
 
   await revalidateProjectPath(s.projectId);
   return { ok: true, distributionId: declared.distributionId };
+});
 }
 
 const rejectSchema = z.object({
@@ -241,6 +248,7 @@ const rejectSchema = z.object({
 export async function rejectDistributionSuggestion(
   input: z.input<typeof rejectSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = rejectSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -278,10 +286,12 @@ export async function rejectDistributionSuggestion(
     .where(eq(aiDistributionSuggestions.id, s.id));
   await revalidateProjectPath(s.projectId);
   return { ok: true };
+});
 }
 
 /** Read-side: the active suggestion for a project (or null). */
 export async function getActiveSuggestionForProject(projectId: string) {
+  return userFacing(async () => {
   // Exported from a "use server" module = public RPC: gate + org-scope.
   await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -298,6 +308,7 @@ export async function getActiveSuggestionForProject(projectId: string) {
     )
     .limit(1);
   return row ?? null;
+});
 }
 
 async function revalidateProjectPath(projectId: string): Promise<void> {

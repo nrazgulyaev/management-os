@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   capitalCommitments,
@@ -81,7 +81,8 @@ export async function getCommitment(id: string): Promise<CommitmentDetail | null
     .where(
       and(
         eq(capitalDrawdowns.commitmentId, id),
-        eq(capitalDrawdowns.organizationId, organizationId),
+        // Older rows carry no org of their own; the commitment above owns them.
+        or(eq(capitalDrawdowns.organizationId, organizationId), isNull(capitalDrawdowns.organizationId)),
       ),
     )
     .orderBy(capitalDrawdowns.drawdownNumber);

@@ -7,6 +7,7 @@ import { generateTaxPeriodReportForOrg } from "@/lib/development/server/tax/tax-
 import { visibleToOrg } from "@/lib/development/server/reference-scope";
 import { listJobOrganizationIds } from "@/features/jobs/per-org";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 4.A.2 — Monthly tax period report generation.
@@ -65,7 +66,7 @@ export async function runDevOsTaxPeriodReport(
         await handle.event("error", "tax_period_report_failed", {
           organizationId,
           taxTypeKey: t.key,
-          error: err instanceof Error ? err.message : String(err),
+          error: errorText(err),
         });
       }
     }

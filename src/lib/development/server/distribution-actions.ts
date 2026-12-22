@@ -113,7 +113,7 @@ export async function declareDistribution(
       .where(
         parsed.projectId
           ? eq(distributions.projectId, parsed.projectId)
-          : isNull(distributions.projectId),
+          : and(isNull(distributions.projectId), eq(distributions.organizationId, organizationId)),
       );
     const distributionNumber = Number(maxRow?.next ?? 1);
 

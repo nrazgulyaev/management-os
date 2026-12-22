@@ -10,6 +10,7 @@ import { createProjectTask } from "@/lib/development/server/schedule/schedule-ac
 import { createInventoryItem } from "@/lib/development/server/inventory/inventory-actions";
 import { createQaQcIssue } from "@/lib/development/server/qa-qc/qa-qc-actions";
 import type { BulkImportEntityType } from "@/lib/db/schema/bulk-import";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.7-D — Per-entity insert dispatcher.
@@ -96,7 +97,7 @@ async function dispatchEach(
       out.failCount += 1;
       out.errors.push({
         rowIndex: absIdx,
-        message: e instanceof Error ? e.message : String(e),
+        message: errorText(e),
       });
       if (!input.options.skipInvalid) break;
     }
@@ -211,6 +212,7 @@ export async function dispatchEntityInserts(
   entityType: BulkImportEntityType,
   input: EntityDispatchInput,
 ): Promise<EntityDispatchResult> {
+  return userFacing(async () => {
   const handler = handlers[entityType];
   if (!handler) {
     return {
@@ -224,4 +226,5 @@ export async function dispatchEntityInserts(
     };
   }
   return handler(input);
+});
 }

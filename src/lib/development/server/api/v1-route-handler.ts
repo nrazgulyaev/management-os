@@ -6,6 +6,7 @@ import {
   logApiRequest,
   type AuthenticatedApiContext,
 } from "./api-auth";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface V1HandlerOptions {
   scope: string;
@@ -60,7 +61,7 @@ export function buildV1Route(opts: V1HandlerOptions) {
         response = NextResponse.json(result.body, { status: result.status });
       }
     } catch (e) {
-      errorMessage = e instanceof Error ? e.message : "Unhandled error";
+      errorMessage = errorText(e, "Unhandled error");
       statusCode = 500;
       response = NextResponse.json({ error: "Internal server error" }, { status: 500 });
     }

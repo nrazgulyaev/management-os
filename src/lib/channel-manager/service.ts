@@ -28,6 +28,7 @@ import {
   type CancellationPolicy,
 } from "./workflow-helpers";
 import type { ChannelReservationData } from "./types";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P1.F — ChannelManagerService.handleIncomingReservation.
@@ -933,7 +934,7 @@ export async function syncInventoryForConnection(
     // Stored credentials that cannot be decrypted are a real error — do
     // not silently "sync" through the DryRun provider.
     return zeroOrchestrationResult({
-      error: `credentials could not be decrypted: ${err instanceof Error ? err.message : String(err)}`,
+      error: `credentials could not be decrypted: ${errorText(err)}`,
     });
   }
   const provider = selectChannelProvider(
@@ -1067,7 +1068,7 @@ export async function syncRatesForConnection(
     // Stored credentials that cannot be decrypted are a real error — do
     // not silently "sync" through the DryRun provider.
     return zeroOrchestrationResult({
-      error: `credentials could not be decrypted: ${err instanceof Error ? err.message : String(err)}`,
+      error: `credentials could not be decrypted: ${errorText(err)}`,
     });
   }
   const provider = selectChannelProvider(
@@ -1146,7 +1147,7 @@ export async function pullAndIngestReservationsForConnection(
     // not silently "sync" through the DryRun provider.
     return {
       ...zeroOrchestrationResult({
-        error: `credentials could not be decrypted: ${err instanceof Error ? err.message : String(err)}`,
+        error: `credentials could not be decrypted: ${errorText(err)}`,
       }),
       ingestionOutcomes: [],
     };
@@ -1173,7 +1174,7 @@ export async function pullAndIngestReservationsForConnection(
       recordsSucceeded: 0,
       recordsFailed: 1,
       status: "failed",
-      errorMessage: err instanceof Error ? err.message : String(err),
+      errorMessage: errorText(err),
       durationMs: Date.now() - startedAt.getTime(),
       triggeredAt: startedAt,
       completedAt: new Date(),
@@ -1359,7 +1360,7 @@ export async function handleWebhookForChannel(input: {
           syncType: "webhook_received",
           triggerSource: "webhook",
           status: "failed",
-          errorMessage: err instanceof Error ? err.message : String(err),
+          errorMessage: errorText(err),
           triggeredAt: new Date(),
           completedAt: new Date(),
           apiCallsCount: 0,

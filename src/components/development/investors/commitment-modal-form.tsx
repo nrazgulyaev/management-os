@@ -152,7 +152,7 @@ export function CommitmentModalForm({
               <input
                 name="commitmentCode"
                 required
-                pattern="[A-Za-z0-9_-]+"
+                pattern="[A-Za-z0-9_\-]+"
                 maxLength={64}
                 placeholder="ALICE_VILLA_A_2026"
                 className={inputCls}

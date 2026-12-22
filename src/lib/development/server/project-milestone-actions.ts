@@ -32,6 +32,7 @@ import {
   UI_MILESTONE_STATUSES as UI_STATUSES,
   UI_TO_DB_STATUS as UI_TO_DB,
 } from "@/lib/development/milestone-status";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const MILESTONE_KINDS: readonly MilestoneKind[] = [
   "design",
@@ -77,6 +78,7 @@ const createSchema = z.object({
 export async function createMilestone(
   input: z.input<typeof createSchema>,
 ): Promise<MilestoneActionResult> {
+  return userFacing(async () => {
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -147,6 +149,7 @@ export async function createMilestone(
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/projects/${data.projectSlug}/milestones`);
   return { ok: true, id: row.id };
+});
 }
 
 const updateSchema = z.object({
@@ -169,6 +172,7 @@ const updateSchema = z.object({
 export async function updateMilestone(
   input: z.input<typeof updateSchema>,
 ): Promise<MilestoneActionResult> {
+  return userFacing(async () => {
   const parsed = updateSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -271,6 +275,7 @@ export async function updateMilestone(
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/projects/${data.projectSlug}/milestones`);
   return { ok: true, id: row.id };
+});
 }
 
 const deleteSchema = z.object({
@@ -285,6 +290,7 @@ const deleteSchema = z.object({
 export async function deleteMilestone(
   input: z.input<typeof deleteSchema>,
 ): Promise<MilestoneActionResult> {
+  return userFacing(async () => {
   const parsed = deleteSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -330,4 +336,5 @@ export async function deleteMilestone(
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/projects/${parsed.data.projectSlug}/milestones`);
   return { ok: true, id: parsed.data.milestoneId };
+});
 }

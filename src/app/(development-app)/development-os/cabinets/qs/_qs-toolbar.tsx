@@ -26,6 +26,7 @@ import {
 import { createChangeOrder } from "@/lib/development/server/change-orders/change-order-actions";
 import { compareBoqRevisions } from "@/lib/development/server/boq/boq-actions";
 import type { BoqRevisionDiff } from "@/lib/development/server/cabinets/qs-cabinet-queries";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface QsRevisionOption {
   documentId: string;
@@ -156,7 +157,7 @@ function CompareRevModal({
       const out = await compareBoqRevisions({ docAId: aId, docBId: bId });
       setDiff(out);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Compare failed");
+      setError(errorText(e, "Compare failed"));
     } finally {
       setBusy(false);
     }
@@ -359,7 +360,7 @@ function ChangeOrderModal({
       });
       onCreated();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Create failed");
+      setError(errorText(e, "Create failed"));
       setBusy(false);
     }
   }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createDrawing } from "@/lib/development/server/drawings/drawing-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const DRAWING_TYPES = [
   "architectural",
@@ -72,7 +73,7 @@ export function DrawingForm({
           `/development-os/drawings/${encodeURIComponent(out.drawingCode)}`,
         );
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Create failed");
+        setError(errorText(e, "Create failed"));
       }
     });
   }

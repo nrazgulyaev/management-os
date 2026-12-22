@@ -25,6 +25,7 @@ import {
   COOLDOWN_DAYS,
   type DistributionContextSnapshot,
 } from "./distribution-preview-helpers";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export type { DistributionContextSnapshot } from "./distribution-preview-helpers";
 export { applyConservativeClamps } from "./distribution-preview-helpers";
@@ -223,7 +224,7 @@ export async function suggestDistribution(input: {
       timeoutMs: 30_000,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "provider error";
+    const message = errorText(err, "provider error");
     await markRunFailed(runId, message);
     return { status: "failed", errorMessage: message, runId };
   }
@@ -235,7 +236,7 @@ export async function suggestDistribution(input: {
     const raw = parseModelJson(providerResp.content);
     parsed = ResponseSchema.parse(isLive ? raw : synthesizeDryRun(raw, snapshot));
   } catch (err) {
-    const message = err instanceof Error ? err.message : "parse failed";
+    const message = errorText(err, "parse failed");
     await markRunFailed(runId, `parse: ${message}`);
     return { status: "failed", errorMessage: message, runId };
   }
@@ -286,6 +287,7 @@ export async function suggestDistribution(input: {
   const [suggestion] = await db
     .insert(aiDistributionSuggestions)
     .values({
+      organizationId: proj.organizationId,
       projectId: proj.id,
       suggestedAmountUsdMinor: clamped.suggestedAmountUsdMinor,
       suggestedDistributionType: clamped.suggestedDistributionType,

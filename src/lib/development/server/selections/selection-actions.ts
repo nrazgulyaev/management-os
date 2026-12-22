@@ -10,6 +10,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { sendDevOsEmail } from "@/lib/development/server/email";
 import { createChangeOrder } from "@/lib/development/server/change-orders/change-order-actions";
 import { isSafeImageUrl, parseUsdToMinor, formatUsdMinor } from "@/lib/development/selections/selections-pure";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * GP-side buyer-selections writes. Org + actor come from the session; every id
@@ -39,7 +40,7 @@ async function audit(c: Ctx, action: string, entityType: string, entityId: strin
 
 function fail(e: unknown): { ok: false; error: string } {
   if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message ?? "Invalid input." };
-  return { ok: false, error: e instanceof Error ? e.message : "Something went wrong." };
+  return { ok: false, error: errorText(e, "Something went wrong.") };
 }
 
 async function ownCategory(c: Ctx, categoryId: string) {
@@ -66,6 +67,7 @@ const categorySchema = z.object({
 });
 
 export async function createSelectionCategory(input: z.input<typeof categorySchema>): Promise<Result<{ id: string }>> {
+  return userFacing(async () => {
   try {
     const c = await ctx();
     const p = categorySchema.parse(input);
@@ -92,6 +94,7 @@ export async function createSelectionCategory(input: z.input<typeof categorySche
   } catch (e) {
     return fail(e);
   }
+});
 }
 
 const categoryUpdateSchema = z.object({
@@ -102,6 +105,7 @@ const categoryUpdateSchema = z.object({
 });
 
 export async function updateSelectionCategory(input: z.input<typeof categoryUpdateSchema>): Promise<Result> {
+  return userFacing(async () => {
   try {
     const c = await ctx();
     const p = categoryUpdateSchema.parse(input);
@@ -115,9 +119,11 @@ export async function updateSelectionCategory(input: z.input<typeof categoryUpda
   } catch (e) {
     return fail(e);
   }
+});
 }
 
 export async function archiveSelectionCategory(input: { categoryId: string }): Promise<Result> {
+  return userFacing(async () => {
   try {
     const c = await ctx();
     const categoryId = uuid.parse(input.categoryId);
@@ -133,6 +139,7 @@ export async function archiveSelectionCategory(input: { categoryId: string }): P
   } catch (e) {
     return fail(e);
   }
+});
 }
 
 const optionSchema = z.object({
@@ -176,6 +183,7 @@ function uuidArray(ids: string[]) {
 }
 
 export async function createSelectionOption(input: z.input<typeof optionSchema>): Promise<Result<{ id: string }>> {
+  return userFacing(async () => {
   try {
     const c = await ctx();
     const p = optionSchema.parse(input);
@@ -195,11 +203,13 @@ export async function createSelectionOption(input: z.input<typeof optionSchema>)
   } catch (e) {
     return fail(e);
   }
+});
 }
 
 const optionUpdateSchema = optionSchema.omit({ categoryId: true }).extend({ optionId: uuid });
 
 export async function updateSelectionOption(input: z.input<typeof optionUpdateSchema>): Promise<Result> {
+  return userFacing(async () => {
   try {
     const c = await ctx();
     const p = optionUpdateSchema.parse(input);
@@ -219,9 +229,11 @@ export async function updateSelectionOption(input: z.input<typeof optionUpdateSc
   } catch (e) {
     return fail(e);
   }
+});
 }
 
 export async function archiveSelectionOption(input: { optionId: string }): Promise<Result> {
+  return userFacing(async () => {
   try {
     const c = await ctx();
     const optionId = uuid.parse(input.optionId);
@@ -240,6 +252,7 @@ export async function archiveSelectionOption(input: { optionId: string }): Promi
   } catch (e) {
     return fail(e);
   }
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -254,6 +267,7 @@ const reviewSchema = z.object({
 export async function reviewUnitSelection(
   input: z.input<typeof reviewSchema>,
 ): Promise<Result<{ status: "approved" | "rejected"; variationId: string | null }>> {
+  return userFacing(async () => {
   try {
     const c = await ctx();
     const p = reviewSchema.parse(input);
@@ -319,6 +333,7 @@ export async function reviewUnitSelection(
   } catch (e) {
     return fail(e);
   }
+});
 }
 
 /** Buyers are not an in-app notification recipient type, so they are told by email (dry-run unless email is configured). */
@@ -361,6 +376,7 @@ const resolveSchema = z.object({
 
 /** Record the outcome of the manual contract amendment. This changes only the variation row, never the contract. */
 export async function resolveContractVariation(input: z.input<typeof resolveSchema>): Promise<Result> {
+  return userFacing(async () => {
   try {
     const c = await ctx();
     const p = resolveSchema.parse(input);
@@ -376,10 +392,12 @@ export async function resolveContractVariation(input: z.input<typeof resolveSche
   } catch (e) {
     return fail(e);
   }
+});
 }
 
 /** Optional: open a DRAFT (status "requested") construction change order for the cost side of a variation. Never approved here. */
 export async function createDraftChangeOrderForVariation(input: { variationId: string }): Promise<Result<{ changeOrderId: string }>> {
+  return userFacing(async () => {
   try {
     const c = await ctx();
     const variationId = uuid.parse(input.variationId);
@@ -420,4 +438,5 @@ export async function createDraftChangeOrderForVariation(input: { variationId: s
   } catch (e) {
     return fail(e);
   }
+});
 }

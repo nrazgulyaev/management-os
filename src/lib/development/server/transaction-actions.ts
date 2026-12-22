@@ -22,11 +22,13 @@ import {
   reverseGlEntry,
   TXN_SOURCE,
 } from "./general-ledger/construction-gl";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /** See recordTransactionInTx (transaction-core.ts) for the semantics. */
 export async function recordTransaction(
   input: RecordTransactionInput,
 ): Promise<RecordTransactionResult> {
+  return userFacing(async () => {
   // "use server" = public RPC (the transaction modal calls it directly):
   // internal staff only — it moves bank balances.
   await requireInternalUser();
@@ -46,12 +48,14 @@ export async function recordTransaction(
     }
     return res;
   });
+});
 }
 
 export async function reconcileTransaction(
   id: string,
   statementLineRef: string,
 ): Promise<void> {
+  return userFacing(async () => {
   await requireInternalUser();
   if (!statementLineRef || statementLineRef.trim().length === 0) {
     throw new Error("statementLineRef is required");
@@ -71,6 +75,7 @@ export async function reconcileTransaction(
         eq(devTransactions.organizationId, organizationId),
       ),
     );
+});
 }
 
 const splitAllocationSchema = z.object({
@@ -81,6 +86,7 @@ const splitAllocationSchema = z.object({
 export async function splitTransactionAllocation(
   input: z.input<typeof splitAllocationSchema>,
 ): Promise<void> {
+  return userFacing(async () => {
   await requireInternalUser();
   const parsed = splitAllocationSchema.parse(input);
   const ratioSum = Object.values(parsed.allocationMap).reduce(
@@ -107,12 +113,14 @@ export async function splitTransactionAllocation(
         eq(devTransactions.organizationId, organizationId),
       ),
     );
+});
 }
 
 export async function linkTransactionToCommitmentLedger(
   transactionId: string,
   commitmentLedgerId: string,
 ): Promise<void> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const db = requireDb();
@@ -128,6 +136,7 @@ export async function linkTransactionToCommitmentLedger(
         eq(devTransactions.organizationId, organizationId),
       ),
     );
+});
 }
 
 /**
@@ -148,6 +157,7 @@ export async function linkTransactionToCommitmentLedger(
 export async function deleteTransaction(
   transactionId: string,
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const db = requireDb();
@@ -240,4 +250,5 @@ export async function deleteTransaction(
       );
     return { ok: true } as const;
   });
+});
 }

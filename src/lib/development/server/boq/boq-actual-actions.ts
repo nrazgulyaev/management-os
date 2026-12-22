@@ -17,6 +17,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
 import { validateBoqActual } from "@/features/boq/actual-input";
 import { run as runVarianceDetector } from "@/features/ai-agents/boq/variance-detector";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * BOQ actuals — the write side of the estimate-vs-actual workbench.
@@ -59,6 +60,7 @@ const recordSchema = z.object({
 export async function recordBoqActualAction(
   input: z.input<typeof recordSchema>,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   const ctx = await requireBoqActualWriter();
   const organizationId = await requireOrgId();
   const parsed = recordSchema.safeParse(input);
@@ -154,6 +156,7 @@ export async function recordBoqActualAction(
 
   revalidatePath("/development-os/projects", "layout");
   return { ok: true, id };
+});
 }
 
 const deleteSchema = z.object({ actualId: z.string().uuid() });
@@ -161,6 +164,7 @@ const deleteSchema = z.object({ actualId: z.string().uuid() });
 export async function deleteBoqActualAction(
   input: z.input<typeof deleteSchema>,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   const ctx = await requireBoqActualWriter();
   const organizationId = await requireOrgId();
   const parsed = deleteSchema.safeParse(input);
@@ -201,4 +205,5 @@ export async function deleteBoqActualAction(
 
   revalidatePath("/development-os/projects", "layout");
   return { ok: true, id: deleted };
+});
 }

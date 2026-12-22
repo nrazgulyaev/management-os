@@ -7,6 +7,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
 import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
 import { applyChangeOrderInTx } from "./change-order-budget";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const schema = z.object({
   changeOrderId: z.string().uuid(),
@@ -26,6 +27,7 @@ export type ApplyCoActionResult =
 export async function applyChangeOrderToBudget(
   input: z.input<typeof schema>,
 ): Promise<ApplyCoActionResult> {
+  return userFacing(async () => {
   try {
     const me = await requireInternalUser();
     const organizationId = await requireOrgId();
@@ -55,6 +57,7 @@ export async function applyChangeOrderToBudget(
     }
     return { ok: true, status: r.status, budgetUsdMinor: r.budgetUsdMinor.toString(), commitmentDeltaMinor: r.commitmentDeltaMinor?.toString() ?? null };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Could not apply the change order." };
+    return { ok: false, error: errorText(e, "Could not apply the change order.") };
   }
+});
 }

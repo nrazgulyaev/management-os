@@ -11,6 +11,8 @@ import {
 import { projects } from "@/lib/db/schema/projects";
 import { recordTransaction } from "./transaction-actions";
 import { SUPPORTED_CURRENCIES } from "@/lib/development/constants/investor-constants";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 /**
  * Sprint 4 — Bulk insert for the `/transactions/quick-entry`
@@ -93,6 +95,8 @@ export interface BulkRecordResult {
 export async function bulkRecordTransactions(
   input: z.input<typeof bulkInputSchema>,
 ): Promise<BulkRecordResult> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = bulkInputSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -209,7 +213,7 @@ export async function bulkRecordTransactions(
       results.push({
         rowIndex: i,
         ok: false,
-        error: err instanceof Error ? err.message : String(err),
+        error: errorText(err),
       });
     }
   }
@@ -221,4 +225,5 @@ export async function bulkRecordTransactions(
     errorCount: results.length - successCount,
     results,
   };
+});
 }

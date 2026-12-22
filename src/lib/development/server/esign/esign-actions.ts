@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { createEnvelope, createInvestorEnvelope, revokeEnvelope } from "./envelope-service";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Internal (operator) e-sign actions. Org comes ONLY from the session; the
@@ -27,6 +28,7 @@ export async function sendBuyerContractForSignature(input: {
   signerName: string;
   signerEmail: string;
 }): Promise<SendForSignatureResult> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = sendSchema.safeParse(input);
@@ -45,12 +47,14 @@ export async function sendBuyerContractForSignature(input: {
     delivery: r.delivery.status,
     deliveryError: r.delivery.status === "failed" ? r.delivery.reason : undefined,
   };
+});
 }
 
 export async function revokeBuyerSignatureEnvelope(input: {
   envelopeId: string;
   contractGroupId: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = z
@@ -65,6 +69,7 @@ export async function revokeBuyerSignatureEnvelope(input: {
   if (!r.ok) return { ok: false, error: r.error };
   revalidatePath(`/development-os/contracts/${parsed.data.contractGroupId}`);
   return { ok: true };
+});
 }
 
 // ---- investor subscription / commitment documents (migration 0230) ----------
@@ -85,6 +90,7 @@ export async function sendInvestorCommitmentForSignature(input: {
   signerName: string;
   signerEmail: string;
 }): Promise<SendForSignatureResult> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = sendInvestorSchema.safeParse(input);
@@ -104,12 +110,14 @@ export async function sendInvestorCommitmentForSignature(input: {
     delivery: r.delivery.status,
     deliveryError: r.delivery.status === "failed" ? r.delivery.reason : undefined,
   };
+});
 }
 
 export async function revokeInvestorSignatureEnvelope(input: {
   envelopeId: string;
   commitmentId: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = z.object({ envelopeId: z.string().uuid(), commitmentId: z.string().uuid() }).safeParse(input);
@@ -124,4 +132,5 @@ export async function revokeInvestorSignatureEnvelope(input: {
   revalidatePath(`/development-os/commitments/${parsed.data.commitmentId}`);
   revalidatePath("/investor-portal/commitments");
   return { ok: true };
+});
 }

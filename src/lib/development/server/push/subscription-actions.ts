@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { pushSubscriptions } from "@/lib/db/schema/pwa";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const subscribeSchema = z.object({
   userId: z.string().uuid(),
@@ -19,6 +20,7 @@ const subscribeSchema = z.object({
 });
 
 export async function subscribePush(input: z.input<typeof subscribeSchema>) {
+  return userFacing(async () => {
   const parsed = subscribeSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -56,9 +58,11 @@ export async function subscribePush(input: z.input<typeof subscribeSchema>) {
       },
     });
   return { ok: true as const };
+});
 }
 
 export async function unsubscribePush(args: { endpoint: string }) {
+  return userFacing(async () => {
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
   // HF-5: scope UPDATE by organization_id.
@@ -76,4 +80,5 @@ export async function unsubscribePush(args: { endpoint: string }) {
       ),
     );
   return { ok: true as const };
+});
 }

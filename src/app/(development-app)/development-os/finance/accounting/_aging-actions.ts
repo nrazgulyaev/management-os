@@ -28,6 +28,7 @@ import { queueNotification } from "@/features/notifications/services";
 import { devInvoices } from "@/lib/db/schema/invoices";
 import { vendors } from "@/lib/db/schema/site-operations";
 import { contacts } from "@/lib/db/schema/contacts";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const ACCOUNTING_PATH = "/development-os/finance/accounting";
 
@@ -66,6 +67,7 @@ function fmtMinor(minor: bigint): string {
 export async function sendArPaymentReminderAction(
   input: z.input<typeof remindSchema>,
 ): Promise<ArReminderResult> {
+  return userFacing(async () => {
   let parsed: z.infer<typeof remindSchema>;
   try {
     parsed = remindSchema.parse(input);
@@ -171,7 +173,8 @@ export async function sendArPaymentReminderAction(
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Reminder failed.",
+      error: errorText(err, "Reminder failed."),
     };
   }
+});
 }

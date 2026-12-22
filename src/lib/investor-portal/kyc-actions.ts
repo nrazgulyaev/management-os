@@ -41,6 +41,7 @@ import {
   type Actor,
   type CoreResult,
 } from "@/lib/investor-kyc/core";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 async function resolveScope(): Promise<
   | { ok: true; investorId: string; organizationId: string; appUserId: string; email: string }
@@ -83,6 +84,7 @@ const requestUploadSchema = z.object({
 export async function requestInvestorKycUploadAction(
   input: z.input<typeof requestUploadSchema>,
 ): Promise<CoreResult<{ signedUrl: string; path: string }>> {
+  return userFacing(async () => {
   const scope = await resolveScope();
   if (!scope.ok) return scope;
   const parsed = requestUploadSchema.safeParse(input);
@@ -102,6 +104,7 @@ export async function requestInvestorKycUploadAction(
   const { data, error } = await admin.storage.from(KYC_BUCKET).createSignedUploadUrl(path);
   if (error || !data) return { ok: false, error: "Could not start the upload. Try again." };
   return { ok: true, signedUrl: data.signedUrl, path };
+});
 }
 
 const completeUploadSchema = z.object({
@@ -125,6 +128,7 @@ const completeUploadSchema = z.object({
 export async function completeInvestorKycUploadAction(
   input: z.input<typeof completeUploadSchema>,
 ): Promise<CoreResult<{ documentId: string }>> {
+  return userFacing(async () => {
   const scope = await resolveScope();
   if (!scope.ok) return scope;
   const parsed = completeUploadSchema.safeParse(input);
@@ -144,11 +148,13 @@ export async function completeInvestorKycUploadAction(
   });
   revalidatePath("/investor-portal/verification");
   return res;
+});
 }
 
 export async function removeInvestorKycDocumentAction(input: {
   docKind: string;
 }): Promise<CoreResult> {
+  return userFacing(async () => {
   const scope = await resolveScope();
   if (!scope.ok) return scope;
   if (typeof input?.docKind !== "string" || !isKycDocKind(input.docKind)) {
@@ -161,9 +167,11 @@ export async function removeInvestorKycDocumentAction(input: {
   });
   revalidatePath("/investor-portal/verification");
   return res;
+});
 }
 
 export async function submitInvestorKycAction(): Promise<CoreResult<{ submissionId: string }>> {
+  return userFacing(async () => {
   const scope = await resolveScope();
   if (!scope.ok) return scope;
   const res = await submitKycCore(requireDb(), {
@@ -174,6 +182,7 @@ export async function submitInvestorKycAction(): Promise<CoreResult<{ submission
   revalidatePath("/investor-portal/verification");
   revalidatePath("/investor-portal/dashboard");
   return res;
+});
 }
 
 const signSchema = z.object({
@@ -187,6 +196,7 @@ export async function signInvestorCommitmentAction(input: {
   typedName: string;
   consent: boolean;
 }): Promise<CoreResult<{ agreementHash: string }>> {
+  return userFacing(async () => {
   const scope = await resolveScope();
   if (!scope.ok) return scope;
   const parsed = signSchema.safeParse(input);
@@ -206,4 +216,5 @@ export async function signInvestorCommitmentAction(input: {
   revalidatePath(`/investor-portal/commitments/${parsed.data.commitmentId}`);
   revalidatePath("/investor-portal/commitments");
   return { ok: true, agreementHash: res.agreementHash };
+});
 }

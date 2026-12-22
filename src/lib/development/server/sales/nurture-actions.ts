@@ -9,6 +9,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
 import { unknownPlaceholders } from "@/lib/development/sales/nurture-pure";
 import { enrollLeadRoles } from "./nurture-enroll";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Lead nurture + speed-to-lead writes. Org + actor come from the session;
@@ -86,6 +87,7 @@ export async function createSequenceAction(input: {
   projectId?: string | null;
   withStarterSteps?: boolean;
 }): Promise<Result<{ sequenceId: string }>> {
+  return userFacing(async () => {
   const p = z
     .object({
       name: z.string().trim().min(2).max(120),
@@ -114,6 +116,7 @@ export async function createSequenceAction(input: {
   await audit(c, "dev.nurture.sequence_created", "nurture_sequence", s.id, { name: p.data.name });
   revalidate();
   return { ok: true, sequenceId: s.id };
+});
 }
 
 export async function updateSequenceAction(input: {
@@ -123,6 +126,7 @@ export async function updateSequenceAction(input: {
   projectId?: string | null;
   autoEnrollNewLeads: boolean;
 }): Promise<Result> {
+  return userFacing(async () => {
   const p = z
     .object({
       sequenceId: uuid,
@@ -143,9 +147,11 @@ export async function updateSequenceAction(input: {
   await audit(c, "dev.nurture.sequence_updated", "nurture_sequence", p.data.sequenceId, { autoEnroll: p.data.autoEnrollNewLeads });
   revalidate(p.data.sequenceId);
   return { ok: true };
+});
 }
 
 export async function setSequenceActiveAction(input: { sequenceId: string; active: boolean }): Promise<Result> {
+  return userFacing(async () => {
   const p = z.object({ sequenceId: uuid, active: z.boolean() }).safeParse(input);
   if (!p.success) return { ok: false, error: "Invalid sequence." };
   const c = await ctx();
@@ -166,9 +172,11 @@ export async function setSequenceActiveAction(input: { sequenceId: string; activ
   await audit(c, p.data.active ? "dev.nurture.sequence_activated" : "dev.nurture.sequence_paused", "nurture_sequence", p.data.sequenceId);
   revalidate(p.data.sequenceId);
   return { ok: true };
+});
 }
 
 export async function archiveSequenceAction(input: { sequenceId: string }): Promise<Result> {
+  return userFacing(async () => {
   const p = z.object({ sequenceId: uuid }).safeParse(input);
   if (!p.success) return { ok: false, error: "Invalid sequence." };
   const c = await ctx();
@@ -182,6 +190,7 @@ export async function archiveSequenceAction(input: { sequenceId: string }): Prom
   await audit(c, "dev.nurture.sequence_archived", "nurture_sequence", p.data.sequenceId);
   revalidate();
   return { ok: true };
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -206,6 +215,7 @@ const stepSchema = z
   .refine((v) => v.channel !== "email" || (v.subject && v.subject.length > 0), { message: "Emails need a subject." });
 
 export async function saveStepAction(input: z.input<typeof stepSchema>): Promise<Result<{ stepId: string }>> {
+  return userFacing(async () => {
   const p = stepSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the step." };
   const unknown = unknownPlaceholders(`${p.data.subject ?? ""} ${p.data.body}`);
@@ -240,6 +250,7 @@ export async function saveStepAction(input: z.input<typeof stepSchema>): Promise
   await audit(c, "dev.nurture.step_saved", "nurture_sequence", d.sequenceId, { stepId });
   revalidate(d.sequenceId);
   return { ok: true, stepId: stepId! };
+});
 }
 
 /** Rewrite step orders 1..n in the given id order (two-phase to dodge the unique key). */
@@ -262,6 +273,7 @@ async function stepIds(c: Ctx, sequenceId: string): Promise<string[]> {
 }
 
 export async function deleteStepAction(input: { sequenceId: string; stepId: string }): Promise<Result> {
+  return userFacing(async () => {
   const p = z.object({ sequenceId: uuid, stepId: uuid }).safeParse(input);
   if (!p.success) return { ok: false, error: "Invalid step." };
   const c = await ctx();
@@ -273,9 +285,11 @@ export async function deleteStepAction(input: { sequenceId: string; stepId: stri
   await audit(c, "dev.nurture.step_deleted", "nurture_sequence", p.data.sequenceId, { stepId: p.data.stepId });
   revalidate(p.data.sequenceId);
   return { ok: true };
+});
 }
 
 export async function moveStepAction(input: { sequenceId: string; stepId: string; direction: "up" | "down" }): Promise<Result> {
+  return userFacing(async () => {
   const p = z.object({ sequenceId: uuid, stepId: uuid, direction: z.enum(["up", "down"]) }).safeParse(input);
   if (!p.success) return { ok: false, error: "Invalid step." };
   const c = await ctx();
@@ -288,12 +302,14 @@ export async function moveStepAction(input: { sequenceId: string; stepId: string
   await renumber(c, p.data.sequenceId, ids);
   revalidate(p.data.sequenceId);
   return { ok: true };
+});
 }
 
 // ---------------------------------------------------------------------------
 // Enrollment
 // ---------------------------------------------------------------------------
 export async function enrollLeadsAction(input: { sequenceId: string; contactRoleIds: string[] }): Promise<Result<{ enrolled: number; skipped: number }>> {
+  return userFacing(async () => {
   const p = z.object({ sequenceId: uuid, contactRoleIds: z.array(uuid).min(1).max(300) }).safeParse(input);
   if (!p.success) return { ok: false, error: "Pick at least one lead." };
   const c = await ctx();
@@ -305,9 +321,11 @@ export async function enrollLeadsAction(input: { sequenceId: string; contactRole
   revalidate(p.data.sequenceId);
   revalidatePath("/development-os/sales");
   return { ok: true, ...r };
+});
 }
 
 export async function stopEnrollmentAction(input: { enrollmentId: string }): Promise<Result> {
+  return userFacing(async () => {
   const p = z.object({ enrollmentId: uuid }).safeParse(input);
   if (!p.success) return { ok: false, error: "Invalid enrollment." };
   const c = await ctx();
@@ -322,10 +340,12 @@ export async function stopEnrollmentAction(input: { enrollmentId: string }): Pro
   revalidate(rows[0].sequence_id);
   revalidatePath(`/development-os/sales/${rows[0].contact_role_id}`);
   return { ok: true };
+});
 }
 
 /** Manual unsubscribe / re-subscribe of a lead's contact. */
 export async function setLeadOptOutAction(input: { contactRoleId: string; optedOut: boolean }): Promise<Result> {
+  return userFacing(async () => {
   const p = z.object({ contactRoleId: uuid, optedOut: z.boolean() }).safeParse(input);
   if (!p.success) return { ok: false, error: "Invalid lead." };
   const c = await ctx();
@@ -350,6 +370,7 @@ export async function setLeadOptOutAction(input: { contactRoleId: string; optedO
   await audit(c, p.data.optedOut ? "dev.nurture.contact_opted_out" : "dev.nurture.contact_resubscribed", "contact", r.contact_id);
   revalidatePath(`/development-os/sales/${p.data.contactRoleId}`);
   return { ok: true };
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -362,6 +383,7 @@ export async function saveSlaSettingsAction(input: {
   workEndMinute: number;
   alertsEnabled: boolean;
 }): Promise<Result> {
+  return userFacing(async () => {
   const p = z
     .object({
       targetMinutes: z.number().int().min(5).max(2880),
@@ -385,4 +407,5 @@ export async function saveSlaSettingsAction(input: {
   await audit(c, "dev.lead_sla.settings_saved", "organization", c.organizationId, d);
   revalidate();
   return { ok: true };
+});
 }

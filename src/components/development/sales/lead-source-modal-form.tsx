@@ -8,6 +8,7 @@ import { Field, inputCls, selectCls } from "@/components/admin/form-shell";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { createLeadSource } from "@/lib/development/server/lead-sources/lead-source-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.5 — Add Lead Source modal.
@@ -63,7 +64,7 @@ export function LeadSourceModalForm() {
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to add lead source");
+        setError(errorText(e, "Failed to add lead source"));
       }
     });
   }

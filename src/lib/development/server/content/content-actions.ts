@@ -8,6 +8,8 @@ import { contentPieces, contentVariants, campaigns } from "@/lib/db/schema/marke
 import { requireOrgId } from "@/features/auth/require-org";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { isValidTransition } from "./content-status-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const createContentSchema = z.object({
   title: z.string().min(2).max(200),
@@ -36,6 +38,7 @@ export type CreateContentResult =
 export async function createContentPiece(
   input: z.input<typeof createContentSchema>,
 ): Promise<CreateContentResult> {
+  return userFacing(async () => {
   const parsed = createContentSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -96,6 +99,7 @@ export async function createContentPiece(
     createdBy,
   });
   return { ok: true, contentCode };
+});
 }
 
 export async function transitionContentStatus(args: {
@@ -113,6 +117,8 @@ export async function transitionContentStatus(args: {
   userId: string;
   rejectionReason?: string;
 }) {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
   const organizationId = await requireOrgId();
@@ -159,6 +165,7 @@ export async function transitionContentStatus(args: {
       ),
     );
   return { ok: true as const };
+});
 }
 
 const createVariantSchema = z.object({
@@ -171,6 +178,8 @@ const createVariantSchema = z.object({
 });
 
 export async function createContentVariant(input: z.input<typeof createVariantSchema>) {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = createVariantSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -199,4 +208,5 @@ export async function createContentVariant(input: z.input<typeof createVariantSc
     caption: parsed.data.caption ?? null,
   });
   return { ok: true as const };
+});
 }

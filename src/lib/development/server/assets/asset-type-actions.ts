@@ -6,6 +6,7 @@ import { requireDb } from "@/lib/db/client";
 import { assetTypes } from "@/lib/db/schema/asset-types";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const CATEGORIES = [
   "residential",
@@ -33,6 +34,7 @@ const createTypeSchema = z.object({
 export async function createAssetType(
   input: z.input<typeof createTypeSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = createTypeSchema.parse(input);
@@ -52,6 +54,7 @@ export async function createAssetType(
     })
     .returning();
   return row;
+});
 }
 
 /**
@@ -71,6 +74,7 @@ const updateTypeSchema = z.object({
 });
 
 export async function updateAssetType(input: z.input<typeof updateTypeSchema>) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = updateTypeSchema.parse(input);
@@ -93,9 +97,11 @@ export async function updateAssetType(input: z.input<typeof updateTypeSchema>) {
     )
     .returning();
   return row ?? null;
+});
 }
 
 export async function deactivateAssetType(input: { id: string }) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const db = requireDb();
@@ -110,4 +116,5 @@ export async function deactivateAssetType(input: { id: string }) {
     )
     .returning();
   return row ?? null;
+});
 }

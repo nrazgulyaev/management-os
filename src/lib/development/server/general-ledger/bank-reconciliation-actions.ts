@@ -24,6 +24,7 @@ import {
   journalLines,
 } from "@/lib/db/schema/general-ledger";
 import { glBankReconciliationMatches } from "@/lib/db/schema/gl-reconciliation";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const RECON_PATH = "/development-os/finance/accounting";
 
@@ -47,6 +48,7 @@ const matchSchema = z.object({
 export async function matchBankLineToJournalAction(
   input: z.input<typeof matchSchema>,
 ): Promise<ReconActionResult> {
+  return userFacing(async () => {
   let parsed: z.infer<typeof matchSchema>;
   try {
     parsed = matchSchema.parse(input);
@@ -146,9 +148,10 @@ export async function matchBankLineToJournalAction(
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Match failed.",
+      error: errorText(err, "Match failed."),
     };
   }
+});
 }
 
 const unmatchSchema = z.object({ matchId: z.string().uuid() });
@@ -157,6 +160,7 @@ const unmatchSchema = z.object({ matchId: z.string().uuid() });
 export async function unmatchBankLineFromJournalAction(
   input: z.input<typeof unmatchSchema>,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   let parsed: z.infer<typeof unmatchSchema>;
   try {
     parsed = unmatchSchema.parse(input);
@@ -211,7 +215,8 @@ export async function unmatchBankLineFromJournalAction(
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Unmatch failed.",
+      error: errorText(err, "Unmatch failed."),
     };
   }
+});
 }

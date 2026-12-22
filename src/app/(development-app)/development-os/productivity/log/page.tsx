@@ -12,6 +12,7 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 
 import { eq } from "drizzle-orm";
 import { requireOrgId } from "@/features/auth/require-org";
+import { PendingButton } from "@/components/admin/pending-button";
 export const metadata: Metadata = { title: "Log productivity · Schedule" };
 export const dynamic = "force-dynamic";
 
@@ -165,9 +166,9 @@ export default async function NewProductivityLogPage({
             <textarea name="activityDescription" rows={3} className={inputCls} placeholder="What was done…" />
           </Field>
           <div className="flex items-center gap-2">
-            <button type="submit" className="btn btn-accent">
+            <PendingButton className="btn btn-accent">
               Save log entry
-            </button>
+            </PendingButton>
             <Link
               href="/development-os/productivity"
               className="btn btn-secondary"

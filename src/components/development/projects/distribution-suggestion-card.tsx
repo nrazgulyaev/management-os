@@ -11,6 +11,7 @@ import {
   regenerateSuggestion,
 } from "@/lib/development/server/distribution-suggestion-actions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * HITL inline card for the Distribution Preview agent on a project's
@@ -332,7 +333,7 @@ export function DistributionSuggestionCard({
                       suggestionId: suggestion.id,
                     });
                   } catch (e) {
-                    setError(e instanceof Error ? e.message : "Approve failed");
+                    setError(errorText(e, "Approve failed"));
                   }
                 });
               }}
@@ -378,7 +379,7 @@ export function DistributionSuggestionCard({
                       },
                     });
                   } catch (e) {
-                    setError(e instanceof Error ? e.message : "Save failed");
+                    setError(errorText(e, "Save failed"));
                   }
                 });
               }}
@@ -400,7 +401,7 @@ export function DistributionSuggestionCard({
               try {
                 await regenerateSuggestion({ suggestionId: suggestion.id });
               } catch (e) {
-                setError(e instanceof Error ? e.message : "Regenerate failed");
+                setError(errorText(e, "Regenerate failed"));
               }
             });
           }}
@@ -435,7 +436,7 @@ export function DistributionSuggestionCard({
                       reason: rejectReason,
                     });
                   } catch (e) {
-                    setError(e instanceof Error ? e.message : "Reject failed");
+                    setError(errorText(e, "Reject failed"));
                   }
                 });
               }}

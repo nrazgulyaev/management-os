@@ -20,6 +20,7 @@ import {
   KYC_UPLOAD_LABEL,
   kycValidateFile,
 } from "@/lib/investor-kyc/rules";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 interface Slot {
   kind: string;
@@ -86,7 +87,7 @@ export function KycUploadPanel({
       if (!done.ok) return setError(done.error);
       router.refresh();
     } catch (e) {
-      setError((e as Error).message || "Upload failed.");
+      setError(errorText(e) || "Upload failed.");
     } finally {
       setBusy(null);
     }

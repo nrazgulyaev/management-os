@@ -17,6 +17,8 @@ import {
   lookupRequiredApproval,
   type ApprovalThresholdRow,
 } from "../procurement/approval-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const INITIATION_TYPES = [
   "arconique_internal",
@@ -64,6 +66,7 @@ const createSchema = z.object({
 });
 
 export async function createChangeOrder(input: z.input<typeof createSchema>) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const parsed = createSchema.parse(input);
   const db = requireDb();
@@ -105,6 +108,7 @@ export async function createChangeOrder(input: z.input<typeof createSchema>) {
     })
     .returning();
   return row;
+});
 }
 
 const transitionSchema = z.object({
@@ -120,6 +124,7 @@ const transitionSchema = z.object({
 export async function transitionChangeOrder(
   input: z.input<typeof transitionSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const parsed = transitionSchema.parse(input);
   const db = requireDb();
@@ -209,6 +214,7 @@ export async function transitionChangeOrder(
     });
   }
   return { ...out.row, budget: out.budget };
+});
 }
 
 /**
@@ -220,6 +226,8 @@ export async function lookupChangeOrderApproval(input: {
   changeOrderId: string;
   thresholds: ApprovalThresholdRow[];
 }) {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   // HF-5: scope the read by organization_id so a cross-org change-order id
   // cannot be probed for its approval requirement.
@@ -244,4 +252,5 @@ export async function lookupChangeOrderApproval(input: {
     amountMinor: absCost,
     currency: co.costImpactCurrency ?? "IDR",
   });
+});
 }

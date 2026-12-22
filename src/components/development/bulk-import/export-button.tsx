@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Download, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { exportEntityData } from "@/lib/development/server/bulk-import/export-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.7-C.3 — Reusable Export button.
@@ -78,7 +79,7 @@ export function ExportButton({
         }
         triggerDownload(result.filename, result.mimeType, result.base64);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Export failed");
+        setError(errorText(e, "Export failed"));
       }
     });
   }

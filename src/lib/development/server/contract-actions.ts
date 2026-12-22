@@ -28,6 +28,7 @@ import {
 import type { ContractTemplateComponentData } from "@/lib/development/types/contracts";
 import { createPriceSnapshot } from "./pricing";
 import { DEVELOPMENT_APP_PATH } from "@/lib/development/constants";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const convertReservationSchema = z.object({
   reservationId: z.string().uuid(),
@@ -60,6 +61,7 @@ export type CreateContractGroupResult =
 export async function convertReservationToContract(
   formData: FormData,
 ): Promise<CreateContractGroupResult> {
+  return userFacing(async () => {
   await requireInternalUser();
   const parsed = convertReservationSchema.safeParse({
     reservationId: formData.get("reservationId"),
@@ -183,7 +185,7 @@ export async function convertReservationToContract(
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Split failed.",
+      error: errorText(err, "Split failed."),
     };
   }
 
@@ -334,6 +336,7 @@ export async function convertReservationToContract(
     contractIds: insertedContracts.map((c) => c.id),
     milestoneIds: insertedMilestones.map((m) => m.id),
   };
+});
 }
 
 const signContractSchema = z.object({
@@ -350,6 +353,7 @@ const signContractSchema = z.object({
 export async function signContract(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string; cascade?: "partial" | "fully_signed" }> {
+  return userFacing(async () => {
   // AUTH: internal-only status write that cascades into Lead→Buyer + price
   // freeze. Throws for non-internal / cross-org callers.
   const ctx = await requireInternalUser();
@@ -472,6 +476,7 @@ export async function signContract(
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/contracts`);
   return { ok: true, cascade: "partial" };
+});
 }
 
 async function transitionLeadToBuyer(args: {
@@ -559,6 +564,7 @@ const cancelGroupSchema = z.object({
 export async function cancelContractGroup(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const parsed = cancelGroupSchema.safeParse({
     contractGroupId: formData.get("contractGroupId"),
     reason: formData.get("reason"),
@@ -610,6 +616,7 @@ export async function cancelContractGroup(
     );
   revalidatePath(`${DEVELOPMENT_APP_PATH}/contracts`);
   return { ok: true };
+});
 }
 
 const completeGroupSchema = z.object({
@@ -634,6 +641,7 @@ const completeGroupSchema = z.object({
 export async function completeContractGroup(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const parsed = completeGroupSchema.safeParse({
     contractGroupId: formData.get("contractGroupId"),
     ajbReference: formData.get("ajbReference") ?? undefined,
@@ -760,4 +768,5 @@ export async function completeContractGroup(
   revalidatePath(`${DEVELOPMENT_APP_PATH}/installments`);
   revalidatePath(`${DEVELOPMENT_APP_PATH}/invoices`);
   return { ok: true };
+});
 }

@@ -23,6 +23,7 @@ import {
   type InstallmentPlanDetail,
 } from "@/lib/development/server/installments";
 import { advanceGroupToInPayment } from "@/lib/development/server/contract-payment-state";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Operator buyers + installments desk actions.
@@ -89,6 +90,7 @@ function toDetailDto(d: InstallmentPlanDetail): PlanDetailDTO {
 export async function getPlanDetailAction(
   contractGroupId: string,
 ): Promise<PlanDetailDTO | null> {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
   } catch {
@@ -100,6 +102,7 @@ export async function getPlanDetailAction(
   const organizationId = await requireOrgId();
   const detail = await getInstallmentPlanDetail(contractGroupId, organizationId);
   return detail ? toDetailDto(detail) : null;
+});
 }
 
 function failed(error: string): ActionResult {
@@ -140,6 +143,7 @@ const markPaidSchema = z.object({
 export async function markMilestonePaidByOperator(
   formData: FormData,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   let ctx;
   try {
     ctx = await requireInternalUser();
@@ -284,6 +288,7 @@ export async function markMilestonePaidByOperator(
     revalidatePath("/buyer-portal/contracts");
   }
   return RESULT_OK;
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -394,6 +399,7 @@ const remindMilestoneSchema = z.object({
 
 /** Reminds the buyer about a single outstanding milestone. */
 export async function remindMilestone(formData: FormData): Promise<ActionResult> {
+  return userFacing(async () => {
   let ctx;
   try {
     ctx = await requireInternalUser();
@@ -432,6 +438,7 @@ export async function remindMilestone(formData: FormData): Promise<ActionResult>
 
   revalidateDesk();
   return RESULT_OK;
+});
 }
 
 const remindPlanSchema = z.object({
@@ -440,6 +447,7 @@ const remindPlanSchema = z.object({
 
 /** Reminds the buyer about every outstanding milestone on one plan. */
 export async function remindPlan(formData: FormData): Promise<ActionResult> {
+  return userFacing(async () => {
   let ctx;
   try {
     ctx = await requireInternalUser();
@@ -465,6 +473,7 @@ export async function remindPlan(formData: FormData): Promise<ActionResult> {
 
   revalidateDesk();
   return RESULT_OK;
+});
 }
 
 const bulkRemindSchema = z.object({
@@ -484,6 +493,7 @@ export interface BulkRemindResult extends ActionResult {
 export async function bulkRemindPlans(
   contractGroupIds: string[],
 ): Promise<BulkRemindResult> {
+  return userFacing(async () => {
   let ctx;
   try {
     ctx = await requireInternalUser();
@@ -512,6 +522,7 @@ export async function bulkRemindPlans(
 
   revalidateDesk();
   return { ok: true, plansReminded: reminded, plansSkipped: skipped };
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -525,6 +536,7 @@ const toggleSchema = z.object({
 
 /** Upserts the per-plan auto-remind preference. */
 export async function toggleAutoRemind(formData: FormData): Promise<ActionResult> {
+  return userFacing(async () => {
   let ctx;
   try {
     ctx = await requireInternalUser();
@@ -583,4 +595,5 @@ export async function toggleAutoRemind(formData: FormData): Promise<ActionResult
 
   revalidateDesk();
   return RESULT_OK;
+});
 }

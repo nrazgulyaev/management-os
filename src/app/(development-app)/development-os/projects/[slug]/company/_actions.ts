@@ -15,6 +15,8 @@ import {
   updateCompanyShareholder,
   transitionToNewStructure,
 } from "@/lib/development/server/company-structure/company-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 type StructureType =
   | "arconique_owned"
@@ -61,6 +63,8 @@ export async function createCompanyStructureAction(input: {
   notes?: string;
   shareholders: ShareholderInput[];
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const { structure } = await createCompanyStructure({
       projectId: input.projectId,
@@ -88,9 +92,10 @@ export async function createCompanyStructureAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to create structure.",
+      error: errorText(e, "Failed to create structure."),
     };
   }
+});
 }
 
 export async function addCompanyShareholderAction(input: {
@@ -102,6 +107,8 @@ export async function addCompanyShareholderAction(input: {
   roleInCompany?: string;
   isManagingParty?: boolean;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await addCompanyShareholder({
       structureId: input.structureId,
@@ -118,9 +125,10 @@ export async function addCompanyShareholderAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to add shareholder.",
+      error: errorText(e, "Failed to add shareholder."),
     };
   }
+});
 }
 
 export async function updateCompanyShareholderAction(input: {
@@ -132,6 +140,8 @@ export async function updateCompanyShareholderAction(input: {
   roleInCompany?: string | null;
   isManagingParty?: boolean;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await updateCompanyShareholder({
       shareholderId: input.shareholderId,
@@ -147,9 +157,10 @@ export async function updateCompanyShareholderAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to update shareholder.",
+      error: errorText(e, "Failed to update shareholder."),
     };
   }
+});
 }
 
 export async function activateCompanyStructureAction(input: {
@@ -157,6 +168,8 @@ export async function activateCompanyStructureAction(input: {
   structureId: string;
   slug: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await transitionToNewStructure({
       projectId: input.projectId,
@@ -170,7 +183,8 @@ export async function activateCompanyStructureAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to activate structure.",
+      error: errorText(e, "Failed to activate structure."),
     };
   }
+});
 }

@@ -26,13 +26,15 @@ function useRun() {
   const [pending, start] = React.useTransition();
   const [err, setErr] = React.useState<string | null>(null);
   const [settingsHref, setSettingsHref] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState<string | null>(null);
   function run(
-    fn: (fd: FormData) => Promise<{ ok: boolean; error?: string; settingsHref?: string }>,
+    fn: (fd: FormData) => Promise<{ ok: boolean; error?: string; settingsHref?: string; notice?: string }>,
     fd: FormData,
     after?: () => void,
   ) {
     setErr(null);
     setSettingsHref(null);
+    setNotice(null);
     start(async () => {
       const r = await fn(fd);
       if (!r.ok) {
@@ -40,11 +42,12 @@ function useRun() {
         setSettingsHref(r.settingsHref ?? null);
         return;
       }
+      setNotice(r.notice ?? null);
       after?.();
       router.refresh();
     });
   }
-  return { pending, err, settingsHref, run };
+  return { pending, err, notice, settingsHref, run };
 }
 
 const rowBtn =
@@ -70,7 +73,7 @@ export function InvoiceRowControls({
   status: InvoiceStatus;
   hasDocument: boolean;
 }) {
-  const { pending, err, settingsHref, run } = useRun();
+  const { pending, err, notice, settingsHref, run } = useRun();
   const [voiding, setVoiding] = React.useState(false);
 
   const canGenerate = status !== "void";
@@ -157,6 +160,11 @@ export function InvoiceRowControls({
             </button>
           )}
         </div>
+      )}
+      {notice && (
+        <span role="status" className="max-w-[320px] text-right text-[11px] text-ink-secondary">
+          {notice}
+        </span>
       )}
       {err && (
         <span className="text-[10px] text-danger">

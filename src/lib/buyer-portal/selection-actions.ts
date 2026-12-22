@@ -19,6 +19,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { queueNotification } from "@/features/notifications/services";
 import { getBuyerUnitAccess } from "@/lib/development/server/selections/selections";
 import { isCategoryLocked, optionAppliesToUnitType, todayWita } from "@/lib/development/selections/selections-pure";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const uuid = z.string().uuid();
@@ -33,13 +34,14 @@ async function buyerCtx() {
 
 function fail(e: unknown): { ok: false; error: string } {
   if (e instanceof z.ZodError) return { ok: false, error: "Invalid request." };
-  return { ok: false, error: e instanceof Error ? e.message : "Something went wrong." };
+  return { ok: false, error: errorText(e, "Something went wrong.") };
 }
 
 const pickSchema = z.object({ unitId: uuid, categoryId: uuid, optionId: uuid });
 
 /** Choose (or change) the option for one category on the buyer's own unit. Saved as a draft. */
 export async function selectUnitOption(input: z.input<typeof pickSchema>): Promise<Result> {
+  return userFacing(async () => {
   try {
     const { db, orgId, buyerId } = await buyerCtx();
     const p = pickSchema.parse(input);
@@ -79,12 +81,14 @@ export async function selectUnitOption(input: z.input<typeof pickSchema>): Promi
   } catch (e) {
     return fail(e);
   }
+});
 }
 
 const unitSchema = z.object({ unitId: uuid });
 
 /** Submit every open draft on this unit for review (categories past their deadline are skipped). */
 export async function submitUnitSelections(input: z.input<typeof unitSchema>): Promise<Result<{ submitted: number }>> {
+  return userFacing(async () => {
   try {
     const { db, orgId, buyerId, session } = await buyerCtx();
     const p = unitSchema.parse(input);
@@ -131,12 +135,14 @@ export async function submitUnitSelections(input: z.input<typeof unitSchema>): P
   } catch (e) {
     return fail(e);
   }
+});
 }
 
 const clearSchema = z.object({ unitId: uuid, categoryId: uuid });
 
 /** Remove a draft/rejected choice (never a submitted or approved one). */
 export async function clearUnitSelection(input: z.input<typeof clearSchema>): Promise<Result> {
+  return userFacing(async () => {
   try {
     const { db, orgId, buyerId } = await buyerCtx();
     const p = clearSchema.parse(input);
@@ -158,4 +164,5 @@ export async function clearUnitSelection(input: z.input<typeof clearSchema>): Pr
   } catch (e) {
     return fail(e);
   }
+});
 }

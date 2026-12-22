@@ -19,6 +19,8 @@ import {
   REPORTING_LANGUAGE_LABEL,
 } from "@/lib/development/constants/investor-constants";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { errorText } from "@/lib/errors/user-error-pure";
+import { PendingButton } from "@/components/admin/pending-button";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -52,7 +54,7 @@ export default async function PortalProfilePage({
       redirect("/investor-portal/profile?success=Language%20updated");
     } catch (err) {
       if (err instanceof Error && err.message.startsWith("NEXT_REDIRECT")) throw err;
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       redirect(`/investor-portal/profile?error=${encodeURIComponent(msg)}`);
     }
   }
@@ -69,7 +71,7 @@ export default async function PortalProfilePage({
       redirect("/investor-portal/profile?success=Password%20updated");
     } catch (err) {
       if (err instanceof Error && err.message.startsWith("NEXT_REDIRECT")) throw err;
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       redirect(`/investor-portal/profile?error=${encodeURIComponent(msg)}`);
     }
   }
@@ -177,9 +179,9 @@ export default async function PortalProfilePage({
                 </option>
               ))}
             </select>
-            <button type="submit" className="btn btn-amber btn-sm">
+            <PendingButton className="btn btn-amber btn-sm">
               Save
-            </button>
+            </PendingButton>
           </form>
           <p className="mt-2.5 text-xs text-ink-tertiary">
             The portal UI will re-render in the chosen language on next page
@@ -222,9 +224,9 @@ export default async function PortalProfilePage({
               />
             </label>
             <div className="md:col-span-2">
-              <button type="submit" className="btn btn-amber btn-sm">
+              <PendingButton className="btn btn-amber btn-sm">
                 Update password
-              </button>
+              </PendingButton>
             </div>
           </form>
           <p className="mt-2.5 text-xs text-ink-tertiary">

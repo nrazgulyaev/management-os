@@ -5,6 +5,7 @@ import {
   resolveConflictByConfirmingNew as confirmNew,
   resolveConflictByRejectingNew as rejectNew,
 } from "./service";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Server actions for /development-os/channels/conflicts.
@@ -20,13 +21,17 @@ import {
 export async function resolveConflictByConfirmingNew(
   channelReservationId: string,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   await requireInternalUser();
   return confirmNew(channelReservationId);
+});
 }
 
 export async function resolveConflictByRejectingNew(
   channelReservationId: string,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   await requireInternalUser();
   return rejectNew(channelReservationId);
+});
 }

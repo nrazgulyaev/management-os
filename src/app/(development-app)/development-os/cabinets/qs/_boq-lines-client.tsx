@@ -22,6 +22,7 @@ import {
   addBoqLineInline,
   deleteBoqLine,
 } from "@/lib/development/server/boq/boq-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface QsBoqLine {
   lineId: string;
@@ -88,7 +89,7 @@ export function QsBoqLinesEditor({
       setDeleteTarget(null);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Delete failed");
+      setError(errorText(e, "Delete failed"));
     } finally {
       setBusyId(null);
     }
@@ -271,7 +272,7 @@ function NewLineRow({
       });
       onSaved();
     } catch (e) {
-      onError(e instanceof Error ? e.message : "Add failed");
+      onError(errorText(e, "Add failed"));
       setBusy(false);
     }
   }

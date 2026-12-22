@@ -15,6 +15,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { SUPPORTED_CURRENCIES } from "@/lib/development/constants/investor-constants";
 import { recordTransaction } from "./transaction-actions";
 import { poHasLiveBill } from "./invoices/vendor-bills";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Procure-to-pay MONEY lifecycle for material POs — the `"use server"`
@@ -65,6 +66,7 @@ function revalidatePo(id: string) {
 
 /** Place a draft order — draft → ordered, stamps `placed_at`. */
 export async function placeOrderAction(formData: FormData): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const id = String(formData.get("id") ?? "");
@@ -97,14 +99,16 @@ export async function placeOrderAction(formData: FormData): Promise<ActionResult
     revalidatePo(id);
     return { ok: true };
   } catch (err) {
-    return fail(err instanceof Error ? err.message : String(err));
+    return fail(errorText(err));
   }
+});
 }
 
 /** Confirm receipt at the PO level (money milestone), stamps `received_at`. */
 export async function confirmReceiptAction(
   formData: FormData,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const id = String(formData.get("id") ?? "");
@@ -141,8 +145,9 @@ export async function confirmReceiptAction(
     revalidatePo(id);
     return { ok: true };
   } catch (err) {
-    return fail(err instanceof Error ? err.message : String(err));
+    return fail(errorText(err));
   }
+});
 }
 
 const markPaidSchema = z.object({
@@ -166,6 +171,7 @@ export async function markPoPaidAction(formData: FormData): Promise<
   | { ok: true; transactionCode: string }
   | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const parsed = markPaidSchema.safeParse({
@@ -283,7 +289,8 @@ export async function markPoPaidAction(formData: FormData): Promise<
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : String(err),
+      error: errorText(err),
     };
   }
+});
 }

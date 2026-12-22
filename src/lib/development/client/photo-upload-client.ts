@@ -20,6 +20,7 @@ import {
 } from "@/lib/development/server/punch-list/punch-sync-actions";
 import type { OfflinePhoto } from "./offline-queue";
 import type { UploadOutcome } from "./photo-drain";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Uploads one queued photo through the SAME pipeline as the online
@@ -67,7 +68,7 @@ export async function uploadQueuedPhoto(photo: OfflinePhoto): Promise<UploadOutc
       const me = await getQueueViewerIdAction();
       if (me !== m.owner) return { kind: "skip" };
     } catch (e) {
-      return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed", network: true };
+      return { kind: "retry", reason: errorText(e, "Upload failed"), network: true };
     }
   }
 
@@ -116,7 +117,7 @@ export async function uploadQueuedPhoto(photo: OfflinePhoto): Promise<UploadOutc
     return { kind: "ok" };
   } catch (e) {
     // Network drop, expired session, server-action transport error: retry.
-    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed", network: true };
+    return { kind: "retry", reason: errorText(e, "Upload failed"), network: true };
   }
 }
 
@@ -167,7 +168,7 @@ async function uploadDevOsPhoto(photo: OfflinePhoto, target: DevPhotoTarget, mim
     if (!done.ok) return classify(done.error);
     return { kind: "ok" };
   } catch (e) {
-    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed", network: true };
+    return { kind: "retry", reason: errorText(e, "Upload failed"), network: true };
   }
 }
 
@@ -204,7 +205,7 @@ async function uploadInspectionPhoto(photo: OfflinePhoto, mime: string): Promise
     const done: FieldPhotoReply = await registerInspectionPhotoUploadAction({ ...a, dryRun: req.dryRun === true });
     return replyOutcome(done) ?? { kind: "ok" };
   } catch (e) {
-    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed", network: true };
+    return { kind: "retry", reason: errorText(e, "Upload failed"), network: true };
   }
 }
 
@@ -235,6 +236,6 @@ async function uploadPunchPhoto(photo: OfflinePhoto, mime: string, fileName: str
     const done: FieldPhotoReply = await registerPunchPhotoUploadAction({ ...a, dryRun: req.dryRun === true });
     return replyOutcome(done) ?? { kind: "ok" };
   } catch (e) {
-    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed", network: true };
+    return { kind: "retry", reason: errorText(e, "Upload failed"), network: true };
   }
 }

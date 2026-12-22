@@ -7,6 +7,7 @@ import { AUTH_PLATFORMS, resolveTokenProduct } from "@/components/auth/auth-copy
 import { getBuyerSession } from "@/lib/buyer-portal/session";
 import { getCurrentAuthUser } from "@/lib/supabase/server";
 import { signOutAction } from "@/features/auth/actions";
+import { PendingButton } from "@/components/admin/pending-button";
 
 export const metadata: Metadata = { title: "Sign in · Arconique Buyer Portal" };
 export const dynamic = "force-dynamic";
@@ -61,9 +62,9 @@ export default async function BuyerLoginPage() {
               Signed in as <span className="font-mono">{auth.email}</span>
             </p>
             <form action={signOutAction}>
-              <button type="submit" className="btn btn-secondary btn-lg auth-submit">
+              <PendingButton className="btn btn-secondary btn-lg auth-submit">
                 Sign out
-              </button>
+              </PendingButton>
             </form>
           </div>
         </>

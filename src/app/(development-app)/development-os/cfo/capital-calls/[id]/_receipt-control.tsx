@@ -17,6 +17,7 @@ import {
   type RecordReceivedValues,
 } from "@/components/cfo/record-capital-received-modal";
 import { recordCapitalReceivedAction } from "@/lib/development/server/capital-call-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface ReceiptAllocation {
   id: string;
@@ -49,7 +50,7 @@ export function RecordReceiptButton({
           });
           router.refresh();
         } catch (err) {
-          setError(err instanceof Error ? err.message : "Could not record receipt.");
+          setError(errorText(err, "Could not record receipt."));
         } finally {
           resolve();
         }

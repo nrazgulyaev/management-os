@@ -8,6 +8,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { boqDocuments, boqSections } from "@/lib/db/schema/boq";
 import { devCostCategories } from "@/lib/db/schema/dev-finance";
 import { addBoqItem } from "./boq-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Sprint MD-1 — Bulk insert for `/development-os/boq/quick-entry`.
@@ -77,6 +78,7 @@ export interface BulkBoqResult {
 export async function bulkInsertBoqLines(
   input: z.input<typeof bulkInputSchema>,
 ): Promise<BulkBoqResult> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = bulkInputSchema.parse(input);
@@ -218,7 +220,7 @@ export async function bulkInsertBoqLines(
       results.push({
         rowIndex: i,
         ok: false,
-        error: err instanceof Error ? err.message : String(err),
+        error: errorText(err),
       });
     }
   }
@@ -230,4 +232,5 @@ export async function bulkInsertBoqLines(
     errorCount: results.length - successCount,
     results,
   };
+});
 }

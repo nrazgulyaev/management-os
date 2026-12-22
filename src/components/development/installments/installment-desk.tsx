@@ -141,8 +141,9 @@ export function InstallmentDesk({ plans }: { plans: PlanRow[] }) {
       }
       setSelected(new Set());
       setToast(
-        `Reminders sent to ${r.plansReminded ?? 0} plan${(r.plansReminded ?? 0) === 1 ? "" : "s"}` +
-          ((r.plansSkipped ?? 0) > 0 ? ` · ${r.plansSkipped} skipped (nothing due)` : ""),
+        `Reminders logged for ${r.plansReminded ?? 0} plan${(r.plansReminded ?? 0) === 1 ? "" : "s"}` +
+          ((r.plansSkipped ?? 0) > 0 ? ` · ${r.plansSkipped} skipped (nothing due)` : "") +
+          ". Nothing is emailed or messaged: please contact the buyer yourself.",
       );
       router.refresh();
     });
@@ -162,7 +163,7 @@ export function InstallmentDesk({ plans }: { plans: PlanRow[] }) {
           disabled={selected.size === 0 || bulkPending}
           onClick={runBulk}
         >
-          {bulkPending ? "Sending…" : `Send reminders${selected.size ? ` (${selected.size})` : ""}`}
+          {bulkPending ? "Logging…" : `Log reminders${selected.size ? ` (${selected.size})` : ""}`}
         </Button>
       </div>
 
@@ -530,7 +531,7 @@ function MilestoneRow({
         onToast(r.error ?? "Could not send reminder.");
         return;
       }
-      onToast(`Reminder sent · ${buyerName}`);
+      onToast(`Reminder logged for ${buyerName}. Nothing is emailed or messaged: please contact the buyer yourself.`);
       onChanged();
     });
   }
@@ -589,13 +590,13 @@ function RemindPlanButton({
         onToast(r.error ?? "Could not send reminders.");
         return;
       }
-      onToast("Reminders sent to outstanding milestones");
+      onToast("Reminder logged for outstanding milestones. Nothing is emailed or messaged: please contact the buyer yourself.");
       onDone();
     });
   }
   return (
     <Button variant="primary" size="sm" disabled={pending} onClick={run} className="mr-auto">
-      {pending ? "Sending…" : "Remind all outstanding"}
+      {pending ? "Logging…" : "Remind all outstanding"}
     </Button>
   );
 }

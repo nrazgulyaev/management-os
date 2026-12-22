@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { recomputeProfitabilityAction } from "./_recompute-action";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export function RecomputeButton() {
   const router = useRouter();
@@ -29,7 +30,7 @@ export function RecomputeButton() {
         );
         router.refresh();
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Recompute failed.");
+        setErr(errorText(e, "Recompute failed."));
       }
     });
   }

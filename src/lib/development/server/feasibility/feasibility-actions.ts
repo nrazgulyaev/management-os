@@ -22,6 +22,7 @@ import {
   parseScenarios,
   scenariosSchema,
 } from "./feasibility";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Feasibility model writes. Org + actor come from the session; every model
@@ -95,6 +96,7 @@ const createSchema = z.object({
 });
 
 export async function createModelAction(input: unknown): Promise<Result<{ id: string; missing: string[] }>> {
+  return userFacing(async () => {
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Give the model a name." };
   const c = await ctx();
@@ -123,6 +125,7 @@ export async function createModelAction(input: unknown): Promise<Result<{ id: st
   await audit(c, "dev.feasibility.created", row.id, { projectId, prefilled: sources.length });
   revalidate(row.id, false);
   return { ok: true, id: row.id, missing };
+});
 }
 
 const saveSchema = z.object({
@@ -134,6 +137,7 @@ const saveSchema = z.object({
 });
 
 export async function saveModelAction(input: unknown): Promise<Result> {
+  return userFacing(async () => {
   const parsed = saveSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Some inputs are out of range — check the highlighted fields." };
   const c = await ctx();
@@ -149,9 +153,11 @@ export async function saveModelAction(input: unknown): Promise<Result> {
   await audit(c, "dev.feasibility.saved", id);
   revalidate(id, false);
   return { ok: true };
+});
 }
 
 export async function refreshFromProjectAction(input: unknown): Promise<Result<{ missing: string[]; updated: string[]; inputs: FeasibilityInputs }>> {
+  return userFacing(async () => {
   const parsed = z.object({ id: uuid }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid model." };
   const c = await ctx();
@@ -193,9 +199,11 @@ export async function refreshFromProjectAction(input: unknown): Promise<Result<{
   await audit(c, "dev.feasibility.refreshed", m.id, { updated });
   revalidate(m.id, false);
   return { ok: true, missing: pre.missing, updated, inputs: cur };
+});
 }
 
 export async function duplicateModelAction(input: unknown): Promise<Result<{ id: string }>> {
+  return userFacing(async () => {
   const parsed = z.object({ id: uuid }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid model." };
   const c = await ctx();
@@ -213,9 +221,11 @@ export async function duplicateModelAction(input: unknown): Promise<Result<{ id:
   await audit(c, "dev.feasibility.duplicated", row.id, { from: m.id });
   revalidate(row.id, false);
   return { ok: true, id: row.id };
+});
 }
 
 export async function setBaselineAction(input: unknown): Promise<Result> {
+  return userFacing(async () => {
   const parsed = z.object({ id: uuid, baseline: z.boolean() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid request." };
   const c = await ctx();
@@ -245,6 +255,7 @@ export async function setBaselineAction(input: unknown): Promise<Result> {
   });
   revalidate(m.id);
   return { ok: true };
+});
 }
 
 /**
@@ -253,6 +264,7 @@ export async function setBaselineAction(input: unknown): Promise<Result> {
  * inputs — unsaved edits in the browser are not published.
  */
 export async function publishToInvestorsAction(input: unknown): Promise<Result<{ publishedAt: string }>> {
+  return userFacing(async () => {
   const parsed = z.object({ id: uuid }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid model." };
   const c = await ctx();
@@ -282,9 +294,11 @@ export async function publishToInvestorsAction(input: unknown): Promise<Result<{
   });
   revalidate(m.id);
   return { ok: true, publishedAt: now.toISOString() };
+});
 }
 
 export async function unpublishAction(input: unknown): Promise<Result> {
+  return userFacing(async () => {
   const parsed = z.object({ id: uuid }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid model." };
   const c = await ctx();
@@ -297,9 +311,11 @@ export async function unpublishAction(input: unknown): Promise<Result> {
   await audit(c, "dev.feasibility.unpublished", m.id, { projectId: m.project_id });
   revalidate(m.id);
   return { ok: true };
+});
 }
 
 export async function archiveModelAction(input: unknown): Promise<Result> {
+  return userFacing(async () => {
   const parsed = z.object({ id: uuid }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid model." };
   const c = await ctx();
@@ -313,4 +329,5 @@ export async function archiveModelAction(input: unknown): Promise<Result> {
   await audit(c, "dev.feasibility.archived", m.id, { wasShared: !!m.shared_at });
   revalidate(m.id);
   return { ok: true };
+});
 }

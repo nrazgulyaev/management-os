@@ -306,7 +306,7 @@ export async function draftInvestorResponse(
       timeoutMs: 25_000,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "provider error";
+    const message = errorText(err, "provider error");
     await db
       .update(aiAssistantRuns)
       .set({ status: "failed", errorMessage: message, finishedAt: new Date() })
@@ -340,6 +340,7 @@ export async function draftInvestorResponse(
   const [draft] = await db
     .insert(aiInvestorQaDrafts)
     .values({
+      organizationId: investor.organizationId,
       investorId: investor.id,
       question: parsed.question,
       questionLanguage: parsed.questionLanguage ?? null,
@@ -524,6 +525,7 @@ function emptyContext(): ContextSummary {
 // Drizzle's inArray when the array might be empty — early-return.
 import { sql, inArray } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 function sql_in_uuids(col: PgColumn, ids: string[]) {
   if (ids.length === 0) return sql`false`;

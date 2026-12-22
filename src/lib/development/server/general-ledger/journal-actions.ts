@@ -22,17 +22,20 @@ import { postJournal } from "./post-journal";
 import { postFinanceToGl, type AutoPostResult } from "./auto-post";
 import { postConstructionToGl, type ConstructionGlResult } from "./construction-gl";
 import { JournalValidationError } from "./journal-validation";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Auto-post the org's posted revenue + expense sub-ledger lines into the GL
  * with the standard chart mapping (idempotent — safe to re-run).
  */
 export async function postFinanceToGlAction(): Promise<AutoPostResult> {
+  return userFacing(async () => {
   const organizationId = await requireOrgId();
   await requireInternalUser();
   const res = await postFinanceToGl(organizationId);
   revalidatePath("/development-os/finance/general-ledger");
   return res;
+});
 }
 
 /**
@@ -40,11 +43,13 @@ export async function postFinanceToGlAction(): Promise<AutoPostResult> {
  * into the GL in USD. Idempotent — safe to re-run.
  */
 export async function postConstructionToGlAction(): Promise<ConstructionGlResult> {
+  return userFacing(async () => {
   const organizationId = await requireOrgId();
   await requireInternalUser();
   const res = await postConstructionToGl(organizationId);
   revalidatePath("/development-os/finance/general-ledger");
   return res;
+});
 }
 
 /**
@@ -53,6 +58,7 @@ export async function postConstructionToGlAction(): Promise<ConstructionGlResult
  * `npm run seed:gl-coa` step for new tenants.
  */
 export async function seedChartOfAccountsAction(): Promise<{ ok: true; inserted: number } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const organizationId = await requireOrgId();
   await requireInternalUser();
   const db = requireDb();
@@ -72,6 +78,7 @@ export async function seedChartOfAccountsAction(): Promise<{ ok: true; inserted:
     .returning({ id: chartOfAccounts.id });
   revalidatePath("/development-os/finance/general-ledger");
   return { ok: true, inserted: rows.length };
+});
 }
 
 export interface ComposerLineInput {
@@ -98,6 +105,7 @@ function toMinor(s: string): bigint {
 export async function postJournalAction(
   input: ComposerInput,
 ): Promise<{ ok: boolean; entryId?: string; error?: string }> {
+  return userFacing(async () => {
   const organizationId = await requireOrgId();
   const ctx = await requireInternalUser();
 
@@ -127,7 +135,8 @@ export async function postJournalAction(
     if (e instanceof JournalValidationError) return { ok: false, error: e.message };
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to post journal entry.",
+      error: errorText(e, "Failed to post journal entry."),
     };
   }
+});
 }

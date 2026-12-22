@@ -15,6 +15,8 @@ import {
   type SupportedDocumentType,
 } from "@/lib/development/ai/document-understanding";
 import { recordTransaction } from "@/lib/development/server/transaction-actions";
+import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 /**
  * HITL actions for document extractions. Approving creates the
@@ -38,6 +40,7 @@ const extractSchema = z.object({
 export async function extractFromDocumentNow(
   input: z.input<typeof extractSchema>,
 ): Promise<ExtractDocumentResult> {
+  return userFacing(async () => {
   const parsed = extractSchema.parse(input);
   await requireInternalUser();
   const out = await extractFromDocument({
@@ -53,6 +56,7 @@ export async function extractFromDocumentNow(
     );
   }
   return out;
+});
 }
 
 const idSchema = z.object({ extractionId: z.string().uuid() });
@@ -89,6 +93,7 @@ const approveTxnSchema = z.object({
 export async function approveExtractionAsTransaction(
   input: z.input<typeof approveTxnSchema>,
 ): Promise<{ ok: true; transactionId: string }> {
+  return userFacing(async () => {
   const parsed = approveTxnSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -157,6 +162,7 @@ export async function approveExtractionAsTransaction(
   revalidatePath(`/development-os/finance/document-extractions`);
   revalidatePath(`/development-os/finance/document-extractions/${ext.id}`);
   return { ok: true, transactionId: created.id };
+});
 }
 
 const rejectSchema = z.object({
@@ -167,6 +173,7 @@ const rejectSchema = z.object({
 export async function rejectExtraction(
   input: z.input<typeof rejectSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = rejectSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -206,6 +213,7 @@ export async function rejectExtraction(
     );
   revalidatePath(`/development-os/finance/document-extractions`);
   return { ok: true };
+});
 }
 
 const dupeSchema = z.object({
@@ -216,6 +224,7 @@ const dupeSchema = z.object({
 export async function markExtractionDuplicate(
   input: z.input<typeof dupeSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = dupeSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -238,6 +247,7 @@ export async function markExtractionDuplicate(
     );
   revalidatePath(`/development-os/finance/document-extractions`);
   return { ok: true };
+});
 }
 
 /**
@@ -247,6 +257,7 @@ export async function markExtractionDuplicate(
 export async function regenerateExtraction(
   input: z.input<typeof idSchema>,
 ): Promise<ExtractDocumentResult> {
+  return userFacing(async () => {
   const parsed = idSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -290,6 +301,7 @@ export async function regenerateExtraction(
   });
   revalidatePath(`/development-os/finance/document-extractions`);
   return out;
+});
 }
 
 // =========================================================================
@@ -301,6 +313,8 @@ export async function getDocumentExtractions(opts?: {
   documentType?: string;
   limit?: number;
 }) {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const organizationId = await requireOrgId();
   const db = requireDb();
   const conditions = [
@@ -335,9 +349,12 @@ export async function getDocumentExtractions(opts?: {
     .orderBy(desc(aiDocumentExtractions.generatedAt))
     .limit(opts?.limit ?? 100);
   return rows;
+});
 }
 
 export async function getDocumentExtraction(extractionId: string) {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const organizationId = await requireOrgId();
   const db = requireDb();
   const [row] = await db
@@ -351,6 +368,7 @@ export async function getDocumentExtraction(extractionId: string) {
     )
     .limit(1);
   return row ?? null;
+});
 }
 
 // =========================================================================

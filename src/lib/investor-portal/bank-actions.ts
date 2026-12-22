@@ -20,6 +20,7 @@ import {
   type BankActor,
   type BankCoreResult,
 } from "@/lib/investor-bank/core";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 async function portalContext(): Promise<{ organizationId: string; investorId: string; actor: BankActor }> {
   const session = await requireInvestorSession();
@@ -50,6 +51,7 @@ export async function submitPayoutAccountRequestAction(fields: {
   currency: string;
   country: string;
 }): Promise<BankCoreResult<{ requestId: string }>> {
+  return userFacing(async () => {
   const ctx = await portalContext();
   const res = await submitBankRequestCore(requireDb(), {
     organizationId: ctx.organizationId,
@@ -59,9 +61,11 @@ export async function submitPayoutAccountRequestAction(fields: {
   });
   revalidatePath("/investor-portal/profile/payout-account");
   return res;
+});
 }
 
 export async function cancelPayoutAccountRequestAction(requestId: string): Promise<BankCoreResult> {
+  return userFacing(async () => {
   const ctx = await portalContext();
   if (!z.string().uuid().safeParse(requestId).success) return { ok: false, error: "Invalid request." };
   const res = await cancelBankRequestCore(requireDb(), {
@@ -72,4 +76,5 @@ export async function cancelPayoutAccountRequestAction(requestId: string): Promi
   });
   revalidatePath("/investor-portal/profile/payout-account");
   return res;
+});
 }

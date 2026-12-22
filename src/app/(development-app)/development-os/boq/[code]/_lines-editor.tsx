@@ -30,6 +30,7 @@ import {
   editBoqLine,
   deleteBoqLine,
 } from "@/lib/development/server/boq/boq-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface EditorItem {
   id: string;
@@ -98,7 +99,7 @@ export function BoqLinesEditor({
       setDeleteTarget(null);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Delete failed");
+      setError(errorText(e, "Delete failed"));
     } finally {
       setBusyId(null);
     }
@@ -427,7 +428,7 @@ function LineFormRow(props: LineFormProps) {
       }
       onSaved();
     } catch (e) {
-      onError(e instanceof Error ? e.message : "Save failed");
+      onError(errorText(e, "Save failed"));
       setBusy(false);
     }
   }
@@ -541,7 +542,7 @@ function AddSectionForm({
       });
       onSaved();
     } catch (e) {
-      onError(e instanceof Error ? e.message : "Add section failed");
+      onError(errorText(e, "Add section failed"));
       setBusy(false);
     }
   }

@@ -45,6 +45,7 @@ import {
   type BulkQuotationResult,
 } from "@/lib/development/server/procurement/quotation-bulk-actions";
 import { cn } from "@/lib/utils";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 // ===========================================================================
 // Types
@@ -345,7 +346,7 @@ function UploadTab({
       const buf = await file.arrayBuffer();
       setParsed(await parseXlsx(buf));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       setParsed(null);
     }
   }
@@ -490,7 +491,7 @@ function PreviewPanel({
         });
         setResult(out);
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(errorText(err));
       }
     });
   }

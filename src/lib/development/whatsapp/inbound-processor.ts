@@ -15,6 +15,7 @@ import {
 } from "@/lib/development/ai/whatsapp-intent-classifier";
 import { getWhatsAppProvider } from "@/lib/whatsapp/providers";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Inbound message processor — runs async after the webhook persists
@@ -133,10 +134,10 @@ export async function processInboundMessage(
       hasMedia: Boolean(msg.mediaUrls && msg.mediaUrls.length > 0),
     });
   } catch (err) {
-    await markFailed(messageId, err instanceof Error ? err.message : String(err));
+    await markFailed(messageId, errorText(err));
     return {
       status: "failed",
-      errorMessage: err instanceof Error ? err.message : String(err),
+      errorMessage: errorText(err),
     };
   }
 

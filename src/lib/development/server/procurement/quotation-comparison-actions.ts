@@ -15,6 +15,7 @@ import { vendors } from "@/lib/db/schema/site-operations";
 import { selectQuotation } from "./procurement-actions";
 import { getCategoryBudgetPositions, resolveOrderFx } from "./po-encumbrance";
 import { awardImpact, toUsdMinor } from "./po-money-pure";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Sprint MD-1 — Server action for the
@@ -64,6 +65,7 @@ export interface AwardSplitResult {
 export async function createPoFromQuotationComparison(
   input: z.input<typeof inputSchema>,
 ): Promise<AwardSplitResult> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = inputSchema.parse(input);
@@ -150,7 +152,7 @@ export async function createPoFromQuotationComparison(
       results.push({
         prId,
         ok: false,
-        error: err instanceof Error ? err.message : String(err),
+        error: errorText(err),
       });
     }
   }
@@ -171,6 +173,7 @@ export async function createPoFromQuotationComparison(
     errorCount,
     results,
   };
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -214,6 +217,7 @@ export interface AwardPreview {
 export async function previewQuotationAward(
   input: z.input<typeof inputSchema>,
 ): Promise<AwardPreview> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = inputSchema.parse(input);
@@ -354,4 +358,5 @@ export async function previewQuotationAward(
     totalUsdMinor: total.toString(),
     creatableCount: rows.filter((r) => !r.error && !r.alreadySelected).length,
   };
+});
 }

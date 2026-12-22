@@ -15,6 +15,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { transitionRiskStatus } from "@/lib/development/server/risks/risk-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 type MitigationStatus =
   | "identified"
@@ -79,7 +80,7 @@ export function RiskStatusActions({
         setReason("");
         router.refresh();
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Transition failed.");
+        setErr(errorText(e, "Transition failed."));
       }
     });
   }

@@ -19,6 +19,7 @@ import {
   getNotificationTemplateByName,
   interpolateTemplate,
 } from "./notifications";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const upsertRuleSchema = z.object({
   id: z.string().uuid().optional(),
@@ -59,13 +60,17 @@ export type UpsertRuleResult =
 export async function createNotificationRule(
   formData: FormData,
 ): Promise<UpsertRuleResult> {
+  return userFacing(async () => {
   return upsertNotificationRule(formData, false);
+});
 }
 
 export async function updateNotificationRule(
   formData: FormData,
 ): Promise<UpsertRuleResult> {
+  return userFacing(async () => {
   return upsertNotificationRule(formData, true);
+});
 }
 
 async function upsertNotificationRule(
@@ -173,6 +178,7 @@ const testSendSchema = z.object({
 export async function sendTestNotification(
   input: z.input<typeof testSendSchema>,
 ): Promise<TestSendResult> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = testSendSchema.safeParse(input);
@@ -228,7 +234,7 @@ export async function sendTestNotification(
         ? { ok: false, status: "failed", subject, body, error: sent.errorReason ?? "WhatsApp send failed" }
         : { ok: true, status: "sent", subject, body };
     } catch (e) {
-      return { ok: false, status: "failed", subject, body, error: e instanceof Error ? e.message : "WhatsApp send failed" };
+      return { ok: false, status: "failed", subject, body, error: errorText(e, "WhatsApp send failed") };
     }
   }
 
@@ -260,6 +266,7 @@ export async function sendTestNotification(
     };
   }
   return { ok: false, status: "failed", subject, body, error: result.errorReason ?? "Email send failed" };
+});
 }
 
 const TEST_VARIABLES: Record<string, string | number> = {

@@ -16,6 +16,7 @@ import { Loader2, Plus, Upload, X } from "lucide-react";
 import { completeDrawingRevisionUploadAction } from "@/lib/development/server/knowledge-base/kb-file-actions";
 import { uploadKbFile } from "@/components/development/knowledge-base/kb-upload";
 import { KB_UPLOAD_RULES } from "@/lib/development/knowledge-base/kb-upload-rules";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 interface AddRevisionButtonProps {
   drawingId: string;
@@ -61,7 +62,7 @@ export function AddRevisionButton({ drawingId }: AddRevisionButtonProps) {
       reset();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
+      setError(errorText(err, "Upload failed."));
       setBusy(false);
       setProgress(null);
     }

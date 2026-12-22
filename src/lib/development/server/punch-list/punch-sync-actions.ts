@@ -13,6 +13,7 @@ import {
 } from "@/lib/development/punch-list/punch-pure";
 import { checkRefs, insertItem, resolveItemRef, type PunchCtx } from "./punch-service";
 import { registerPunchPhoto, requestPunchPhotoUpload } from "./punch-sync-service";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Offline-queue entry points for the punch list (public RPCs). Org + actor from the
@@ -48,6 +49,7 @@ const createSchema = z.object({
 });
 
 export async function syncPunchCreateOpAction(input: z.input<typeof createSchema>): Promise<OpResult<{ id: string }>> {
+  return userFacing(async () => {
   const { c, mismatch } = await ctx(input?.queuedBy);
   const p = createSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid input." };
@@ -68,6 +70,7 @@ export async function syncPunchCreateOpAction(input: z.input<typeof createSchema
   });
   if (out.ok && !out.replayed) revalidatePath("/development-os/punch-list");
   return out;
+});
 }
 
 const transitionSchema = z.object({
@@ -80,6 +83,7 @@ const transitionSchema = z.object({
 });
 
 export async function syncPunchTransitionOpAction(input: z.input<typeof transitionSchema>): Promise<OpResult> {
+  return userFacing(async () => {
   const { c, mismatch } = await ctx(input?.queuedBy);
   const p = transitionSchema.safeParse(input);
   if (!p.success || (!p.data.itemId && !p.data.itemClientId)) return { ok: false, error: "Invalid snag." };
@@ -115,6 +119,7 @@ export async function syncPunchTransitionOpAction(input: z.input<typeof transiti
   });
   if (out.ok && !out.replayed) revalidatePath("/development-os/punch-list");
   return withConflictFlag(out);
+});
 }
 
 const photoSchema = z.object({
@@ -130,14 +135,17 @@ const photoSchema = z.object({
 });
 
 export async function requestPunchPhotoUploadAction(input: z.input<typeof photoSchema>) {
+  return userFacing(async () => {
   const { c, mismatch } = await ctx(input?.queuedBy);
   const p = photoSchema.safeParse(input);
   if (!p.success || (!p.data.itemId && !p.data.itemClientId)) return { ok: false as const, error: "Invalid upload." };
   if (mismatch) return wrongUserFail();
   return requestPunchPhotoUpload(c, p.data);
+});
 }
 
 export async function registerPunchPhotoUploadAction(input: z.input<typeof photoSchema> & { dryRun?: boolean }) {
+  return userFacing(async () => {
   const { c, mismatch } = await ctx(input?.queuedBy);
   const p = photoSchema.safeParse(input);
   if (!p.success || (!p.data.itemId && !p.data.itemClientId)) return { ok: false as const, error: "Invalid upload." };
@@ -148,4 +156,5 @@ export async function registerPunchPhotoUploadAction(input: z.input<typeof photo
     revalidatePath("/development-os/punch-list");
   }
   return r;
+});
 }

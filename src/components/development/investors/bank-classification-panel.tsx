@@ -7,6 +7,7 @@ import {
   rejectPayoutAccountAction,
   saveInvestorClassificationAction,
 } from "@/lib/development/server/investor-bank-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const inputCls = "rounded-sm border border-line-soft bg-surface px-3 py-1.5 text-xs";
 
@@ -23,7 +24,7 @@ export function BankRequestControls({ requestId }: { requestId: string }) {
       if (!res.ok) setError(res.error ?? "Failed.");
       else router.refresh();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -67,7 +68,7 @@ export function ClassificationForm({ investorId, initial }: { investorId: string
       setMsg(res.ok ? { ok: true, text: "Saved." } : { ok: false, text: res.error });
       if (res.ok) router.refresh();
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
+      setMsg({ ok: false, text: errorText(e) });
     } finally {
       setBusy(false);
     }

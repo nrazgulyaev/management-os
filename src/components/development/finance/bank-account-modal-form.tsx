@@ -13,6 +13,7 @@ import {
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { createBankAccount } from "@/lib/development/server/bank-account-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.4 — modal-driven CRUD for bank accounts.
@@ -86,7 +87,7 @@ export function BankAccountModalForm({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to add bank account");
+        setError(e instanceof Error ? errorText(e, "Failed to add bank account") : "Failed to add bank account");
       }
     });
   }

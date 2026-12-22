@@ -8,6 +8,7 @@ import { Field, selectCls, textareaCls } from "@/components/admin/form-shell";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { requestDataExport } from "@/lib/development/server/data-export/data-export-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Settings · Data export — enqueue a GDPR snapshot request.
@@ -61,7 +62,7 @@ export function RequestExportModalForm() {
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to request export");
+        setError(errorText(e, "Failed to request export"));
       }
     });
   }

@@ -18,6 +18,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { acknowledgeDrawingDistribution } from "@/lib/development/server/drawings/drawing-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const METHOD_OPTIONS = [
   { value: "whatsapp", label: "WhatsApp" },
@@ -61,7 +62,7 @@ export function AcknowledgeControl({
         router.refresh();
       } catch (e) {
         setErr(
-          e instanceof Error ? e.message : "Failed to clear acknowledgment.",
+          errorText(e, "Failed to clear acknowledgment."),
         );
       }
     });
@@ -82,7 +83,7 @@ export function AcknowledgeControl({
         setEditing(false);
         router.refresh();
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Failed to acknowledge.");
+        setErr(errorText(e, "Failed to acknowledge."));
       }
     });
   }

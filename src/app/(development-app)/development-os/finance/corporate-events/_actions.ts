@@ -21,6 +21,7 @@ import {
   recordCorporateEvent,
   updateCorporateEvent,
 } from "@/lib/development/server/corporate-event-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 export type CorporateEventResult = { ok: true } | { ok: false; error: string };
 
@@ -99,6 +100,7 @@ function parseCommon(formData: FormData):
 export async function createCorporateEventAction(
   formData: FormData,
 ): Promise<CorporateEventResult> {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const eventCode = String(formData.get("eventCode") ?? "").trim();
@@ -122,13 +124,15 @@ export async function createCorporateEventAction(
     revalidatePath("/development-os/finance/corporate-events");
     return { ok: true };
   } catch (err) {
-    return fail(err instanceof Error ? err.message : "Could not record event.");
+    return fail(errorText(err, "Could not record event."));
   }
+});
 }
 
 export async function updateCorporateEventAction(
   formData: FormData,
 ): Promise<CorporateEventResult> {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const id = String(formData.get("id") ?? "").trim();
@@ -150,13 +154,15 @@ export async function updateCorporateEventAction(
     revalidatePath("/development-os/finance/corporate-events");
     return { ok: true };
   } catch (err) {
-    return fail(err instanceof Error ? err.message : "Could not update event.");
+    return fail(errorText(err, "Could not update event."));
   }
+});
 }
 
 export async function deleteCorporateEventAction(
   formData: FormData,
 ): Promise<CorporateEventResult> {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const id = String(formData.get("id") ?? "").trim();
@@ -165,6 +171,7 @@ export async function deleteCorporateEventAction(
     revalidatePath("/development-os/finance/corporate-events");
     return { ok: true };
   } catch (err) {
-    return fail(err instanceof Error ? err.message : "Could not delete event.");
+    return fail(errorText(err, "Could not delete event."));
   }
+});
 }

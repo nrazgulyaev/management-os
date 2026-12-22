@@ -9,6 +9,7 @@ import {
   drainPendingPhotos,
 } from "@/lib/development/client/offline-queue";
 import { PhotoSyncStatus } from "@/components/field/photo-sync-status";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface QuickPhotoProject { id: string; name: string }
 export interface QuickPhotoUnit { id: string; projectId: string; name: string }
@@ -58,7 +59,7 @@ export function QuickPhotoClient({
       void drainPendingPhotos();
       setStatus("queued");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(errorText(e, "Unknown error"));
       setStatus("error");
     }
   }
