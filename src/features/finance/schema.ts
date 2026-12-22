@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { formBool } from "@/lib/forms/form-bool-pure";
 
-const moneyMinor = z.coerce.bigint();
+// Not z.coerce.bigint(): that reads an empty field as 0.
+const moneyMinor = z
+  .union([z.string().regex(/^-?\d+$/, "Enter an amount"), z.number().int(), z.bigint()])
+  .transform((v) => BigInt(v));
 const currency = z.string().length(3).toUpperCase();
 
 const optionalUuid = z.string().uuid().optional().or(z.literal(""));

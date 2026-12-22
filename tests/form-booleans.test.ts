@@ -24,3 +24,9 @@ test("a staff member can be deactivated and PPh21 switched off", () => {
   assert.equal(setStaffActiveSchema.parse({ id: "00000000-0000-4000-8000-000000000001", active: "false" }).active, false);
   assert.equal(orgPayrollSettingsSchema.parse({}).pph21Enabled, false);
 });
+
+test("an unreadable amount is refused, not posted as zero", () => {
+  const base = { expenseType: "repair", description: "x", currency: "USD", expenseDate: "2030-01-01" };
+  assert.equal(expenseLineSchema.safeParse({ ...base, amountMinor: "" }).success, false);
+  assert.equal(expenseLineSchema.parse({ ...base, amountMinor: "125050" }).amountMinor, 125050n);
+});
