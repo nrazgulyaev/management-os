@@ -21,7 +21,7 @@ export async function contextFor(persona) {
     const cookies = JSON.parse(readFileSync(path.join(OUT, "cookies.json"), "utf8"));
     await ctx.addCookies([{ ...cookies[persona], url: APP }]);
   }
-  await ctx.route((u) => !["localhost", "127.0.0.1"].includes(u.hostname), (r) => r.abort());
+  if (!process.env.NOROUTE) await ctx.route((u) => !["localhost", "127.0.0.1"].includes(u.hostname), (r) => r.abort());
   ctx.setDefaultTimeout(8_000);
   return (contexts[persona] = ctx);
 }

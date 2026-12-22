@@ -7,6 +7,7 @@ const page = await open(url);
 const f = "form:has([name=amountMajor])";
 const dq = () => rows(sql`select drawdown_number n, amount_usd_minor::text usd, status, organization_id o, due_date from capital_drawdowns where commitment_id = ${c.id} order by drawdown_number`);
 const before = (await dq()).length;
+const base = async () => (await dq()).length;
 
 await press(page, "Request capital call");
 await fill(page, { amountMajor: "-10", dueDate: "2027-01-31" }, f);
@@ -16,17 +17,14 @@ await goto(page, url); await press(page, "Request capital call");
 await fill(page, { amountMajor: "9999999", dueDate: "2027-01-31" }, f);
 await press(page, "Request call", { root: f });
 report("capital call (more than committed)", (await dq()).length === before, await notice(page));
+const n0 = (await dq()).length;
 await goto(page, url); await press(page, "Request capital call"); markLog();
 await fill(page, { amountMajor: "25000.50", dueDate: "2027-01-31" }, f);
 await press(page, "Request call", { root: f, dbl: true });
 let r = await dq();
-report("capital call (double click)", r.length === before + 1 && r.at(-1).usd === "2500050" && r.at(-1).o === ORG, `rows=${r.length - before} ${J(r.at(-1))} ${await notice(page)} ${newLog()}`);
+report("capital call (double click)", r.length === n0 + 1 && r.at(-1).usd === "2500050" && r.at(-1).o === ORG, `rows=${r.length - before} ${J(r.at(-1))} ${await notice(page)} ${newLog()}`);
 await goto(page, url);
-console.log((await dump(page, "main")).split("\n").filter((l) => l.startsWith("button")).join("; "));
-const confirmBtn = page.getByRole("button", { name: /confirm|receipt|received/i }).first();
-if (await confirmBtn.count()) {
-  await confirmBtn.click(); await page.waitForTimeout(800);
-  console.log(await dump(page, "main"));
-}
+await page.getByRole("button", { name: /confirm|mark received|receipt/i }).first().click(); await page.waitForTimeout(800);
+console.log(await dump(page, "main"));
 if (page.errors.length) console.log([...new Set(page.errors)].slice(0, 6));
 await done();

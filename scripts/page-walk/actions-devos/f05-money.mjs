@@ -1,0 +1,48 @@
+// Confirm a capital receipt, declare + execute a distribution, check the wallet.
+import { done, fill, goto, markLog, newLog, open, press, report, rows, notice, sql, ORG, text } from "./lib.mjs";
+const J = (v) => JSON.stringify(v, (k, x) => (typeof x === "bigint" ? String(x) : x));
+const [c] = await rows(sql`select c.id, c.investor_id, c.project_id from capital_commitments c where c.organization_id = ${ORG} and c.commitment_code like 'CM-%' and c.project_id is not null order by created_at desc limit 1`);
+const wallet = async () => (await rows(sql`select available_balance_usd_minor::text a, total_drawn_usd_minor::text d, total_returned_capital_usd_minor::text r from investor_wallets where commitment_id = ${c.id}`))[0];
+const page = await open(`/development-os/commitments/${c.id}`);
+const w0 = await wallet();
+await page.getByRole("button", { name: "Confirm receipt" }).first().click(); markLog();
+const f = "form:has([name=paymentMethod])";
+await fill(page, { paymentReference: "WIRE-77" }, f);
+await press(page, "Confirm receipt", { root: f, dbl: true });
+const w1 = await wallet();
+report("confirm capital receipt (double click)", !!w1 && BigInt(w1.a) - BigInt(w0?.a ?? 0) === 2500050n, `${J(w0)} -> ${J(w1)} ${await notice(page)} ${newLog()}`);
+
+const dq = () => rows(sql`select id, status, total_amount_usd_minor::text t, organization_id o from distributions where project_id = ${c.project_id} order by distribution_number`);
+const nd = "form:has([name=totalUsdMajor])";
+const declare = async (amount, dbl) => {
+  await goto(page, "/development-os/distributions/new");
+  await fill(page, { projectId: c.project_id, totalUsdMajor: amount }, nd);
+  await press(page, "Compute preview");
+  if (dbl !== null) await press(page, "Declare distribution", { dbl });
+};
+const n0 = (await dq()).length;
+await goto(page, "/development-os/distributions/new");
+await fill(page, { projectId: c.project_id, totalUsdMajor: "100", type: "profit_distribution", effectiveDate: "2026-12-31" }, nd);
+await press(page, "Compute preview");
+console.log("preview profit:", (await text(page)).replace(/\s+/g, " ").match(/(Preview|allocat).{0,300}/i)?.[0]);
+markLog();
+await declare("10000.25", true);
+let r = await dq();
+report("declare distribution (double click)", r.length === n0 + 1 && r.at(-1).t === "1000025" && r.at(-1).o === ORG, `rows=${r.length - n0} ${page.url()} ${await notice(page)} ${newLog()}`);
+const id = r.at(-1).id;
+await goto(page, `/development-os/distributions/${id}`); markLog();
+await press(page, "Execute distribution", { dbl: true });
+const w2 = await wallet();
+r = await dq();
+report("execute distribution (double click)", r.at(-1).status === "completed" && BigInt(w2.a) - BigInt(w1.a) === 1000025n, `${r.at(-1).status} wallet ${w1.a} -> ${w2.a} ${await notice(page)} ${newLog()}`);
+await goto(page, "/development-os/distributions/new");
+await fill(page, { projectId: c.project_id, totalUsdMajor: "99999999" }, nd);
+await press(page, "Compute preview");
+console.log("over preview:", (await text(page)).replace(/\s+/g, " ").match(/(unallocated|Preview failed).{0,200}/i)?.[0]);
+const [empty] = await rows(sql`select id from projects p where organization_id = ${ORG} and not exists (select 1 from capital_commitments c where c.project_id = p.id) limit 1`);
+await goto(page, "/development-os/distributions/new");
+await fill(page, { projectId: empty.id, totalUsdMajor: "5" }, nd);
+await press(page, "Compute preview");
+report("distribution preview (project without commitments)", !/went wrong/i.test(await text(page)), (await text(page)).replace(/\s+/g, " ").match(/(No |Preview|commitment).{0,200}/i)?.[0]);
+if (page.errors.length) console.log([...new Set(page.errors)].slice(0, 6));
+await done();
