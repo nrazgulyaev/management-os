@@ -134,7 +134,11 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
   const w = await seed();
   const state: ProxyState = { sw: readFileSync(path.join(__dirname, "sw-v1.fixture.js"), "utf8") };
   const server = await proxy(state);
-  const context = await browser.newContext({ baseURL: `http://localhost:${PROXY_PORT}` });
+  // Its own browser process: a tab that hangs after the swap (see below) cannot be
+  // closed, would block every later test in a shared browser, and has to be killed.
+  const proc = await browser.browserType().launchServer();
+  const own = await browser.browserType().connect(proc.wsEndpoint());
+  const context = await own.newContext({ baseURL: `http://localhost:${PROXY_PORT}` });
   let page = await context.newPage();
   try {
     await signIn(page, w.a);
@@ -145,13 +149,12 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
     await page.reload();
     const names = () => page.evaluate(() => caches.keys());
     await expect.poll(names).toContain("arconique-v1-dynamic");
-    await goOffline(context, page);
+    await setOnLine(page, false);
     await page.getByPlaceholder(/Master bath \| Cracked tile/).fill("Bath | Survives the upgrade | tiling");
     await page.getByRole("button", { name: "Add all" }).click();
     await expectWaiting(page, 1);
 
     state.sw = null; // deploy: /sw.js is now the current worker
-    await context.setOffline(false);
     await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); });
     // Chromium activates a waiting worker once the old one is idle: the user
     // leaving the app and coming back.
@@ -164,6 +167,7 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
     try {
       await page.goto(punchUrl(w), { timeout: 10_000 });
     } catch {
+      console.log("HUNG-FIRST");
       page = await context.newPage();
       await page.goto(punchUrl(w), { timeout: 20_000 });
     }
@@ -181,9 +185,11 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
     await context.setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expectWaiting(page, 0);
-    expect(await count(sql`select count(*)::int n from punch_items where organization_id = ${w.orgId} and description = 'Survives the upgrade'`)).toBe(1);
+    // This page's banner covers the inspection only; the punch item may still be on its way.
+    await expect.poll(() => count(sql`select count(*)::int n from punch_items where organization_id = ${w.orgId} and description = 'Survives the upgrade'`)).toBe(1);
+    await expect.poll(async () => (await deviceQueue(page)).ops.length).toBe(0);
   } finally {
-    await context.close();
+    await proc.kill();
     server.closeAllConnections();
     server.close();
   }
