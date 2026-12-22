@@ -10,6 +10,7 @@ import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { quoteDynamicStay, createQuoteLog } from "@/features/dynamic-pricing/services";
 import { buildHoldSnapshotFromQuote, canCreateHold } from "./hold-pure";
+import { withVillaLock } from "@/features/availability/occupancy";
 import {
   defaultHoldExpiry,
   generateHoldToken,
@@ -152,19 +153,6 @@ export async function createDirectBookingOnBehalfAction(
     };
   }
 
-  // Race guard — re-check availability against bookings + blocks.
-  const avail = await assertHoldDatesStillAvailable(
-    data.villaId,
-    data.checkIn,
-    data.checkOut,
-  );
-  if (!avail.available) {
-    return {
-      ok: false,
-      error: "Those dates were taken while you were filling this in.",
-    };
-  }
-
   // Tokens + codes (operator holds use the same shape as public holds so
   // the guest can still receive a stay link).
   const rawToken = generateHoldToken();
@@ -207,7 +195,13 @@ export async function createDirectBookingOnBehalfAction(
     })),
   });
 
-  const hold = await insertHold({
+  // Checked and held under one lock, so two people cannot hold the same nights.
+  const hold = await withVillaLock(data.villaId, async (tx) => {
+    const avail = await assertHoldDatesStillAvailable(
+      data.villaId, data.checkIn, data.checkOut, undefined, undefined, tx,
+    );
+    if (!avail.available) return "taken" as const;
+    return insertHold({
     organizationId,
     holdCode,
     holdTokenHash: tokenHash,
@@ -226,7 +220,11 @@ export async function createDirectBookingOnBehalfAction(
     quoteSnapshotJson: snapshot,
     status: "active",
     expiresAt,
+  }, tx);
   });
+  if (hold === "taken") {
+    return { ok: false, error: "Those dates were taken while you were filling this in." };
+  }
   if (!hold) return { ok: false, error: "Could not create the hold." };
 
   await createInternalHoldBlockForDirectHold(hold.id, me?.id ?? null);

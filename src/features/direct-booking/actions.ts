@@ -8,6 +8,7 @@ import {
   bookings,
 } from "@/lib/db/schema/bookings";
 import { directBookingRequests } from "@/lib/db/schema/direct-booking";
+import { unavailableMessage, withVillaLock } from "@/features/availability/occupancy";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
@@ -25,6 +26,7 @@ import { queueNotification } from "@/features/notifications/services";
 import {
   releaseInternalHoldBlockForDirectHold,
   syncHoldStatusToCalendarBlock,
+  assertHoldDatesStillAvailable,
 } from "./availability";
 import { holdIsActive } from "./hold-pure";
 import {
@@ -278,7 +280,12 @@ export async function convertDirectBookingRequestToBookingAction(
   const grossMajor = (totalMinor / 100n).toString() + "." +
     String(totalMinor % 100n).padStart(2, "0");
 
-  const [bookingRow] = await db
+  const bookingRow = await withVillaLock(request.villaId, async (tx) => {
+    const avail = await assertHoldDatesStillAvailable(
+      request.villaId, hold.checkIn, hold.checkOut, hold.id, undefined, tx,
+    );
+    if (!avail.available) return { refused: unavailableMessage(avail.reason) };
+    const [row] = await tx
     .insert(bookings)
     .values({
       organizationId,
@@ -302,6 +309,9 @@ export async function convertDirectBookingRequestToBookingAction(
       notes: request.specialRequests ?? null,
     })
     .returning({ id: bookings.id, bookingCode: bookings.bookingCode });
+    return row;
+  });
+  if (bookingRow && "refused" in bookingRow) return { ok: false, error: bookingRow.refused! };
   if (!bookingRow) {
     return { ok: false, error: "Booking insert failed." };
   }

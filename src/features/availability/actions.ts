@@ -6,6 +6,13 @@ import { getDb } from "@/lib/db/client";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { bookings } from "@/lib/db/schema/bookings";
+import {
+  findVillaConflicts,
+  unavailableMessage,
+  unavailableReason,
+  withVillaLock,
+} from "./occupancy";
+import { blockNights } from "./villa-availability";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
@@ -17,7 +24,6 @@ import {
   createCalendarBlockSchema,
 } from "./schema";
 import {
-  detectAvailabilityConflicts,
   syncBookingCalendarBlock,
 } from "./services";
 import type { ActionResult } from "@/features/projects/actions";
@@ -47,36 +53,6 @@ export async function createVillaCalendarBlockAction(
 
   const startsAt = new Date(parsed.data.startsAt);
   const endsAt = new Date(parsed.data.endsAt);
-  const conflicts = await detectAvailabilityConflicts(
-    parsed.data.villaId,
-    startsAt,
-    endsAt,
-  );
-  if (conflicts.length > 0) {
-    return {
-      ok: false,
-      error: `Conflicts with ${conflicts.length} existing block(s).`,
-    };
-  }
-
-  // A booking need not have a calendar block, so look at the bookings too.
-  const [booked] = await db
-    .select({ code: bookings.bookingCode })
-    .from(bookings)
-    .where(
-      and(
-        eq(bookings.villaId, parsed.data.villaId),
-        eq(bookings.organizationId, organizationId),
-        notInArray(bookings.status, ["cancelled", "no_show", "checked_out"]),
-        lt(bookings.checkIn, endsAt.toISOString().slice(0, 10)),
-        gt(bookings.checkOut, startsAt.toISOString().slice(0, 10)),
-      ),
-    )
-    .limit(1);
-  if (booked) {
-    return { ok: false, error: `Conflicts with booking ${booked.code} on those nights.` };
-  }
-
   // Tenant scope: the villaId is the cross-org vector. Villas carry no org
   // column — resolve via projects.organization_id and reject foreign/missing
   // villas before any insert (also resolves project_id when not supplied).
@@ -91,7 +67,23 @@ export async function createVillaCalendarBlockAction(
   }
   const projectId = parsed.data.projectId ?? v.projectId ?? null;
 
-  const [row] = await db
+  const [from, to] = blockNights(startsAt, endsAt);
+  const saved = await withVillaLock(parsed.data.villaId, async (tx) => {
+    // A guest who has already left does not stop work on the villa, and a block
+    // needs no cleaning time around it.
+    const conflict = (await findVillaConflicts(tx, { villaId: parsed.data.villaId, from, to })).find(
+      (c) => c.bookingStatus !== "checked_out" && c.reason !== "turnover",
+    );
+    if (conflict) {
+      if (conflict.source !== "booking") return { refused: unavailableMessage(unavailableReason(conflict)) };
+      const [b] = await tx
+        .select({ code: bookings.bookingCode })
+        .from(bookings)
+        .where(and(eq(bookings.id, conflict.sourceId!), eq(bookings.organizationId, organizationId)))
+        .limit(1);
+      return { refused: `Conflicts with booking ${b?.code ?? ""} on those nights.` };
+    }
+    const [row] = await tx
     .insert(villaCalendarBlocks)
     .values({
       organizationId,
@@ -110,12 +102,16 @@ export async function createVillaCalendarBlockAction(
       createdBy: me?.id ?? null,
     })
     .returning({ id: villaCalendarBlocks.id });
+    return { id: row!.id };
+  });
+  if ("refused" in saved) return { ok: false, error: saved.refused! };
+  const blockId = saved.id;
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "availability.block.create",
     entityType: "villa_calendar_block",
-    entityId: row!.id,
+    entityId: blockId,
     after: {
       villaId: parsed.data.villaId,
       blockType: parsed.data.blockType,
@@ -126,7 +122,7 @@ export async function createVillaCalendarBlockAction(
 
   revalidatePath("/dashboard/availability");
   revalidatePath("/dashboard/availability/blocks");
-  return { ok: true, blockId: row!.id };
+  return { ok: true, blockId };
 }
 
 export async function cancelVillaCalendarBlockAction(
@@ -235,31 +231,26 @@ export async function assignBookingToVillaAction(
     return { ok: false, error: "Target villa not found." };
   }
 
-  const startsAt = new Date(`${booking.checkIn as unknown as string}T00:00:00.000Z`);
-  const endsAt = new Date(`${booking.checkOut as unknown as string}T00:00:00.000Z`);
-  // We pass the booking's *current* block id (if any) as exclude so re-pointing
-  // back to the same villa doesn't fight itself.
-  const conflicts = await detectAvailabilityConflicts(
-    parsed.data.villaId,
-    startsAt,
-    endsAt,
-  );
-  if (conflicts.length > 0) {
-    return {
-      ok: false,
-      error: `Target villa has ${conflicts.length} conflicting block(s).`,
-    };
-  }
-
-  await db
-    .update(bookings)
-    .set({ villaId: parsed.data.villaId, updatedAt: new Date() })
-    .where(
-      and(
-        eq(bookings.id, parsed.data.bookingId),
-        eq(bookings.organizationId, organizationId),
-      ),
-    );
+  const refused = await withVillaLock([booking.villaId, parsed.data.villaId], async (tx) => {
+    const [conflict] = await findVillaConflicts(tx, {
+      villaId: parsed.data.villaId,
+      from: booking.checkIn,
+      to: booking.checkOut,
+      exclude: { bookingId: booking.id },
+    });
+    if (conflict) return unavailableMessage(unavailableReason(conflict));
+    await tx
+      .update(bookings)
+      .set({ villaId: parsed.data.villaId, updatedAt: new Date() })
+      .where(
+        and(
+          eq(bookings.id, parsed.data.bookingId),
+          eq(bookings.organizationId, organizationId),
+        ),
+      );
+    return null;
+  });
+  if (refused) return { ok: false, error: refused };
 
   // Re-sync — the existing block (if any) gets updated to the new villa.
   await syncBookingCalendarBlock(parsed.data.bookingId, me?.id ?? null);

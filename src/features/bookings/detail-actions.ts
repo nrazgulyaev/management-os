@@ -16,6 +16,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import { assertHoldDatesStillAvailable } from "@/features/direct-booking/availability";
+import { unavailableMessage, withVillaLock } from "@/features/availability/occupancy";
 import { resyncBookingCalendarBlock } from "@/features/availability/services";
 import { requireOrgId } from "@/features/auth/require-org";
 import type { ActionResult } from "@/features/projects/actions";
@@ -266,39 +267,22 @@ export async function extendBookingStayAction(
   }
   if (newCheckOut === bk.checkOut) return { ok: true };
 
-  const conflict = await db
-    .select({ id: bookings.id })
-    .from(bookings)
-    .where(
-      and(
-        eq(bookings.organizationId, organizationId),
-        eq(bookings.villaId, bk.villaId),
-        ne(bookings.id, bookingId),
-        sql`${bookings.checkOut} > ${bk.checkIn}`,
-        sql`${bookings.checkIn} < ${newCheckOut}`,
-        sql`${bookings.status} NOT IN ('cancelled','no_show')`,
-      ),
-    )
-    .limit(1);
-  if (conflict.length > 0) {
-    return { ok: false, error: "Those dates overlap another booking on this villa." };
-  }
-
-  // The added nights may also be held or blocked (owner stay, maintenance).
-  if (newCheckOut > bk.checkOut) {
-    const avail = await assertHoldDatesStillAvailable(
-      bk.villaId, bk.checkOut, newCheckOut, undefined, bookingId,
-    );
-    if (!avail.available) {
-      return { ok: false, error: "The villa is held or blocked for those extra nights." };
-    }
-  }
-
   const nights = differenceInCalendarDays(new Date(newCheckOut), new Date(bk.checkIn));
-  await db
-    .update(bookings)
-    .set({ checkOut: newCheckOut, nights, updatedAt: new Date() })
-    .where(and(eq(bookings.id, bookingId), eq(bookings.organizationId, organizationId)));
+  const refused = await withVillaLock(bk.villaId, async (tx) => {
+    // Only the added nights are checked: a stay can always be shortened.
+    if (newCheckOut > bk.checkOut) {
+      const avail = await assertHoldDatesStillAvailable(
+        bk.villaId, bk.checkOut, newCheckOut, undefined, bookingId, tx,
+      );
+      if (!avail.available) return unavailableMessage(avail.reason);
+    }
+    await tx
+      .update(bookings)
+      .set({ checkOut: newCheckOut, nights, updatedAt: new Date() })
+      .where(and(eq(bookings.id, bookingId), eq(bookings.organizationId, organizationId)));
+    return null;
+  });
+  if (refused) return { ok: false, error: refused };
 
   const me = await getCurrentAppUser();
   await recordAuditEvent({

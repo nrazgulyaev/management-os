@@ -13,6 +13,12 @@ import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { ownershipShares } from "@/lib/db/schema/ownership";
 import { appUsersOwners } from "@/lib/db/schema/access-grants";
+import {
+  findVillaConflicts,
+  unavailableMessage,
+  unavailableReason,
+  withVillaLock,
+} from "@/features/availability/occupancy";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
@@ -606,7 +612,22 @@ export async function approveOwnerStayRequestAction(
   // Materialise the calendar block.
   const startsAt = new Date(`${req.requestedStart as unknown as string}T00:00:00.000Z`);
   const endsAt = new Date(`${req.requestedEnd as unknown as string}T00:00:00.000Z`);
-  const [block] = await db
+  const saved = await withVillaLock(req.villaId, async (tx) => {
+  const [conflict] = await findVillaConflicts(tx, {
+    villaId: req.villaId,
+    from: req.requestedStart,
+    to: req.requestedEnd,
+    exclude: { ownerStayId: req.id },
+  });
+  if (conflict) {
+    return {
+      refused:
+        conflict.source === "booking"
+          ? "A guest is booked on those nights. Move the guest to another villa first."
+          : unavailableMessage(unavailableReason(conflict)),
+    };
+  }
+  const [block] = await tx
     .insert(villaCalendarBlocks)
     .values({
       organizationId,
@@ -626,7 +647,7 @@ export async function approveOwnerStayRequestAction(
     })
     .returning({ id: villaCalendarBlocks.id });
 
-  await db
+  await tx
     .update(ownerStayRequests)
     .set({
       status: "approved",
@@ -638,6 +659,9 @@ export async function approveOwnerStayRequestAction(
       updatedAt: new Date(),
     })
     .where(eq(ownerStayRequests.id, req.id));
+  return { blockId: block!.id };
+  });
+  if ("refused" in saved) return { ok: false, error: saved.refused! };
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
@@ -645,7 +669,7 @@ export async function approveOwnerStayRequestAction(
     entityType: "owner_stay_request",
     entityId: req.id,
     before: { status: req.status },
-    after: { status: "approved", calendarBlockId: block!.id },
+    after: { status: "approved", calendarBlockId: saved.blockId },
   });
 
   try {
@@ -661,7 +685,7 @@ export async function approveOwnerStayRequestAction(
   revalidatePath("/owner/stays");
   revalidatePath("/dashboard/owner-stays");
   revalidatePath("/dashboard/availability");
-  return { ok: true, calendarBlockId: block!.id };
+  return { ok: true, calendarBlockId: saved.blockId };
 }
 
 export async function rejectOwnerStayRequestAction(

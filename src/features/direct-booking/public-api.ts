@@ -6,6 +6,7 @@ import { directBookingRequests } from "@/lib/db/schema/direct-booking";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { quoteDynamicStay } from "@/features/dynamic-pricing/services";
 import { createQuoteLog } from "@/features/dynamic-pricing/services";
+import { withVillaLock } from "@/features/availability/occupancy";
 import {
   buildHoldSnapshotFromQuote,
   canCreateHold,
@@ -160,20 +161,6 @@ export async function handleCreateHold(args: {
     };
   }
 
-  // Availability check (defends against race between quote + insert).
-  const avail = await assertHoldDatesStillAvailable(
-    data.villaId,
-    data.checkIn,
-    data.checkOut,
-  );
-  if (!avail.available) {
-    return {
-      ok: false,
-      status: 409,
-      body: { ok: false, reason: "unavailable" },
-    };
-  }
-
   // Lookup villa to get project id.
   const db = getDb();
   if (!db) {
@@ -246,7 +233,13 @@ export async function handleCreateHold(args: {
     })),
   });
 
-  const hold = await insertHold({
+  // Checked and held under one lock, so two people cannot hold the same nights.
+  const hold = await withVillaLock(data.villaId, async (tx) => {
+    const avail = await assertHoldDatesStillAvailable(
+      data.villaId, data.checkIn, data.checkOut, undefined, undefined, tx,
+    );
+    if (!avail.available) return "taken" as const;
+    return insertHold({
     holdCode,
     holdTokenHash: tokenHash,
     tokenPrefix,
@@ -267,7 +260,11 @@ export async function handleCreateHold(args: {
     expiresAt,
     sourceIpHash: hashPublicIp(args.ip),
     userAgentHash: hashUserAgent(args.userAgent),
+  }, tx);
   });
+  if (hold === "taken") {
+    return { ok: false, status: 409, body: { ok: false, reason: "unavailable" } };
+  }
   if (!hold) {
     return {
       ok: false,

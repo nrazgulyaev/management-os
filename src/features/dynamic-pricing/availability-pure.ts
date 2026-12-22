@@ -19,6 +19,7 @@ export type AvailabilityReason =
   | "out_of_order"
   | "channel_hold"
   | "stop_sell"
+  | "turnover"
   | "min_los"
   | "unavailable";
 
@@ -90,6 +91,8 @@ export function availabilityLabelForAdmin(
       return { label: "Channel hold", tone: "neutral" };
     case "stop_sell":
       return { label: "Stop sell", tone: "danger" };
+    case "turnover":
+      return { label: "Cleaning time", tone: "neutral" };
     case "min_los":
       return { label: "Min stay", tone: "warning" };
     case "unavailable":
@@ -124,113 +127,4 @@ export function detectBlockedNights(
   nightly: ReadonlyArray<NightlyAvailability>,
 ): string[] {
   return nightly.filter((n) => !n.available).map((n) => n.date);
-}
-
-/**
- * Pure: walk a date range and merge every input into a single
- * `nightly: NightlyAvailability[]` array.
- *
- * Precedence (first-match wins):
- *   1. confirmed bookings (guest_booking)
- *   2. owner stays in approved/completed status
- *   3. maintenance blocks / out-of-order
- *   4. internal_hold / channel_hold
- *   5. stop-sell rules
- *   6. otherwise available
- */
-export function summarizeAvailabilityForRange(input: {
-  startDate: string;
-  endDate: string;
-  bookings: ReadonlyArray<RawBookingInput>;
-  blocks: ReadonlyArray<RawBlockInput>;
-  ownerStays: ReadonlyArray<RawOwnerStayInput>;
-  stopSells: ReadonlyArray<RawStopSellInput>;
-  channelKey: string;
-}): NightlyAvailability[] {
-  const out: NightlyAvailability[] = [];
-  const nights = enumerateStayNights(input.startDate, input.endDate);
-  for (const date of nights) {
-    out.push({
-      date,
-      ...resolveNight(date, input),
-    });
-  }
-  return out;
-}
-
-function resolveNight(
-  date: string,
-  input: {
-    bookings: ReadonlyArray<RawBookingInput>;
-    blocks: ReadonlyArray<RawBlockInput>;
-    ownerStays: ReadonlyArray<RawOwnerStayInput>;
-    stopSells: ReadonlyArray<RawStopSellInput>;
-    channelKey: string;
-  },
-): { available: boolean; reason: AvailabilityReason } {
-  // Bookings.
-  for (const b of input.bookings) {
-    if (
-      ["confirmed", "checked_in", "checked_out"].includes(b.status) &&
-      date >= b.checkIn &&
-      date < b.checkOut
-    ) {
-      return { available: false, reason: "guest_booking" };
-    }
-  }
-  // Owner stays.
-  for (const s of input.ownerStays) {
-    if (
-      ["approved", "completed"].includes(s.status) &&
-      date >= s.requestedStart &&
-      date < s.requestedEnd
-    ) {
-      return { available: false, reason: "owner_stay" };
-    }
-  }
-  // Calendar blocks.
-  for (const blk of input.blocks) {
-    const startsAt =
-      blk.startsAt instanceof Date ? blk.startsAt : new Date(blk.startsAt);
-    const endsAt =
-      blk.endsAt instanceof Date ? blk.endsAt : new Date(blk.endsAt);
-    const day = parseIsoDate(date);
-    if (!day) continue;
-    if (
-      day.getTime() >= startsAt.getTime() &&
-      day.getTime() < endsAt.getTime()
-    ) {
-      const reason = mapBlockType(blk.blockType);
-      return { available: false, reason };
-    }
-  }
-  // Stop-sell rules.
-  for (const r of input.stopSells) {
-    if (date < r.startsOn) continue;
-    if (date > r.endsOn) continue;
-    if (r.channelKey && r.channelKey !== input.channelKey) continue;
-    return { available: false, reason: "stop_sell" };
-  }
-  return { available: true, reason: "available" };
-}
-
-function mapBlockType(blockType: string): AvailabilityReason {
-  switch (blockType) {
-    case "guest_booking":
-      return "guest_booking";
-    case "owner_stay":
-      return "owner_stay";
-    case "maintenance_block":
-    case "deep_cleaning":
-    case "inspection":
-      return "maintenance_block";
-    case "out_of_order":
-      return "out_of_order";
-    case "internal_hold":
-      return "internal_hold";
-    case "channel_hold":
-      return "channel_hold";
-    default:
-      return "unavailable";
-  }
 }

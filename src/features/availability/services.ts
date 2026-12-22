@@ -22,12 +22,9 @@ import {
 import { villas, projects as projectsTable } from "@/lib/db/schema/projects";
 import { bookings } from "@/lib/db/schema/bookings";
 import { requireOrgId } from "@/features/auth/require-org";
-import {
-  bookingDatesToBlockRange,
-  detectConflicts,
-  hasConflict,
-  type CalendarBlockLike,
-} from "./calendar";
+import { bookingDatesToBlockRange } from "./calendar";
+import { freeVillaIds } from "./occupancy";
+import { addDaysIso, baliDate } from "./villa-availability";
 
 // -----------------------------------------------------------------------------
 // Read APIs
@@ -118,89 +115,7 @@ export async function listVillaCalendarBlocks(opts?: {
 }
 
 /**
- * Pull blocks for one villa over a window — used by `getVillaAvailability`,
- * conflict detection, and the per-villa calendar UI. Returns DB rows shaped
- * for the pure helpers in `calendar.ts`.
- */
-export async function loadActiveBlocksForVilla(
-  villaId: string,
-  rangeStart: Date,
-  rangeEnd: Date,
-): Promise<CalendarBlockLike[]> {
-  const db = getDb();
-  if (!db) return [];
-  const rows = await db
-    .select({
-      id: villaCalendarBlocks.id,
-      villaId: villaCalendarBlocks.villaId,
-      blockType: villaCalendarBlocks.blockType,
-      status: villaCalendarBlocks.status,
-      startsAt: villaCalendarBlocks.startsAt,
-      endsAt: villaCalendarBlocks.endsAt,
-    })
-    .from(villaCalendarBlocks)
-    .where(
-      and(
-        eq(villaCalendarBlocks.villaId, villaId),
-        eq(villaCalendarBlocks.status, "active"),
-        // A row overlaps [rangeStart, rangeEnd) iff
-        // row.startsAt < rangeEnd AND row.endsAt > rangeStart.
-        lt(villaCalendarBlocks.startsAt, rangeEnd),
-        gt(villaCalendarBlocks.endsAt, rangeStart),
-      ),
-    )
-    .orderBy(asc(villaCalendarBlocks.startsAt));
-  return rows;
-}
-
-export interface VillaAvailability {
-  villaId: string;
-  rangeStart: string;
-  rangeEnd: string;
-  available: boolean;
-  conflictingBlocks: CalendarBlockLike[];
-}
-
-export async function getVillaAvailability(
-  villaId: string,
-  rangeStart: Date,
-  rangeEnd: Date,
-): Promise<VillaAvailability> {
-  const blocks = await loadActiveBlocksForVilla(villaId, rangeStart, rangeEnd);
-  const conflicts = detectConflicts(blocks, {
-    villaId,
-    startsAt: rangeStart,
-    endsAt: rangeEnd,
-  });
-  return {
-    villaId,
-    rangeStart: rangeStart.toISOString(),
-    rangeEnd: rangeEnd.toISOString(),
-    available: conflicts.length === 0,
-    conflictingBlocks: conflicts,
-  };
-}
-
-export async function detectAvailabilityConflicts(
-  villaId: string,
-  rangeStart: Date,
-  rangeEnd: Date,
-  excludeBlockId?: string,
-): Promise<CalendarBlockLike[]> {
-  const blocks = await loadActiveBlocksForVilla(villaId, rangeStart, rangeEnd);
-  return detectConflicts(blocks, {
-    villaId,
-    startsAt: rangeStart,
-    endsAt: rangeEnd,
-    excludeBlockId,
-  });
-}
-
-/**
- * List villas with no conflicting active block in [rangeStart, rangeEnd).
- * Two queries: (1) candidate villas, (2) active blocks intersecting the
- * window. Then filter in memory using the pure helper. Cheaper than a
- * NOT EXISTS subquery for the typical 50-villa portfolio.
+ * The company's villas that are free for every night the window touches.
  */
 export async function listAvailableVillas(opts: {
   projectId?: string;
@@ -236,41 +151,16 @@ export async function listAvailableVillas(opts: {
 
   if (allVillas.length === 0) return [];
 
-  const villaIds = allVillas.map((v) => v.id);
-  const candidateBlocks = await db
-    .select({
-      id: villaCalendarBlocks.id,
-      villaId: villaCalendarBlocks.villaId,
-      blockType: villaCalendarBlocks.blockType,
-      status: villaCalendarBlocks.status,
-      startsAt: villaCalendarBlocks.startsAt,
-      endsAt: villaCalendarBlocks.endsAt,
-    })
-    .from(villaCalendarBlocks)
-    .where(
-      and(
-        inArray(villaCalendarBlocks.villaId, villaIds),
-        eq(villaCalendarBlocks.status, "active"),
-        lt(villaCalendarBlocks.startsAt, opts.rangeEnd),
-        gt(villaCalendarBlocks.endsAt, opts.rangeStart),
-      ),
-    );
-
+  const free = await freeVillaIds(
+    db,
+    allVillas.map((v) => v.id),
+    baliDate(opts.rangeStart),
+    // The last moment of the window decides the last night.
+    addDaysIso(baliDate(new Date(opts.rangeEnd.getTime() - 1)), 1),
+  );
   return allVillas
-    .filter(
-      (v) =>
-        !hasConflict(candidateBlocks, {
-          villaId: v.id,
-          startsAt: opts.rangeStart,
-          endsAt: opts.rangeEnd,
-        }),
-    )
-    .map((v) => ({
-      id: v.id,
-      unitCode: v.unitCode,
-      projectId: v.projectId,
-      projectName: v.projectName ?? null,
-    }));
+    .filter((v) => free.has(v.id))
+    .map((v) => ({ ...v, projectName: v.projectName ?? null }));
 }
 
 // -----------------------------------------------------------------------------

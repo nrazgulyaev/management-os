@@ -7,7 +7,8 @@ import {
   quoteDynamicCalendar,
   quoteDynamicStay,
 } from "@/features/dynamic-pricing/services";
-import { summarizeAvailabilityForRange } from "@/features/dynamic-pricing/availability-pure";
+import { loadOccupancyFacts, withVillaLock } from "@/features/availability/occupancy";
+import { villaNights } from "@/features/availability/villa-availability";
 import { enumerateStayNights } from "@/features/dynamic-pricing/quote-pure";
 import { buildHoldSnapshotFromQuote, canCreateHold } from "@/features/direct-booking/hold-pure";
 import {
@@ -141,21 +142,8 @@ export async function getPartnerAvailability(orgId: string, villaId: string, fro
     }
   } else {
     engine = "calendar_blocks";
-    const db = getDb()!;
-    const [bk, bl, os] = await Promise.all([
-      db.execute(sql`SELECT check_in::text AS "checkIn", check_out::text AS "checkOut", status FROM bookings WHERE villa_id = ${villaId}::uuid AND check_out >= ${from}::date AND check_in <= ${to}::date`),
-      db.execute(sql`SELECT starts_at AS "startsAt", ends_at AS "endsAt", block_type AS "blockType" FROM villa_calendar_blocks WHERE villa_id = ${villaId}::uuid AND status = 'active'`),
-      db.execute(sql`SELECT requested_start::text AS "requestedStart", requested_end::text AS "requestedEnd", status FROM owner_stay_requests WHERE villa_id = ${villaId}::uuid`),
-    ]);
-    const merged = summarizeAvailabilityForRange({
-      startDate: from,
-      endDate: to,
-      bookings: rowsOf(bk),
-      blocks: rowsOf(bl),
-      ownerStays: rowsOf(os),
-      stopSells: [],
-      channelKey: "direct",
-    });
+    const facts = (await loadOccupancyFacts(getDb()!, [villaId], from, to)).get(villaId);
+    const merged = facts ? villaNights(facts, from, to, { now: new Date() }) : [];
     for (const n of merged) byDate.set(n.date, n.available);
   }
   const nights = wanted.map((date) => ({ date, available: byDate.get(date) ?? false }));
@@ -323,13 +311,17 @@ export async function createPartnerInquiry(args: {
       channelKey: "direct", nightly,
     });
     if (!guard.ok) throw new PartnerApiError(409, "not_available", "These dates are not available", { reason: guard.reason });
-    const avail = await assertHoldDatesStillAvailable(body.villa_id, body.check_in, body.check_out);
-    if (!avail.available) throw new PartnerApiError(409, "not_available", "These dates are not available");
 
     const rawToken = generateHoldToken(); // never returned: partners have no guest checkout link
     const expiresAt = defaultHoldExpiry(INQUIRY_HOLD_MINUTES);
     const holdCode = `HLD-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-    const hold = await insertHold({
+    const ruleSetId = quote.ruleSet.id;
+    const hold = await withVillaLock(body.villa_id, async (tx) => {
+      const avail = await assertHoldDatesStillAvailable(
+        body.villa_id, body.check_in, body.check_out, undefined, undefined, tx,
+      );
+      if (!avail.available) throw new PartnerApiError(409, "not_available", "These dates are not available");
+      return insertHold({
       holdCode,
       holdTokenHash: hashHoldToken(rawToken),
       tokenPrefix: holdTokenPrefix(rawToken),
@@ -348,12 +340,13 @@ export async function createPartnerInquiry(args: {
       quoteSnapshotJson: buildHoldSnapshotFromQuote({
         available: stay.available, reason: stay.reason, totalMinor: stay.totalMinor,
         averageNightlyMinor: stay.averageNightlyMinor, nights: stay.nights, currency: stay.currency,
-        channelKey: "direct", ruleSetId: quote.ruleSet.id, nightly,
+        channelKey: "direct", ruleSetId, nightly,
       }),
       status: "active",
       expiresAt,
       sourceIpHash: null,
       userAgentHash: null,
+    }, tx);
     });
     if (!hold) throw new PartnerApiError(500, "internal_error", "Could not create the hold");
     holdId = hold.id;

@@ -1,5 +1,11 @@
 import "server-only";
 
+import {
+  findVillaConflicts,
+  unavailableMessage,
+  unavailableReason,
+  withVillaLock,
+} from "@/features/availability/occupancy";
 import { differenceInCalendarDays } from "date-fns";
 import { and, desc, eq, gt, isNull, lt, ne } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
@@ -564,7 +570,16 @@ export async function materialiseCalendarEventAsBooking(
     const bookingCode = externalBookingCode(feed.id, ev.externalUid);
     let inserted: { id: string } | undefined;
     try {
-      [inserted] = await db
+      const saved = await withVillaLock(feed.villaId, async (tx) => {
+        const [conflict] = await findVillaConflicts(tx, {
+          villaId: feed.villaId,
+          from: ev.checkIn,
+          to: ev.checkOut,
+          // The event already holds these nights through its own block.
+          exclude: { blockSourceId: ev.id },
+        });
+        if (conflict) return { refused: unavailableMessage(unavailableReason(conflict)) };
+        const [row] = await tx
         .insert(bookings)
         .values({
           organizationId,
@@ -590,6 +605,10 @@ export async function materialiseCalendarEventAsBooking(
             : `Imported from calendar feed (${feed.feedName})`,
         })
         .returning({ id: bookings.id });
+        return row;
+      });
+      if (saved && "refused" in saved) return { error: saved.refused };
+      inserted = saved;
     } catch (err) {
       // PROD-5 — a concurrent click (or a legacy row) already holds this code:
       // link to that booking instead of crashing the page.

@@ -30,7 +30,8 @@ import {
   quoteStay,
   type QuoteStay,
 } from "./quote-pure";
-import { summarizeAvailabilityForRange } from "./availability-pure";
+import { loadOccupancyFacts } from "@/features/availability/occupancy";
+import { baliDate, villaNights } from "@/features/availability/villa-availability";
 import type {
   ChannelRule,
   CloseOutRule,
@@ -489,70 +490,20 @@ export async function quoteDynamicStay(
     };
   }
   const bundle = await loadBundle(ruleSet);
-  const today = isoDay(new Date());
+  const today = baliDate();
 
-  // Availability sources.
   const db = getDb();
-  const [bookingRows, blockRows, ownerStayRows] = db
-    ? await Promise.all([
-        db
-          .select({
-            checkIn: bookings.checkIn,
-            checkOut: bookings.checkOut,
-            status: bookings.status,
-          })
-          .from(bookings)
-          .where(
-            and(
-              eq(bookings.villaId, input.villaId),
-              gte(bookings.checkOut, input.checkIn),
-              lte(bookings.checkIn, input.checkOut),
-            ),
-          ),
-        db
-          .select({
-            startsAt: villaCalendarBlocks.startsAt,
-            endsAt: villaCalendarBlocks.endsAt,
-            blockType: villaCalendarBlocks.blockType,
-          })
-          .from(villaCalendarBlocks)
-          .where(
-            and(
-              eq(villaCalendarBlocks.villaId, input.villaId),
-              eq(villaCalendarBlocks.status, "active"),
-            ),
-          ),
-        db
-          .select({
-            requestedStart: ownerStayRequests.requestedStart,
-            requestedEnd: ownerStayRequests.requestedEnd,
-            status: ownerStayRequests.status,
-          })
-          .from(ownerStayRequests)
-          .where(eq(ownerStayRequests.villaId, input.villaId)),
-      ])
-    : [[], [], []];
-
-  const stopSellInputs = bundle.stopSell.map((s) => ({
-    startsOn: s.startsOn,
-    endsOn: s.endsOn,
-    channelKey: s.channelKey,
-  }));
-
-  const availability = summarizeAvailabilityForRange({
-    startDate: input.checkIn,
-    endDate: input.checkOut,
-    bookings: bookingRows,
-    blocks: blockRows,
-    ownerStays: ownerStayRows,
-    stopSells: stopSellInputs,
-    channelKey,
-  });
-
+  const facts = db
+    ? (await loadOccupancyFacts(db, [input.villaId], input.checkIn, input.checkOut)).get(input.villaId)
+    : undefined;
   const manualBlocksByDate: Record<string, { reason: string }> = {};
-  for (const a of availability) {
-    if (!a.available) {
-      manualBlocksByDate[a.date] = { reason: a.reason };
+  if (facts) {
+    facts.closedDates.push(...bundle.stopSell);
+    for (const n of villaNights(facts, input.checkIn, input.checkOut, {
+      now: new Date(),
+      saleChannel: channelKey,
+    })) {
+      if (n.reason) manualBlocksByDate[n.date] = { reason: n.reason };
     }
   }
 
@@ -573,6 +524,15 @@ export async function quoteDynamicStay(
     manualOverridesByDate,
   });
   return { stay, ruleSet, overridesByDate: manualOverridesByDate };
+}
+
+/** Dates closed for sale by the villa's active pricing rules. */
+export async function listClosedDates(
+  villaId: string,
+  organizationId: string,
+): Promise<Array<{ startsOn: string; endsOn: string; channelKey: string | null }>> {
+  const ruleSet = await getApplicablePricingRuleSet(villaId, organizationId);
+  return ruleSet ? (await loadBundle(ruleSet)).stopSell : [];
 }
 
 function emptyStay(
