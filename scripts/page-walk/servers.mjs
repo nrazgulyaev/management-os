@@ -18,8 +18,8 @@ export async function startServers(logName) {
   // the app talks to the database through the tap
   const dbUrl = new URL(localDatabaseUrl());
   dbUrl.port = String(PG_TAP_PORT);
-  const next = spawn(process.execPath, [path.join(ROOT, "node_modules/next/dist/bin/next"), "start", "-p", String(APP_PORT)], {
-    cwd: ROOT, env: { ...appEnv(), DATABASE_URL: dbUrl.href }, stdio: ["ignore", "pipe", "pipe"],
+  const next = spawn(process.execPath, [path.join(ROOT, "node_modules/next/dist/bin/next"), process.env.PAGE_WALK_DEV ? "dev" : "start", "-p", String(APP_PORT)], {
+    cwd: ROOT, env: { ...appEnv(), DATABASE_URL: dbUrl.href, ...(process.env.PAGE_WALK_DEV ? { NODE_ENV: "development" } : {}) }, stdio: ["ignore", "pipe", "pipe"],
   });
   for (const s of [next.stdout, next.stderr]) s.on("data", append);
   const stop = () => { next.kill("SIGTERM"); fake.close(); fake.closeAllConnections(); tap.close(); file.end(); };

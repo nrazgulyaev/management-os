@@ -67,9 +67,10 @@ const out = [];
 for (const { persona, url, why } of list) {
   const page = await (await contextFor(persona)).newPage();
   const errors = [];
-  page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text().slice(0, 600)} ${m.location().url}`); });
+  // local artefacts: Vercel insights only exists on Vercel; outside hosts are blocked here
+  page.on("console", (m) => { if (m.type() === "error" && !/_vercel|ERR_FAILED|status of 404/.test(`${m.text()} ${m.location().url}`)) errors.push(`console: ${m.text().slice(0, 600)} ${m.location().url}`); });
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message.slice(0, 600)}`));
-  page.on("response", (r) => { if (r.status() >= 400 && new URL(r.url()).hostname === "localhost") errors.push(`http ${r.status()}: ${r.url()}`); });
+  page.on("response", (r) => { if (r.status() >= 400 && new URL(r.url()).hostname === "localhost" && !r.url().includes("/_vercel/")) errors.push(`http ${r.status()}: ${r.url()}`); });
   let text = "";
   try {
     await page.goto(APP + url, { waitUntil: "load", timeout: 30_000 });
