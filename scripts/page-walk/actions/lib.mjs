@@ -90,3 +90,17 @@ export async function done() {
   await browser?.close();
   await sql.end();
 }
+
+/** A signed-in staff member of the rich company holding one role. */
+export async function rolePersona(roleKey) {
+  const email = `${roleKey.replace(/_/g, "-")}@kestrel.example.test`;
+  let [u] = await sql`select auth_user_id from app_users where email=${email}`;
+  if (!u) {
+    const [a] = await sql`insert into auth.users (id) values (gen_random_uuid()) returning id`;
+    const [row] = await sql`insert into app_users (auth_user_id, email, full_name, organization_id) values (${a.id}, ${email}, ${"Kestrel " + roleKey}, ${ORG}) returning id, auth_user_id`;
+    await sql`insert into user_roles (user_id, role_id) select ${row.id}, id from roles where key=${roleKey}`;
+    u = row;
+  }
+  fx.personas[roleKey] = { sub: u.auth_user_id, email };
+  return roleKey;
+}

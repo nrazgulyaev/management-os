@@ -156,7 +156,9 @@ export async function createInventoryCategoryAction(
       defaultUnit: parsed.data.defaultUnit,
       isConsumable: parsed.data.isConsumable,
     })
+    .onConflictDoNothing()
     .returning({ id: inventoryCategories.id });
+  if (!row) return { ok: false, error: "That category key is already used." };
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
@@ -209,7 +211,9 @@ export async function createInventoryItemAction(
       ownerChargeable: d.ownerChargeable,
       trackSerial: d.trackSerial,
     })
+    .onConflictDoNothing()
     .returning({ id: inventoryItems.id });
+  if (!row) return { ok: false, error: "That SKU is already used." };
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
