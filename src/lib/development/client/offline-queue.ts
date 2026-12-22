@@ -202,7 +202,9 @@ export async function queueOfflinePhoto(input: {
 }
 
 /** As stored: bytes; photos queued by earlier releases hold a Blob. */
-type StoredPhoto = Omit<OfflinePhoto, "blob"> & ({ blob: Blob } | { bytes: ArrayBuffer; mime: string });
+type StoredPhoto =
+  | OfflinePhoto
+  | (Omit<OfflinePhoto, "blob"> & { bytes: ArrayBuffer; mime: string });
 
 function putPhoto(db: IDBDatabase, record: StoredPhoto): Promise<void> {
   return new Promise<void>((resolve, reject) => {
@@ -234,7 +236,11 @@ export async function getPendingPhotos(): Promise<OfflinePhoto[]> {
     const req = tx.objectStore(PHOTO_STORE).getAll();
     // Stored under random ids: upload in the order they were taken.
     req.onsuccess = () => resolve((req.result as StoredPhoto[])
-      .map((p): OfflinePhoto => ("blob" in p ? p : { id: p.id, metadata: p.metadata, createdAt: p.createdAt, attempts: (p as OfflinePhoto).attempts, nextAttemptAt: (p as OfflinePhoto).nextAttemptAt, failed: (p as OfflinePhoto).failed, lastError: (p as OfflinePhoto).lastError, blob: new Blob([p.bytes], { type: p.mime }) }))
+      .map((p): OfflinePhoto => {
+        if ("blob" in p) return p;
+        const { bytes, mime, ...rest } = p;
+        return { ...rest, blob: new Blob([bytes], { type: mime }) };
+      })
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
     req.onerror = () => reject(req.error);
   });
@@ -474,7 +480,9 @@ export function drainPendingPhotos(
   // One drain at a time across every open tab, so two tabs never send the same
   // item at once or send a later one ahead of it.
   const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
-  draining = (locks ? locks.request("arconique-field-drain", run) : run()).finally(() => {
+  const locked = async (): Promise<PhotoDrainResult> =>
+    locks ? await locks.request("arconique-field-drain", run) : await run();
+  draining = locked().finally(() => {
     draining = null;
   });
   return draining;

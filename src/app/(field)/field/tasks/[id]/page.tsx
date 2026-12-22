@@ -153,8 +153,8 @@ export default async function FieldTaskDetail({
           either; field staff offline / on a flaky link use this. */}
       {canUpload && (
         <FieldCaptureBlock
-          viewerId={viewerId}
           taskId={task.id}
+          viewerId={viewerId}
           villaId={task.villaId}
           villaAnchor={villaAnchor}
           villaLabel={task.villaCode ?? task.projectName ?? "this villa"}
