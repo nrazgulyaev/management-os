@@ -213,3 +213,27 @@ test("error classification: conflicts and unknown-state errors", () => {
   assert.equal(classifyOpError("Item not found.").kind, "permanent");
   assert.equal(classifyOpError("weird transient thing").kind, "retry");
 });
+
+test("transport failures never turn into a permanent failure", async () => {
+  const { s, m } = store([mk({ id: "a", seq: 1, attempts: 50 })]);
+  await drainFieldOps({ store: s, handler: async () => { throw new Error("session ended"); } });
+  assert.ok(!m.get("a")!.failed);
+  assert.ok(m.get("a")!.nextAttemptAt);
+});
+
+test("a later status move of a snag waits for an earlier one that will be retried", async () => {
+  const move = (id: string, seq: number, group = "s1") => mk({ id, seq, group, kind: "punch.transition" });
+  const { s } = store([move("m1", 1), move("m2", 2), move("other", 3, "s2")]);
+  const seen: string[] = [];
+  await drainFieldOps({ store: s, handler: async (o) => (seen.push(o.id), o.id === "m1" ? { kind: "retry", reason: "busy" } : ok) });
+  assert.deepEqual(seen, ["m1", "other"]);
+});
+
+test("a rejected status move does not hold the next one", async () => {
+  const move = (id: string, seq: number) => mk({ id, seq, group: "s1", kind: "punch.transition" });
+  const { s } = store([move("m1", 1), move("m2", 2)]);
+  const seen: string[] = [];
+  const handler = async (o: FieldOp): Promise<OpOutcome> => (seen.push(o.id), o.id === "m1" ? { kind: "permanent", reason: "no" } : ok);
+  await drainFieldOps({ store: s, handler });
+  assert.deepEqual(seen, ["m1", "m2"]);
+});

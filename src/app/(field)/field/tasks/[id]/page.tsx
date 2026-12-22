@@ -83,6 +83,8 @@ export default async function FieldTaskDetail({
   const canUpload = hasPermission(ctx, "attachments.write");
   const canLogMaterial = hasPermission(ctx, "inventory.write");
 
+  const viewerId = (await getCurrentAppUser())?.id;
+
   const [checklist, attachments, materialUsage, items, locations, villaAnchor] =
     await mapPoolAll([
       () => getTaskChecklist(id),
@@ -152,6 +154,7 @@ export default async function FieldTaskDetail({
       {canUpload && (
         <FieldCaptureBlock
           taskId={task.id}
+          viewerId={viewerId}
           villaId={task.villaId}
           villaAnchor={villaAnchor}
           villaLabel={task.villaCode ?? task.projectName ?? "this villa"}

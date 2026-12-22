@@ -9,6 +9,9 @@
  *  - ops run in `seq` order (monotonic per device, independent of the clock)
  *  - an op is removed only after the server confirmed it (idempotent by id)
  *  - `barrier` ops (create) block every LATER op of the same group until synced
+ *  - status moves of one snag never overtake an earlier move still to be retried
+ *  - transport failures (no signal, server down, session ended) never turn into
+ *    a permanent failure: the op waits, however long it takes
  *  - `waitAll` ops (complete) additionally wait for every earlier op AND every
  *    pending photo of the group
  *  - a newer op with the same `coalesceKey` replaces an older unsent one
@@ -86,17 +89,21 @@ export async function drainFieldOps(opts: {
   const res: DrainOpsResult = { synced: 0, failed: 0, skipped: 0 };
   const ops = sortOps(await opts.store.list());
   const photoGroups = new Set(opts.pendingPhotoGroups ? await opts.pendingPhotoGroups() : []);
-  const groups = new Map<string, { blocked: boolean; unsynced: boolean }>();
+  const groups = new Map<string, { blocked: boolean; unsynced: boolean; moveHeld: boolean }>();
 
   for (const op of ops) {
-    const g = groups.get(op.group) ?? { blocked: false, unsynced: false };
+    const g = groups.get(op.group) ?? { blocked: false, unsynced: false, moveHeld: false };
+    const isMove = op.kind === "punch.transition";
     groups.set(op.group, g);
     const markUnsynced = () => {
       g.unsynced = true;
       if (op.barrier) g.blocked = true;
+      // A rejected move does not hold the next one; one that will be retried does.
+      if (isMove && !op.failed) g.moveHeld = true;
     };
     const waiting =
       g.blocked ||
+      (isMove && g.moveHeld) ||
       (op.waitAll && (g.unsynced || photoGroups.has(op.group))) ||
       op.failed ||
       (!opts.ignoreBackoff && op.nextAttemptAt && Date.parse(op.nextAttemptAt) > now());
@@ -117,18 +124,20 @@ export async function drainFieldOps(opts: {
       continue;
     }
     markUnsynced();
+    if (outcome.kind === "permanent" && isMove) g.moveHeld = false;
     if (outcome.kind === "skip") {
       res.skipped++;
       continue;
     }
     const attempts = (op.attempts ?? 0) + 1;
     res.failed++;
-    if (outcome.kind === "permanent" || attempts >= maxAttempts) {
+    const network = outcome.kind === "retry" && outcome.network === true;
+    if (outcome.kind === "permanent" || (!network && attempts >= maxAttempts)) {
       await opts.store.update(op.id, {
         attempts,
         failed: true,
         conflict: outcome.kind === "permanent" ? outcome.conflict === true : false,
-        lastError: outcome.kind === "permanent" ? outcome.reason : outcome.reason,
+        lastError: outcome.reason,
         nextAttemptAt: undefined,
       });
     } else {

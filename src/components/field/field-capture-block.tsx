@@ -38,6 +38,8 @@ import {
  */
 
 export interface FieldCaptureBlockProps {
+  /** App-user id stamped on queued photos so only that login uploads them. */
+  viewerId?: string;
   taskId: string;
   villaId: string | null;
   /** From villas.coordinates (Stage 11.B.1). NULL when not configured. */
@@ -48,6 +50,7 @@ export interface FieldCaptureBlockProps {
 }
 
 export function FieldCaptureBlock({
+  viewerId,
   taskId,
   villaId,
   villaAnchor,
@@ -91,6 +94,7 @@ export function FieldCaptureBlock({
         metadata: {
           taskId,
           target: "task",
+          owner: viewerId,
           targetId: taskId,
           villaId: villaId ?? undefined,
           description: photo.caption,

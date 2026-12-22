@@ -4,6 +4,7 @@ import {
   createSignedUploadUrlAction,
   registerUploadedAttachmentAction,
 } from "@/features/attachments/actions";
+import { getQueueViewerIdAction } from "@/features/field-sync/viewer-actions";
 import {
   registerDevPhotoUploadAction,
   requestDevPhotoUploadAction,
@@ -59,6 +60,17 @@ export async function uploadQueuedPhoto(photo: OfflinePhoto): Promise<UploadOutc
   if (m.target === "inspection_item") return uploadInspectionPhoto(photo, mime);
   if (m.target === "punch_item") return uploadPunchPhoto(photo, mime, fileName);
 
+  // The other upload paths act as whoever is signed in: on a shared device only
+  // send a photo under the login that took it.
+  if (m.owner) {
+    try {
+      const me = await getQueueViewerIdAction();
+      if (me !== m.owner) return { kind: "skip" };
+    } catch (e) {
+      return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed", network: true };
+    }
+  }
+
   // Dev OS photos: site report, or the project photo inbox (no report yet).
   if (!m.target && !m.taskId && (m.siteReportId || m.projectId)) {
     const dest = resolvePhotoDestination(m);
@@ -104,7 +116,7 @@ export async function uploadQueuedPhoto(photo: OfflinePhoto): Promise<UploadOutc
     return { kind: "ok" };
   } catch (e) {
     // Network drop, expired session, server-action transport error: retry.
-    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed" };
+    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed", network: true };
   }
 }
 
@@ -155,7 +167,7 @@ async function uploadDevOsPhoto(photo: OfflinePhoto, target: DevPhotoTarget, mim
     if (!done.ok) return classify(done.error);
     return { kind: "ok" };
   } catch (e) {
-    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed" };
+    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed", network: true };
   }
 }
 
@@ -192,7 +204,7 @@ async function uploadInspectionPhoto(photo: OfflinePhoto, mime: string): Promise
     const done: FieldPhotoReply = await registerInspectionPhotoUploadAction({ ...a, dryRun: req.dryRun === true });
     return replyOutcome(done) ?? { kind: "ok" };
   } catch (e) {
-    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed" };
+    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed", network: true };
   }
 }
 
@@ -223,6 +235,6 @@ async function uploadPunchPhoto(photo: OfflinePhoto, mime: string, fileName: str
     const done: FieldPhotoReply = await registerPunchPhotoUploadAction({ ...a, dryRun: req.dryRun === true });
     return replyOutcome(done) ?? { kind: "ok" };
   } catch (e) {
-    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed" };
+    return { kind: "retry", reason: e instanceof Error ? e.message : "Upload failed", network: true };
   }
 }

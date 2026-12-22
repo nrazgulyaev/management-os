@@ -27,7 +27,8 @@ export interface PhotoStore<P extends QueuedPhotoState> {
 
 export type UploadOutcome =
   | { kind: "ok" }
-  | { kind: "retry"; reason: string }
+  /** `network`: the server was not reached (or the session ended); retried indefinitely. */
+  | { kind: "retry"; reason: string; network?: boolean }
   | { kind: "permanent"; reason: string }
   /** Not this user's photo / not ready yet: leave untouched, no attempt counted. */
   | { kind: "skip" };
@@ -81,6 +82,7 @@ export async function drainPhotoQueue<P extends QueuedPhotoState>(opts: {
       outcome = {
         kind: "retry",
         reason: e instanceof Error ? e.message : "Upload failed",
+        network: true,
       };
     }
     if (outcome.kind === "skip") {
@@ -95,7 +97,8 @@ export async function drainPhotoQueue<P extends QueuedPhotoState>(opts: {
     }
     const attempts = (photo.attempts ?? 0) + 1;
     result.failed++;
-    if (outcome.kind === "permanent" || attempts >= maxAttempts) {
+    const network = outcome.kind === "retry" && outcome.network === true;
+    if (outcome.kind === "permanent" || (!network && attempts >= maxAttempts)) {
       await opts.store.update(photo.id, {
         attempts,
         failed: true,
