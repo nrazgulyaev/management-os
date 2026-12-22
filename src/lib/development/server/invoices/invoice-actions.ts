@@ -24,7 +24,7 @@ import {
   reverseGlEntry,
   UNLINKED_PAID_SOURCE,
 } from "@/lib/development/server/general-ledger/construction-gl";
-import { userFacing } from "@/lib/errors/user-error-pure";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 import { requireOrgStaff } from "@/features/auth/require-staff";
 
 /**
@@ -306,7 +306,7 @@ export async function recordInvoicePayment(
     return { ok: true, status: out.status, transactionCode: out.transactionCode };
   } catch (e) {
     if (e instanceof BillPaymentError || e instanceof Error) {
-      return { ok: false, error: e.message };
+      return { ok: false, error: errorText(e, "Payment failed.") };
     }
     throw e;
   }
@@ -368,7 +368,7 @@ export async function releaseRetention(
       stillHeldMinor: out.stillHeldMinor.toString(),
     };
   } catch (e) {
-    if (e instanceof Error) return { ok: false, error: e.message };
+    if (e instanceof Error) return { ok: false, error: errorText(e, "Something went wrong.") };
     throw e;
   }
 });

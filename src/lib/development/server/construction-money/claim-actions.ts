@@ -22,7 +22,7 @@ import {
   voidClaimInTx,
   RELEASE_TYPES,
 } from "./claims-core";
-import { userFacing } from "@/lib/errors/user-error-pure";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Server actions for subcontractor claims + retention. Public RPCs: the org
@@ -37,8 +37,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const decimal = z.string().min(1).max(40);
 
 function fail(e: unknown): { ok: false; error: string } {
-  if (e instanceof Error) return { ok: false, error: e.message };
-  return { ok: false, error: "Something went wrong." };
+  return { ok: false, error: errorText(e, "Something went wrong.") };
 }
 
 function revalidate(commitmentId: string) {
@@ -175,7 +174,7 @@ export async function approveSubcontractClaim(input: z.input<typeof claimIdSchem
 
 export async function rejectSubcontractClaim(input: { claimId: string; reason: string }): Promise<Result> {
   return userFacing(async () => {
-  const p = z.object({ claimId: z.string().uuid(), reason: z.string().min(3).max(500) }).parse(input);
+  const p = z.object({ claimId: z.string().uuid(), reason: z.string().min(3, "Give a reason (at least 3 characters).").max(500) }).parse(input);
   return transition(p.claimId, "subcontract_claim.reject", (org) =>
     requireDb().transaction((tx) => rejectClaimInTx(tx, org, p.claimId, p.reason)),
   );
@@ -240,7 +239,7 @@ const releaseSchema = z.object({
   /** Decimal string; omit to release everything held. */
   amount: decimal.optional(),
   releaseType: z.enum(RELEASE_TYPES),
-  note: z.string().min(5).max(500),
+  note: z.string().min(5, "Say why the retention is being released (at least 5 characters).").max(500),
 });
 
 export async function releaseCommitmentRetention(
