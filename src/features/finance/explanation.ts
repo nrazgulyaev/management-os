@@ -91,8 +91,10 @@ export function generateStatementExplanation(
   return { headline, bullets, footer };
 }
 
-export function statementPdfFilename(s: OwnerStatementRow): string {
-  return `Arconique-Statement-${s.statementCode}.pdf`;
+export function statementPdfFilename(s: OwnerStatementRow, brandName = "Arconique"): string {
+  // Content-Disposition safe: ASCII only; a non-Latin name is simply left out.
+  const prefix = brandName.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return `${prefix ? `${prefix}-` : ""}Statement-${s.statementCode}.pdf`;
 }
 
 function groupBy<T, K>(arr: T[], key: (item: T) => K): Map<K, T[]> {

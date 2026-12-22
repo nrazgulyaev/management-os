@@ -9,10 +9,12 @@ import { useRouter } from "next/navigation";
  * On success, redirects to /book/hold/<token>/submitted.
  */
 export function CheckoutForm({
+  brandName = "Arconique",
   token,
   holdCode,
   defaultGuestCount,
 }: {
+  brandName?: string;
   token: string;
   holdCode: string;
   defaultGuestCount: number;
@@ -81,7 +83,7 @@ export function CheckoutForm({
       <Textarea name="specialRequests" label="Special requests (optional)" />
       <label className="flex items-center gap-2 text-sm text-ink">
         <input type="checkbox" name="marketingConsent" value="true" />
-        I'd like to receive occasional emails from Arconique.
+        I'd like to receive occasional emails from {brandName}.
       </label>
       <label className="flex items-center gap-2 text-sm text-ink">
         <input type="checkbox" name="termsAccepted" value="true" required />

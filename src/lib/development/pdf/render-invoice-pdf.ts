@@ -17,6 +17,8 @@ import {
   contracts as contractsTable,
   invoices,
 } from "@/lib/db/schema/sales";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
+import { DEFAULT_BRAND_NAME } from "@/lib/branding/branding-pure";
 import { InvoicePdf, type InvoicePdfData, type InvoicePdfLineItem } from "./invoice-pdf";
 import type { InvoiceLanguage } from "./invoice-translations";
 import { APP_TIME_ZONE } from "@/lib/timezone";
@@ -264,7 +266,24 @@ export async function renderInvoiceFromMilestone(
       ),
     );
 
+  // The seller is the org that owns the contract, so a white-labelled org is
+  // the issuer under its own name. Arconique's address, tax id and bank account
+  // are never printed for it (bank block prints "—" until one is configured).
+  const brand = await getOrgBranding(groupRow.organizationId);
+  const ownName =
+    brand.legalName ?? (brand.displayName !== DEFAULT_BRAND_NAME ? brand.displayName : null);
+  const brandIssuer: InvoicePdfData["issuer"] | null =
+    brand.isCustom && ownName
+      ? {
+          legalName: ownName,
+          addressLines: [],
+          email: brand.supportEmail ?? undefined,
+          phone: brand.supportPhone ?? undefined,
+        }
+      : null;
+
   const data: InvoicePdfData = {
+    brand,
     invoiceNumber: options.invoicePresetNumber ?? `ARC-PREVIEW-${milestoneId.slice(0, 8)}`,
     invoiceType:
       (options.invoicePresetType as InvoicePdfData["invoiceType"]) ??
@@ -288,7 +307,7 @@ export async function renderInvoiceFromMilestone(
       language,
     ),
     generatedAtFormatted: nowIso(),
-    issuer: options.issuerOverride ?? DEFAULT_ISSUER,
+    issuer: options.issuerOverride ?? brandIssuer ?? DEFAULT_ISSUER,
     recipient: {
       fullName: buyerRow.fullName,
       email: buyerRow.email,
@@ -315,7 +334,9 @@ export async function renderInvoiceFromMilestone(
     grandTotalIdrMinor: grandTotalIdr.toString(),
     bankAccount:
       options.bankAccountOverride === undefined
-        ? DEFAULT_BANK
+        ? brandIssuer
+          ? null
+          : DEFAULT_BANK
         : options.bankAccountOverride,
     reference: `${options.invoicePresetNumber ?? "MS"}-${villaRow.unitCode}-${milestoneRow.sequence}`,
   };

@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getInvestorSession } from "@/lib/investor-portal/session";
@@ -51,9 +53,11 @@ import { APP_TIME_ZONE } from "@/lib/timezone";
  *      hero ask arrow now anchors to.
  */
 
-export const metadata: Metadata = {
-  title: "Dashboard · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Dashboard · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 const INVESTOR_LOCALE: Record<string, string> = {
@@ -74,6 +78,7 @@ function formatDateForInvestor(d: Date, language: string): string {
 }
 
 export default async function DashboardPage() {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
 
@@ -312,7 +317,7 @@ export default async function DashboardPage() {
                 {strings.dashNoCommitments}
               </p>
               <p className="text-xs text-ink-tertiary mt-2 max-w-md mx-auto leading-relaxed">
-                When Arconique creates a commitment under your account,
+                When {brandName} creates a commitment under your account,
                 it will appear here with capital-call progress +
                 distribution history.
               </p>

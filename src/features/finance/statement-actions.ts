@@ -150,7 +150,10 @@ export async function markStatementSent(
           timeZone: "UTC",
         })
       : "your statement";
+    const { getOrgBranding } = await import("@/lib/branding/branding-queries");
+    const senderBrand = await getOrgBranding(statement.organizationId);
     const tpl = statementReady({
+      brandName: senderBrand.isCustom ? senderBrand.displayName : null,
       ownerFirstName: "there",
       monthLabel,
       villaCode: null,

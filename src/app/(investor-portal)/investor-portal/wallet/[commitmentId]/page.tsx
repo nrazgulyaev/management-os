@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -19,9 +21,11 @@ import { PORTAL_REQUEST_TYPE_LABEL } from "@/lib/development/constants/investor-
 import { APP_TIME_ZONE } from "@/lib/timezone";
 import { withdrawableCash } from "@/lib/development/server/capital-account/capital-account-pure";
 
-export const metadata: Metadata = {
-  title: "Wallet · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Wallet · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PortalWalletPage({
@@ -29,6 +33,7 @@ export default async function PortalWalletPage({
 }: {
   params: Promise<{ commitmentId: string }>;
 }) {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const { commitmentId } = await params;
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
@@ -115,7 +120,7 @@ export default async function PortalWalletPage({
             </Link>
             <p className="text-xs leading-relaxed text-ink-tertiary">
               {hasCash
-                ? "Every request is reviewed and executed by the Arconique team — manually, no money moves on submit."
+                ? `Every request is reviewed and executed by the ${brandName} team — manually, no money moves on submit.`
                 : "Withdraw and reinvest unlock once a distribution settles to cash."}
             </p>
 

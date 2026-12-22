@@ -1,3 +1,4 @@
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
@@ -30,6 +31,7 @@ export const metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
 export default async function OwnerSettingsPage() {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const owner = await getCurrentOwnerContext();
   if (!owner) redirect("/dashboard");
 
@@ -146,7 +148,7 @@ export default async function OwnerSettingsPage() {
 
       <SettingsSection
         title="Notifications"
-        helper="When and how Arconique reaches out. SMS is for arrival alerts only."
+        helper={`When and how ${brandName} reaches out. SMS is for arrival alerts only.`}
       >
         <OwnerNotificationToggles initial={prefs} disabled={readOnly} />
       </SettingsSection>
@@ -188,7 +190,7 @@ export default async function OwnerSettingsPage() {
       </SettingsSection>
 
       <SettingsSection
-        title="Leaving Arconique"
+        title={`Leaving ${brandName}`}
         tone="warn"
         helper="Off-boarding is initiated through your MSA termination clause. Speak with the Director first — there's a 90-day grace period and your final statement finalises after that."
       >

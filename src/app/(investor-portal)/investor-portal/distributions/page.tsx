@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -25,12 +27,15 @@ import {
   formatUsdMinor,
 } from "@/lib/development/constants/investor-constants";
 
-export const metadata: Metadata = {
-  title: "Distributions · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Distributions · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PortalDistributionsPage() {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
   const strings = getPortalStrings(session.reportingLanguage);
@@ -91,7 +96,7 @@ export default async function PortalDistributionsPage() {
       {list.length === 0 ? (
         <PortalEmpty
           title="No distributions yet"
-          body="When Arconique declares a distribution for a project you have a commitment in, it will appear here with the capital-return / profit split."
+          body={`When ${brandName} declares a distribution for a project you have a commitment in, it will appear here with the capital-return / profit split.`}
         />
       ) : (
         <>

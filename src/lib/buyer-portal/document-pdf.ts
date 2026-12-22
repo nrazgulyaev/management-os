@@ -23,7 +23,12 @@ import "server-only";
  * typed-name e-signature, matching the deferred-rails posture.
  */
 
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import fs from "node:fs";
+import * as fontkit from "fontkit";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
+import { footerLines, hexToRgb, LOGO_MAX_BYTES, type OrgBrand } from "@/lib/branding/branding-pure";
+import { hasUnicodeFonts, unicodeFontPath } from "@/lib/pdf/unicode-font";
 import { eq } from "drizzle-orm";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { getDb } from "@/lib/db/client";
@@ -46,6 +51,9 @@ const PAGE_H = 841.89;
 const MARGIN = 56;
 
 interface DrawCtx {
+  /** White-label brand of the selling org; null = the default Arconique look. */
+  brand: OrgBrand | null;
+  logo: PDFImage | null;
   page: PDFPage;
   font: PDFFont;
   bold: PDFFont;
@@ -61,13 +69,17 @@ function header(ctx: DrawCtx, title: string, subtitle: string): void {
     height: 132,
     color: CREAM,
   });
-  ctx.page.drawText("ARCONIQUE", {
-    x: MARGIN,
-    y: PAGE_H - 56,
-    size: 11,
-    font: ctx.bold,
-    color: STONE,
-  });
+  if (ctx.brand) {
+    brandLockup(ctx, ctx.brand);
+  } else {
+    ctx.page.drawText("ARCONIQUE", {
+      x: MARGIN,
+      y: PAGE_H - 56,
+      size: 11,
+      font: ctx.bold,
+      color: STONE,
+    });
+  }
   ctx.page.drawText(title, {
     x: MARGIN,
     y: PAGE_H - 88,
@@ -85,6 +97,51 @@ function header(ctx: DrawCtx, title: string, subtitle: string): void {
   ctx.y = PAGE_H - 168;
 }
 
+/** Logo + display name in the header band, shrunk to stay on one line. */
+function brandLockup(ctx: DrawCtx, brand: OrgBrand): void {
+  let x = MARGIN;
+  if (ctx.logo) {
+    const fit = ctx.logo.scaleToFit(130, 28);
+    ctx.page.drawImage(ctx.logo, { x, y: PAGE_H - 62, width: fit.width, height: fit.height });
+    x += fit.width + 10;
+  }
+  const max = PAGE_W - MARGIN - x;
+  let size = 13;
+  while (size > 8 && ctx.bold.widthOfTextAtSize(brand.displayName, size) > max) size -= 0.5;
+  const accent = brand.accentHex ? hexToRgb(brand.accentHex) : null;
+  ctx.page.drawText(wrap(ctx.bold, brand.displayName, size, max)[0] ?? "", {
+    x,
+    y: PAGE_H - 52,
+    size,
+    font: ctx.bold,
+    color: accent ? rgb(accent[0] / 255, accent[1] / 255, accent[2] / 255) : STONE,
+  });
+}
+
+/** Greedy word wrap; a word wider than the line is split. */
+function wrap(font: PDFFont, text: string, size: number, maxWidth: number): string[] {
+  const fits = (s: string) => font.widthOfTextAtSize(s, size) <= maxWidth;
+  const lines: string[] = [];
+  let line = "";
+  for (let word of text.split(/\s+/).filter(Boolean)) {
+    const probe = line ? `${line} ${word}` : word;
+    if (fits(probe)) {
+      line = probe;
+      continue;
+    }
+    if (line) lines.push(line);
+    while (word.length > 1 && !fits(word)) {
+      let cut = word.length - 1;
+      while (cut > 1 && !fits(word.slice(0, cut))) cut--;
+      lines.push(word.slice(0, cut));
+      word = word.slice(cut);
+    }
+    line = word;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
 function row(ctx: DrawCtx, label: string, value: string, opts: { bold?: boolean } = {}): void {
   ctx.page.drawText(label, {
     x: MARGIN,
@@ -93,14 +150,12 @@ function row(ctx: DrawCtx, label: string, value: string, opts: { bold?: boolean 
     font: ctx.font,
     color: STONE,
   });
-  ctx.page.drawText(value, {
-    x: MARGIN + 200,
-    y: ctx.y,
-    size: 11,
-    font: opts.bold ? ctx.bold : ctx.font,
-    color: INK,
+  const font = opts.bold ? ctx.bold : ctx.font;
+  const lines = wrap(font, value, 11, PAGE_W - MARGIN * 2 - 200);
+  lines.forEach((l, i) => {
+    ctx.page.drawText(l, { x: MARGIN + 200, y: ctx.y - i * 14, size: 11, font, color: INK });
   });
-  ctx.y -= 24;
+  ctx.y -= 24 + Math.max(0, lines.length - 1) * 14;
 }
 
 function hairline(ctx: DrawCtx): void {
@@ -116,20 +171,7 @@ function hairline(ctx: DrawCtx): void {
 
 /** Wrapped paragraph body text. Returns nothing; advances ctx.y. */
 function paragraph(ctx: DrawCtx, text: string, size = 10): void {
-  const maxWidth = PAGE_W - MARGIN * 2;
-  const words = text.split(/\s+/);
-  let line = "";
-  const lines: string[] = [];
-  for (const w of words) {
-    const probe = line ? `${line} ${w}` : w;
-    if (ctx.font.widthOfTextAtSize(probe, size) > maxWidth && line) {
-      lines.push(line);
-      line = w;
-    } else {
-      line = probe;
-    }
-  }
-  if (line) lines.push(line);
+  const lines = wrap(ctx.font, text, size, PAGE_W - MARGIN * 2);
   for (const l of lines) {
     ctx.page.drawText(l, { x: MARGIN, y: ctx.y, size, font: ctx.font, color: STONE });
     ctx.y -= size + 5;
@@ -145,19 +187,62 @@ function footer(ctx: DrawCtx, note: string): void {
     font: ctx.font,
     color: STONE,
   });
+  if (!ctx.brand) return;
+  // Legal name, support contact and "Powered by", under the document note.
+  let y = 36;
+  for (const l of footerLines(ctx.brand).flatMap((t) => wrap(ctx.font, t, 7, PAGE_W - MARGIN * 2))) {
+    ctx.page.drawText(l, { x: MARGIN, y, size: 7, font: ctx.font, color: STONE });
+    y -= 9;
+  }
 }
 
-async function newDoc(): Promise<{ doc: PDFDocument; ctx: DrawCtx }> {
+/** Logo bytes of a branded org (pdf-lib embeds PNG/JPEG only); null on any failure. */
+async function embedLogo(doc: PDFDocument, brand: OrgBrand | null): Promise<PDFImage | null> {
+  if (!brand?.logoUrl || (brand.logoMime !== "image/png" && brand.logoMime !== "image/jpeg")) return null;
+  try {
+    const res = await fetch(brand.logoUrl, { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.byteLength > LOGO_MAX_BYTES) return null;
+    return brand.logoMime === "image/png" ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/** `texts` = everything variable that will be drawn, to choose a font that can. */
+async function newDoc(brandInput: OrgBrand | null | undefined, texts: string[]): Promise<{ doc: PDFDocument; ctx: DrawCtx }> {
+  const brand = brandInput?.isCustom ? brandInput : null;
   const doc = await PDFDocument.create();
-  doc.setProducer("Arconique");
-  doc.setCreator("Arconique Buyer Portal");
+  doc.setProducer(brand?.displayName ?? "Arconique");
+  doc.setCreator(`${brand?.displayName ?? "Arconique"} Buyer Portal`);
   const page = doc.addPage([PAGE_W, PAGE_H]);
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  return { doc, ctx: { page, font, bold, y: PAGE_H - 168 } };
+  let font = await doc.embedFont(StandardFonts.Helvetica);
+  let bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  // Helvetica is WinAnsi-only and THROWS on e.g. a Cyrillic name, which would
+  // leave the buyer without the document.
+  const all = [...texts, ...(brand ? [brand.displayName, ...footerLines(brand)] : [])].join(" ");
+  const winAnsi = (() => {
+    try {
+      font.encodeText(all.replace(/\s+/g, " "));
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  if (!winAnsi && hasUnicodeFonts()) {
+    doc.registerFontkit(fontkit as unknown as Parameters<PDFDocument["registerFontkit"]>[0]);
+    // No subsetting: fontkit 2 lacks the stream API pdf-lib's subsetter calls.
+    font = await doc.embedFont(fs.readFileSync(unicodeFontPath("Regular")));
+    bold = await doc.embedFont(fs.readFileSync(unicodeFontPath("Bold")));
+  }
+  const logo = await embedLogo(doc, brand);
+  return { doc, ctx: { brand, logo, page, font, bold, y: PAGE_H - 168 } };
 }
 
 export interface ReceiptPdfInput {
+  /** White-label brand of the selling org (omit = default). */
+  brand?: OrgBrand | null;
   receiptNumber: string;
   buyerName: string;
   buyerCode: string;
@@ -172,7 +257,13 @@ export interface ReceiptPdfInput {
 
 /** A simple payment-summary receipt PDF. */
 export async function renderReceiptPdf(input: ReceiptPdfInput): Promise<Uint8Array> {
-  const { doc, ctx } = await newDoc();
+  const { doc, ctx } = await newDoc(input.brand, [
+    input.buyerName,
+    input.buyerCode,
+    input.villaLabel,
+    input.milestoneName,
+    input.methodLabel ?? "",
+  ]);
   doc.setTitle(`Receipt ${input.receiptNumber}`);
   header(ctx, "Payment receipt", input.receiptNumber);
 
@@ -202,6 +293,8 @@ export async function renderReceiptPdf(input: ReceiptPdfInput): Promise<Uint8Arr
 }
 
 export interface SignedContractPdfInput {
+  /** White-label brand of the selling org (omit = default). */
+  brand?: OrgBrand | null;
   contractReference: string;
   buyerName: string;
   buyerCode: string;
@@ -220,7 +313,14 @@ export interface SignedContractPdfInput {
 export async function renderSignedContractPdf(
   input: SignedContractPdfInput,
 ): Promise<Uint8Array> {
-  const { doc, ctx } = await newDoc();
+  const { doc, ctx } = await newDoc(input.brand, [
+    input.buyerName,
+    input.buyerCode,
+    input.villaLabel,
+    input.signerName,
+    input.signerEmail ?? "",
+    input.consentText,
+  ]);
   doc.setTitle(`Signed contract ${input.contractReference}`);
   header(ctx, "Purchase agreement", input.contractReference);
 
@@ -386,6 +486,7 @@ export async function persistMilestoneReceipt(
       villa?.name ?? villa?.unitCode ?? `Villa ${input.villaId.slice(0, 8)}`;
 
     const bytes = await renderReceiptPdf({
+      brand: await getOrgBranding(villa?.organizationId),
       receiptNumber,
       buyerName: input.buyerName,
       buyerCode: input.buyerCode,

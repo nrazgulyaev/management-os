@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -18,9 +20,11 @@ import {
 } from "@/lib/development/constants/investor-constants";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
-export const metadata: Metadata = {
-  title: "Profile · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Profile · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PortalProfilePage({
@@ -28,6 +32,7 @@ export default async function PortalProfilePage({
 }: {
   searchParams: Promise<{ error?: string; success?: string }>;
 }) {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const sp = await searchParams;
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
@@ -225,7 +230,7 @@ export default async function PortalProfilePage({
           <p className="mt-2.5 text-xs text-ink-tertiary">
             Routed through Supabase Auth — your session must be valid. Other
             legal-detail changes (name, currency, contact info) require contact
-            with your Arconique account manager.
+            with your {brandName} account manager.
           </p>
         </section>
       </div>

@@ -152,6 +152,11 @@ const nextConfig = {
   // Pin tracing root to this package so Next doesn't walk up to parent lockfiles.
   outputFileTracingRoot: __dirname,
 
+  // PDF fallback font (Cyrillic etc.) is read from disk at render time.
+  outputFileTracingIncludes: {
+    "/**/*": ["./node_modules/pdfjs-dist/standard_fonts/LiberationSans-*.ttf"],
+  },
+
   // HF-16 — Vercel build OOM (8GB container SIGKILL on ~800 server
   // files + 426 client components + 100+ routes). Skipping ESLint
   // during build saves ~500MB-1GB peak; lint still runs locally via

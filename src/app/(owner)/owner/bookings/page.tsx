@@ -1,3 +1,4 @@
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import Link from "next/link";
 import { SectionHeading } from "@/components/dashboard/primitives";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +59,7 @@ export default async function OwnerBookingsPage({
 }: {
   searchParams: Promise<{ source?: string; status?: string; villa?: string }>;
 }) {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const sp = await searchParams;
   const source = (sp.source ?? "all") as OwnerBookingSourceType | "all";
   const status = (sp.status ?? "all") as OwnerBookingPublicStatus | "all";
@@ -77,7 +79,7 @@ export default async function OwnerBookingsPage({
       <p className="text-[11px] text-ink-tertiary leading-relaxed max-w-3xl">
         Each row is a stay. Source describes where it came from —{" "}
         <span className="text-ink-secondary">direct</span> = booked via
-        Arconique, <span className="text-ink-secondary">OTA</span> = via
+        {brandName}, <span className="text-ink-secondary">OTA</span> = via
         Booking.com / Airbnb / similar,{" "}
         <span className="text-ink-secondary">owner</span> = you or someone
         you authorised. Pending direct bookings remain visible until the

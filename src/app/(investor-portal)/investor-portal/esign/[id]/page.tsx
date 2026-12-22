@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -12,7 +14,11 @@ import { viewByToken } from "@/lib/development/server/esign/envelope-service";
 import { isInvestorSnapshot } from "@/lib/esign/envelope-pure";
 import { readRequestCtx } from "@/lib/esign/request-ctx";
 
-export const metadata: Metadata = { title: "Sign subscription · Arconique Investor Portal" };
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Sign subscription · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 /**

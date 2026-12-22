@@ -1,3 +1,4 @@
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { SectionHeading } from "@/components/dashboard/primitives";
@@ -62,6 +63,7 @@ export default async function OwnerBookingDetail({
       totalAmountMinor: summary.totalAmountMinor,
     },
     visibleBreakdowns,
+    (await getViewerOrgBranding()).displayName,
   );
   return (
     <div className="flex flex-col gap-10">

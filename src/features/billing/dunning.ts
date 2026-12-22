@@ -1,5 +1,6 @@
 import "server-only";
 
+import { defaultBrand } from "@/lib/branding/branding-pure";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import {
@@ -101,6 +102,8 @@ async function sendStage(opts: {
         to: a.email,
         toName: a.fullName ?? undefined,
         subject: msg.title,
+        // Arconique billing its own customer: never the customer's white-label.
+        brand: defaultBrand(),
         bodyText: `${msg.body}\n\nManage billing: /dashboard/billing`,
         bodyHtml: `<p>${msg.body}</p><p><a href="/dashboard/billing">Open billing</a></p>`,
         metadata: {

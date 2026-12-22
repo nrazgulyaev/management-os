@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
 import { getBuyerSession } from "@/lib/buyer-portal/session";
 import { getOrgBranding } from "@/lib/branding/branding-queries";
+import { brandedLayoutMetadata } from "@/lib/branding/portal-metadata";
 import { OrgBrandingScope } from "@/components/branding/org-branding";
 
-export const metadata: Metadata = {
-  title: "Arconique Buyer Portal",
-  description:
-    "Curated villa progress + payments view for Arconique villa buyers.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const session = await getBuyerSession().catch(() => null);
+  return brandedLayoutMetadata(
+    await getOrgBranding(session?.organizationId),
+    {
+      title: "Arconique Buyer Portal",
+      description: "Curated villa progress + payments view for Arconique villa buyers.",
+    },
+    "Buyer Portal",
+  );
+}
 
 /**
  * Route-group layout for `/buyer-portal/*`. Distinct visual treatment

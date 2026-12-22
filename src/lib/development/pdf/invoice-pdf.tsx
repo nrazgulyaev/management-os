@@ -6,6 +6,9 @@ import {
   Text,
   View,
 } from "@react-pdf/renderer";
+import { PdfBrandHeader } from "@/lib/branding/pdf-brand";
+import { footerLines, type OrgBrand } from "@/lib/branding/branding-pure";
+import { keepWordsWhole, withUnicodeFallback } from "@/lib/pdf/react-pdf-fonts";
 import {
   getInvoiceStrings,
   type InvoiceLanguage,
@@ -71,7 +74,7 @@ const styles = StyleSheet.create({
     fontSize: 22,
     letterSpacing: 4,
     color: colors.ink,
-    fontFamily: "Times-Roman",
+    fontFamily: withUnicodeFallback("Times-Roman") as unknown as string,
   },
   brandSubtext: {
     fontSize: 8,
@@ -84,7 +87,7 @@ const styles = StyleSheet.create({
   },
   documentTypeLabel: {
     fontSize: 18,
-    fontFamily: "Times-Roman",
+    fontFamily: withUnicodeFallback("Times-Roman") as unknown as string,
     color: colors.accent,
     letterSpacing: 2,
   },
@@ -122,7 +125,7 @@ const styles = StyleSheet.create({
   partyName: {
     fontSize: 13,
     color: colors.ink,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: withUnicodeFallback("Helvetica-Bold") as unknown as string,
     marginBottom: 4,
   },
   partyLine: {
@@ -210,7 +213,7 @@ const styles = StyleSheet.create({
     color: colors.accent,
     textTransform: "uppercase",
     letterSpacing: 1,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: withUnicodeFallback("Helvetica-Bold") as unknown as string,
   },
   thDescription: { flex: 3 },
   thRight: { flex: 1, textAlign: "right" },
@@ -264,12 +267,12 @@ const styles = StyleSheet.create({
   },
   grandTotalLabel: {
     fontSize: 12,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: withUnicodeFallback("Helvetica-Bold") as unknown as string,
     color: colors.ink,
   },
   grandTotalValue: {
     fontSize: 14,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: withUnicodeFallback("Helvetica-Bold") as unknown as string,
     color: colors.accent,
   },
   fxLine: {
@@ -315,7 +318,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: colors.ink,
     flex: 1,
-    fontFamily: "Helvetica",
+    fontFamily: withUnicodeFallback("Helvetica") as unknown as string,
   },
 
   // Footer
@@ -411,6 +414,8 @@ export interface InvoicePdfProperty {
 }
 
 export interface InvoicePdfData {
+  /** White-label brand of the selling org (omit = default Arconique look). */
+  brand?: OrgBrand | null;
   invoiceNumber: string;
   invoiceType: InvoicePdfType;
   status: string;
@@ -491,6 +496,7 @@ function documentTypeLabel(
 
 export function InvoicePdf({ data }: { data: InvoicePdfData }): React.ReactElement {
   const s = getInvoiceStrings(data.language);
+  const brand = data.brand?.isCustom ? data.brand : null;
   const subtotal = sumMinor(data.lineItems);
   const totalTax = sumTaxMinor(data.lineItems);
   const grandTotal = subtotal + totalTax;
@@ -506,15 +512,28 @@ export function InvoicePdf({ data }: { data: InvoicePdfData }): React.ReactEleme
 
   return (
     <Document>
-      <Page size="A4" style={styles.page}>
-        <View style={styles.brandBand} />
+      <Page
+        size="A4"
+        style={[
+          styles.page,
+          { fontFamily: withUnicodeFallback("Helvetica") },
+          brand ? { paddingBottom: 80 } : {},
+        ]}
+      >
+        <View style={[styles.brandBand, brand?.accentHex ? { backgroundColor: brand.accentHex } : {}]} />
 
         {/* Header */}
         <View style={styles.headerRow}>
-          <View style={styles.brandLockup}>
-            <Text style={styles.brandText}>ARCONIQUE</Text>
-            <Text style={styles.brandSubtext}>DEVELOPMENT · STRUCTURING · OPERATIONS</Text>
-          </View>
+          {brand ? (
+            <View style={[styles.brandLockup, { width: 320 }]}>
+              <PdfBrandHeader brand={brand} />
+            </View>
+          ) : (
+            <View style={styles.brandLockup}>
+              <Text style={styles.brandText}>ARCONIQUE</Text>
+              <Text style={styles.brandSubtext}>DEVELOPMENT · STRUCTURING · OPERATIONS</Text>
+            </View>
+          )}
           <View style={styles.documentTypeBlock}>
             <Text style={styles.documentTypeLabel}>
               {documentTypeLabel(data.invoiceType, s)}
@@ -528,7 +547,12 @@ export function InvoicePdf({ data }: { data: InvoicePdfData }): React.ReactEleme
         <View style={styles.partyRow}>
           <View style={styles.partyColumn}>
             <Text style={styles.partyLabel}>{s.issuedBy}</Text>
-            <Text style={styles.partyName}>{data.issuer.legalName}</Text>
+            <Text
+              style={[styles.partyName, { fontFamily: withUnicodeFallback("Helvetica-Bold", data.issuer.legalName) }]}
+              hyphenationCallback={brand ? keepWordsWhole : undefined}
+            >
+              {data.issuer.legalName}
+            </Text>
             {data.issuer.addressLines.map((line, i) => (
               <Text key={i} style={styles.partyLine}>
                 {line}
@@ -546,7 +570,12 @@ export function InvoicePdf({ data }: { data: InvoicePdfData }): React.ReactEleme
           </View>
           <View style={styles.partyColumn}>
             <Text style={styles.partyLabel}>{s.issuedTo}</Text>
-            <Text style={styles.partyName}>{data.recipient.fullName}</Text>
+            <Text
+              style={[styles.partyName, { fontFamily: withUnicodeFallback("Helvetica-Bold", data.recipient.fullName) }]}
+              hyphenationCallback={brand ? keepWordsWhole : undefined}
+            >
+              {data.recipient.fullName}
+            </Text>
             {data.recipient.email && (
               <Text style={styles.partyLine}>{data.recipient.email}</Text>
             )}
@@ -712,44 +741,48 @@ export function InvoicePdf({ data }: { data: InvoicePdfData }): React.ReactEleme
         </View>
 
         {/* Payment instructions */}
-        <Text style={styles.sectionHeader}>{s.paymentInstructions}</Text>
-        <View style={styles.paymentBlock}>
-          {data.bankAccount ? (
-            <>
-              <View style={styles.paymentLine}>
-                <Text style={styles.paymentLabel}>{s.bankTransfer}</Text>
-                <Text style={styles.paymentValue}>{data.bankAccount.bankName}</Text>
-              </View>
-              <View style={styles.paymentLine}>
-                <Text style={styles.paymentLabel}>{s.accountName}</Text>
-                <Text style={styles.paymentValue}>{data.bankAccount.accountName}</Text>
-              </View>
-              <View style={styles.paymentLine}>
-                <Text style={styles.paymentLabel}>{s.accountNumber}</Text>
-                <Text style={styles.paymentValue}>{data.bankAccount.accountNumber}</Text>
-              </View>
-              {data.bankAccount.swiftBic && (
+        {/* Branded footers are taller: keep the block on one page. */}
+        <View wrap={!brand}>
+          <Text style={styles.sectionHeader}>{s.paymentInstructions}</Text>
+          <View style={styles.paymentBlock}>
+            {data.bankAccount ? (
+              <>
                 <View style={styles.paymentLine}>
-                  <Text style={styles.paymentLabel}>{s.swiftBic}</Text>
-                  <Text style={styles.paymentValue}>{data.bankAccount.swiftBic}</Text>
+                  <Text style={styles.paymentLabel}>{s.bankTransfer}</Text>
+                  <Text style={styles.paymentValue}>{data.bankAccount.bankName}</Text>
                 </View>
-              )}
-              {data.bankAccount.cryptoWallet && (
                 <View style={styles.paymentLine}>
-                  <Text style={styles.paymentLabel}>{s.cryptoWallet}</Text>
-                  <Text style={styles.paymentValue}>{data.bankAccount.cryptoWallet}</Text>
+                  <Text style={styles.paymentLabel}>{s.accountName}</Text>
+                  <Text style={styles.paymentValue}>{data.bankAccount.accountName}</Text>
                 </View>
-              )}
-            </>
-          ) : (
-            <Text style={[styles.paymentValue, { fontStyle: "italic" }]}>
-              {/* Payment instructions on file with the sales team. */}
-              —
-            </Text>
-          )}
-          <View style={styles.paymentLine}>
-            <Text style={styles.paymentLabel}>{s.reference}</Text>
-            <Text style={styles.paymentValue}>{data.reference}</Text>
+                <View style={styles.paymentLine}>
+                  <Text style={styles.paymentLabel}>{s.accountNumber}</Text>
+                  <Text style={styles.paymentValue}>{data.bankAccount.accountNumber}</Text>
+                </View>
+                {data.bankAccount.swiftBic && (
+                  <View style={styles.paymentLine}>
+                    <Text style={styles.paymentLabel}>{s.swiftBic}</Text>
+                    <Text style={styles.paymentValue}>{data.bankAccount.swiftBic}</Text>
+                  </View>
+                )}
+                {data.bankAccount.cryptoWallet && (
+                  <View style={styles.paymentLine}>
+                    <Text style={styles.paymentLabel}>{s.cryptoWallet}</Text>
+                    <Text style={styles.paymentValue}>{data.bankAccount.cryptoWallet}</Text>
+                  </View>
+                )}
+              </>
+            ) : (
+              // flex:1 from paymentValue would collapse this line to zero height in a column.
+              <Text style={[styles.paymentValue, { fontStyle: "italic", flexGrow: 0, flexShrink: 0, flexBasis: "auto" }]}>
+                {/* Payment instructions on file with the sales team. */}
+                —
+              </Text>
+            )}
+            <View style={styles.paymentLine}>
+              <Text style={styles.paymentLabel}>{s.reference}</Text>
+              <Text style={styles.paymentValue}>{data.reference}</Text>
+            </View>
           </View>
         </View>
 
@@ -763,7 +796,8 @@ export function InvoicePdf({ data }: { data: InvoicePdfData }): React.ReactEleme
 
         {/* Footer */}
         <View style={styles.footer} fixed>
-          <Text style={styles.footerLeft}>
+          <Text style={styles.footerLeft} hyphenationCallback={brand ? keepWordsWhole : undefined}>
+            {brand ? `${footerLines(brand).join("  |  ")}\n` : ""}
             {s.generatedAt}: {data.generatedAtFormatted}
           </Text>
           <Text

@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -8,10 +10,15 @@ import { listSentUpdatesForInvestor } from "@/lib/development/server/investor-up
 import { normalizeLang } from "@/lib/development/investor-updates/update-pure";
 import { formatDate } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Quarterly updates · Arconique Investor Portal" };
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Quarterly updates · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PortalUpdatesPage() {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
   const strings = getPortalStrings(session.reportingLanguage);
@@ -24,7 +31,7 @@ export default async function PortalUpdatesPage() {
           <div className="label">Updates</div>
           <h1 className="display mt-1.5 text-[26px] font-medium tracking-[-0.02em] text-ink sm:text-[29px]">Quarterly updates</h1>
           <p className="mt-1.5 max-w-2xl text-[13.5px] text-ink-3">
-            Written reports from the Arconique team for the projects you have a commitment in. Each one was reviewed and approved before it was sent.
+            Written reports from the {brandName} team for the projects you have a commitment in. Each one was reviewed and approved before it was sent.
           </p>
         </header>
         {items.length === 0 ? (

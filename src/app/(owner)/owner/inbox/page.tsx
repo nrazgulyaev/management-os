@@ -1,3 +1,4 @@
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
@@ -47,6 +48,7 @@ export default async function OwnerInboxPage({
 }: {
   searchParams: Promise<{ thread?: string }>;
 }) {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const owner = await getCurrentOwnerContext();
   if (!owner) redirect("/dashboard");
 
@@ -60,7 +62,7 @@ export default async function OwnerInboxPage({
     preview: t.preview ?? "",
     lastMessageLabel: fmt(t.lastMessageAt),
     unreadCount: t.unreadCount,
-    counterpart: "Arconique team",
+    counterpart: `${brandName} team`,
   }));
 
   const selectedId =
@@ -120,7 +122,7 @@ export default async function OwnerInboxPage({
           threads={threads}
           selectedId={selectedId}
           subject={detail?.subject ?? null}
-          counterpart="Arconique team"
+          counterpart={`${brandName} team`}
           messages={messages}
         />
       )}

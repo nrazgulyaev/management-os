@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -17,12 +19,15 @@ import { projects } from "@/lib/db/schema/projects";
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
 import { withdrawableCash } from "@/lib/development/server/capital-account/capital-account-pure";
 
-export const metadata: Metadata = {
-  title: "Withdraw · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Withdraw · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function WithdrawPage() {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
   const strings = getPortalStrings(session.reportingLanguage);
@@ -88,7 +93,7 @@ export default async function WithdrawPage() {
           </h1>
           <p className="mt-1.5 text-[13.5px] text-ink-3">
             Submit a withdrawal request from one of your commitments. The
-            Arconique team reviews and executes — money does not move on submit.
+            {brandName} team reviews and executes — money does not move on submit.
           </p>
         </header>
 
@@ -135,6 +140,7 @@ export default async function WithdrawPage() {
                   </div>
                 </div>
                 <WithdrawRequestForm
+                  brandName={brandName}
                   commitmentId={c.id}
                   sourceProjectId={c.projectId as string}
                   availableMinor={Number(c.withdrawableMinor)}

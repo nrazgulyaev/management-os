@@ -301,7 +301,7 @@ export async function UpgradeView({
                          never prefetches it (a <Link> logs a 503 in console
                          while Stripe is unconfigured). */
                       <a
-                        href="/api/billing/portal"
+                        href={scope === "dev" ? "/api/billing/portal?from=dev" : "/api/billing/portal"}
                         className="btn btn-secondary btn-sm"
                       >
                         Manage subscription →
@@ -311,6 +311,7 @@ export async function UpgradeView({
                         packagingKey={p.packagingKey}
                         displayName={p.displayName}
                         billingCycle={cycle}
+                        scope={scope}
                       />
                     )}
                   </div>

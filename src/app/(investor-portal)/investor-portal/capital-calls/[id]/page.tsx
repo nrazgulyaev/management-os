@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -21,9 +23,11 @@ import {
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
-export const metadata: Metadata = {
-  title: "Capital call · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Capital call · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function CapitalCallDetailPage({
@@ -31,6 +35,7 @@ export default async function CapitalCallDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const { id } = await params;
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
@@ -106,10 +111,10 @@ export default async function CapitalCallDetailPage({
         <div className="flex flex-col gap-5">
           <PortalCard>
             <PortalSectionTitle title="Wire status" />
-            <WireStepper isPaid={call.isPaid} />
+            <WireStepper brandName={brandName} isPaid={call.isPaid} />
             <p className="mt-3.5 text-[11px] leading-relaxed text-ink-4">
               Manual settlement: confirming your wire records that you have sent
-              the funds. Arconique finance reconciles it against the incoming
+              the funds. {brandName} finance reconciles it against the incoming
               bank transfer — no payment is captured in the portal.
             </p>
           </PortalCard>
@@ -194,6 +199,7 @@ export default async function CapitalCallDetailPage({
                 reference below.
               </p>
               <ConfirmWireForm
+                brandName={brandName}
                 allocationId={call.allocationId}
                 allocatedLabel={formatUsdMinor(allocated)}
               />
@@ -220,14 +226,14 @@ export default async function CapitalCallDetailPage({
   );
 }
 
-function WireStepper({ isPaid }: { isPaid: boolean }) {
+function WireStepper({ isPaid, brandName }: { isPaid: boolean; brandName: string }) {
   // Two LP-visible steps. The 3rd (reconciliation) is an Arconique-side
   // action shown as "Next" until confirmed — the portal never asserts it.
   const steps = [
     { label: "Issued", done: true, active: false },
     { label: "Wire confirmed", done: isPaid, active: !isPaid },
     {
-      label: "Reconciled by Arconique",
+      label: `Reconciled by ${brandName}`,
       done: false,
       active: isPaid,
     },

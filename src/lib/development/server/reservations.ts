@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, isNull, lt } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { contacts } from "@/lib/db/schema/contacts";
@@ -162,22 +162,4 @@ export async function getReservationById(
       : null,
     priceLockedSnapshotId: row.reservation.priceLockedSnapshotId,
   };
-}
-
-/** Cron-friendly: find reservations whose expires_at has passed and mark them expired. */
-export async function expireStaleReservations(now: Date = new Date()): Promise<number> {
-  const db = getDb();
-  if (!db) return 0;
-  const updated = await db
-    .update(reservations)
-    .set({ status: "expired", updatedAt: now })
-    .where(
-      and(
-        isNull(reservations.cancelledAt),
-        eq(reservations.status, "active"),
-        lt(reservations.expiresAt, now),
-      ),
-    )
-    .returning({ id: reservations.id });
-  return updated.length;
 }

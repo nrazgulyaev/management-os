@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -10,7 +12,11 @@ import { getSentUpdateForInvestor, markUpdateRead } from "@/lib/development/serv
 import { normalizeLang } from "@/lib/development/investor-updates/update-pure";
 import { formatDate } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Quarterly update · Arconique Investor Portal" };
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Quarterly update · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PortalUpdateDetailPage({ params }: { params: Promise<{ id: string }> }) {

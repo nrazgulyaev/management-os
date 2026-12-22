@@ -20,6 +20,7 @@
  * createCheckoutSession.
  */
 
+import { billingReturnPaths } from "@/lib/billing/return-paths-pure";
 import { NextResponse, type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
@@ -68,6 +69,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  const returnPaths = billingReturnPaths(new URL(request.url).searchParams.get("from"));
+
   const stripeKeys = readStripeKeys();
   if (!stripeKeys) {
     return NextResponse.json(
@@ -95,7 +98,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
     return NextResponse.redirect(
-      new URL("/dashboard/billing/upgrade?reason=no_customer", request.url),
+      new URL(`${returnPaths.upgrade}?reason=no_customer`, request.url),
       303,
     );
   }
@@ -103,7 +106,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const baseUrl =
     env.server.APP_BASE_URL?.replace(/\/$/, "") ??
     new URL(request.url).origin;
-  const returnUrl = `${baseUrl}/dashboard`;
+  const returnUrl = `${baseUrl}${returnPaths.portal}`;
 
   const client = new StripeClient({
     provider: "stripe",

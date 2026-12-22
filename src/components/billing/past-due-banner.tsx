@@ -23,7 +23,11 @@ export async function PastDueBanner({ billingHref = "/dashboard/billing" }: { bi
   if (!pd) return null;
   return (
     <PastDueBannerClient
-      href={pd.hasStripeCustomer ? "/api/billing/portal" : billingHref}
+      href={
+        pd.hasStripeCustomer
+          ? `/api/billing/portal${billingHref.startsWith("/development-os") ? "?from=dev" : ""}`
+          : billingHref
+      }
       label={pd.hasStripeCustomer ? "Update payment method" : "Open billing"}
       suspendOn={pd.suspendOn.toISOString().slice(0, 10)}
     />

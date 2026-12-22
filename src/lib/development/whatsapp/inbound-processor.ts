@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { whatsappMessages } from "@/lib/db/schema/whatsapp";
@@ -213,6 +214,7 @@ export async function processInboundMessage(
 
   // 7) Acknowledgement back to sender (best-effort; failure is non-fatal).
   await sendAcknowledgement({
+    brandName: (await getOrgBranding(resolvedOrgId)).displayName,
     toPhone: msg.fromPhone,
     fromPhone: msg.toPhone,
     intent: classification.intent,
@@ -343,19 +345,20 @@ async function sendAcknowledgement(args: {
   fromPhone: string;
   intent: string;
   senderType: string;
+  brandName: string;
 }): Promise<void> {
   if (args.senderType === "unknown") return;
   const provider = getWhatsAppProvider();
   const body =
     args.intent === "site_report"
-      ? "Received your site update — Arconique team will review the draft shortly."
+      ? `Received your site update — ${args.brandName} team will review the draft shortly.`
       : args.intent === "investor_question"
-        ? "Thank you for reaching out — Arconique investor relations will respond shortly."
+        ? `Thank you for reaching out — ${args.brandName} investor relations will respond shortly.`
         : args.intent === "vendor_inquiry"
           ? "Received — vendor relations will follow up."
           : args.intent === "safety_alert"
             ? "URGENT acknowledged — safety officer notified."
-            : "Received — Arconique team will respond shortly.";
+            : `Received — ${args.brandName} team will respond shortly.`;
   await provider
     .sendMessage({
       fromPhone: args.fromPhone,
