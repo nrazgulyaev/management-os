@@ -9,6 +9,7 @@ const TREES = [
   ["src/app/(owner)", "owner"],
   ["src/app/(platform-app)", "platform"],
 ];
+await (await open("anon")).close(); // start the one browser before the parallel part
 let clicked = 0;
 const failed = [];
 const checkTree = async ([tree, persona]) => {
