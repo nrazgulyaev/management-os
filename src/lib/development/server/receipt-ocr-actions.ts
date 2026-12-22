@@ -33,6 +33,7 @@ import { z } from "zod";
 import { getAIProvider } from "@/lib/ai/providers";
 import { isAiConfigured, isAiDryRun } from "@/lib/env";
 import { getCurrentAppUser } from "@/features/auth/current-user";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const ACCEPTED_MEDIA_TYPES = [
   "image/jpeg",
@@ -100,6 +101,7 @@ Rules:
 export async function extractReceipt(
   input: z.input<typeof inputSchema>,
 ): Promise<ExtractReceiptResult> {
+  return userFacing(async () => {
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -209,4 +211,5 @@ export async function extractReceipt(
   };
 
   return { ok: true, extracted };
+});
 }

@@ -18,6 +18,7 @@
 import { revalidatePath } from "next/cache";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { createBudgetLine } from "@/lib/development/server/budget-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 export type BudgetLineFormResult = { ok: true } | { ok: false; error: string };
 
@@ -28,6 +29,7 @@ function fail(error: string): BudgetLineFormResult {
 export async function saveBudgetLineAction(
   formData: FormData,
 ): Promise<BudgetLineFormResult> {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
 
@@ -62,6 +64,7 @@ export async function saveBudgetLineAction(
     revalidatePath(`/development-os/finance/budget/${projectId}`);
     return { ok: true };
   } catch (err) {
-    return fail(err instanceof Error ? err.message : "Could not save budget line.");
+    return fail(errorText(err, "Could not save budget line."));
   }
+});
 }

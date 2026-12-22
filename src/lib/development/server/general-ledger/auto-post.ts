@@ -26,6 +26,7 @@ import {
   type SupportedCurrency,
 } from "@/lib/development/constants/investor-constants";
 import { toUsdCents } from "./construction-gl-pure";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * The GL is kept in USD (one trial balance cannot add IDR to USD minor
@@ -179,7 +180,7 @@ export async function postFinanceToGl(
       expensePosted,
       reused,
       skippedNoFx,
-      error: e instanceof Error ? e.message : "Posting failed.",
+      error: errorText(e, "Posting failed."),
     };
   }
 

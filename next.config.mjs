@@ -130,6 +130,7 @@ const STAGE_10_C_REDIRECTS = [
   { source: "/development-os/cabinets", destination: "/development-os/cabinets/my-cabinet" },
   { source: "/development-os/notifications", destination: "/development-os/settings/notifications" },
   { source: "/development-os/operations/site-reports", destination: "/development-os/site-reports" },
+  { source: "/development-os/projects/new", destination: "/development-os/projects" },
 ];
 
 /** @type {import('next').NextConfig} */

@@ -8,6 +8,7 @@ import {
   createProjectDecision,
   supersedeProjectDecision,
 } from "@/lib/development/server/decisions/decision-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const CATEGORIES = [
   "design",
@@ -72,7 +73,7 @@ export function DecisionForm({
           `/development-os/projects/${projectSlug}/decisions/${out.decisionCode}`,
         );
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Create failed");
+        setError(errorText(e, "Create failed"));
       }
     });
   }

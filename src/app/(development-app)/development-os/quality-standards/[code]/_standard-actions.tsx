@@ -20,6 +20,7 @@ import {
 } from "@/lib/development/server/knowledge-base/kb-file-actions";
 import { uploadKbFile } from "@/components/development/knowledge-base/kb-upload";
 import { KB_UPLOAD_RULES } from "@/lib/development/knowledge-base/kb-upload-rules";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 interface StandardShape {
   id: string;
@@ -137,7 +138,7 @@ export function ReferencePhotos({
       }
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Upload failed.");
+      setError(errorText(e, "Upload failed."));
     } finally {
       setBusy(false);
       setProgress(null);

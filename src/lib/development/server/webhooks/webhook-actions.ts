@@ -11,6 +11,7 @@ import { generateSigningSecret } from "./webhook-helpers";
 import { sealSigningSecret } from "./signing-secret-crypto";
 import { testFireWebhookForOrg } from "./webhook-core";
 import { isObviouslyPrivateUrl } from "@/lib/net/safe-url";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * SEC-5 (Stage 10.7 audit) — these "use server" exports are RPC endpoints.
@@ -53,6 +54,7 @@ const subscribeSchema = z.object({
  * sealed (AES-256-GCM) for HMAC signing of outbound deliveries.
  */
 export async function subscribeWebhook(input: z.input<typeof subscribeSchema>) {
+  return userFacing(async () => {
   const parsed = subscribeSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -79,12 +81,14 @@ export async function subscribeWebhook(input: z.input<typeof subscribeSchema>) {
     subscriptionId: inserted[0].id,
     signingSecret,
   };
+});
 }
 
 export async function unsubscribeWebhook(args: {
   subscriptionId: string;
   reason?: string;
 }) {
+  return userFacing(async () => {
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
   const { organizationId } = await sessionScope();
@@ -99,9 +103,11 @@ export async function unsubscribeWebhook(args: {
     .returning({ id: webhookSubscriptions.id });
   if (updated.length === 0) return { ok: false as const, error: "Subscription not found" };
   return { ok: true as const };
+});
 }
 
 export async function rotateSigningSecret(args: { subscriptionId: string }) {
+  return userFacing(async () => {
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
   const { organizationId } = await sessionScope();
@@ -113,6 +119,7 @@ export async function rotateSigningSecret(args: { subscriptionId: string }) {
     .returning({ id: webhookSubscriptions.id });
   if (updated.length === 0) return { ok: false as const, error: "Subscription not found" };
   return { ok: true as const, signingSecret: next };
+});
 }
 
 /**
@@ -121,6 +128,8 @@ export async function rotateSigningSecret(args: { subscriptionId: string }) {
  * delivery (synchronous) so the UI can show the result.
  */
 export async function testFireWebhook(args: { subscriptionId: string }) {
+  return userFacing(async () => {
   const { organizationId } = await sessionScope();
   return testFireWebhookForOrg({ subscriptionId: args.subscriptionId, organizationId });
+});
 }

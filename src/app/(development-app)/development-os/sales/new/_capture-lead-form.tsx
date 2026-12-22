@@ -7,6 +7,7 @@ import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form
 import { SubmitButton } from "@/components/admin/submit-button";
 import { createLead } from "@/lib/development/server/lead-actions";
 import { DEVELOPMENT_APP_PATH } from "@/lib/development/constants";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Full-page "Capture new lead" form for the sales-manager cabinet CTA.
@@ -50,7 +51,7 @@ export function CaptureLeadForm({
         router.push(`${DEVELOPMENT_APP_PATH}/sales/${result.contactRoleId}`);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to add lead");
+        setError(errorText(e, "Failed to add lead"));
       }
     });
   }

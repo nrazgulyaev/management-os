@@ -6,6 +6,7 @@ import { requireDb } from "@/lib/db/client";
 import { devBankAccounts } from "@/lib/db/schema/dev-finance";
 import { SUPPORTED_CURRENCIES } from "@/lib/development/constants/investor-constants";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 // HF-5: multi-tenant tables (added by migration 0072) require
 // organization_id on every INSERT and on the WHERE clause of every
@@ -47,6 +48,7 @@ const toBig = (v: bigint | string | number): bigint =>
 export async function createBankAccount(
   input: z.input<typeof createSchema>,
 ): Promise<{ id: string; accountCode: string }> {
+  return userFacing(async () => {
   const parsed = createSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireDefaultOrgId();
@@ -73,12 +75,14 @@ export async function createBankAccount(
     })
     .returning({ id: devBankAccounts.id, accountCode: devBankAccounts.accountCode });
   return row;
+});
 }
 
 export async function updateBankAccountThreshold(
   id: string,
   newThresholdMinor: bigint | string | number | null,
 ): Promise<void> {
+  return userFacing(async () => {
   const db = requireDb();
   // HF-5: scope UPDATE by organization_id alongside id so a stale
   // session cannot mutate a row in a sibling tenant.
@@ -96,6 +100,7 @@ export async function updateBankAccountThreshold(
         eq(devBankAccounts.organizationId, organizationId),
       ),
     );
+});
 }
 
 const recordBalanceSchema = z.object({
@@ -108,6 +113,7 @@ const recordBalanceSchema = z.object({
 export async function recordBankBalance(
   input: z.input<typeof recordBalanceSchema>,
 ): Promise<void> {
+  return userFacing(async () => {
   const parsed = recordBalanceSchema.parse(input);
   const db = requireDb();
   // HF-5: scope SELECT + UPDATE by organization_id.
@@ -150,4 +156,5 @@ export async function recordBankBalance(
         eq(devBankAccounts.organizationId, organizationId),
       ),
     );
+});
 }

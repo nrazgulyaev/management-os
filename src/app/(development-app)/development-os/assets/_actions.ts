@@ -18,13 +18,14 @@ import {
   updateAssetAttributes,
   changeAssetType,
 } from "@/lib/development/server/assets/asset-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const LIST_PATH = "/development-os/assets";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
 function fail(e: unknown, fallback: string): { ok: false; error: string } {
-  return { ok: false, error: e instanceof Error ? e.message : fallback };
+  return { ok: false, error: errorText(e, fallback) };
 }
 
 /** Parse the freeform "key: value" attribute textarea into a JSONB record. */
@@ -62,6 +63,7 @@ export interface CreateAssetFormInput {
 export async function createAssetAction(
   input: CreateAssetFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await createAsset({
       projectId: input.projectId,
@@ -81,6 +83,7 @@ export async function createAssetAction(
   } catch (e) {
     return fail(e, "Failed to create asset.");
   }
+});
 }
 
 export interface UpdateAssetAttributesFormInput {
@@ -91,6 +94,7 @@ export interface UpdateAssetAttributesFormInput {
 export async function updateAssetAttributesAction(
   input: UpdateAssetAttributesFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await updateAssetAttributes({
       assetId: input.assetId,
@@ -101,6 +105,7 @@ export async function updateAssetAttributesAction(
   } catch (e) {
     return fail(e, "Failed to update asset attributes.");
   }
+});
 }
 
 export interface ChangeAssetTypeFormInput {
@@ -112,6 +117,7 @@ export interface ChangeAssetTypeFormInput {
 export async function changeAssetTypeAction(
   input: ChangeAssetTypeFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await changeAssetType({
       assetId: input.assetId,
@@ -123,4 +129,5 @@ export async function changeAssetTypeAction(
   } catch (e) {
     return fail(e, "Failed to change asset type.");
   }
+});
 }

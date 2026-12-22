@@ -13,6 +13,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import {
   computeAllocationAmounts,
 } from "./allocation-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Shared cost allocation actions. Allocation math is in the pure
@@ -58,6 +59,7 @@ export async function proposeSharedCostAllocation(
   allocationId: string;
   lineCount: number;
 }> {
+  return userFacing(async () => {
   const parsed = proposeSchema.parse(input);
   await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -111,6 +113,7 @@ export async function proposeSharedCostAllocation(
 
     return { allocationId: alloc.id, lineCount: computed.length };
   });
+});
 }
 
 const approveSchema = z.object({ allocationId: z.string().uuid() });
@@ -130,6 +133,7 @@ const approveSchema = z.object({ allocationId: z.string().uuid() });
 export async function approveSharedCostAllocation(
   input: z.input<typeof approveSchema>,
 ): Promise<{ ok: true; derivativeCount: number }> {
+  return userFacing(async () => {
   const parsed = approveSchema.parse(input);
   const me = await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -225,6 +229,7 @@ export async function approveSharedCostAllocation(
 
     return { ok: true as const, derivativeCount };
   });
+});
 }
 
 const reverseSchema = z.object({
@@ -235,6 +240,7 @@ const reverseSchema = z.object({
 export async function reverseSharedCostAllocation(
   input: z.input<typeof reverseSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = reverseSchema.parse(input);
   await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -253,6 +259,7 @@ export async function reverseSharedCostAllocation(
       ),
     );
   return { ok: true };
+});
 }
 
 // =========================================================================
@@ -260,6 +267,7 @@ export async function reverseSharedCostAllocation(
 // =========================================================================
 
 export async function listSharedCostAllocations() {
+  return userFacing(async () => {
   const db = requireDb();
   const organizationId = await requireOrgId();
   return await db
@@ -267,9 +275,11 @@ export async function listSharedCostAllocations() {
     .from(sharedCostAllocations)
     .where(eq(sharedCostAllocations.organizationId, organizationId))
     .orderBy(sql`${sharedCostAllocations.createdAt} desc`);
+});
 }
 
 export async function getSharedCostAllocation(allocationId: string) {
+  return userFacing(async () => {
   const db = requireDb();
   const organizationId = await requireOrgId();
   const [alloc] = await db
@@ -293,4 +303,5 @@ export async function getSharedCostAllocation(allocationId: string) {
       ),
     );
   return { allocation: alloc, lines };
+});
 }

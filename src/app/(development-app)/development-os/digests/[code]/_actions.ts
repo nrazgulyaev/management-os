@@ -17,6 +17,7 @@ import {
   editDigestSection,
 } from "@/lib/development/server/executive-digest/digest-actions";
 import { getCurrentAppUser } from "@/features/auth/current-user";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 type Result = { ok: boolean; error?: string };
 
@@ -26,20 +27,24 @@ function revalidate(code: string) {
 }
 
 export async function approveDigestForUI(code: string): Promise<Result> {
+  return userFacing(async () => {
   const me = await getCurrentAppUser();
   if (!me) return { ok: false, error: "Not signed in." };
   const r = await approveDigest({ digestCode: code, userId: me.id });
   if (r.ok) revalidate(code);
   return r;
+});
 }
 
 export async function distributeDigestForUI(
   code: string,
   recipients: Array<{ recipientType: string; recipientId: string }>,
 ): Promise<Result> {
+  return userFacing(async () => {
   const r = await distributeDigest({ digestCode: code, recipients });
   if (r.ok) revalidate(code);
   return r;
+});
 }
 
 export async function editDigestSectionForUI(
@@ -54,7 +59,9 @@ export async function editDigestSectionForUI(
     | "risks",
   content: string,
 ): Promise<Result> {
+  return userFacing(async () => {
   const r = await editDigestSection({ digestCode: code, section, content });
   if (r.ok) revalidate(code);
   return r;
+});
 }

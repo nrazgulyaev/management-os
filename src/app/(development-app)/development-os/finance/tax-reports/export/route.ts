@@ -11,6 +11,7 @@ import {
   type EfakturLine,
 } from "@/lib/development/server/tax/efaktur-export";
 import { buildCoretaxFakturKeluaranXml } from "@/lib/development/server/tax/coretax-xml";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -151,7 +152,7 @@ export async function GET(request: NextRequest) {
     );
   } catch (e) {
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Export failed." },
+      { error: errorText(e, "Export failed.") },
       { status: 500 },
     );
   }

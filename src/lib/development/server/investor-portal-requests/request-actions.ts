@@ -20,6 +20,7 @@ import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { requireInvestorSession } from "@/lib/investor-portal/session";
 import { recordAuditEvent } from "@/features/audit/services";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const REQUEST_TYPES = [
   "withdrawal",
@@ -57,6 +58,7 @@ const submitSchema = z.object({
 export async function submitInvestorPortalRequest(
   input: z.input<typeof submitSchema>,
 ) {
+  return userFacing(async () => {
   const session = await requireInvestorSession();
   const parsed = submitSchema.parse(input);
   const db = requireDb();
@@ -188,6 +190,7 @@ export async function submitInvestorPortalRequest(
 
   revalidatePath("/investor-portal/requests");
   return row;
+});
 }
 
 const cancelMineSchema = z.object({
@@ -210,6 +213,7 @@ export type CancelRequestResult =
 export async function cancelMyInvestorPortalRequest(
   input: z.input<typeof cancelMineSchema>,
 ): Promise<CancelRequestResult> {
+  return userFacing(async () => {
   const parsed = cancelMineSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -263,6 +267,7 @@ export async function cancelMyInvestorPortalRequest(
 
   revalidatePath("/investor-portal/requests");
   return { ok: true, requestId: current.id };
+});
 }
 
 const reviewSchema = z.object({
@@ -275,6 +280,7 @@ const reviewSchema = z.object({
 export async function reviewInvestorPortalRequest(
   input: z.input<typeof reviewSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = reviewSchema.parse(input);
@@ -323,6 +329,7 @@ export async function reviewInvestorPortalRequest(
     )
     .returning();
   return row;
+});
 }
 
 const executeSchema = z.object({
@@ -337,6 +344,7 @@ const executeSchema = z.object({
 export async function executeInvestorPortalRequest(
   input: z.input<typeof executeSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = executeSchema.parse(input);
@@ -551,4 +559,5 @@ export async function executeInvestorPortalRequest(
       .returning();
     return { request: executed, movement };
   });
+});
 }

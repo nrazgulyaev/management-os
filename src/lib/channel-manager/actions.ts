@@ -20,6 +20,7 @@ import {
 import { selectChannelProvider } from "./select-provider";
 import { channelCredentialsSecret, openConnectionCredentials } from "./credentials";
 import type { ChannelCredentials } from "./types";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P1.E — server actions for the channel manager UI.
@@ -74,6 +75,7 @@ export interface CreateConnectionResult {
 export async function createChannelConnection(
   input: z.input<typeof createSchema>,
 ): Promise<CreateConnectionResult> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   if (!ctx.appUser) {
     return { ok: false, error: "Authenticated user required" };
@@ -99,7 +101,7 @@ export async function createChannelConnection(
   } catch (err) {
     testPassed = false;
     testDetails = {
-      error: err instanceof Error ? err.message : String(err),
+      error: errorText(err),
     };
   }
 
@@ -159,6 +161,7 @@ export async function createChannelConnection(
     connectionId: row.id,
     testConnectionPassed: testPassed,
   };
+});
 }
 
 // ===========================================================================
@@ -168,6 +171,7 @@ export async function createChannelConnection(
 export async function testChannelConnection(
   connectionId: string,
 ): Promise<{ ok: boolean; connected: boolean; details: Record<string, unknown> }> {
+  return userFacing(async () => {
   await requireInternalUser();
   const orgId = await resolveActiveOrgId();
   const db = requireDb();
@@ -188,6 +192,7 @@ export async function testChannelConnection(
   const provider = selectChannelProvider(row.channel as ChannelName, creds);
   const result = await provider.testConnection();
   return { ok: true, connected: result.connected, details: result.details };
+});
 }
 
 // ===========================================================================
@@ -208,6 +213,7 @@ const statusUpdateSchema = z.object({
 export async function updateChannelConnectionStatus(
   input: z.input<typeof statusUpdateSchema>,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   await requireInternalUser();
   const parsed = statusUpdateSchema.safeParse(input);
   if (!parsed.success) {
@@ -231,6 +237,7 @@ export async function updateChannelConnectionStatus(
       ),
     );
   return { ok: true };
+});
 }
 
 // ===========================================================================
@@ -259,6 +266,7 @@ export interface ManualSyncResult {
 export async function triggerManualReservationsPull(
   connectionId: string,
 ): Promise<ManualSyncResult> {
+  return userFacing(async () => {
   await requireInternalUser();
   const orgId = await resolveActiveOrgId();
   const db = requireDb();
@@ -302,7 +310,7 @@ export async function triggerManualReservationsPull(
     recordsSucceeded = reservations.length;
   } catch (err) {
     success = false;
-    errorMessage = err instanceof Error ? err.message : String(err);
+    errorMessage = errorText(err);
     recordsFailed = 1;
   }
 
@@ -344,6 +352,7 @@ export async function triggerManualReservationsPull(
     apiCallsCount: 1,
     error: errorMessage,
   };
+});
 }
 
 // ===========================================================================
@@ -358,10 +367,12 @@ export async function triggerManualReservationsPull(
 export async function getRedactedCredentials(
   connectionId: string,
 ): Promise<Record<string, unknown>> {
+  return userFacing(async () => {
   await requireInternalUser();
   const creds = await openConnectionCredentials(connectionId, await resolveActiveOrgId());
   if (!creds) return {};
   return redactCredentials(creds as unknown as Record<string, unknown>);
+});
 }
 
 function truncate(s: string, max: number): string {
@@ -370,6 +381,7 @@ function truncate(s: string, max: number): string {
 
 /** Quick total count for the channels page eyebrow. */
 export async function countActiveConnections(): Promise<number> {
+  return userFacing(async () => {
   await requireInternalUser();
   const orgId = await resolveActiveOrgId();
   const db = requireDb();
@@ -383,4 +395,5 @@ export async function countActiveConnections(): Promise<number> {
       ),
     );
   return Number(row?.c ?? 0);
+});
 }

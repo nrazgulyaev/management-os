@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db/client";
 import { riskRadarAlerts } from "@/lib/db/schema/executive";
 import { requireOrgId } from "@/features/auth/require-org";
 import type { DetectedAlert } from "./risk-radar-detector";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const codeSchema = z.string().min(2).max(80);
 
@@ -14,6 +15,7 @@ export async function persistDetectedAlert(args: {
   detected: DetectedAlert;
   alertCode: string;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   // TENANT-1: persistDetectedAlert is called both from user actions
@@ -45,15 +47,17 @@ export async function persistDetectedAlert(args: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "unknown error",
+      error: errorText(e, "unknown error"),
     };
   }
+});
 }
 
 export async function acknowledgeAlert(args: {
   alertCode: string;
   userId: string;
 }): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const code = codeSchema.parse(args.alertCode);
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
@@ -74,14 +78,16 @@ export async function acknowledgeAlert(args: {
       );
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "unknown" };
+    return { ok: false, error: errorText(e, "unknown") };
   }
+});
 }
 
 export async function setInvestigating(args: {
   alertCode: string;
   userId: string;
 }): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const code = codeSchema.parse(args.alertCode);
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
@@ -106,8 +112,9 @@ export async function setInvestigating(args: {
       );
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "unknown" };
+    return { ok: false, error: errorText(e, "unknown") };
   }
+});
 }
 
 export async function resolveAlert(args: {
@@ -115,6 +122,7 @@ export async function resolveAlert(args: {
   userId: string;
   resolutionNotes?: string;
 }): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const code = codeSchema.parse(args.alertCode);
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
@@ -136,8 +144,9 @@ export async function resolveAlert(args: {
       );
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "unknown" };
+    return { ok: false, error: errorText(e, "unknown") };
   }
+});
 }
 
 export async function markFalsePositive(args: {
@@ -145,6 +154,7 @@ export async function markFalsePositive(args: {
   userId: string;
   resolutionNotes?: string;
 }): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const code = codeSchema.parse(args.alertCode);
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
@@ -166,6 +176,7 @@ export async function markFalsePositive(args: {
       );
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "unknown" };
+    return { ok: false, error: errorText(e, "unknown") };
   }
+});
 }

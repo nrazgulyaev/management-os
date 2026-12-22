@@ -11,12 +11,14 @@ import {
   reverseProjectDecision,
   supersedeProjectDecision,
 } from "@/lib/development/server/decisions/decision-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 export async function reverseProjectDecisionAction(input: {
   decisionId: string;
   slug: string;
   code: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   try {
     await reverseProjectDecision({ decisionId: input.decisionId });
     revalidatePath(
@@ -27,9 +29,10 @@ export async function reverseProjectDecisionAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to reverse decision.",
+      error: errorText(e, "Failed to reverse decision."),
     };
   }
+});
 }
 
 export async function supersedeProjectDecisionAction(input: {
@@ -45,6 +48,7 @@ export async function supersedeProjectDecisionAction(input: {
   | { ok: true; newCode: string }
   | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   try {
     const { new: created } = await supersedeProjectDecision({
       oldDecisionId: input.oldDecisionId,
@@ -62,7 +66,8 @@ export async function supersedeProjectDecisionAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to supersede decision.",
+      error: errorText(e, "Failed to supersede decision."),
     };
   }
+});
 }

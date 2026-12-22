@@ -12,6 +12,7 @@ import {
 } from "@/lib/db/schema/development";
 import { DEVELOPMENT_APP_PATH } from "@/lib/development/constants";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const createProjectSchema = z.object({
   name: z.string().min(2).max(120),
@@ -49,6 +50,7 @@ export type CreateProjectResult =
 export async function createDevelopmentProject(
   formData: FormData,
 ): Promise<CreateProjectResult> {
+  return userFacing(async () => {
   const parsed = createProjectSchema.safeParse({
     name: formData.get("name"),
     location: formData.get("location"),
@@ -95,7 +97,7 @@ export async function createDevelopmentProject(
     let project: { id: string; slug: string } | undefined;
     for (let attempt = 0; !project && attempt < 3; attempt += 1) {
       const slug =
-        attempt === 0 && base !== "project"
+        attempt === 0 && !["project", "create", "new", "export"].includes(base)
           ? base
           : `${base}-${crypto.randomUUID().slice(0, 6)}`;
       [project] = await db
@@ -129,4 +131,5 @@ export async function createDevelopmentProject(
   } catch (err) {
     return { ok: false, error: dbErrorText(err) };
   }
+});
 }

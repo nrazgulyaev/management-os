@@ -12,6 +12,7 @@ import { applyMapping, type FieldMapping } from "./field-mapper-helpers";
 import { validateRow } from "./validator-helpers";
 import { dispatchEntityInserts } from "./entity-dispatcher";
 import { recordAuditEvent } from "@/features/audit/services";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.7-B — Bulk import server orchestration.
@@ -71,7 +72,7 @@ function parseSource(
       });
       return { headers, rows, parseErrors: [] };
     } catch (e) {
-      return { headers: [], rows: [], parseErrors: [{ row: -1, message: `JSON parse error: ${(e as Error).message}` }] };
+      return { headers: [], rows: [], parseErrors: [{ row: -1, message: `JSON parse error: ${errorText(e)}` }] };
     }
   }
   // google_sheets — we don't decode here; OAuth flow (P0.7-D) will populate source_content already-parsed-into-CSV.
@@ -140,6 +141,7 @@ export interface CreateBulkImportJobResult {
 export async function createBulkImportJob(
   input: z.input<typeof createSchema>,
 ): Promise<CreateBulkImportJobResult> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   if (!ctx.appUser) {
     return { ok: false, error: "Authenticated user required" };
@@ -186,6 +188,7 @@ export async function createBulkImportJob(
     jobCode: row.jobCode,
     totalRows: parsedSource.rows.length,
   };
+});
 }
 
 // ===========================================================================
@@ -219,6 +222,7 @@ const PREVIEW_ROW_CAP = 100;
 export async function validateBulkImportJob(input: {
   jobId: string;
 }): Promise<ValidateBulkImportJobResult> {
+  return userFacing(async () => {
   await requireInternalUser();
   const orgId = await resolveActiveOrgId();
   const db = requireDb();
@@ -333,6 +337,7 @@ export async function validateBulkImportJob(input: {
     invalidRowCount: invalidCount,
     preview,
   };
+});
 }
 
 // ===========================================================================
@@ -375,6 +380,7 @@ export async function processBulkImportJob(
    */
   organizationId: string | null = null,
 ): Promise<ProcessBulkImportJobResult> {
+  return userFacing(async () => {
   let orgId: string;
   if (organizationId !== null) {
     // Trusted cron path: org supplied by the background job for its own job row.
@@ -556,6 +562,7 @@ export async function processBulkImportJob(
     successful: newSuccessful,
     failed: newFailed,
   };
+});
 }
 
 // ===========================================================================
@@ -566,6 +573,7 @@ export async function cancelBulkImportJob(input: {
   jobId: string;
   reason?: string;
 }): Promise<{ ok: boolean; status?: BulkImportJobStatus; error?: string }> {
+  return userFacing(async () => {
   await requireInternalUser();
   const orgId = await resolveActiveOrgId();
   const db = requireDb();
@@ -598,6 +606,7 @@ export async function cancelBulkImportJob(input: {
       ),
     );
   return { ok: true, status: "cancelled" };
+});
 }
 
 // ===========================================================================
@@ -626,6 +635,7 @@ const listFiltersSchema = z.object({
 export async function listBulkImportJobs(
   input: z.input<typeof listFiltersSchema> = {},
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const filters = listFiltersSchema.parse(input);
   const db = requireDb();
@@ -653,6 +663,7 @@ export async function listBulkImportJobs(
     .orderBy(desc(bulkImportJobs.initiatedAt))
     .limit(filters.limit)
     .offset(filters.offset);
+});
 }
 
 // ===========================================================================
@@ -660,6 +671,7 @@ export async function listBulkImportJobs(
 // ===========================================================================
 
 export async function getBulkImportJob(input: { jobId: string }) {
+  return userFacing(async () => {
   await requireInternalUser();
   const db = requireDb();
   const orgId = await resolveActiveOrgId();
@@ -674,4 +686,5 @@ export async function getBulkImportJob(input: { jobId: string }) {
     )
     .limit(1);
   return rows[0] ?? null;
+});
 }

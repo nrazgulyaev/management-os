@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Loader2, CheckCircle, XCircle, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { recordQaQcInspection } from "@/lib/development/server/qa-qc/qa-qc-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface QaQcStandardOption {
   id: string;
@@ -50,7 +51,7 @@ export function QaQcInspectionForm({
         );
         setNotes("");
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Inspection failed");
+        setError(errorText(e, "Inspection failed"));
       }
     });
   }

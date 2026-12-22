@@ -11,6 +11,7 @@ import {
 } from "@/lib/db/schema/dev-os-inventory";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { recordInventoryMovement } from "@/lib/development/server/inventory/inventory-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * build-warehouse-flow — pick/dispatch write action for /warehouse/picks.
@@ -48,6 +49,7 @@ export interface DispatchPickResult {
 export async function dispatchPick(
   input: z.input<typeof dispatchPickSchema>,
 ): Promise<DispatchPickResult> {
+  return userFacing(async () => {
   let parsed: z.infer<typeof dispatchPickSchema>;
   try {
     parsed = dispatchPickSchema.parse(input);
@@ -173,7 +175,8 @@ export async function dispatchPick(
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Dispatch failed",
+      error: errorText(err, "Dispatch failed"),
     };
   }
+});
 }

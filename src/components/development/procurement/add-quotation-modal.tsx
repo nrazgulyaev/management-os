@@ -20,6 +20,7 @@ import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { addQuotation } from "@/lib/development/server/procurement/procurement-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const CURRENCIES = ["IDR", "USD", "EUR", "RUB", "USDT", "CNY"] as const;
 
@@ -79,7 +80,7 @@ export function AddQuotationModal({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to add quotation");
+        setError(errorText(e, "Failed to add quotation"));
       }
     });
   }

@@ -7,6 +7,7 @@ import {
   reviewInvestorPortalRequest,
   executeInvestorPortalRequest,
 } from "@/lib/development/server/investor-portal-requests/request-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Operator-side: review / approve / reject / execute an investor request.
@@ -38,7 +39,7 @@ export function RequestReviewActions({
         });
         setResult(`Status now: ${out.status}.`);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Review failed");
+        setError(errorText(e, "Review failed"));
       }
     });
   }
@@ -54,7 +55,7 @@ export function RequestReviewActions({
             : "Executed. Debited the wallet's available balance.",
         );
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Execute failed");
+        setError(errorText(e, "Execute failed"));
       }
     });
   }

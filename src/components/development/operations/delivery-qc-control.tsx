@@ -19,6 +19,7 @@ import {
   MATERIAL_QUALITY_LABEL,
   type MaterialQualityStatus,
 } from "@/lib/development/constants/material-constants";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export function DeliveryQcControl({
   deliveryId,
@@ -52,7 +53,7 @@ export function DeliveryQcControl({
         setSuccess("Quality check saved.");
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to save quality check");
+        setError(errorText(e, "Failed to save quality check"));
       }
     });
   }

@@ -17,6 +17,7 @@ import { EntityModal } from "@/components/forms/entity-modal";
 import { Field, inputCls, textareaCls } from "@/components/admin/form-shell";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { updateInventoryItem } from "@/lib/development/server/inventory/inventory-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface InventoryItemControlsProps {
   id: string;
@@ -71,7 +72,7 @@ export function InventoryItemControls(props: InventoryItemControlsProps) {
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to save item.");
+        setError(errorText(e, "Failed to save item."));
       }
     });
   }
@@ -84,7 +85,7 @@ export function InventoryItemControls(props: InventoryItemControlsProps) {
         router.refresh();
       } catch (e) {
         setError(
-          e instanceof Error ? e.message : "Failed to change item status.",
+          errorText(e, "Failed to change item status."),
         );
       }
     });

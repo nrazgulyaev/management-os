@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { selectQuotation } from "@/lib/development/server/procurement/procurement-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Award the winning quotation for an RFQ.
@@ -23,6 +24,7 @@ const schema = z.object({
 export async function awardRfqQuotation(
   input: z.input<typeof schema>,
 ): Promise<{ ok: true; poCode: string } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -38,7 +40,8 @@ export async function awardRfqQuotation(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Award failed",
+      error: errorText(e, "Award failed"),
     };
   }
+});
 }

@@ -292,7 +292,7 @@ export default async function DevelopmentOverviewPage({
               Daily digest PDF ↓
             </button>
             <Link
-              href="/development-os/projects/new"
+              href="/development-os/projects/create"
               className="btn btn-amber btn-sm"
             >
               New project +

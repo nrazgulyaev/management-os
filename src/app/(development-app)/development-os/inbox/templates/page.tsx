@@ -8,6 +8,7 @@ import { getDb } from "@/lib/db/client";
 import { listTemplates } from "@/lib/messaging/queries";
 import { archiveTemplateAction } from "@/lib/messaging/inbox-actions";
 import { TemplateCreateForm } from "@/components/development/inbox/template-create-form";
+import { PendingButton } from "@/components/admin/pending-button";
 
 export const metadata: Metadata = { title: "Message templates · Inbox" };
 export const dynamic = "force-dynamic";
@@ -114,12 +115,11 @@ export default async function TemplatesPage() {
                       <td className="text-right">
                         {t.status !== "archived" && (
                           <form action={archiveBound}>
-                            <button
-                              type="submit"
+                            <PendingButton
                               className="btn btn-secondary btn-sm"
                             >
                               Archive
-                            </button>
+                            </PendingButton>
                           </form>
                         )}
                       </td>

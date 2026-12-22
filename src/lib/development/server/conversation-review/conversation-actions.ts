@@ -8,12 +8,14 @@ import {
   salesConversationMessages,
 } from "@/lib/db/schema/marketing";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 export async function recordConsent(args: {
   threadCode: string;
   userId: string;
   consent: boolean;
 }) {
+  return userFacing(async () => {
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
   const organizationId = await requireOrgId();
@@ -31,6 +33,7 @@ export async function recordConsent(args: {
       ),
     );
   return { ok: true as const };
+});
 }
 
 /**
@@ -47,6 +50,7 @@ export async function appendConversationMessage(args: {
   channelType?: string;
   occurredAt?: string | null;
 }): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   const body = args.body?.trim();
@@ -91,6 +95,7 @@ export async function appendConversationMessage(args: {
       ),
     );
   return { ok: true };
+});
 }
 
 /**
@@ -99,6 +104,7 @@ export async function appendConversationMessage(args: {
 export async function triggerConversationAnalysis(args: {
   threadCode: string;
 }): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   const organizationId = await requireOrgId();
@@ -141,4 +147,5 @@ export async function triggerConversationAnalysis(args: {
       ),
     );
   return { ok: true };
+});
 }

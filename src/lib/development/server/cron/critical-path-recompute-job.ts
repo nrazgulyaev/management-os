@@ -5,6 +5,7 @@ import { getDb, rowsOf } from "@/lib/db/client";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
 import { recomputeCriticalPathForProject } from "../schedule/critical-path-service";
 import { listJobOrganizationIds } from "@/features/jobs/per-org";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 4.C.2 — Critical path recompute (daily 03:30).
@@ -59,7 +60,7 @@ export async function runDevOsCriticalPathRecompute(
       failed++;
       await handle.event(
         "error",
-        `CPM recompute failed for project ${row.project_id}: ${err instanceof Error ? err.message : String(err)}`,
+        `CPM recompute failed for project ${row.project_id}: ${errorText(err)}`,
         { projectId: row.project_id },
       );
     }

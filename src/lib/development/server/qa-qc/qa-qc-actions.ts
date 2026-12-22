@@ -15,6 +15,7 @@ import {
   assertValidQaQcTransition,
   type QaQcStatus,
 } from "./qa-qc-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const SEVERITIES = ["low", "medium", "high", "critical"] as const;
 
@@ -36,6 +37,7 @@ const createIssueSchema = z.object({
 });
 
 export async function createQaQcIssue(input: z.input<typeof createIssueSchema>) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = createIssueSchema.parse(input);
@@ -76,6 +78,7 @@ export async function createQaQcIssue(input: z.input<typeof createIssueSchema>) 
     })
     .returning();
   return row;
+});
 }
 
 const transitionSchema = z.object({
@@ -96,6 +99,7 @@ const transitionSchema = z.object({
 export async function transitionQaQcIssue(
   input: z.input<typeof transitionSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = transitionSchema.parse(input);
@@ -148,6 +152,7 @@ export async function transitionQaQcIssue(
       .returning();
     return row;
   });
+});
 }
 
 const recordInspectionSchema = z.object({
@@ -166,6 +171,7 @@ const recordInspectionSchema = z.object({
 export async function recordQaQcInspection(
   input: z.input<typeof recordInspectionSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = recordInspectionSchema.parse(input);
@@ -259,6 +265,7 @@ export async function recordQaQcInspection(
 
     return { inspection, newStatus };
   });
+});
 }
 
 const attachPhotoSchema = z.object({
@@ -277,6 +284,7 @@ const attachPhotoSchema = z.object({
 export async function attachQaQcPhoto(
   input: z.input<typeof attachPhotoSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = attachPhotoSchema.parse(input);
@@ -297,4 +305,5 @@ export async function attachQaQcPhoto(
     })
     .returning();
   return row;
+});
 }

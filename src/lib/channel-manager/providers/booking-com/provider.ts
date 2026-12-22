@@ -29,6 +29,7 @@ import {
   type BookingComCredentials,
 } from "./client";
 import { parseOTAResponse, parseOTAReservations } from "./ota-parsers";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const CHANNEL_NAME: ChannelName = "booking_com";
 
@@ -277,7 +278,7 @@ export class BookingComProvider implements ChannelManagerProvider {
         connected: false,
         details: {
           channel: CHANNEL_NAME,
-          error: err instanceof Error ? err.message : String(err),
+          error: errorText(err),
         },
       };
     }
@@ -447,7 +448,7 @@ function errorResult(
     recordsProcessed: recordCount,
     recordsSucceeded: 0,
     recordsFailed: recordCount,
-    errors: [{ message: err instanceof Error ? err.message : String(err) }],
+    errors: [{ message: errorText(err) }],
     durationMs: Date.now() - start,
     apiCallsCount: 0,
   };

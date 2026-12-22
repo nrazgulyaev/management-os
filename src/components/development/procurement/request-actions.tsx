@@ -11,6 +11,7 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { transitionPurchaseRequest } from "@/lib/development/server/procurement/procurement-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export function DevOsPurchaseRequestActions({
   requestId,
@@ -45,7 +46,7 @@ export function DevOsPurchaseRequestActions({
         });
         setSuccess(`Marked ${newStatus}`);
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(errorText(err));
       }
     });
   };

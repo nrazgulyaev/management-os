@@ -13,6 +13,7 @@ import { documents } from "@/lib/db/schema/documents";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const DRAWING_TYPES = [
   "architectural",
@@ -72,6 +73,7 @@ const createDrawingSchema = z.object({
 });
 
 export async function createDrawing(input: z.input<typeof createDrawingSchema>) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = createDrawingSchema.parse(input);
@@ -95,6 +97,7 @@ export async function createDrawing(input: z.input<typeof createDrawingSchema>) 
     })
     .returning();
   return row;
+});
 }
 
 const addRevisionSchema = z.object({
@@ -109,6 +112,7 @@ const addRevisionSchema = z.object({
 export async function addDrawingRevision(
   input: z.input<typeof addRevisionSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = addRevisionSchema.parse(input);
@@ -162,6 +166,7 @@ export async function addDrawingRevision(
     })
     .returning();
   return row;
+});
 }
 
 const transitionSchema = z.object({
@@ -173,6 +178,7 @@ const transitionSchema = z.object({
 export async function transitionDrawingRevision(
   input: z.input<typeof transitionSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = transitionSchema.parse(input);
@@ -254,6 +260,7 @@ export async function transitionDrawingRevision(
       .returning();
     return row;
   });
+});
 }
 
 const distributionSchema = z.object({
@@ -272,6 +279,7 @@ const distributionSchema = z.object({
 export async function logDrawingDistribution(
   input: z.input<typeof distributionSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = distributionSchema.parse(input);
@@ -326,6 +334,7 @@ export async function logDrawingDistribution(
     })
     .returning();
   return row;
+});
 }
 
 const acknowledgeSchema = z.object({
@@ -347,6 +356,7 @@ const acknowledgeSchema = z.object({
 export async function acknowledgeDrawingDistribution(
   input: z.input<typeof acknowledgeSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = acknowledgeSchema.parse(input);
@@ -407,4 +417,5 @@ export async function acknowledgeDrawingDistribution(
   });
 
   return row;
+});
 }

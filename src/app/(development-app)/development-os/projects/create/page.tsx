@@ -12,11 +12,8 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 /**
- * Create-project surface for the Command center "New project +" CTA.
- * Previously the link resolved to /development-os/projects/new which the
- * [slug] route swallowed into a notFound(). A static `new` segment wins
- * over the dynamic `[slug]`, so the CTA now lands here and opens the
- * working <NewProjectDrawer> (backed by `createDevelopmentProject`).
+ * Create-project surface for the "New project +" buttons. It lives at
+ * `/create` because `/new` is a retired route that redirects to the list.
  */
 export default function NewProjectPage() {
   return (

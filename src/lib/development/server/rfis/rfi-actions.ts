@@ -16,6 +16,7 @@ import {
   rfiStatus,
   type RfiStatus,
 } from "@/features/development/rfi/rfi-routing";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const DEV_PROJECTS = "/development-os/projects";
 
@@ -47,6 +48,7 @@ export interface ComposeRfiResult {
 export async function composeRfi(
   input: z.input<typeof composeSchema>,
 ): Promise<ComposeRfiResult> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = composeSchema.parse(input);
@@ -114,6 +116,7 @@ export async function composeRfi(
     routedTo: routed.routedTo,
     routedToContactId: routed.routedToContactId,
   };
+});
 }
 
 const respondSchema = z.object({
@@ -127,6 +130,7 @@ const respondSchema = z.object({
  * for an already-answered RFI; rejects answering a closed RFI.
  */
 export async function respondToRfi(input: z.input<typeof respondSchema>) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = respondSchema.parse(input);
@@ -166,6 +170,7 @@ export async function respondToRfi(input: z.input<typeof respondSchema>) {
   revalidatePath(`${DEV_PROJECTS}/${parsed.projectSlug}/rfis/${parsed.rfiId}`);
   revalidatePath(`${DEV_PROJECTS}/${parsed.projectSlug}/rfis`);
   return row;
+});
 }
 
 const transitionSchema = z.object({
@@ -180,6 +185,7 @@ const transitionSchema = z.object({
  * persist the new derived status.
  */
 export async function transitionRfi(input: z.input<typeof transitionSchema>) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = transitionSchema.parse(input);
@@ -228,4 +234,5 @@ export async function transitionRfi(input: z.input<typeof transitionSchema>) {
   revalidatePath(`${DEV_PROJECTS}/${parsed.projectSlug}/rfis/${parsed.rfiId}`);
   revalidatePath(`${DEV_PROJECTS}/${parsed.projectSlug}/rfis`);
   return row;
+});
 }

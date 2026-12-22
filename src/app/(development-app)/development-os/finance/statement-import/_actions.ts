@@ -51,6 +51,7 @@ import {
   runAutoReconciliation,
   updateStatementImportStatus,
 } from "@/lib/banking/service";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -190,6 +191,7 @@ function toDateString(d: Date): string {
 export async function importStatementAction(
   formData: FormData,
 ): Promise<ImportStatementResult> {
+  return userFacing(async () => {
   try {
     await requirePermission("banking.write");
     const organizationId = await requireOrgId();
@@ -377,7 +379,7 @@ export async function importStatementAction(
       } catch (err) {
         insertErrors.push({
           rowIndex: i,
-          reason: `insert failed: ${err instanceof Error ? err.message : String(err)}`,
+          reason: `insert failed: ${errorText(err)}`,
         });
       }
     }
@@ -452,7 +454,8 @@ export async function importStatementAction(
     console.error("importStatementAction:", err);
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Import failed.",
+      error: errorText(err, "Import failed."),
     };
   }
+});
 }

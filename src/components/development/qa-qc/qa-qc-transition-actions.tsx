@@ -8,6 +8,7 @@ import {
   QA_QC_VALID_TRANSITIONS,
   type QaQcStatus,
 } from "@/lib/development/server/qa-qc/qa-qc-helpers";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Operator-side: transition a QA/QC issue. The button set is computed
@@ -32,7 +33,7 @@ export function QaQcTransitionActions({
       try {
         await transitionQaQcIssue({ issueId, to });
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Transition failed");
+        setError(errorText(e, "Transition failed"));
       }
     });
   }

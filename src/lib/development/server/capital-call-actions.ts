@@ -18,6 +18,7 @@ import { listKycBlockedInvestors } from "@/lib/investor-kyc/core";
 import { recordAuditEvent } from "@/features/audit/services";
 import { draftCapitalCall } from "@/features/investors/capital-call-issuer";
 import { creditCapitalCallReceipt } from "@/lib/development/server/capital-call-receipt";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * W1a — Issue a capital call against a project's LPs.
@@ -80,6 +81,7 @@ const centsToNumericString = (cents: bigint): string => {
 export async function issueCapitalCallAction(
   input: IssueCapitalCallInput,
 ): Promise<IssueCapitalCallResult> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = issueCapitalCallSchema.parse(input);
@@ -313,6 +315,7 @@ export async function issueCapitalCallAction(
     totalUsdMinor: totalCents.toString(),
     allocationCount: result.allocationCount,
   };
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -350,6 +353,7 @@ export interface RecordCapitalReceivedResult {
 export async function recordCapitalReceivedAction(
   input: RecordCapitalReceivedInput,
 ): Promise<RecordCapitalReceivedResult> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = recordReceivedSchema.parse(input);
@@ -489,4 +493,5 @@ export async function recordCapitalReceivedAction(
     walletCredits: result.credits.map((c) => ({ commitmentId: c.commitmentId, usdMinor: c.usdMinor })),
     alreadyCredited: result.alreadyCredited,
   };
+});
 }

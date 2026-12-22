@@ -24,6 +24,7 @@ import { runWaterfall } from "@/features/investors/waterfall-calculator";
 import type { CapitalCallDraft } from "@/features/investors/capital-call-issuer";
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
 import { issueCapitalCallAction } from "@/lib/development/server/capital-call-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface FundLpForClient {
   commitmentId: string;
@@ -181,7 +182,7 @@ export function FundWaterfallPanel({ funds }: FundWaterfallPanelProps) {
       router.refresh();
     } catch (err) {
       setIssueError(
-        err instanceof Error ? err.message : "Failed to issue capital call.",
+        errorText(err, "Failed to issue capital call."),
       );
       throw err; // keep the modal open so the user can retry
     } finally {

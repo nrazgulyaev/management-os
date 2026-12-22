@@ -12,6 +12,7 @@ import { isLeadStatus, leadTransitionError } from "@/lib/development/server/lead
 import {
   DEBRIEF_OUTCOMES, debriefBody, debriefTitle, dueAtForDay, isDay,
 } from "@/lib/development/sales/my-day-pure";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const DEV = "/development-os";
 
@@ -38,6 +39,7 @@ export type DebriefResult =
  * Org comes from the session; the lead is verified to belong to it.
  */
 export async function submitCallDebrief(input: z.input<typeof debriefSchema>): Promise<DebriefResult> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = debriefSchema.safeParse(input);
@@ -112,10 +114,12 @@ export async function submitCallDebrief(input: z.input<typeof debriefSchema>): P
   revalidatePath(`${DEV}/sales/my-day`);
   revalidatePath(`${DEV}/sales/${lead.id}`);
   return { ok: true, taskCreated, statusChanged, warning };
+});
 }
 
 /** Turn the 08:00 Bali "morning summary" notification on/off for the logged-in user. */
 export async function setSalesDigestOptIn(enabled: boolean): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const userId = ctx.appUser?.id;
@@ -128,4 +132,5 @@ export async function setSalesDigestOptIn(enabled: boolean): Promise<{ ok: boole
     ON CONFLICT (organization_id, user_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()`);
   revalidatePath(`${DEV}/sales/my-day`);
   return { ok: true };
+});
 }

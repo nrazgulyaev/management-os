@@ -24,6 +24,7 @@ import {
   bulkInsertBoqLines,
   type BulkBoqResult,
 } from "@/lib/development/server/boq/boq-bulk-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 interface BoqLineRow extends Record<string, CellValue> {
   sectionCode: string | null;
@@ -183,7 +184,7 @@ export function BoqQuickEntryForm({
         });
         setResult(out);
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(errorText(err));
       }
     });
   };

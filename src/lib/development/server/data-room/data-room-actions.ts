@@ -9,6 +9,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
 import { uploadDocument } from "@/features/storage/storage-service";
 import { DEFAULT_NDA_TEXT, generateToken, hashToken } from "@/lib/development/data-room/data-room-pure";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Data room management (GP side). Org + actor come from the session; every
@@ -60,6 +61,7 @@ const createSchema = z.object({
 });
 
 export async function createRoomAction(input: z.input<typeof createSchema>): Promise<Result<{ id: string }>> {
+  return userFacing(async () => {
   const c = await ctx();
   const p = createSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid input" };
@@ -72,9 +74,11 @@ export async function createRoomAction(input: z.input<typeof createSchema>): Pro
   await audit(c, "data_room.created", row.id, { projectId: p.data.projectId });
   revalidatePath(BASE);
   return { ok: true, id: row.id };
+});
 }
 
 export async function setRoomStatusAction(roomId: string, status: "active" | "archived"): Promise<Result> {
+  return userFacing(async () => {
   const c = await ctx();
   if (status !== "active" && status !== "archived") return { ok: false, error: "Invalid status." };
   const room = await ownRoom(c, roomId);
@@ -83,9 +87,11 @@ export async function setRoomStatusAction(roomId: string, status: "active" | "ar
   await audit(c, status === "archived" ? "data_room.archived" : "data_room.reopened", roomId);
   revalidatePath(`${BASE}/${roomId}`);
   return { ok: true };
+});
 }
 
 export async function addFolderAction(roomId: string, name: string): Promise<Result<{ id: string }>> {
+  return userFacing(async () => {
   const c = await ctx();
   const room = await ownRoom(c, roomId);
   if (!room) return { ok: false, error: "Room not found." };
@@ -98,9 +104,11 @@ export async function addFolderAction(roomId: string, name: string): Promise<Res
   await audit(c, "data_room.folder_added", roomId, { folderId: row.id });
   revalidatePath(`${BASE}/${roomId}`);
   return { ok: true, id: row.id };
+});
 }
 
 export async function deleteFolderAction(roomId: string, folderId: string): Promise<Result> {
+  return userFacing(async () => {
   const c = await ctx();
   const room = await ownRoom(c, roomId);
   if (!room || !uuid.safeParse(folderId).success) return { ok: false, error: "Not found." };
@@ -110,6 +118,7 @@ export async function deleteFolderAction(roomId: string, folderId: string): Prom
   await audit(c, "data_room.folder_deleted", roomId, { folderId });
   revalidatePath(`${BASE}/${roomId}`);
   return { ok: true };
+});
 }
 
 async function ownFolder(c: Ctx, roomId: string, folderId: string | null | undefined): Promise<string | null | "bad"> {
@@ -120,6 +129,7 @@ async function ownFolder(c: Ctx, roomId: string, folderId: string | null | undef
 }
 
 export async function linkDocumentAction(roomId: string, documentId: string, folderId?: string | null): Promise<Result> {
+  return userFacing(async () => {
   const c = await ctx();
   const room = await ownRoom(c, roomId);
   if (!room) return { ok: false, error: "Room not found." };
@@ -136,9 +146,11 @@ export async function linkDocumentAction(roomId: string, documentId: string, fol
   await audit(c, "data_room.document_linked", roomId, { documentId });
   revalidatePath(`${BASE}/${roomId}`);
   return { ok: true };
+});
 }
 
 export async function uploadRoomDocumentAction(formData: FormData): Promise<Result> {
+  return userFacing(async () => {
   const c = await ctx();
   const roomId = String(formData.get("roomId") ?? "");
   const room = await ownRoom(c, roomId);
@@ -156,9 +168,11 @@ export async function uploadRoomDocumentAction(formData: FormData): Promise<Resu
   });
   if (!up.ok || !up.documentId) return { ok: false, error: up.error ?? "Upload failed." };
   return linkDocumentAction(roomId, up.documentId, folder);
+});
 }
 
 export async function removeDocumentAction(roomId: string, linkId: string): Promise<Result> {
+  return userFacing(async () => {
   const c = await ctx();
   const room = await ownRoom(c, roomId);
   if (!room || !uuid.safeParse(linkId).success) return { ok: false, error: "Not found." };
@@ -166,9 +180,11 @@ export async function removeDocumentAction(roomId: string, linkId: string): Prom
   await audit(c, "data_room.document_removed", roomId, { linkId });
   revalidatePath(`${BASE}/${roomId}`);
   return { ok: true };
+});
 }
 
 export async function grantInvestorAction(roomId: string, investorId: string, expiresOn?: string | null): Promise<Result<{ id: string }>> {
+  return userFacing(async () => {
   const c = await ctx();
   const room = await ownRoom(c, roomId);
   if (!room) return { ok: false, error: "Room not found." };
@@ -185,10 +201,12 @@ export async function grantInvestorAction(roomId: string, investorId: string, ex
   await audit(c, "data_room.investor_granted", roomId, { grantId: row.id, investorId });
   revalidatePath(`${BASE}/${roomId}`);
   return { ok: true, id: row.id };
+});
 }
 
 /** Returns the secret link token ONCE; only its hash is stored. */
 export async function grantProspectAction(roomId: string, prospectId: string, expiresOn?: string | null): Promise<Result<{ id: string; token: string }>> {
+  return userFacing(async () => {
   const c = await ctx();
   const room = await ownRoom(c, roomId);
   if (!room) return { ok: false, error: "Room not found." };
@@ -204,10 +222,12 @@ export async function grantProspectAction(roomId: string, prospectId: string, ex
   await audit(c, "data_room.prospect_granted", roomId, { grantId: row.id, prospectId });
   revalidatePath(`${BASE}/${roomId}`);
   return { ok: true, id: row.id, token };
+});
 }
 
 /** New secret link for a live prospect grant; the old link stops working immediately. */
 export async function rotateProspectLinkAction(roomId: string, grantId: string): Promise<Result<{ token: string }>> {
+  return userFacing(async () => {
   const c = await ctx();
   const room = await ownRoom(c, roomId);
   if (!room || !uuid.safeParse(grantId).success) return { ok: false, error: "Not found." };
@@ -220,9 +240,11 @@ export async function rotateProspectLinkAction(roomId: string, grantId: string):
   await audit(c, "data_room.link_rotated", roomId, { grantId });
   revalidatePath(`${BASE}/${roomId}`);
   return { ok: true, token };
+});
 }
 
 export async function setGrantExpiryAction(roomId: string, grantId: string, expiresOn: string | null): Promise<Result> {
+  return userFacing(async () => {
   const c = await ctx();
   const room = await ownRoom(c, roomId);
   if (!room || !uuid.safeParse(grantId).success) return { ok: false, error: "Not found." };
@@ -235,9 +257,11 @@ export async function setGrantExpiryAction(roomId: string, grantId: string, expi
   await audit(c, "data_room.expiry_changed", roomId, { grantId, expiresOn });
   revalidatePath(`${BASE}/${roomId}`);
   return { ok: true };
+});
 }
 
 export async function revokeGrantAction(roomId: string, grantId: string): Promise<Result> {
+  return userFacing(async () => {
   const c = await ctx();
   const room = await ownRoom(c, roomId);
   if (!room || !uuid.safeParse(grantId).success) return { ok: false, error: "Not found." };
@@ -248,4 +272,5 @@ export async function revokeGrantAction(roomId: string, grantId: string): Promis
   await audit(c, "data_room.grant_revoked", roomId, { grantId });
   revalidatePath(`${BASE}/${roomId}`);
   return { ok: true };
+});
 }

@@ -21,6 +21,8 @@ import {
   formatUsdMinor,
 } from "@/lib/development/constants/investor-constants";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { errorText } from "@/lib/errors/user-error-pure";
+import { PendingButton } from "@/components/admin/pending-button";
 
 export const metadata: Metadata = {
   title: "Distribution detail · Development OS",
@@ -29,10 +31,13 @@ export const dynamic = "force-dynamic";
 
 export default async function DistributionDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
 }) {
   const { id } = await params;
+  const { error } = await searchParams;
   // SECURITY: gate the detail page — only internal users may view a
   // distribution or reach the Execute/Cancel money-moving controls.
   // Degrade to Forbidden instead of a 500 for a logged-in non-internal user.
@@ -78,7 +83,11 @@ export default async function DistributionDetailPage({
     "use server";
     // Re-gate on the POST request (separate from page render).
     await requireInternalUser();
-    await executeDistribution(id);
+    try {
+      await executeDistribution(id);
+    } catch (err) {
+      redirect(`/development-os/distributions/${id}?error=${encodeURIComponent(errorText(err))}`);
+    }
     revalidatePath(`/development-os/distributions/${id}`);
     redirect(`/development-os/distributions/${id}`);
   }
@@ -87,7 +96,11 @@ export default async function DistributionDetailPage({
     "use server";
     await requireInternalUser();
     const reason = String(formData.get("reason") ?? "Cancelled via UI");
-    await cancelDistribution(id, reason);
+    try {
+      await cancelDistribution(id, reason);
+    } catch (err) {
+      redirect(`/development-os/distributions/${id}?error=${encodeURIComponent(errorText(err))}`);
+    }
     revalidatePath(`/development-os/distributions/${id}`);
     redirect(`/development-os/distributions/${id}`);
   }
@@ -130,6 +143,12 @@ export default async function DistributionDetailPage({
           </Link>
         </div>
       </div>
+
+      {error && (
+        <p role="alert" className="mb-4 text-[13px] text-danger">
+          {error}
+        </p>
+      )}
 
       <div>
         <div className="label mb-2.5">Summary</div>
@@ -188,9 +207,9 @@ export default async function DistributionDetailPage({
             </div>
             <div className="flex items-center gap-2">
               <form action={executeAction}>
-                <button type="submit" className="btn btn-accent">
+                <PendingButton className="btn btn-accent">
                   Execute distribution
-                </button>
+                </PendingButton>
               </form>
               <form action={cancelAction} className="flex items-center gap-2">
                 <input
@@ -201,9 +220,9 @@ export default async function DistributionDetailPage({
                   minLength={3}
                   className="rounded-md border border-line-soft bg-surface px-2 py-1 text-xs"
                 />
-                <button type="submit" className="btn btn-secondary">
+                <PendingButton className="btn btn-secondary">
                   Cancel
-                </button>
+                </PendingButton>
               </form>
             </div>
           </div>

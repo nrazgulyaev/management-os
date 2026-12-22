@@ -21,6 +21,7 @@ import {
   planTransactionEntry,
   type PlannedLine,
 } from "./construction-gl-pure";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Construction spend → GL (Phase 4 #4). Every function takes an executor so
@@ -401,7 +402,7 @@ export async function postConstructionToGl(organizationId: string): Promise<Cons
       res.unlinkedPaidPosted++;
     }
   } catch (e) {
-    return { ...res, error: e instanceof Error ? e.message : "Posting failed." };
+    return { ...res, error: errorText(e, "Posting failed.") };
   }
   return res;
 }

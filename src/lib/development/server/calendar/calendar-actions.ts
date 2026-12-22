@@ -12,6 +12,7 @@ import { projects } from "@/lib/db/schema/projects";
 import { vendors } from "@/lib/db/schema/site-operations";
 import { requireOrgId } from "@/features/auth/require-org";
 import { requireInternalUser } from "@/features/auth/permissions";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const createCalendarSchema = z.object({
   calendarCode: z
@@ -30,6 +31,7 @@ const createCalendarSchema = z.object({
 });
 
 export async function createCalendar(input: z.input<typeof createCalendarSchema>) {
+  return userFacing(async () => {
   const parsed = createCalendarSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -80,6 +82,7 @@ export async function createCalendar(input: z.input<typeof createCalendarSchema>
     regionCode: parsed.data.regionCode ?? null,
   });
   return { ok: true as const };
+});
 }
 
 const addHolidaySchema = z.object({
@@ -101,6 +104,7 @@ const addHolidaySchema = z.object({
 });
 
 export async function addHoliday(input: z.input<typeof addHolidaySchema>) {
+  return userFacing(async () => {
   const parsed = addHolidaySchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -152,4 +156,5 @@ export async function addHoliday(input: z.input<typeof addHolidaySchema>) {
       target: [holidayCalendar.calendarId, holidayCalendar.holidayDate],
     });
   return { ok: true as const };
+});
 }

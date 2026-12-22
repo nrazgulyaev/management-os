@@ -27,6 +27,7 @@ import {
   platformKeyPresent,
 } from "@/features/ai-agents/agent-readiness";
 import { isAiDryRun } from "@/lib/env";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 5.D — Shared runner for the 5 specialized agents + 2 recurring.
@@ -313,7 +314,7 @@ export async function runAgent<TOutput>(
         memoryIdsUsed,
         providerUsed: dryRun ? "dry_run" : providerLabel,
         status: "failed",
-        errorMessage: e instanceof Error ? e.message : "unknown",
+        errorMessage: errorText(e, "unknown"),
         completedAt: new Date(),
         durationMs: Date.now() - startedAt,
       })
@@ -326,7 +327,7 @@ export async function runAgent<TOutput>(
         model: dryRun ? "rule-based-dry-run" : "rule-based",
         latencyMs: Date.now() - startedAt,
         inputSummary: `scheduled:${args.invocationType}`,
-        errorMessage: e instanceof Error ? e.message : "unknown",
+        errorMessage: errorText(e, "unknown"),
         bumpUsage: false,
       }).catch(() => null);
     }
@@ -334,7 +335,7 @@ export async function runAgent<TOutput>(
       ok: false,
       status: "failed",
       invocationId: inv[0].id,
-      error: e instanceof Error ? e.message : "unknown",
+      error: errorText(e, "unknown"),
     };
   }
 
@@ -389,7 +390,7 @@ export async function runAgent<TOutput>(
     }).catch((e) =>
       console.error(
         "[agent-runner] ledger write failed",
-        e instanceof Error ? e.message : e,
+        errorText(e, e),
       ),
     );
   }

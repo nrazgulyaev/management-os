@@ -17,6 +17,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { updateMethodStatement } from "@/lib/development/server/method-statements/method-statement-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 interface QualityCheckpoint {
   checkpoint: string;
@@ -115,7 +116,7 @@ export function MethodStatementEditForm({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Update failed.");
+        setErr(errorText(e, "Update failed."));
       }
     });
   }

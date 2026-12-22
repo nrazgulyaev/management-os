@@ -8,12 +8,14 @@ import { contractMilestones } from "@/lib/db/schema/sales";
 import { DEVELOPMENT_APP_PATH } from "@/lib/development/constants";
 import { requireOrgId } from "@/features/auth/require-org";
 import { advanceGroupToInPayment } from "./contract-payment-state";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const triggerSchema = z.object({ milestoneId: z.string().uuid() });
 
 export async function triggerMilestonePreInvoice(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const parsed = triggerSchema.safeParse({
     milestoneId: formData.get("milestoneId"),
   });
@@ -34,11 +36,13 @@ export async function triggerMilestonePreInvoice(
   revalidatePath(`${DEVELOPMENT_APP_PATH}/contracts`);
   revalidatePath(`${DEVELOPMENT_APP_PATH}/invoices`);
   return { ok: true };
+});
 }
 
 export async function triggerMilestoneInvoice(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const parsed = triggerSchema.safeParse({
     milestoneId: formData.get("milestoneId"),
   });
@@ -59,6 +63,7 @@ export async function triggerMilestoneInvoice(
   revalidatePath(`${DEVELOPMENT_APP_PATH}/contracts`);
   revalidatePath(`${DEVELOPMENT_APP_PATH}/invoices`);
   return { ok: true };
+});
 }
 
 const recordPaymentSchema = z.object({
@@ -76,6 +81,7 @@ const recordPaymentSchema = z.object({
 export async function recordMilestonePayment(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string; nowPaid?: boolean }> {
+  return userFacing(async () => {
   const parsed = recordPaymentSchema.safeParse({
     milestoneId: formData.get("milestoneId"),
     amountUsdMinor: formData.get("amountUsdMinor"),
@@ -131,11 +137,13 @@ export async function recordMilestonePayment(
   revalidatePath(`${DEVELOPMENT_APP_PATH}/contracts`);
   revalidatePath(`${DEVELOPMENT_APP_PATH}/invoices`);
   return { ok: true, nowPaid: fullyPaid };
+});
 }
 
 export async function markMilestoneOverdue(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const parsed = triggerSchema.safeParse({
     milestoneId: formData.get("milestoneId"),
   });
@@ -155,6 +163,7 @@ export async function markMilestoneOverdue(
     );
   revalidatePath(`${DEVELOPMENT_APP_PATH}/contracts`);
   return { ok: true };
+});
 }
 
 const waiveSchema = z.object({
@@ -165,6 +174,7 @@ const waiveSchema = z.object({
 export async function waiveMilestone(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const parsed = waiveSchema.safeParse({
     milestoneId: formData.get("milestoneId"),
     reason: formData.get("reason"),
@@ -189,4 +199,5 @@ export async function waiveMilestone(
     );
   revalidatePath(`${DEVELOPMENT_APP_PATH}/contracts`);
   return { ok: true };
+});
 }

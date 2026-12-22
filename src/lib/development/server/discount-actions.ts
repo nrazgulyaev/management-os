@@ -23,6 +23,7 @@ import {
   getRoleKeysForUser,
 } from "./discounts";
 import { createPriceSnapshot } from "./pricing";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const proposeSchema = z.object({
   villaId: z.string().uuid(),
@@ -63,6 +64,7 @@ export type ProposeDiscountResult =
 export async function proposeDiscount(
   formData: FormData,
 ): Promise<ProposeDiscountResult> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = proposeSchema.safeParse({
@@ -201,6 +203,7 @@ export async function proposeDiscount(
     status,
     escalateToRoleKey: evaluation.escalateToRoleKey,
   };
+});
 }
 
 const approveSchema = z.object({
@@ -211,6 +214,7 @@ const approveSchema = z.object({
 export async function approveDiscount(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = approveSchema.safeParse({
@@ -292,6 +296,7 @@ export async function approveDiscount(
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/discounts`);
   return { ok: true };
+});
 }
 
 const rejectSchema = z.object({
@@ -303,6 +308,7 @@ const rejectSchema = z.object({
 export async function rejectDiscount(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = rejectSchema.safeParse({
@@ -343,6 +349,7 @@ export async function rejectDiscount(
     .where(eq(unitDiscounts.id, discountRow.id));
   revalidatePath(`${DEVELOPMENT_APP_PATH}/discounts`);
   return { ok: true };
+});
 }
 
 const applySchema = z.object({
@@ -359,6 +366,7 @@ const applySchema = z.object({
 export async function applyDiscountToContract(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = applySchema.safeParse({
@@ -443,4 +451,5 @@ export async function applyDiscountToContract(
   revalidatePath(`${DEVELOPMENT_APP_PATH}/discounts`);
   revalidatePath(`${DEVELOPMENT_APP_PATH}/contracts`);
   return { ok: true };
+});
 }

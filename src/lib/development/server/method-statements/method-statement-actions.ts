@@ -6,6 +6,7 @@ import { requireDb } from "@/lib/db/client";
 import { methodStatements } from "@/lib/db/schema/method-quality";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const CATEGORIES = [
   "structural",
@@ -75,6 +76,7 @@ const createSchema = z.object({
 export async function createMethodStatement(
   input: z.input<typeof createSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const parsed = createSchema.parse(input);
   const db = requireDb();
@@ -106,6 +108,7 @@ export async function createMethodStatement(
     })
     .returning();
   return row;
+});
 }
 
 const updateSchema = z.object({
@@ -139,6 +142,7 @@ const updateSchema = z.object({
 export async function updateMethodStatement(
   input: z.input<typeof updateSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const parsed = updateSchema.parse(input);
   const db = requireDb();
@@ -189,6 +193,7 @@ export async function updateMethodStatement(
     )
     .returning();
   return row;
+});
 }
 
 const transitionSchema = z.object({
@@ -199,6 +204,7 @@ const transitionSchema = z.object({
 export async function transitionMethodStatement(
   input: z.input<typeof transitionSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const parsed = transitionSchema.parse(input);
   const db = requireDb();
@@ -236,4 +242,5 @@ export async function transitionMethodStatement(
     )
     .returning();
   return row;
+});
 }

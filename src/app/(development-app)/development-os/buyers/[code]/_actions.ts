@@ -22,13 +22,14 @@ import {
   createBuyerProgressReport,
   transitionBuyerProgressReport,
 } from "@/lib/development/server/buyers/buyer-progress-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const BUYERS_PATH = "/development-os/buyers";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
 function fail(e: unknown, fallback: string): { ok: false; error: string } {
-  return { ok: false, error: e instanceof Error ? e.message : fallback };
+  return { ok: false, error: errorText(e, fallback) };
 }
 
 // ---------------------------------------------------------------------------
@@ -41,6 +42,7 @@ export async function assignUnitToBuyerAction(input: {
   status: string;
   notes: string | null;
 }): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await assignUnitToBuyer({
       buyerId: input.buyerId,
@@ -53,12 +55,14 @@ export async function assignUnitToBuyerAction(input: {
   } catch (e) {
     return fail(e, "Failed to assign unit.");
   }
+});
 }
 
 export async function updateBuyerKycStatusAction(input: {
   buyerId: string;
   kycStatus: string;
 }): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await updateBuyerKycStatus({
       buyerId: input.buyerId,
@@ -69,6 +73,7 @@ export async function updateBuyerKycStatusAction(input: {
   } catch (e) {
     return fail(e, "Failed to update KYC status.");
   }
+});
 }
 
 export async function inviteBuyerToPortalAction(input: {
@@ -78,6 +83,7 @@ export async function inviteBuyerToPortalAction(input: {
   | { ok: true; link: string; emailSent: boolean; email: string }
   | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   try {
     const res = await inviteBuyerToPortal({
       buyerId: input.buyerId,
@@ -88,11 +94,13 @@ export async function inviteBuyerToPortalAction(input: {
   } catch (e) {
     return fail(e, "Failed to invite the buyer.");
   }
+});
 }
 
 export async function disableBuyerPortalAccessAction(input: {
   buyerId: string;
 }): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await disableBuyerPortalAccess({ buyerId: input.buyerId });
     revalidatePath(BUYERS_PATH);
@@ -100,6 +108,7 @@ export async function disableBuyerPortalAccessAction(input: {
   } catch (e) {
     return fail(e, "Failed to turn off portal access.");
   }
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -126,6 +135,7 @@ export interface CreateBuyerProgressReportFormInput {
 export async function createBuyerProgressReportAction(
   input: CreateBuyerProgressReportFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await createBuyerProgressReport({
       projectId: input.projectId,
@@ -148,12 +158,14 @@ export async function createBuyerProgressReportAction(
   } catch (e) {
     return fail(e, "Failed to create progress report.");
   }
+});
 }
 
 export async function transitionBuyerProgressReportAction(input: {
   reportId: string;
   to: string;
 }): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await transitionBuyerProgressReport({
       reportId: input.reportId,
@@ -164,4 +176,5 @@ export async function transitionBuyerProgressReportAction(input: {
   } catch (e) {
     return fail(e, "Failed to transition report.");
   }
+});
 }

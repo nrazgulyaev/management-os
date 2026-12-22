@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createQaQcIssue } from "@/lib/development/server/qa-qc/qa-qc-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Mobile-friendly QA/QC issue create form. Used by site supervisors on
@@ -68,7 +69,7 @@ export function QaQcCreateForm({
         if (onSuccess) onSuccess();
         else router.push(`/development-os/qa-qc/${out.issueCode}`);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Create failed");
+        setError(errorText(e, "Create failed"));
       }
     });
   }

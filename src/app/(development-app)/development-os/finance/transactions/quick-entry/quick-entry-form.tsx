@@ -25,6 +25,7 @@ import {
   ReceiptExtractor,
   type ReceiptDraftRow,
 } from "./receipt-extractor";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const CURRENCY_OPTIONS = ["USD", "EUR", "IDR", "USDT"] as const;
 const DIRECTION_OPTIONS = ["inflow", "outflow"] as const;
@@ -123,7 +124,7 @@ export function QuickEntryForm({
           setError(first?.error ?? "Save failed.");
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(errorText(err));
       }
     });
   }
@@ -270,7 +271,7 @@ export function QuickEntryForm({
         });
         setResult(out);
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(errorText(err));
       }
     });
   };

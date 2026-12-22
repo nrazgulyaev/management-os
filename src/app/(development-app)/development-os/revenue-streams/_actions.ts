@@ -13,6 +13,7 @@ import {
   updateRevenueStream,
   deleteRevenueStream,
 } from "@/lib/development/server/revenue-streams/revenue-stream-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 type StreamType =
   | "hotel_room_revenue"
@@ -48,6 +49,7 @@ function toMinor(n?: number | null): bigint | undefined {
 export async function createRevenueStreamAction(
   input: CreateRevenueStreamFormInput,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   try {
     await createRevenueStream({
       assetId: input.assetId,
@@ -69,9 +71,10 @@ export async function createRevenueStreamAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to log revenue stream.",
+      error: errorText(e, "Failed to log revenue stream."),
     };
   }
+});
 }
 
 export interface UpdateRevenueStreamFormInput {
@@ -92,6 +95,7 @@ export interface UpdateRevenueStreamFormInput {
 export async function updateRevenueStreamAction(
   input: UpdateRevenueStreamFormInput,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   try {
     await updateRevenueStream({
       id: input.id,
@@ -112,14 +116,16 @@ export async function updateRevenueStreamAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to update revenue stream.",
+      error: errorText(e, "Failed to update revenue stream."),
     };
   }
+});
 }
 
 export async function deleteRevenueStreamAction(
   id: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   try {
     await deleteRevenueStream(id);
     revalidatePath("/development-os/revenue-streams");
@@ -127,7 +133,8 @@ export async function deleteRevenueStreamAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to delete revenue stream.",
+      error: errorText(e, "Failed to delete revenue stream."),
     };
   }
+});
 }

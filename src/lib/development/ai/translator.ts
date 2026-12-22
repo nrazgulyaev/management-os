@@ -11,6 +11,7 @@ import { getAIProvider } from "@/lib/ai/providers";
 import { computeCallCost } from "@/lib/ai/cost";
 import { checkBudget } from "@/lib/ai/budget";
 import {} from "@/lib/env";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * AI translation service.
@@ -139,7 +140,7 @@ export async function translateText(
         runType: "manual",
         status: "failed",
         inputSummary: `translate to=${parsed.targetLanguage} hash=${hash.slice(0, 12)}`,
-        errorMessage: err instanceof Error ? err.message : "provider error",
+        errorMessage: errorText(err, "provider error"),
         finishedAt: new Date(),
       });
     }

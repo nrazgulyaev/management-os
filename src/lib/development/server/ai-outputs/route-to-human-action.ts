@@ -20,6 +20,7 @@ import { agentOutputs } from "@/lib/db/schema/ai-agents";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const inputSchema = z.object({
   agentCode: z.string().min(2).max(120),
@@ -39,6 +40,7 @@ function generateOutputCode(agentKey: string): string {
 export async function routeAgentReplyToHuman(
   input: z.input<typeof inputSchema>,
 ): Promise<{ ok: true; outputCode: string } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -89,4 +91,5 @@ export async function routeAgentReplyToHuman(
   revalidatePath("/dashboard/ai/inbox");
 
   return { ok: true, outputCode: row.outputCode };
+});
 }

@@ -13,6 +13,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Ban } from "lucide-react";
 import { cancelMaterialPO } from "@/lib/development/server/material-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export function CancelPoButton({ poId }: { poId: string }) {
   const router = useRouter();
@@ -34,7 +35,7 @@ export function CancelPoButton({ poId }: { poId: string }) {
         await cancelMaterialPO(poId, reason.trim());
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to cancel PO");
+        setError(errorText(e, "Failed to cancel PO"));
       }
     });
   }

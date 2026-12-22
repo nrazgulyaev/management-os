@@ -11,6 +11,7 @@ import {
   createAssetType,
   updateAssetType,
 } from "@/lib/development/server/assets/asset-type-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.6 — Asset Type CRUD modal.
@@ -101,7 +102,7 @@ export function AssetTypeModalForm({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to save asset type");
+        setError(errorText(e, "Failed to save asset type"));
       }
     });
   }

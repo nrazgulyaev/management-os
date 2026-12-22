@@ -8,7 +8,7 @@ import { NewProjectDrawer } from "@/components/development/new-project-drawer";
 import { DEVELOPMENT_APP_PATH } from "@/lib/development/constants";
 
 /**
- * Client host for the `projects/new` route. Opens the existing
+ * Client host for the `projects/create` route. Opens the existing
  * <NewProjectDrawer> (the working create-project surface backed by
  * `createDevelopmentProject`) immediately on mount so the hub's
  * "New project +" CTA lands on a real form instead of a notFound().

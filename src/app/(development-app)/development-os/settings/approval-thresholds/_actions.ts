@@ -20,6 +20,7 @@ import {
   updateApprovalThreshold,
   deactivateApprovalThreshold,
 } from "@/lib/development/server/procurement/procurement-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const PAGE_PATH = "/development-os/settings/approval-thresholds";
 
@@ -52,7 +53,7 @@ function majorToMinor(
 }
 
 function fail(e: unknown, fallback: string): { ok: false; error: string } {
-  return { ok: false, error: e instanceof Error ? e.message : fallback };
+  return { ok: false, error: errorText(e, fallback) };
 }
 
 export interface ThresholdFormInput {
@@ -68,6 +69,7 @@ export interface ThresholdFormInput {
 export async function createApprovalThresholdAction(
   input: ThresholdFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     const currency = input.currency.trim().toUpperCase();
     await createApprovalThreshold({
@@ -86,12 +88,14 @@ export async function createApprovalThresholdAction(
   } catch (e) {
     return fail(e, "Failed to add approval tier.");
   }
+});
 }
 
 export async function updateApprovalThresholdAction(
   id: string,
   input: ThresholdFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     const currency = input.currency.trim().toUpperCase();
     await updateApprovalThreshold(id, {
@@ -110,11 +114,13 @@ export async function updateApprovalThresholdAction(
   } catch (e) {
     return fail(e, "Failed to update approval tier.");
   }
+});
 }
 
 export async function deactivateApprovalThresholdAction(
   id: string,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await deactivateApprovalThreshold(id);
     revalidatePath(PAGE_PATH);
@@ -122,4 +128,5 @@ export async function deactivateApprovalThresholdAction(
   } catch (e) {
     return fail(e, "Failed to deactivate approval tier.");
   }
+});
 }

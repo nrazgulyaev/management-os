@@ -9,6 +9,7 @@ import { getAIProvider } from "@/lib/ai/providers";
 import { computeCallCost } from "@/lib/ai/cost";
 import { checkBudget } from "@/lib/ai/budget";
 import { aiModel } from "@/lib/env";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Lightweight intent classifier for inbound WhatsApp messages.
@@ -149,7 +150,7 @@ export async function classifyMessage(
       timeoutMs: 15_000,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "provider error";
+    const message = errorText(err, "provider error");
     await markRunFailed(runId, message);
     return {
       status: "failed",
@@ -171,7 +172,7 @@ export async function classifyMessage(
       isLive ? raw : synthesizeDryRun(raw, input),
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message : "parse failed";
+    const message = errorText(err, "parse failed");
     await markRunFailed(runId, `parse: ${message}`);
     return {
       status: "failed",

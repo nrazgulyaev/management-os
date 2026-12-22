@@ -9,6 +9,7 @@ import {
   computeManagerMetrics,
   type ManagerConversationInput,
 } from "../marketing/manager-performance-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Persist a per-manager performance snapshot for a period. The actual
@@ -24,6 +25,7 @@ export async function persistManagerPerformanceSnapshot(args: {
   totalLeadsAssigned: number;
   conversations: ManagerConversationInput[];
 }) {
+  return userFacing(async () => {
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
   // HF-5: manager_performance_metrics is multi-tenant (migration 0072).
@@ -85,4 +87,5 @@ export async function persistManagerPerformanceSnapshot(args: {
       },
     });
   return { ok: true as const };
+});
 }

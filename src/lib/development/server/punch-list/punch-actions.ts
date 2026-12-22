@@ -16,6 +16,7 @@ import {
   parseBulkLines,
 } from "@/lib/development/punch-list/punch-pure";
 import { checkRefs, insertItem, ownItem, type PunchCtx } from "./punch-service";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Punch-list writes. Org + actor come from the session. Every client-supplied
@@ -73,6 +74,7 @@ const createSchema = z.object({
 });
 
 export async function createPunchItemAction(input: z.input<typeof createSchema>): Promise<Result<{ id: string }>> {
+  return userFacing(async () => {
   const c = await ctx();
   const p = createSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid input." };
@@ -83,6 +85,7 @@ export async function createPunchItemAction(input: z.input<typeof createSchema>)
   await audit(c, "punch_item.create", id, { projectId: d.projectId, villaId: d.villaId, priority: d.priority });
   revalidatePath(BASE);
   return { ok: true, id };
+});
 }
 
 const bulkSchema = z.object({
@@ -94,6 +97,7 @@ const bulkSchema = z.object({
 export async function bulkCreatePunchItemsAction(
   input: z.input<typeof bulkSchema>,
 ): Promise<Result<{ created: number; skipped: number }>> {
+  return userFacing(async () => {
   const c = await ctx();
   const p = bulkSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid input." };
@@ -115,6 +119,7 @@ export async function bulkCreatePunchItemsAction(
   await audit(c, "punch_item.bulk_create", ids[0], { projectId: d.projectId, villaId: d.villaId, count: ids.length, ids: ids.slice(0, 50) });
   revalidatePath(BASE);
   return { ok: true, created: ids.length, skipped };
+});
 }
 
 const updateSchema = z.object({
@@ -132,6 +137,7 @@ const updateSchema = z.object({
 });
 
 export async function updatePunchItemAction(input: z.input<typeof updateSchema>): Promise<Result> {
+  return userFacing(async () => {
   const c = await ctx();
   const p = updateSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid input." };
@@ -148,6 +154,7 @@ export async function updatePunchItemAction(input: z.input<typeof updateSchema>)
   await audit(c, "punch_item.update", d.id, { code: item.code });
   revalidatePath(BASE);
   return { ok: true };
+});
 }
 
 const transitionSchema = z.object({
@@ -157,6 +164,7 @@ const transitionSchema = z.object({
 });
 
 export async function transitionPunchItemAction(input: z.input<typeof transitionSchema>): Promise<Result> {
+  return userFacing(async () => {
   const c = await ctx();
   const p = transitionSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid input." };
@@ -182,9 +190,11 @@ export async function transitionPunchItemAction(input: z.input<typeof transition
   await audit(c, rejection ? "punch_item.reject" : "punch_item.status", id, { code: item.code, from: item.status, to, reason });
   revalidatePath(BASE);
   return { ok: true };
+});
 }
 
 export async function deletePunchItemAction(id: string): Promise<Result> {
+  return userFacing(async () => {
   const c = await ctx();
   if (!uuid.safeParse(id).success) return { ok: false, error: "Invalid snag." };
   const item = await ownItem(c, id);
@@ -193,4 +203,5 @@ export async function deletePunchItemAction(id: string): Promise<Result> {
   await audit(c, "punch_item.delete", id, { code: item.code });
   revalidatePath(BASE);
   return { ok: true };
+});
 }

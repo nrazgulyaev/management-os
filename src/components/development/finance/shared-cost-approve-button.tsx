@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Loader2, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { approveSharedCostAllocation } from "@/lib/development/server/shared-costs/shared-cost-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Approve a draft allocation. Atomic on the server: marks status
@@ -31,7 +32,7 @@ export function SharedCostApproveButton({
               const out = await approveSharedCostAllocation({ allocationId });
               setResult(`Created ${out.derivativeCount} derivative transactions.`);
             } catch (e) {
-              setError(e instanceof Error ? e.message : "Approve failed");
+              setError(errorText(e, "Approve failed"));
             }
           });
         }}

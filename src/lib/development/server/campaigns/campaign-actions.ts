@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { campaigns, campaignCosts } from "@/lib/db/schema/marketing";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const createCampaignSchema = z.object({
   campaignCode: z.string().min(2).max(80),
@@ -19,6 +20,7 @@ const createCampaignSchema = z.object({
 });
 
 export async function createCampaign(input: z.input<typeof createCampaignSchema>) {
+  return userFacing(async () => {
   const parsed = createCampaignSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -38,6 +40,7 @@ export async function createCampaign(input: z.input<typeof createCampaignSchema>
     primaryChannels: parsed.data.primaryChannels,
   });
   return { ok: true as const };
+});
 }
 
 export async function transitionCampaignStatus(args: {
@@ -51,6 +54,7 @@ export async function transitionCampaignStatus(args: {
     | "cancelled"
     | "archived";
 }) {
+  return userFacing(async () => {
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
   const organizationId = await requireOrgId();
@@ -64,6 +68,7 @@ export async function transitionCampaignStatus(args: {
       ),
     );
   return { ok: true as const };
+});
 }
 
 const recordCostSchema = z.object({
@@ -86,6 +91,7 @@ const recordCostSchema = z.object({
 });
 
 export async function recordCampaignCost(input: z.input<typeof recordCostSchema>) {
+  return userFacing(async () => {
   const parsed = recordCostSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -119,4 +125,5 @@ export async function recordCampaignCost(input: z.input<typeof recordCostSchema>
       ),
     );
   return { ok: true as const };
+});
 }

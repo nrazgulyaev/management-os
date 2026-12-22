@@ -13,6 +13,7 @@ import { selectChannelProvider } from "@/lib/channel-manager/select-provider";
 import type { RatesInput } from "@/lib/channel-manager/types";
 
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 /**
  * Stage 6.P1.E.3 — Server action backing the rate calendar's
  * "Push to {channel}" button.
@@ -36,6 +37,7 @@ export interface PushRatesResult {
 export async function pushRatesForConnection(
   formData: FormData,
 ): Promise<PushRatesResult> {
+  return userFacing(async () => {
   await requireInternalUser();
   const connectionId = String(formData.get("connectionId") ?? "");
   const overridesRaw = String(formData.get("overrides") ?? "[]");
@@ -120,4 +122,5 @@ export async function pushRatesForConnection(
     apiCallsCount: result.apiCallsCount,
     error: result.success ? undefined : result.errors[0]?.message,
   };
+});
 }

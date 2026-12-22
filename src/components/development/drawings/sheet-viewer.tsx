@@ -26,6 +26,7 @@ import {
   setMarkupStatusAction,
 } from "@/lib/development/server/drawings/markup-actions";
 import type { SheetMarkup, SheetRevision } from "@/lib/development/server/drawings/markup-queries";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 type Tool = "select" | MarkupKind;
 const TOOLS: Array<{ id: Tool; label: string }> = [
@@ -115,7 +116,7 @@ export function SheetViewer(props: {
         setPdfState("ready");
       } catch (e) {
         if (cancelled) return;
-        setPdfError(e instanceof Error ? e.message : "Could not load the PDF");
+        setPdfError(errorText(e, "Could not load the PDF"));
         setPdfState("error");
       }
     })();
@@ -159,7 +160,7 @@ export function SheetViewer(props: {
       } catch (e) {
         const name = (e as { name?: string } | null)?.name;
         if (cancelled || name === "RenderingCancelledException") return;
-        setPdfError(e instanceof Error ? e.message : "Could not render this page");
+        setPdfError(errorText(e, "Could not render this page"));
         setPdfState("error");
       }
     })();

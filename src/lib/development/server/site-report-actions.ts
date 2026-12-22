@@ -20,6 +20,7 @@ import {
 import { requireOrgId } from "@/features/auth/require-org";
 
 import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
+import { userFacing } from "@/lib/errors/user-error-pure";
 /**
  * Site report write actions. The submission flow is **atomic** — the
  * `createSiteReport` action accepts the parent + child rows
@@ -85,6 +86,7 @@ const toBig = (v: bigint | string | number): bigint =>
 export async function createSiteReport(
   input: z.input<typeof createReportSchema>,
 ): Promise<{ id: string; reportDate: string; zoneCount: number; workforceCount: number }> {
+  return userFacing(async () => {
   const parsed = createReportSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -192,9 +194,11 @@ export async function createSiteReport(
       workforceCount: parsed.workforce.length,
     };
   });
+});
 }
 
 export async function submitSiteReport(reportId: string): Promise<void> {
+  return userFacing(async () => {
   const db = requireDb();
   const organizationId = await requireOrgId();
   const [report] = await db
@@ -226,6 +230,7 @@ export async function submitSiteReport(reportId: string): Promise<void> {
         eq(siteReports.organizationId, organizationId),
       ),
     );
+});
 }
 
 const reviewSchema = z.object({
@@ -238,6 +243,7 @@ const reviewSchema = z.object({
 export async function reviewSiteReport(
   input: z.input<typeof reviewSchema>,
 ): Promise<void> {
+  return userFacing(async () => {
   const parsed = reviewSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -272,6 +278,7 @@ export async function reviewSiteReport(
         eq(siteReports.organizationId, organizationId),
       ),
     );
+});
 }
 
 const photoSchema = z.object({
@@ -287,6 +294,7 @@ const photoSchema = z.object({
 export async function addPhotoToReport(
   input: z.input<typeof photoSchema>,
 ): Promise<{ id: string }> {
+  return userFacing(async () => {
   const parsed = photoSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -306,6 +314,7 @@ export async function addPhotoToReport(
     })
     .returning({ id: siteReportPhotos.id });
   return row;
+});
 }
 
 const consumptionSchema = z.object({
@@ -323,6 +332,7 @@ const consumptionSchema = z.object({
 export async function recordMaterialConsumption(
   input: z.input<typeof consumptionSchema>,
 ): Promise<{ id: string; newQuantityConsumed: string }> {
+  return userFacing(async () => {
   const parsed = consumptionSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -380,6 +390,7 @@ export async function recordMaterialConsumption(
       newQuantityConsumed: newConsumed.toFixed(4),
     };
   });
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -413,6 +424,7 @@ const zoneCreateSchema = z.object({
 export async function createSiteZone(
   input: z.input<typeof zoneCreateSchema>,
 ): Promise<{ id: string; zoneCode: string }> {
+  return userFacing(async () => {
   const parsed = zoneCreateSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -432,4 +444,5 @@ export async function createSiteZone(
     })
     .returning({ id: siteZones.id, zoneCode: siteZones.zoneCode });
   return row;
+});
 }

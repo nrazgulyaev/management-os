@@ -22,6 +22,7 @@ import {
   voidClaimInTx,
   RELEASE_TYPES,
 } from "./claims-core";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Server actions for subcontractor claims + retention. Public RPCs: the org
@@ -84,6 +85,7 @@ const createSchema = z.object({
 export async function createSubcontractClaim(
   input: z.input<typeof createSchema>,
 ): Promise<Result<{ claimId: string; claimNumber: number }>> {
+  return userFacing(async () => {
   try {
     const me = await requireInternalUser();
     const organizationId = await requireOrgId();
@@ -125,6 +127,7 @@ export async function createSubcontractClaim(
     if (e instanceof MoneyInputError) return { ok: false, error: e.message };
     return fail(e);
   }
+});
 }
 
 const claimIdSchema = z.object({ claimId: z.string().uuid() });
@@ -155,27 +158,35 @@ async function transition(
 }
 
 export async function submitSubcontractClaim(input: z.input<typeof claimIdSchema>): Promise<Result> {
+  return userFacing(async () => {
   const { claimId } = claimIdSchema.parse(input);
   return transition(claimId, "subcontract_claim.submit", (org) => requireDb().transaction((tx) => submitClaimInTx(tx, org, claimId)));
+});
 }
 
 export async function approveSubcontractClaim(input: z.input<typeof claimIdSchema>): Promise<Result> {
+  return userFacing(async () => {
   const { claimId } = claimIdSchema.parse(input);
   return transition(claimId, "subcontract_claim.approve", (org, actor) =>
     requireDb().transaction((tx) => approveClaimInTx(tx, org, actor, claimId)),
   );
+});
 }
 
 export async function rejectSubcontractClaim(input: { claimId: string; reason: string }): Promise<Result> {
+  return userFacing(async () => {
   const p = z.object({ claimId: z.string().uuid(), reason: z.string().min(3).max(500) }).parse(input);
   return transition(p.claimId, "subcontract_claim.reject", (org) =>
     requireDb().transaction((tx) => rejectClaimInTx(tx, org, p.claimId, p.reason)),
   );
+});
 }
 
 export async function voidSubcontractClaim(input: z.input<typeof claimIdSchema>): Promise<Result> {
+  return userFacing(async () => {
   const { claimId } = claimIdSchema.parse(input);
   return transition(claimId, "subcontract_claim.void", (org) => requireDb().transaction((tx) => voidClaimInTx(tx, org, claimId)));
+});
 }
 
 const paySchema = z.object({
@@ -190,6 +201,7 @@ const paySchema = z.object({
 export async function paySubcontractClaim(
   input: z.input<typeof paySchema>,
 ): Promise<Result<{ transactionCode: string }>> {
+  return userFacing(async () => {
   try {
     const me = await requireInternalUser();
     const organizationId = await requireOrgId();
@@ -220,6 +232,7 @@ export async function paySubcontractClaim(
     if (e instanceof MoneyInputError) return { ok: false, error: e.message };
     return fail(e);
   }
+});
 }
 
 const releaseSchema = z.object({
@@ -233,6 +246,7 @@ const releaseSchema = z.object({
 export async function releaseCommitmentRetention(
   input: z.input<typeof releaseSchema>,
 ): Promise<Result<{ releasedMinor: string; stillHeldMinor: string }>> {
+  return userFacing(async () => {
   try {
     const me = await requireInternalUser();
     const organizationId = await requireOrgId();
@@ -264,12 +278,14 @@ export async function releaseCommitmentRetention(
     if (e instanceof MoneyInputError) return { ok: false, error: e.message };
     return fail(e);
   }
+});
 }
 
 export async function setCommitmentRetentionPercent(input: {
   commitmentId: string;
   percent: string;
 }): Promise<Result> {
+  return userFacing(async () => {
   try {
     const me = await requireInternalUser();
     const organizationId = await requireOrgId();
@@ -289,4 +305,5 @@ export async function setCommitmentRetentionPercent(input: {
     if (e instanceof MoneyInputError) return { ok: false, error: e.message };
     return fail(e);
   }
+});
 }

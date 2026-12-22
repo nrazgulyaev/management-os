@@ -14,6 +14,7 @@ import {
   updateWaterfallRuleParameters,
   deactivateWaterfallRule,
 } from "@/lib/development/server/waterfall/waterfall-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 type RuleType =
   | "generic_50_50"
@@ -40,6 +41,7 @@ export async function createWaterfallRuleAction(input: {
   legalReference?: string | null;
   notes?: string | null;
 }): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     let ruleParameters: Record<string, unknown> = {};
     const raw = (input.ruleParametersJson ?? "").trim();
@@ -71,11 +73,10 @@ export async function createWaterfallRuleAction(input: {
     return {
       ok: false,
       error:
-        e instanceof Error
-          ? e.message
-          : "Failed to create waterfall rule.",
+        errorText(e, "Failed to create waterfall rule."),
     };
   }
+});
 }
 
 export async function updateWaterfallRuleParametersAction(input: {
@@ -83,6 +84,7 @@ export async function updateWaterfallRuleParametersAction(input: {
   id: string;
   ruleParametersJson: string;
 }): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     const raw = (input.ruleParametersJson ?? "").trim();
     let ruleParameters: Record<string, unknown> = {};
@@ -104,17 +106,17 @@ export async function updateWaterfallRuleParametersAction(input: {
     return {
       ok: false,
       error:
-        e instanceof Error
-          ? e.message
-          : "Failed to update rule parameters.",
+        errorText(e, "Failed to update rule parameters."),
     };
   }
+});
 }
 
 export async function deactivateWaterfallRuleAction(input: {
   slug: string;
   id: string;
 }): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await deactivateWaterfallRule({ id: input.id });
     rev(input.slug);
@@ -123,7 +125,8 @@ export async function deactivateWaterfallRuleAction(input: {
     return {
       ok: false,
       error:
-        e instanceof Error ? e.message : "Failed to deactivate rule.",
+        errorText(e, "Failed to deactivate rule."),
     };
   }
+});
 }

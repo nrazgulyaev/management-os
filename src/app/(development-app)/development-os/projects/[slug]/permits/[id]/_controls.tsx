@@ -15,6 +15,7 @@ import {
 import { completePermitDocumentUploadAction } from "@/lib/development/server/documents/project-file-actions";
 import { uploadKbFile } from "@/components/development/knowledge-base/kb-upload";
 import { KB_UPLOAD_RULES } from "@/lib/development/knowledge-base/kb-upload-rules";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const STATUSES = [
   "planned",
@@ -192,7 +193,7 @@ export function PermitAttachDocument({
         if (fileRef.current) fileRef.current.value = "";
         router.refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Upload failed.");
+        setError(errorText(err, "Upload failed."));
       } finally {
         setProgress(null);
       }

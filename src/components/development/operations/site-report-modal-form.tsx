@@ -8,6 +8,7 @@ import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { createSiteReport } from "@/lib/development/server/site-report-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.6 — Record Site Report modal (Tier 4).
@@ -69,7 +70,7 @@ export function SiteReportModalForm({ projects }: { projects: ProjectOption[] })
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to record site report");
+        setError(errorText(e, "Failed to record site report"));
       }
     });
   }

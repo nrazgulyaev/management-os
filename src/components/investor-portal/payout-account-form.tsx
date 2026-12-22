@@ -6,6 +6,7 @@ import {
   cancelPayoutAccountRequestAction,
   submitPayoutAccountRequestAction,
 } from "@/lib/investor-portal/bank-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const inputCls =
   "w-full rounded-[8px] border border-line-strong bg-canvas px-3 py-2 text-sm text-ink focus:border-amber focus:outline-none";
@@ -36,7 +37,7 @@ export function PayoutAccountForm({ pendingRequestId }: { pendingRequestId: stri
         router.refresh();
       }
     } catch (err) {
-      setError((err as Error).message);
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }

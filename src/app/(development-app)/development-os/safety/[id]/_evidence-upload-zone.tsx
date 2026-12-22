@@ -16,6 +16,7 @@
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Upload, Camera, X, AlertCircle } from "lucide-react";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 type EvidenceKind = "photo" | "report";
 
@@ -123,7 +124,7 @@ export function SafetyEvidenceUploadZone({ incidentId }: { incidentId: string })
       // Refresh the server detail so the new evidence appears in the gallery.
       router.refresh();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       setFiles((prev) =>
         prev.map((p) =>
           p.localId === localId ? { ...p, status: "failed", error: msg } : p,

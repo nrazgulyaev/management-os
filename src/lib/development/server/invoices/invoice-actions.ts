@@ -24,6 +24,7 @@ import {
   reverseGlEntry,
   UNLINKED_PAID_SOURCE,
 } from "@/lib/development/server/general-ledger/construction-gl";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Invoice actions. Invoices live in PARALLEL with capital_commitments
@@ -83,6 +84,7 @@ const createSchema = z.object({
 export async function createInvoice(
   input: z.input<typeof createSchema>,
 ): Promise<{ id: string; lineCount: number; totalMinor: string }> {
+  return userFacing(async () => {
   const parsed = createSchema.parse(input);
   const me = await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -239,6 +241,7 @@ export async function createInvoice(
       totalMinor: total.toString(),
     };
   });
+});
 }
 
 const recordPaymentSchema = z.object({
@@ -263,6 +266,7 @@ export async function recordInvoicePayment(
   | { ok: true; status: "partial_paid" | "paid"; transactionCode: string }
   | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   const parsed = recordPaymentSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid payment." };
@@ -305,6 +309,7 @@ export async function recordInvoicePayment(
     }
     throw e;
   }
+});
 }
 
 const releaseRetentionSchema = z.object({
@@ -324,6 +329,7 @@ export async function releaseRetention(
   | { ok: true; releasedMinor: string; stillHeldMinor: string }
   | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   const parsed = releaseRetentionSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid release." };
@@ -364,6 +370,7 @@ export async function releaseRetention(
     if (e instanceof Error) return { ok: false, error: e.message };
     throw e;
   }
+});
 }
 
 const voidSchema = z.object({
@@ -374,6 +381,7 @@ const voidSchema = z.object({
 export async function voidInvoice(
   input: z.input<typeof voidSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = voidSchema.parse(input);
   await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -399,6 +407,7 @@ export async function voidInvoice(
     );
   });
   return { ok: true };
+});
 }
 
 // =========================================================================
@@ -412,6 +421,7 @@ export async function listInvoices(opts?: {
   projectId?: string;
   limit?: number;
 }) {
+  return userFacing(async () => {
   const db = requireDb();
   // TENANCY — always scope to the caller's org; the optional filters only narrow further.
   const organizationId = await requireOrgId();
@@ -427,9 +437,11 @@ export async function listInvoices(opts?: {
     .where(where)
     .orderBy(desc(devInvoices.issueDate))
     .limit(opts?.limit ?? 100);
+});
 }
 
 export async function getInvoice(invoiceId: string) {
+  return userFacing(async () => {
   const db = requireDb();
   // TENANCY — scope the detail read to the caller's org so a cross-org id 404s.
   const organizationId = await requireOrgId();
@@ -450,6 +462,7 @@ export async function getInvoice(invoiceId: string) {
     .where(eq(devInvoiceLines.invoiceId, invoiceId))
     .orderBy(devInvoiceLines.lineNumber);
   return { invoice: inv, lines };
+});
 }
 
 function toBig(v: bigint | string | number): bigint {

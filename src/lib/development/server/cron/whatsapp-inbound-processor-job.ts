@@ -5,6 +5,7 @@ import {
   processInboundMessage,
 } from "@/lib/development/whatsapp/inbound-processor";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 3.D — WhatsApp inbound processor cron.
@@ -35,7 +36,7 @@ export async function runDevOsWhatsappInboundProcessor(
   for (const id of ids) {
     const res = await processInboundMessage(id).catch((err) => ({
       status: "failed" as const,
-      errorMessage: err instanceof Error ? err.message : String(err),
+      errorMessage: errorText(err),
     }));
     if (res.status === "succeeded") succeeded += 1;
     else if (res.status === "skipped") skipped += 1;

@@ -13,6 +13,8 @@ import { getMaterialPO } from "@/lib/development/server/materials";
 import { recordMaterialDelivery } from "@/lib/development/server/material-actions";
 
 import { requireOrgId } from "@/features/auth/require-org";
+import { errorText } from "@/lib/errors/user-error-pure";
+import { SubmitButton } from "@/components/admin/submit-button";
 export const metadata: Metadata = { title: "Record delivery · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -100,7 +102,7 @@ export default async function NewDeliveryPage({
       redirect(`/development-os/materials/${poCode}`);
     } catch (err) {
       if (err instanceof Error && err.message.startsWith("NEXT_REDIRECT")) throw err;
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       redirect(
         `/development-os/materials/${poCode}/deliveries/new?error=${encodeURIComponent(msg)}`,
       );
@@ -260,7 +262,7 @@ export default async function NewDeliveryPage({
         </div>
 
         <div className="flex items-center justify-end">
-          <Button type="submit">Record delivery</Button>
+          <SubmitButton pendingLabel="Working…">Record delivery</SubmitButton>
         </div>
       </form>
     </DevelopmentShell>

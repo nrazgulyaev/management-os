@@ -28,6 +28,7 @@ import {
   isRoleSufficient,
   type ApprovalThresholdRow,
 } from "./approval-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Procurement actions: create PR → submit → approve (using configurable
@@ -54,6 +55,7 @@ const createPrSchema = z.object({
 export async function createPurchaseRequest(
   input: z.input<typeof createPrSchema>,
 ): Promise<{ id: string; requestCode: string }> {
+  return userFacing(async () => {
   const parsed = createPrSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id;
@@ -101,6 +103,7 @@ export async function createPurchaseRequest(
   });
 
   return { id: row.id, requestCode };
+});
 }
 
 const transitionSchema = z.object({
@@ -125,6 +128,7 @@ const transitionSchema = z.object({
 export async function transitionPurchaseRequest(
   input: z.input<typeof transitionSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = transitionSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -231,6 +235,7 @@ export async function transitionPurchaseRequest(
 
     return { ok: true as const };
   });
+});
 }
 
 const addQuotationSchema = z.object({
@@ -259,6 +264,7 @@ const addQuotationSchema = z.object({
 export async function addQuotation(
   input: z.input<typeof addQuotationSchema>,
 ): Promise<{ id: string }> {
+  return userFacing(async () => {
   const parsed = addQuotationSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -336,6 +342,7 @@ export async function addQuotation(
 
     return { id: q.id };
   });
+});
 }
 
 const selectQuotationSchema = z.object({
@@ -363,6 +370,7 @@ export async function selectQuotation(
   poId: string;
   poCode: string;
 }> {
+  return userFacing(async () => {
   const parsed = selectQuotationSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -547,6 +555,7 @@ export async function selectQuotation(
 
     return { ok: true as const, poId: po.id, poCode };
   });
+});
 }
 
 // =========================================================================
@@ -558,6 +567,7 @@ export async function listPurchaseRequests(opts?: {
   status?: string;
   limit?: number;
 }) {
+  return userFacing(async () => {
   // SECURITY: was an unscoped IDOR read — now auth-gated + org-scoped.
   await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -571,9 +581,11 @@ export async function listPurchaseRequests(opts?: {
     .where(and(...conditions))
     .orderBy(desc(devOsPurchaseRequests.createdAt))
     .limit(opts?.limit ?? 100);
+});
 }
 
 export async function getPurchaseRequest(requestId: string) {
+  return userFacing(async () => {
   // SECURITY: was an unscoped IDOR read — now auth-gated + org-scoped so a
   // foreign request id (and its quotations) cannot be read.
   await requireInternalUser();
@@ -601,15 +613,18 @@ export async function getPurchaseRequest(requestId: string) {
     )
     .orderBy(procurementQuotations.totalAmountMinor);
   return { request: pr, quotations };
+});
 }
 
 export async function listApprovalThresholds() {
+  return userFacing(async () => {
   const db = requireDb();
   return await db
     .select()
     .from(approvalThresholds)
     .where(eq(approvalThresholds.isActive, true))
     .orderBy(approvalThresholds.thresholdType, approvalThresholds.amountMinorMin);
+});
 }
 
 function toBig(v: bigint | string | number): bigint {
@@ -643,6 +658,7 @@ const upsertThresholdSchema = z.object({
 export async function createApprovalThreshold(
   input: z.input<typeof upsertThresholdSchema>,
 ): Promise<{ id: string }> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   if (!user.roles.some((r) => isRoleSufficient(r, "director"))) {
     throw new Error("createApprovalThreshold: director role required");
@@ -663,12 +679,14 @@ export async function createApprovalThreshold(
     })
     .returning({ id: approvalThresholds.id });
   return { id: row.id };
+});
 }
 
 export async function updateApprovalThreshold(
   id: string,
   input: Partial<z.input<typeof upsertThresholdSchema>>,
 ): Promise<void> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   if (!user.roles.some((r) => isRoleSufficient(r, "director"))) {
     throw new Error("updateApprovalThreshold: director role required");
@@ -691,9 +709,11 @@ export async function updateApprovalThreshold(
     .update(approvalThresholds)
     .set(patch)
     .where(eq(approvalThresholds.id, id));
+});
 }
 
 export async function deactivateApprovalThreshold(id: string): Promise<void> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   if (!user.roles.some((r) => isRoleSufficient(r, "director"))) {
     throw new Error("deactivateApprovalThreshold: director role required");
@@ -703,6 +723,7 @@ export async function deactivateApprovalThreshold(id: string): Promise<void> {
     .update(approvalThresholds)
     .set({ isActive: false, updatedAt: new Date() })
     .where(eq(approvalThresholds.id, id));
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -735,6 +756,7 @@ export async function generatePurchaseRequestsFromBoqAction(
   | { ok: true; createdCount: number; requestCodes: string[] }
   | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   const me = await requireInternalUser();
   const meId = me.appUser?.id;
   if (!meId) return { ok: false, error: "Not signed in." };
@@ -822,4 +844,5 @@ export async function generatePurchaseRequestsFromBoqAction(
     createdCount: requestCodes.length,
     requestCodes,
   };
+});
 }

@@ -10,6 +10,7 @@
 
 import { revalidatePath } from "next/cache";
 import { transitionBoqStatus } from "@/lib/development/server/boq/boq-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 type BoqStatus =
   | "draft"
@@ -27,6 +28,7 @@ export async function transitionBoqStatusAction(input: {
   boqCode: string;
   to: BoqStatus;
 }): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await transitionBoqStatus({ boqDocumentId: input.boqDocumentId, to: input.to });
     revalidatePath(
@@ -37,7 +39,8 @@ export async function transitionBoqStatusAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to transition BOQ status.",
+      error: errorText(e, "Failed to transition BOQ status."),
     };
   }
+});
 }

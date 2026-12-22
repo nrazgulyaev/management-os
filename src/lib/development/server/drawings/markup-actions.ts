@@ -19,6 +19,7 @@ import {
   projectCodeFromSlug,
 } from "@/lib/development/drawings/markup-pure";
 import { loadMarkupScoped, loadRevisionScoped, rfiInProject } from "./markup-queries";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 type R = { ok: boolean; error?: string; id?: string };
 const fail = (error: string): R => ({ ok: false, error });
@@ -38,6 +39,7 @@ const createSchema = z.object({
 });
 
 export async function createMarkupAction(input: z.input<typeof createSchema>): Promise<R> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const p = createSchema.safeParse(input);
@@ -65,9 +67,11 @@ export async function createMarkupAction(input: z.input<typeof createSchema>): P
   });
   refresh(rev.drawingCode);
   return { ok: true, id: row.id };
+});
 }
 
 export async function setMarkupStatusAction(input: { id: string; status: "open" | "resolved" }): Promise<R> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const p = z.object({ id: uuid, status: z.enum(["open", "resolved"]) }).safeParse(input);
@@ -87,9 +91,11 @@ export async function setMarkupStatusAction(input: { id: string; status: "open" 
   });
   refresh(m.drawingCode);
   return { ok: true, id: m.id };
+});
 }
 
 export async function updateMarkupBodyAction(input: { id: string; body: string }): Promise<R> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const p = z.object({ id: uuid, body: z.string().trim().max(2000) }).safeParse(input);
@@ -102,10 +108,12 @@ export async function updateMarkupBodyAction(input: { id: string; body: string }
   await recordAuditEvent({ organizationId, actorUserId: ctx.appUser?.id ?? null, action: "drawing_markup.edit", entityType: "drawing_markup", entityId: m.id, metadata: { drawingId: m.drawingId } });
   refresh(m.drawingCode);
   return { ok: true, id: m.id };
+});
 }
 
 /** Only the author can delete a markup. */
 export async function deleteMarkupAction(input: { id: string }): Promise<R> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const p = z.object({ id: uuid }).safeParse(input);
@@ -119,6 +127,7 @@ export async function deleteMarkupAction(input: { id: string }): Promise<R> {
   await recordAuditEvent({ organizationId, actorUserId: actor, action: "drawing_markup.delete", entityType: "drawing_markup", entityId: m.id, metadata: { drawingId: m.drawingId, kind: m.kind } });
   refresh(m.drawingCode);
   return { ok: true };
+});
 }
 
 /**
@@ -127,6 +136,7 @@ export async function deleteMarkupAction(input: { id: string }): Promise<R> {
  * on another branch) and are not resolved in the UI until it exists.
  */
 export async function linkMarkupAction(input: { id: string; entityType: string; entityId: string }): Promise<R> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const p = z.object({ id: uuid, entityType: z.enum(LINK_TYPES), entityId: uuid }).safeParse(input);
@@ -139,6 +149,7 @@ export async function linkMarkupAction(input: { id: string; entityType: string; 
   await recordAuditEvent({ organizationId, actorUserId: ctx.appUser?.id ?? null, action: "drawing_markup.link", entityType: "drawing_markup", entityId: m.id, metadata: { linkedType: p.data.entityType, linkedId: p.data.entityId } });
   refresh(m.drawingCode);
   return { ok: true, id: m.id };
+});
 }
 
 const rfiSchema = z.object({
@@ -150,6 +161,7 @@ const rfiSchema = z.object({
 
 /** Raises an RFI through the existing composeRfi action, prefilled with the drawing ref, and links the markup to it. */
 export async function raiseRfiFromMarkupAction(input: z.input<typeof rfiSchema>): Promise<R & { ref?: string }> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const p = rfiSchema.safeParse(input);
@@ -172,4 +184,5 @@ export async function raiseRfiFromMarkupAction(input: z.input<typeof rfiSchema>)
   await recordAuditEvent({ organizationId, actorUserId: ctx.appUser?.id ?? null, action: "drawing_markup.raise_rfi", entityType: "drawing_markup", entityId: m.id, metadata: { rfiId: rfi.id, ref: rfi.ref } });
   refresh(m.drawingCode);
   return { ok: true, id: rfi.id, ref: rfi.ref };
+});
 }

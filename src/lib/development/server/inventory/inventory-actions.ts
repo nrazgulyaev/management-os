@@ -17,6 +17,7 @@ import {
   applyMovementToBalance,
   type InventoryMovementType,
 } from "./stock-balance-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * INV-CODE-RACE — `movement_code` (INV-YYYY-####) is derived from COUNT(*)+1
@@ -75,6 +76,7 @@ const createItemSchema = z.object({
 export async function createInventoryItem(
   input: z.input<typeof createItemSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = createItemSchema.parse(input);
@@ -99,6 +101,7 @@ export async function createInventoryItem(
     })
     .returning();
   return row;
+});
 }
 
 const updateItemSchema = z.object({
@@ -125,6 +128,7 @@ const updateItemSchema = z.object({
 export async function updateInventoryItem(
   input: z.input<typeof updateItemSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = updateItemSchema.parse(input);
@@ -163,6 +167,7 @@ export async function updateInventoryItem(
     throw new Error(`inventory item ${parsed.id} not found`);
   }
   return row;
+});
 }
 
 const recordMovementSchema = z.object({
@@ -194,6 +199,7 @@ const recordMovementSchema = z.object({
 export async function recordInventoryMovement(
   input: z.input<typeof recordMovementSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = recordMovementSchema.parse(input);
@@ -382,6 +388,7 @@ export async function recordInventoryMovement(
     return movement;
     }),
   );
+});
 }
 
 const _transferSchema = z.object({
@@ -397,6 +404,7 @@ const _transferSchema = z.object({
 export async function transferInventory(
   input: z.input<typeof _transferSchema>,
 ) {
+  return userFacing(async () => {
   return recordInventoryMovement({
     itemId: input.itemId,
     movementType: "transferred",
@@ -406,6 +414,7 @@ export async function transferInventory(
     projectId: input.projectId ?? null,
     reason: input.reason ?? null,
   });
+});
 }
 
 const createLocationSchema = z.object({
@@ -426,6 +435,7 @@ const createLocationSchema = z.object({
 export async function createInventoryLocation(
   input: z.input<typeof createLocationSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = createLocationSchema.parse(input);
@@ -442,4 +452,5 @@ export async function createInventoryLocation(
     })
     .returning();
   return row;
+});
 }

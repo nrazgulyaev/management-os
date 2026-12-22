@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import { Upload, Camera, X, AlertCircle } from "lucide-react";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * QA/QC issue photo upload zone. Cloned from the site-report upload
@@ -131,7 +132,7 @@ export function QaQcPhotoUploadZone({
       );
       onPhotoUploaded?.(result.photoId);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       setPhotos((prev) =>
         prev.map((p) =>
           p.localId === localId ? { ...p, status: "failed", error: msg } : p,

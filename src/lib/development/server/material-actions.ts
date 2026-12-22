@@ -14,6 +14,7 @@ import { requireInternalUser } from "@/features/auth/permissions";
 import { releasePoCommitment } from "@/lib/development/server/procurement/po-encumbrance";
 
 import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
+import { userFacing } from "@/lib/errors/user-error-pure";
 /**
  * Material PO + delivery flow. Both `createMaterialPO` and
  * `recordMaterialDelivery` are atomic — parent + line items in a
@@ -60,6 +61,7 @@ const toBig = (v: bigint | string | number): bigint =>
 export async function createMaterialPO(
   input: z.input<typeof poCreateSchema>,
 ): Promise<{ id: string; poCode: string; lineCount: number }> {
+  return userFacing(async () => {
   // "use server" = public RPC: internal staff only (was ungated).
   await requireInternalUser();
   const parsed = poCreateSchema.parse(input);
@@ -129,12 +131,14 @@ export async function createMaterialPO(
       lineCount: parsed.lines.length,
     };
   });
+});
 }
 
 export async function cancelMaterialPO(
   id: string,
   reason: string,
 ): Promise<void> {
+  return userFacing(async () => {
   if (!reason || reason.trim().length < 3) {
     throw new Error("cancelMaterialPO: reason required (≥3 chars)");
   }
@@ -161,6 +165,7 @@ export async function cancelMaterialPO(
   if (po?.commitmentLedgerId) {
     await releasePoCommitment(db, organizationId, po.commitmentLedgerId);
   }
+});
 }
 
 const deliveryLineSchema = z.object({
@@ -202,6 +207,7 @@ export async function recordMaterialDelivery(
   newPoStatus: string;
   linesUpdated: number;
 }> {
+  return userFacing(async () => {
   const parsed = deliveryCreateSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -336,6 +342,7 @@ export async function recordMaterialDelivery(
       linesUpdated: parsed.lines.length,
     };
   });
+});
 }
 
 const qualitySchema = z.object({
@@ -347,6 +354,7 @@ const qualitySchema = z.object({
 export async function markDeliveryQualityChecked(
   input: z.input<typeof qualitySchema>,
 ): Promise<void> {
+  return userFacing(async () => {
   const parsed = qualitySchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -363,4 +371,5 @@ export async function markDeliveryQualityChecked(
         eq(materialDeliveries.organizationId, organizationId),
       ),
     );
+});
 }

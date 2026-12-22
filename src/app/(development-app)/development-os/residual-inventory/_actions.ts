@@ -19,13 +19,14 @@ import {
   transferResidualUnitToManagement,
   recordResidualUnitSold,
 } from "@/lib/development/server/residual-inventory/residual-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const LIST_PATH = "/development-os/residual-inventory";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
 function fail(e: unknown, fallback: string): { ok: false; error: string } {
-  return { ok: false, error: e instanceof Error ? e.message : fallback };
+  return { ok: false, error: errorText(e, fallback) };
 }
 
 /** Major-unit string ("250000.50") → minor-unit bigint. USD = 2 decimals. */
@@ -65,6 +66,7 @@ export interface MarkResidualFormInput {
 export async function markUnitAsResidualAction(
   input: MarkResidualFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     const method = input.activeValuationMethod as ValuationMethod;
     if (!VALUATION_METHODS.includes(method)) {
@@ -100,6 +102,7 @@ export async function markUnitAsResidualAction(
   } catch (e) {
     return fail(e, "Failed to mark unit as residual.");
   }
+});
 }
 
 const SETTLEMENT_METHODS = [
@@ -131,6 +134,7 @@ export interface AllocateOwnershipFormInput {
 export async function allocateResidualOwnershipAction(
   input: AllocateOwnershipFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     const method = input.settlementMethod as SettlementMethod;
     if (!SETTLEMENT_METHODS.includes(method)) {
@@ -176,11 +180,13 @@ export async function allocateResidualOwnershipAction(
   } catch (e) {
     return fail(e, "Failed to allocate ownership.");
   }
+});
 }
 
 export async function transferResidualUnitToManagementAction(
   residualUnitId: string,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await transferResidualUnitToManagement({ residualUnitId });
     revalidatePath(`${LIST_PATH}/${residualUnitId}`);
@@ -189,12 +195,14 @@ export async function transferResidualUnitToManagementAction(
   } catch (e) {
     return fail(e, "Failed to transfer unit to management.");
   }
+});
 }
 
 export async function recordResidualUnitSoldAction(
   residualUnitId: string,
   soldPriceMajor: string,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     const minor = majorToMinorOrNull(soldPriceMajor);
     if (minor == null) {
@@ -207,4 +215,5 @@ export async function recordResidualUnitSoldAction(
   } catch (e) {
     return fail(e, "Failed to record sale.");
   }
+});
 }

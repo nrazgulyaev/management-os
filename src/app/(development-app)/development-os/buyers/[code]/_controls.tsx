@@ -30,6 +30,7 @@ import {
   createBuyerProgressReportAction,
   transitionBuyerProgressReportAction,
 } from "./_actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const KYC_STATUSES = [
   "not_started",
@@ -94,7 +95,7 @@ export function AssignUnitControl({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to assign unit");
+        setError(errorText(e, "Failed to assign unit"));
       }
     });
   }
@@ -221,7 +222,7 @@ export function KycStatusControl({
         }
         router.refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to update KYC");
+        setError(errorText(err, "Failed to update KYC"));
       }
     });
   }
@@ -493,7 +494,7 @@ export function CreateProgressReportControl({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to create report");
+        setError(errorText(e, "Failed to create report"));
       }
     });
   }
@@ -675,7 +676,7 @@ export function ReportTransitionControls({
         }
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Transition failed");
+        setError(errorText(e, "Transition failed"));
       }
     });
   }

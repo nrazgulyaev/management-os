@@ -17,6 +17,7 @@ import {
   generateCycleRecommendation,
   buildCurrentCycleContext,
 } from "@/lib/development/server/project-cycle/cycle-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const PATH = "/development-os/project-cycle";
 
@@ -42,6 +43,7 @@ function majorToMinor(major: string): bigint {
 export async function generateCycleRecommendationAction(): Promise<
   { ok: true; recommendationCode: string | null } | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   try {
     const context = await buildCurrentCycleContext();
     const row = await generateCycleRecommendation({ context });
@@ -51,9 +53,10 @@ export async function generateCycleRecommendationAction(): Promise<
     return {
       ok: false,
       error:
-        e instanceof Error ? e.message : "Failed to generate recommendation.",
+        errorText(e, "Failed to generate recommendation."),
     };
   }
+});
 }
 
 export async function reviewCycleRecommendationAction(input: {
@@ -61,13 +64,15 @@ export async function reviewCycleRecommendationAction(input: {
   decision: "reviewed" | "accepted" | "rejected" | "partially_accepted";
   operatorNotes?: string | null;
 }): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await reviewCycleRecommendation(input);
     revalidatePath(PATH);
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Review failed." };
+    return { ok: false, error: errorText(e, "Review failed.") };
   }
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -93,6 +98,7 @@ export interface CreatePayrollPeriodFormInput {
 export async function createPayrollPeriodAction(
   input: CreatePayrollPeriodFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     const allocations = (input.allocations ?? [])
       .filter((a) => a.projectId)
@@ -117,9 +123,10 @@ export async function createPayrollPeriodAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to create payroll period.",
+      error: errorText(e, "Failed to create payroll period."),
     };
   }
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -154,6 +161,7 @@ export interface TrackCapacityFormInput {
 export async function trackTeamCapacityAction(
   input: TrackCapacityFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     const allocations = (input.allocations ?? [])
       .filter((a) => a.projectId)
@@ -177,7 +185,8 @@ export async function trackTeamCapacityAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to record capacity.",
+      error: errorText(e, "Failed to record capacity."),
     };
   }
+});
 }

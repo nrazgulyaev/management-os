@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createInventoryItem } from "@/lib/development/server/inventory/inventory-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const CATEGORIES = [
   "cement",
@@ -61,7 +62,7 @@ export function InventoryItemForm({
         if (onSuccess) onSuccess();
         else router.push(`/development-os/inventory/items/${encodeURIComponent(out.sku)}`);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Create failed");
+        setError(errorText(e, "Create failed"));
       }
     });
   }

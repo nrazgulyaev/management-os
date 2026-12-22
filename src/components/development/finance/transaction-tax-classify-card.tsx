@@ -5,6 +5,7 @@ import { Loader2, Receipt, AlertCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { classifyTransactionTax } from "@/lib/development/server/tax/tax-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Bookkeeper-critical UI: per-transaction tax classification.
@@ -133,7 +134,7 @@ export function TransactionTaxClassifyCard({
           taxDocumentId: taxDocumentId || undefined,
         });
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Classify failed");
+        setError(errorText(e, "Classify failed"));
       }
     });
   }

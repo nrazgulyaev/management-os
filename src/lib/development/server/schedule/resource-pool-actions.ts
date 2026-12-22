@@ -10,6 +10,7 @@ import {
   workingCalendars,
 } from "@/lib/db/schema/schedule-sophistication";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const createPoolSchema = z.object({
   resourceCode: z.string().min(2).max(80),
@@ -28,6 +29,7 @@ const createPoolSchema = z.object({
 });
 
 export async function createResourcePool(input: z.input<typeof createPoolSchema>) {
+  return userFacing(async () => {
   const parsed = createPoolSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -49,6 +51,7 @@ export async function createResourcePool(input: z.input<typeof createPoolSchema>
     skills: parsed.data.skills,
   });
   return { ok: true as const };
+});
 }
 
 const assignmentSchema = z.object({
@@ -63,6 +66,7 @@ const assignmentSchema = z.object({
 });
 
 export async function assignResourceToTask(input: z.input<typeof assignmentSchema>) {
+  return userFacing(async () => {
   const parsed = assignmentSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -80,6 +84,7 @@ export async function assignResourceToTask(input: z.input<typeof assignmentSchem
     status: parsed.data.status,
   });
   return { ok: true as const };
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -106,6 +111,7 @@ const editPoolSchema = z.object({
 });
 
 export async function editResourcePool(input: z.input<typeof editPoolSchema>) {
+  return userFacing(async () => {
   const parsed = editPoolSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -141,11 +147,13 @@ export async function editResourcePool(input: z.input<typeof editPoolSchema>) {
       ),
     );
   return { ok: true as const };
+});
 }
 
 export async function archiveResourcePool(args: {
   id: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   const organizationId = await requireOrgId();
@@ -159,6 +167,7 @@ export async function archiveResourcePool(args: {
       ),
     );
   return { ok: true };
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -182,6 +191,7 @@ const editCalendarSchema = z.object({
 export async function editWorkingCalendar(
   input: z.input<typeof editCalendarSchema>,
 ) {
+  return userFacing(async () => {
   const parsed = editCalendarSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -218,11 +228,13 @@ export async function editWorkingCalendar(
       ),
     );
   return { ok: true as const };
+});
 }
 
 export async function archiveWorkingCalendar(args: {
   id: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   // TENANCY — scope the archive UPDATE to the caller's org (NULL-org shared
@@ -241,4 +253,5 @@ export async function archiveWorkingCalendar(args: {
       ),
     );
   return { ok: true };
+});
 }

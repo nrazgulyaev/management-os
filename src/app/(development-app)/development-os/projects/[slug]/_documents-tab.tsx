@@ -21,6 +21,7 @@ import { completeProjectDocumentUploadAction } from "@/lib/development/server/do
 import { uploadKbFile } from "@/components/development/knowledge-base/kb-upload";
 import { KB_UPLOAD_RULES } from "@/lib/development/knowledge-base/kb-upload-rules";
 import type { ProjectDocumentRow } from "@/lib/development/server/documents/project-documents-queries";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const DOCUMENT_TYPES = [
   "contract",
@@ -107,7 +108,7 @@ export function ProjectDocumentsTab({
         setOpen(false);
         router.refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Upload failed.");
+        setError(errorText(err, "Upload failed."));
       } finally {
         setProgress(null);
       }

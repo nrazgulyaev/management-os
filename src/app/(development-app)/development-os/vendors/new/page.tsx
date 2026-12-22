@@ -12,6 +12,7 @@ import {
   VENDOR_TYPE_LABEL,
 } from "@/lib/development/constants/vendor-constants";
 import { dbErrorText } from "@/lib/db/errors";
+import { PendingButton } from "@/components/admin/pending-button";
 
 export const metadata: Metadata = { title: "New vendor · Development OS" };
 export const dynamic = "force-dynamic";
@@ -305,9 +306,9 @@ export default async function NewVendorPage({
         </div>
 
         <div className="flex items-center justify-end">
-          <button type="submit" className="btn btn-accent">
+          <PendingButton className="btn btn-accent">
             Create vendor
-          </button>
+          </PendingButton>
         </div>
       </form>
     </DevelopmentShell>

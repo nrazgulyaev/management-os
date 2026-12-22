@@ -14,6 +14,7 @@ import {
   generateTaxPeriodReportForOrg,
   type GeneratedTaxPeriodReport,
 } from "@/lib/development/server/tax/tax-report-generator";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Tax module actions. Tax types are operator-configurable (NOT
@@ -46,6 +47,7 @@ const upsertTypeSchema = z.object({
 export async function upsertTaxType(
   input: z.input<typeof upsertTypeSchema>,
 ): Promise<{ id: string }> {
+  return userFacing(async () => {
   const parsed = upsertTypeSchema.parse(input);
   const ctx = await requireInternalUser();
   const db = requireDb();
@@ -99,6 +101,7 @@ export async function upsertTaxType(
     })
     .returning({ id: taxTypes.id });
   return { id: row.id };
+});
 }
 
 /**
@@ -107,6 +110,7 @@ export async function upsertTaxType(
  * never hard-delete.
  */
 export async function archiveTaxType(input: { id: string }): Promise<void> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -121,6 +125,7 @@ export async function archiveTaxType(input: { id: string }): Promise<void> {
     )
     .returning({ id: taxTypes.id });
   if (archived.length === 0) throw new Error("Tax type not found or not editable by your organization.");
+});
 }
 
 const classifyTxnSchema = z.object({
@@ -146,6 +151,7 @@ const classifyTxnSchema = z.object({
 export async function classifyTransactionTax(
   input: z.input<typeof classifyTxnSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = classifyTxnSchema.parse(input);
   await requireInternalUser();
   const db = requireDb();
@@ -171,6 +177,7 @@ export async function classifyTransactionTax(
       ),
     );
   return { ok: true };
+});
 }
 
 /**
@@ -181,10 +188,12 @@ export async function classifyTransactionTax(
 export async function generateTaxPeriodReport(
   input: Parameters<typeof generateTaxPeriodReportForOrg>[0],
 ): Promise<GeneratedTaxPeriodReport> {
+  return userFacing(async () => {
   await requireInternalUser();
   // HF-5: tax_period_reports is multi-tenant (migration 0072).
   const organizationId = await requireOrgId();
   return generateTaxPeriodReportForOrg(input, organizationId);
+});
 }
 
 const generatePeriodSchema = z.object({
@@ -203,6 +212,7 @@ export async function generateTaxReportsForPeriod(
   | { ok: true; generated: number; skipped: number }
   | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const parsed = generatePeriodSchema.safeParse(input);
@@ -238,9 +248,10 @@ export async function generateTaxReportsForPeriod(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Generation failed.",
+      error: errorText(e, "Generation failed."),
     };
   }
+});
 }
 
 // =========================================================================
@@ -248,6 +259,7 @@ export async function generateTaxReportsForPeriod(
 // =========================================================================
 
 export async function listActiveTaxTypes() {
+  return userFacing(async () => {
   const db = requireDb();
   const organizationId = await requireOrgId();
   return await db
@@ -255,9 +267,11 @@ export async function listActiveTaxTypes() {
     .from(taxTypes)
     .where(and(eq(taxTypes.isActive, true), visibleToOrg(taxTypes.organizationId, organizationId)))
     .orderBy(taxTypes.typeKey);
+});
 }
 
 export async function listAllTaxTypes() {
+  return userFacing(async () => {
   const db = requireDb();
   const organizationId = await requireOrgId();
   return await db
@@ -265,12 +279,14 @@ export async function listAllTaxTypes() {
     .from(taxTypes)
     .where(visibleToOrg(taxTypes.organizationId, organizationId))
     .orderBy(taxTypes.typeKey);
+});
 }
 
 export async function findUnclassifiedTransactions(opts?: {
   olderThanDays?: number;
   limit?: number;
 }) {
+  return userFacing(async () => {
   // Exported from a "use server" module = public RPC: gate + org-scope
   // (was unscoped — returned every tenant's unclassified transactions).
   await requireInternalUser();
@@ -293,9 +309,11 @@ export async function findUnclassifiedTransactions(opts?: {
       ),
     )
     .limit(opts?.limit ?? 200);
+});
 }
 
 export async function listTaxPeriodReports() {
+  return userFacing(async () => {
   const db = requireDb();
   // 0164: org-scoped like sibling reads (was unscoped).
   const organizationId = await requireOrgId();
@@ -307,6 +325,7 @@ export async function listTaxPeriodReports() {
       desc(taxPeriodReports.periodStart),
       taxPeriodReports.vatDirection,
     );
+});
 }
 
 const finalizeReportSchema = z.object({
@@ -327,6 +346,7 @@ const finalizeReportSchema = z.object({
 export async function finalizeTaxPeriodReport(
   input: z.input<typeof finalizeReportSchema>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   try {
     const ctx = await requireInternalUser();
     const parsed = finalizeReportSchema.safeParse(input);
@@ -375,8 +395,9 @@ export async function finalizeTaxPeriodReport(
       );
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Finalize failed." };
+    return { ok: false, error: errorText(e, "Finalize failed.") };
   }
+});
 }
 
 // =========================================================================
@@ -407,6 +428,7 @@ export async function markTaxPeriodReportFiled(
 ): Promise<
   { ok: true; djpReference: string } | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   try {
     const ctx = await requireInternalUser();
     const parsed = markFiledSchema.safeParse(input);
@@ -483,9 +505,10 @@ export async function markTaxPeriodReportFiled(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Mark-filed failed.",
+      error: errorText(e, "Mark-filed failed."),
     };
   }
+});
 }
 
 const filePeriodSchema = z.object({
@@ -508,6 +531,7 @@ export async function fileTaxesForPeriod(
   | { ok: true; filed: number; djpReference: string }
   | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   try {
     const ctx = await requireInternalUser();
     const parsed = filePeriodSchema.safeParse(input);
@@ -606,9 +630,10 @@ export async function fileTaxesForPeriod(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "File taxes failed.",
+      error: errorText(e, "File taxes failed."),
     };
   }
+});
 }
 
 function toBig(v: bigint | string | number): bigint {

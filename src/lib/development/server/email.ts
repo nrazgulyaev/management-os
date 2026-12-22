@@ -12,6 +12,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { brandEmailBodies, type OrgBrand } from "@/lib/branding/branding-pure";
 import { getOrganizationByCode } from "./organizations/organization-queries";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * TENANT-1 — `sendDevOsEmail` runs from BOTH authenticated server actions
@@ -199,7 +200,7 @@ async function callResend(
   } catch (err) {
     return {
       ok: false,
-      errorReason: err instanceof Error ? err.message : "resend_unknown_error",
+      errorReason: errorText(err, "resend_unknown_error"),
     };
   }
 }

@@ -33,6 +33,7 @@ import {
 import { extractReceipt } from "@/lib/development/server/receipt-ocr-actions";
 import type { ExtractedReceipt } from "@/lib/development/server/receipt-ocr-actions";
 import { cn } from "@/lib/utils";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 // HF-8 — Next.js Server Action bodySizeLimit was bumped from the
 // 1 MB default to 10 MB to accept phone JPEGs (3–5 MB typical). We
@@ -180,7 +181,7 @@ export function ReceiptExtractor({
           }
           setExtracted(out.extracted);
         } catch (err) {
-          setError(err instanceof Error ? err.message : String(err));
+          setError(errorText(err));
         }
       });
     };

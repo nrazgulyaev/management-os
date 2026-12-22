@@ -27,6 +27,7 @@ import {
 } from "@/lib/db/schema/whatsapp";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const NUMBER_TYPES = [
   "arconique_outbound",
@@ -57,6 +58,7 @@ function ensureAdmin(roles: string[]): void {
 export async function createWhatsappPhoneNumber(
   input: z.input<typeof upsertPhoneSchema>,
 ): Promise<{ id: string }> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   ensureAdmin(user.roles);
   const parsed = upsertPhoneSchema.parse(input);
@@ -82,12 +84,14 @@ export async function createWhatsappPhoneNumber(
   revalidatePath("/development-os/settings/whatsapp");
   revalidatePath("/development-os/whatsapp/phone-numbers");
   return { id: row.id };
+});
 }
 
 export async function updateWhatsappPhoneNumber(
   id: string,
   input: Partial<z.input<typeof upsertPhoneSchema>>,
 ): Promise<void> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   ensureAdmin(user.roles);
   const parsed = upsertPhoneSchema.partial().parse(input);
@@ -112,12 +116,14 @@ export async function updateWhatsappPhoneNumber(
     );
   revalidatePath("/development-os/settings/whatsapp");
   revalidatePath("/development-os/whatsapp/phone-numbers");
+});
 }
 
 export async function setWhatsappPhoneNumberActive(input: {
   id: string;
   isActive: boolean;
 }): Promise<void> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   ensureAdmin(user.roles);
   const orgId = await requireOrgId();
@@ -133,11 +139,13 @@ export async function setWhatsappPhoneNumberActive(input: {
     );
   revalidatePath("/development-os/settings/whatsapp");
   revalidatePath("/development-os/whatsapp/phone-numbers");
+});
 }
 
 export async function markWhatsappPhoneNumberVerified(input: {
   id: string;
 }): Promise<void> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   ensureAdmin(user.roles);
   const orgId = await requireOrgId();
@@ -158,6 +166,7 @@ export async function markWhatsappPhoneNumberVerified(input: {
     );
   revalidatePath("/development-os/settings/whatsapp");
   revalidatePath("/development-os/whatsapp/phone-numbers");
+});
 }
 
 /**
@@ -184,6 +193,7 @@ const resolvePhoneSchema = z.object({
 export async function resolvePhoneNumber(
   input: z.input<typeof resolvePhoneSchema>,
 ): Promise<void> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   ensureAdmin(user.roles);
   const parsed = resolvePhoneSchema.parse(input);
@@ -226,6 +236,7 @@ export async function resolvePhoneNumber(
     );
   revalidatePath("/development-os/settings/whatsapp");
   revalidatePath("/development-os/whatsapp/phone-numbers");
+});
 }
 
 // =========================================================================
@@ -276,6 +287,7 @@ const upsertTemplateSchema = z.object({
 export async function createWhatsappTemplate(
   input: z.input<typeof upsertTemplateSchema>,
 ): Promise<{ id: string }> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   ensureAdmin(user.roles);
   const parsed = upsertTemplateSchema.parse(input);
@@ -302,12 +314,14 @@ export async function createWhatsappTemplate(
     .returning({ id: whatsappMessageTemplates.id });
   revalidatePath("/development-os/whatsapp/templates");
   return { id: row.id };
+});
 }
 
 export async function updateWhatsappTemplate(
   id: string,
   input: Partial<z.input<typeof upsertTemplateSchema>>,
 ): Promise<void> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   ensureAdmin(user.roles);
   const parsed = upsertTemplateSchema.partial().parse(input);
@@ -337,6 +351,7 @@ export async function updateWhatsappTemplate(
       ),
     );
   revalidatePath("/development-os/whatsapp/templates");
+});
 }
 
 /**
@@ -374,6 +389,7 @@ const setTemplateStatusSchema = z
 export async function setTemplateApprovalStatus(
   input: z.input<typeof setTemplateStatusSchema>,
 ): Promise<void> {
+  return userFacing(async () => {
   const user = await requireInternalUser();
   ensureAdmin(user.roles);
   const parsed = setTemplateStatusSchema.parse(input);
@@ -408,4 +424,5 @@ export async function setTemplateApprovalStatus(
       ),
     );
   revalidatePath("/development-os/whatsapp/templates");
+});
 }

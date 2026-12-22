@@ -10,6 +10,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
 import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
 import { MoneyInputError, parseMajorToMinor } from "@/lib/development/construction-money/cost-control-pure";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const schema = z.object({
   projectId: z.string().uuid(),
@@ -24,6 +25,7 @@ const schema = z.object({
 export async function setCostToCompleteOverride(
   input: z.input<typeof schema>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   try {
     const me = await requireInternalUser();
     const organizationId = await requireOrgId();
@@ -73,6 +75,7 @@ export async function setCostToCompleteOverride(
     return { ok: true };
   } catch (e) {
     if (e instanceof MoneyInputError) return { ok: false, error: e.message };
-    return { ok: false, error: e instanceof Error ? e.message : "Could not save the estimate." };
+    return { ok: false, error: errorText(e, "Could not save the estimate.") };
   }
+});
 }

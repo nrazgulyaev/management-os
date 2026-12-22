@@ -17,6 +17,8 @@ import {
 
 import { eq } from "drizzle-orm";
 import { requireOrgId } from "@/features/auth/require-org";
+import { errorText } from "@/lib/errors/user-error-pure";
+import { SubmitButton } from "@/components/admin/submit-button";
 export const metadata: Metadata = { title: "New PO · Development OS" };
 export const dynamic = "force-dynamic";
 
@@ -118,7 +120,7 @@ export default async function NewMaterialPoPage({
       redirect(`/development-os/materials/${result.poCode}`);
     } catch (err) {
       if (err instanceof Error && err.message.startsWith("NEXT_REDIRECT")) throw err;
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       redirect(`/development-os/materials/new?error=${encodeURIComponent(msg)}`);
     }
   }
@@ -340,7 +342,7 @@ export default async function NewMaterialPoPage({
         </div>
 
         <div className="flex items-center justify-end">
-          <Button type="submit">Create PO</Button>
+          <SubmitButton pendingLabel="Working…">Create PO</SubmitButton>
         </div>
       </form>
     </DevelopmentShell>

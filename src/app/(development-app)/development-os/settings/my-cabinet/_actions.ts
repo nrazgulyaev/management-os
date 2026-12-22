@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { saveCabinetPreferences } from "@/lib/development/server/roles/role-actions";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Co-located adapter for the My Cabinet settings form.
@@ -24,6 +25,7 @@ const inputSchema = z.object({
 export async function saveMyCabinetPreferences(
   input: z.input<typeof inputSchema>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const me = await getCurrentAppUser();
   if (!me) return { ok: false, error: "Not signed in" };
   const parsed = inputSchema.safeParse(input);
@@ -40,4 +42,5 @@ export async function saveMyCabinetPreferences(
   }
   revalidatePath("/development-os/settings/my-cabinet");
   return { ok: true };
+});
 }

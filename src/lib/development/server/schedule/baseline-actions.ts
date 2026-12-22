@@ -9,6 +9,7 @@ import {
   scheduleVariances,
 } from "@/lib/db/schema/schedule-sophistication";
 import { requireOrgId } from "@/features/auth/require-org";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const createBaselineSchema = z.object({
   projectId: z.string().uuid(),
@@ -25,6 +26,7 @@ const createBaselineSchema = z.object({
  * for this project, insert the new row marked is_current_baseline=true.
  */
 export async function createBaseline(input: z.input<typeof createBaselineSchema>) {
+  return userFacing(async () => {
   const parsed = createBaselineSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -102,9 +104,10 @@ export async function createBaseline(input: z.input<typeof createBaselineSchema>
   } catch (e) {
     return {
       ok: false as const,
-      error: e instanceof Error ? e.message : "unknown error",
+      error: errorText(e, "unknown error"),
     };
   }
+});
 }
 
 const upsertVarianceSchema = z.object({
@@ -133,6 +136,7 @@ const upsertVarianceSchema = z.object({
 });
 
 export async function upsertVariance(input: z.input<typeof upsertVarianceSchema>) {
+  return userFacing(async () => {
   const parsed = upsertVarianceSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -170,4 +174,5 @@ export async function upsertVariance(input: z.input<typeof upsertVarianceSchema>
       },
     });
   return { ok: true as const };
+});
 }

@@ -14,6 +14,7 @@ import {
 } from "@/lib/development/constants/investor-constants";
 import type { CreateInvestorInput } from "@/lib/development/types/investors";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const createInvestorSchema = z.object({
   investorCode: z
@@ -37,6 +38,7 @@ export async function createInvestor(input: CreateInvestorInput): Promise<{
   id: string;
   investorCode: string;
 }> {
+  return userFacing(async () => {
   const organizationId = await requireOrgId();
   const parsed = createInvestorSchema.parse(input);
   const db = requireDb();
@@ -59,6 +61,7 @@ export async function createInvestor(input: CreateInvestorInput): Promise<{
     })
     .returning({ id: investors.id, investorCode: investors.investorCode });
   return row;
+});
 }
 
 const updateInvestorSchema = createInvestorSchema.partial().extend({
@@ -75,6 +78,7 @@ export async function updateInvestor(
   id: string,
   patch: Partial<CreateInvestorInput>,
 ): Promise<void> {
+  return userFacing(async () => {
   const organizationId = await requireOrgId();
   const parsed = updateInvestorSchema.parse(patch);
   const db = requireDb();
@@ -113,12 +117,14 @@ export async function updateInvestor(
     .where(
       and(eq(investors.id, id), eq(investors.organizationId, organizationId)),
     );
+});
 }
 
 export async function setInvestorStatus(
   id: string,
   status: InvestorStatus,
 ): Promise<void> {
+  return userFacing(async () => {
   const organizationId = await requireOrgId();
   const parsed = z.enum(INVESTOR_STATUSES).parse(status);
   const db = requireDb();
@@ -132,4 +138,5 @@ export async function setInvestorStatus(
     .where(
       and(eq(investors.id, id), eq(investors.organizationId, organizationId)),
     );
+});
 }

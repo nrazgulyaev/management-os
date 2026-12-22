@@ -9,6 +9,7 @@ import { useState, useTransition } from "react";
 import { Loader2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { reverseSharedCostAllocation } from "@/lib/development/server/shared-costs/shared-cost-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export function SharedCostReverseButton({
   allocationId,
@@ -47,7 +48,7 @@ export function SharedCostReverseButton({
             await reverseSharedCostAllocation({ allocationId, reason });
             setDone(true);
           } catch (err) {
-            setError(err instanceof Error ? err.message : "Reverse failed");
+            setError(errorText(err, "Reverse failed"));
           }
         });
       }}

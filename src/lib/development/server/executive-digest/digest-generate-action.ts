@@ -15,6 +15,7 @@ import "server-only";
 import { z } from "zod";
 import { getLatestCompanySnapshot } from "../executive/metrics-queries";
 import { generateDigest } from "./digest-actions";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const inputSchema = z.object({
   digestType: z.enum(["weekly", "monthly", "quarterly", "on_demand"]),
@@ -80,6 +81,7 @@ function periodFor(digestType: z.infer<typeof inputSchema>["digestType"]): Perio
 export async function generateDigestFromUI(
   input: z.input<typeof inputSchema>,
 ): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -129,4 +131,5 @@ export async function generateDigestFromUI(
   return result.ok
     ? { ok: true, code: result.code }
     : { ok: false, error: result.error };
+});
 }

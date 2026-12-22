@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, THead, TBody, TR, TH, TD, TDNum } from "@/components/ui/table";
 import { receivePurchaseOrder } from "@/lib/development/server/warehouse/warehouse-receipt-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface ReceiveFormLine {
   id: string;
@@ -116,7 +117,7 @@ export function ReceivePoForm({
         );
         router.refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to receive PO.");
+        setError(errorText(err, "Failed to receive PO."));
       }
     });
   }

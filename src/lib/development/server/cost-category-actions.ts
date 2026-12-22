@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
 import { devCostCategories } from "@/lib/db/schema/dev-finance";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 // HF-5: same multi-tenant fix pattern as bank-account-actions.ts.
 async function requireDefaultOrgId(): Promise<string> {
@@ -39,6 +40,7 @@ const createSchema = z.object({
 export async function createCostCategory(
   input: z.input<typeof createSchema>,
 ): Promise<{ id: string; categoryCode: string }> {
+  return userFacing(async () => {
   const parsed = createSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireDefaultOrgId();
@@ -59,6 +61,7 @@ export async function createCostCategory(
       categoryCode: devCostCategories.categoryCode,
     });
   return row;
+});
 }
 
 const updateSchema = createSchema.partial().extend({
@@ -68,6 +71,7 @@ const updateSchema = createSchema.partial().extend({
 export async function updateCostCategory(
   input: z.input<typeof updateSchema>,
 ): Promise<void> {
+  return userFacing(async () => {
   const parsed = updateSchema.parse(input);
   const db = requireDb();
   const updates: Record<string, unknown> = { updatedAt: new Date() };
@@ -89,9 +93,11 @@ export async function updateCostCategory(
         eq(devCostCategories.organizationId, organizationId),
       ),
     );
+});
 }
 
 export async function deactivateCostCategory(id: string): Promise<void> {
+  return userFacing(async () => {
   const db = requireDb();
   const organizationId = await requireDefaultOrgId();
   // Check no active children (scoped to this org).
@@ -115,4 +121,5 @@ export async function deactivateCostCategory(id: string): Promise<void> {
         eq(devCostCategories.organizationId, organizationId),
       ),
     );
+});
 }

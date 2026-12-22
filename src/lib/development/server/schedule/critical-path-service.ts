@@ -14,6 +14,7 @@ import {
   type DependencyInput,
   type TaskInput,
 } from "./critical-path-helpers";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * PROD-8 — critical-path recompute, shared by the "Recompute" button, the
@@ -149,6 +150,6 @@ export async function recomputeCriticalPathAfterEdit(
     const projectId = await projectIdForTask(taskId, organizationId);
     if (projectId) await recomputeCriticalPathForProject({ projectId, organizationId });
   } catch (err) {
-    console.warn("critical path recompute after edit skipped:", err instanceof Error ? err.message : err);
+    console.warn("critical path recompute after edit skipped:", errorText(err));
   }
 }

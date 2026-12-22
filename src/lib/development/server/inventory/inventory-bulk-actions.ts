@@ -10,6 +10,7 @@ import {
   devOsInventoryLocations,
 } from "@/lib/db/schema/dev-os-inventory";
 import { recordInventoryMovement } from "./inventory-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Sprint MD-1 — Bulk insert for
@@ -92,6 +93,7 @@ export interface BulkMovementResult {
 export async function bulkInsertMovements(
   input: z.input<typeof bulkInputSchema>,
 ): Promise<BulkMovementResult> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = bulkInputSchema.parse(input);
@@ -208,7 +210,7 @@ export async function bulkInsertMovements(
       results.push({
         rowIndex: i,
         ok: false,
-        error: err instanceof Error ? err.message : String(err),
+        error: errorText(err),
       });
     }
   }
@@ -220,4 +222,5 @@ export async function bulkInsertMovements(
     errorCount: results.length - successCount,
     results,
   };
+});
 }

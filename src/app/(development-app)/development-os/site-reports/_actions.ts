@@ -16,6 +16,7 @@ import {
   createSiteZone,
   recordMaterialConsumption,
 } from "@/lib/development/server/site-report-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const REPORTS_PATH = "/development-os/site-reports";
 const ZONES_PATH = "/development-os/site-reports/zones";
@@ -23,7 +24,7 @@ const ZONES_PATH = "/development-os/site-reports/zones";
 type ActionResult = { ok: true } | { ok: false; error: string };
 
 function fail(e: unknown, fallback: string): { ok: false; error: string } {
-  return { ok: false, error: e instanceof Error ? e.message : fallback };
+  return { ok: false, error: errorText(e, fallback) };
 }
 
 // ---------------------------------------------------------------------------
@@ -45,6 +46,7 @@ export interface CreateSiteZoneFormInput {
 export async function createSiteZoneAction(
   input: CreateSiteZoneFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await createSiteZone({
       projectId: input.projectId,
@@ -64,6 +66,7 @@ export async function createSiteZoneAction(
   } catch (e) {
     return fail(e, "Failed to create zone.");
   }
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -81,6 +84,7 @@ export interface RecordConsumptionFormInput {
 export async function recordMaterialConsumptionAction(
   input: RecordConsumptionFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     if (!Number.isFinite(input.quantityConsumed) || input.quantityConsumed <= 0) {
       throw new Error("Quantity consumed must be a positive number.");
@@ -97,4 +101,5 @@ export async function recordMaterialConsumptionAction(
   } catch (e) {
     return fail(e, "Failed to record material consumption.");
   }
+});
 }

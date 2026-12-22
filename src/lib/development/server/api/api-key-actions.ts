@@ -8,6 +8,7 @@ import { apiKeys } from "@/lib/db/schema/saas";
 import { requireInternalUser, requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { generateApiKey } from "./api-key-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const createSchema = z.object({
   keyLabel: z.string().min(2).max(120),
@@ -25,6 +26,7 @@ const createSchema = z.object({
  * gets persisted; the prefix + last4 are stored for UI display.
  */
 export async function createApiKey(input: z.input<typeof createSchema>) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   // An org API key reads (and with write scopes, changes) the whole tenant —
   // minting/rotating/revoking is an integrations-admin action, not something
@@ -72,6 +74,7 @@ export async function createApiKey(input: z.input<typeof createSchema>) {
     fullKey: parts.fullKey, // displayed once
     last4: parts.last4,
   };
+});
 }
 
 export async function revokeApiKey(args: {
@@ -79,6 +82,7 @@ export async function revokeApiKey(args: {
   revokedBy?: string;
   reason?: string;
 }) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   // An org API key reads (and with write scopes, changes) the whole tenant —
   // minting/rotating/revoking is an integrations-admin action, not something
@@ -110,6 +114,7 @@ export async function revokeApiKey(args: {
     return { ok: false as const, error: "API key not found" };
   }
   return { ok: true as const };
+});
 }
 
 /**
@@ -126,6 +131,7 @@ const rotateSchema = z.object({
 });
 
 export async function rotateApiKey(input: z.input<typeof rotateSchema>) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   // An org API key reads (and with write scopes, changes) the whole tenant —
   // minting/rotating/revoking is an integrations-admin action, not something
@@ -221,4 +227,5 @@ export async function rotateApiKey(input: z.input<typeof rotateSchema>) {
     last4: parts.last4,
     rotatedFrom: parsed.data.keyId,
   };
+});
 }

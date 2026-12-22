@@ -12,6 +12,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { updateWorkPackageProgress } from "@/lib/development/server/work-packages/work-package-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 interface SliderState {
   committed: number;
@@ -41,7 +42,7 @@ export function ZoneProgressSlider({
       } catch (e) {
         return {
           committed: prev.committed,
-          error: e instanceof Error ? e.message : "Could not save progress.",
+          error: errorText(e, "Could not save progress."),
         };
       }
     },

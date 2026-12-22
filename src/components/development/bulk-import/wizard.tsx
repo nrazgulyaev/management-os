@@ -36,6 +36,7 @@ import {
   type BulkImportEntityType,
   type BulkImportSourceType,
 } from "@/lib/db/schema/bulk-import";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.7-C — Bulk Import Wizard.
@@ -249,7 +250,7 @@ export function BulkImportWizard() {
         // Begin polling for completion.
         beginPolling(result.jobId);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Submit failed");
+        setError(errorText(e, "Submit failed"));
       }
     });
   }

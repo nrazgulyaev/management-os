@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createQualityStandard } from "@/lib/development/server/quality-standards/quality-standard-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export function QualityStandardForm() {
   const router = useRouter();
@@ -48,7 +49,7 @@ export function QualityStandardForm() {
           `/development-os/quality-standards/${encodeURIComponent(out.standardCode)}`,
         );
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Create failed");
+        setError(errorText(e, "Create failed"));
       }
     });
   }

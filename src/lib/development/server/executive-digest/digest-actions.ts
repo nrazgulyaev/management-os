@@ -11,6 +11,7 @@ import {
   nextDigestCode,
   type DigestContext,
 } from "./digest-helpers";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const codeSchema = z.string().min(2).max(80);
 
@@ -19,6 +20,7 @@ export async function generateDigest(args: {
   digestType: "weekly" | "monthly" | "quarterly" | "on_demand";
   metricsSnapshotId?: string;
 }): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   // TENANT-1: generateDigest is called from both user actions and from
@@ -62,15 +64,17 @@ export async function generateDigest(args: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "unknown error",
+      error: errorText(e, "unknown error"),
     };
   }
+});
 }
 
 export async function approveDigest(args: {
   digestCode: string;
   userId: string;
 }): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const code = codeSchema.parse(args.digestCode);
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
@@ -91,14 +95,16 @@ export async function approveDigest(args: {
       );
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "unknown" };
+    return { ok: false, error: errorText(e, "unknown") };
   }
+});
 }
 
 export async function distributeDigest(args: {
   digestCode: string;
   recipients: Array<{ recipientType: string; recipientId: string }>;
 }): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const code = codeSchema.parse(args.digestCode);
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
@@ -123,8 +129,9 @@ export async function distributeDigest(args: {
       );
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "unknown" };
+    return { ok: false, error: errorText(e, "unknown") };
   }
+});
 }
 
 export async function editDigestSection(args: {
@@ -139,6 +146,7 @@ export async function editDigestSection(args: {
     | "risks";
   content: string;
 }): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const code = codeSchema.parse(args.digestCode);
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
@@ -166,6 +174,7 @@ export async function editDigestSection(args: {
       );
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "unknown" };
+    return { ok: false, error: errorText(e, "unknown") };
   }
+});
 }

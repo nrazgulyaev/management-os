@@ -14,6 +14,7 @@ import {
   splitTransactionAllocation,
   linkTransactionToCommitmentLedger,
 } from "@/lib/development/server/transaction-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -25,6 +26,7 @@ export async function reconcileTransactionAction(
   transactionId: string,
   statementLineRef: string,
 ): Promise<Result> {
+  return userFacing(async () => {
   try {
     await reconcileTransaction(transactionId, statementLineRef);
     revalidatePath(path(transactionId));
@@ -32,15 +34,17 @@ export async function reconcileTransactionAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Reconcile failed.",
+      error: errorText(e, "Reconcile failed."),
     };
   }
+});
 }
 
 export async function splitAllocationAction(
   transactionId: string,
   allocationMap: Record<string, number>,
 ): Promise<Result> {
+  return userFacing(async () => {
   try {
     await splitTransactionAllocation({ transactionId, allocationMap });
     revalidatePath(path(transactionId));
@@ -48,15 +52,17 @@ export async function splitAllocationAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Allocation split failed.",
+      error: errorText(e, "Allocation split failed."),
     };
   }
+});
 }
 
 export async function linkCommitmentAction(
   transactionId: string,
   commitmentLedgerId: string,
 ): Promise<Result> {
+  return userFacing(async () => {
   try {
     await linkTransactionToCommitmentLedger(transactionId, commitmentLedgerId);
     revalidatePath(path(transactionId));
@@ -64,7 +70,8 @@ export async function linkCommitmentAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Link to commitment failed.",
+      error: errorText(e, "Link to commitment failed."),
     };
   }
+});
 }

@@ -28,6 +28,7 @@ import {
   targetInOrg,
   uploadedFileSchema,
 } from "../knowledge-base/kb-upload-server";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -60,6 +61,7 @@ const projectDocSchema = z.object({
 export async function completeProjectDocumentUploadAction(
   input: z.input<typeof projectDocSchema>,
 ): Promise<Result<{ documentId: string }>> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   if (!(await canManageEntity("document"))) return { ok: false, error: "Not authorised." };
   const organizationId = await requireOrgId();
@@ -103,6 +105,7 @@ export async function completeProjectDocumentUploadAction(
   });
   revalidatePath(`/development-os/projects/${d.slug}`);
   return { ok: true, documentId: doc.documentId };
+});
 }
 
 const PERMIT_DOCUMENT_ROLES = [
@@ -131,6 +134,7 @@ const permitDocSchema = z.object({
 export async function completePermitDocumentUploadAction(
   input: z.input<typeof permitDocSchema>,
 ): Promise<Result<{ documentId: string }>> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   if (!(await canManageEntity("document"))) return { ok: false, error: "Not authorised." };
   const organizationId = await requireOrgId();
@@ -198,4 +202,5 @@ export async function completePermitDocumentUploadAction(
   revalidatePath(`/development-os/projects/${d.slug}/permits/${permit.id}`);
   revalidatePath(`/development-os/projects/${d.slug}`);
   return { ok: true, documentId: doc.documentId };
+});
 }

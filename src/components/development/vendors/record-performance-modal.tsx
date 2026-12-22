@@ -17,6 +17,7 @@ import { Field, inputCls } from "@/components/admin/form-shell";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { recordVendorPerformance } from "@/lib/development/server/vendor-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export function RecordPerformanceModal({
   vendorId,
@@ -52,7 +53,7 @@ export function RecordPerformanceModal({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to record performance");
+        setError(errorText(e, "Failed to record performance"));
       }
     });
   }
