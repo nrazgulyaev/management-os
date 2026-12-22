@@ -3,6 +3,7 @@ import type { getDb } from "@/lib/db/client";
 import { owners } from "@/lib/db/schema/ownership";
 import { ownerCommissionRates } from "@/lib/db/schema/owner-commission-rates";
 import { commissionAsOf, toAsOfDate, type DatedCommission } from "./commission-pure";
+import { ownerOwnedByOrg } from "@/features/owners/owner-scope";
 
 type Db = NonNullable<ReturnType<typeof getDb>>;
 
@@ -13,12 +14,12 @@ export async function loadOwnerCommission(
   ownerId: string,
 ): Promise<{ rates: DatedCommission[]; legacy: number | null; found: boolean }> {
   const [owner] = await db
-    .select({ commissionPct: owners.commissionPct, organizationId: owners.organizationId })
+    .select({ commissionPct: owners.commissionPct })
     .from(owners)
-    .where(eq(owners.id, ownerId))
+    .where(and(eq(owners.id, ownerId), ownerOwnedByOrg(orgId)))
     .limit(1);
   // Foreign-org owner → behave as "no rate" (caller defaults), never leak.
-  if (!owner || (owner.organizationId !== null && owner.organizationId !== orgId)) {
+  if (!owner) {
     return { rates: [], legacy: null, found: false };
   }
   const rows = await db

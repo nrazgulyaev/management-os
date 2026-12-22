@@ -15,6 +15,7 @@ import {
   type PipelineTotals,
   type Stage,
 } from "@/lib/development/capital-raise/capital-raise-pure";
+import { ownedRow, orgOfInvestor } from "@/lib/tenancy/row-owner";
 
 function db() {
   const d = getDb();
@@ -221,7 +222,7 @@ export async function getRaiseView(organizationId: string, projectId: string): P
         FROM capital_commitments c
         JOIN projects p ON p.id = c.project_id AND p.organization_id = ${organizationId}
        WHERE c.project_id = ${projectId} AND c.status <> 'cancelled'
-         AND (c.organization_id = ${organizationId} OR c.organization_id IS NULL)`),
+         AND ${ownedRow(sql`c.organization_id`, organizationId, orgOfInvestor(sql`c.investor_id`))}`),
   );
   // Received (a): capital drawdowns confirmed received.
   const [dd] = rowsOf<{ total: string | null }>(
@@ -231,7 +232,7 @@ export async function getRaiseView(organizationId: string, projectId: string): P
         JOIN capital_commitments c ON c.id = w.commitment_id
         JOIN projects p ON p.id = c.project_id AND p.organization_id = ${organizationId}
        WHERE c.project_id = ${projectId} AND w.status = 'received' AND c.status <> 'cancelled'
-         AND (c.organization_id = ${organizationId} OR c.organization_id IS NULL)`),
+         AND ${ownedRow(sql`c.organization_id`, organizationId, orgOfInvestor(sql`c.investor_id`))}`),
   );
   // Received (b): capital-call allocations with a recorded receipt (numeric USD -> cents).
   const [cc] = rowsOf<{ total: string | null }>(

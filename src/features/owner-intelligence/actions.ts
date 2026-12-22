@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   guestReviews,
@@ -25,6 +25,9 @@ import {
   generateVillaHealthSnapshot,
 } from "./health-services";
 import type { ActionResult } from "@/features/projects/actions";
+import { ownedRow, orgOfOwner } from "@/lib/tenancy/row-owner";
+import { ownerOwnedByOrg } from "@/features/owners/owner-scope";
+import { reviewOwnedByOrg } from "@/features/owner-intelligence/review-scope";
 
 export async function updateOwnerCalendarPreferencesAction(
   _prev: ActionResult | null,
@@ -66,10 +69,7 @@ export async function updateOwnerCalendarPreferencesAction(
     .where(
       and(
         eq(owners.id, v.ownerId),
-        or(
-          isNull(owners.organizationId),
-          eq(owners.organizationId, organizationId),
-        ),
+        ownerOwnedByOrg(organizationId),
       ),
     )
     .limit(1);
@@ -81,9 +81,11 @@ export async function updateOwnerCalendarPreferencesAction(
     .where(
       and(
         eq(ownerCalendarPreferences.ownerId, v.ownerId),
-        or(
-          isNull(ownerCalendarPreferences.organizationId),
-          eq(ownerCalendarPreferences.organizationId, organizationId),
+        // The owner is verified above; an unstamped row follows the owner.
+        ownedRow(
+          ownerCalendarPreferences.organizationId,
+          organizationId,
+          orgOfOwner(ownerCalendarPreferences.ownerId),
         ),
       ),
     )
@@ -344,10 +346,7 @@ export async function hideGuestReviewAction(
     .where(
       and(
         eq(guestReviews.id, parsed.data.id),
-        or(
-          isNull(guestReviews.organizationId),
-          eq(guestReviews.organizationId, orgId),
-        ),
+        reviewOwnedByOrg(orgId),
       ),
     )
     .returning({ id: guestReviews.id });
@@ -372,8 +371,7 @@ export async function markGuestReviewOwnerVisibleAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
-  // TENANCY (write-flow IDOR): same legacy-safe org scoping as
-  // hideGuestReviewAction — guest_reviews.organizationId is nullable.
+  // TENANCY (write-flow IDOR): same org scoping as hideGuestReviewAction.
   const orgId = await requireOrgId();
   const published = await db
     .update(guestReviews)
@@ -385,10 +383,7 @@ export async function markGuestReviewOwnerVisibleAction(
     .where(
       and(
         eq(guestReviews.id, parsed.data.id),
-        or(
-          isNull(guestReviews.organizationId),
-          eq(guestReviews.organizationId, orgId),
-        ),
+        reviewOwnedByOrg(orgId),
       ),
     )
     .returning({ id: guestReviews.id });

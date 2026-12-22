@@ -9,7 +9,7 @@ import "server-only";
 // has already (a) org-gated the allocation through its parent call and (b)
 // locked the allocation row, which serialises double clicks.
 
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { DB } from "@/lib/db/client";
 import {
   capitalCommitments,
@@ -19,6 +19,7 @@ import {
   walletTransactions,
 } from "@/lib/db/schema/investor-capital";
 import { splitReceiptAcrossCommitments } from "@/lib/development/capital-call-split";
+import { commitmentOwnedByOrg } from "@/lib/development/server/commitment-scope";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -61,8 +62,7 @@ export async function creditCapitalCallReceipt(tx: Tx, i: CreditReceiptInput): P
     );
   }
 
-  // The investor's active commitments on the call's project, org-verified
-  // through the investor row (commitment.organization_id is legacy-nullable).
+  // The investor's active commitments on the call's project.
   const commits = await tx
     .select({ id: capitalCommitments.id, committed: capitalCommitments.committedAmountUsdMinor })
     .from(capitalCommitments)
@@ -73,7 +73,7 @@ export async function creditCapitalCallReceipt(tx: Tx, i: CreditReceiptInput): P
         eq(capitalCommitments.projectId, i.projectId),
         eq(capitalCommitments.status, "active"),
         eq(investors.organizationId, i.organizationId),
-        or(isNull(capitalCommitments.organizationId), eq(capitalCommitments.organizationId, i.organizationId)),
+        commitmentOwnedByOrg(i.organizationId),
       ),
     );
   if (commits.length === 0) {

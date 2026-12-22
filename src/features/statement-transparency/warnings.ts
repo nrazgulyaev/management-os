@@ -1,8 +1,9 @@
 import "server-only";
 
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { statementReconciliationWarnings } from "@/lib/db/schema/statement-transparency";
+import { ownedRow, orgOfProject, orgOfVilla, orgOfOwner } from "@/lib/tenancy/row-owner";
 
 /**
  * Helpers for changing the status of an existing warning.  Used by
@@ -17,9 +18,8 @@ export async function setWarningStatus(
   /**
    * TENANCY (write-flow IDOR): caller org. This helper is shared with the
    * cron sweep, so scoping is opt-in. statement_reconciliation_warnings has a
-   * NULLABLE org anchor (migration 0151, backfilled, not query-threaded), so
-   * we keep NULL (pre-threading) rows mutable but reject a warning anchored to
-   * a different tenant. Request actions pass the caller org; cron passes null.
+   * NULLABLE org anchor: an unstamped warning follows its statement / owner /
+   * villa / project. Request actions pass the caller org; cron passes null.
    */
   organizationId: string | null = null,
 ): Promise<{ ok: boolean }> {
@@ -36,9 +36,13 @@ export async function setWarningStatus(
       organizationId
         ? and(
             eq(statementReconciliationWarnings.id, warningId),
-            or(
-              isNull(statementReconciliationWarnings.organizationId),
-              eq(statementReconciliationWarnings.organizationId, organizationId),
+            ownedRow(
+              statementReconciliationWarnings.organizationId,
+              organizationId,
+              sql`(select _s.organization_id from owner_statements _s where _s.id = ${statementReconciliationWarnings.ownerStatementId})`,
+              orgOfOwner(statementReconciliationWarnings.ownerId),
+              orgOfVilla(statementReconciliationWarnings.villaId),
+              orgOfProject(statementReconciliationWarnings.projectId),
             ),
           )
         : eq(statementReconciliationWarnings.id, warningId),

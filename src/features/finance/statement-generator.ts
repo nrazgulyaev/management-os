@@ -35,6 +35,8 @@ import { getStatementSettings, type StatementSettings } from "./statement-settin
 import { resolveOwnerCommissionAsOf } from "@/features/owners/commission-rates";
 import { requireOrgId } from "@/features/auth/require-org";
 import { resolveOrCreatePeriod } from "./statement-generation";
+import { ownedRow, orgOfProject, orgOfVilla } from "@/lib/tenancy/row-owner";
+import { ownerOwnedByOrg } from "@/features/owners/owner-scope";
 
 // -----------------------------------------------------------------------------
 // Public API
@@ -161,12 +163,9 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
   const [owner] = await db
     .select()
     .from(owners)
-    .where(eq(owners.id, input.ownerId))
+    .where(and(eq(owners.id, input.ownerId), ownerOwnedByOrg(input.organizationId)))
     .limit(1);
-  if (
-    !owner ||
-    (owner.organizationId && owner.organizationId !== input.organizationId)
-  ) {
+  if (!owner) {
     return { ok: false, reason: "owner_not_found" };
   }
 
@@ -198,13 +197,13 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
         eq(ownershipShares.status, "active"),
         lte(ownershipShares.startsOn, periodEnd),
         or(isNull(ownershipShares.endsOn), gte(ownershipShares.endsOn, periodStart)),
-        // TENANCY (write-flow IDOR): ownership_shares.organizationId is a
-        // nullable backfill column (migration 0154, not query-threaded). Keep
-        // NULL (pre-threading) rows so legacy statements still compute, but
-        // exclude any share explicitly anchored to a different tenant.
-        or(
-          isNull(ownershipShares.organizationId),
-          eq(ownershipShares.organizationId, input.organizationId),
+        // TENANCY: an unstamped share counts for the company that owns its
+        // villa / project, so legacy statements still compute.
+        ownedRow(
+          ownershipShares.organizationId,
+          input.organizationId,
+          orgOfVilla(ownershipShares.villaId),
+          orgOfProject(ownershipShares.projectId),
         ),
       ),
     );

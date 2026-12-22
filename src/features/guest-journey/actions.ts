@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   guestJourneyRules,
@@ -42,6 +42,8 @@ import {
 } from "./owner-events-rebuild";
 import { getStayByToken } from "@/features/guest-stays/services";
 import type { ActionResult } from "@/features/projects/actions";
+import { ownedRow, orgOfOwner } from "@/lib/tenancy/row-owner";
+import { ownerOwnedByOrg } from "@/features/owners/owner-scope";
 
 export async function createGuestJourneyRuleAction(
   _prev: ActionResult | null,
@@ -801,10 +803,7 @@ export async function updateOwnerCalendarPreferencesAction(
     .where(
       and(
         eq(owners.id, v.ownerId),
-        or(
-          isNull(owners.organizationId),
-          eq(owners.organizationId, organizationId),
-        ),
+        ownerOwnedByOrg(organizationId),
       ),
     )
     .limit(1);
@@ -816,9 +815,11 @@ export async function updateOwnerCalendarPreferencesAction(
     .where(
       and(
         eq(ownerCalendarPreferences.ownerId, v.ownerId),
-        or(
-          isNull(ownerCalendarPreferences.organizationId),
-          eq(ownerCalendarPreferences.organizationId, organizationId),
+        // The owner is verified above; an unstamped row follows the owner.
+        ownedRow(
+          ownerCalendarPreferences.organizationId,
+          organizationId,
+          orgOfOwner(ownerCalendarPreferences.ownerId),
         ),
       ),
     )
@@ -841,9 +842,10 @@ export async function updateOwnerCalendarPreferencesAction(
       .where(
         and(
           eq(ownerCalendarPreferences.id, existing.id),
-          or(
-            isNull(ownerCalendarPreferences.organizationId),
-            eq(ownerCalendarPreferences.organizationId, organizationId),
+          ownedRow(
+            ownerCalendarPreferences.organizationId,
+            organizationId,
+            orgOfOwner(ownerCalendarPreferences.ownerId),
           ),
         ),
       );
