@@ -399,6 +399,7 @@ function projectRow(r: {
     s.statementId &&
     (r.statementStatus === "issued" ||
       r.statementStatus === "approved" ||
+      r.statementStatus === "sent" ||
       r.statementStatus === "paid")
       ? `/owner/statements/${s.statementId}`
       : null;

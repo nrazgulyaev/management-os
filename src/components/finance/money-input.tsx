@@ -40,6 +40,15 @@ export function MoneyInput({
     }
   });
 
+  // The server receives the hidden minor-unit value, so text that cannot be read
+  // as money has to block the form here (it used to be posted as zero).
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    inputRef.current?.setCustomValidity(
+      display.trim() !== "" && minor === "" ? "Enter an amount such as 1250 or 1250.50" : "",
+    );
+  }, [display, minor]);
+
   return (
     <Field label={label} required={required} hint={hint} error={error}>
       <div className="flex items-stretch gap-2">
@@ -47,6 +56,7 @@ export function MoneyInput({
           {currency.toUpperCase()}
         </span>
         <input
+          ref={inputRef}
           inputMode="decimal"
           required={required}
           value={display}

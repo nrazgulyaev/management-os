@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formBool } from "@/lib/forms/form-bool-pure";
 
 const optionalUuid = z
   .string()
@@ -38,7 +39,7 @@ export const updateNotificationPreferenceSchema = z.object({
   roleKey: z.string().max(60).optional().or(z.literal("")),
   channel: channelEnum,
   templateKey: z.string().min(2).max(80),
-  enabled: z.coerce.boolean().optional().default(true),
+  enabled: formBool(true),
   quietHoursStart: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
   quietHoursEnd: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
 });

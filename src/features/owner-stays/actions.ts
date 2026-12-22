@@ -11,6 +11,7 @@ import {
 } from "@/lib/db/schema/owner-stays";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { villas, projects } from "@/lib/db/schema/projects";
+import { ownershipShares } from "@/lib/db/schema/ownership";
 import { appUsersOwners } from "@/lib/db/schema/access-grants";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
@@ -371,6 +372,20 @@ export async function createOwnerStayRequestAction(
       error: "You don't have an active grant on this owner.",
     };
   }
+
+  // Only a villa the owner holds an active share in can be requested.
+  const [share] = await db
+    .select({ id: ownershipShares.id })
+    .from(ownershipShares)
+    .where(
+      and(
+        eq(ownershipShares.ownerId, parsed.data.ownerId),
+        eq(ownershipShares.villaId, parsed.data.villaId),
+        eq(ownershipShares.status, "active"),
+      ),
+    )
+    .limit(1);
+  if (!share) return { ok: false, error: "Villa not found." };
 
   const [v] = await db
     .select({

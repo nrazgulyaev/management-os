@@ -1,5 +1,6 @@
 // Photos queued offline, and the service worker itself (upgrade from v1, offline open).
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
@@ -134,11 +135,10 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
   const w = await seed();
   const state: ProxyState = { sw: readFileSync(path.join(__dirname, "sw-v1.fixture.js"), "utf8") };
   const server = await proxy(state);
-  // Its own browser process: a tab that hangs after the swap (see below) cannot be
-  // closed, would block every later test in a shared browser, and has to be killed.
-  const proc = await browser.browserType().launchServer();
-  const own = await browser.browserType().connect(proc.wsEndpoint());
-  const context = await own.newContext({ baseURL: `http://localhost:${PROXY_PORT}` });
+  // A profile on disk, so the browser can be closed and opened again like the app on a phone.
+  const profile = mkdtempSync(path.join(tmpdir(), "offline-upgrade-"));
+  const launch = () => browser.browserType().launchPersistentContext(profile, { baseURL: `http://localhost:${PROXY_PORT}` });
+  let context = await launch();
   let page = await context.newPage();
   try {
     await signIn(page, w.a);
@@ -149,28 +149,21 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
     await page.reload();
     const names = () => page.evaluate(() => caches.keys());
     await expect.poll(names).toContain("arconique-v1-dynamic");
-    await setOnLine(page, false);
+    await goOffline(context, page);
     await page.getByPlaceholder(/Master bath \| Cracked tile/).fill("Bath | Survives the upgrade | tiling");
     await page.getByRole("button", { name: "Add all" }).click();
     await expectWaiting(page, 1);
 
     state.sw = null; // deploy: /sw.js is now the current worker
+    await context.setOffline(false);
     await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); });
-    // Chromium activates a waiting worker once the old one is idle: the user
-    // leaving the app and coming back.
-    await page.goto("about:blank");
-    await page.waitForTimeout(3000);
-    // With Playwright attached to the worker, Chromium often drops the first page
-    // request after a worker swap and never reports it, so the tab waits forever.
-    // Measured: 7 of 9 tries here, 0 of 8 in Chrome driven without attaching to the
-    // worker. One fresh tab gets past it; a second hang still fails the test.
-    try {
-      await page.goto(punchUrl(w), { timeout: 10_000 });
-    } catch {
-      console.log("HUNG-FIRST");
-      page = await context.newPage();
-      await page.goto(punchUrl(w), { timeout: 20_000 });
-    }
+    // The user closes the app and opens it later. Not a navigation in the same tab: with
+    // Playwright attached to a worker being swapped, Chromium drops the next page request
+    // without reporting it (7 of 9 tries; 0 of 8 in Chrome driven without attaching).
+    await context.close();
+    context = await launch();
+    page = await context.newPage();
+    await page.goto(punchUrl(w));
     await expect.poll(async () => (await names()).filter((n) => /arconique-v[12]-/.test(n)), { timeout: 30_000 }).toEqual([]);
 
     await open(page, inspectionUrl(w)); // a single online visit
@@ -189,7 +182,8 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
     await expect.poll(() => count(sql`select count(*)::int n from punch_items where organization_id = ${w.orgId} and description = 'Survives the upgrade'`)).toBe(1);
     await expect.poll(async () => (await deviceQueue(page)).ops.length).toBe(0);
   } finally {
-    await proc.kill();
+    await context.close();
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
     server.closeAllConnections();
     server.close();
   }

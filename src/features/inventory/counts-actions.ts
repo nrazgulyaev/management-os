@@ -13,7 +13,7 @@ import {
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
-import { applyMovement } from "./actions";
+import { applyMovement } from "@/features/inventory/apply-movement";
 import { buildCountCode } from "./codes";
 import { computeCountVariance } from "./counts";
 import { nextCountCounter, preloadCountLinesForLocation } from "./counts-services";

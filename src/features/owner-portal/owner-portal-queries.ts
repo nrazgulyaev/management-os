@@ -166,7 +166,7 @@ export interface OwnerStatementRow {
  * a draft (which can also carry a NULL period_month and crash the month
  * formatter) is the leak this guard closes.
  */
-const OWNER_VISIBLE_STATEMENT_STATUSES = ["issued", "approved", "paid"] as const;
+const OWNER_VISIBLE_STATEMENT_STATUSES = ["issued", "approved", "sent", "paid"] as const;
 
 export async function listMyStatements(
   ownerId: string,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formBool } from "@/lib/forms/form-bool-pure";
 import {
   STAFF_ALLOCATION_SCOPES,
   STAFF_COMP_MODES,
@@ -73,23 +74,23 @@ export const createStaffSchema = z.object({
   endedOn: optionalDate,
   rateEffectiveFrom: optionalDate,
   // Indonesian statutory opt-in (only meaningful for salaried + org-enabled).
-  statutoryEnabled: z.coerce.boolean().optional().default(false),
+  statutoryEnabled: formBool(false),
   ptkpStatus: z.preprocess(
     (v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined),
     z.enum(PTKP_STATUSES).optional(),
   ),
-  noNpwp: z.coerce.boolean().optional().default(false),
+  noNpwp: formBool(false),
   notes: z.string().max(2000).optional().or(z.literal("")),
 });
 
 export const updateStaffSchema = createStaffSchema.extend({
   id: z.string().uuid(),
-  active: z.coerce.boolean().optional().default(true),
+  active: formBool(true),
 });
 
 export const setStaffActiveSchema = z.object({
   id: z.string().uuid(),
-  active: z.coerce.boolean(),
+  active: formBool(false),
 });
 
 export const runPayrollSchema = z.object({
@@ -107,7 +108,7 @@ const capMinor = z.coerce.bigint().nonnegative();
  * researched 2026 figures pre-fill the form. Upserted (one row per org).
  */
 export const orgPayrollSettingsSchema = z.object({
-  statutoryEnabled: z.coerce.boolean().optional().default(false),
+  statutoryEnabled: formBool(false),
   jhtEmployerPct: pct.default(3.7),
   jhtEmployeePct: pct.default(2),
   jkkEmployerPct: pct.default(0.24),
@@ -118,7 +119,7 @@ export const orgPayrollSettingsSchema = z.object({
   kesehatanEmployerPct: pct.default(4),
   kesehatanEmployeePct: pct.default(1),
   kesehatanCapMinor: capMinor.default(1200000000n),
-  pph21Enabled: z.coerce.boolean().optional().default(true),
+  pph21Enabled: formBool(false),
   noNpwpSurchargePct: pct.default(20),
   currency: currency.default("IDR"),
 });

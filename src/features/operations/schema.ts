@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formBool } from "@/lib/forms/form-bool-pure";
 
 // -----------------------------------------------------------------------------
 // Enums shared across the operations runtime
@@ -215,7 +216,7 @@ export const createMaintenanceTicketSchema = z.object({
   villaId: optionalUuid,
   projectId: optionalUuid,
   bookingId: optionalUuid,
-  ownerChargeable: z.coerce.boolean().optional().default(true),
+  ownerChargeable: formBool(true),
   estimatedCostMinor: z.coerce.bigint().optional(),
   currency: z
     .string()
@@ -298,8 +299,8 @@ export const createDamageReportSchema = z.object({
     .toUpperCase()
     .optional()
     .or(z.literal("")),
-  ownerChargeable: z.coerce.boolean().optional().default(true),
-  guestChargeable: z.coerce.boolean().optional().default(false),
+  ownerChargeable: formBool(true),
+  guestChargeable: formBool(false),
 });
 
 export type CreateMaintenanceTicketInput = z.infer<typeof createMaintenanceTicketSchema>;

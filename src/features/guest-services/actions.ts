@@ -126,7 +126,7 @@ export async function upsertCategoryAction(
     actorUserId: me?.id ?? null,
     action: "guest_services.category.create",
     entityType: "guest_service_category",
-    entityId: row!.id,
+    entityId: row.id,
     after: v,
   });
   revalidatePath("/dashboard/guest-services/categories");
@@ -251,16 +251,18 @@ export async function upsertServiceAction(
   const [row] = await db
     .insert(guestServices)
     .values({ ...values, organizationId, createdBy: me?.id ?? null })
+    .onConflictDoNothing()
     .returning({ id: guestServices.id });
+  if (!row) return { ok: false, error: "That service key is already used in this scope." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "guest_services.service.create",
     entityType: "guest_service",
-    entityId: row!.id,
+    entityId: row.id,
     after: { ...values, basePriceMinor: values.basePriceMinor.toString() },
   });
   revalidatePath("/dashboard/guest-services/catalog");
-  return { ok: true, id: row!.id };
+  return { ok: true, id: row.id };
 }
 
 export async function upsertServiceOptionAction(
@@ -352,7 +354,7 @@ export async function upsertServiceOptionAction(
     actorUserId: me?.id ?? null,
     action: "guest_services.option.create",
     entityType: "guest_service_option",
-    entityId: row!.id,
+    entityId: row.id,
     after: { ...values, priceDeltaMinor: values.priceDeltaMinor.toString() },
   });
   revalidatePath(`/dashboard/guest-services/catalog/${v.serviceId}`);
@@ -543,7 +545,7 @@ export async function submitGuestOrderAction(
     actorUserId: null,
     action: "guest_services.order.create",
     entityType: "guest_service_order",
-    entityId: row!.id,
+    entityId: row.id,
     after: {
       orderCode,
       bookingId: stay.bookingId,

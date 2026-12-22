@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { preferenceOwnedByOrg, queueOwnedByOrg } from "./queue-scope";
 import { z } from "zod";
+import { formBool } from "@/lib/forms/form-bool-pure";
 import { getDb } from "@/lib/db/client";
 import {
   inAppNotifications,
@@ -387,7 +388,7 @@ export async function queueDigestNowAction(
 const upsertSelfPrefSchema = z.object({
   channel: z.enum(["in_app", "email", "sms", "whatsapp", "telegram"]),
   templateKey: z.string().min(2).max(80),
-  enabled: z.coerce.boolean().optional().default(true),
+  enabled: formBool(true),
   quietHoursStart: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
   quietHoursEnd: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
 });

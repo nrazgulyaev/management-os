@@ -18,7 +18,7 @@ import {
 /**
  * STORAGE-1 — Server-action wrappers around storage-service.
  *
- * Each action enforces auth via getCurrentAppUser() and adds
+ * Upload and delete are staff-only; each action checks the caller and adds
  * revalidatePath() side effects. Authorization beyond "signed-in"
  * is delegated to callers (page-level role checks); the service
  * itself does NOT check role to keep cron + system jobs unblocked.

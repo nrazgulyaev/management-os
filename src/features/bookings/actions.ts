@@ -8,7 +8,8 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { differenceInCalendarDays } from "date-fns";
 import { getDb } from "@/lib/db/client";
-import { villaInOrg } from "@/lib/tenancy/ownership";
+import { guestInOrg, villaInOrg } from "@/lib/tenancy/ownership";
+import { resyncBookingCalendarBlock } from "@/features/availability/services";
 import { bookings } from "@/lib/db/schema/bookings";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
@@ -46,6 +47,14 @@ function isAllowedTransition(
 ): boolean {
   if (from === to) return true; // idempotent re-apply is a no-op, not an attack
   return (table[from] ?? []).includes(to);
+}
+
+function unavailableMessage(reason: string): string {
+  return reason === "booking_conflict"
+    ? "This villa is already booked for one or more of those nights."
+    : reason === "hold_conflict"
+      ? "Those nights are on hold for this villa — release the hold first."
+      : "This villa is blocked (maintenance / out-of-order) for those nights.";
 }
 
 /** Statuses that mean "the guest is coming" — automation (cleaning tasks) runs. */
@@ -96,12 +105,7 @@ export async function createBookingAction(
   if (d.status !== "cancelled" && d.status !== "no_show") {
     const avail = await assertHoldDatesStillAvailable(d.villaId, d.checkIn, d.checkOut);
     if (!avail.available) {
-      const reasonMsg =
-        avail.reason === "booking_conflict"
-          ? "This villa is already booked for one or more of those nights."
-          : avail.reason === "hold_conflict"
-            ? "Those nights are on hold for this villa — release the hold first."
-            : "This villa is blocked (maintenance / out-of-order) for those nights.";
+      const reasonMsg = unavailableMessage(avail.reason);
       return {
         ok: false,
         error: reasonMsg,
@@ -112,6 +116,9 @@ export async function createBookingAction(
 
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
+  if (!(await guestInOrg(db, d.guestId, organizationId))) {
+    return { ok: false, error: "Guest not found." };
+  }
   const netExpected =
     d.grossAmount + d.cleaningFeeAmount - d.channelFeeAmount - d.paymentFeeAmount;
 
@@ -207,9 +214,33 @@ export async function updateBookingAction(
     .where(and(eq(bookings.id, id.data), eq(bookings.organizationId, organizationId)))
     .limit(1);
   if (!before) return { ok: false, error: "Booking not found." };
+  if (!(await guestInOrg(db, d.guestId, organizationId))) {
+    return { ok: false, error: "Guest not found." };
+  }
+
+  // Moving a stay, or bringing a cancelled one back, must not double-book. An
+  // edit that leaves the nights alone is not re-checked, so records that already
+  // overlap (imports) can still be corrected.
+  const occupies = d.status !== "cancelled" && d.status !== "no_show";
+  const moved =
+    d.villaId !== before.villaId ||
+    d.checkIn !== before.checkIn ||
+    d.checkOut !== before.checkOut ||
+    before.status === "cancelled" ||
+    before.status === "no_show";
+  if (occupies && moved) {
+    const avail = await assertHoldDatesStillAvailable(
+      d.villaId, d.checkIn, d.checkOut, undefined, id.data,
+    );
+    if (!avail.available) {
+      const reasonMsg = unavailableMessage(avail.reason);
+      return { ok: false, error: reasonMsg, fieldErrors: { checkIn: [reasonMsg] } };
+    }
+  }
   const netExpected =
     d.grossAmount + d.cleaningFeeAmount - d.channelFeeAmount - d.paymentFeeAmount;
 
+  try {
   await db
     .update(bookings)
     .set({
@@ -233,6 +264,13 @@ export async function updateBookingAction(
       notes: d.notes && d.notes !== "" ? d.notes : null,
     })
     .where(and(eq(bookings.id, id.data), eq(bookings.organizationId, organizationId)));
+  } catch (err) {
+    return {
+      ok: false,
+      error: isUniqueViolation(err) ? "Booking code already in use." : dbErrorText(err),
+    };
+  }
+  await resyncBookingCalendarBlock(id.data);
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
@@ -294,6 +332,7 @@ export async function setBookingStatusAction(
     before: { status: before.status },
     after: { status: parsed.data.status },
   });
+  await resyncBookingCalendarBlock(parsed.data.id);
   if (AUTOMATION_STATUSES.has(parsed.data.status) && !AUTOMATION_STATUSES.has(before.status)) {
     await runAutomationSafely(parsed.data.id);
   }

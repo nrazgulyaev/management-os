@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, notInArray, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { projects, villas } from "@/lib/db/schema/projects";
@@ -57,6 +57,24 @@ export async function createVillaCalendarBlockAction(
       ok: false,
       error: `Conflicts with ${conflicts.length} existing block(s).`,
     };
+  }
+
+  // A booking need not have a calendar block, so look at the bookings too.
+  const [booked] = await db
+    .select({ code: bookings.bookingCode })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.villaId, parsed.data.villaId),
+        eq(bookings.organizationId, organizationId),
+        notInArray(bookings.status, ["cancelled", "no_show", "checked_out"]),
+        lt(bookings.checkIn, endsAt.toISOString().slice(0, 10)),
+        gt(bookings.checkOut, startsAt.toISOString().slice(0, 10)),
+      ),
+    )
+    .limit(1);
+  if (booked) {
+    return { ok: false, error: `Conflicts with booking ${booked.code} on those nights.` };
   }
 
   // Tenant scope: the villaId is the cross-org vector. Villas carry no org

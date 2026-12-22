@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { requirePermission } from "@/features/auth/permissions";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { ownerStatements, statementLines } from "@/lib/db/schema/finance";
 import { ownerThreads } from "@/lib/db/schema/owner-threads";
@@ -51,6 +52,7 @@ async function loadStatementForOrg(statementId: string) {
 }
 
 export async function approveStatement(statementId: string): Promise<ActionResult> {
+  await requirePermission("finance.issue_statement");
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   const user = await getCurrentAppUser();
@@ -93,6 +95,7 @@ export async function requestStatementChanges(
   statementId: string,
   notes: string,
 ): Promise<ActionResult> {
+  await requirePermission("finance.issue_statement");
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   const statement = await loadStatementForOrg(statementId);
@@ -113,6 +116,7 @@ export async function markStatementSent(
   statementId: string,
   sentToEmail: string,
 ): Promise<ActionResult & { emailReason?: string }> {
+  await requirePermission("finance.issue_statement");
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   const user = await getCurrentAppUser();
@@ -254,6 +258,7 @@ export async function markStatementSent(
 export async function resolveDisputeAndReissue(
   statementId: string,
 ): Promise<ActionResult & { newStatementId?: string }> {
+  await requirePermission("finance.issue_statement");
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   const user = await getCurrentAppUser();
@@ -368,6 +373,7 @@ export async function resolveDisputeAndReissue(
 }
 
 export async function generateAllForPeriod(periodMonth: string): Promise<ActionResult & { count?: number }> {
+  await requirePermission("finance.issue_statement");
   try {
     // CRON-CONVERGENCE: bulk monthly generation now runs the CANONICAL engine
     // (reproduce-cron config) per (owner, villa) — byte-exact with the legacy
@@ -385,6 +391,7 @@ export async function regenerateStatement(
   villaId: string,
   periodMonth: string,
 ): Promise<ActionResult> {
+  await requirePermission("finance.issue_statement");
   try {
     const orgId = await requireOrgId();
     // CRON-CONVERGENCE: regenerate via the canonical engine (reproduce-cron

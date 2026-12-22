@@ -25,7 +25,8 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity, requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
-import { assertPeriodOpen } from "./validation";
+import { findLockingPeriod } from "./validation";
+import { anchorsInOrg } from "@/lib/tenancy/ownership";
 import {
   feeLineSchema,
   expenseLineSchema,
@@ -48,6 +49,26 @@ async function ensureFinanceWrite() {
   await requirePermission("finance.write");
 }
 
+type Database = NonNullable<ReturnType<typeof getDb>>;
+
+/**
+ * Why a ledger line or fee rule cannot be saved, or null. These rows carry no
+ * organization_id: their tenant is the villa's / project's, so one of the two is
+ * required and every referenced id must be the caller's.
+ */
+async function ledgerRefusal(
+  db: Database,
+  d: { villaId?: string; projectId?: string; bookingId?: string; ownerId?: string },
+  date?: string,
+): Promise<string | null> {
+  if (!d.villaId && !d.projectId) return "Pick a villa or a project.";
+  const organizationId = await requireOrgId();
+  if (!(await anchorsInOrg(db, d, organizationId))) return "Villa, project or booking not found.";
+  if (!(await ownerInOrg(db, d.ownerId, organizationId))) return "Owner not found.";
+  const lock = date ? await findLockingPeriod(db, date) : null;
+  return lock ? `Period "${lock.label}" is ${lock.status}. Use a finance adjustment instead.` : null;
+}
+
 // -----------------------------------------------------------------------------
 // State-machine guards (WRITE-FLOW-AUDIT). Keep illegal transitions out of
 // the money-moving lifecycles. `null`-valued targets are terminal.
@@ -56,6 +77,7 @@ const STATEMENT_TRANSITIONS: Record<string, readonly string[]> = {
   draft: ["issued", "voided"],
   issued: ["approved", "voided"],
   approved: ["paid", "voided"],
+  sent: ["paid", "voided"],
   paid: ["voided"],
   voided: [],
 };
@@ -105,7 +127,8 @@ export async function createRevenueLineAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const d = parsed.data;
-  await assertPeriodOpen(db, d.serviceDate);
+  const refusal = await ledgerRefusal(db, d, d.serviceDate);
+  if (refusal) return { ok: false, error: refusal };
   const me = await getCurrentAppUser();
   const [row] = await db
     .insert(revenueLines)
@@ -152,7 +175,8 @@ export async function createFeeLineAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const d = parsed.data;
-  await assertPeriodOpen(db, d.feeDate);
+  const refusal = await ledgerRefusal(db, d, d.feeDate);
+  if (refusal) return { ok: false, error: refusal };
   const me = await getCurrentAppUser();
   const [row] = await db
     .insert(feeLines)
@@ -197,7 +221,8 @@ export async function createExpenseLineAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const d = parsed.data;
-  await assertPeriodOpen(db, d.expenseDate);
+  const refusal = await ledgerRefusal(db, d, d.expenseDate);
+  if (refusal) return { ok: false, error: refusal };
   const me = await getCurrentAppUser();
   const [row] = await db
     .insert(expenseLines)
@@ -244,7 +269,8 @@ export async function createTaxLineAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const d = parsed.data;
-  await assertPeriodOpen(db, d.taxDate);
+  const refusal = await ledgerRefusal(db, d, d.taxDate);
+  if (refusal) return { ok: false, error: refusal };
   const me = await getCurrentAppUser();
   const [row] = await db
     .insert(taxLines)
@@ -370,7 +396,8 @@ export async function createReserveMovementAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const d = parsed.data;
-  await assertPeriodOpen(db, d.movementDate);
+  const refusal = await ledgerRefusal(db, d, d.movementDate);
+  if (refusal) return { ok: false, error: refusal };
   const me = await getCurrentAppUser();
   const [row] = await db
     .insert(reserveMovements)
@@ -415,6 +442,8 @@ export async function createManagementFeeRuleAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const d = parsed.data;
+  const refusal = await ledgerRefusal(db, d);
+  if (refusal) return { ok: false, error: refusal };
   await db.insert(managementFeeRules).values({
     projectId: nullable(d.projectId),
     villaId: nullable(d.villaId),
@@ -598,15 +627,21 @@ export async function setStatementStatusAction(
   const updates: Record<string, unknown> = { status: parsed.data.next };
   if (parsed.data.next === "issued") updates.issuedAt = new Date();
   if (parsed.data.next === "approved") updates.approvedAt = new Date();
-  await db
-    .update(ownerStatements)
-    .set(updates)
-    .where(
-      and(
-        eq(ownerStatements.id, parsed.data.id),
-        eq(ownerStatements.organizationId, organizationId),
-      ),
-    );
+  try {
+    await db
+      .update(ownerStatements)
+      .set(updates)
+      .where(
+        and(
+          eq(ownerStatements.id, parsed.data.id),
+          eq(ownerStatements.organizationId, organizationId),
+        ),
+      );
+  } catch (err) {
+    // The status CHECK constraint does not list every lifecycle state yet.
+    if (!dbErrorText(err).includes("owner_statements_status_check")) throw err;
+    return { ok: false, error: `The database cannot store the "${parsed.data.next}" status yet. Nothing was changed.` };
+  }
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: `owner_statement.${parsed.data.next}`,

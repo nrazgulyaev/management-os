@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, lte, ne, sql } from "drizzle-orm";
+import { and, eq, gt, lt, ne, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import {
@@ -38,6 +38,8 @@ export async function assertHoldDatesStillAvailable(
   checkIn: string,
   checkOut: string,
   excludeHoldId?: string,
+  /** The booking being moved: neither it nor its calendar block conflicts. */
+  excludeBookingId?: string,
 ): Promise<AvailabilityCheck> {
   const db = getDb();
   if (!db) return { available: true, reason: "available" };
@@ -51,6 +53,7 @@ export async function assertHoldDatesStillAvailable(
     .where(
       and(
         eq(bookings.villaId, villaId),
+        excludeBookingId ? ne(bookings.id, excludeBookingId) : undefined,
         sql`${bookings.checkOut} > ${checkIn}`,
         sql`${bookings.checkIn} < ${checkOut}`,
         sql`${bookings.status} NOT IN ('cancelled','no_show')`,
@@ -72,12 +75,16 @@ export async function assertHoldDatesStillAvailable(
       and(
         eq(villaCalendarBlocks.villaId, villaId),
         eq(villaCalendarBlocks.status, "active"),
-        lte(villaCalendarBlocks.startsAt, endsAt),
-        gte(villaCalendarBlocks.endsAt, startsAt),
+        // half-open [start, end): a block that ends as the stay begins is free
+        lt(villaCalendarBlocks.startsAt, endsAt),
+        gt(villaCalendarBlocks.endsAt, startsAt),
       ),
     );
 
   for (const b of conflictBlocks) {
+    if (excludeBookingId && b.sourceType === "booking" && b.sourceId === excludeBookingId) {
+      continue;
+    }
     // If this block belongs to the same hold we're checking — ignore.
     if (
       excludeHoldId &&

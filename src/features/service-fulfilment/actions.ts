@@ -1,5 +1,6 @@
 "use server";
 
+import { filledFields } from "@/lib/forms/form-values-pure";
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
@@ -99,7 +100,7 @@ export async function createServiceVendorAction(
 ): Promise<ActionResult & { id?: string }> {
   await requirePermission("service_vendor.write");
   const parsed = createServiceVendorSchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    filledFields(formData),
   );
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -126,8 +127,9 @@ export async function createServiceVendorAction(
       internalNotes: v.internalNotes ?? null,
       createdBy: me?.id ?? null,
     })
+    .onConflictDoNothing({ target: serviceVendors.vendorCode })
     .returning({ id: serviceVendors.id });
-  if (!row) return { ok: false, error: "Insert failed." };
+  if (!row) return { ok: false, error: "Vendor code already in use." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "service_vendor.create",
@@ -222,7 +224,7 @@ export async function attachVendorToServiceAction(
 ): Promise<ActionResult> {
   await requirePermission("service_vendor.write");
   const parsed = attachVendorToServiceSchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    filledFields(formData),
   );
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -231,6 +233,9 @@ export async function attachVendorToServiceAction(
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
   const v = parsed.data;
+  if (!(await vendorAndServiceInOrg(db, v.vendorId, v.serviceId, await requireOrgId()))) {
+    return { ok: false, error: "Vendor or service not found." };
+  }
   const [existing] = await db
     .select()
     .from(serviceVendorServices)
@@ -288,6 +293,9 @@ export async function pauseVendorServiceAction(
   if (!parsed.success) return { ok: false, error: "Invalid input." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
+  if (!(await vendorAndServiceInOrg(db, parsed.data.vendorId, parsed.data.serviceId, await requireOrgId()))) {
+    return { ok: false, error: "Vendor or service not found." };
+  }
   await db
     .update(serviceVendorServices)
     .set({ status: "paused", updatedAt: new Date() })
@@ -2013,4 +2021,19 @@ async function pickUniqueFulfilmentCode(
   }
   // Fallback: append a random suffix.
   return `FUL-${today.replaceAll("-", "")}-${randomFulfilmentSuffix()}`;
+}
+
+async function vendorAndServiceInOrg(
+  db: NonNullable<ReturnType<typeof getDb>>,
+  vendorId: string,
+  serviceId: string,
+  orgId: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: serviceVendors.id })
+    .from(serviceVendors)
+    .innerJoin(guestServices, and(eq(guestServices.id, serviceId), eq(guestServices.organizationId, orgId)))
+    .where(and(eq(serviceVendors.id, vendorId), eq(serviceVendors.organizationId, orgId)))
+    .limit(1);
+  return Boolean(row);
 }

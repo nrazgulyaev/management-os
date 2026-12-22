@@ -1,5 +1,6 @@
 "use server";
 
+import { filledFields } from "@/lib/forms/form-values-pure";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
@@ -47,7 +48,7 @@ export async function createPricingRuleSetAction(
 ): Promise<ActionResult & { id?: string }> {
   await requirePermission("dynamic_pricing.write");
   const parsed = createPricingRuleSetSchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    filledFields(formData),
   );
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -96,8 +97,9 @@ export async function createPricingRuleSetAction(
         v.maxRateMinor != null ? BigInt(v.maxRateMinor) : null,
       createdBy: me?.id ?? null,
     })
+    .onConflictDoNothing({ target: pricingRuleSets.ruleSetCode })
     .returning({ id: pricingRuleSets.id });
-  if (!row) return { ok: false, error: "Insert failed." };
+  if (!row) return { ok: false, error: "Rule set code already in use." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "dynamic_pricing.rule_set.create",

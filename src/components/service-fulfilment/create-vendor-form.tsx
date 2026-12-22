@@ -22,7 +22,7 @@ export function CreateVendorForm({
   onSuccess?: () => void;
   onCancel?: () => void;
 } = {}) {
-  const [state, dispatch] = useActionState(createServiceVendorAction, null);
+  const [state, dispatch, pending] = useActionState(createServiceVendorAction, null);
   const router = useRouter();
   useEffect(() => {
     if (state?.ok && state.id) {
@@ -58,7 +58,7 @@ export function CreateVendorForm({
       <Textarea name="internalNotes" label="Internal notes" />
       <div className="flex items-center gap-3">
         <button
-          type="submit"
+          type="submit" disabled={pending}
           className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
         >
           Create vendor

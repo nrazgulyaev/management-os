@@ -403,7 +403,7 @@ async function collectStatementDrafts(
     );
   return rows
     .filter((s) =>
-      ["issued", "approved", "paid"].includes(s.status),
+      ["issued", "approved", "sent", "paid"].includes(s.status),
     )
     .map((s) => ({
       villaId: s.villaId,

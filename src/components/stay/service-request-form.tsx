@@ -26,7 +26,7 @@ const CONTACT = [
 ] as const;
 
 export function GuestServiceRequestForm({ token }: { token: string }) {
-  const [state, dispatch] = useActionState(
+  const [state, dispatch, pending] = useActionState(
     createGuestServiceRequestAction,
     null,
   );
@@ -125,9 +125,10 @@ export function GuestServiceRequestForm({ token }: { token: string }) {
       )}
       <button
         type="submit"
+        disabled={pending}
         className="h-12 px-5 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90 transition-colors"
       >
-        Send request
+        {pending ? "Sending…" : "Send request"}
       </button>
     </form>
   );
