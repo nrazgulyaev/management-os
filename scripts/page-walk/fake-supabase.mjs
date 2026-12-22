@@ -2,10 +2,11 @@
 // @supabase/ssr getUser(), the middleware's JWKS check and the admin/storage
 // calls pages make. It trusts whatever `sub` the token names: TEST USE ONLY.
 import { createServer } from "node:http";
-import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
+import { createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { AUTH_PORT, OUT } from "./env.mjs";
+import postgres from "postgres";
+import { AUTH_PORT, OUT, localDatabaseUrl } from "./env.mjs";
 
 // one key per output folder, so a script can mint cookies for a server another
 // process started
@@ -65,6 +66,14 @@ export function startFakeSupabase() {
       }
     }
     if (p === "/auth/v1/logout") return send(204);
+    if (p === "/auth/v1/admin/users" && req.method === "POST") {
+      // a new login also needs its auth.users row for the app's foreign keys
+      const sub = randomUUID();
+      const sql = postgres(localDatabaseUrl(), { max: 1, onnotice: () => {} });
+      return void sql`insert into auth.users (id) values (${sub})`
+        .then(() => send(200, userOf(sub, `${sub}@page-walk.example.test`)), (e) => send(500, { message: e.message }))
+        .finally(() => sql.end());
+    }
     if (p === "/auth/v1/admin/users") return send(200, { users: [], aud: "authenticated" });
     const admin = p.match(/^\/auth\/v1\/admin\/users\/([^/]+)$/);
     if (admin) return send(200, userOf(admin[1], "user@page-walk.example.test"));
