@@ -31,6 +31,8 @@ import { requireInternalUser } from "@/features/auth/permissions";
 import { recordAuditEvent } from "@/features/audit/services";
 import { recordConversion } from "@/lib/marketing/service";
 import { autoEnrollNewLead } from "./sales/nurture-enroll";
+import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const createLeadSchema = z
   .object({
@@ -89,6 +91,8 @@ export type CreateLeadResult =
   | { ok: false; error: string; fieldErrors?: Record<string, string[]> };
 
 export async function createLead(formData: FormData): Promise<CreateLeadResult> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = createLeadSchema.safeParse({
     fullName: formData.get("fullName"),
     email: formData.get("email") ?? "",
@@ -189,6 +193,7 @@ export async function createLead(formData: FormData): Promise<CreateLeadResult> 
 
   // 4. Log the inbound interaction.
   await db.insert(contactInteractions).values({
+    organizationId: roleOrgId,
     contactId: contact.id,
     projectId: data.projectId ?? null,
     interactionType: data.initialMessage ? "note" : "system_event",
@@ -276,6 +281,7 @@ export async function createLead(formData: FormData): Promise<CreateLeadResult> 
     contactId: contact.id,
     aiDraftQueued,
   };
+});
 }
 
 async function maybeQueueAIDraft(args: {
@@ -378,6 +384,7 @@ async function maybeQueueAIDraft(args: {
 
   // Persist the draft as a contact_interactions row in `pending` review state.
   await db.insert(contactInteractions).values({
+    organizationId: args.organizationId,
     contactId: args.contact.id,
     projectId: args.projectId,
     interactionType: "ai_draft",
@@ -419,6 +426,7 @@ const updateStatusSchema = z.object({
 export async function updateLeadStatus(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   // AUTH: this used to be an unauthenticated, FSM-bypassing direct UPDATE —
   // a caller could jump a lead straight to any status (e.g. new →
   // contract_signed) on any role id. It now (1) requires an internal user,
@@ -472,6 +480,7 @@ export async function updateLeadStatus(
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/sales`);
   return { ok: true };
+});
 }
 
 // -----------------------------------------------------------------------------
@@ -581,6 +590,7 @@ async function applyLeadStageMove(args: {
 
   // Mirror the status change into the interaction timeline.
   await db.insert(contactInteractions).values({
+    organizationId: organizationId,
     contactId: current.contactId,
     interactionType: "system_event",
     direction: "internal_note",
@@ -607,6 +617,7 @@ async function applyLeadStageMove(args: {
 export async function moveLeadStage(
   input: z.input<typeof moveStageSchema>,
 ): Promise<MoveLeadStageResult> {
+  return userFacing(async () => {
   // Org-scope + internal-access gate. Throws AuthorizationError for
   // non-internal / cross-org callers.
   const ctx = await requireInternalUser();
@@ -628,6 +639,7 @@ export async function moveLeadStage(
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/sales`);
   return { ok: true, fromStatus: result.fromStatus, toStatus: result.toStatus };
+});
 }
 
 // -----------------------------------------------------------------------------
@@ -645,6 +657,7 @@ const reviewDraftSchema = z.object({
 export async function reviewAIDraft(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   // AUTH: HITL approve/reject of an AI-generated client message. This was an
   // unauthenticated, unscoped UPDATE-by-id that let any caller approve/edit
   // any draft (the approved body is what gets sent to a client). Now gated +
@@ -733,6 +746,7 @@ export async function reviewAIDraft(
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/sales`);
   return { ok: true };
+});
 }
 
 // -----------------------------------------------------------------------------
@@ -757,6 +771,7 @@ export type RegenerateDraftResult =
 export async function regenerateAIDraft(
   formData: FormData,
 ): Promise<RegenerateDraftResult> {
+  return userFacing(async () => {
   // AUTH + TENANCY: like its sibling reviewAIDraft, gate this HITL action and
   // bind the draft to the caller's org (resolved via project → org with the
   // interaction's own nullable org column as a fallback) so a cross-tenant
@@ -910,4 +925,5 @@ export async function regenerateAIDraft(
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/sales`);
   return { ok: true, newDraftId: inserted[0]?.id ?? "" };
+});
 }

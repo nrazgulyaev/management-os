@@ -26,6 +26,7 @@ import {
   createWhatsappTemplate,
   updateWhatsappTemplate,
 } from "@/lib/development/server/whatsapp-credentials-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const LANGS = [
   { code: "en", label: "English" },
@@ -130,7 +131,7 @@ export function TemplateModalForm({
         router.refresh();
       } catch (e) {
         setError(
-          e instanceof Error ? e.message : "Failed to save template",
+          errorText(e, "Failed to save template"),
         );
       }
     });

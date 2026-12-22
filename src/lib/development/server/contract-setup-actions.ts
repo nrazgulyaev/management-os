@@ -23,6 +23,7 @@ import {
   schemeInUse,
   templateInUse,
 } from "@/lib/development/server/contract-setup";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 export type ContractSetupResult = { ok: true; id: string } | { ok: false; error: string };
 
@@ -48,6 +49,7 @@ export async function saveContractTemplateAction(
   id: string | null,
   input: TemplateInput,
 ): Promise<ContractSetupResult> {
+  return userFacing(async () => {
   const auth = await authorize();
   if (!auth.ok) return auth;
   if (id !== null && !idSchema.safeParse(id).success) return { ok: false, error: "Invalid template." };
@@ -83,12 +85,14 @@ export async function saveContractTemplateAction(
   });
   PATHS.forEach((p) => revalidatePath(p));
   return res;
+});
 }
 
 export async function saveSalesSchemeAction(
   id: string | null,
   input: SchemeInput,
 ): Promise<ContractSetupResult> {
+  return userFacing(async () => {
   const auth = await authorize();
   if (!auth.ok) return auth;
   if (id !== null && !idSchema.safeParse(id).success) return { ok: false, error: "Invalid scheme." };
@@ -122,6 +126,7 @@ export async function saveSalesSchemeAction(
   });
   PATHS.forEach((p) => revalidatePath(p));
   return res;
+});
 }
 
 /** Archive (hide from new contracts) or restore. Existing contracts are unaffected. */
@@ -130,6 +135,7 @@ export async function setContractSetupActiveAction(
   id: string,
   isActive: boolean,
 ): Promise<ContractSetupResult> {
+  return userFacing(async () => {
   const auth = await authorize();
   if (!auth.ok) return auth;
   if (!idSchema.safeParse(id).success || (kind !== "template" && kind !== "scheme")) {
@@ -159,4 +165,5 @@ export async function setContractSetupActiveAction(
   });
   PATHS.forEach((p) => revalidatePath(p));
   return { ok: true, id };
+});
 }

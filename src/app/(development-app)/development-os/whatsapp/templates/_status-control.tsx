@@ -14,6 +14,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { setTemplateApprovalStatus } from "@/lib/development/server/whatsapp-credentials-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 // Forward lifecycle: draft → pending_approval → approved; either of
 // the first two can be rejected; approved/rejected can be retired to
@@ -72,7 +73,7 @@ export function TemplateStatusControl({
         setMode(null);
         router.refresh();
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Transition failed.");
+        setErr(errorText(e, "Transition failed."));
       }
     });
   }

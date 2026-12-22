@@ -6,6 +6,7 @@ import { requireDb } from "@/lib/db/client";
 import { projectRisks } from "@/lib/db/schema/project-memory";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const PROBABILITIES = [
   "very_low",
@@ -56,6 +57,7 @@ const createSchema = z.object({
 });
 
 export async function createProjectRisk(input: z.input<typeof createSchema>) {
+  return userFacing(async () => {
   await requireInternalUser();
   const parsed = createSchema.parse(input);
   const db = requireDb();
@@ -87,6 +89,7 @@ export async function createProjectRisk(input: z.input<typeof createSchema>) {
     })
     .returning();
   return row;
+});
 }
 
 const transitionSchema = z.object({
@@ -98,6 +101,7 @@ const transitionSchema = z.object({
 export async function transitionRiskStatus(
   input: z.input<typeof transitionSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const parsed = transitionSchema.parse(input);
   const db = requireDb();
@@ -119,4 +123,5 @@ export async function transitionRiskStatus(
     )
     .returning();
   return row;
+});
 }

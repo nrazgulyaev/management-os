@@ -18,6 +18,7 @@ import {
   devOsInventoryMovements,
 } from "@/lib/db/schema/dev-os-inventory";
 import type { ReceivePoResult } from "./warehouse-inbound-types";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Warehouse INBOUND receipt action (dev-warehouse mock §03).
@@ -87,6 +88,7 @@ async function withMovementCodeRetry<T>(run: () => Promise<T>): Promise<T> {
 export async function receivePurchaseOrder(
   input: z.input<typeof receivePoSchema>,
 ): Promise<ReceivePoResult> {
+  return userFacing(async () => {
   const parsed = receivePoSchema.parse(input);
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -357,4 +359,5 @@ export async function receivePurchaseOrder(
     };
     }),
   );
+});
 }

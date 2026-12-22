@@ -9,6 +9,7 @@ import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { convertReservationToContract } from "@/lib/development/server/contract-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.5 — Convert Reservation to Contract modal.
@@ -78,7 +79,7 @@ export function ContractModalForm({
         router.refresh();
       } catch (e) {
         setError(
-          e instanceof Error ? e.message : "Failed to convert reservation",
+          errorText(e, "Failed to convert reservation"),
         );
       }
     });

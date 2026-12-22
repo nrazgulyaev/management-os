@@ -24,6 +24,7 @@ import {
   recomputeCriticalPathAfterEdit,
   recomputeCriticalPathForProject,
 } from "./critical-path-service";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const createTaskSchema = z.object({
   taskCode: z.string().min(1),
@@ -41,6 +42,7 @@ const createTaskSchema = z.object({
 export async function createProjectTask(
   input: z.input<typeof createTaskSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = createTaskSchema.parse(input);
@@ -78,6 +80,7 @@ export async function createProjectTask(
     .returning();
   await recomputeCriticalPathAfterEdit(row.id, organizationId);
   return row;
+});
 }
 
 const setDependencySchema = z.object({
@@ -99,6 +102,7 @@ const setDependencySchema = z.object({
 export async function setTaskDependency(
   input: z.input<typeof setDependencySchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = setDependencySchema.parse(input);
@@ -195,6 +199,7 @@ export async function setTaskDependency(
   // PROD-8 — keep the critical path current as the network changes.
   await recomputeCriticalPathAfterEdit(parsed.successorId, organizationId);
   return edge;
+});
 }
 
 /**
@@ -205,6 +210,7 @@ export async function setTaskDependency(
 export async function recomputeProjectCriticalPath(input: {
   projectId: string;
 }) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const out = await recomputeCriticalPathForProject({
@@ -213,6 +219,7 @@ export async function recomputeProjectCriticalPath(input: {
   });
   if (!out) throw new Error("Project not found.");
   return out;
+});
 }
 
 /**
@@ -223,6 +230,7 @@ export async function recomputeProjectCriticalPathAction(
   _prev: { ok: boolean; error?: string; message?: string } | null,
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string; message?: string }> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const projectId = String(formData.get("projectId") ?? "");
@@ -255,6 +263,7 @@ export async function recomputeProjectCriticalPathAction(
     if (err instanceof CriticalPathCycleError) return { ok: false, error: err.message };
     throw err;
   }
+});
 }
 
 // =========================================================================
@@ -343,6 +352,7 @@ const updateTaskSchema = z.object({
 export async function updateProjectTask(
   input: z.input<typeof updateTaskSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = updateTaskSchema.parse(input);
@@ -390,6 +400,7 @@ export async function updateProjectTask(
   }
   await revalidateTask(row.taskCode, organizationId, row.id);
   return row;
+});
 }
 
 const setProgressSchema = z.object({
@@ -405,6 +416,7 @@ const setProgressSchema = z.object({
 export async function setTaskProgress(
   input: z.input<typeof setProgressSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = setProgressSchema.parse(input);
@@ -441,6 +453,7 @@ export async function setTaskProgress(
     .returning();
   await revalidateTask(row.taskCode, organizationId, row.id);
   return row;
+});
 }
 
 const completeTaskSchema = z.object({
@@ -455,6 +468,7 @@ const completeTaskSchema = z.object({
 export async function completeTask(
   input: z.input<typeof completeTaskSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = completeTaskSchema.parse(input);
@@ -482,4 +496,5 @@ export async function completeTask(
     .returning();
   await revalidateTask(row.taskCode, organizationId, row.id);
   return row;
+});
 }

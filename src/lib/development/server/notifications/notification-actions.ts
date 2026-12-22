@@ -7,6 +7,8 @@ import { getDb, rowsOf } from "@/lib/db/client";
 import { notificationDispatchLog } from "@/lib/db/schema/pwa";
 import { requireOrgId } from "@/features/auth/require-org";
 import { nextDispatchCode } from "../push/dispatch-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const scheduleSchema = z.object({
   notificationType: z.string(),
@@ -24,6 +26,8 @@ const scheduleSchema = z.object({
 export async function schedulePushNotification(
   input: z.input<typeof scheduleSchema>,
 ) {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = scheduleSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -55,4 +59,5 @@ export async function schedulePushNotification(
     scheduledAt: parsed.data.scheduledAt ?? new Date(),
   });
   return { ok: true as const, dispatchCode: code };
+});
 }

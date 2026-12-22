@@ -7,6 +7,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getDb } from "@/lib/db/client";
 import { installStandardSetup } from "@/lib/development/server/standard-setup";
 import { installStandardContractSet } from "@/lib/development/server/contract-setup";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 export type InstallStandardSetupResult =
   | {
@@ -24,6 +25,7 @@ export type InstallStandardSetupResult =
  * safe to press twice. The company comes from the session, never the client.
  */
 export async function installStandardSetupAction(): Promise<InstallStandardSetupResult> {
+  return userFacing(async () => {
   let ctx;
   try {
     ctx = await requirePermission("finance.write");
@@ -53,4 +55,5 @@ export async function installStandardSetupAction(): Promise<InstallStandardSetup
   revalidatePath("/development-os/contracts/setup");
   revalidatePath("/development-os/reservations");
   return { ok: true, ...result };
+});
 }

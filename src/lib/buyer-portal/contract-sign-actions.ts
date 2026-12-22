@@ -41,6 +41,7 @@ import {
   uploadBuyerDocumentBytes,
   BUYER_DOC_BUCKET,
 } from "@/lib/buyer-portal/document-pdf";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const CONSENT_TEXT =
   "By typing my full legal name below I confirm I have read the contract and " +
@@ -62,6 +63,7 @@ export async function signBuyerContract(input: {
   typedName: string;
   consent: boolean;
 }): Promise<BuyerSignResult> {
+  return userFacing(async () => {
   const parsed = signSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -153,6 +155,7 @@ export async function signBuyerContract(input: {
 
   // 4. Record the signature (append-only legal record).
   await db.insert(contractSignatures).values({
+    organizationId: group.organizationId,
     contractGroupId: group.id,
     buyerId: session.buyerId,
     buyerCode: session.buyerCode,
@@ -329,4 +332,5 @@ export async function signBuyerContract(input: {
   revalidatePath("/buyer-portal/contract");
   revalidatePath("/buyer-portal/documents");
   return { ok: true, cascade };
+});
 }

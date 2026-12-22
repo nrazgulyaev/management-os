@@ -18,6 +18,7 @@ import { EntityModal } from "@/components/forms/entity-modal";
 import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form-shell";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { createInventoryLocation } from "@/lib/development/server/inventory/inventory-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const LOCATION_TYPES = [
   { value: "warehouse", label: "Warehouse" },
@@ -63,7 +64,7 @@ export function NewLocationForm({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to create location.");
+        setError(errorText(e, "Failed to create location."));
       }
     });
   }

@@ -15,6 +15,7 @@ import { assertWritableContext } from "@/features/impersonation/resolve-pure";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
 import { validatePricingRule } from "@/lib/development/pricing-rule-input";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Project pricing rule — the write side.
@@ -58,11 +59,12 @@ export type SavePricingRuleResult = { ok: true } | { ok: false; error: string };
 export async function savePricingRuleAction(
   input: z.input<typeof inputSchema>,
 ): Promise<SavePricingRuleResult> {
+  return userFacing(async () => {
   let ctx;
   try {
     ctx = await requirePricingRuleWriter();
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Not allowed." };
+    return { ok: false, error: errorText(e, "Not allowed.") };
   }
   const organizationId = await requireOrgId();
   const parsed = inputSchema.safeParse(input);
@@ -148,4 +150,5 @@ export async function savePricingRuleAction(
   revalidatePath(`/development-os/projects/${project.slug}`);
   revalidatePath("/development-os/reservations");
   return { ok: true };
+});
 }

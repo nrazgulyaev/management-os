@@ -13,6 +13,8 @@ import { createVendorEngagement } from "@/lib/development/server/vendor-actions"
 
 import { eq } from "drizzle-orm";
 import { requireOrgId } from "@/features/auth/require-org";
+import { errorText } from "@/lib/errors/user-error-pure";
+import { PendingButton } from "@/components/admin/pending-button";
 export const metadata: Metadata = {
   title: "New engagement · Development OS",
 };
@@ -83,7 +85,7 @@ export default async function NewEngagementPage({
       redirect(`/development-os/vendors/${vendor!.vendorCode}`);
     } catch (err) {
       if (err instanceof Error && err.message.startsWith("NEXT_REDIRECT")) throw err;
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       redirect(
         `/development-os/vendors/${code}/engagements/new?error=${encodeURIComponent(msg)}`,
       );
@@ -148,7 +150,7 @@ export default async function NewEngagementPage({
                 type="text"
                 name="engagementCode"
                 required
-                pattern="[A-Za-z0-9_-]+"
+                pattern="[A-Za-z0-9_\-]+"
                 placeholder="ENG-2026-001"
                 className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm font-mono"
               />
@@ -202,9 +204,9 @@ export default async function NewEngagementPage({
           </Card>
         </div>
         <div className="flex items-center justify-end">
-          <button type="submit" className="btn btn-accent">
+          <PendingButton className="btn btn-accent">
             Create engagement
-          </button>
+          </PendingButton>
         </div>
       </form>
     </DevelopmentShell>

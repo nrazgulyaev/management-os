@@ -8,6 +8,7 @@ import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { proposeDiscount } from "@/lib/development/server/discount-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.5 — Propose Discount modal.
@@ -86,7 +87,7 @@ export function DiscountProposalModalForm({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to propose discount");
+        setError(errorText(e, "Failed to propose discount"));
       }
     });
   }

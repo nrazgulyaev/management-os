@@ -11,6 +11,7 @@ import {
   regenerateExtraction,
 } from "@/lib/development/server/document-extraction-actions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * HITL review panel for an `ai_document_extractions` row. For receipts
@@ -345,7 +346,7 @@ export function ExtractionReviewPanel({
                       },
                     });
                   } catch (e) {
-                    setError(e instanceof Error ? e.message : "Approve failed");
+                    setError(errorText(e, "Approve failed"));
                   }
                 });
               }}
@@ -363,7 +364,7 @@ export function ExtractionReviewPanel({
                 try {
                   await regenerateExtraction({ extractionId: extraction.id });
                 } catch (e) {
-                  setError(e instanceof Error ? e.message : "Regenerate failed");
+                  setError(errorText(e, "Regenerate failed"));
                 }
               });
             }}
@@ -382,7 +383,7 @@ export function ExtractionReviewPanel({
                     extractionId: extraction.id,
                   });
                 } catch (e) {
-                  setError(e instanceof Error ? e.message : "Mark dup failed");
+                  setError(errorText(e, "Mark dup failed"));
                 }
               });
             }}
@@ -418,7 +419,7 @@ export function ExtractionReviewPanel({
                       });
                     } catch (e) {
                       setError(
-                        e instanceof Error ? e.message : "Reject failed",
+                        errorText(e, "Reject failed"),
                       );
                     }
                   });

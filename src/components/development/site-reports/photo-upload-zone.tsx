@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import { Upload, Camera, X, AlertCircle } from "lucide-react";
 import type { SiteZoneListItem } from "@/lib/development/server/site-reports";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Site report photo upload zone. Supports drag/drop + multi-file
@@ -123,7 +124,7 @@ export function PhotoUploadZone({
       );
       onPhotoUploaded?.(result.photoId);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       setPhotos((prev) =>
         prev.map((p) =>
           p.localId === localId

@@ -20,6 +20,8 @@ import {
 
 import { eq } from "drizzle-orm";
 import { requireOrgId } from "@/features/auth/require-org";
+import { errorText } from "@/lib/errors/user-error-pure";
+import { PendingButton } from "@/components/admin/pending-button";
 export const metadata: Metadata = {
   title: "Declare distribution · Development OS",
 };
@@ -33,6 +35,7 @@ interface SearchParams {
   trigger?: string;
   notes?: string;
   preview?: string;
+  error?: string;
 }
 
 export default async function NewDistributionPage({
@@ -91,7 +94,7 @@ export default async function NewDistributionPage({
         distributionType: params.type as "capital_return" | "profit_distribution" | "mixed",
       });
     } catch (e) {
-      previewError = String(e instanceof Error ? e.message : e);
+      previewError = errorText(e);
     }
   }
 
@@ -109,14 +112,23 @@ export default async function NewDistributionPage({
     ) as "self_sustaining_threshold" | "project_exit" | "final_distribution" | "manual";
     const notes = String(formData.get("notes") ?? "");
 
-    const result = await declareDistribution({
-      projectId: projectId === "__company" ? null : projectId,
-      distributionType: type,
-      totalAmountUsdMinor: BigInt(Math.round(totalMajor * 100)),
-      effectiveDate,
-      triggerReason: trigger,
-      notes: notes.length > 0 ? notes : null,
-    });
+    let result;
+    try {
+      result = await declareDistribution({
+        projectId: projectId === "__company" ? null : projectId,
+        distributionType: type,
+        totalAmountUsdMinor: BigInt(Math.round(totalMajor * 100)),
+        effectiveDate,
+        triggerReason: trigger,
+        notes: notes.length > 0 ? notes : null,
+      });
+    } catch (err) {
+      const back = new URLSearchParams({
+        projectId, type, totalUsdMajor: String(totalMajor), effectiveDate, trigger, notes,
+        error: errorText(err),
+      });
+      redirect(`/development-os/distributions/new?${back}`);
+    }
     redirect(`/development-os/distributions/${result.distributionId}`);
   }
 
@@ -147,6 +159,12 @@ export default async function NewDistributionPage({
           </Link>
         </div>
       </div>
+
+      {params.error && (
+        <p role="alert" className="mb-4 text-[13px] text-danger">
+          Not declared. {params.error}
+        </p>
+      )}
 
       <div>
         <div className="label mb-2.5">Inputs</div>
@@ -321,9 +339,9 @@ export default async function NewDistributionPage({
                 />
                 <input type="hidden" name="trigger" value={params.trigger ?? "manual"} />
                 <input type="hidden" name="notes" value={params.notes ?? ""} />
-                <button type="submit" className="btn btn-amber">
+                <PendingButton className="btn btn-amber">
                   Declare distribution
-                </button>
+                </PendingButton>
                 <span className="text-xs text-ink-4">
                   Creates rows in `distributions` and `distribution_allocations`. No
                   balances move until you click Execute.

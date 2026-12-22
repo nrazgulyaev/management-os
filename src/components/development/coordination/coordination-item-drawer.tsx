@@ -38,6 +38,7 @@ import type {
   GatedRequestSummary,
   LinkableRequest,
 } from "@/lib/development/server/coordination/coordination-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const SUBMITTAL_ACTION_LABEL: Record<string, string> = {
   under_review: "Send to review",
@@ -97,7 +98,7 @@ export function CoordinationItemDrawer({
         setMessages(rows);
         router.refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to post reply");
+        setError(errorText(err, "Failed to post reply"));
       }
     });
   }
@@ -114,7 +115,7 @@ export function CoordinationItemDrawer({
         router.refresh();
         onClose();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Transition failed");
+        setError(errorText(err, "Transition failed"));
       }
     });
   }
@@ -308,7 +309,7 @@ function SubmittalGatePanel({
         setLinkOpen(false);
         reload();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to link request");
+        setError(errorText(err, "Failed to link request"));
       }
     });
   }

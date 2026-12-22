@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { organizations } from "@/lib/db/schema/saas";
 import { requireSuperAdmin } from "@/features/auth/require-super-admin";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const createSchema = z.object({
   organizationCode: z
@@ -32,6 +33,7 @@ const createSchema = z.object({
 });
 
 export async function createOrganization(input: z.input<typeof createSchema>) {
+  return userFacing(async () => {
   await requireSuperAdmin();
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) {
@@ -54,6 +56,7 @@ export async function createOrganization(input: z.input<typeof createSchema>) {
     })
     .onConflictDoNothing({ target: organizations.organizationCode });
   return { ok: true as const };
+});
 }
 
 const updateBrandingSchema = z.object({
@@ -64,6 +67,7 @@ const updateBrandingSchema = z.object({
 export async function updateOrganizationBranding(
   input: z.input<typeof updateBrandingSchema>,
 ) {
+  return userFacing(async () => {
   await requireSuperAdmin();
   const parsed = updateBrandingSchema.safeParse(input);
   if (!parsed.success) {
@@ -76,6 +80,7 @@ export async function updateOrganizationBranding(
     .set({ brandingConfig: parsed.data.brandingConfig as never })
     .where(eq(organizations.organizationCode, parsed.data.organizationCode));
   return { ok: true as const };
+});
 }
 
 const updateModulesSchema = z.object({
@@ -86,6 +91,7 @@ const updateModulesSchema = z.object({
 export async function updateOrganizationModules(
   input: z.input<typeof updateModulesSchema>,
 ) {
+  return userFacing(async () => {
   await requireSuperAdmin();
   const parsed = updateModulesSchema.safeParse(input);
   if (!parsed.success) {
@@ -98,12 +104,14 @@ export async function updateOrganizationModules(
     .set({ enabledModules: parsed.data.enabledModules as never })
     .where(eq(organizations.organizationCode, parsed.data.organizationCode));
   return { ok: true as const };
+});
 }
 
 export async function archiveOrganization(args: {
   organizationCode: string;
   reason: string;
 }) {
+  return userFacing(async () => {
   await requireSuperAdmin();
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
@@ -116,4 +124,5 @@ export async function archiveOrganization(args: {
     })
     .where(eq(organizations.organizationCode, args.organizationCode));
   return { ok: true as const };
+});
 }

@@ -22,6 +22,7 @@ import {
   recordBankBalance,
   updateBankAccountThreshold,
 } from "@/lib/development/server/bank-account-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 export type BankAccountResult = { ok: true } | { ok: false; error: string };
 
@@ -35,6 +36,7 @@ function minorFromMajor(amountMajor: number, currency: string): bigint {
 export async function updateThresholdAction(
   formData: FormData,
 ): Promise<BankAccountResult> {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const id = String(formData.get("id") ?? "").trim();
@@ -57,13 +59,15 @@ export async function updateThresholdAction(
     revalidatePath("/development-os/finance/bank-accounts");
     return { ok: true };
   } catch (err) {
-    return fail(err instanceof Error ? err.message : "Could not update threshold.");
+    return fail(errorText(err, "Could not update threshold."));
   }
+});
 }
 
 export async function recordBalanceAction(
   formData: FormData,
 ): Promise<BankAccountResult> {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const id = String(formData.get("id") ?? "").trim();
@@ -93,6 +97,7 @@ export async function recordBalanceAction(
     revalidatePath("/development-os/finance/bank-accounts");
     return { ok: true };
   } catch (err) {
-    return fail(err instanceof Error ? err.message : "Could not record balance.");
+    return fail(errorText(err, "Could not record balance."));
   }
+});
 }

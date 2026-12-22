@@ -7,6 +7,7 @@ import { workPackages } from "@/lib/db/schema/work-packages";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const STATUSES = [
   "planned",
@@ -35,6 +36,7 @@ const createSchema = z.object({
 });
 
 export async function createWorkPackage(input: z.input<typeof createSchema>) {
+  return userFacing(async () => {
   await requireInternalUser();
   const parsed = createSchema.parse(input);
   const db = requireDb();
@@ -61,6 +63,7 @@ export async function createWorkPackage(input: z.input<typeof createSchema>) {
     })
     .returning();
   return row;
+});
 }
 
 const transitionSchema = z.object({
@@ -80,6 +83,7 @@ const VALID_NEXT: Record<string, string[]> = {
 export async function transitionWorkPackage(
   input: z.input<typeof transitionSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const parsed = transitionSchema.parse(input);
   const db = requireDb();
@@ -112,6 +116,7 @@ export async function transitionWorkPackage(
     )
     .returning();
   return row;
+});
 }
 
 const progressSchema = z.object({
@@ -129,6 +134,7 @@ const progressSchema = z.object({
 export async function updateWorkPackageProgress(
   input: z.input<typeof progressSchema>,
 ): Promise<{ ok: true; progress: number }> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const parsed = progressSchema.parse(input);
   const db = requireDb();
@@ -173,4 +179,5 @@ export async function updateWorkPackageProgress(
   });
 
   return { ok: true, progress: clamped };
+});
 }

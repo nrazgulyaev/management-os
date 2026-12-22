@@ -12,6 +12,7 @@ import {
   rejectAnalysis,
 } from "@/lib/development/server/construction-analysis-actions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Inline HITL card for the Construction Supervisor draft on a site
@@ -234,7 +235,7 @@ export function ConstructionAnalysisCard({
                     try {
                       await approveAnalysis({ analysisId: analysis.id });
                     } catch (e) {
-                      setError(e instanceof Error ? e.message : "Approve failed");
+                      setError(errorText(e, "Approve failed"));
                     }
                   });
                 }}
@@ -258,7 +259,7 @@ export function ConstructionAnalysisCard({
                     try {
                       await regenerateAnalysisForReport({ reportId });
                     } catch (e) {
-                      setError(e instanceof Error ? e.message : "Regenerate failed");
+                      setError(errorText(e, "Regenerate failed"));
                     }
                   });
                 }}
@@ -291,7 +292,7 @@ export function ConstructionAnalysisCard({
                       });
                       setEditing(false);
                     } catch (e) {
-                      setError(e instanceof Error ? e.message : "Save failed");
+                      setError(errorText(e, "Save failed"));
                     }
                   });
                 }}
@@ -332,7 +333,7 @@ export function ConstructionAnalysisCard({
                         reason: rejectReason,
                       });
                     } catch (e) {
-                      setError(e instanceof Error ? e.message : "Reject failed");
+                      setError(errorText(e, "Reject failed"));
                     }
                   });
                 }}

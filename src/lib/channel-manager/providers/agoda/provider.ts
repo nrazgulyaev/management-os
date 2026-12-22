@@ -29,6 +29,7 @@ import {
   type AgodaCredentials,
 } from "./client";
 import { mapAgodaReservationToInternal } from "./mappers";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const CHANNEL_NAME: ChannelName = "agoda";
 
@@ -150,7 +151,7 @@ export class AgodaProvider implements ChannelManagerProvider {
         connected: false,
         details: {
           channel: CHANNEL_NAME,
-          error: err instanceof Error ? err.message : String(err),
+          error: errorText(err),
         },
       };
     }

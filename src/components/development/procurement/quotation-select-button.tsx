@@ -1,9 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Loader2, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { selectQuotation } from "@/lib/development/server/procurement/procurement-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Select a winning quotation. Atomic on the server: marks winner +
@@ -16,6 +18,7 @@ export function QuotationSelectButton({
 }: {
   quotationId: string;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -44,9 +47,10 @@ export function QuotationSelectButton({
                       quotationId,
                       selectionReason: reason || undefined,
                     });
+                    router.refresh();
                   } catch (e) {
                     setError(
-                      e instanceof Error ? e.message : "Select failed",
+                      errorText(e, "Select failed"),
                     );
                   }
                 });

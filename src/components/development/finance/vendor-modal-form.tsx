@@ -15,6 +15,7 @@ import { EntityModal } from "@/components/forms/entity-modal";
 import { NpwpInput } from "@/components/development/finance/npwp-input";
 import { createVendor } from "@/lib/development/server/vendor-actions";
 import { validateNpwp, NPWP_FORMAT_HINT } from "@/lib/tax/npwp";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.4 — modal-driven Add Vendor.
@@ -104,7 +105,7 @@ export function VendorModalForm() {
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to add vendor");
+        setError(e instanceof Error ? errorText(e, "Failed to add vendor") : "Failed to add vendor");
       }
     });
   }

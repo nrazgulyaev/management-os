@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, eq, sql } from "drizzle-orm";
+import { commitmentOwnedByOrg, drawdownOwnedByOrg } from "./commitment-scope";
 import { getDb } from "@/lib/db/client";
 import {
   capitalCommitments,
@@ -42,7 +43,7 @@ export async function getCommitment(id: string): Promise<CommitmentDetail | null
     .where(
       and(
         eq(capitalCommitments.id, id),
-        eq(capitalCommitments.organizationId, organizationId),
+        commitmentOwnedByOrg(organizationId),
       ),
     )
     .limit(1);
@@ -81,7 +82,7 @@ export async function getCommitment(id: string): Promise<CommitmentDetail | null
     .where(
       and(
         eq(capitalDrawdowns.commitmentId, id),
-        eq(capitalDrawdowns.organizationId, organizationId),
+        drawdownOwnedByOrg(organizationId),
       ),
     )
     .orderBy(capitalDrawdowns.drawdownNumber);

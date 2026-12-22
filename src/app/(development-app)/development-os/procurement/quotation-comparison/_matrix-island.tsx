@@ -34,6 +34,7 @@ import {
 } from "@/lib/development/server/procurement/quotation-comparison-actions";
 import { cn } from "@/lib/utils";
 import { guessBudgetCategory } from "@/lib/development/server/procurement/po-money-pure";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface MatrixLine {
   id: string;
@@ -189,7 +190,7 @@ export function QuotationMatrixIsland({
           }),
         );
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(errorText(err));
       }
     });
   }
@@ -215,7 +216,7 @@ export function QuotationMatrixIsland({
         setResult(out);
         setPreview(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(errorText(err));
       }
     });
   }

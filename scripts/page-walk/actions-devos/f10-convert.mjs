@@ -1,0 +1,34 @@
+// Deposit marked paid, reservation converted to contract, instalment paid by hand.
+import { done, fill, goto, markLog, newLog, open, press, report, rows, notice, sql, ORG, text, dump, settle } from "./lib.mjs";
+const J = (v) => JSON.stringify(v, (k, x) => (typeof x === "bigint" ? String(x) : x));
+const short = (d) => d.split("\n").filter((l) => /button|input|select|textarea/.test(l) && !/Sign out|Search villa/.test(l)).map((l) => l.slice(0, 220)).join("\n");
+const [r] = await rows(sql`select r.*, c.full_name from reservations r join contacts c on c.id = r.contact_id where c.organization_id = ${ORG} and r.status in ('pending_payment','active') and c.full_name like 'Lead %' order by r.created_at desc limit 1`);
+const res = async () => (await rows(sql`select * from reservations where id = ${r.id}`))[0];
+const page = await open("/development-os/reservations");
+const flat = async () => (await text(page)).replace(/\s+/g, " ");
+const card = () => page.locator("main *").filter({ hasText: r.full_name }).filter({ has: page.getByRole("button", { name: "Extend" }) }).last();
+markLog(); if (r.status === "pending_payment") { await card().getByRole("button", { name: "Mark paid" }).click(); await settle(page, 1500);
+await page.locator("main input[name=paymentReference]:visible").first().fill("TRF-1");
+await page.getByRole("button", { name: "Confirm paid" }).first().dblclick(); await page.waitForTimeout(2500);
+}
+report("reservation deposit mark paid", !!(await res()).paid_at, `${(await res()).status} ${await notice(page)} ${newLog()}`);
+await goto(page, "/development-os/reservations");
+markLog(); await card().getByRole("button", { name: "Convert reservation to contract" }).click(); await settle(page, 1500);
+console.log("convert:", page.url().slice(-60), short(await dump(page, (await page.locator("[role=dialog]").count()) ? "[role=dialog]" : "main")).slice(0, 2500), await notice(page), newLog());
+const F = "form:has([name=templateId])";
+const groups = () => rows(sql`select * from contract_groups where villa_id = ${r.villa_id} order by created_at desc`);
+const g0 = (await groups()).length;
+const tpl = await page.locator(F + " select[name=templateId] option").nth(1).getAttribute("value");
+const sch = await page.locator(F + " select[name=salesSchemeId] option").nth(1).getAttribute("value");
+await fill(page, { templateId: tpl, salesSchemeId: sch, totalContractValueUsdMinor: "0" }, F);
+await press(page, "Convert to contract", { root: F });
+report("convert (zero value)", (await groups()).length === g0, await notice(page));
+await fill(page, { totalContractValueUsdMinor: "250000.00" }, F);
+markLog(); await press(page, "Convert to contract", { root: F, dbl: true });
+await page.waitForTimeout(2500);
+const g = await groups();
+report("convert to contract (double click)", g.length === g0 + 1 && g[0].organization_id === ORG, `${g.length - g0} ${J(g[0])?.slice(0, 400)} ${page.url().slice(-60)} ${await notice(page)} ${newLog()}`);
+const ms = await rows(sql`select sequence_number, name, expected_amount_usd_minor::text e, status, organization_id o from contract_milestones where contract_group_id = ${g[0]?.id} order by 1`);
+report("milestone schedule sums to contract value", ms.reduce((a, m) => a + BigInt(m.e), 0n) === 25000000n && ms.every((m) => m.o === ORG), J(ms).slice(0, 500));
+if (page.errors.length) console.log([...new Set(page.errors)].slice(0, 6));
+await done();

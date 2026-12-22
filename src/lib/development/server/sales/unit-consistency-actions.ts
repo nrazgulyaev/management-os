@@ -9,6 +9,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
 import { findMismatches } from "@/lib/development/sales/unit-availability-pure";
 import { getUnitAvailability } from "./unit-availability";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * "Sync stored status" for the unit consistency report. It only rewrites the
@@ -21,6 +22,7 @@ import { getUnitAvailability } from "./unit-availability";
 type Result = { ok: true; synced: number; skipped: number } | { ok: false; error: string };
 
 export async function syncUnitStoredStatusAction(input: { villaIds: string[] }): Promise<Result> {
+  return userFacing(async () => {
   const parsed = z.object({ villaIds: z.array(z.string().uuid()).min(1).max(500) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Pick at least one unit." };
   const user = await requireInternalUser();
@@ -69,4 +71,5 @@ export async function syncUnitStoredStatusAction(input: { villaIds: string[] }):
   revalidatePath("/development-os/sales/units");
   revalidatePath("/development-os/sales/units/consistency");
   return { ok: true, synced, skipped };
+});
 }

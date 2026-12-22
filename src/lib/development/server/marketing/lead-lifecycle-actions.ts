@@ -14,6 +14,7 @@ import {
   nextLifecycleStatuses,
   type LeadLifecycleStatus,
 } from "./lead-lifecycle-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const advanceSchema = z.object({
   leadCode: z.string().min(2).max(80),
@@ -32,6 +33,7 @@ export type AdvanceLeadLifecycleResult =
 export async function advanceLeadLifecycle(
   input: z.input<typeof advanceSchema>,
 ): Promise<AdvanceLeadLifecycleResult> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const parsed = advanceSchema.safeParse(input);
   if (!parsed.success) {
@@ -85,4 +87,5 @@ export async function advanceLeadLifecycle(
   revalidatePath(`${DEVELOPMENT_APP_PATH}/marketing/leads`);
   revalidatePath(`${DEVELOPMENT_APP_PATH}/marketing/leads/${parsed.data.leadCode}`);
   return { ok: true, newStatus: parsed.data.newStatus };
+});
 }

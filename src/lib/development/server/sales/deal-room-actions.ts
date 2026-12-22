@@ -14,6 +14,7 @@ import {
   isCustomKey,
 } from "@/lib/development/sales/deal-room-pure";
 import { getDealRoom } from "./deal-room";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Deal Room writes. Org + actor come from the session; the contract group id
@@ -73,6 +74,7 @@ export async function toggleDealItemAction(input: {
   itemKey: string;
   done: boolean;
 }): Promise<Result> {
+  return userFacing(async () => {
   const p = z.object({ contractGroupId: z.string().uuid(), itemKey, done: z.boolean() }).safeParse(input);
   if (!p.success) return { ok: false, error: "Invalid item." };
   const c = await ctx();
@@ -105,6 +107,7 @@ export async function toggleDealItemAction(input: {
   });
   revalidate(gid);
   return { ok: true };
+});
 }
 
 export async function setDealItemDetailsAction(input: {
@@ -113,6 +116,7 @@ export async function setDealItemDetailsAction(input: {
   dueDate: string | null;
   note?: string | null;
 }): Promise<Result> {
+  return userFacing(async () => {
   const p = z
     .object({
       contractGroupId: z.string().uuid(),
@@ -146,6 +150,7 @@ export async function setDealItemDetailsAction(input: {
   });
   revalidate(gid);
   return { ok: true };
+});
 }
 
 export async function addDealCustomItemAction(input: {
@@ -154,6 +159,7 @@ export async function addDealCustomItemAction(input: {
   label: string;
   dueDate?: string | null;
 }): Promise<Result<{ itemKey: string }>> {
+  return userFacing(async () => {
   const p = z
     .object({
       contractGroupId: z.string().uuid(),
@@ -181,6 +187,7 @@ export async function addDealCustomItemAction(input: {
   });
   revalidate(gid);
   return { ok: true, itemKey: key };
+});
 }
 
 /** Hide an item that doesn't apply to this deal (or bring it back). */
@@ -189,6 +196,7 @@ export async function setDealItemHiddenAction(input: {
   itemKey: string;
   hidden: boolean;
 }): Promise<Result> {
+  return userFacing(async () => {
   const p = z.object({ contractGroupId: z.string().uuid(), itemKey, hidden: z.boolean() }).safeParse(input);
   if (!p.success) return { ok: false, error: "Invalid item." };
   const c = await ctx();
@@ -213,9 +221,11 @@ export async function setDealItemHiddenAction(input: {
   });
   revalidate(gid);
   return { ok: true };
+});
 }
 
 export async function addClosedDayAction(input: { date: string; name: string }): Promise<Result> {
+  return userFacing(async () => {
   const p = z.object({ date: isoDate, name: z.string().trim().min(2).max(80) }).safeParse(input);
   if (!p.success) return { ok: false, error: "Pick a date and give it a name." };
   const c = await ctx();
@@ -233,9 +243,11 @@ export async function addClosedDayAction(input: { date: string; name: string }):
   });
   revalidatePath(DEALS_PATH);
   return { ok: true };
+});
 }
 
 export async function removeClosedDayAction(input: { date: string }): Promise<Result> {
+  return userFacing(async () => {
   const p = z.object({ date: isoDate }).safeParse(input);
   if (!p.success) return { ok: false, error: "Invalid date." };
   const c = await ctx();
@@ -251,4 +263,5 @@ export async function removeClosedDayAction(input: { date: string }): Promise<Re
   });
   revalidatePath(DEALS_PATH);
   return { ok: true };
+});
 }

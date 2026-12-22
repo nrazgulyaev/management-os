@@ -16,6 +16,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { transitionMethodStatement } from "@/lib/development/server/method-statements/method-statement-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 type MsStatus =
   | "draft"
@@ -82,7 +83,7 @@ export function MethodStatementStatusActions({
         await transitionMethodStatement({ methodId, to });
         router.refresh();
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Transition failed.");
+        setErr(errorText(e, "Transition failed."));
       }
     });
   }

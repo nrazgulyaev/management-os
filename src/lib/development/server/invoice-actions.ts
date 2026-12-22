@@ -19,6 +19,7 @@ import { sendDevOsEmail } from "./email";
 import { getInvoiceSettings } from "./invoice-settings";
 import { INVOICE_SETTINGS_PATH, missingForSending } from "../invoice-settings-pure";
 import { contacts } from "@/lib/db/schema/contacts";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Generates the next sequential invoice number for the current calendar year.
@@ -71,6 +72,7 @@ export type IssueInvoiceResult =
 export async function issueInvoiceForMilestone(
   formData: FormData,
 ): Promise<IssueInvoiceResult> {
+  return userFacing(async () => {
   const parsed = issueInvoiceSchema.safeParse({
     milestoneId: formData.get("milestoneId"),
     invoiceType: formData.get("invoiceType") ?? "standard_invoice",
@@ -141,6 +143,7 @@ export async function issueInvoiceForMilestone(
     invoiceId: inserted.id,
     invoiceNumber: inserted.invoiceNumber,
   };
+});
 }
 
 const generateInvoicePdfSchema = z.object({
@@ -165,6 +168,7 @@ export type GenerateInvoicePdfResult =
 export async function generateInvoicePDF(
   formData: FormData,
 ): Promise<GenerateInvoicePdfResult> {
+  return userFacing(async () => {
   const parsed = generateInvoicePdfSchema.safeParse({
     invoiceId: formData.get("invoiceId"),
   });
@@ -245,6 +249,7 @@ export async function generateInvoicePDF(
     .where(eq(invoices.id, parsed.data.invoiceId));
 
   return { ok: true, documentId: doc.id, filename: rendered.filename };
+});
 }
 
 const sendInvoiceSchema = z.object({
@@ -260,7 +265,8 @@ const sendInvoiceSchema = z.object({
  */
 export async function sendInvoice(
   formData: FormData,
-): Promise<{ ok: boolean; error?: string; settingsHref?: string; deliveryId?: string }> {
+): Promise<{ ok: boolean; error?: string; settingsHref?: string; deliveryId?: string; notice?: string }> {
+  return userFacing(async () => {
   const parsed = sendInvoiceSchema.safeParse({
     invoiceId: formData.get("invoiceId"),
     recipientEmail: formData.get("recipientEmail") || undefined,
@@ -383,13 +389,21 @@ export async function sendInvoice(
       status: sendResult.status === "sent" ? "sent" : invoiceRow.status,
       sentAt: sendResult.status === "sent" ? sentAt : invoiceRow.sentAt,
       issuedAt: sendResult.status === "sent" ? issuedAt : invoiceRow.issuedAt,
-      sentTo: recipient,
+      sentTo: sendResult.status === "sent" ? recipient : invoiceRow.sentTo,
       updatedAt: new Date(),
     })
     .where(eq(invoices.id, invoiceRow.id));
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/invoices`);
-  return { ok: true, deliveryId: sendResult.deliveryId };
+  return {
+    ok: true,
+    deliveryId: sendResult.deliveryId,
+    notice:
+      sendResult.status === "sent"
+        ? `Sent to ${recipient}.`
+        : "Email is not configured (test mode): the invoice was NOT emailed. Download the PDF and send it yourself.",
+  };
+});
 }
 
 const voidInvoiceSchema = z.object({
@@ -400,6 +414,7 @@ const voidInvoiceSchema = z.object({
 export async function voidInvoice(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   const parsed = voidInvoiceSchema.safeParse({
     invoiceId: formData.get("invoiceId"),
     reason: formData.get("reason"),
@@ -446,4 +461,5 @@ export async function voidInvoice(
     .where(eq(invoices.id, parsed.data.invoiceId));
   revalidatePath(`${DEVELOPMENT_APP_PATH}/invoices`);
   return { ok: true };
+});
 }

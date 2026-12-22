@@ -8,6 +8,7 @@ import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { createBuyer } from "@/lib/development/server/buyers/buyer-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.5 — Add Buyer modal.
@@ -55,7 +56,7 @@ export function BuyerModalForm() {
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to add buyer");
+        setError(errorText(e, "Failed to add buyer"));
       }
     });
   }

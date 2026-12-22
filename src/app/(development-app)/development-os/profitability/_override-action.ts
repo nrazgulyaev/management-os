@@ -10,6 +10,8 @@
 
 import { revalidatePath } from "next/cache";
 import { overrideUnitAllocation } from "@/lib/development/server/profitability/profitability-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const PATH = "/development-os/profitability";
 
@@ -56,6 +58,8 @@ export interface OverrideAllocationFormInput {
 export async function overrideUnitAllocationAction(
   input: OverrideAllocationFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const notes = (input.notes ?? "").trim();
     if (!notes) {
@@ -86,7 +90,8 @@ export async function overrideUnitAllocationAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to override allocation.",
+      error: errorText(e, "Failed to override allocation."),
     };
   }
+});
 }

@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { createProjectRisk } from "@/lib/development/server/risks/risk-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const PROBABILITIES = [
   { v: "very_low", label: "Very low", score: 1 },
@@ -94,7 +95,7 @@ export function RiskForm({
           `/development-os/projects/${projectSlug}/risks/${out.riskCode}`,
         );
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Create failed");
+        setError(errorText(e, "Create failed"));
       }
     });
   }

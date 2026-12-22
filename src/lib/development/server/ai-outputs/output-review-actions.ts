@@ -22,6 +22,7 @@ import { agentOutputs } from "@/lib/db/schema/ai-agents";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const baseSchema = z.object({
   outputCode: z.string().min(2).max(120),
@@ -71,6 +72,7 @@ function revalidate(outputCode: string, agentKey: string) {
 export async function approveAgentOutput(
   input: z.input<typeof baseSchema>,
 ): Promise<ReviewResult> {
+  return userFacing(async () => {
   const parsed = baseSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -109,12 +111,14 @@ export async function approveAgentOutput(
 
   revalidate(parsed.data.outputCode, row.agentKey);
   return { ok: true };
+});
 }
 
 /** Reject a queued agent output. Reviewer notes recommended. */
 export async function rejectAgentOutput(
   input: z.input<typeof baseSchema>,
 ): Promise<ReviewResult> {
+  return userFacing(async () => {
   const parsed = baseSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -153,6 +157,7 @@ export async function rejectAgentOutput(
 
   revalidate(parsed.data.outputCode, row.agentKey);
   return { ok: true };
+});
 }
 
 /**
@@ -164,6 +169,7 @@ export async function rejectAgentOutput(
 export async function editAndApproveAgentOutput(
   input: z.input<typeof editSchema>,
 ): Promise<ReviewResult> {
+  return userFacing(async () => {
   const parsed = editSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -216,4 +222,5 @@ export async function editAndApproveAgentOutput(
 
   revalidate(parsed.data.outputCode, row.agentKey);
   return { ok: true };
+});
 }

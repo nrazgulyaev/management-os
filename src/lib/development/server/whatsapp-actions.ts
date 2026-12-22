@@ -16,6 +16,7 @@ import {
   type SendMessageResult,
 } from "@/lib/whatsapp/providers";
 import { getWhatsAppProviderForOrg } from "@/lib/whatsapp/org-credentials";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Outbound WhatsApp dispatch — internal-only server actions.
@@ -98,7 +99,7 @@ export async function sendWhatsAppMessage(
       body: parsed.body,
     });
   } catch (err) {
-    const reason = err instanceof Error ? err.message : "send failed";
+    const reason = errorText(err, "send failed");
     await db
       .update(whatsappMessages)
       .set({
@@ -211,7 +212,7 @@ export async function sendWhatsAppTemplateMessage(
       language: parsed.language,
     });
   } catch (err) {
-    const reason = err instanceof Error ? err.message : "send failed";
+    const reason = errorText(err, "send failed");
     await db
       .update(whatsappMessages)
       .set({

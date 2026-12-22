@@ -6,6 +6,7 @@ import { Archive, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ArchiveConfirmDialog } from "@/components/ui/primitives";
 import { deactivateCostCategory } from "@/lib/development/server/cost-category-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Per-row cost-category archive button.
@@ -63,7 +64,7 @@ export function CostCategoryArchiveButton({
                 router.refresh();
                 resolve();
               } catch (e) {
-                const msg = e instanceof Error ? e.message : "Archive failed";
+                const msg = errorText(e, "Archive failed");
                 setError(msg);
                 reject(new Error(msg));
               }

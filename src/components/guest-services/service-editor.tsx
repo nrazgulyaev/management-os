@@ -62,7 +62,7 @@ export function ServiceEditorForm({
         <input
           name="serviceKey"
           required
-          pattern="[a-z0-9_-]+"
+          pattern="[a-z0-9_\-]+"
           defaultValue={service?.serviceKey ?? ""}
           className="h-10 px-3 rounded-sm border border-line-soft bg-canvas text-sm text-ink font-mono"
           placeholder="airport-transfer"

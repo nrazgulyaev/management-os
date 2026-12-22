@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import {
   QA_QC_VALID_TRANSITIONS,
   type QaQcStatus,
 } from "@/lib/development/server/qa-qc/qa-qc-helpers";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Operator-side: transition a QA/QC issue. The button set is computed
@@ -21,6 +23,7 @@ export function QaQcTransitionActions({
   issueId: string;
   status: QaQcStatus;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -31,8 +34,9 @@ export function QaQcTransitionActions({
     startTransition(async () => {
       try {
         await transitionQaQcIssue({ issueId, to });
+        router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Transition failed");
+        setError(errorText(e, "Transition failed"));
       }
     });
   }

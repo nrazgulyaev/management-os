@@ -5,6 +5,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { recordAuditEvent } from "@/features/audit/services";
 import { recomputeOrgValuation } from "./valuation";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Rebuilds the valuation ledger for the caller's org by replaying every stock movement.
@@ -16,6 +17,7 @@ export async function recomputeInventoryValuationAction(): Promise<{
   rows?: number;
   error?: string;
 }> {
+  return userFacing(async () => {
   try {
     const user = await requireInternalUser();
     const organizationId = await requireOrgId();
@@ -31,6 +33,7 @@ export async function recomputeInventoryValuationAction(): Promise<{
     revalidatePath("/development-os/inventory/valuation");
     return { ok: true, items: res.items, rows: res.rows };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Recompute failed" };
+    return { ok: false, error: errorText(err, "Recompute failed") };
   }
+});
 }

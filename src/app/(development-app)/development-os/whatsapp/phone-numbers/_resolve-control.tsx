@@ -13,6 +13,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { resolvePhoneNumber } from "@/lib/development/server/whatsapp-credentials-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const ENTITY_TYPES = [
   { value: "app_user", label: "Staff (app user)" },
@@ -56,7 +57,7 @@ export function ResolveControl({
         setEditing(false);
         router.refresh();
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Failed to clear resolution.");
+        setErr(errorText(e, "Failed to clear resolution."));
       }
     });
   }
@@ -78,7 +79,7 @@ export function ResolveControl({
         setEditing(false);
         router.refresh();
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Failed to resolve.");
+        setErr(errorText(e, "Failed to resolve."));
       }
     });
   }

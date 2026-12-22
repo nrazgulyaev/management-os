@@ -117,7 +117,7 @@ export default async function NewSafetyIncidentPage({
       redirect(`/development-os/safety`);
     } catch (err) {
       if (err instanceof Error && err.message.startsWith("NEXT_REDIRECT")) throw err;
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       redirect(`/development-os/safety/new?error=${encodeURIComponent(msg)}`);
     }
   }
@@ -316,9 +316,9 @@ export default async function NewSafetyIncidentPage({
         </div>
 
         <div className="flex items-center justify-end">
-          <button type="submit" className="btn btn-accent">
+          <PendingButton className="btn btn-accent">
             Record incident
-          </button>
+          </PendingButton>
         </div>
       </form>
     </DevelopmentShell>
@@ -347,6 +347,8 @@ function Field({
 // Wrapped to keep the imports clean.
 import { and, eq } from "drizzle-orm";
 import { requireOrgId } from "@/features/auth/require-org";
+import { errorText } from "@/lib/errors/user-error-pure";
+import { PendingButton } from "@/components/admin/pending-button";
 function eqProjectFilter(projectId: string) {
   return eq(siteZones.projectId, projectId);
 }

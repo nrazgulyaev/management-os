@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Bell, BellOff } from "lucide-react";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 type PermissionStatus = "default" | "granted" | "denied" | "unsupported";
 
@@ -72,7 +73,7 @@ export function PushPermission() {
         }),
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "subscribe failed");
+      setError(errorText(e, "subscribe failed"));
     } finally {
       setBusy(false);
     }

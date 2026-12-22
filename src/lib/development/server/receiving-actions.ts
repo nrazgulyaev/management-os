@@ -11,6 +11,7 @@ import {
   materialReceivingHolds,
   RECEIVING_DECISIONS,
 } from "@/lib/db/schema/material-receiving-holds";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Warehouse receiving decisions. Each call records one QC-hold row
@@ -37,6 +38,7 @@ const decisionSchema = z.object({
 export async function recordReceivingDecision(
   input: z.input<typeof decisionSchema>,
 ): Promise<{ id: string; decision: string }> {
+  return userFacing(async () => {
   const parsed = decisionSchema.parse(input);
   const me = await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -89,6 +91,7 @@ export async function recordReceivingDecision(
   });
 
   return { id: row.id, decision: parsed.decision };
+});
 }
 
 const resolveSchema = z.object({
@@ -99,6 +102,7 @@ const resolveSchema = z.object({
 export async function resolveReceivingHold(
   input: z.input<typeof resolveSchema>,
 ): Promise<void> {
+  return userFacing(async () => {
   const parsed = resolveSchema.parse(input);
   const me = await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -138,4 +142,5 @@ export async function resolveReceivingHold(
     before: { status: before.status },
     after: { status: parsed.status, organizationId },
   });
+});
 }

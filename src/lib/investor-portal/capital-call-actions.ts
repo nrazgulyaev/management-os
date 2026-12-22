@@ -10,6 +10,7 @@ import {
 } from "@/lib/db/schema/capital-calls";
 import { recordAuditEvent } from "@/features/audit/services";
 import { requireInvestorSession } from "./session";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * W1c — LP "Confirm wire received" action.
@@ -38,6 +39,7 @@ export type ConfirmWireResult =
 export async function confirmCapitalCallWireReceived(
   input: z.input<typeof confirmSchema>,
 ): Promise<ConfirmWireResult> {
+  return userFacing(async () => {
   const parsed = confirmSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -147,4 +149,5 @@ export async function confirmCapitalCallWireReceived(
   revalidatePath(`/investor-portal/capital-calls/${parsed.data.allocationId}`);
 
   return { ok: true, allocationId: parsed.data.allocationId };
+});
 }

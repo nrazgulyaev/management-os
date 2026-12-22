@@ -15,6 +15,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { transitionWorkPackage } from "@/lib/development/server/work-packages/work-package-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 type WorkPackageStatus =
   | "planned"
@@ -44,7 +45,7 @@ export function ZoneActions({
         await transitionWorkPackage({ workPackageId, to });
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Transition failed.");
+        setError(errorText(e, "Transition failed."));
       }
     });
   }

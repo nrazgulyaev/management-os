@@ -33,6 +33,7 @@ import {
   type TripComCredentials,
 } from "./client";
 import { mapTripReservationToInternal } from "./mappers";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const CHANNEL_NAME: ChannelName = "trip_com";
 
@@ -154,7 +155,7 @@ export class TripComProvider implements ChannelManagerProvider {
         connected: false,
         details: {
           channel: CHANNEL_NAME,
-          error: err instanceof Error ? err.message : String(err),
+          error: errorText(err),
         },
       };
     }

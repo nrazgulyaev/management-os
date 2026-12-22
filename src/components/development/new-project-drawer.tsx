@@ -54,9 +54,9 @@ export function NewProjectDrawer({
         if (result.fieldErrors) setFieldErrors(result.fieldErrors);
         return;
       }
-      onOpenChange(false);
+      // Navigating unmounts the drawer. Closing it first also navigates (back
+      // to the list) and the two races left the user on the form.
       router.push(`${DEVELOPMENT_APP_PATH}/projects/${result.slug}`);
-      router.refresh();
     });
   }
 

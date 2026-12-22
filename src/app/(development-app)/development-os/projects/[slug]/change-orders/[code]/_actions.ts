@@ -8,6 +8,8 @@
 
 import { revalidatePath } from "next/cache";
 import { transitionChangeOrder } from "@/lib/development/server/change-orders/change-order-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 type ChangeOrderStatus =
   | "requested"
@@ -28,6 +30,8 @@ export async function transitionChangeOrderAction(input: {
   budgetCategoryId?: string;
   commitmentId?: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await transitionChangeOrder({
       changeOrderId: input.changeOrderId,
@@ -45,7 +49,8 @@ export async function transitionChangeOrderAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to transition change order.",
+      error: errorText(e, "Failed to transition change order."),
     };
   }
+});
 }

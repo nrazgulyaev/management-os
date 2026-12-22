@@ -31,6 +31,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { recordAuditEvent } from "@/features/audit/services";
 import { schedulePushNotification } from "@/lib/development/server/notifications/notification-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const COMPOSE_PATH =
   "/development-os/settings/notifications-push/compose";
@@ -59,6 +60,7 @@ export interface ComposePushInput {
 export async function composePushNotificationAction(
   input: ComposePushInput,
 ): Promise<ComposePushResult> {
+  return userFacing(async () => {
   try {
     await requirePermission("notifications.manage");
     const organizationId = await requireOrgId();
@@ -152,7 +154,8 @@ export async function composePushNotificationAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to send push notification.",
+      error: errorText(e, "Failed to send push notification."),
     };
   }
+});
 }

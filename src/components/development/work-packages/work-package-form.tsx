@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createWorkPackage } from "@/lib/development/server/work-packages/work-package-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export function WorkPackageForm({
   projectId,
@@ -64,7 +65,7 @@ export function WorkPackageForm({
           `/development-os/projects/${projectSlug}/work-packages/${out.packageCode}`,
         );
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Create failed");
+        setError(errorText(e, "Create failed"));
       }
     });
   }

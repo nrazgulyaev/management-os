@@ -22,6 +22,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Send, Loader2, ChevronDown, ChevronRight, FileText } from "lucide-react";
 import type { ChatMessage, MessageCitation } from "@/lib/agents/thread-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 interface AgentChatProps {
   agentId: string;
@@ -153,7 +154,7 @@ export function AgentChat({
         startTransition(() => router.refresh());
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Streaming failed.";
+      const msg = errorText(err, "Streaming failed.");
       setError(msg);
       // Drop the empty assistant placeholder
       setMessages((prev) =>

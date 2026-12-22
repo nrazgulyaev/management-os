@@ -51,6 +51,9 @@ export function appEnv() {
     CRON_SECRET: "page-walk-cron-secret-0000",
     APP_BASE_URL: APP,
     PLATFORM_ADMIN_EMAILS: PLATFORM_EMAIL,
+    // errors of a local run must not reach the real Sentry
+    NEXT_PUBLIC_SENTRY_DSN: "http://x@localhost:9/1",
+    SENTRY_DSN: "http://x@localhost:9/1",
     NOTIFICATIONS_DRY_RUN: "1",
     AI_DRY_RUN: "1",
     GOOGLE_WORKSPACE_DRY_RUN: "1",

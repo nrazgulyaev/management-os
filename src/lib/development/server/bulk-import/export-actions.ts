@@ -5,6 +5,7 @@ import { requireDb } from "@/lib/db/client";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { tableToCsv } from "./csv-parser-helpers";
 import { tableToXlsx } from "./xlsx-parser-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.7-C.3 — Generic per-entity export.
@@ -205,6 +206,7 @@ async function fetchRowsForEntity(
 export async function exportEntityData(
   input: z.input<typeof inputSchema>,
 ): Promise<EntityExportResult> {
+  return userFacing(async () => {
   await requireInternalUser();
   requireDb();
   const parsed = inputSchema.safeParse(input);
@@ -254,4 +256,5 @@ export async function exportEntityData(
     base64: Buffer.from(json, "utf-8").toString("base64"),
     rowCount: rows.length,
   };
+});
 }

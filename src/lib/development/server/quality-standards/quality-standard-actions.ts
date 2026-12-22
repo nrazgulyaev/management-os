@@ -7,6 +7,7 @@ import { requireDb } from "@/lib/db/client";
 import { qualityStandards } from "@/lib/db/schema/method-quality";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const createSchema = z.object({
   standardCode: z.string().min(1),
@@ -32,6 +33,7 @@ const createSchema = z.object({
 export async function createQualityStandard(
   input: z.input<typeof createSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const parsed = createSchema.parse(input);
   const db = requireDb();
@@ -56,9 +58,11 @@ export async function createQualityStandard(
     })
     .returning();
   return row;
+});
 }
 
 export async function deactivateQualityStandard(input: { id: string }) {
+  return userFacing(async () => {
   await requireInternalUser();
   const db = requireDb();
   // HF-5: scope UPDATE by organization_id.
@@ -74,6 +78,7 @@ export async function deactivateQualityStandard(input: { id: string }) {
     )
     .returning();
   return row;
+});
 }
 
 const updateSchema = z.object({
@@ -93,6 +98,7 @@ const updateSchema = z.object({
 export async function updateQualityStandard(
   input: z.input<typeof updateSchema>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = updateSchema.safeParse(input);
@@ -118,6 +124,7 @@ export async function updateQualityStandard(
   revalidatePath(`/development-os/quality-standards/${encodeURIComponent(row.code)}`);
   revalidatePath("/development-os/quality-standards");
   return { ok: true };
+});
 }
 
 /** PROD-6 (F2) — retire / restore a standard (soft; inspections keep their reference). */
@@ -125,6 +132,7 @@ export async function setQualityStandardActive(input: {
   id: string;
   isActive: boolean;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = z.object({ id: z.string().uuid(), isActive: z.boolean() }).safeParse(input);
@@ -139,4 +147,5 @@ export async function setQualityStandardActive(input: {
   revalidatePath(`/development-os/quality-standards/${encodeURIComponent(row.code)}`);
   revalidatePath("/development-os/quality-standards");
   return { ok: true };
+});
 }

@@ -20,6 +20,8 @@ import {
   SendSignInLinkForm,
   type AccessActionState,
 } from "./_access-forms";
+import { errorText } from "@/lib/errors/user-error-pure";
+import { PendingButton } from "@/components/admin/pending-button";
 
 export const metadata: Metadata = {
   title: "Grant portal access · Development OS",
@@ -93,7 +95,7 @@ export default async function GrantAccessPage({
       });
       return { status: "ok", notes: result.notes, link: result.setPasswordLink };
     } catch (err) {
-      return { status: "error", message: err instanceof Error ? err.message : String(err) };
+      return { status: "error", message: errorText(err) };
     }
   }
 
@@ -109,7 +111,7 @@ export default async function GrantAccessPage({
         link: r.setPasswordLink,
       };
     } catch (err) {
-      return { status: "error", message: err instanceof Error ? err.message : String(err) };
+      return { status: "error", message: errorText(err) };
     }
   }
 
@@ -129,7 +131,7 @@ export default async function GrantAccessPage({
       if (err instanceof Error && err.message.startsWith("NEXT_REDIRECT")) {
         throw err;
       }
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       redirect(
         `/development-os/investors/${code}/grant-access?error=${encodeURIComponent(msg)}`,
       );
@@ -229,9 +231,9 @@ export default async function GrantAccessPage({
                   minLength={3}
                   className="flex-1 rounded-md border border-line-soft bg-surface px-2 py-1 text-xs"
                 />
-                <button type="submit" className="btn btn-secondary">
+                <PendingButton className="btn btn-secondary">
                   Revoke
-                </button>
+                </PendingButton>
               </form>
             </div>
           </Card>

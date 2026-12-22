@@ -33,7 +33,6 @@ import {
 import {
   buildAttachmentStoragePath,
   validateAttachmentMetadata,
-  ATTACHMENT_BUCKET,
   type AttachmentVisibility,
 } from "./attachments-pure";
 import { preflightAttachment } from "./attachments-services";
@@ -527,5 +526,3 @@ function humanisePreflight(reason: string): string {
       return "Couldn't process the upload.";
   }
 }
-
-export { ATTACHMENT_BUCKET };

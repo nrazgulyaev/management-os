@@ -1,0 +1,55 @@
+// Vendor side of a commitment: progress claim with retention, approval, payment.
+import { done, fill, goto, markLog, newLog, open, press, report, rows, notice, sql, ORG, text, dump, settle } from "./lib.mjs";
+const J = (v) => JSON.stringify(v, (k, x) => (typeof x === "bigint" ? String(x) : x));
+const short = (d) => d.split("\n").filter((l) => /button|input|select|textarea/.test(l) && !/Sign out|Search villa/.test(l)).map((l) => l.slice(0, 200)).join("\n");
+const [c0] = await rows(sql`select * from dev_commitments_ledger where organization_id = ${ORG} order by created_at desc limit 1`);
+const tag = Date.now().toString(36).toUpperCase();
+const [c] = await rows(sql`insert into dev_commitments_ledger ${sql({ ...Object.fromEntries(Object.entries(c0).filter(([k]) => !["id", "created_at", "updated_at"].includes(k))), commitment_code: "PO-" + tag })} returning *`);
+const url = `/development-os/finance/commitments/${c.id}`;
+const page = await open(url);
+const flat = async () => (await text(page)).replace(/\s+/g, " ");
+const q = async (t) => rows(sql`select * from ${sql(t)} where commitment_id = ${c.id}`).catch((e) => e.message);
+const claimForm = page.locator("main");
+const tbl = { t: "dev_subcontract_claims" };
+const claims = async () => rows(sql`select * from ${sql(tbl.t)} where commitment_id = ${c.id}`);
+const amt = () => claimForm.getByPlaceholder("This period (USD)");
+
+await claimForm.getByRole("button", { name: "Create draft claim" }).click(); await settle(page, 1200);
+report("progress claim (empty)", (await claims()).length === 0, (await claimForm.innerText()).slice(-120).replace(/\s+/g, " "));
+await amt().fill("5000");
+await claimForm.getByRole("button", { name: "Create draft claim" }).click(); await settle(page, 1500);
+report("progress claim over commitment value refused", (await claims()).length === 0, (await flat()).match(/.{0,100}(exceed|more than|claimable).{0,100}/gi)?.slice(-1)[0]);
+await goto(page, url);
+await amt().fill("1000"); await claimForm.getByPlaceholder(/Retention/).fill("5");
+markLog(); await claimForm.getByRole("button", { name: "Create draft claim" }).dblclick(); await page.waitForTimeout(2500);
+let r = await claims();
+report("progress claim create (double click)", r.length === 1 && r[0].organization_id === ORG, `${r.length} ${J(r[0])?.slice(0, 500)} ${newLog()}`);
+await page.reload(); await settle(page);
+console.log((await flat()).match(/PROGRESS CLAIMS.{0,600}/i)?.[0]);
+const st = async () => (await claims())[0];
+for (const [btn, want] of [["Submit", "submitted"], ["Approve", "approved"]]) {
+  markLog(); await page.getByRole("button", { name: btn, exact: true }).first().dblclick(); await page.waitForTimeout(2500);
+  report("claim " + btn + " (double click)", (await st()).status === want, `${(await st()).status} ${await notice(page)} ${newLog()}`);
+  await goto(page, url);
+}
+const tx = () => rows(sql`select amount_minor::text a, currency, organization_id o from development_transactions where commitment_id = ${c.id}`).catch((e) => e.message);
+const cm = async () => (await rows(sql`select * from dev_commitments_ledger where id = ${c.id}`))[0];
+await page.getByRole("button", { name: "Pay 950.00 USD" }).click(); await settle(page);
+markLog(); await page.getByRole("button", { name: "Record payment" }).last().dblclick(); await page.waitForTimeout(3000);
+let t = await tx();
+report("claim payment (double click)", (await st()).status === "paid" && t.length === 1, `${(await st()).status} tx=${J(t)} paid=${(await cm()).paid_minor} ${await notice(page)} ${newLog()}`);
+await goto(page, url);
+const rel = () => rows(sql`select * from dev_retention_releases where commitment_id = ${c.id}`);
+await page.getByPlaceholder(/Amount \(blank/).fill("500"); await press(page, "Release retention");
+report("retention release over held refused", (await rel()).length === 0, (await flat()).match(/.{0,80}(exceed|more than|only|held).{0,80}/i)?.[0]);
+await goto(page, url);
+await page.getByPlaceholder(/Reason \(works/).fill("Works accepted");
+markLog(); await page.getByRole("button", { name: "Release retention" }).dblclick(); await page.waitForTimeout(3000);
+let rl = await rel();
+report("retention release (double click)", rl.length === 1, `${rl.length} ${J(rl[0])?.slice(0, 250)} ${await notice(page)} ${newLog()}`);
+await goto(page, url);
+console.log((await flat()).match(/TERMS.{0,500}/)?.[0]);
+await press(page, "Record payment");
+console.log(short(await dump(page, "body")).split("\n").slice(-12).join("\n"));
+if (page.errors.length) console.log([...new Set(page.errors)].slice(0, 6));
+await done();

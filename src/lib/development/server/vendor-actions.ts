@@ -15,6 +15,8 @@ import {
 import { requireOrgId } from "@/features/auth/require-org";
 
 import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
+import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 const vendorCreateSchema = z.object({
   vendorCode: z
     .string()
@@ -46,6 +48,8 @@ const vendorCreateSchema = z.object({
 export async function createVendor(
   input: z.input<typeof vendorCreateSchema>,
 ): Promise<{ id: string; vendorCode: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = vendorCreateSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -73,12 +77,15 @@ export async function createVendor(
     })
     .returning({ id: vendors.id, vendorCode: vendors.vendorCode });
   return row;
+});
 }
 
 export async function updateVendor(
   id: string,
   patch: Partial<z.input<typeof vendorCreateSchema>>,
 ): Promise<void> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   const organizationId = await requireOrgId();
   const updates: Record<string, unknown> = { updatedAt: new Date() };
@@ -92,6 +99,7 @@ export async function updateVendor(
     .where(
       and(eq(vendors.id, id), eq(vendors.organizationId, organizationId)),
     );
+});
 }
 
 export async function setVendorStatus(
@@ -99,6 +107,8 @@ export async function setVendorStatus(
   status: (typeof VENDOR_STATUSES)[number],
   blacklistReason?: string,
 ): Promise<void> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = z.enum(VENDOR_STATUSES).parse(status);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -113,6 +123,7 @@ export async function setVendorStatus(
     .where(
       and(eq(vendors.id, id), eq(vendors.organizationId, organizationId)),
     );
+});
 }
 
 const performanceSchema = z.object({
@@ -124,6 +135,8 @@ const performanceSchema = z.object({
 export async function recordVendorPerformance(
   input: z.input<typeof performanceSchema>,
 ): Promise<void> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = performanceSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -140,6 +153,7 @@ export async function recordVendorPerformance(
         eq(vendors.organizationId, organizationId),
       ),
     );
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -168,6 +182,8 @@ const engagementCreateSchema = z.object({
 export async function createVendorEngagement(
   input: z.input<typeof engagementCreateSchema>,
 ): Promise<{ id: string; engagementCode: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = engagementCreateSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -209,12 +225,15 @@ export async function createVendorEngagement(
 
     return row;
   });
+});
 }
 
 export async function terminateVendorEngagement(
   id: string,
   reason: string,
 ): Promise<void> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   if (!reason || reason.trim().length < 3) {
     throw new Error("terminateVendorEngagement: reason required (≥3 chars)");
   }
@@ -234,12 +253,15 @@ export async function terminateVendorEngagement(
         eq(vendorEngagements.organizationId, organizationId),
       ),
     );
+});
 }
 
 export async function setEngagementStatus(
   id: string,
   status: (typeof ENGAGEMENT_STATUSES)[number],
 ): Promise<void> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = z.enum(ENGAGEMENT_STATUSES).parse(status);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -259,4 +281,5 @@ export async function setEngagementStatus(
         eq(vendorEngagements.organizationId, organizationId),
       ),
     );
+});
 }

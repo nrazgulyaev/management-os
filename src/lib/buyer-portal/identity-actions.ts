@@ -18,6 +18,7 @@ import {
   completeIdentityUploadCore,
   requestIdentityUploadCore,
 } from "@/lib/identity-docs/core";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -67,6 +68,7 @@ async function scope(): Promise<Result<{ organizationId: string; buyerId: string
 export async function requestBuyerIdentityUploadAction(
   input: z.input<typeof requestSchema>,
 ): Promise<Result<{ signedUrl: string; path: string }>> {
+  return userFacing(async () => {
   const sc = await scope();
   if (!sc.ok) return sc;
   const parsed = requestSchema.safeParse(input);
@@ -80,11 +82,13 @@ export async function requestBuyerIdentityUploadAction(
     sizeBytes: parsed.data.sizeBytes,
     meta: parsed.data.meta,
   });
+});
 }
 
 export async function completeBuyerIdentityUploadAction(
   input: z.input<typeof completeSchema>,
 ): Promise<Result<{ id: string }>> {
+  return userFacing(async () => {
   const sc = await scope();
   if (!sc.ok) return sc;
   const parsed = completeSchema.safeParse(input);
@@ -125,4 +129,5 @@ export async function completeBuyerIdentityUploadAction(
   }
   revalidatePath("/buyer-portal/kyc");
   return res;
+});
 }

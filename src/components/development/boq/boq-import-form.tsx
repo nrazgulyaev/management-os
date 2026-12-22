@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, AlertTriangle } from "lucide-react";
 import { importBoqFromCsv } from "@/lib/development/server/boq/boq-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const SAMPLE_CSV = `section_code,section_name,item_code,description,quantity,uom,unit_rate_minor,currency
 1,Earthworks,,,,,,
@@ -48,7 +49,7 @@ export function BoqImportForm({
           router.refresh();
         }, 1500);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Import failed");
+        setError(errorText(e, "Import failed"));
       }
     });
   }

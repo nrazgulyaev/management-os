@@ -68,7 +68,7 @@ export default async function InvoicesPage() {
         </h1>
         <p>
           Invoices fire on a contract milestone&apos;s pre-invoice or due-date
-          trigger. PDF generation and multi-language rendering wire up next.
+          trigger. Generate, download, send or void each one from its row.
         </p>
       </div>
 

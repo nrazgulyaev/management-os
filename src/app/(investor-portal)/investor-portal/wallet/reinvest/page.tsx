@@ -56,9 +56,14 @@ export default async function ReinvestPage() {
     (c) => c.cashBalanceMinor > 0n && c.projectId,
   );
 
-  const totalCashMinor = commitments.reduce(
+  // Only cash on a project-linked commitment can be moved, so the headline
+  // figure counts the same rows as the forms below.
+  const totalCashMinor = fundableCommitments.reduce(
     (acc, c) => acc + c.cashBalanceMinor,
     0n,
+  );
+  const unlinkedCash = commitments.some(
+    (c) => c.cashBalanceMinor > 0n && !c.projectId,
   );
 
   // Scope target projects to the authenticated investor's organization
@@ -114,15 +119,19 @@ export default async function ReinvestPage() {
             {formatUsdMinor(totalCashMinor)}
           </div>
           <div className="mt-2 text-xs text-white/80">
-            Total spendable cash across {commitments.length} commitment
-            {commitments.length === 1 ? "" : "s"}
+            Reinvestable cash across {fundableCommitments.length} commitment
+            {fundableCommitments.length === 1 ? "" : "s"}
           </div>
         </div>
 
         {fundableCommitments.length === 0 || allProjects.length === 0 ? (
           <PortalEmpty
             title="No reinvestable cash"
-            body="Reinvest unlocks once one of your commitments has spendable cash — typically after a distribution settles. Check back after your next distribution."
+            body={
+              unlinkedCash && fundableCommitments.length === 0
+                ? "Your spendable cash is on a commitment that is not tied to a single project, so it cannot be reinvested from here. You can request a withdrawal instead."
+                : "Reinvest unlocks once one of your commitments has spendable cash — typically after a distribution settles. Check back after your next distribution."
+            }
           />
         ) : (
           <div className="flex flex-col gap-4">

@@ -8,6 +8,7 @@ import { Field, inputCls, selectCls } from "@/components/admin/form-shell";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { createOrganization } from "@/lib/development/server/organizations/organization-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Platform · super-admin — create a new tenant organization.
@@ -72,7 +73,7 @@ export function CreateOrganizationModalForm() {
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to create organization");
+        setError(errorText(e, "Failed to create organization"));
       }
     });
   }

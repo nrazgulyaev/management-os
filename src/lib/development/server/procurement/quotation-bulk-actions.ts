@@ -11,6 +11,7 @@ import {
   procurementQuotationLines,
 } from "@/lib/db/schema/procurement";
 import { vendors } from "@/lib/db/schema/site-operations";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Sprint MD-1 — Bulk insert for
@@ -75,6 +76,7 @@ export interface BulkQuotationResult {
 export async function bulkInsertQuotationLines(
   input: z.input<typeof bulkInputSchema>,
 ): Promise<BulkQuotationResult> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = bulkInputSchema.parse(input);
@@ -267,12 +269,12 @@ export async function bulkInsertQuotationLines(
           insertResults.push({
             rowIndex,
             ok: false,
-            error: err instanceof Error ? err.message : String(err),
+            error: errorText(err),
           });
         }
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorText(err);
       for (const { rowIndex } of group.rows) {
         insertResults.push({
           rowIndex,
@@ -296,4 +298,5 @@ export async function bulkInsertQuotationLines(
     quotationsCreatedCount,
     results: merged,
   };
+});
 }

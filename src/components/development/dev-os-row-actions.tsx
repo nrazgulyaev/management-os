@@ -59,6 +59,7 @@ import {
   updateAssetType,
   deactivateAssetType,
 } from "@/lib/development/server/assets/asset-type-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export type DevOsEntityKind =
   | "vendor"
@@ -330,7 +331,7 @@ export function DevOsRowActions({
         } as Parameters<typeof updateAssetType>[0]);
       }
     } catch (err) {
-      throw new Error(err instanceof Error ? err.message : "Update failed");
+      throw new Error(errorText(err, "Update failed"));
     }
     router.refresh();
   }
@@ -352,7 +353,7 @@ export function DevOsRowActions({
         await deactivateAssetType({ id: row.id });
       }
     } catch (err) {
-      throw new Error(err instanceof Error ? err.message : "Archive failed");
+      throw new Error(errorText(err, "Archive failed"));
     }
     router.refresh();
   }

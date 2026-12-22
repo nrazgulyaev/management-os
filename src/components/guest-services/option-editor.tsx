@@ -23,7 +23,7 @@ export function OptionEditorForm({
         <input
           name="optionKey"
           required
-          pattern="[a-z0-9_-]+"
+          pattern="[a-z0-9_\-]+"
           defaultValue={option?.optionKey ?? ""}
           className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-sm font-mono"
           placeholder="60min"

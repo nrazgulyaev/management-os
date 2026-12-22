@@ -12,9 +12,26 @@ import {
   VENDOR_TYPE_LABEL,
 } from "@/lib/development/constants/vendor-constants";
 import { dbErrorText } from "@/lib/db/errors";
+import { PendingButton } from "@/components/admin/pending-button";
 
 export const metadata: Metadata = { title: "New vendor · Development OS" };
 export const dynamic = "force-dynamic";
+
+// Module level: an inline server action cannot call a function declared inside
+// the page component.
+function friendlyVendorError(err: unknown): string {
+  const raw = dbErrorText(err);
+  // Postgres SQLSTATE (dbErrorText appends it)
+  if (raw.includes("23505")) return "Vendor code already exists — please choose a unique code.";
+  if (raw.includes("23514")) return "Invalid value — please re-check vendor type and other fields.";
+  if (raw.includes("23502")) return "A required field is missing.";
+  if (raw.includes("violates check constraint")) return raw;
+  // Zod validation
+  if (raw.startsWith("[") || raw.includes("Invalid")) {
+    return `Validation error: ${raw.slice(0, 200)}`;
+  }
+  return raw.slice(0, 300);
+}
 
 export default async function NewVendorPage({
   searchParams,
@@ -99,20 +116,6 @@ export default async function NewVendorPage({
     }
   }
 
-  function friendlyVendorError(err: unknown): string {
-    const raw = dbErrorText(err);
-    // Postgres SQLSTATE (dbErrorText appends it)
-    if (raw.includes("23505")) return "Vendor code already exists — please choose a unique code.";
-    if (raw.includes("23514")) return "Invalid value — please re-check vendor type and other fields.";
-    if (raw.includes("23502")) return "A required field is missing.";
-    if (raw.includes("violates check constraint")) return raw;
-    // Zod validation
-    if (raw.startsWith("[") || raw.includes("Invalid")) {
-      return `Validation error: ${raw.slice(0, 200)}`;
-    }
-    return raw.slice(0, 300);
-  }
-
   return (
     <DevelopmentShell>
       <div className="page-header">
@@ -155,7 +158,7 @@ export default async function NewVendorPage({
                 type="text"
                 name="vendorCode"
                 required
-                pattern="[A-Za-z0-9_-]+"
+                pattern="[A-Za-z0-9_\-]+"
                 placeholder="VND-001"
                 className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm font-mono"
               />
@@ -303,9 +306,9 @@ export default async function NewVendorPage({
         </div>
 
         <div className="flex items-center justify-end">
-          <button type="submit" className="btn btn-accent">
+          <PendingButton className="btn btn-accent">
             Create vendor
-          </button>
+          </PendingButton>
         </div>
       </form>
     </DevelopmentShell>

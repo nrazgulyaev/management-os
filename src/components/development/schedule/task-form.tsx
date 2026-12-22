@@ -8,6 +8,7 @@ import {
   createProjectTask,
   setTaskDependency,
 } from "@/lib/development/server/schedule/schedule-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const DEP_TYPES = [
   "finish_to_start",
@@ -77,7 +78,7 @@ export function TaskForm({
           `/development-os/projects/${projectSlug}/schedule/tasks/${out.taskCode}`,
         );
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Create failed");
+        setError(errorText(e, "Create failed"));
       }
     });
   }

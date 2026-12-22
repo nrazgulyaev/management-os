@@ -10,6 +10,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { proposeSharedCostAllocation } from "@/lib/development/server/shared-costs/shared-cost-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const METHODS = [
   "manual_split",
@@ -80,7 +81,7 @@ export function ProposeSharedCostForm({
         setOpen(false);
         router.refresh();
       } catch (e2) {
-        setErr(e2 instanceof Error ? e2.message : "Failed to propose allocation.");
+        setErr(errorText(e2, "Failed to propose allocation."));
       }
     });
   }

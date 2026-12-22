@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createChangeOrder } from "@/lib/development/server/change-orders/change-order-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const INIT_TYPES = [
   "arconique_internal",
@@ -60,7 +61,7 @@ export function ChangeOrderForm({
           `/development-os/projects/${projectSlug}/change-orders/${out.changeOrderCode}`,
         );
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Create failed");
+        setError(errorText(e, "Create failed"));
       }
     });
   }

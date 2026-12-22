@@ -13,6 +13,7 @@ import {
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { recordTransaction } from "@/lib/development/server/transaction-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.4 — modal-driven Record Transaction.
@@ -130,7 +131,7 @@ export function TransactionModalForm({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to record transaction");
+        setError(e instanceof Error ? errorText(e, "Failed to record transaction") : "Failed to record transaction");
       }
     });
   }

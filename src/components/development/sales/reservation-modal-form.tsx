@@ -10,6 +10,7 @@ import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { createReservation } from "@/lib/development/server/reservation-actions";
 import { usdMajorToMinorString } from "@/lib/development/pricing-rule-input";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.5 — Create Reservation modal.
@@ -87,7 +88,7 @@ export function ReservationModalForm({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to create reservation");
+        setError(errorText(e, "Failed to create reservation"));
       }
     });
   }

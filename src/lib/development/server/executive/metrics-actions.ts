@@ -6,6 +6,7 @@ import {
   composeExecutiveSnapshot,
   type ComposeSnapshotInput,
 } from "./metrics-aggregator";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Persist a snapshot row from a composed aggregation.
@@ -103,7 +104,7 @@ export async function persistExecutiveSnapshot(args: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "unknown error",
+      error: errorText(e, "unknown error"),
     };
   }
 }

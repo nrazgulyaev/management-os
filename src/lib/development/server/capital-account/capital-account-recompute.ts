@@ -17,6 +17,7 @@ import {
   unifiedCapitalAccount,
   type CapitalAccount,
 } from "./capital-account-pure";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Capital-account recompute (Phase 4 #4). Rebuilds every wallet balance from
@@ -186,7 +187,7 @@ export async function recomputeWallets(
       if (healed) res.healed++;
     } catch (e) {
       res.failed++;
-      res.errors.push(`wallet ${w.id}: ${e instanceof Error ? e.message : String(e)}`);
+      res.errors.push(`wallet ${w.id}: ${errorText(e)}`);
     }
   }
   return res;

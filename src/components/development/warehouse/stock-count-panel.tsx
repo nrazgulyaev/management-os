@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { recordCycleCount } from "@/lib/development/server/warehouse/warehouse-stock-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface StockCountItem {
   itemId: string;
@@ -72,7 +73,7 @@ export function StockCountPanel({
         setReason("");
         router.refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to record count.");
+        setError(errorText(err, "Failed to record count."));
       }
     });
   }

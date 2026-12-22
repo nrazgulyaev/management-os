@@ -6,6 +6,7 @@ import { requireDb } from "@/lib/db/client";
 import { specifications } from "@/lib/db/schema/specifications";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const SPEC_CATEGORIES = [
   "wall_finish",
@@ -76,6 +77,7 @@ function specificationValues(
 export async function createSpecification(
   input: z.input<typeof createSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = createSchema.parse(input);
@@ -85,6 +87,7 @@ export async function createSpecification(
     .values(specificationValues(parsed, organizationId, ctx.appUser?.id ?? null))
     .returning();
   return row;
+});
 }
 
 const updateSchema = z.object({
@@ -112,6 +115,7 @@ const updateSchema = z.object({
 export async function updateSpecification(
   input: z.input<typeof updateSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = updateSchema.parse(input);
@@ -151,6 +155,7 @@ export async function updateSpecification(
     throw new Error("updateSpecification: spec not found in your organization");
   }
   return row;
+});
 }
 
 const supersedeSchema = z.object({
@@ -161,6 +166,7 @@ const supersedeSchema = z.object({
 export async function supersedeSpecification(
   input: z.input<typeof supersedeSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = supersedeSchema.parse(input);
@@ -189,9 +195,11 @@ export async function supersedeSpecification(
     }
     return newRow!;
   });
+});
 }
 
 export async function deactivateSpecification(input: { id: string }) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const db = requireDb();
@@ -206,4 +214,5 @@ export async function deactivateSpecification(input: { id: string }) {
     )
     .returning();
   return row;
+});
 }

@@ -40,6 +40,7 @@ import {
 } from "./_material-consumption";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { PendingButton } from "@/components/admin/pending-button";
 
 export const metadata: Metadata = { title: "Site report · Development OS" };
 export const dynamic = "force-dynamic";
@@ -347,9 +348,9 @@ export default async function SiteReportDetailPage({
             the report is reviewed.
           </p>
           <form action={handleSubmit}>
-            <button type="submit" className="btn btn-accent">
+            <PendingButton className="btn btn-accent">
               Submit report
-            </button>
+            </PendingButton>
           </form>
           </Card>
         </div>
@@ -377,22 +378,20 @@ export default async function SiteReportDetailPage({
                 />
               </label>
               <div className="flex items-center gap-2">
-                <button
-                  type="submit"
+                <PendingButton
                   name="reviewStatus"
                   value="reviewed"
                   className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs text-white hover:bg-emerald-700"
                 >
                   Mark reviewed
-                </button>
-                <button
-                  type="submit"
+                </PendingButton>
+                <PendingButton
                   name="reviewStatus"
                   value="flagged"
                   className="rounded-md bg-amber-600 px-3 py-1.5 text-xs text-white hover:bg-amber-700"
                 >
                   Flag for follow-up
-                </button>
+                </PendingButton>
               </div>
             </form>
           )}

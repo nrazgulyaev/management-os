@@ -13,6 +13,8 @@ import {
   PHOTO_ANALYST_KEY,
   type PhotoAnalysisResult,
 } from "@/lib/development/ai/photo-analyst";
+import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 /**
  * Operator-triggered re-analysis of a single photo. Clears
@@ -36,6 +38,7 @@ const schema = z.object({
 export async function reanalyzePhoto(
   input: z.input<typeof schema>,
 ): Promise<PhotoAnalysisResult> {
+  return userFacing(async () => {
   const parsed = schema.parse(input);
   await requireInternalUser();
 
@@ -74,6 +77,7 @@ export async function reanalyzePhoto(
     revalidatePath(`/development-os/site-reports/${parsed.reportId}`);
   }
   return result;
+});
 }
 
 /**
@@ -85,9 +89,12 @@ export async function canRunPhotoAnalyst(): Promise<{
   allowed: boolean;
   reason?: string;
 }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const decision = await checkBudget(PHOTO_ANALYST_KEY);
   if (decision.decision === "block") {
     return { allowed: false, reason: decision.reason };
   }
   return { allowed: true };
+});
 }

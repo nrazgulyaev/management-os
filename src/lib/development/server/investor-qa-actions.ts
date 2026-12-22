@@ -12,6 +12,7 @@ import {
   draftInvestorResponse,
   type DraftInvestorResponseResult,
 } from "@/lib/development/ai/investor-relations";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * TENANCY — `ai_investor_qa_drafts.organization_id` is nullable and NOT
@@ -41,6 +42,7 @@ const generateSchema = z.object({
 export async function generateInvestorDraft(
   input: z.input<typeof generateSchema>,
 ): Promise<DraftInvestorResponseResult> {
+  return userFacing(async () => {
   const parsed = generateSchema.parse(input);
   await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -65,6 +67,7 @@ export async function generateInvestorDraft(
   const out = await draftInvestorResponse(parsed);
   revalidatePath(`/development-os/investors/${inv.code}`);
   return out;
+});
 }
 
 const idSchema = z.object({ draftId: z.string().uuid() });
@@ -72,6 +75,7 @@ const idSchema = z.object({ draftId: z.string().uuid() });
 export async function approveInvestorDraft(
   input: z.input<typeof idSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = idSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -93,6 +97,7 @@ export async function approveInvestorDraft(
     );
   await revalidatePathForDraft(parsed.draftId);
   return { ok: true };
+});
 }
 
 const editSchema = z.object({
@@ -103,6 +108,7 @@ const editSchema = z.object({
 export async function editAndApproveInvestorDraft(
   input: z.input<typeof editSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = editSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -125,6 +131,7 @@ export async function editAndApproveInvestorDraft(
     );
   await revalidatePathForDraft(parsed.draftId);
   return { ok: true };
+});
 }
 
 const rejectSchema = z.object({
@@ -135,6 +142,7 @@ const rejectSchema = z.object({
 export async function rejectInvestorDraft(
   input: z.input<typeof rejectSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = rejectSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -156,6 +164,7 @@ export async function rejectInvestorDraft(
     );
   await revalidatePathForDraft(parsed.draftId);
   return { ok: true };
+});
 }
 
 const sentSchema = z.object({
@@ -166,6 +175,7 @@ const sentSchema = z.object({
 export async function markInvestorDraftSent(
   input: z.input<typeof sentSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = sentSchema.parse(input);
   await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -186,9 +196,11 @@ export async function markInvestorDraftSent(
     );
   await revalidatePathForDraft(parsed.draftId);
   return { ok: true };
+});
 }
 
 export async function getInvestorDrafts(investorId: string, limit = 20) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const db = requireDb();
@@ -212,6 +224,7 @@ export async function getInvestorDrafts(investorId: string, limit = 20) {
     .where(eq(aiInvestorQaDrafts.investorId, investorId))
     .orderBy(desc(aiInvestorQaDrafts.generatedAt))
     .limit(limit);
+});
 }
 
 async function revalidatePathForDraft(draftId: string): Promise<void> {

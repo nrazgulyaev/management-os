@@ -13,6 +13,7 @@ import {
   type SupervisorOutcome,
 } from "@/lib/development/ai/construction-supervisor";
 import { getSiteReport } from "@/lib/development/server/site-reports";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * HITL actions for `ai_construction_analyses`. Every action gates on
@@ -34,6 +35,7 @@ const reportIdSchema = z.object({ reportId: z.string().uuid() });
 export async function generateAnalysisForReport(
   input: z.input<typeof reportIdSchema>,
 ): Promise<SupervisorOutcome> {
+  return userFacing(async () => {
   const parsed = reportIdSchema.parse(input);
   await requireInternalUser();
   // TENANCY: verify the report belongs to the caller's org before analyzing
@@ -45,6 +47,7 @@ export async function generateAnalysisForReport(
   const out = await analyzeSiteReport(parsed.reportId);
   revalidatePath(`/development-os/site-reports/${parsed.reportId}`);
   return out;
+});
 }
 
 /**
@@ -54,6 +57,7 @@ export async function generateAnalysisForReport(
 export async function regenerateAnalysisForReport(
   input: z.input<typeof reportIdSchema>,
 ): Promise<SupervisorOutcome> {
+  return userFacing(async () => {
   const parsed = reportIdSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -83,6 +87,7 @@ export async function regenerateAnalysisForReport(
   const out = await analyzeSiteReport(parsed.reportId);
   revalidatePath(`/development-os/site-reports/${parsed.reportId}`);
   return out;
+});
 }
 
 /**
@@ -93,6 +98,7 @@ export async function regenerateAnalysisForReport(
 export async function approveAnalysis(
   input: z.input<typeof idSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = idSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -168,6 +174,7 @@ export async function approveAnalysis(
     `/development-os/site-reports/${(await getReportIdForAnalysis(parsed.analysisId)) ?? ""}`,
   );
   return { ok: true };
+});
 }
 
 const editSchema = z.object({
@@ -192,6 +199,7 @@ const editSchema = z.object({
 export async function editAndApproveAnalysis(
   input: z.input<typeof editSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = editSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -254,6 +262,7 @@ export async function editAndApproveAnalysis(
     `/development-os/site-reports/${(await getReportIdForAnalysis(parsed.analysisId)) ?? ""}`,
   );
   return { ok: true };
+});
 }
 
 const rejectSchema = z.object({
@@ -264,6 +273,7 @@ const rejectSchema = z.object({
 export async function rejectAnalysis(
   input: z.input<typeof rejectSchema>,
 ): Promise<{ ok: true }> {
+  return userFacing(async () => {
   const parsed = rejectSchema.parse(input);
   const me = await requireInternalUser();
   const meId = me.appUser?.id ?? null;
@@ -293,6 +303,7 @@ export async function rejectAnalysis(
     `/development-os/site-reports/${(await getReportIdForAnalysis(parsed.analysisId)) ?? ""}`,
   );
   return { ok: true };
+});
 }
 
 async function getReportIdForAnalysis(
@@ -314,6 +325,7 @@ async function getReportIdForAnalysis(
  * in the UI by default.
  */
 export async function getActiveAnalysisForReport(reportId: string) {
+  return userFacing(async () => {
   // Exported from a "use server" module = public RPC: gate + org-scope.
   await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -330,4 +342,5 @@ export async function getActiveAnalysisForReport(reportId: string) {
     )
     .limit(1);
   return row ?? null;
+});
 }

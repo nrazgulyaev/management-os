@@ -23,6 +23,8 @@ import {
   runReconciliationAction,
   matchInvoiceAction,
 } from "@/lib/banking/bookkeeper-actions";
+import { PendingButton } from "@/components/admin/pending-button";
+import { SubmitButton } from "@/components/admin/submit-button";
 
 export const metadata: Metadata = { title: "Reconciliation · Finance" };
 export const dynamic = "force-dynamic";
@@ -84,10 +86,10 @@ export default async function ReconciliationPage() {
               </Link>
             </Button>
             <form action={runReconciliationAction}>
-              <Button type="submit" variant="primary" size="sm">
+              <SubmitButton pendingLabel="Working…" variant="primary" size="sm">
                 <Play className="w-4 h-4" strokeWidth={1.75} />
                 Run reconciliation now
-              </Button>
+              </SubmitButton>
             </form>
           </div>
         </div>
@@ -155,9 +157,9 @@ export default async function ReconciliationPage() {
                           </option>
                         ))}
                       </select>
-                      <button type="submit" className="btn btn-accent btn-sm">
+                      <PendingButton className="btn btn-accent btn-sm">
                         Match
-                      </button>
+                      </PendingButton>
                     </form>
                   </TD>
                 </TR>

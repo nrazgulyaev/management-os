@@ -22,6 +22,7 @@ import {
 } from "@/lib/development/server/boq/takeoff-queries";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 export {
   saveTakeoffMeasurement,
@@ -42,6 +43,7 @@ export interface PersistedTakeoffWire
 export async function loadTakeoffsAction(
   revisionId: string,
 ): Promise<{ ok: true; rows: PersistedTakeoffWire[] } | { ok: false; error: string }> {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const orgId = await requireOrgId();
@@ -55,8 +57,9 @@ export async function loadTakeoffsAction(
       })),
     };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "load_failed" };
+    return { ok: false, error: errorText(e, "load_failed") };
   }
+});
 }
 
 /** Result of auto-resolving the selected revision's drawing image. */
@@ -81,6 +84,7 @@ export async function loadRevisionImageAction(
 ): Promise<
   { ok: true; image: RevisionImageResult } | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const orgId = await requireOrgId();
@@ -97,6 +101,7 @@ export async function loadRevisionImageAction(
       },
     };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "image_failed" };
+    return { ok: false, error: errorText(e, "image_failed") };
   }
+});
 }
