@@ -759,14 +759,14 @@ export async function updateOwnerCalendarPreferencesAction(
   _prev: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
+  // the form always renders the four checkboxes: absent means unticked
   const parsed = ownerCalendarPreferencesUpdateSchema.safeParse({
     ownerId: formData.get("ownerId"),
     defaultCurrency: formData.get("defaultCurrency") || undefined,
-    showGuestNames: formData.get("showGuestNames") || undefined,
-    showGuestCountry: formData.get("showGuestCountry") || undefined,
-    showChannelLabels: formData.get("showChannelLabels") || undefined,
-    showMaintenanceDetails:
-      formData.get("showMaintenanceDetails") || undefined,
+    showGuestNames: formData.get("showGuestNames") === "true",
+    showGuestCountry: formData.get("showGuestCountry") === "true",
+    showChannelLabels: formData.get("showChannelLabels") === "true",
+    showMaintenanceDetails: formData.get("showMaintenanceDetails") === "true",
     calendarDensity: formData.get("calendarDensity") || undefined,
   });
   if (!parsed.success) {

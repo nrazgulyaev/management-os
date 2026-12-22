@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formBool } from "@/lib/forms/form-bool-pure";
 
 const optionalUuid = z
   .string()
@@ -121,8 +122,8 @@ export const createInventoryItemSchema = z.object({
   reorderQuantity: z.coerce.number().nonnegative().optional(),
   unitCostMinor: z.coerce.bigint().optional(),
   currency: currency3.optional().or(z.literal("")),
-  ownerChargeable: z.coerce.boolean().optional().default(true),
-  trackSerial: z.coerce.boolean().optional().default(false),
+  ownerChargeable: formBool(true),
+  trackSerial: formBool(false),
 });
 
 // -----------------------------------------------------------------------------

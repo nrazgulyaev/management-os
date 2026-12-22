@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formBool } from "@/lib/forms/form-bool-pure";
 
 const moneyMinor = z.coerce.bigint();
 const currency = z.string().length(3).toUpperCase();
@@ -44,8 +45,8 @@ export const expenseLineSchema = z.object({
   currency,
   expenseDate: z.string().date(),
   allocationScope: z.enum(["villa", "project_pool", "company", "booking", "owner_direct"]).default("villa"),
-  capitalized: z.coerce.boolean().optional().default(false),
-  ownerChargeable: z.coerce.boolean().optional().default(true),
+  capitalized: formBool(false),
+  ownerChargeable: formBool(true),
   notes: optionalString,
   status: z.enum(["draft", "posted", "voided", "reversed"]).default("posted"),
 });
@@ -59,7 +60,7 @@ export const taxLineSchema = z.object({
   amountMinor: moneyMinor,
   currency,
   taxDate: z.string().date(),
-  ownerVisible: z.coerce.boolean().optional().default(true),
+  ownerVisible: formBool(true),
   status: z.enum(["draft", "posted", "voided", "reversed"]).default("posted"),
 });
 
