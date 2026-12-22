@@ -107,8 +107,8 @@ export function ConflictResolver({ conflicts }: { conflicts: DoubleBookingConfli
             </div>
 
             <div className="mt-3.5 rounded-[10px] bg-cream-warm px-3.5 py-3 font-mono text-[11px] leading-relaxed text-ink-3">
-              Resolving keeps the chosen booking and cancels the other, reopening its
-              nights. The OTA block is re-synced atomically — no silent partial state.
+              Resolving keeps the chosen booking and cancels the other here, which opens
+              its own nights again. Cancel it with the channel and tell the guest yourself.
             </div>
 
             {errorByKey[c.conflictKey] && (

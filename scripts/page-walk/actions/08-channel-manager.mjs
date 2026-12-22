@@ -16,12 +16,12 @@ await sql`insert into channel_connections (organization_id, villa_id, channel, e
 
 const page = await open("admin", "/dashboard/channels/manager");
 const text = async () => page.evaluate(() => (document.querySelector("main") ?? document.body).innerText);
+await page.selectOption("#ari-channel", "booking_com").catch(() => {});
 let t = await text();
 check("the page does not speak of a simulation", !/simulat|deferred to launch/i.test(t));
-check("villas without a connection say Not connected", /not connected/i.test(t));
+check("the page says how many villas are connected", /1 of \d+ villas connected/i.test(t));
 await shot(page, "channel-manager-1440");
 
-await page.selectOption("#ari-channel", "booking_com").catch(() => {});
 const send = page.getByRole("button", { name: "Send now" }).first();
 check("a connected villa can be sent", (await send.count()) === 1);
 if (await send.count()) {

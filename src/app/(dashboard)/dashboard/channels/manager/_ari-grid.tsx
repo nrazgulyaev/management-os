@@ -18,6 +18,7 @@ function fmtDay(iso: string): { dow: string; dn: string; weekend: boolean } {
 
 /** Compact rate label from minor units (e.g. 4250000 → "425" for k display). */
 function rateLabel(minor: string, currency: string): string {
+  if (BigInt(minor) === 0n) return "open";
   const major = Number(BigInt(minor)) / 100;
   if (major >= 1000) return `${Math.round(major / 1000)}k`;
   return formatMoneyMinor(BigInt(minor), currency).replace(/[^\d.,]/g, "");
@@ -64,6 +65,8 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
   const channelName =
     data.channelKeys.find((c) => c.key === channelKey)?.name ?? "channel";
 
+  const connectedCount = data.villas.filter((v) => v.connected.includes(channelKey)).length;
+
   return (
     <div className="flex flex-col gap-3.5">
       {/* Toolbar — mirrors the mock filter-bar */}
@@ -91,7 +94,16 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
         <span className="font-mono text-[11px] text-ink-3">
           {dateStart} — {dateEnd} · {data.dates.length} nights
         </span>
+        <span className="font-mono text-[11px] text-ink-3">
+          {connectedCount} of {data.villas.length} villas connected to {channelName}
+        </span>
       </div>
+
+      {flash && (
+        <p role="status" className={"text-[12.5px] " + (flash.ok ? "text-ok" : "text-danger")}>
+          {data.villas.find((v) => v.villaId === flash.villaId)?.villaName}: {flash.msg}
+        </p>
+      )}
 
       {/* ChannelGrid-styled ARI matrix */}
       <div className="overflow-x-auto">
@@ -118,18 +130,16 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
               <div className="label">
                 <span className="ch" aria-hidden />
                 <span className="truncate">{v.villaName}</span>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm ml-auto !px-2.5 !py-1"
-                  disabled={!v.connected.includes(channelKey) || (pending && busyVilla === v.villaId)}
-                  onClick={() => pushVilla(v.villaId)}
-                >
-                  {!v.connected.includes(channelKey)
-                    ? "Not connected"
-                    : pending && busyVilla === v.villaId
-                      ? "Sending…"
-                      : "Send now"}
-                </button>
+                {v.connected.includes(channelKey) && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm ml-auto !px-2.5 !py-1"
+                    disabled={pending && busyVilla === v.villaId}
+                    onClick={() => pushVilla(v.villaId)}
+                  >
+                    {pending && busyVilla === v.villaId ? "Sending…" : "Send now"}
+                  </button>
+                )}
               </div>
               {v.cells.map((c, i) => {
                 const d = headerDays[i];
@@ -146,7 +156,7 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
                     className={cls}
                     title={
                       c.available
-                        ? `Open · ${formatMoneyMinor(BigInt(c.rateMinor), c.currency)}`
+                        ? `Open · ${BigInt(c.rateMinor) === 0n ? "no nightly rate set" : formatMoneyMinor(BigInt(c.rateMinor), c.currency)}`
                         : `Closed · ${(c.reason ?? "unavailable").replaceAll("_", " ")}`
                     }
                   >
@@ -166,7 +176,7 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
           <div className="cg-legend">
             <span className="item">
               <span className="sw sw-ink" />
-              open · current nightly rate
+              open · current nightly rate, if set
             </span>
             <span className="item">
               <span className="sw sw-ok" />
@@ -178,12 +188,6 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
           </div>
         </div>
       </div>
-
-      {flash && (
-        <p className={"text-[11px] " + (flash.ok ? "text-ok" : "text-danger")}>
-          {flash.msg}
-        </p>
-      )}
     </div>
   );
 }
