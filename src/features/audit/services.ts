@@ -1,6 +1,6 @@
 import "server-only";
 
-import { desc, eq, isNull, or } from "drizzle-orm";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { getDb, requireDb } from "@/lib/db/client";
 import { auditEvents, type NewAuditEvent } from "@/lib/db/schema/audit";
 import { appUsers } from "@/lib/db/schema/identity";
@@ -64,7 +64,7 @@ export async function recordAuditEvent(
     // view (listAuditEvents) can filter by org. When the caller already
     // supplied organizationId (e.g. finance writes), keep it; otherwise
     // derive it from the current actor. Unattributed/system writes stay
-    // null-org (visible to every tenant via the read's isNull branch).
+    // null-org and are not shown to any tenant.
     let organizationId = event.organizationId ?? null;
     if (organizationId == null) {
       const me = await getCurrentAppUser().catch(() => null);
@@ -136,17 +136,14 @@ export async function listAuditEvents(opts?: {
   if (!db) return fallbackAudit;
 
   const limit = opts?.limit ?? 100;
-  // TENANCY (migration 0154) — scope to the caller's org. Keep null-org
-  // (platform-global / pre-0154 / system) rows visible so the timeline does
-  // not silently drop un-attributed events. Detail filters (entityType/Id)
-  // are applied by callers via getAuditEventById / booking-scoped queries.
-  const organizationId = await requireOrgId().catch(() => null);
-  const orgFilter = organizationId
-    ? or(
-        eq(auditEvents.organizationId, organizationId),
-        isNull(auditEvents.organizationId),
-      )
-    : undefined;
+  // TENANCY — the caller's org, plus rows written before the org stamp existed
+  // when their actor belongs to this org. A bare NULL must not match: those are
+  // platform job runs, which belong to no tenant and buried everyone's own rows.
+  const organizationId = await requireOrgId();
+  const orgFilter = or(
+    eq(auditEvents.organizationId, organizationId),
+    and(isNull(auditEvents.organizationId), eq(appUsers.organizationId, organizationId)),
+  );
   const rows = await db
     .select({
       e: auditEvents,
@@ -175,36 +172,4 @@ export async function listAuditEvents(opts?: {
     userAgent: r.e.userAgent,
     createdAt: r.e.createdAt.toISOString(),
   }));
-}
-
-export async function getAuditEventById(id: string): Promise<WithSource<AuditRow> | null> {
-  const db = getDb();
-  if (!db) return fallbackAudit[0] ?? null;
-  const [r] = await db
-    .select({
-      e: auditEvents,
-      actorName: appUsers.fullName,
-      actorEmail: appUsers.email,
-    })
-    .from(auditEvents)
-    .leftJoin(appUsers, eq(appUsers.id, auditEvents.actorUserId))
-    .where(eq(auditEvents.id, id))
-    .limit(1);
-  if (!r) return null;
-  return {
-    source: "db",
-    id: r.e.id,
-    action: r.e.action,
-    entityType: r.e.entityType,
-    entityId: r.e.entityId,
-    actorUserId: r.e.actorUserId,
-    actorName: r.actorName,
-    actorEmail: r.actorEmail,
-    before: r.e.before,
-    after: r.e.after,
-    metadata: r.e.metadata,
-    ipAddress: r.e.ipAddress,
-    userAgent: r.e.userAgent,
-    createdAt: r.e.createdAt.toISOString(),
-  };
 }

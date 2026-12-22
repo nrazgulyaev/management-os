@@ -93,6 +93,24 @@ for (const legacy of [false, true]) {
   check(`${label}: other org does not`, !(await concierge.listAdminSessions()).some((s) => s.id === sessionId) && !(await concierge.getAdminSessionDetail(sessionId)).session);
 }
 
+// Audit + security logs: platform rows (NULL org, no actor) belong to no tenant;
+// an unstamped row about a user belongs to that user's org only.
+const mark = "pwaudit." + tag;
+const [userA] = await sql`select id from app_users where organization_id = ${A.orgId} limit 1`;
+await sql`insert into audit_events (action, entity_type, actor_user_id, organization_id) values
+  (${mark + ".system"}, 'job_run', null, null), (${mark + ".legacy"}, 'x', ${userA.id}, null), (${mark + ".own"}, 'x', null, ${A.orgId})`;
+await sql`insert into auth_security_events (event_type, app_user_id, organization_id) values
+  (${mark + ".system"}, null, null), (${mark + ".legacy"}, ${userA.id}, null), (${mark + ".own"}, null, ${A.orgId})`;
+const { listAuditEvents } = await import("../../src/features/audit/services");
+const { listSecurityEventsForAdmin } = await import("../../src/features/security-baseline/mfa-services");
+for (const [who, org, want] of [["owner", A, [".legacy", ".own"]], ["other org", B, []]] as const) {
+  loginAs(org);
+  const audit = (await listAuditEvents()).map((e) => e.action).filter((a) => a.startsWith(mark)).map((a) => a.slice(mark.length)).sort();
+  const auth = (await listSecurityEventsForAdmin()).map((e) => e.eventType).filter((a) => a.startsWith(mark)).map((a) => a.slice(mark.length)).sort();
+  check(`audit log: ${who} sees only its rows`, audit.join() === want.join(), audit.join());
+  check(`security log: ${who} sees only its rows`, auth.join() === want.join(), auth.join());
+}
+
 loginAs(EMPTY);
 check("empty tenant gets no demo projects", (await getDevelopmentProjects()).length === 0);
 

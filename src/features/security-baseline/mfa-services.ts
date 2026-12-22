@@ -430,8 +430,8 @@ export async function listSecurityEventsForAdmin(
   const db = getDb();
   if (!db) return [];
   const { authSecurityEvents } = await import("@/lib/db/schema/security");
-  // TENANCY (migration 0154): org column is a nullable backfill anchor. Scope
-  // to the caller's org; tolerate NULL pre-backfill rows.
+  // TENANCY — the caller's org, plus unstamped rows about this org's own users.
+  // A bare NULL must not match: those are platform job locks.
   const orgId = organizationId ?? (await requireOrgId());
   const rows = await db
     .select()
@@ -439,7 +439,13 @@ export async function listSecurityEventsForAdmin(
     .where(
       or(
         eq(authSecurityEvents.organizationId, orgId),
-        isNull(authSecurityEvents.organizationId),
+        and(
+          isNull(authSecurityEvents.organizationId),
+          inArray(
+            authSecurityEvents.appUserId,
+            db.select({ id: appUsers.id }).from(appUsers).where(eq(appUsers.organizationId, orgId)),
+          ),
+        ),
       ),
     )
     .orderBy(desc(authSecurityEvents.createdAt))
