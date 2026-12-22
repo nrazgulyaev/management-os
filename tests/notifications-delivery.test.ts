@@ -343,7 +343,7 @@ test("role notification with organizationId only reaches that org's users", asyn
   assert.ok(params.includes("director"));
 });
 
-test("role notification without organizationId keeps platform-wide fan-out", async () => {
+test("role notification without organizationId reaches nobody", async () => {
   const { resolveNotificationRecipients } = await import(
     "../src/features/notifications/recipients"
   );
@@ -353,7 +353,7 @@ test("role notification without organizationId keeps platform-wide fan-out", asy
     captured,
   );
 
-  const { recipients } = await resolveNotificationRecipients(
+  const { recipients, reason } = await resolveNotificationRecipients(
     {
       ...baseQueueRow,
       recipientType: "role",
@@ -363,9 +363,8 @@ test("role notification without organizationId keeps platform-wide fan-out", asy
     db as never,
   );
 
-  assert.equal(recipients.length, 1);
-  const { sql } = renderWhere(captured);
-  assert.doesNotMatch(sql, /organization_id/);
+  assert.equal(recipients.length, 0);
+  assert.match(reason ?? "", /without an organization/);
 });
 
 test("internal_user target outside the notification org is rejected", async () => {

@@ -1,6 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+import { getDb, rowsOf } from "@/lib/db/client";
+import { orgOfBooking, orgOfContact } from "@/lib/tenancy/row-owner";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requireInternalUser } from "@/features/auth/permissions";
 import {
@@ -47,6 +51,17 @@ export async function uploadDocumentAction(formData: FormData): Promise<ActionRe
   if (!entityType || !entityId) {
     return { ok: false, error: "entityType + entityId required" };
   }
+
+  // This action serves the booking and contact screens; other records have
+  // their own upload actions.
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database is not configured." };
+  if ((entityType !== "booking" && entityType !== "contact") || !z.string().uuid().safeParse(entityId).success) {
+    return { ok: false, error: "Documents cannot be attached here." };
+  }
+  const owner = entityType === "booking" ? orgOfBooking(sql`${entityId}::uuid`) : orgOfContact(sql`${entityId}::uuid`);
+  const [target] = rowsOf<{ org: string | null }>(await db.execute(sql`select ${owner} as org`));
+  if (target?.org !== user.organizationId) return { ok: false, error: "Record not found." };
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   const result = await uploadDocument({

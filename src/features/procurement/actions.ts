@@ -38,6 +38,22 @@ import {
 } from "./codes";
 import { nextProcurementCounter } from "./services";
 import type { ActionResult } from "@/features/projects/actions";
+import { assertRefsInOrg, ForeignReferenceError, type OwnedRefs } from "@/lib/development/server/org-ownership";
+
+/** Null when every posted project / villa / supplier is this company's, else the message to show. */
+async function foreignRefError(
+  db: NonNullable<ReturnType<typeof getDb>>,
+  organizationId: string,
+  refs: OwnedRefs,
+): Promise<string | null> {
+  try {
+    await assertRefsInOrg(db, organizationId, refs);
+    return null;
+  } catch (e) {
+    if (e instanceof ForeignReferenceError) return "The selected project, villa or supplier was not found.";
+    throw e;
+  }
+}
 
 // -----------------------------------------------------------------------------
 // Purchase requests
@@ -61,6 +77,8 @@ export async function createPurchaseRequestAction(
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
   const d = parsed.data;
+  const refError = await foreignRefError(db, organizationId, d);
+  if (refError) return { ok: false, error: refError };
 
   const counter = await nextProcurementCounter("PR");
   const requestCode = buildPurchaseRequestCode(counter);
@@ -358,6 +376,16 @@ export async function createPurchaseOrderAction(
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
   const d = parsed.data;
+  const refError = await foreignRefError(db, organizationId, d);
+  if (refError) return { ok: false, error: refError };
+  if (d.requestId) {
+    const [pr] = await db
+      .select({ id: purchaseRequests.id })
+      .from(purchaseRequests)
+      .where(and(eq(purchaseRequests.id, d.requestId), purchaseRequestOwnedByOrg(organizationId)))
+      .limit(1);
+    if (!pr) return { ok: false, error: "Purchase request not found." };
+  }
 
   const counter = await nextProcurementCounter("PO");
   const poCode = buildPurchaseOrderCode(counter);

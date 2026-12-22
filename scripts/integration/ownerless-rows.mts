@@ -95,7 +95,8 @@ const S = await sql.begin(async (tx) => {
   await tx`insert into booking_automation_rules (rule_name, trigger_event, task_category, title_template) values (${"platform " + tag}, 'booking_created', 'cleaning', 't')`;
   await tx`insert into booking_automation_rules (rule_name, trigger_event, task_category, title_template, villa_id) values (${"a-only " + tag}, 'booking_created', 'cleaning', 't', ${va})`;
 
-  return { pa, va, vb, depA, depLegacy, depB, depOrphan, ia, ib, owner, period, vendor, note, ticket, calendar, doc, pr, block };
+  const bk = await one(tx`insert into bookings (organization_id, booking_code, villa_id, check_in, check_out, nights, gross_amount) values (${A.orgId}, ${"BK" + tag}, ${va}, '2027-01-10', '2027-01-12', 2, 100) returning id`);
+  return { bk, pa, va, vb, depA, depLegacy, depB, depOrphan, ia, ib, owner, period, vendor, note, ticket, calendar, doc, pr, block };
 });
 
 const { getDb } = await import("../../src/lib/db/client");
@@ -247,6 +248,28 @@ check("automation: A sees both", rulesA.includes("platform " + tag) && rulesA.in
 await act(() => proc.approvePurchaseRequestAction(null, fd({ id: S.pr })));
 await act(() => avail.cancelVillaCalendarBlockAction(null, fd({ id: S.block })));
 check("A still manages its legacy request and block", (await state()) === "approved/cancelled", await state());
+const [supA] = await sql`insert into suppliers (organization_id, name) values (${A.orgId}, ${"Sup " + tag}) returning id`;
+const upload = async (entityType: string, entityId: string) => {
+  const f = fd({ entityType, entityId });
+  f.set("file", new File(["x"], "x.pdf", { type: "application/pdf" }));
+  return (await act(() => storageActions.uploadDocumentAction(f))).result as { ok: boolean; error?: string };
+};
+const storageActions = await import("../../src/features/storage/storage-actions");
+const order = async (title: string, refs: Record<string, string>) => {
+  await act(() => proc.createPurchaseRequestAction(null, fd({ title, priority: "normal", ...refs })));
+  await act(() => proc.createPurchaseOrderAction(null, fd({ notes: title, ...refs })));
+  const [c] = await sql`select (select count(*)::int from purchase_requests where title = ${title}) + (select count(*)::int from purchase_orders where notes = ${title}) n`;
+  return c.n as number;
+};
+check("procurement: A orders for its own villa and supplier", (await order("own " + tag, { villaId: S.va, supplierId: supA.id })) === 2);
+loginAs(B);
+check("procurement: B cannot order against A's villa", (await order("villa " + tag, { villaId: S.va })) === 0);
+check("procurement: B cannot order from A's supplier", (await order("sup " + tag, { supplierId: supA.id })) === 0);
+await act(() => proc.createPurchaseOrderAction(null, fd({ notes: "req " + tag, requestId: S.pr })));
+check("procurement: B cannot order against A's request", (await sql`select 1 from purchase_orders where notes = ${"req " + tag}`).length === 0);
+check("document: B cannot attach to A's booking", (await upload("booking", S.bk)).error === "Record not found.");
+loginAs(A);
+check("document: A's own booking passes the ownership check", (await upload("booking", S.bk)).error !== "Record not found.");
 check("document: A can delete its legacy document", (await storage.deleteDocument(S.doc, A.orgId)).ok);
 
 await done();

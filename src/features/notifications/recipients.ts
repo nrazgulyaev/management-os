@@ -54,9 +54,8 @@ export interface RecipientQueueRow {
  * TENANCY (wave 4 fix) — when the queue row carries an organizationId,
  * resolution is constrained to that org via app_users.organization_id:
  * role fan-out only reaches that org's users, internal_user/owner targets
- * are rejected/filtered if they belong to a different org. A null
- * organizationId keeps the historical platform-wide behavior, which is
- * correct only for genuinely platform-level notifications.
+ * are rejected/filtered if they belong to a different org. A role row with
+ * no organizationId resolves to nobody.
  */
 export async function resolveNotificationRecipients(
   notification: RecipientQueueRow,
@@ -176,11 +175,10 @@ export async function resolveNotificationRecipients(
     if (!roleKey) {
       return { recipients: [], reason: "role recipient missing payload.recipientRole" };
     }
-    // TENANCY (wave 4 fix) — role fan-out used to resolve PLATFORM-WIDE
-    // (every active user with the role across all orgs), so e.g. a
-    // cross-org "director" received other orgs' digests. When the queue
-    // row carries an organizationId we now resolve only that org's users;
-    // platform-wide fan-out remains only for organizationId = null rows.
+    // TENANCY: a role means "this company's people with that role". Without a
+    // company there is nobody to send it to.
+    if (!notification.organizationId)
+      return { recipients: [], reason: "role notification without an organization" };
     const users = await db
       .select({
         id: appUsers.id,
@@ -195,17 +193,13 @@ export async function resolveNotificationRecipients(
         and(
           eq(roles.key, roleKey),
           eq(appUsers.status, "active"),
-          ...(notification.organizationId
-            ? [eq(appUsers.organizationId, notification.organizationId)]
-            : []),
+          eq(appUsers.organizationId, notification.organizationId),
         ),
       );
     if (users.length === 0) {
       return {
         recipients: [],
-        reason: notification.organizationId
-          ? `no active app_users for role ${roleKey} in notification organization`
-          : `no active app_users for role ${roleKey}`,
+        reason: `no active app_users for role ${roleKey} in notification organization`,
       };
     }
     return {

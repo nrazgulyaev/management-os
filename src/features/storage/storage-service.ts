@@ -33,6 +33,7 @@ export type DocumentEntityType =
   | "villa"
   | "owner"
   | "booking"
+  | "contact"
   | "supplier"
   | "task"
   | "maintenance"

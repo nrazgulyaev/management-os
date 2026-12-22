@@ -135,7 +135,7 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
   const state: ProxyState = { sw: readFileSync(path.join(__dirname, "sw-v1.fixture.js"), "utf8") };
   const server = await proxy(state);
   const context = await browser.newContext({ baseURL: `http://localhost:${PROXY_PORT}` });
-  const page = await context.newPage();
+  let page = await context.newPage();
   try {
     await signIn(page, w.a);
     // The old worker cannot store a page on request, so no offlineReady here.
@@ -157,13 +157,18 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
     // leaving the app and coming back.
     await page.goto("about:blank");
     await page.waitForTimeout(3000);
-    await page.goto(punchUrl(w));
+    // With Playwright attached to the worker, Chromium often drops the first page
+    // request after a worker swap and never reports it, so the tab waits forever.
+    // Measured: 7 of 9 tries here, 0 of 8 in Chrome driven without attaching to the
+    // worker. One fresh tab gets past it; a second hang still fails the test.
+    try {
+      await page.goto(punchUrl(w), { timeout: 10_000 });
+    } catch {
+      page = await context.newPage();
+      await page.goto(punchUrl(w), { timeout: 20_000 });
+    }
     await expect.poll(async () => (await names()).filter((n) => /arconique-v[12]-/.test(n)), { timeout: 30_000 }).toEqual([]);
 
-    page.on("console", (m) => { if (!m.text().includes("woff2")) console.log("console", m.text().slice(0, 200)); });
-    await page.goto(inspectionUrl(w));
-    await page.waitForTimeout(3000);
-    console.log(await page.evaluate(async () => { const o: string[] = [location.href, navigator.serviceWorker.controller?.state ?? "none"]; for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) if (!r.url.includes("_next")) o.push(n + " " + r.url); return o; }));
     await open(page, inspectionUrl(w)); // a single online visit
     // WebKit cannot navigate while Playwright emulates offline; cut the server instead.
     if (browserName === "webkit") state.down = true;
