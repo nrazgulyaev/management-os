@@ -5,6 +5,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { documents } from "@/lib/db/schema/documents";
+import { documentOwnedByOrg } from "@/features/storage/document-scope";
 import {
   documentTemplates,
   documentVersions,
@@ -62,17 +63,11 @@ export async function markDocumentSignedAction(input: {
   if (!db) return { ok: false, error: "Database is not configured." };
 
   const [before] = await db
-    .select({ signedAt: documents.signedAt, organizationId: documents.organizationId })
+    .select({ signedAt: documents.signedAt })
     .from(documents)
-    .where(eq(documents.id, id.data))
+    .where(and(eq(documents.id, id.data), documentOwnedByOrg(g.organizationId)))
     .limit(1);
   if (!before) return { ok: false, error: "Document not found." };
-  // TENANCY-FINANCE-DOCS — nullable org anchor (migration 0151, backfilled):
-  // NULL = pre-threading row (allowed); set-but-mismatched = cross-org (reject
-  // without leaking existence).
-  if (before.organizationId && before.organizationId !== g.organizationId) {
-    return { ok: false, error: "Document not found." };
-  }
 
   const next = input.signed ? new Date() : null;
   await db
@@ -106,13 +101,13 @@ export async function deleteDocumentAppAction(input: {
   const [before] = await db
     .select({ title: documents.title })
     .from(documents)
-    .where(and(eq(documents.id, id.data), eq(documents.organizationId, g.organizationId)))
+    .where(and(eq(documents.id, id.data), documentOwnedByOrg(g.organizationId)))
     .limit(1);
   if (!before) return { ok: false, error: "Document not found." };
 
   await db
     .delete(documents)
-    .where(and(eq(documents.id, id.data), eq(documents.organizationId, g.organizationId)));
+    .where(and(eq(documents.id, id.data), documentOwnedByOrg(g.organizationId)));
   await recordAuditEvent({
     actorUserId: g.userId,
     action: "document.delete",

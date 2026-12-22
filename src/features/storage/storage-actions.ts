@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentAppUser } from "@/features/auth/current-user";
+import { requireInternalUser } from "@/features/auth/permissions";
 import {
   uploadDocument,
   getDocumentSignedUrl,
@@ -27,7 +28,10 @@ interface ActionResult {
   storagePath?: string;
 }
 
+// These three are operator tools; portal users have their own per-entity
+// download routes.
 export async function uploadDocumentAction(formData: FormData): Promise<ActionResult> {
+  await requireInternalUser();
   const user = await getCurrentAppUser();
   if (!user) return { ok: false, error: "Sign in required" };
 
@@ -68,6 +72,7 @@ export async function uploadDocumentAction(formData: FormData): Promise<ActionRe
 export async function getDocumentSignedUrlAction(
   documentId: string,
 ): Promise<ActionResult> {
+  await requireInternalUser();
   const user = await getCurrentAppUser();
   if (!user) return { ok: false, error: "Sign in required" };
   const result = await getDocumentSignedUrl(documentId, user.organizationId);
@@ -75,6 +80,7 @@ export async function getDocumentSignedUrlAction(
 }
 
 export async function deleteDocumentAction(documentId: string): Promise<ActionResult> {
+  await requireInternalUser();
   const user = await getCurrentAppUser();
   if (!user) return { ok: false, error: "Sign in required" };
   const result = await deleteDocument(documentId, user.organizationId);
