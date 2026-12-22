@@ -29,6 +29,7 @@ import {
   type SupportedCurrency,
 } from "@/lib/development/constants/investor-constants";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const LIST_PATH = "/development-os/commitments";
 
@@ -75,6 +76,7 @@ export async function createCommitmentAction(
   input: CreateCommitmentFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     if (!isCurrency(input.committedCurrency)) {
       throw new Error("Unsupported currency.");
@@ -118,6 +120,7 @@ export async function updateCommitmentTermsAction(
   input: UpdateCommitmentTermsFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await updateCommitmentTerms(input.id, {
       ...(input.profitSharePercent !== undefined && {
@@ -143,6 +146,7 @@ export async function cancelCommitmentAction(
   reason: string,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await cancelCommitment(id, reason);
     revalidatePath(`${LIST_PATH}/${id}`);
@@ -156,6 +160,7 @@ export async function cancelCommitmentAction(
 
 export async function closeCommitmentAction(id: string): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await closeCommitment(id);
     revalidatePath(`${LIST_PATH}/${id}`);
@@ -185,6 +190,7 @@ export async function requestDrawdownAction(
   input: RequestDrawdownFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     if (!isCurrency(input.currency)) {
       throw new Error("Unsupported currency.");
@@ -218,6 +224,7 @@ export async function confirmDrawdownReceiptAction(
   input: ConfirmDrawdownFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await confirmDrawdownReceipt({
       drawdownId: input.drawdownId,
@@ -239,6 +246,7 @@ export async function cancelDrawdownAction(
   reason: string,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await cancelDrawdown(drawdownId, reason);
     revalidatePath(`${LIST_PATH}/${commitmentId}`);

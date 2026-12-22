@@ -14,6 +14,7 @@ import {
   computeAllocationAmounts,
 } from "./allocation-helpers";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 /**
  * Shared cost allocation actions. Allocation math is in the pure
@@ -268,6 +269,7 @@ export async function reverseSharedCostAllocation(
 
 export async function listSharedCostAllocations() {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   const organizationId = await requireOrgId();
   return await db
@@ -280,6 +282,7 @@ export async function listSharedCostAllocations() {
 
 export async function getSharedCostAllocation(allocationId: string) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   const organizationId = await requireOrgId();
   const [alloc] = await db

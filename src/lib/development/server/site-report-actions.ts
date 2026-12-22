@@ -21,6 +21,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 
 import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 /**
  * Site report write actions. The submission flow is **atomic** — the
  * `createSiteReport` action accepts the parent + child rows
@@ -87,6 +88,7 @@ export async function createSiteReport(
   input: z.input<typeof createReportSchema>,
 ): Promise<{ id: string; reportDate: string; zoneCount: number; workforceCount: number }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = createReportSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -199,6 +201,7 @@ export async function createSiteReport(
 
 export async function submitSiteReport(reportId: string): Promise<void> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   const organizationId = await requireOrgId();
   const [report] = await db
@@ -244,6 +247,7 @@ export async function reviewSiteReport(
   input: z.input<typeof reviewSchema>,
 ): Promise<void> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = reviewSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -295,6 +299,7 @@ export async function addPhotoToReport(
   input: z.input<typeof photoSchema>,
 ): Promise<{ id: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = photoSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -333,6 +338,7 @@ export async function recordMaterialConsumption(
   input: z.input<typeof consumptionSchema>,
 ): Promise<{ id: string; newQuantityConsumed: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = consumptionSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -425,6 +431,7 @@ export async function createSiteZone(
   input: z.input<typeof zoneCreateSchema>,
 ): Promise<{ id: string; zoneCode: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = zoneCreateSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();

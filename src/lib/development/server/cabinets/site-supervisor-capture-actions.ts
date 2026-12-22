@@ -32,6 +32,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { buildDailyDigest } from "@/lib/development/server/ai/daily-construction-digest/daily-digest-helpers";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 export interface ActionResult {
   ok: boolean;
@@ -75,6 +76,7 @@ export async function listTodaysCaptureFrames(
   limit = 50,
 ): Promise<CaptureFrameRow[]> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = getDb();
   if (!db) return [];
   const orgId = await requireOrgId();
@@ -153,6 +155,7 @@ export interface ZoneChip {
 /** Distinct active-zone chips: project codes + recently-used zone names. */
 export async function listActiveZones(): Promise<ZoneChip[]> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = getDb();
   if (!db) return [];
   const orgId = await requireOrgId();

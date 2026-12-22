@@ -11,6 +11,7 @@
 import { revalidatePath } from "next/cache";
 import { transitionBoqStatus } from "@/lib/development/server/boq/boq-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 type BoqStatus =
   | "draft"
@@ -29,6 +30,7 @@ export async function transitionBoqStatusAction(input: {
   to: BoqStatus;
 }): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await transitionBoqStatus({ boqDocumentId: input.boqDocumentId, to: input.to });
     revalidatePath(

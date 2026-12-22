@@ -16,6 +16,7 @@ import {
 } from "@/lib/development/ai/document-understanding";
 import { recordTransaction } from "@/lib/development/server/transaction-actions";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 /**
  * HITL actions for document extractions. Approving creates the
@@ -313,6 +314,7 @@ export async function getDocumentExtractions(opts?: {
   limit?: number;
 }) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const organizationId = await requireOrgId();
   const db = requireDb();
   const conditions = [
@@ -352,6 +354,7 @@ export async function getDocumentExtractions(opts?: {
 
 export async function getDocumentExtraction(extractionId: string) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const organizationId = await requireOrgId();
   const db = requireDb();
   const [row] = await db

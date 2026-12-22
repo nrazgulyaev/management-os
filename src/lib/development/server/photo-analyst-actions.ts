@@ -14,6 +14,7 @@ import {
   type PhotoAnalysisResult,
 } from "@/lib/development/ai/photo-analyst";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 /**
  * Operator-triggered re-analysis of a single photo. Clears
@@ -89,6 +90,7 @@ export async function canRunPhotoAnalyst(): Promise<{
   reason?: string;
 }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const decision = await checkBudget(PHOTO_ANALYST_KEY);
   if (decision.decision === "block") {
     return { allowed: false, reason: decision.reason };

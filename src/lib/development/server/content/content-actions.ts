@@ -9,6 +9,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { isValidTransition } from "./content-status-helpers";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const createContentSchema = z.object({
   title: z.string().min(2).max(200),
@@ -117,6 +118,7 @@ export async function transitionContentStatus(args: {
   rejectionReason?: string;
 }) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
   const organizationId = await requireOrgId();
@@ -177,6 +179,7 @@ const createVariantSchema = z.object({
 
 export async function createContentVariant(input: z.input<typeof createVariantSchema>) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = createVariantSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };

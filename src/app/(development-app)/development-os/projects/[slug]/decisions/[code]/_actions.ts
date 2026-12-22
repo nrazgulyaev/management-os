@@ -12,6 +12,7 @@ import {
   supersedeProjectDecision,
 } from "@/lib/development/server/decisions/decision-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 export async function reverseProjectDecisionAction(input: {
   decisionId: string;
@@ -19,6 +20,7 @@ export async function reverseProjectDecisionAction(input: {
   code: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await reverseProjectDecision({ decisionId: input.decisionId });
     revalidatePath(
@@ -49,6 +51,7 @@ export async function supersedeProjectDecisionAction(input: {
   | { ok: false; error: string }
 > {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const { new: created } = await supersedeProjectDecision({
       oldDecisionId: input.oldDecisionId,

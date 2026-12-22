@@ -25,6 +25,7 @@ import {
   UNLINKED_PAID_SOURCE,
 } from "@/lib/development/server/general-ledger/construction-gl";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 /**
  * Invoice actions. Invoices live in PARALLEL with capital_commitments
@@ -422,6 +423,7 @@ export async function listInvoices(opts?: {
   limit?: number;
 }) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   // TENANCY — always scope to the caller's org; the optional filters only narrow further.
   const organizationId = await requireOrgId();
@@ -442,6 +444,7 @@ export async function listInvoices(opts?: {
 
 export async function getInvoice(invoiceId: string) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   // TENANCY — scope the detail read to the caller's org so a cross-org id 404s.
   const organizationId = await requireOrgId();

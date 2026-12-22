@@ -15,6 +15,7 @@ import {
 import type { CreateInvestorInput } from "@/lib/development/types/investors";
 import { requireOrgId } from "@/features/auth/require-org";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const createInvestorSchema = z.object({
   investorCode: z
@@ -39,6 +40,7 @@ export async function createInvestor(input: CreateInvestorInput): Promise<{
   investorCode: string;
 }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const organizationId = await requireOrgId();
   const parsed = createInvestorSchema.parse(input);
   const db = requireDb();
@@ -79,6 +81,7 @@ export async function updateInvestor(
   patch: Partial<CreateInvestorInput>,
 ): Promise<void> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const organizationId = await requireOrgId();
   const parsed = updateInvestorSchema.parse(patch);
   const db = requireDb();
@@ -125,6 +128,7 @@ export async function setInvestorStatus(
   status: InvestorStatus,
 ): Promise<void> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const organizationId = await requireOrgId();
   const parsed = z.enum(INVESTOR_STATUSES).parse(status);
   const db = requireDb();

@@ -9,6 +9,7 @@ import {
 } from "@/lib/db/schema/marketing";
 import { requireOrgId } from "@/features/auth/require-org";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 export async function recordConsent(args: {
   threadCode: string;
@@ -16,6 +17,7 @@ export async function recordConsent(args: {
   consent: boolean;
 }) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
   const organizationId = await requireOrgId();
@@ -51,6 +53,7 @@ export async function appendConversationMessage(args: {
   occurredAt?: string | null;
 }): Promise<{ ok: boolean; error?: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   const body = args.body?.trim();
@@ -105,6 +108,7 @@ export async function triggerConversationAnalysis(args: {
   threadCode: string;
 }): Promise<{ ok: boolean; error?: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   const organizationId = await requireOrgId();

@@ -23,6 +23,7 @@ import {
   transitionBuyerProgressReport,
 } from "@/lib/development/server/buyers/buyer-progress-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const BUYERS_PATH = "/development-os/buyers";
 
@@ -43,6 +44,7 @@ export async function assignUnitToBuyerAction(input: {
   notes: string | null;
 }): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await assignUnitToBuyer({
       buyerId: input.buyerId,
@@ -63,6 +65,7 @@ export async function updateBuyerKycStatusAction(input: {
   kycStatus: string;
 }): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await updateBuyerKycStatus({
       buyerId: input.buyerId,
@@ -84,6 +87,7 @@ export async function inviteBuyerToPortalAction(input: {
   | { ok: false; error: string }
 > {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const res = await inviteBuyerToPortal({
       buyerId: input.buyerId,
@@ -101,6 +105,7 @@ export async function disableBuyerPortalAccessAction(input: {
   buyerId: string;
 }): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await disableBuyerPortalAccess({ buyerId: input.buyerId });
     revalidatePath(BUYERS_PATH);
@@ -136,6 +141,7 @@ export async function createBuyerProgressReportAction(
   input: CreateBuyerProgressReportFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await createBuyerProgressReport({
       projectId: input.projectId,
@@ -166,6 +172,7 @@ export async function transitionBuyerProgressReportAction(input: {
   to: string;
 }): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await transitionBuyerProgressReport({
       reportId: input.reportId,

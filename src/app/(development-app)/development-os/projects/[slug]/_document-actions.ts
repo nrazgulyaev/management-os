@@ -19,6 +19,7 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const DOCUMENT_TYPES = [
   "contract",
@@ -57,6 +58,7 @@ export async function createProjectDocumentAction(input: {
   storagePath?: string;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   if (!(await canManageEntity("document"))) {
     return { ok: false, error: "Not authorised." };
   }
@@ -111,6 +113,7 @@ export async function archiveProjectDocumentAction(input: {
   slug: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   if (!(await canManageEntity("document"))) {
     return { ok: false, error: "Not authorised." };
   }

@@ -19,6 +19,7 @@ import {
   changeAssetType,
 } from "@/lib/development/server/assets/asset-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const LIST_PATH = "/development-os/assets";
 
@@ -64,6 +65,7 @@ export async function createAssetAction(
   input: CreateAssetFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await createAsset({
       projectId: input.projectId,
@@ -95,6 +97,7 @@ export async function updateAssetAttributesAction(
   input: UpdateAssetAttributesFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await updateAssetAttributes({
       assetId: input.assetId,
@@ -118,6 +121,7 @@ export async function changeAssetTypeAction(
   input: ChangeAssetTypeFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await changeAssetType({
       assetId: input.assetId,

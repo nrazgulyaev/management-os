@@ -13,6 +13,7 @@ import {
 import { bumpMemoryObservation } from "./memory-loader";
 import { requireOrgId } from "@/features/auth/require-org";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const createSchema = z.object({
   projectId: z.string().uuid(),
@@ -38,6 +39,7 @@ const createSchema = z.object({
  */
 export async function ingestMemoryItem(input: z.input<typeof createSchema>) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -150,6 +152,7 @@ export async function archiveMemoryItem(args: {
   reason: string;
 }) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
   const organizationId = await requireOrgId();

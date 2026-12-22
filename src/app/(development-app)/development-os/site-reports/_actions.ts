@@ -17,6 +17,7 @@ import {
   recordMaterialConsumption,
 } from "@/lib/development/server/site-report-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const REPORTS_PATH = "/development-os/site-reports";
 const ZONES_PATH = "/development-os/site-reports/zones";
@@ -47,6 +48,7 @@ export async function createSiteZoneAction(
   input: CreateSiteZoneFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await createSiteZone({
       projectId: input.projectId,
@@ -85,6 +87,7 @@ export async function recordMaterialConsumptionAction(
   input: RecordConsumptionFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     if (!Number.isFinite(input.quantityConsumed) || input.quantityConsumed <= 0) {
       throw new Error("Quantity consumed must be a positive number.");

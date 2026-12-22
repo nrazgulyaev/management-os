@@ -15,6 +15,7 @@ import {
   type GeneratedTaxPeriodReport,
 } from "@/lib/development/server/tax/tax-report-generator";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 /**
  * Tax module actions. Tax types are operator-configurable (NOT
@@ -260,6 +261,7 @@ export async function generateTaxReportsForPeriod(
 
 export async function listActiveTaxTypes() {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   const organizationId = await requireOrgId();
   return await db
@@ -272,6 +274,7 @@ export async function listActiveTaxTypes() {
 
 export async function listAllTaxTypes() {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   const organizationId = await requireOrgId();
   return await db
@@ -314,6 +317,7 @@ export async function findUnclassifiedTransactions(opts?: {
 
 export async function listTaxPeriodReports() {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   // 0164: org-scoped like sibling reads (was unscoped).
   const organizationId = await requireOrgId();

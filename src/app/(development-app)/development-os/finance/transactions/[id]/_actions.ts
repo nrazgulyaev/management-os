@@ -15,6 +15,7 @@ import {
   linkTransactionToCommitmentLedger,
 } from "@/lib/development/server/transaction-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -27,6 +28,7 @@ export async function reconcileTransactionAction(
   statementLineRef: string,
 ): Promise<Result> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await reconcileTransaction(transactionId, statementLineRef);
     revalidatePath(path(transactionId));
@@ -45,6 +47,7 @@ export async function splitAllocationAction(
   allocationMap: Record<string, number>,
 ): Promise<Result> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await splitTransactionAllocation({ transactionId, allocationMap });
     revalidatePath(path(transactionId));
@@ -63,6 +66,7 @@ export async function linkCommitmentAction(
   commitmentLedgerId: string,
 ): Promise<Result> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await linkTransactionToCommitmentLedger(transactionId, commitmentLedgerId);
     revalidatePath(path(transactionId));

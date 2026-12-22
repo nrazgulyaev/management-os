@@ -21,6 +21,7 @@ import {
   deactivateApprovalThreshold,
 } from "@/lib/development/server/procurement/procurement-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const PAGE_PATH = "/development-os/settings/approval-thresholds";
 
@@ -70,6 +71,7 @@ export async function createApprovalThresholdAction(
   input: ThresholdFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const currency = input.currency.trim().toUpperCase();
     await createApprovalThreshold({
@@ -96,6 +98,7 @@ export async function updateApprovalThresholdAction(
   input: ThresholdFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const currency = input.currency.trim().toUpperCase();
     await updateApprovalThreshold(id, {
@@ -121,6 +124,7 @@ export async function deactivateApprovalThresholdAction(
   id: string,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await deactivateApprovalThreshold(id);
     revalidatePath(PAGE_PATH);

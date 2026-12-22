@@ -29,6 +29,7 @@ import {
   type ApprovalThresholdRow,
 } from "./approval-helpers";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 /**
  * Procurement actions: create PR → submit → approve (using configurable
@@ -618,6 +619,7 @@ export async function getPurchaseRequest(requestId: string) {
 
 export async function listApprovalThresholds() {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   return await db
     .select()

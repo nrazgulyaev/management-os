@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { selectQuotation } from "@/lib/development/server/procurement/procurement-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 /**
  * Award the winning quotation for an RFQ.
@@ -25,6 +26,7 @@ export async function awardRfqQuotation(
   input: z.input<typeof schema>,
 ): Promise<{ ok: true; poCode: string } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };

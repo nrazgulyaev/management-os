@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { saveCabinetPreferences } from "@/lib/development/server/roles/role-actions";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 /**
  * Co-located adapter for the My Cabinet settings form.
@@ -26,6 +27,7 @@ export async function saveMyCabinetPreferences(
   input: z.input<typeof inputSchema>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const me = await getCurrentAppUser();
   if (!me) return { ok: false, error: "Not signed in" };
   const parsed = inputSchema.safeParse(input);

@@ -13,6 +13,7 @@ import {
 import { DEVELOPMENT_APP_PATH } from "@/lib/development/constants";
 import { requireOrgId } from "@/features/auth/require-org";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const createProjectSchema = z.object({
   name: z.string().min(2).max(120),
@@ -51,6 +52,7 @@ export async function createDevelopmentProject(
   formData: FormData,
 ): Promise<CreateProjectResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = createProjectSchema.safeParse({
     name: formData.get("name"),
     location: formData.get("location"),

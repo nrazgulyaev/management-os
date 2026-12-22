@@ -24,6 +24,7 @@ import { requireDb } from "@/lib/db/client";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 function pathFor(code: string) {
   return `/development-os/investors/${code}/capital-account`;
@@ -78,6 +79,7 @@ export async function recordAdjustmentAction(
   input: RecordAdjustmentInput,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const reason = input.reason.trim();
     if (!reason) return { ok: false, error: "A reason is required." };
@@ -108,6 +110,7 @@ export async function reverseMovementAction(input: {
   reason: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const reason = input.reason.trim();
     if (!reason) return { ok: false, error: "A reason is required." };
@@ -139,6 +142,7 @@ export async function moveCapitalAction(
   input: MoveCapitalInput,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const reason = input.reason.trim();
     if (!reason) return { ok: false, error: "A reason is required." };

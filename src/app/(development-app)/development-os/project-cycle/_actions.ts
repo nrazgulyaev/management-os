@@ -18,6 +18,7 @@ import {
   buildCurrentCycleContext,
 } from "@/lib/development/server/project-cycle/cycle-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const PATH = "/development-os/project-cycle";
 
@@ -44,6 +45,7 @@ export async function generateCycleRecommendationAction(): Promise<
   { ok: true; recommendationCode: string | null } | { ok: false; error: string }
 > {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const context = await buildCurrentCycleContext();
     const row = await generateCycleRecommendation({ context });
@@ -65,6 +67,7 @@ export async function reviewCycleRecommendationAction(input: {
   operatorNotes?: string | null;
 }): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await reviewCycleRecommendation(input);
     revalidatePath(PATH);
@@ -99,6 +102,7 @@ export async function createPayrollPeriodAction(
   input: CreatePayrollPeriodFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const allocations = (input.allocations ?? [])
       .filter((a) => a.projectId)
@@ -162,6 +166,7 @@ export async function trackTeamCapacityAction(
   input: TrackCapacityFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const allocations = (input.allocations ?? [])
       .filter((a) => a.projectId)

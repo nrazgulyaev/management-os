@@ -11,6 +11,7 @@
 import { revalidatePath } from "next/cache";
 import { overrideUnitAllocation } from "@/lib/development/server/profitability/profitability-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const PATH = "/development-os/profitability";
 
@@ -58,6 +59,7 @@ export async function overrideUnitAllocationAction(
   input: OverrideAllocationFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const notes = (input.notes ?? "").trim();
     if (!notes) {

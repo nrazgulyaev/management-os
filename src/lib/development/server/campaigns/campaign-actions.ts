@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db/client";
 import { campaigns, campaignCosts } from "@/lib/db/schema/marketing";
 import { requireOrgId } from "@/features/auth/require-org";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const createCampaignSchema = z.object({
   campaignCode: z.string().min(2).max(80),
@@ -21,6 +22,7 @@ const createCampaignSchema = z.object({
 
 export async function createCampaign(input: z.input<typeof createCampaignSchema>) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = createCampaignSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -55,6 +57,7 @@ export async function transitionCampaignStatus(args: {
     | "archived";
 }) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
   const organizationId = await requireOrgId();
@@ -92,6 +95,7 @@ const recordCostSchema = z.object({
 
 export async function recordCampaignCost(input: z.input<typeof recordCostSchema>) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = recordCostSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };

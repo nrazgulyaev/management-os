@@ -11,6 +11,7 @@ import {
   transitionCashflowForecast,
 } from "@/lib/development/server/cashflow/cashflow-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const PATH = "/development-os/cashflow-forecast";
 
@@ -29,6 +30,7 @@ export async function generateForecastAction(
   input: GenerateForecastInput,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await generateCashflowForecast(input);
     revalidatePath(PATH);
@@ -44,6 +46,7 @@ export async function transitionForecastAction(
   to: "draft" | "active" | "archived" | "superseded",
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await transitionCashflowForecast({ forecastId, to });
     revalidatePath(PATH);

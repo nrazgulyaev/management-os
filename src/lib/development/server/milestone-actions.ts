@@ -9,6 +9,7 @@ import { DEVELOPMENT_APP_PATH } from "@/lib/development/constants";
 import { requireOrgId } from "@/features/auth/require-org";
 import { advanceGroupToInPayment } from "./contract-payment-state";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const triggerSchema = z.object({ milestoneId: z.string().uuid() });
 
@@ -16,6 +17,7 @@ export async function triggerMilestonePreInvoice(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = triggerSchema.safeParse({
     milestoneId: formData.get("milestoneId"),
   });
@@ -43,6 +45,7 @@ export async function triggerMilestoneInvoice(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = triggerSchema.safeParse({
     milestoneId: formData.get("milestoneId"),
   });
@@ -82,6 +85,7 @@ export async function recordMilestonePayment(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string; nowPaid?: boolean }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = recordPaymentSchema.safeParse({
     milestoneId: formData.get("milestoneId"),
     amountUsdMinor: formData.get("amountUsdMinor"),
@@ -144,6 +148,7 @@ export async function markMilestoneOverdue(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = triggerSchema.safeParse({
     milestoneId: formData.get("milestoneId"),
   });
@@ -175,6 +180,7 @@ export async function waiveMilestone(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = waiveSchema.safeParse({
     milestoneId: formData.get("milestoneId"),
     reason: formData.get("reason"),

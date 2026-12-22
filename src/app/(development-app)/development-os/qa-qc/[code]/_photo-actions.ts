@@ -13,6 +13,7 @@
 import { revalidatePath } from "next/cache";
 import { deleteQaQcPhoto } from "@/lib/development/server/qa-qc/qa-qc-photo-upload-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -21,6 +22,7 @@ export async function deleteQaQcPhotoAction(
   issueCode: string,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await deleteQaQcPhoto({ photoId });
     revalidatePath(

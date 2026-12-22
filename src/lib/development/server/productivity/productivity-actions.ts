@@ -9,6 +9,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 
 import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 const logSchema = z.object({
   projectId: z.string().uuid(),
   taskId: z.string().uuid().optional(),
@@ -33,6 +34,7 @@ const logSchema = z.object({
 
 export async function recordProductivityLog(input: z.input<typeof logSchema>) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = logSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -90,6 +92,7 @@ export async function editProductivityLog(
   input: z.input<typeof editLogSchema>,
 ) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = editLogSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -137,6 +140,7 @@ export async function editProductivityLog(
 
 export async function deleteProductivityLog(input: { id: string }) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const id = z.string().uuid().safeParse(input.id);
   if (!id.success) return { ok: false as const, error: "Invalid id" };
   const db = getDb();

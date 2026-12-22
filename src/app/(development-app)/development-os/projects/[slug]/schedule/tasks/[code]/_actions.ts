@@ -15,6 +15,7 @@ import {
   setTaskDependency,
 } from "@/lib/development/server/schedule/schedule-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 type TaskStatus =
   | "planned"
@@ -41,6 +42,7 @@ export async function updateProjectTaskAction(input: {
   notes?: string | null;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await updateProjectTask(input);
     return { ok: true };
@@ -58,6 +60,7 @@ export async function setTaskProgressAction(input: {
   progressPercentage: number;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await setTaskProgress(input);
     return { ok: true };
@@ -75,6 +78,7 @@ export async function completeTaskAction(input: {
   actualFinish?: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await completeTask(input);
     return { ok: true };
@@ -96,6 +100,7 @@ export async function addTaskDependencyAction(input: {
   lagDays?: number;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await setTaskDependency({
       predecessorId: input.predecessorId,

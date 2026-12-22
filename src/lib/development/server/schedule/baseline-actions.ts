@@ -10,6 +10,7 @@ import {
 } from "@/lib/db/schema/schedule-sophistication";
 import { requireOrgId } from "@/features/auth/require-org";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const createBaselineSchema = z.object({
   projectId: z.string().uuid(),
@@ -27,6 +28,7 @@ const createBaselineSchema = z.object({
  */
 export async function createBaseline(input: z.input<typeof createBaselineSchema>) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = createBaselineSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -137,6 +139,7 @@ const upsertVarianceSchema = z.object({
 
 export async function upsertVariance(input: z.input<typeof upsertVarianceSchema>) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = upsertVarianceSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };

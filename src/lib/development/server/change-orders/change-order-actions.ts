@@ -18,6 +18,7 @@ import {
   type ApprovalThresholdRow,
 } from "../procurement/approval-helpers";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const INITIATION_TYPES = [
   "arconique_internal",
@@ -226,6 +227,7 @@ export async function lookupChangeOrderApproval(input: {
   thresholds: ApprovalThresholdRow[];
 }) {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   // HF-5: scope the read by organization_id so a cross-org change-order id
   // cannot be probed for its approval requirement.

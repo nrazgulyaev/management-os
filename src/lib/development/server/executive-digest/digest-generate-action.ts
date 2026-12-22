@@ -16,6 +16,7 @@ import { z } from "zod";
 import { getLatestCompanySnapshot } from "../executive/metrics-queries";
 import { generateDigest } from "./digest-actions";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const inputSchema = z.object({
   digestType: z.enum(["weekly", "monthly", "quarterly", "on_demand"]),
@@ -82,6 +83,7 @@ export async function generateDigestFromUI(
   input: z.input<typeof inputSchema>,
 ): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) {
     return {

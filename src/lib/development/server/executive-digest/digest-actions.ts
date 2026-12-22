@@ -12,6 +12,7 @@ import {
   type DigestContext,
 } from "./digest-helpers";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const codeSchema = z.string().min(2).max(80);
 
@@ -21,6 +22,7 @@ export async function generateDigest(args: {
   metricsSnapshotId?: string;
 }): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   // TENANT-1: generateDigest is called from both user actions and from
@@ -75,6 +77,7 @@ export async function approveDigest(args: {
   userId: string;
 }): Promise<{ ok: boolean; error?: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const code = codeSchema.parse(args.digestCode);
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
@@ -105,6 +108,7 @@ export async function distributeDigest(args: {
   recipients: Array<{ recipientType: string; recipientId: string }>;
 }): Promise<{ ok: boolean; error?: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const code = codeSchema.parse(args.digestCode);
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
@@ -147,6 +151,7 @@ export async function editDigestSection(args: {
   content: string;
 }): Promise<{ ok: boolean; error?: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const code = codeSchema.parse(args.digestCode);
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };

@@ -15,6 +15,7 @@ import { releasePoCommitment } from "@/lib/development/server/procurement/po-enc
 
 import { assertRefsInOrg } from "@/lib/development/server/org-ownership";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 /**
  * Material PO + delivery flow. Both `createMaterialPO` and
  * `recordMaterialDelivery` are atomic — parent + line items in a
@@ -208,6 +209,7 @@ export async function recordMaterialDelivery(
   linesUpdated: number;
 }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = deliveryCreateSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();
@@ -355,6 +357,7 @@ export async function markDeliveryQualityChecked(
   input: z.input<typeof qualitySchema>,
 ): Promise<void> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = qualitySchema.parse(input);
   const db = requireDb();
   const organizationId = await requireOrgId();

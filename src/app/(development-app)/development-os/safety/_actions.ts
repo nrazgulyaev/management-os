@@ -11,12 +11,14 @@ import {
 } from "@/lib/development/server/safety-actions";
 import type { SafetyStatus } from "@/lib/development/constants/safety-constants";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 export async function setSafetyStatusAction(
   id: string,
   status: SafetyStatus,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await setSafetyIncidentStatus(id, status);
     return { ok: true };
@@ -31,6 +33,7 @@ export async function resolveSafetyAction(
   resolutionNotes: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await resolveSafetyIncident(id, resolutionNotes);
     return { ok: true };

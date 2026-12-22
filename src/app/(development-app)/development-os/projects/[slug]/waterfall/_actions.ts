@@ -15,6 +15,7 @@ import {
   deactivateWaterfallRule,
 } from "@/lib/development/server/waterfall/waterfall-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 type RuleType =
   | "generic_50_50"
@@ -42,6 +43,7 @@ export async function createWaterfallRuleAction(input: {
   notes?: string | null;
 }): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     let ruleParameters: Record<string, unknown> = {};
     const raw = (input.ruleParametersJson ?? "").trim();
@@ -85,6 +87,7 @@ export async function updateWaterfallRuleParametersAction(input: {
   ruleParametersJson: string;
 }): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const raw = (input.ruleParametersJson ?? "").trim();
     let ruleParameters: Record<string, unknown> = {};
@@ -117,6 +120,7 @@ export async function deactivateWaterfallRuleAction(input: {
   id: string;
 }): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await deactivateWaterfallRule({ id: input.id });
     rev(input.slug);

@@ -32,6 +32,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { recordConversion } from "@/lib/marketing/service";
 import { autoEnrollNewLead } from "./sales/nurture-enroll";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const createLeadSchema = z
   .object({
@@ -91,6 +92,7 @@ export type CreateLeadResult =
 
 export async function createLead(formData: FormData): Promise<CreateLeadResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = createLeadSchema.safeParse({
     fullName: formData.get("fullName"),
     email: formData.get("email") ?? "",

@@ -16,6 +16,7 @@ import {
   transitionToNewStructure,
 } from "@/lib/development/server/company-structure/company-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 type StructureType =
   | "arconique_owned"
@@ -63,6 +64,7 @@ export async function createCompanyStructureAction(input: {
   shareholders: ShareholderInput[];
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const { structure } = await createCompanyStructure({
       projectId: input.projectId,
@@ -106,6 +108,7 @@ export async function addCompanyShareholderAction(input: {
   isManagingParty?: boolean;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await addCompanyShareholder({
       structureId: input.structureId,
@@ -138,6 +141,7 @@ export async function updateCompanyShareholderAction(input: {
   isManagingParty?: boolean;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await updateCompanyShareholder({
       shareholderId: input.shareholderId,
@@ -165,6 +169,7 @@ export async function activateCompanyStructureAction(input: {
   slug: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await transitionToNewStructure({
       projectId: input.projectId,

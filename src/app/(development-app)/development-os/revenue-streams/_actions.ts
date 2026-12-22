@@ -14,6 +14,7 @@ import {
   deleteRevenueStream,
 } from "@/lib/development/server/revenue-streams/revenue-stream-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 type StreamType =
   | "hotel_room_revenue"
@@ -50,6 +51,7 @@ export async function createRevenueStreamAction(
   input: CreateRevenueStreamFormInput,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await createRevenueStream({
       assetId: input.assetId,
@@ -96,6 +98,7 @@ export async function updateRevenueStreamAction(
   input: UpdateRevenueStreamFormInput,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await updateRevenueStream({
       id: input.id,
@@ -126,6 +129,7 @@ export async function deleteRevenueStreamAction(
   id: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await deleteRevenueStream(id);
     revalidatePath("/development-os/revenue-streams");

@@ -20,6 +20,7 @@ import {
   recordResidualUnitSold,
 } from "@/lib/development/server/residual-inventory/residual-actions";
 import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const LIST_PATH = "/development-os/residual-inventory";
 
@@ -67,6 +68,7 @@ export async function markUnitAsResidualAction(
   input: MarkResidualFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const method = input.activeValuationMethod as ValuationMethod;
     if (!VALUATION_METHODS.includes(method)) {
@@ -135,6 +137,7 @@ export async function allocateResidualOwnershipAction(
   input: AllocateOwnershipFormInput,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const method = input.settlementMethod as SettlementMethod;
     if (!SETTLEMENT_METHODS.includes(method)) {
@@ -187,6 +190,7 @@ export async function transferResidualUnitToManagementAction(
   residualUnitId: string,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await transferResidualUnitToManagement({ residualUnitId });
     revalidatePath(`${LIST_PATH}/${residualUnitId}`);
@@ -203,6 +207,7 @@ export async function recordResidualUnitSoldAction(
   soldPriceMajor: string,
 ): Promise<ActionResult> {
   return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const minor = majorToMinorOrNull(soldPriceMajor);
     if (minor == null) {

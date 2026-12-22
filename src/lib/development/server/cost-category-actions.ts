@@ -6,6 +6,7 @@ import { requireDb } from "@/lib/db/client";
 import { devCostCategories } from "@/lib/db/schema/dev-finance";
 import { requireOrgId } from "@/features/auth/require-org";
 import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 // HF-5: same multi-tenant fix pattern as bank-account-actions.ts.
 async function requireDefaultOrgId(): Promise<string> {
@@ -41,6 +42,7 @@ export async function createCostCategory(
   input: z.input<typeof createSchema>,
 ): Promise<{ id: string; categoryCode: string }> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = createSchema.parse(input);
   const db = requireDb();
   const organizationId = await requireDefaultOrgId();
@@ -72,6 +74,7 @@ export async function updateCostCategory(
   input: z.input<typeof updateSchema>,
 ): Promise<void> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = updateSchema.parse(input);
   const db = requireDb();
   const updates: Record<string, unknown> = { updatedAt: new Date() };
@@ -98,6 +101,7 @@ export async function updateCostCategory(
 
 export async function deactivateCostCategory(id: string): Promise<void> {
   return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   const organizationId = await requireDefaultOrgId();
   // Check no active children (scoped to this org).
