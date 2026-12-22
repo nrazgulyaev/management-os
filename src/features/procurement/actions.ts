@@ -14,7 +14,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
-import { applyMovement } from "@/features/inventory/actions";
+import { applyMovement } from "@/features/inventory/apply-movement";
 import {
   PO_TRANSITIONS,
   PR_TRANSITIONS,
