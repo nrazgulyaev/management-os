@@ -32,7 +32,7 @@ export default async function ProvidersPage() {
   }
   const rows = await safeQuery(
     "payments-providers.listPaymentProviderAccounts",
-    listPaymentProviderAccounts(orgId ?? undefined),
+    orgId ? listPaymentProviderAccounts(orgId) : Promise.resolve([]),
     [] as Awaited<ReturnType<typeof listPaymentProviderAccounts>>,
   );
   const connections =

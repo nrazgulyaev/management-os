@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   directBookingDepositEvents,
@@ -20,6 +20,11 @@ import {
   type DepositPolicy,
   type DepositStatus,
 } from "./deposits-pure";
+import {
+  depositEventOwnedByOrg,
+  depositOwnedByOrg,
+  providerAccountUsableByOrg,
+} from "./org-scope";
 import { selectPaymentProvider } from "@/features/payments/provider-selector";
 import type { ProviderKey } from "@/features/payments/provider-types";
 
@@ -30,10 +35,8 @@ import type { ProviderKey } from "@/features/payments/provider-types";
 export async function getDepositById(
   id: string,
   /**
-   * TENANCY: when provided, a deposit owned by another org returns null so
-   * the by-id detail page renders notFound. NULL-org legacy rows (migration
-   * 0151 backfill) stay visible. Internal callers that already re-guard the
-   * deposit's org may omit it.
+   * TENANCY: every tenant caller passes it, so a deposit of another company
+   * returns null. Only internal chains that already hold a verified id omit it.
    */
   organizationId?: string,
 ): Promise<DirectBookingDeposit | null> {
@@ -46,10 +49,7 @@ export async function getDepositById(
       organizationId
         ? and(
             eq(directBookingDeposits.id, id),
-            or(
-              eq(directBookingDeposits.organizationId, organizationId),
-              isNull(directBookingDeposits.organizationId),
-            ),
+            depositOwnedByOrg(organizationId),
           )
         : eq(directBookingDeposits.id, id),
     )
@@ -62,7 +62,7 @@ export async function getDepositForRequest(
   /**
    * TENANCY: when provided, a deposit whose org differs from the caller is
    * not returned (defence-in-depth for callers whose parent request id may
-   * not be org-verified upstream). NULL-org legacy rows stay visible.
+   * not be org-verified upstream).
    */
   organizationId?: string,
 ): Promise<DirectBookingDeposit | null> {
@@ -75,10 +75,7 @@ export async function getDepositForRequest(
       organizationId
         ? and(
             eq(directBookingDeposits.requestId, requestId),
-            or(
-              eq(directBookingDeposits.organizationId, organizationId),
-              isNull(directBookingDeposits.organizationId),
-            ),
+            depositOwnedByOrg(organizationId),
           )
         : eq(directBookingDeposits.requestId, requestId),
     )
@@ -107,23 +104,16 @@ export interface DepositRow {
   holdCode: string | null;
 }
 
-export async function listDirectBookingDeposits(opts?: {
+export async function listDirectBookingDeposits(opts: {
   status?: DepositStatus;
   limit?: number;
-  /** TENANCY: scope to one org (+ NULL legacy). Page passes requireOrgId(). */
-  organizationId?: string;
+  /** TENANCY: required. Page passes requireOrgId(). */
+  organizationId: string;
 }): Promise<DepositRow[]> {
   const db = getDb();
   if (!db) return [];
-  const filters = [];
-  if (opts?.organizationId)
-    filters.push(
-      or(
-        eq(directBookingDeposits.organizationId, opts.organizationId),
-        isNull(directBookingDeposits.organizationId),
-      ),
-    );
-  if (opts?.status)
+  const filters = [depositOwnedByOrg(opts.organizationId)];
+  if (opts.status)
     filters.push(eq(directBookingDeposits.status, opts.status));
   const rows = await db
     .select({
@@ -140,9 +130,9 @@ export async function listDirectBookingDeposits(opts?: {
       directBookingHolds,
       eq(directBookingHolds.id, directBookingDeposits.holdId),
     )
-    .where(filters.length > 0 ? and(...filters) : undefined)
+    .where(and(...filters))
     .orderBy(desc(directBookingDeposits.createdAt))
-    .limit(opts?.limit ?? 200);
+    .limit(opts.limit ?? 200);
   return rows.map((r) => ({
     deposit: r.deposit,
     requestCode: r.requestCode ?? null,
@@ -154,8 +144,8 @@ export async function listDepositEvents(
   depositId: string,
   limit = 100,
   /**
-   * TENANCY: when provided, a foreign deposit's timeline never loads. NULL-org
-   * legacy events stay visible. The [id] page passes requireOrgId().
+   * TENANCY: when provided, a foreign deposit's timeline never loads.
+   * The [id] page passes requireOrgId().
    */
   organizationId?: string,
 ): Promise<DirectBookingDepositEvent[]> {
@@ -168,10 +158,7 @@ export async function listDepositEvents(
       organizationId
         ? and(
             eq(directBookingDepositEvents.depositId, depositId),
-            or(
-              eq(directBookingDepositEvents.organizationId, organizationId),
-              isNull(directBookingDepositEvents.organizationId),
-            ),
+            depositEventOwnedByOrg(organizationId),
           )
         : eq(directBookingDepositEvents.depositId, depositId),
     )
@@ -180,32 +167,25 @@ export async function listDepositEvents(
 }
 
 export async function listPaymentProviderAccounts(
-  /** TENANCY: scope to one org (+ NULL legacy). PSP creds are sensitive. */
-  organizationId?: string,
+  /** TENANCY: required. PSP creds are sensitive. */
+  organizationId: string,
 ): Promise<PaymentProviderAccount[]> {
   const db = getDb();
   if (!db) return [];
   return db
     .select()
     .from(paymentProviderAccounts)
-    .where(
-      organizationId
-        ? or(
-            eq(paymentProviderAccounts.organizationId, organizationId),
-            isNull(paymentProviderAccounts.organizationId),
-          )
-        : undefined,
-    )
+    .where(providerAccountUsableByOrg(organizationId))
     .orderBy(paymentProviderAccounts.providerKey);
 }
 
 export async function getActiveProviderAccount(
   providerKey: ProviderKey,
   /**
-   * TENANCY: when provided, a deposit can never attach to another org's
-   * active PSP account. NULL-org legacy accounts stay usable.
+   * TENANCY: a deposit can never attach to another org's PSP account. Null
+   * (a deposit nobody owns) matches the platform manual stub only.
    */
-  organizationId?: string,
+  organizationId: string | null,
 ): Promise<PaymentProviderAccount | null> {
   const db = getDb();
   if (!db) return null;
@@ -216,40 +196,31 @@ export async function getActiveProviderAccount(
       and(
         eq(paymentProviderAccounts.providerKey, providerKey),
         eq(paymentProviderAccounts.status, "active"),
-        ...(organizationId
-          ? [
-              or(
-                eq(paymentProviderAccounts.organizationId, organizationId),
-                isNull(paymentProviderAccounts.organizationId),
-              ),
-            ]
-          : []),
+        organizationId
+          ? providerAccountUsableByOrg(organizationId)
+          : and(
+              isNull(paymentProviderAccounts.organizationId),
+              eq(paymentProviderAccounts.providerKey, "manual_stub"),
+            ),
       ),
     )
     .limit(1);
   return row ?? null;
 }
 
-export async function listPaymentWebhookEvents(opts?: {
+export async function listPaymentWebhookEvents(opts: {
   limit?: number;
-  /** TENANCY: scope to one org (+ NULL legacy). Pages pass requireOrgId(). */
-  organizationId?: string;
+  /** TENANCY: required. An event with no org is a platform (billing) event. */
+  organizationId: string;
 }): Promise<PaymentWebhookEvent[]> {
   const db = getDb();
   if (!db) return [];
   return db
     .select()
     .from(paymentWebhookEvents)
-    .where(
-      opts?.organizationId
-        ? or(
-            eq(paymentWebhookEvents.organizationId, opts.organizationId),
-            isNull(paymentWebhookEvents.organizationId),
-          )
-        : undefined,
-    )
+    .where(eq(paymentWebhookEvents.organizationId, opts.organizationId))
     .orderBy(desc(paymentWebhookEvents.createdAt))
-    .limit(opts?.limit ?? 200);
+    .limit(opts.limit ?? 200);
 }
 
 // =============================================================================
@@ -350,7 +321,7 @@ export async function ensureDepositForRequest(
   // TENANCY: a deposit can only attach to its own org's active PSP account.
   const providerAccount = await getActiveProviderAccount(
     providerKey,
-    organizationId ?? undefined,
+    organizationId,
   );
   const code = await pickUniqueDepositCode(db);
 
@@ -455,8 +426,8 @@ export interface DepositMetrics {
 }
 
 export async function getDepositMetrics(
-  /** TENANCY: scope KPI counts/sums to one org (+ NULL legacy). */
-  organizationId?: string,
+  /** TENANCY: required. */
+  organizationId: string,
 ): Promise<DepositMetrics> {
   const db = getDb();
   if (!db) {
@@ -483,14 +454,7 @@ export async function getDepositMetrics(
       currency: sql<string | null>`MIN(${directBookingDeposits.currency}) FILTER (WHERE ${directBookingDeposits.status} IN ('paid','manually_marked_paid'))`,
     })
     .from(directBookingDeposits)
-    .where(
-      organizationId
-        ? or(
-            eq(directBookingDeposits.organizationId, organizationId),
-            isNull(directBookingDeposits.organizationId),
-          )
-        : undefined,
-    );
+    .where(depositOwnedByOrg(organizationId));
 
   const total = agg?.totalMinor ? BigInt(agg.totalMinor) : 0n;
   return {

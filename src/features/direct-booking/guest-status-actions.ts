@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   directBookingHolds,
@@ -30,6 +30,11 @@ import {
   setThreadStatus,
 } from "./guest-messages";
 import type { ActionResult } from "@/features/projects/actions";
+import {
+  depositOwnedByOrg,
+  holdOwnedByOrg,
+  requestOwnedByOrg,
+} from "./org-scope";
 
 // -----------------------------------------------------------------------------
 // TENANCY guards — the rebuild/queue services intentionally stay org-agnostic
@@ -37,10 +42,10 @@ import type { ActionResult } from "@/features/projects/actions";
 // the form-supplied entity belongs to the caller's org BEFORE invoking those
 // services, so an operator cannot force a snapshot rebuild / inject a guest
 // notification over another tenant's hold (and read its money fields back).
-// Nullable legacy org rows (pre-0153 backfill) are still accepted.
+// Unstamped legacy rows resolve through their hold / villa (org-scope.ts).
 // -----------------------------------------------------------------------------
 
-/** True if a hold exists and belongs to the caller's org (or is legacy-NULL). */
+/** True if a hold exists and belongs to the caller's org. */
 async function holdInOrg(holdId: string, organizationId: string): Promise<boolean> {
   const db = getDb();
   if (!db) return false;
@@ -50,10 +55,7 @@ async function holdInOrg(holdId: string, organizationId: string): Promise<boolea
     .where(
       and(
         eq(directBookingHolds.id, holdId),
-        or(
-          isNull(directBookingHolds.organizationId),
-          eq(directBookingHolds.organizationId, organizationId),
-        ),
+        holdOwnedByOrg(organizationId),
       ),
     )
     .limit(1);
@@ -72,10 +74,7 @@ async function requestInOrg(
     .where(
       and(
         eq(directBookingRequests.id, requestId),
-        or(
-          isNull(directBookingRequests.organizationId),
-          eq(directBookingRequests.organizationId, organizationId),
-        ),
+        requestOwnedByOrg(organizationId),
       ),
     )
     .limit(1);
@@ -94,10 +93,7 @@ async function depositInOrg(
     .where(
       and(
         eq(directBookingDeposits.id, depositId),
-        or(
-          isNull(directBookingDeposits.organizationId),
-          eq(directBookingDeposits.organizationId, organizationId),
-        ),
+        depositOwnedByOrg(organizationId),
       ),
     )
     .limit(1);
@@ -117,10 +113,7 @@ async function bookingInOrg(
     .where(
       and(
         eq(directBookingRequests.bookingId, bookingId),
-        or(
-          isNull(directBookingRequests.organizationId),
-          eq(directBookingRequests.organizationId, organizationId),
-        ),
+        requestOwnedByOrg(organizationId),
       ),
     )
     .limit(1);

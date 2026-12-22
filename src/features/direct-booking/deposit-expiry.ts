@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull, lt, inArray, or } from "drizzle-orm";
+import { and, eq, lt, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   directBookingDepositEvents,
@@ -15,6 +15,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { queueNotification } from "@/features/notifications/services";
 import { releaseInternalHoldBlockForDirectHold } from "./availability";
 import { shouldExpireDeposit } from "./finance-pure";
+import { depositOwnedByOrg } from "./org-scope";
 import { syncGuestStatusForChain } from "./guest-status-lifecycle";
 
 /**
@@ -73,11 +74,7 @@ export async function expireDeposit(
       organizationId
         ? and(
             eq(directBookingDeposits.id, depositId),
-            // NULL org = legacy pre-backfill row, allowed for the internal caller.
-            or(
-              eq(directBookingDeposits.organizationId, organizationId),
-              isNull(directBookingDeposits.organizationId),
-            ),
+            depositOwnedByOrg(organizationId),
           )
         : eq(directBookingDeposits.id, depositId),
     )

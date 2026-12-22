@@ -27,7 +27,8 @@ import {
   calculateBalanceDue,
   directBookingFinanceStatusLabel,
 } from "@/features/direct-booking/finance-pure";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { holdChildOwnedByOrg } from "@/features/direct-booking/org-scope";
 import { getDb } from "@/lib/db/client";
 import {
   directBookingGuestStatusSnapshots,
@@ -95,19 +96,17 @@ export default async function DirectBookingRequestDetailPage({
   if (db) {
     // TENANCY: these three selects key off the now-org-verified request
     // (r.id / r.holdId came from getRequestDetailById, which is org-gated).
-    // AND the caller's org into each as defence-in-depth. The org column is a
-    // nullable legacy anchor (migration 0153) — a pre-backfill NULL row tied to
-    // the verified request is still surfaced; only a set-but-mismatched org is
-    // excluded.
+    // AND the caller's org into each as defence-in-depth.
     const [snap] = await db
       .select()
       .from(directBookingGuestStatusSnapshots)
       .where(
         and(
           eq(directBookingGuestStatusSnapshots.holdId, r.holdId),
-          or(
-            isNull(directBookingGuestStatusSnapshots.organizationId),
-            eq(directBookingGuestStatusSnapshots.organizationId, organizationId),
+          holdChildOwnedByOrg(
+            directBookingGuestStatusSnapshots.organizationId,
+            directBookingGuestStatusSnapshots.holdId,
+            organizationId,
           ),
         ),
       )
@@ -119,9 +118,10 @@ export default async function DirectBookingRequestDetailPage({
       .where(
         and(
           eq(directBookingGuestNotifications.requestId, r.id),
-          or(
-            isNull(directBookingGuestNotifications.organizationId),
-            eq(directBookingGuestNotifications.organizationId, organizationId),
+          holdChildOwnedByOrg(
+            directBookingGuestNotifications.organizationId,
+            directBookingGuestNotifications.holdId,
+            organizationId,
           ),
         ),
       )
@@ -134,9 +134,10 @@ export default async function DirectBookingRequestDetailPage({
       .where(
         and(
           eq(directBookingGuestMessageThreads.requestId, r.id),
-          or(
-            isNull(directBookingGuestMessageThreads.organizationId),
-            eq(directBookingGuestMessageThreads.organizationId, organizationId),
+          holdChildOwnedByOrg(
+            directBookingGuestMessageThreads.organizationId,
+            directBookingGuestMessageThreads.holdId,
+            organizationId,
           ),
         ),
       )
