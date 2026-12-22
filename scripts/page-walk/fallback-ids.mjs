@@ -1,6 +1,9 @@
 // Real ids for dynamic routes that no rendered page links to: route pattern ->
 // [table, column]. A second entry is the parent param (e.g. the project slug).
 export const ID_SOURCES = {
+  "/investor-portal/wallet/[commitmentId]": ["investor_wallets", "commitment_id"],
+  "/development-os/projects/[slug]/risks/[code]": ["project_risks", "risk_code", ["projects", "slug"]],
+  "/development-os/projects/[slug]/schedule/tasks/[code]": ["project_tasks", "task_code", ["projects", "slug"]],
   "/accept-invitation/[token]": ["team_invitations", "token"],
   "/buyer-portal/contract/esign/[id]": ["esign_envelopes", "id"],
   "/buyer-portal/reports/[id]": ["buyer_progress_reports", "id"],
@@ -8,7 +11,7 @@ export const ID_SOURCES = {
   "/dashboard/bookings/[id]/edit": ["bookings", "id"],
   "/dashboard/digests/[id]": ["executive_digests", "id"],
   "/dashboard/direct-bookings/deposits/[id]": ["direct_booking_deposits", "id"],
-  "/dashboard/direct-bookings/reconciliation/[id]": ["direct_booking_deposits", "id"],
+  "/dashboard/direct-bookings/reconciliation/[id]": ["direct_booking_finance_links", "id"],
   "/dashboard/finance/disputes/[id]": ["statement_reconciliation_warnings", "id"],
   "/dashboard/guest-journey/rules/[id]": ["guest_journey_rules", "id"],
   "/dashboard/guest-services/catalog/[id]": ["guest_services", "id"],
@@ -25,7 +28,7 @@ export const ID_SOURCES = {
   "/dashboard/owner-stays/requests/[id]": ["owner_stay_requests", "id"],
   "/dashboard/owners/[id]/access": ["owners", "id"],
   "/dashboard/owners/[id]/edit": ["owners", "id"],
-  "/dashboard/payments/providers/[id]": ["payment_provider_accounts", "id"],
+  "/dashboard/payments/providers/[id]": ["payment_processor_connections", "id"],
   "/dashboard/payroll/runs/[id]": ["payroll_runs", "id"],
   "/dashboard/procurement/orders/[id]": ["purchase_orders", "id"],
   "/dashboard/procurement/requests/[id]": ["purchase_requests", "id"],
@@ -120,6 +123,7 @@ async function value(sql, table, column, orgId) {
 }
 
 export async function fallbackIds(sql, pattern, orgId, fx) {
+  if (fx.ids?.[pattern]) return fx.ids[pattern];
   // agent codes are constants in the app, not rows
   if (pattern === "/development-os/ai-agents/[agentCode]") return ["qs-cost-analyst"];
   if (pattern === "/development-os/agents/[agentCode]") return [await value(sql, "platform_agent_configs", "agent_code", orgId)];

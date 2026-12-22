@@ -28,3 +28,8 @@ rendered but the server logged an error, usually a swallowed query failure),
 
 The leak check looks for text unique to another tenant; a tenant with no data of
 some kind cannot reveal a leak of it.
+
+`link-persona.mjs` (run by the seed, safe to re-run) attaches one record of each
+portal/detail kind to the signed-in persona, so those pages render instead of
+404. Every statement in it must stay inside the rich org: moving a row across
+orgs fakes a leak, and `.next/cache` will keep serving it.

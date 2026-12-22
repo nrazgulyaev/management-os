@@ -6,7 +6,7 @@
 // (KESTREL), their "…B" organisations into a second one (MARLIN), and an EMPTY
 // tenant (OSPREY) is created next to them. Idempotent: a second run only rewrites
 // the personas' tokens and fixtures.json.
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -248,3 +248,6 @@ for (const k of Object.keys(owned)) {
 writeFileSync(path.join(OUT, "fixtures.json"), JSON.stringify({ orgs: { rich: rich.id, other: other.id, empty: empty.id }, personas, tokens, canaries, notes }, null, 1));
 console.log("tokens:", Object.keys(tokens).join(","), "| canaries:", Object.entries(canaries).map(([k, v]) => `${k}=${v.length}`).join(" "), "| notes:", notes);
 await sql.end();
+
+// attach one record of each portal/detail kind to the signed-in persona
+execFileSync(process.execPath, [new URL("./link-persona.mjs", import.meta.url).pathname], { stdio: "inherit", env: process.env });
