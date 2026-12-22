@@ -67,6 +67,32 @@ for (const legacy of [false, true]) {
   check(`${label}: other org cannot reply`, !reply.ok);
 }
 
+// Guest AI concierge sessions: stamped on create, legacy NULL resolved by booking.
+const [walkBooking] = await sql.begin(async (tx) => {
+  await tx`set local session_replication_role = replica`;
+  return tx`insert into bookings (organization_id, booking_code, villa_id, check_in, check_out, nights, gross_amount)
+    values (${A.orgId}, ${"BKW-" + tag}, ${randomUUID()}, '2027-01-10', '2027-01-12', 2, 100) returning id`;
+});
+const [stayToken] = await sql.begin(async (tx) => {
+  await tx`set local session_replication_role = replica`;
+  return tx`insert into guest_stay_tokens (organization_id, booking_id, token_hash, token_prefix, expires_at)
+    values (${A.orgId}, ${walkBooking.id}, ${"pwh" + tag}, 'pwpwpwpw', now() + interval '1 day') returning id`;
+});
+const concierge = await import("../../src/features/guest-ai-concierge/services");
+const sessionId = (await concierge.ensureActiveSession({ guestStayTokenId: stayToken.id, bookingId: walkBooking.id }))!;
+await concierge.appendMessage({ sessionId, role: "user", content: "hello" });
+const [sess] = await sql`select organization_id from guest_ai_concierge_sessions where id = ${sessionId}`;
+const [message] = await sql`select organization_id from guest_ai_concierge_messages where session_id = ${sessionId}`;
+check("concierge session + message stamped with the booking's org", sess.organization_id === A.orgId && message.organization_id === A.orgId);
+for (const legacy of [false, true]) {
+  if (legacy) await sql`update guest_ai_concierge_sessions set organization_id = null where id = ${sessionId}`;
+  const label = legacy ? "legacy NULL org" : "stamped";
+  loginAs(A);
+  check(`${label}: owner sees the session`, (await concierge.listAdminSessions()).some((s) => s.id === sessionId) && !!(await concierge.getAdminSessionDetail(sessionId)).session);
+  loginAs(B);
+  check(`${label}: other org does not`, !(await concierge.listAdminSessions()).some((s) => s.id === sessionId) && !(await concierge.getAdminSessionDetail(sessionId)).session);
+}
+
 loginAs(EMPTY);
 check("empty tenant gets no demo projects", (await getDevelopmentProjects()).length === 0);
 

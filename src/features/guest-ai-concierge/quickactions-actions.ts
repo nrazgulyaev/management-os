@@ -361,6 +361,7 @@ export async function escalateConciergeToOperatorAction(
   const [handoffRow] = await db
     .insert(guestAiHandoffs)
     .values({
+      organizationId: ctx.organizationId,
       guestAiConciergeSessionId: sessionId,
       guestStayTokenId: ctx.guestStayTokenId,
       bookingId: ctx.bookingId,
