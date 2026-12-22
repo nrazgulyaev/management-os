@@ -84,8 +84,9 @@ export async function createGuestJourneyRuleAction(
       status: "active",
       createdBy: me?.id ?? null,
     })
+    .onConflictDoNothing({ target: guestJourneyRules.ruleKey })
     .returning({ id: guestJourneyRules.id });
-  if (!row) return { ok: false, error: "Insert failed." };
+  if (!row) return { ok: false, error: "Rule key already in use." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "guest_journey.rule.create",

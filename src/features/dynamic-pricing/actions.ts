@@ -96,8 +96,9 @@ export async function createPricingRuleSetAction(
         v.maxRateMinor != null ? BigInt(v.maxRateMinor) : null,
       createdBy: me?.id ?? null,
     })
+    .onConflictDoNothing({ target: pricingRuleSets.ruleSetCode })
     .returning({ id: pricingRuleSets.id });
-  if (!row) return { ok: false, error: "Insert failed." };
+  if (!row) return { ok: false, error: "Rule set code already in use." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "dynamic_pricing.rule_set.create",
