@@ -7,6 +7,7 @@ import { bookingConflicts } from "@/lib/db/schema/integrations";
 import { operationTasks } from "@/lib/db/schema/operations";
 import { taskMaterialUsage } from "@/lib/db/schema/inventory";
 import { forEachJobOrganization } from "./per-org";
+import { orgOfProject, orgOfVilla, ownedRow } from "@/lib/tenancy/row-owner";
 import { listLowStockItems } from "@/features/inventory/services";
 import { queueNotification } from "@/features/notifications/services";
 import { recordAuditEvent } from "@/features/audit/services";
@@ -27,28 +28,47 @@ interface DigestSnapshot {
   pendingBridge: number;
 }
 
-async function buildSnapshot(): Promise<DigestSnapshot> {
+const EMPTY_SNAPSHOT: DigestSnapshot = {
+  openConflicts: 0,
+  failedJobs24h: 0,
+  urgentTasks: 0,
+  lowStock: 0,
+  pendingBridge: 0,
+};
+
+const totalOf = (s: DigestSnapshot): number =>
+  s.openConflicts + s.failedJobs24h + s.urgentTasks + s.lowStock + s.pendingBridge;
+
+/** One company's counts. Must run inside that company's job scope. */
+async function buildSnapshot(organizationId: string): Promise<DigestSnapshot> {
   const db = getDb();
-  if (!db) {
-    return {
-      openConflicts: 0,
-      failedJobs24h: 0,
-      urgentTasks: 0,
-      lowStock: 0,
-      pendingBridge: 0,
-    };
-  }
+  if (!db) return { ...EMPTY_SNAPSHOT };
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
   const [conflicts] = await db
     .select({ c: sql<number>`count(*)` })
     .from(bookingConflicts)
-    .where(eq(bookingConflicts.status, "open"));
+    .where(
+      and(
+        eq(bookingConflicts.status, "open"),
+        ownedRow(
+          bookingConflicts.organizationId,
+          organizationId,
+          orgOfVilla(bookingConflicts.villaId),
+        ),
+      ),
+    );
 
   const [failed] = await db
     .select({ c: sql<number>`count(*)` })
     .from(jobRuns)
-    .where(and(eq(jobRuns.status, "failed"), gte(jobRuns.startedAt, oneDayAgo)));
+    .where(
+      and(
+        eq(jobRuns.status, "failed"),
+        gte(jobRuns.startedAt, oneDayAgo),
+        eq(jobRuns.organizationId, organizationId),
+      ),
+    );
 
   const [urgent] = await db
     .select({ c: sql<number>`count(*)` })
@@ -57,24 +77,34 @@ async function buildSnapshot(): Promise<DigestSnapshot> {
       and(
         eq(operationTasks.priority, "urgent"),
         sql`${operationTasks.status} NOT IN ('completed','approved','cancelled')`,
+        ownedRow(
+          operationTasks.organizationId,
+          organizationId,
+          orgOfVilla(operationTasks.villaId),
+          orgOfProject(operationTasks.projectId),
+        ),
       ),
     );
 
   const [pendingBridge] = await db
     .select({ c: sql<number>`count(*)` })
     .from(taskMaterialUsage)
-    .where(eq(taskMaterialUsage.financeBridgeStatus, "pending"));
-
-  // SEC-3b — low stock is org-scoped; this platform-wide digest sums it
-  // over every active org.
-  const perOrgLowStock = await forEachJobOrganization(async () => (await listLowStockItems()).length);
-  const lowStockCount = perOrgLowStock.reduce((n, r) => n + (r.result ?? 0), 0);
+    .where(
+      and(
+        eq(taskMaterialUsage.financeBridgeStatus, "pending"),
+        ownedRow(
+          taskMaterialUsage.organizationId,
+          organizationId,
+          sql`(select _t.organization_id from operation_tasks _t where _t.id = ${taskMaterialUsage.taskId})`,
+        ),
+      ),
+    );
 
   return {
     openConflicts: Number(conflicts?.c ?? 0),
     failedJobs24h: Number(failed?.c ?? 0),
     urgentTasks: Number(urgent?.c ?? 0),
-    lowStock: lowStockCount,
+    lowStock: (await listLowStockItems()).length,
     pendingBridge: Number(pendingBridge?.c ?? 0),
   };
 }
@@ -101,53 +131,60 @@ export async function runNotificationDigestJob(
       error: "DB unavailable",
     };
   }
-  const snapshot = await buildSnapshot();
-  await handle.event("info", "Digest snapshot built", snapshot as unknown as Record<string, unknown>);
-
-  const total =
-    snapshot.openConflicts +
-    snapshot.failedJobs24h +
-    snapshot.urgentTasks +
-    snapshot.lowStock +
-    snapshot.pendingBridge;
-
+  // Each company gets its own counts, addressed to its own staff.
+  const sums: DigestSnapshot = { ...EMPTY_SNAPSHOT };
   let queued = 0;
   let deduped = 0;
-  for (const role of DIGEST_ROLES) {
-    const dedupeKey = digestDedupeKey(role);
-    const result = await queueNotification({
-      // platform-wide by design — system-health digest (failed jobs, conflicts) aggregates across all orgs
-      recipientType: "role",
-      recipientId: undefined,
-      channel: "in_app",
-      templateKey: DIGEST_TEMPLATE,
-      title: `Daily digest · ${total} item${total === 1 ? "" : "s"} need attention`,
-      body: renderBody(snapshot),
-      payload: {
-        ...snapshot,
-        recipientRole: role,
-      },
-      priority: total > 0 ? "normal" : "low",
-      dedupeKey,
-    });
-    if (!result) continue;
-    if (result.status === "queued") queued++;
-    else deduped++;
+  const results = await forEachJobOrganization(async (organizationId) => {
+    const snapshot = await buildSnapshot(organizationId);
+    for (const key of Object.keys(sums) as (keyof DigestSnapshot)[]) {
+      sums[key] += snapshot[key];
+    }
+    const total = totalOf(snapshot);
+    for (const role of DIGEST_ROLES) {
+      const result = await queueNotification({
+        organizationId,
+        recipientType: "role",
+        recipientId: undefined,
+        channel: "in_app",
+        templateKey: DIGEST_TEMPLATE,
+        title: `Daily digest · ${total} item${total === 1 ? "" : "s"} need attention`,
+        body: renderBody(snapshot),
+        payload: {
+          ...snapshot,
+          recipientRole: role,
+        },
+        priority: total > 0 ? "normal" : "low",
+        dedupeKey: `${digestDedupeKey(role)}:${organizationId}`,
+      });
+      if (!result) continue;
+      if (result.status === "queued") queued++;
+      else deduped++;
+    }
+  });
+  for (const r of results) {
+    if (r.error) {
+      await handle.event("error", "Digest failed for organization", {
+        organizationId: r.organizationId,
+        error: r.error,
+      });
+    }
   }
+  await handle.event("info", "Digest snapshots built", sums as unknown as Record<string, unknown>);
 
   await recordAuditEvent({
     actorUserId: null,
     action: "notification.digest.queued",
     entityType: "notification_queue",
     entityId: handle.id,
-    after: { ...snapshot, queued, deduped },
+    after: { ...sums, queued, deduped },
   });
 
   return {
     status: "success",
     summary: `Queued ${queued} digest notification(s); deduped ${deduped}`,
     metrics: {
-      ...snapshot,
+      ...sums,
       queued,
       deduped,
     },
