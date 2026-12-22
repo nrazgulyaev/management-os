@@ -39,7 +39,7 @@ export const BUCKET_DESCRIPTORS: BucketDescriptor[] = [
   {
     name: "arconique-documents",
     privacy: "private",
-    usedBy: "Documents, knowledge base drawings, buyer-portal PDFs.",
+    usedBy: "Documents, knowledge base drawings, buyer-portal PDFs, identity documents.",
     maxSizeMb: 50,
     hasCleanupCron: false,
     hasMetadataStrip: false,
@@ -92,10 +92,21 @@ export const BUCKET_DESCRIPTORS: BucketDescriptor[] = [
     hasMetadataStrip: false,
     declaredAt: "src/features/villas/ensure-villa-photos-bucket.ts",
   },
+  {
+    // Intentionally public: portals, emails and PDFs render the company logo
+    // with a plain URL. Logos only.
+    name: "org-branding",
+    privacy: "public",
+    usedBy: "Company logos for white-label portals, emails and PDFs. Logos only.",
+    maxSizeMb: 2,
+    hasCleanupCron: false,
+    hasMetadataStrip: false,
+    declaredAt: "src/features/branding/ensure-bucket.ts",
+  },
 ];
 
 /** Buckets that are public by design; every other bucket must be private. */
-export const INTENTIONALLY_PUBLIC_BUCKETS: readonly string[] = ["villa-photos"];
+export const INTENTIONALLY_PUBLIC_BUCKETS: readonly string[] = ["villa-photos", "org-branding"];
 
 export function listBuckets(): BucketDescriptor[] {
   return [...BUCKET_DESCRIPTORS];

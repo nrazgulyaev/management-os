@@ -36,7 +36,7 @@ const MIGRATION = "drizzle/0096_plan_packaging.sql";
 const SCHEMA = "src/lib/db/schema/subscriptions.ts";
 const SCRIPT = "scripts/stripe-provision.ts";
 const CHECKOUT = "src/app/api/billing/checkout/route.ts";
-const UPGRADE = "src/app/(dashboard)/dashboard/billing/upgrade/page.tsx";
+const UPGRADE = "src/app/(dashboard)/dashboard/billing/upgrade/upgrade-view.tsx";
 const UPGRADE_BTN =
   "src/app/(dashboard)/dashboard/billing/upgrade/upgrade-button.tsx";
 const PRICING = "src/app/(os-site)/pricing/page.tsx";
