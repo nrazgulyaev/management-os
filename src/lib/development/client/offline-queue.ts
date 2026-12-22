@@ -20,6 +20,14 @@ import {
   type QueuedPhotoState,
   type UploadOutcome,
 } from "./photo-drain";
+import {
+  coalesceTargets,
+  drainFieldOps,
+  nextSeq,
+  resetFailedOps,
+  type FieldOp,
+  type OpStore,
+} from "./field-op-pure";
 
 const DB_NAME = "arconique-offline";
 const DB_VERSION = 1;
@@ -58,8 +66,18 @@ export interface OfflinePhoto extends QueuedPhotoState {
     taskId?: string;
     /** Generic attachment parent (preferred over taskId when set). The
      *  server re-checks the parent belongs to the caller's org. */
-    target?: "task" | "checklist_item" | "maintenance_ticket";
+    target?: "task" | "checklist_item" | "maintenance_ticket" | "inspection_item" | "punch_item";
     targetId?: string;
+    /** Wave 11 B — offline field sync. `inspection_item` / `punch_item` photos are
+     *  uploaded by their own request -> PUT -> register actions. */
+    /** Dependency group (inspection id, or the punch snag's client op id). */
+    group?: string;
+    /** For a snag created offline: its client op id (resolved server-side). */
+    targetClientId?: string;
+    photoKind?: "before" | "after";
+    /** App-user id that queued it; the server refuses a different login. */
+    owner?: string;
+    fileName?: string;
     /** Stage 11.B.2 — geo fix at capture time (from <GeoCheckIn>). */
     geo?: {
       lat: number;
@@ -142,7 +160,8 @@ export async function getPendingActions(): Promise<OfflineAction[]> {
   return new Promise<OfflineAction[]>((resolve, reject) => {
     const tx = db.transaction(QUEUE_STORE, "readonly");
     const req = tx.objectStore(QUEUE_STORE).getAll();
-    req.onsuccess = () => resolve(req.result as OfflineAction[]);
+    // The shared `queue` store also holds field ops (no endpoint); those drain via drainFieldOps.
+    req.onsuccess = () => resolve((req.result as OfflineAction[]).filter((a) => !!a.endpoint));
     req.onerror = () => reject(req.error);
   });
 }
@@ -222,8 +241,92 @@ export async function updateOfflinePhoto(
   });
 }
 
+// ---------------------------------------------------------------------------
+// Field ops (wave 11 B): inspection answers / completion, punch create / status.
+// Same IndexedDB `queue` store as legacy actions (told apart by `kind`, no
+// `endpoint`); ordering + dependency rules live in field-op-pure.ts.
+// ---------------------------------------------------------------------------
+
+export async function listFieldOps(): Promise<FieldOp[]> {
+  const db = await openDb();
+  return new Promise<FieldOp[]>((resolve, reject) => {
+    const tx = db.transaction(QUEUE_STORE, "readonly");
+    const req = tx.objectStore(QUEUE_STORE).getAll();
+    req.onsuccess = () =>
+      resolve((req.result as Array<FieldOp & { endpoint?: string }>).filter((o) => !o.endpoint && typeof o.kind === "string"));
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * Queue one op. Stable client id (also the server's idempotency key). A newer op
+ * with the same coalesceKey (e.g. the same inspection item) replaces an older
+ * unsent one in the same transaction.
+ */
+export async function enqueueFieldOp(
+  input: Omit<FieldOp, "id" | "seq" | "createdAt"> & { id?: string },
+): Promise<FieldOp> {
+  const db = await openDb();
+  const id = input.id ?? newClientId();
+  const op = await new Promise<FieldOp>((resolve, reject) => {
+    const tx = db.transaction(QUEUE_STORE, "readwrite");
+    const store = tx.objectStore(QUEUE_STORE);
+    const all = store.getAll();
+    let created: FieldOp | null = null;
+    all.onsuccess = () => {
+      const existing = (all.result as Array<FieldOp & { endpoint?: string }>).filter((o) => !o.endpoint && typeof o.kind === "string");
+      const last = existing.reduce((m, o) => Math.max(m, o.seq), 0);
+      created = { ...input, id, seq: nextSeq(last), createdAt: new Date().toISOString() };
+      for (const dup of coalesceTargets(existing, created)) store.delete(dup);
+      store.put(created);
+    };
+    tx.oncomplete = () => (created ? resolve(created) : reject(new Error("enqueue failed")));
+    tx.onerror = () => reject(tx.error);
+  });
+  notifyPhotoQueueChanged();
+  return op;
+}
+
+async function patchFieldOp(id: string, patch: Partial<FieldOp>): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(QUEUE_STORE, "readwrite");
+    const store = tx.objectStore(QUEUE_STORE);
+    const g = store.get(id);
+    g.onsuccess = () => {
+      if (g.result) store.put({ ...g.result, ...patch });
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function discardFieldOp(id: string): Promise<void> {
+  await clearAction(id);
+  notifyPhotoQueueChanged();
+}
+
+const idbOpStore: OpStore = {
+  list: listFieldOps,
+  remove: clearAction,
+  update: patchFieldOp,
+};
+
+/** Photos whose dependency group still has an unsent barrier op (e.g. the snag create) wait. */
+async function photosReady(photos: OfflinePhoto[]): Promise<OfflinePhoto[]> {
+  const withGroup = photos.filter((p) => p.metadata.group);
+  if (withGroup.length === 0) return photos;
+  let blocked = new Set<string>();
+  try {
+    blocked = new Set((await listFieldOps()).filter((o) => o.barrier).map((o) => o.group));
+  } catch {
+    /* no IndexedDB */
+  }
+  return photos.filter((p) => !p.metadata.group || !blocked.has(p.metadata.group));
+}
+
 const idbPhotoStore: PhotoStore<OfflinePhoto> = {
-  list: getPendingPhotos,
+  list: async () => photosReady(await getPendingPhotos()),
   remove: clearPhoto,
   update: updateOfflinePhoto,
 };
@@ -242,6 +345,15 @@ function notifyPhotoQueueChanged() {
   }
 }
 
+/** All queued field work on this device (ops + photos) for one dependency group. */
+export async function getFieldQueueSnapshot(): Promise<{ ops: FieldOp[]; photos: OfflinePhoto[] }> {
+  try {
+    return { ops: await listFieldOps(), photos: await getPendingPhotos() };
+  } catch {
+    return { ops: [], photos: [] };
+  }
+}
+
 export async function getPhotoQueueSummary(): Promise<QueueSummary> {
   try {
     return summarizeQueue(await getPendingPhotos());
@@ -254,6 +366,7 @@ export async function getPhotoQueueSummary(): Promise<QueueSummary> {
 export async function retryFailedPhotos(): Promise<PhotoDrainResult> {
   try {
     await resetFailedPhotos(idbPhotoStore);
+    await resetFailedOps(idbOpStore);
   } catch {
     /* ignore */
   }
@@ -291,14 +404,33 @@ export function drainPendingPhotos(
       };
     }
     notifyPhotoQueueChanged();
-    let r = { uploaded: 0, failed: 0, skipped: 0 };
+    const r = { uploaded: 0, failed: 0, skipped: 0 };
     try {
       const { uploadQueuedPhoto } = await import("./photo-upload-client");
-      r = await drainPhotoQueue<OfflinePhoto>({
-        store: idbPhotoStore,
-        upload: (p): Promise<UploadOutcome> => uploadQueuedPhoto(p),
-        ignoreBackoff: opts.ignoreBackoff,
-      });
+      // Ops first (answers, creates), then photos, then ops again so a queued
+      // completion goes last once everything it depends on has been confirmed.
+      for (let round = 0; round < 3; round++) {
+        let opsSynced = 0;
+        if ((await listFieldOps()).length > 0) {
+          const { handleFieldOp } = await import("./field-op-handlers");
+          const o = await drainFieldOps({
+            store: idbOpStore,
+            handler: handleFieldOp,
+            pendingPhotoGroups: async () => (await getPendingPhotos()).map((p) => p.metadata.group).filter((g): g is string => !!g),
+            ignoreBackoff: opts.ignoreBackoff,
+          });
+          opsSynced = o.synced;
+          r.failed += o.failed;
+        }
+        const ph = await drainPhotoQueue<OfflinePhoto>({
+          store: idbPhotoStore,
+          upload: (p): Promise<UploadOutcome> => uploadQueuedPhoto(p),
+          ignoreBackoff: opts.ignoreBackoff,
+        });
+        r.uploaded += ph.uploaded + opsSynced;
+        r.failed += ph.failed;
+        if (opsSynced === 0 && ph.uploaded === 0) break;
+      }
     } catch {
       /* IndexedDB unavailable */
     }

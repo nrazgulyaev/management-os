@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { requireInternalUser } from "@/features/auth/permissions";
+import { revalueItemSafely } from "../inventory/valuation";
 import { recordAuditEvent } from "@/features/audit/services";
 import {
   devOsInventoryItems,
@@ -214,6 +215,9 @@ export async function recordCycleCount(
         lastMovementAt: new Date(),
       });
     }
+
+    // Perpetual WAC valuation ledger (best-effort, savepointed; never blocks stock).
+    await revalueItemSafely(tx, organizationId, parsed.itemId);
 
     // Atomic with the movement + balance write: pass the txn handle so the
     // audit row commits/rolls back together with the stock adjustment.

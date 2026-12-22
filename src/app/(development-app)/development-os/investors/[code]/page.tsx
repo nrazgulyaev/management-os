@@ -11,6 +11,7 @@ import { getInvestor } from "@/lib/development/server/investors";
 import { getDevelopmentProjects } from "@/lib/development/server/projects";
 import { getInvestorDrafts } from "@/lib/development/server/investor-qa-actions";
 import { InvestorQaPanel } from "@/components/development/investors/investor-qa-panel";
+import { IdentityDocsSection } from "@/components/identity-docs/identity-docs-section";
 import { KycReviewPanel } from "@/components/development/investors/kyc-review-panel";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getKycOverview, listInvestorSignatures } from "@/lib/investor-kyc/core";
@@ -364,6 +365,12 @@ export default async function InvestorDetailPage({
                   ))}
                 </ul>
               )}
+            </div>
+            <div className="mt-4 border-t border-line-soft pt-4">
+              <div className="mb-1 text-[11px] uppercase tracking-wide text-ink-tertiary">
+                Identity documents (private - opening a file is logged)
+              </div>
+              <IdentityDocsSection subjectType="investor" subjectId={investor.id} canReview />
             </div>
             <div className="mt-4 border-t border-line-soft pt-4 text-sm">
               <Link

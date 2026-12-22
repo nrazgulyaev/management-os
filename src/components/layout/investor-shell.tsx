@@ -4,6 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
+import { BrandFooter, BrandLogo } from "@/components/branding/org-branding";
+import type { OrgBrand } from "@/lib/branding/branding-pure";
 import { cn } from "@/lib/utils";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { stopImpersonatingInvestor } from "@/features/investor-portal/impersonation-actions";
@@ -29,9 +31,12 @@ const NAV = [
 export function InvestorShell({
   children,
   ctx,
+  brand,
 }: {
   children: React.ReactNode;
   ctx: InvestorShellContext;
+  /** White-label brand of the viewer's own org (omit = Arconique default). */
+  brand?: OrgBrand | null;
 }) {
   const pathname = usePathname();
   return (
@@ -76,7 +81,13 @@ export function InvestorShell({
       <header className="sticky top-0 z-40 border-b border-line-soft bg-canvas/90 backdrop-blur">
         <div className="max-w-[1240px] mx-auto flex items-center justify-between gap-4 px-6 md:px-8 h-[68px]">
           <div className="flex items-center gap-3">
-            <Logo subtitle="Development OS" title="Arconique Development OS" />
+            <BrandLogo
+              brand={brand}
+              href="/investor-portal"
+              subtitle="Investor portal"
+              title="Arconique Development OS"
+              fallback={<Logo subtitle="Development OS" title="Arconique Development OS" />}
+            />
             <span
               className="rounded-full px-2.5 py-0.5 text-[11px] font-medium"
               style={{ background: "var(--accent-weak)", color: "var(--accent)" }}
@@ -144,6 +155,7 @@ export function InvestorShell({
         </nav>
       </header>
       <main className="max-w-[1240px] mx-auto px-6 md:px-8 py-8">{children}</main>
+      <BrandFooter brand={brand} />
     </div>
   );
 }

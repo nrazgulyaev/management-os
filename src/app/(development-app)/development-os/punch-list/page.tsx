@@ -3,8 +3,9 @@ import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DevelopmentShell } from "@/components/development/development-shell";
-import { AddPunch, PunchStatusButtons } from "@/components/development/punch-list/punch-client";
+import { AddPunch, PunchStatusButtons, PunchSyncBanner } from "@/components/development/punch-list/punch-client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { requireInternalUser } from "@/features/auth/permissions";
 import { safeQuery } from "@/lib/development/safe-query";
 import { listPunchItems, punchCounts, punchOptions, todayIso, unitSummaries } from "@/lib/development/server/punch-list/punch-queries";
 import { PUNCH_STATUSES, PUNCH_TRADES, STATUS_LABEL, isOverdue } from "@/lib/development/punch-list/punch-pure";
@@ -23,6 +24,7 @@ const STATUS_TONE = { open: "warn", in_progress: "info", ready_for_review: "gold
 export default async function PunchListPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const orgId = await requireOrgId();
+  const viewerId = (await requireInternalUser()).appUser?.id ?? "";
   const f = {
     projectId: one(sp.project), villaId: one(sp.unit), status: one(sp.status), trade: one(sp.trade),
     vendorId: one(sp.vendor), overdue: one(sp.overdue) === "1",
@@ -71,8 +73,9 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
         ))}
       </div>
 
+      <div className="mb-3"><PunchSyncBanner viewerId={viewerId} /></div>
       <div className="label mb-2.5">Add snags</div>
-      <Card padding="default"><AddPunch opts={opts} defaultProjectId={f.projectId} defaultVillaId={f.villaId} /></Card>
+      <Card padding="default"><AddPunch opts={opts} viewerId={viewerId} defaultProjectId={f.projectId} defaultVillaId={f.villaId} /></Card>
 
       {units.length > 0 && (
         <>
@@ -144,7 +147,7 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
                       <HandoffBadge tone={STATUS_TONE[r.status as keyof typeof STATUS_TONE] ?? "soft"}>{STATUS_LABEL[r.status as keyof typeof STATUS_LABEL] ?? r.status}</HandoffBadge>
                       {r.rejection_reason && r.status === "open" && <div className="text-[11px] text-danger mt-1">Sent back: {r.rejection_reason}</div>}
                     </td>
-                    <td><PunchStatusButtons id={r.id} status={r.status} /></td>
+                    <td><PunchStatusButtons id={r.id} status={r.status} viewerId={viewerId} /></td>
                   </tr>
                 );
               })}

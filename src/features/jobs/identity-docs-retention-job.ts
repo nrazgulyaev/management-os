@@ -1,0 +1,44 @@
+import "server-only";
+
+import { getDb } from "@/lib/db/client";
+import { runIdentityRetentionForOrg } from "@/lib/identity-docs/core";
+import { runJobPerOrganization } from "./per-org";
+import type { JobOutcome, JobRunHandle } from "./runner";
+
+/**
+ * identity_docs_retention (daily): per organization, deletes identity-document
+ * files (and marks the rows purged) once the org's retention window has passed
+ * - guests: N days after checkout (default 30); buyers/investors only when the
+ * org set a window. Also marks documents past their own expiry date as
+ * expired. Idempotent. When secure storage is not configured it is a DRY RUN:
+ * it only reports what is due and changes nothing.
+ */
+export async function runIdentityDocsRetentionJob(handle: JobRunHandle): Promise<JobOutcome> {
+  const db = getDb();
+  if (!db) {
+    return {
+      status: "failed",
+      summary: "Database is not configured.",
+      metrics: { scanned: 0, purged: 0, failed: 0, markedExpired: 0 },
+      error: "DB unavailable",
+    };
+  }
+  return runJobPerOrganization(handle, async (h, organizationId) => {
+    const r = await runIdentityRetentionForOrg(db, organizationId);
+    if (r.dryRun) {
+      await h.event("warning", "identity retention is a dry run: secure storage is not configured", {
+        organizationId,
+        due: r.scanned,
+      });
+    } else if (r.purged || r.failed) {
+      await h.event("info", "identity documents purged", { organizationId, purged: r.purged, failed: r.failed });
+    }
+    return {
+      status: r.failed > 0 ? (r.purged > 0 ? "partial_success" : "failed") : "success",
+      summary: r.dryRun
+        ? `Dry run (storage not configured): ${r.scanned} due, nothing changed`
+        : `Purged ${r.purged}/${r.scanned} due · ${r.markedExpired} marked expired · ${r.failed} failed`,
+      metrics: { scanned: r.scanned, purged: r.purged, failed: r.failed, markedExpired: r.markedExpired },
+    };
+  });
+}

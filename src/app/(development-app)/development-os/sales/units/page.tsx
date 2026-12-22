@@ -56,6 +56,11 @@ export default async function UnitBoardPage({
             offer link with a locked price and payment plans.
           </p>
         </div>
+        <div className="right">
+          <Link href="/development-os/sales/units/consistency" className="text-[12px] underline text-ink-3">
+            Consistency report
+          </Link>
+        </div>
       </div>
 
       {projects.length > 1 ? (

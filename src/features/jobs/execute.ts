@@ -129,6 +129,7 @@ import { runConciergeCommitmentsJob } from "./concierge-commitments-job";
 import { runTurnoverSlaJob } from "@/features/operations/turnover-sla-job";
 import { runTrialExpiryReminderJob } from "./trial-expiry-reminder-job";
 import { runComplianceExpiryAlertsJob } from "@/features/compliance/job";
+import { runIdentityDocsRetentionJob } from "./identity-docs-retention-job";
 import { ensureDefaultJobDefinitions } from "./services";
 import { acquireJobLock, releaseJobLock } from "./locks";
 import { recordSecurityEvent } from "@/features/security-baseline/security-events";
@@ -285,6 +286,8 @@ export const KNOWN_JOBS = new Set([
   "trial_expiry_reminder",
   // Villa compliance radar — daily expiry alerts
   "compliance_expiry_alerts",
+  // Identity-document retention purge (Wave 11)
+  "identity_docs_retention",
 ]);
 
 export type JobKey =
@@ -399,7 +402,8 @@ export type JobKey =
   | "warm_routes"
   | "trial_status"
   | "trial_expiry_reminder"
-  | "compliance_expiry_alerts";
+  | "compliance_expiry_alerts"
+  | "identity_docs_retention";
 
 /**
  * Dispatch table — maps job key to runner. Cron routes call into this
@@ -689,6 +693,8 @@ export async function executeJob(
         return runTrialExpiryReminderJob(handle);
       case "compliance_expiry_alerts":
         return runComplianceExpiryAlertsJob(handle);
+      case "identity_docs_retention":
+        return runIdentityDocsRetentionJob(handle);
       default:
         // unreachable — KNOWN_JOBS keeps us honest
         throw new Error(`Unhandled job key: ${jobKey}`);

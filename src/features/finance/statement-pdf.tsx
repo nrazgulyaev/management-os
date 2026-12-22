@@ -9,6 +9,8 @@ import {
   renderToBuffer,
 } from "@react-pdf/renderer";
 import * as React from "react";
+import { PdfBrandFooter, PdfBrandHeader } from "@/lib/branding/pdf-brand";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { getStatementById } from "@/features/finance/statement-generation";
 
 /**
@@ -108,12 +110,16 @@ export interface StatementPdfInput {
   villaName: string | null;
   monthLabel: string;
   organizationName: string;
+  /** Trusted org id (from the loaded statement row) for white-label branding. */
+  organizationId?: string;
 }
 
 export async function renderStatementPdf(input: StatementPdfInput): Promise<Buffer> {
   const data = await getStatementById(input.statementId);
   if (!data) throw new Error(`Statement ${input.statementId} not found`);
   const { statement, lines } = data;
+  // Brand of the org the loaded statement belongs to (org-scoped by the caller).
+  const brand = await getOrgBranding(input.organizationId);
 
   // MOCK_MONEY fix — the "Operator fee" headline used to fall back to a
   // hardcoded 0.2 (20%) for EVERY statement (the canonical engine never stores
@@ -141,7 +147,8 @@ export async function renderStatementPdf(input: StatementPdfInput): Promise<Buff
   const doc = (
     <Document>
       <Page size="A4" style={styles.page}>
-        <Text style={styles.brand}>ARCONIQUE</Text>
+        <PdfBrandHeader brand={brand} />
+        {brand.isCustom ? null : <Text style={styles.brand}>ARCONIQUE</Text>}
         <Text style={styles.brandTagline}>
           {input.organizationName} · owner statement
         </Text>
@@ -223,6 +230,7 @@ export async function renderStatementPdf(input: StatementPdfInput): Promise<Buff
           <Text style={styles.footerLine}>
             Content hash: <Text style={styles.hashCode}>{statement.contentHash ?? "—"}</Text>
           </Text>
+          <PdfBrandFooter brand={brand} />
         </View>
       </Page>
     </Document>

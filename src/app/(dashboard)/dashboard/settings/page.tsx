@@ -9,6 +9,7 @@ import {
   Grid3x3,
   Bot,
   Plug,
+  Palette,
   ArrowRight,
 } from "lucide-react";
 import { getCurrentUserContext } from "@/features/auth/permissions";
@@ -138,6 +139,12 @@ export default async function SettingsPage() {
       icon: <Plug className="w-4 h-4" strokeWidth={1.7} />,
       label: "Partner API",
       hint: "REST API for partners: availability, quotes and booking inquiries.",
+    },
+    {
+      href: "/dashboard/settings/branding",
+      icon: <Palette className="w-4 h-4" strokeWidth={1.7} />,
+      label: "Branding",
+      hint: "White-label name, logo and colour for owner/buyer portals, guest app, emails and PDFs.",
     },
   ];
 

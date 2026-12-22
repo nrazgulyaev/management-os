@@ -57,7 +57,7 @@ loginAs(A);
 const hold = await act(() => actions.holdUnitsAction({ villaIds: [seeded.v2], days: 7, note: "Mr. Lee visiting" }));
 check("hold → on_hold", ok(hold) && (await statusOf(seeded.v2)) === "on_hold", JSON.stringify(hold.result ?? hold.error));
 const holdReserved = await act(() => actions.holdUnitsAction({ villaIds: [seeded.v3], days: 7 }));
-check("hold on a reserved unit keeps it reserved", ok(holdReserved) && (await statusOf(seeded.v3)) === "reserved");
+check("hold on a reserved unit is refused (single availability model) and it stays reserved", !ok(holdReserved) && (await statusOf(seeded.v3)) === "reserved", JSON.stringify(holdReserved.result));
 const unrel = await act(() => actions.setUnitsReleaseAction({ villaIds: [seeded.v4], releaseStatus: "not_released" }));
 check("not released", ok(unrel) && (await statusOf(seeded.v4)) === "not_released");
 const clear = await act(() => actions.holdUnitsAction({ villaIds: [seeded.v2], days: 0 }));

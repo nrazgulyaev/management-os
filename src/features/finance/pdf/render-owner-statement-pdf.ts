@@ -8,6 +8,8 @@ import {
   listStatementLines,
 } from "@/features/finance/services";
 import { statementPdfFilename } from "@/features/finance/explanation";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { getStatementExplanationSnapshot } from "@/features/statement-transparency/services";
 
 export interface RenderOptions {
@@ -51,6 +53,8 @@ export async function renderOwnerStatementPdf(
     audience: opts.audience,
     generatedAt,
     explanationSnapshot,
+    // getOwnerStatementById is scoped by requireOrgId(), so this IS the statement's org.
+    brand: await getOrgBranding(await requireOrgId()),
   }) as React.ReactElement<DocumentProps>;
 
   const buffer = await renderToBuffer(element);

@@ -7,6 +7,7 @@ import {
   MessageSquare,
   ShieldCheck,
   Percent,
+  Palette,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DevelopmentShell } from "@/components/development/development-shell";
@@ -15,6 +16,13 @@ export const metadata: Metadata = { title: "Settings · Development OS" };
 export const dynamic = "force-dynamic";
 
 const SETTINGS_CARDS = [
+  {
+    href: "/development-os/settings/branding",
+    Icon: Palette,
+    name: "Branding",
+    description:
+      "White-label name, logo and accent colour for investor/buyer portals, emails and PDF statements. Company admins and directors only.",
+  },
   {
     href: "/development-os/settings/ai-usage",
     Icon: Sparkles,

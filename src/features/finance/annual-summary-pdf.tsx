@@ -2,6 +2,8 @@ import "server-only";
 
 import * as React from "react";
 import { Document, Page, View, Text, StyleSheet, renderToBuffer } from "@react-pdf/renderer";
+import { PdfBrandFooter, PdfBrandHeader } from "@/lib/branding/pdf-brand";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { formatMoneyMinor } from "@/lib/money";
 import { MONTH_NAMES, type AnnualBlock, type AnnualSummary, type MonthTotals } from "./annual-summary-pure";
 
@@ -60,13 +62,17 @@ function Table({ block, currency }: { block: AnnualBlock; currency: string }) {
 
 export async function renderAnnualSummaryPdf(input: {
   organizationName: string;
+  /** Trusted org id (callers pass the org they already scoped by). */
+  organizationId?: string;
   ownerName: string;
   summary: AnnualSummary;
 }): Promise<Buffer> {
   const { summary } = input;
+  const brand = await getOrgBranding(input.organizationId);
   const doc = (
     <Document>
       <Page size="A4" orientation="landscape" style={s.page}>
+        <PdfBrandHeader brand={brand} />
         <Text style={s.h1}>{summary.year} annual summary of monthly statements</Text>
         <Text style={s.sub}>{input.ownerName} · {input.organizationName}</Text>
         <Text style={s.note}>
@@ -87,6 +93,7 @@ export async function renderAnnualSummaryPdf(input: {
               ))}
           </View>
         ))}
+        <PdfBrandFooter brand={brand} />
       </Page>
     </Document>
   );

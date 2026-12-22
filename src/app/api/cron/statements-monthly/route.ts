@@ -202,6 +202,7 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
                 });
                 const send = await sendEmail({
                   to: ownerRow.email,
+                  organizationId: org.id,
                   subject: tpl.subject,
                   html: tpl.html,
                   text: tpl.text,

@@ -110,6 +110,16 @@ const completeUploadSchema = z.object({
   fileName: z.string().min(1).max(255),
   mimeType: z.string().min(1).max(120),
   sizeBytes: z.number().int().positive(),
+  /** Required for the ID / company-deed kinds (shared identity-document store). */
+  identity: z
+    .object({
+      docType: z.string().max(30),
+      country: z.string().max(2).optional().nullable(),
+      expiryDate: z.string().max(10).optional().nullable(),
+      /** Only ever stored masked (last 4). */
+      documentNumber: z.string().max(40).optional().nullable(),
+    })
+    .optional(),
 });
 
 export async function completeInvestorKycUploadAction(
@@ -123,6 +133,9 @@ export async function completeInvestorKycUploadAction(
   if (!admin) return { ok: false, error: "File storage is not configured." };
   const { data: exists } = await admin.storage.from(KYC_BUCKET).exists(parsed.data.path);
   if (!exists) return { ok: false, error: "The file did not reach storage. Upload it again." };
+  if ((parsed.data.docKind === "id_document" || parsed.data.docKind === "company_deed") && !parsed.data.identity) {
+    return { ok: false, error: "Please choose the document type, country and expiry date." };
+  }
   const res = await stageKycDocumentCore(requireDb(), {
     organizationId: scope.organizationId,
     investorId: scope.investorId,

@@ -612,6 +612,11 @@ export const developmentAppNav: NavGroup[] = [
         icon: Package,
       },
       {
+        href: `${DEVELOPMENT_APP_PATH}/inventory/valuation`,
+        label: "Stock valuation",
+        icon: Package,
+      },
+      {
         href: `${DEVELOPMENT_APP_PATH}/qa-qc`,
         label: "QA / QC",
         icon: ShieldCheck,

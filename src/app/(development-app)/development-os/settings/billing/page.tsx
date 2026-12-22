@@ -40,7 +40,7 @@ export default async function DevOsBillingPage() {
       <BillingOverviewPanel
         sub={sub}
         invoices={invoices}
-        upgradeHref="/dashboard/billing/upgrade"
+        upgradeHref="/development-os/settings/billing/upgrade"
         breadcrumb={
           <>
             <Link href="/development-os">Development OS</Link> /{" "}

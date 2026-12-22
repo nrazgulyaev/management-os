@@ -1,5 +1,7 @@
 "use server";
 
+import { getUnitAvailabilityOne } from "@/lib/development/server/sales/unit-availability";
+import { reservationBlockReason } from "@/lib/development/sales/unit-availability-pure";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
@@ -154,6 +156,12 @@ export async function createReservation(
       return { ok: false, error: "Contact role not found." };
     }
   }
+
+  // AVAILABILITY: a new reservation must not contradict a stronger record
+  // (live contract, sale, handover, or a unit marked not for sale).
+  const availability = await getUnitAvailabilityOne(organizationId, data.villaId);
+  const blocked = availability ? reservationBlockReason(availability.state, availability.reason) : null;
+  if (blocked) return { ok: false, error: blocked };
 
   const calc = await calculateCurrentPrice({
     villaId: data.villaId,

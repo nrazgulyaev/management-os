@@ -1,4 +1,6 @@
 import { Bell, ChevronDown, HelpCircle } from "lucide-react";
+import { BrandFooter } from "@/components/branding/org-branding";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { PortalStrings } from "@/lib/investor-portal/translations";
 import {
   PortalSidebarNav,
@@ -18,7 +20,7 @@ import {
  * only client island is <PortalSidebarNav> for path-based active state.
  * The real sign-out / language controls remain on the profile page.
  */
-export function PortalShell({
+export async function PortalShell({
   strings,
   investorName,
   investorCode,
@@ -135,6 +137,11 @@ export function PortalShell({
     { href: "/investor-portal/documents", label: strings.navDocuments, icon: "documents" },
   ];
 
+  // White-label: the viewer's own org (auth user), never a param. Default = Arconique.
+  const brand = await getViewerOrgBranding();
+  const brandName = brand.isCustom ? brand.displayName : "Arconique";
+  const brandSuffix = brand.isCustom ? "" : " Capital";
+
   const initials = investorName
     .split(/\s+/)
     .map((p) => p[0])
@@ -148,11 +155,17 @@ export function PortalShell({
       {/* ── Sidebar (carbon rail) ─────────────────────────── */}
       <aside className="hidden flex-col bg-carbon py-5 text-ink-inverse md:flex">
         <div className="flex items-center gap-2.5 px-5 pb-5">
-          <span className="flex h-[30px] w-[30px] items-center justify-center rounded-lg bg-amber font-display text-base font-bold text-white">
-            A
-          </span>
+          {brand.isCustom && brand.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- org-supplied public asset URL
+            <img src={brand.logoUrl} alt="" className="h-[30px] w-auto max-w-[120px] rounded-lg object-contain" />
+          ) : (
+            <span className="flex h-[30px] w-[30px] items-center justify-center rounded-lg bg-amber font-display text-base font-bold text-white">
+              {brandName.charAt(0).toUpperCase()}
+            </span>
+          )}
           <span className="font-display text-base font-medium tracking-[-0.01em]">
-            Arconique<span className="text-amber-soft"> Capital</span>
+            {brandName}
+            <span className="text-amber-soft">{brandSuffix}</span>
           </span>
         </div>
 
@@ -179,7 +192,7 @@ export function PortalShell({
       <div className="flex min-w-0 flex-col">
         <header className="flex h-16 flex-none items-center gap-4 border-b border-line bg-bg-2 px-5 md:px-[30px]">
           <span className="flex h-[30px] w-[30px] items-center justify-center rounded-lg bg-amber font-display text-base font-bold text-white md:hidden">
-            A
+            {brandName.charAt(0).toUpperCase()}
           </span>
           <h1 className="font-display text-[19px] font-medium tracking-[-0.01em] text-ink md:text-[21px]">
             {pageTitle ?? strings.navDashboard}
@@ -202,6 +215,7 @@ export function PortalShell({
 
         <main className="flex-1 overflow-y-auto px-5 pb-24 pt-7 md:px-[30px] md:pb-11">
           <div className="mx-auto w-full max-w-[1180px]">{children}</div>
+          <BrandFooter brand={brand} />
         </main>
       </div>
 

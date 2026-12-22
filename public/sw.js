@@ -3,7 +3,8 @@
 // is 6 helpers. Sensitive financial routes are explicitly excluded from
 // caching to prevent leakage on a stolen device.
 
-const CACHE_VERSION = "arconique-v1";
+// v2: purge v1 caches (v1 served cached authenticated pages before the network).
+const CACHE_VERSION = "arconique-v2";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const PHOTO_QUEUE = "arconique-photo-queue";
@@ -58,10 +59,38 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// Cached pages are not keyed by user. Drop them whenever the signed-in
+// identity can change (sign-out POST, or a Supabase password/refresh token
+// exchange on sign-in) so a shared device never shows the previous user's
+// pages offline. The IndexedDB field-op/photo queues are NOT touched.
+function isIdentityChange(request, url) {
+  if (request.method !== "POST") return false;
+  if (url.origin === self.location.origin && url.pathname === "/auth/sign-out") return true;
+  return /\/auth\/v1\/(token|logout)$/.test(url.pathname);
+}
+
+function isPageRequest(request, url) {
+  return (
+    request.mode === "navigate" ||
+    request.headers.get("RSC") === "1" ||
+    url.searchParams.has("_rsc")
+  );
+}
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "CLEAR_USER_CACHE") {
+    event.waitUntil(caches.delete(DYNAMIC_CACHE));
+  }
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET") return;
   const url = new URL(request.url);
+  if (isIdentityChange(request, url)) {
+    event.waitUntil(caches.delete(DYNAMIC_CACHE));
+    return;
+  }
+  if (request.method !== "GET") return;
 
   if (isSensitive(url.toString())) {
     // Network-only — never cache.
@@ -69,6 +98,13 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (url.pathname.startsWith("/api/")) {
+    event.respondWith(networkFirst(request, DYNAMIC_CACHE));
+    return;
+  }
+
+  // Authenticated pages / RSC payloads: always the network when online; the
+  // cached copy is only an offline fallback (never shown ahead of a fresh one).
+  if (url.origin === self.location.origin && isPageRequest(request, url)) {
     event.respondWith(networkFirst(request, DYNAMIC_CACHE));
     return;
   }
@@ -154,6 +190,9 @@ async function syncOfflineQueue() {
   const db = await openOfflineDB();
   const items = await getQueueItems(db);
   for (const item of items) {
+    // Field ops (inspection / punch, kind + no endpoint) need the page's server-action
+    // session and ordering rules: they drain from the open page, never from here.
+    if (!item.endpoint) continue;
     try {
       const response = await fetch(item.endpoint, {
         method: item.method,

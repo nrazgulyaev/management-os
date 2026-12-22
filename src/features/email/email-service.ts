@@ -1,6 +1,8 @@
 import "server-only";
 
 import { Resend } from "resend";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
+import { brandEmailBodies } from "@/lib/branding/branding-pure";
 
 /**
  * Sprint EMAIL-1 — Resend email service.
@@ -40,6 +42,11 @@ export interface SendEmailInput {
   attachments?: EmailAttachment[];
   fromName?: string;
   replyTo?: string;
+  /**
+   * White-label: when set (from a trusted server value, never client input), the
+   * org's display name / logo / legal + support footer are applied. Omit = unbranded.
+   */
+  organizationId?: string;
 }
 
 export interface SendEmailResult {
@@ -79,13 +86,24 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     };
   }
   try {
+    let { html, text, fromName, replyTo } = input;
+    if (input.organizationId) {
+      const brand = await getOrgBranding(input.organizationId);
+      if (brand.isCustom) {
+        const b = brandEmailBodies(brand, input.html, input.text ?? "");
+        html = b.html;
+        text = input.text ? b.text : undefined;
+        fromName = fromName ?? brand.displayName;
+        replyTo = replyTo ?? brand.supportEmail ?? undefined;
+      }
+    }
     const { data, error } = await client.emails.send({
-      from: resolveFromAddress(input.fromName),
+      from: resolveFromAddress(fromName),
       to: Array.isArray(input.to) ? input.to : [input.to],
       subject: input.subject,
-      html: input.html,
-      text: input.text,
-      replyTo: input.replyTo,
+      html,
+      text,
+      replyTo,
       attachments: input.attachments?.map((a) => ({
         filename: a.filename,
         content: a.content,

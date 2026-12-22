@@ -67,6 +67,7 @@ export async function GET(
     villaName: row.villaName,
     monthLabel,
     organizationName: row.orgName ?? "Arconique",
+    organizationId: orgId, // row is already filtered to this org
   });
 
   return new Response(new Uint8Array(buffer), {

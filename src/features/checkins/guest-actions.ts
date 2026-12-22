@@ -11,6 +11,7 @@ import { hashStayToken } from "@/features/guest-stays/token";
 import { rateLimitStayTokenAccess } from "@/features/guest-stays/rate-limit";
 import { assertTransition, canSubmit, type CheckinStatus } from "./state-machine";
 import { emitCheckinEvent } from "./events";
+import { guestIdReadinessForBookings } from "@/lib/identity-docs/core";
 
 export type CheckinSubmitResult = { ok: true } | { ok: false; error: string };
 
@@ -37,7 +38,9 @@ export async function submitStayCheckinAction(input: {
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid check-in." };
   }
-  const { token, guestCount, eta, passportUploaded } = parsed.data;
+  // `passportUploaded` from the client is ignored: it is derived server-side
+  // from the identity documents actually on file (one per adult).
+  const { token, guestCount, eta } = parsed.data;
 
   const hdrs = await headers();
   const ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
@@ -52,6 +55,10 @@ export async function submitStayCheckinAction(input: {
   const db = getDb();
   if (!db) return { ok: false, error: "Service unavailable." };
   const bookingId = resolved.stay.bookingId;
+  const readiness = (
+    await guestIdReadinessForBookings(db, resolved.stay.organizationId, [bookingId])
+  )[bookingId];
+  const passportUploaded = Boolean(readiness && readiness.uploaded >= readiness.required);
 
   const [existing] = await db
     .select({ id: checkins.id, status: checkins.status })
@@ -76,7 +83,7 @@ export async function submitStayCheckinAction(input: {
         status: "submitted",
         guestCount,
         eta: eta ?? null,
-        passportUploaded: passportUploaded ?? false,
+        passportUploaded,
         submittedAt: now,
         updatedAt: now,
       })
@@ -90,7 +97,7 @@ export async function submitStayCheckinAction(input: {
         status: "submitted",
         guestCount,
         eta: eta ?? null,
-        passportUploaded: passportUploaded ?? false,
+        passportUploaded,
         submittedAt: now,
       })
       .returning({ id: checkins.id });

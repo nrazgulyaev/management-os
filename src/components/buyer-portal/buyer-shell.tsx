@@ -10,13 +10,16 @@ import {
   Palette,
 } from "lucide-react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { BrandFooter } from "@/components/branding/org-branding";
+import { getBuyerSession } from "@/lib/buyer-portal/session";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
 
 /**
  * Server-side buyer portal shell. Distinct from `PortalShell` (investors)
  * and `DevelopmentShell` (operators). Buyers never see internal jargon
  * (no "Development OS", no "Capital account", no "Wallet").
  */
-export function BuyerShell({
+export async function BuyerShell({
   buyerName,
   buyerCode,
   children,
@@ -35,6 +38,9 @@ export function BuyerShell({
     { href: "/buyer-portal/documents", label: "Documents", Icon: Folder },
     { href: "/buyer-portal/kyc", label: "Verification", Icon: ShieldCheck },
   ];
+  // White-label: org of the signed-in buyer's own row (never a param).
+  const session = await getBuyerSession().catch(() => null);
+  const brand = await getOrgBranding(session?.organizationId);
   return (
     <div className="min-h-screen flex flex-col">
       <header className="border-b border-line-soft bg-surface">
@@ -43,7 +49,14 @@ export function BuyerShell({
             href="/buyer-portal/dashboard"
             className="font-display text-xl tracking-wide text-ink"
           >
-            ARCONIQUE
+            {brand.isCustom && brand.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- org-supplied public asset URL
+              <img src={brand.logoUrl} alt={brand.displayName} className="h-8 w-auto max-w-[180px] object-contain" />
+            ) : brand.isCustom ? (
+              brand.displayName
+            ) : (
+              "ARCONIQUE"
+            )}
           </Link>
           <div className="flex items-center gap-4 text-sm">
             <div className="text-right">
@@ -74,6 +87,7 @@ export function BuyerShell({
         </nav>
         <main className="space-y-6">{children}</main>
       </div>
+      <BrandFooter brand={brand} />
     </div>
   );
 }

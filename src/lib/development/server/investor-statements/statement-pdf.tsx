@@ -1,5 +1,7 @@
 import * as React from "react";
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { PdfBrandFooter, PdfBrandHeader } from "@/lib/branding/pdf-brand";
+import type { OrgBrand } from "@/lib/branding/branding-pure";
 import {
   fmtMinorUsd,
   type InvestorStatement,
@@ -29,6 +31,8 @@ const R = { textAlign: "right" as const };
 
 export interface StatementPdfData {
   organizationName: string;
+  /** White-label brand of the statement org (omit = default). */
+  brand?: OrgBrand | null;
   investorName: string;
   investorCode: string;
   taxResidency: string | null;
@@ -49,6 +53,7 @@ export function InvestorStatementPdf({ data }: { data: StatementPdfData }) {
   return (
     <Document title={`Capital account statement ${data.investorCode} ${st.from} to ${st.to}`}>
       <Page size="A4" style={s.page}>
+        <PdfBrandHeader brand={data.brand} />
         <View style={s.band} />
         <Text style={s.h1}>Capital account statement</Text>
         <Text style={s.sub}>
@@ -136,6 +141,7 @@ export function InvestorStatementPdf({ data }: { data: StatementPdfData }) {
         <Text style={s.foot} fixed>
           Generated {data.generatedAt} · {data.investorCode} · read-only report derived from the capital-account ledger
         </Text>
+        <PdfBrandFooter brand={data.brand} />
       </Page>
     </Document>
   );

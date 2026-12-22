@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { getCurrentAppUser } from "@/features/auth/current-user";
 import { getInspection } from "@/features/operations/inspection-queries";
 import { InspectionRunner } from "@/components/operations/inspections/inspection-runner";
 import { StartInspectionButton } from "@/components/operations/inspections/start-inspection-button";
@@ -15,6 +16,7 @@ export default async function InspectionPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   notFoundUnlessUuid(id);
   const insp = await getInspection(await requireOrgId(), id);
+  const viewer = await getCurrentAppUser();
   if (!insp) notFound();
   return (
     <div className="flex flex-col gap-6 max-w-[860px]">
@@ -29,7 +31,7 @@ export default async function InspectionPage({ params }: { params: Promise<{ id:
         </div>
         {insp.status === "completed" && <div className="actions"><StartInspectionButton reinspectOf={insp.id} label="Re-inspect" /></div>}
       </div>
-      <InspectionRunner inspection={insp} />
+      <InspectionRunner inspection={insp} viewerId={viewer?.id ?? ""} />
     </div>
   );
 }

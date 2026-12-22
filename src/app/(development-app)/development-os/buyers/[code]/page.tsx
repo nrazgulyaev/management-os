@@ -27,6 +27,7 @@ import {
 } from "./_controls";
 
 import { requireOrgId } from "@/features/auth/require-org";
+import { IdentityDocsSection } from "@/components/identity-docs/identity-docs-section";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 export const metadata: Metadata = { title: "Buyer · Development OS" };
 export const dynamic = "force-dynamic";
@@ -205,6 +206,21 @@ export default async function BuyerDetailPage({
             </div>
             <KycStatusControl buyerId={buyer.id} current={buyer.kycStatus} />
           </div>
+        </Card>
+      </div>
+
+      <div>
+        <div className="label mb-2.5">Identity documents</div>
+        <Card padding="default">
+          <IdentityDocsSection
+            subjectType="buyer"
+            subjectId={buyer.id}
+            canReview={canManageCrm}
+          />
+          <p className="mt-3 text-[11px] text-ink-3">
+            Verifying the ID sets the buyer&apos;s KYC status to verified; rejecting it asks the
+            buyer to upload a corrected document. Opening a file is logged.
+          </p>
         </Card>
       </div>
 

@@ -12,6 +12,7 @@ import {
 } from "@/lib/db/schema/dev-os-inventory";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { revalueItemSafely } from "./valuation";
 import {
   applyMovementToBalance,
   type InventoryMovementType,
@@ -374,6 +375,9 @@ export async function recordInventoryMovement(
         });
       }
     }
+
+    // 4) Perpetual WAC valuation ledger (best-effort, savepointed; never blocks stock).
+    await revalueItemSafely(tx, organizationId, parsed.itemId);
 
     return movement;
     }),
