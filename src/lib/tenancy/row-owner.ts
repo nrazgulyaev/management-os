@@ -111,3 +111,6 @@ export const orgOfContact = (ref: Ref): SQL =>
     }),
     sql`, `,
   )}) from contacts _c where _c.id = ${ref})`;
+
+export const orgOfTicket = (ref: Ref): SQL =>
+  sql`(select coalesce(${orgOfVilla(sql`_mt.villa_id`)}, ${orgOfProject(sql`_mt.project_id`)}) from maintenance_tickets _mt where _mt.id = ${ref})`;
