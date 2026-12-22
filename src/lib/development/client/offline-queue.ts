@@ -195,7 +195,20 @@ export async function queueOfflinePhoto(input: {
   };
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(PHOTO_STORE, "readwrite");
-    tx.objectStore(PHOTO_STORE).put(record);
+    const store = tx.objectStore(PHOTO_STORE);
+    const m = input.metadata;
+    if (m.target === "inspection_item") {
+      // An inspection item has one photo: a retake replaces the unsent one.
+      const all = store.getAll();
+      all.onsuccess = () => {
+        for (const p of all.result as OfflinePhoto[]) {
+          if (p.metadata.target === m.target && p.metadata.targetId === m.targetId && p.metadata.owner === m.owner) store.delete(p.id);
+        }
+        store.put(record);
+      };
+    } else {
+      store.put(record);
+    }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
@@ -208,7 +221,8 @@ export async function getPendingPhotos(): Promise<OfflinePhoto[]> {
   return new Promise<OfflinePhoto[]>((resolve, reject) => {
     const tx = db.transaction(PHOTO_STORE, "readonly");
     const req = tx.objectStore(PHOTO_STORE).getAll();
-    req.onsuccess = () => resolve(req.result as OfflinePhoto[]);
+    // Stored under random ids: upload in the order they were taken.
+    req.onsuccess = () => resolve((req.result as OfflinePhoto[]).sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
     req.onerror = () => reject(req.error);
   });
 }
@@ -394,7 +408,7 @@ export function drainPendingPhotos(
   opts: { ignoreBackoff?: boolean } = {},
 ): Promise<PhotoDrainResult> {
   if (draining) return draining;
-  draining = (async (): Promise<PhotoDrainResult> => {
+  const run = async (): Promise<PhotoDrainResult> => {
     if (!isBrowser()) return { uploaded: 0, failed: 0, remaining: 0 };
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       return {
@@ -437,7 +451,11 @@ export function drainPendingPhotos(
     const summary = await getPhotoQueueSummary();
     notifyPhotoQueueChanged();
     return { uploaded: r.uploaded, failed: r.failed, remaining: summary.total };
-  })().finally(() => {
+  };
+  // One drain at a time across every open tab, so two tabs never send the same
+  // item at once or send a later one ahead of it.
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  draining = (locks ? locks.request("arconique-field-drain", run) : run()).finally(() => {
     draining = null;
   });
   return draining;

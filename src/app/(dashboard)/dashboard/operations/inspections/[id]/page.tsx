@@ -5,6 +5,7 @@ import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { getInspection } from "@/features/operations/inspection-queries";
+import { ServiceWorkerRegister } from "@/components/development/pwa/service-worker-register";
 import { InspectionRunner } from "@/components/operations/inspections/inspection-runner";
 import { StartInspectionButton } from "@/components/operations/inspections/start-inspection-button";
 
@@ -31,6 +32,8 @@ export default async function InspectionPage({ params }: { params: Promise<{ id:
         </div>
         {insp.status === "completed" && <div className="actions"><StartInspectionButton reinspectOf={insp.id} label="Re-inspect" /></div>}
       </div>
+      {/* Lets this page be reopened without a signal. */}
+      <ServiceWorkerRegister />
       <InspectionRunner inspection={insp} viewerId={viewer?.id ?? ""} />
     </div>
   );

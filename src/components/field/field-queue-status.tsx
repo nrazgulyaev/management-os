@@ -43,11 +43,11 @@ export function useFieldGroup(
   const [syncing, setSyncing] = React.useState(false);
 
   const refresh = React.useCallback(async () => setSnap(await getFieldQueueSnapshot()), []);
-  const kick = React.useCallback(async () => {
+  const kick = React.useCallback(async (ignoreBackoff?: boolean) => {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
     setSyncing(true);
     try {
-      await drainPendingPhotos();
+      await drainPendingPhotos({ ignoreBackoff: ignoreBackoff === true });
     } finally {
       setSyncing(false);
       await refresh();
@@ -58,7 +58,7 @@ export function useFieldGroup(
     setOnline(navigator.onLine);
     void refresh();
     const onChange = () => void refresh();
-    const onOnline = () => { setOnline(true); void kick(); };
+    const onOnline = () => { setOnline(true); void kick(true); };
     const onOffline = () => setOnline(false);
     window.addEventListener(PHOTO_QUEUE_EVENT, onChange);
     window.addEventListener("online", onOnline);
@@ -96,7 +96,7 @@ export function useFieldGroup(
   const discardFailed = React.useCallback(async () => {
     const all = group === "*";
     for (const o of snap.ops) if ((all ? !!scope && o.kind.startsWith(scope.kindPrefix) : o.group === group) && o.owner === owner && o.failed) await discardFieldOp(o.id);
-    for (const p of snap.photos) if ((all ? !!scope && p.metadata.target === scope.photoTarget : p.metadata.group === group) && p.failed) await discardOfflinePhoto(p.id);
+    for (const p of snap.photos) if ((all ? !!scope && p.metadata.target === scope.photoTarget : p.metadata.group === group) && p.failed && (!p.metadata.owner || p.metadata.owner === owner)) await discardOfflinePhoto(p.id);
     await refresh();
   }, [group, owner, snap, scope, refresh]);
 

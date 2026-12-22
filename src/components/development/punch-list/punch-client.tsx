@@ -192,21 +192,27 @@ export function AddPunch({ opts, viewerId, defaultProjectId, defaultVillaId }: {
 /** Snags created on this device that the server has not confirmed yet: can already take photos / status moves. */
 function PendingSnags({ viewerId }: { viewerId: string }) {
   const q = useFieldGroup("*", viewerId, false, PUNCH_SCOPE);
+  const [skipped, setSkipped] = useState<string | null>(null);
   const creates = q.ops.filter((o) => o.kind === "punch.create" && o.owner === viewerId);
   if (creates.length === 0) return null;
   const toStatus = (id: string, to: PunchStatus) =>
     enqueueFieldOp({ kind: "punch.transition", group: id, owner: viewerId, payload: { itemClientId: id, to } }).then(() => { wakeSync(); void q.kick(); });
   const addPhoto = async (id: string, files: FileList | null) => {
+    setSkipped(null);
+    const bad: string[] = [];
     for (const file of Array.from(files ?? [])) {
-      if (!ALLOWED.includes(file.type) || file.size > 10 * 1024 * 1024) continue;
+      if (!ALLOWED.includes(file.type)) { bad.push(`${file.name}: unsupported type`); continue; }
+      if (file.size > 10 * 1024 * 1024) { bad.push(`${file.name}: over 10 MB`); continue; }
       await queueOfflinePhoto({ blob: file, metadata: { target: "punch_item", targetClientId: id, group: id, owner: viewerId, photoKind: "before", fileName: file.name } });
     }
+    if (bad.length) setSkipped(`Not saved. ${bad.join("; ")}`);
     wakeSync();
     void q.kick();
   };
   return (
     <div className="flex flex-col gap-2">
       <div className="text-[12px] text-ink-3">Saved on this device, not yet on the server</div>
+      {skipped && <Msg m={{ ok: false, text: skipped }} />}
       {creates.map((o) => {
         const st = effectiveStatus("open", q.ops, o.id, viewerId);
         const nPhotos = q.photos.filter((p) => p.metadata.targetClientId === o.id).length;
