@@ -25,23 +25,26 @@ function useRun() {
   const router = useRouter();
   const [pending, start] = React.useTransition();
   const [err, setErr] = React.useState<string | null>(null);
+  const [settingsHref, setSettingsHref] = React.useState<string | null>(null);
   function run(
-    fn: (fd: FormData) => Promise<{ ok: boolean; error?: string }>,
+    fn: (fd: FormData) => Promise<{ ok: boolean; error?: string; settingsHref?: string }>,
     fd: FormData,
     after?: () => void,
   ) {
     setErr(null);
+    setSettingsHref(null);
     start(async () => {
       const r = await fn(fd);
       if (!r.ok) {
         setErr(r.error ?? "Action failed.");
+        setSettingsHref(r.settingsHref ?? null);
         return;
       }
       after?.();
       router.refresh();
     });
   }
-  return { pending, err, run };
+  return { pending, err, settingsHref, run };
 }
 
 const rowBtn =
@@ -67,7 +70,7 @@ export function InvoiceRowControls({
   status: InvoiceStatus;
   hasDocument: boolean;
 }) {
-  const { pending, err, run } = useRun();
+  const { pending, err, settingsHref, run } = useRun();
   const [voiding, setVoiding] = React.useState(false);
 
   const canGenerate = status !== "void";
@@ -130,6 +133,9 @@ export function InvoiceRowControls({
               {pending ? "…" : hasDocument ? "Regenerate PDF" : "Generate PDF"}
             </button>
           )}
+          <a href={`/api/development/invoices/${invoiceId}/pdf`} className={rowBtn}>
+            Download PDF
+          </a>
           {canSend && (
             <button
               type="button"
@@ -152,7 +158,16 @@ export function InvoiceRowControls({
           )}
         </div>
       )}
-      {err && <span className="text-[10px] text-danger">{err}</span>}
+      {err && (
+        <span className="text-[10px] text-danger">
+          {err}{" "}
+          {settingsHref && (
+            <a href={settingsHref} className="underline">
+              Open invoice settings
+            </a>
+          )}
+        </span>
+      )}
     </div>
   );
 }

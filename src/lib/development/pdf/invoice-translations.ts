@@ -52,6 +52,8 @@ export interface InvoiceStrings {
   swiftBic: string;
   cryptoWallet: string;
   reference: string;
+  /** Shown on a draft that has no bank details. */
+  paymentNotSet: string;
 
   termsHeader: string;
   termsBody: string;
@@ -113,6 +115,7 @@ const en: InvoiceStrings = {
   swiftBic: "SWIFT / BIC",
   cryptoWallet: "Crypto wallet (USDT)",
   reference: "Reference / memo",
+  paymentNotSet: "PAYMENT DETAILS NOT SET. This is a draft: do not pay against it.",
 
   termsHeader: "Terms",
   termsBody:
@@ -174,6 +177,7 @@ const ru: InvoiceStrings = {
   swiftBic: "SWIFT / BIC",
   cryptoWallet: "Криптокошелёк (USDT)",
   reference: "Назначение / референс",
+  paymentNotSet: "ПЛАТЁЖНЫЕ РЕКВИЗИТЫ НЕ УКАЗАНЫ. Это черновик: не оплачивайте по нему.",
 
   termsHeader: "Условия",
   termsBody:
@@ -235,6 +239,7 @@ const id: InvoiceStrings = {
   swiftBic: "SWIFT / BIC",
   cryptoWallet: "Dompet kripto (USDT)",
   reference: "Referensi / memo",
+  paymentNotSet: "DETAIL PEMBAYARAN BELUM DIATUR. Ini draf: jangan lakukan pembayaran.",
 
   termsHeader: "Ketentuan",
   termsBody:

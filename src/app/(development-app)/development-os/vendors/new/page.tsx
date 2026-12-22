@@ -243,7 +243,7 @@ export default async function NewVendorPage({
             <Field label="Tax ID (NPWP)">
               <NpwpInput
                 name="taxId"
-                placeholder="01.234.567.8-901.000"
+                placeholder="XX.XXX.XXX.X-XXX.XXX"
                 ariaLabel="Tax ID (NPWP)"
                 className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm font-mono"
               />
