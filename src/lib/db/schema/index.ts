@@ -178,6 +178,7 @@ export * from "./inbox";
 export * from "./investor-bank-classification";
 export * from "./partner-api";
 export * from "./org-branding";
+export * from "./org-invoice-settings";
 export * from "./identity-documents";
 export * from "./field-sync";
 export * from "./inventory-valuation";

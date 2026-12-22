@@ -240,7 +240,13 @@ export async function sendDevOsEmail(
       channel: "email",
       templateName: message.metadata?.templateName ?? "ad_hoc",
       subject: message.subject,
-      body: message.logBodyText ?? message.bodyText,
+      // Attachments are logged by name and size only, never their bytes.
+      body: [
+        message.logBodyText ?? message.bodyText,
+        ...(message.attachments ?? []).map(
+          (a) => `[Attachment: ${a.filename}, ${Buffer.from(a.content, "base64").length} bytes]`,
+        ),
+      ].join("\n"),
       status: "queued",
     })
     .returning({ id: devNotificationDeliveryLog.id });

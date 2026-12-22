@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Percent,
   Palette,
+  Receipt,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DevelopmentShell } from "@/components/development/development-shell";
@@ -22,6 +23,13 @@ const SETTINGS_CARDS = [
     name: "Branding",
     description:
       "White-label name, logo and accent colour for investor/buyer portals, emails and PDF statements. Company admins and directors only.",
+  },
+  {
+    href: "/development-os/settings/invoicing",
+    Icon: Receipt,
+    name: "Invoice details",
+    description:
+      "Legal name, address, tax ID and bank account printed on buyer invoices. Required before an invoice can be sent.",
   },
   {
     href: "/development-os/settings/ai-usage",

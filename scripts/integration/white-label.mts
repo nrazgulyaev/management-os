@@ -224,7 +224,7 @@ const imageCount = async (bytes: Uint8Array) =>
 const invText = async (ms: string) => pdfText((await renderInvoiceFromMilestone(ms))!.buffer);
 logoFetches = 0;
 const tA = await invText(msA.milestoneId);
-check("invoice A names A as issuer", tA.includes("PT Alpha Capital") && tA.includes("Alpha Capital Ltd") && tA.includes("help@alpha.test"));
+check("invoice A names A as issuer", tA.includes("PT Alpha Capital") && tA.includes("Alpha Capital Ltd"));
 check("invoice A fetches A's logo", logoFetches > 0, String(logoFetches));
 check("invoice A embeds it", (await imageCount((await renderInvoiceFromMilestone(msA.milestoneId))!.buffer)) > 0);
 check("invoice A carries no Arconique issuer, bank account or B", !/Arconique Development|144-00-0000000|arconique\.com/.test(tA) && !squash(tA).includes("ARCONIQUE") && !OTHERS.test(tA));
@@ -232,7 +232,7 @@ const tB = await invText(msB.milestoneId);
 check("invoice B names B, never A", tB.includes("Bravo Homes") && !/Alpha/.test(tB));
 logoFetches = 0;
 const tN = await invText(msNone.milestoneId);
-check("invoice of unbranded org is the previous one", squash(tN).includes("ARCONIQUE") && tN.includes("Arconique Development Pte. Ltd.") && tN.includes("144-00-0000000-0") && !/Alpha|Bravo|Powered by/.test(tN) && logoFetches === 0);
+check("invoice of unbranded org names that org, never Arconique or anyone else", tN.includes("WlA2") && !squash(tN).includes("ARCONIQUE") && !/Arconique|144-00|Alpha|Bravo|Powered by/.test(tN) && logoFetches === 0);
 
 // ---- buyer documents: receipt (real persist path) + signed contract ------------
 const docs = await import("../../src/lib/buyer-portal/document-pdf");

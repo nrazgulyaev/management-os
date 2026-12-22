@@ -71,16 +71,9 @@ const styles = StyleSheet.create({
     flexDirection: "column",
   },
   brandText: {
-    fontSize: 22,
-    letterSpacing: 4,
+    fontSize: 18,
     color: colors.ink,
     fontFamily: withUnicodeFallback("Times-Roman") as unknown as string,
-  },
-  brandSubtext: {
-    fontSize: 8,
-    color: colors.inkTertiary,
-    marginTop: 4,
-    letterSpacing: 1.6,
   },
   documentTypeBlock: {
     alignItems: "flex-end",
@@ -238,10 +231,17 @@ const styles = StyleSheet.create({
   },
 
   // Totals
-  totalsBlock: {
+  summaryRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
     marginTop: 16,
-    alignSelf: "flex-end",
-    width: 280,
+    gap: 16,
+  },
+  paymentColumn: {
+    flex: 1,
+  },
+  totalsBlock: {
+    width: 260,
   },
   totalRow: {
     flexDirection: "row",
@@ -300,7 +300,6 @@ const styles = StyleSheet.create({
 
   // Payment instructions
   paymentBlock: {
-    marginTop: 32,
     padding: 12,
     backgroundColor: colors.goldWeak,
     borderRadius: 4,
@@ -312,13 +311,26 @@ const styles = StyleSheet.create({
   paymentLabel: {
     fontSize: 9,
     color: colors.inkTertiary,
-    width: 110,
+    width: 84,
   },
   paymentValue: {
     fontSize: 10,
     color: colors.ink,
     flex: 1,
     fontFamily: withUnicodeFallback("Helvetica") as unknown as string,
+  },
+
+  paymentMissing: {
+    fontSize: 11,
+    color: colors.danger,
+    fontFamily: withUnicodeFallback("Helvetica-Bold") as unknown as string,
+    marginBottom: 6,
+  },
+  paymentNote: {
+    fontSize: 9,
+    color: colors.inkSecondary,
+    lineHeight: 1.4,
+    marginTop: 6,
   },
 
   // Footer
@@ -388,6 +400,7 @@ export interface InvoicePdfBankAccount {
 }
 
 export interface InvoicePdfIssuer {
+  /** Empty parts are simply not printed. */
   legalName: string;
   addressLines: string[];
   taxId?: string;
@@ -437,7 +450,9 @@ export interface InvoicePdfData {
   lineItems: InvoicePdfLineItem[];
   /** Equivalent of grand total in IDR, BIGINT minor as string. */
   grandTotalIdrMinor: string;
+  /** Null when the seller has not set bank details: the PDF says so. */
   bankAccount: InvoicePdfBankAccount | null;
+  paymentNote?: string | null;
   reference: string;
   /** Optional override of the default terms text. */
   termsBody?: string | null;
@@ -517,7 +532,8 @@ export function InvoicePdf({ data }: { data: InvoicePdfData }): React.ReactEleme
         style={[
           styles.page,
           { fontFamily: withUnicodeFallback("Helvetica") },
-          brand ? { paddingBottom: 80 } : {},
+          // Content must end above the absolutely positioned footer.
+          { paddingBottom: brand ? 92 : 64 },
         ]}
       >
         <View style={[styles.brandBand, brand?.accentHex ? { backgroundColor: brand.accentHex } : {}]} />
@@ -529,9 +545,13 @@ export function InvoicePdf({ data }: { data: InvoicePdfData }): React.ReactEleme
               <PdfBrandHeader brand={brand} />
             </View>
           ) : (
-            <View style={styles.brandLockup}>
-              <Text style={styles.brandText}>ARCONIQUE</Text>
-              <Text style={styles.brandSubtext}>DEVELOPMENT · STRUCTURING · OPERATIONS</Text>
+            <View style={[styles.brandLockup, { width: 320 }]}>
+              <Text
+                style={[styles.brandText, { fontFamily: withUnicodeFallback("Times-Roman", data.issuer.legalName) }]}
+                hyphenationCallback={keepWordsWhole}
+              >
+                {data.issuer.legalName}
+              </Text>
             </View>
           )}
           <View style={styles.documentTypeBlock}>
@@ -699,90 +719,79 @@ export function InvoicePdf({ data }: { data: InvoicePdfData }): React.ReactEleme
           );
         })}
 
-        {/* Totals */}
-        <View style={styles.totalsBlock}>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>{s.subtotal}</Text>
-            <Text style={styles.totalValue}>
-              {fmtMoneyMinor(subtotal.toString(), data.currency)}
-            </Text>
-          </View>
-          {Array.from(taxByRate.entries())
-            .sort((a, b) => a[0] - b[0])
-            .map(([rate, amount]) => (
-              <View key={rate} style={styles.totalRow}>
-                <Text style={styles.totalLabel}>
-                  {s.taxesBreakdown} · {rate.toFixed(1)}%
-                </Text>
-                <Text style={styles.totalValue}>
-                  {fmtMoneyMinor(amount.toString(), data.currency)}
-                </Text>
+        {/* Payment instructions beside the totals, so a normal invoice is one page
+            and the box is never split or pushed into the footer. */}
+        <View style={styles.summaryRow} wrap={false}>
+          <View style={styles.paymentColumn}>
+            <Text style={styles.sectionHeader}>{s.paymentInstructions}</Text>
+            <View style={styles.paymentBlock}>
+              {data.bankAccount ? (
+                <>
+                  {(
+                    [
+                      [s.bankName, data.bankAccount.bankName],
+                      [s.accountName, data.bankAccount.accountName],
+                      [s.accountNumber, data.bankAccount.accountNumber],
+                      [s.swiftBic, data.bankAccount.swiftBic],
+                      [s.cryptoWallet, data.bankAccount.cryptoWallet],
+                    ] as const
+                  ).map(([label, value]) =>
+                    value ? (
+                      <View key={label} style={styles.paymentLine}>
+                        <Text style={styles.paymentLabel}>{label}</Text>
+                        <Text style={[styles.paymentValue, { fontFamily: withUnicodeFallback("Helvetica", value) }]}>{value}</Text>
+                      </View>
+                    ) : null,
+                  )}
+                </>
+              ) : (
+                <Text style={styles.paymentMissing}>{s.paymentNotSet}</Text>
+              )}
+              <View style={styles.paymentLine}>
+                <Text style={styles.paymentLabel}>{s.reference}</Text>
+                <Text style={styles.paymentValue}>{data.reference}</Text>
               </View>
-            ))}
-          <View style={styles.grandTotalRow}>
-            <Text style={styles.grandTotalLabel}>{s.grandTotal}</Text>
-            <Text style={styles.grandTotalValue}>
-              {fmtMoneyMinor(grandTotal.toString(), data.currency)}
-            </Text>
-          </View>
-          <View style={styles.fxLine}>
-            <Text style={styles.fxLabel}>{s.equivalentIdr}</Text>
-            <Text style={styles.fxValue}>
-              {fmtIdrMinor(data.grandTotalIdrMinor)}
-            </Text>
-          </View>
-          <View style={styles.fxLine}>
-            <Text style={styles.fxLabel}>{s.fxRateAt}</Text>
-            <Text style={styles.fxValue}>
-              {data.fxRate.toLocaleString("en-US", { maximumFractionDigits: 0 })}
-            </Text>
-          </View>
-          <Text style={styles.fxNote}>{s.fxDisclaimer}</Text>
-        </View>
-
-        {/* Payment instructions */}
-        {/* Branded footers are taller: keep the block on one page. */}
-        <View wrap={!brand}>
-          <Text style={styles.sectionHeader}>{s.paymentInstructions}</Text>
-          <View style={styles.paymentBlock}>
-            {data.bankAccount ? (
-              <>
-                <View style={styles.paymentLine}>
-                  <Text style={styles.paymentLabel}>{s.bankTransfer}</Text>
-                  <Text style={styles.paymentValue}>{data.bankAccount.bankName}</Text>
-                </View>
-                <View style={styles.paymentLine}>
-                  <Text style={styles.paymentLabel}>{s.accountName}</Text>
-                  <Text style={styles.paymentValue}>{data.bankAccount.accountName}</Text>
-                </View>
-                <View style={styles.paymentLine}>
-                  <Text style={styles.paymentLabel}>{s.accountNumber}</Text>
-                  <Text style={styles.paymentValue}>{data.bankAccount.accountNumber}</Text>
-                </View>
-                {data.bankAccount.swiftBic && (
-                  <View style={styles.paymentLine}>
-                    <Text style={styles.paymentLabel}>{s.swiftBic}</Text>
-                    <Text style={styles.paymentValue}>{data.bankAccount.swiftBic}</Text>
-                  </View>
-                )}
-                {data.bankAccount.cryptoWallet && (
-                  <View style={styles.paymentLine}>
-                    <Text style={styles.paymentLabel}>{s.cryptoWallet}</Text>
-                    <Text style={styles.paymentValue}>{data.bankAccount.cryptoWallet}</Text>
-                  </View>
-                )}
-              </>
-            ) : (
-              // flex:1 from paymentValue would collapse this line to zero height in a column.
-              <Text style={[styles.paymentValue, { fontStyle: "italic", flexGrow: 0, flexShrink: 0, flexBasis: "auto" }]}>
-                {/* Payment instructions on file with the sales team. */}
-                —
-              </Text>
-            )}
-            <View style={styles.paymentLine}>
-              <Text style={styles.paymentLabel}>{s.reference}</Text>
-              <Text style={styles.paymentValue}>{data.reference}</Text>
+              {data.paymentNote ? <Text style={[styles.paymentNote, { fontFamily: withUnicodeFallback("Helvetica", data.paymentNote) }]}>{data.paymentNote}</Text> : null}
             </View>
+          </View>
+          <View style={styles.totalsBlock}>
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>{s.subtotal}</Text>
+              <Text style={styles.totalValue}>
+                {fmtMoneyMinor(subtotal.toString(), data.currency)}
+              </Text>
+            </View>
+            {Array.from(taxByRate.entries())
+              .sort((a, b) => a[0] - b[0])
+              .map(([rate, amount]) => (
+                <View key={rate} style={styles.totalRow}>
+                  <Text style={styles.totalLabel}>
+                    {s.taxesBreakdown} · {rate.toFixed(1)}%
+                  </Text>
+                  <Text style={styles.totalValue}>
+                    {fmtMoneyMinor(amount.toString(), data.currency)}
+                  </Text>
+                </View>
+              ))}
+            <View style={styles.grandTotalRow}>
+              <Text style={styles.grandTotalLabel}>{s.grandTotal}</Text>
+              <Text style={styles.grandTotalValue}>
+                {fmtMoneyMinor(grandTotal.toString(), data.currency)}
+              </Text>
+            </View>
+            <View style={styles.fxLine}>
+              <Text style={styles.fxLabel}>{s.equivalentIdr}</Text>
+              <Text style={styles.fxValue}>
+                {fmtIdrMinor(data.grandTotalIdrMinor)}
+              </Text>
+            </View>
+            <View style={styles.fxLine}>
+              <Text style={styles.fxLabel}>{s.fxRateAt}</Text>
+              <Text style={styles.fxValue}>
+                {data.fxRate.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+              </Text>
+            </View>
+            <Text style={styles.fxNote}>{s.fxDisclaimer}</Text>
           </View>
         </View>
 
@@ -790,7 +799,7 @@ export function InvoicePdf({ data }: { data: InvoicePdfData }): React.ReactEleme
         <Text style={[styles.sectionHeader, { marginTop: 18 }]}>
           {s.termsHeader}
         </Text>
-        <Text style={[styles.partyLine, { marginBottom: 24 }]}>
+        <Text style={styles.partyLine}>
           {data.termsBody ?? s.termsBody}
         </Text>
 
