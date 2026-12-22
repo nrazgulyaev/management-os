@@ -86,6 +86,7 @@ import {
   notifyVendorConfirmed,
   notifyVendorInvoiceReceived,
 } from "./notifications";
+import { serviceVendorOwnedByOrg } from "./vendor-scope";
 import type { ActionResult } from "@/features/projects/actions";
 
 // =============================================================================
@@ -106,10 +107,12 @@ export async function createServiceVendorAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
+  const organizationId = await requireOrgId();
   const v = parsed.data;
   const [row] = await db
     .insert(serviceVendors)
     .values({
+      organizationId,
       vendorCode: v.vendorCode,
       displayName: v.displayName,
       legalName: v.legalName ?? null,
@@ -150,11 +153,14 @@ export async function updateServiceVendorAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
+  const organizationId = await requireOrgId();
   const { id, ...values } = parsed.data;
-  await db
+  const updated = await db
     .update(serviceVendors)
     .set({ ...values, updatedAt: new Date() })
-    .where(eq(serviceVendors.id, id));
+    .where(and(eq(serviceVendors.id, id), serviceVendorOwnedByOrg(organizationId)))
+    .returning({ id: serviceVendors.id });
+  if (updated.length === 0) return { ok: false, error: "Vendor not found." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "service_vendor.update",
@@ -174,10 +180,13 @@ async function setVendorStatus(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
-  await db
+  const organizationId = await requireOrgId();
+  const updated = await db
     .update(serviceVendors)
     .set({ status, updatedAt: new Date() })
-    .where(eq(serviceVendors.id, id));
+    .where(and(eq(serviceVendors.id, id), serviceVendorOwnedByOrg(organizationId)))
+    .returning({ id: serviceVendors.id });
+  if (updated.length === 0) return { ok: false, error: "Vendor not found." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: `service_vendor.${status}`,
@@ -414,16 +423,14 @@ export async function assignFulfilmentVendorAction(
   const [vendor] = await db
     .select()
     .from(serviceVendors)
-    .where(eq(serviceVendors.id, v.vendorId))
+    .where(
+      and(
+        eq(serviceVendors.id, v.vendorId),
+        serviceVendorOwnedByOrg(organizationId),
+      ),
+    )
     .limit(1);
-  // Vendor org is a nullable 0153 backfill anchor: NULL = pre-threading
-  // (allowed), set-but-mismatched = another tenant's vendor (rejected).
-  if (
-    !vendor ||
-    (vendor.organizationId && vendor.organizationId !== organizationId)
-  ) {
-    return { ok: false, error: "Vendor not found." };
-  }
+  if (!vendor) return { ok: false, error: "Vendor not found." };
 
   await db
     .update(guestServiceFulfilments)
@@ -1346,6 +1353,17 @@ export async function createVendorInvoiceAction(
   // anchor) before minting one, and stamp the verified caller org on the row.
   const owned = await loadFulfilmentInOrg(db, v.fulfilmentId, organizationId);
   if (!owned) return { ok: false, error: "Fulfilment not found." };
+  const [vendor] = await db
+    .select({ name: serviceVendors.displayName })
+    .from(serviceVendors)
+    .where(
+      and(
+        eq(serviceVendors.id, v.vendorId),
+        serviceVendorOwnedByOrg(organizationId),
+      ),
+    )
+    .limit(1);
+  if (!vendor) return { ok: false, error: "Vendor not found." };
   const [row] = await db
     .insert(serviceVendorInvoices)
     .values({
@@ -1370,15 +1388,10 @@ export async function createVendorInvoiceAction(
     title: `Invoice received${v.invoiceNumber ? ` · ${v.invoiceNumber}` : ""}`,
     metadataJson: { amountMinor: v.amountMinor, currency: v.currency },
   });
-  const [vendor] = await db
-    .select({ name: serviceVendors.displayName })
-    .from(serviceVendors)
-    .where(eq(serviceVendors.id, v.vendorId))
-    .limit(1);
   await notifyVendorInvoiceReceived({
     invoiceId: row.id,
     fulfilmentCode: await fulfilmentCodeOf(db, v.fulfilmentId),
-    vendorName: vendor?.name ?? "vendor",
+    vendorName: vendor.name,
   });
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
