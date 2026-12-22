@@ -6,6 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { ownerThreads, ownerMessages } from "@/lib/db/schema/owner-threads";
 import { ownerStatements } from "@/lib/db/schema/finance";
+import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { recordAuditEvent } from "@/features/audit/services";
@@ -30,6 +31,7 @@ export async function postDisputeReplyAction(
   _prev: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
+  await requireInternalUser();
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const user = await getCurrentAppUser();
