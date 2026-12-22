@@ -38,6 +38,7 @@ export async function open(persona = "admin", url) {
   }
   const page = await contexts[persona].newPage();
   page.setDefaultTimeout(8000);
+  page.setDefaultNavigationTimeout(30000); // the first page after a server start is slow
   page.errors = [];
   page.dialogs = [];
   page.on("dialog", (d) => { page.dialogs.push(d.message()); d.accept(d.type() === "prompt" ? "page walk" : undefined).catch(() => {}); });
