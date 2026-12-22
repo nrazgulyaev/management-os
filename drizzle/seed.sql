@@ -299,9 +299,9 @@ BEGIN
         locked_at = NULL;
 
   -- Management fee rule: 18% of gross, applies portfolio-wide
-  INSERT INTO management_fee_rules (id, project_id, villa_id, rule_name, fee_model, fee_percent, currency, starts_on, status)
+  INSERT INTO management_fee_rules (id, organization_id, project_id, villa_id, rule_name, fee_model, fee_percent, currency, starts_on, status)
   VALUES (
-    '1eda0901-0000-0000-0000-000000000001', NULL, NULL,
+    '1eda0901-0000-0000-0000-000000000001', (SELECT id FROM organizations WHERE organization_code = 'ARCONIQUE_DEFAULT'), NULL, NULL,
     'Standard 18% of gross', 'percent_of_gross', 18.000, 'USD', '2024-01-01', 'active'
   )
   ON CONFLICT (id) DO NOTHING;

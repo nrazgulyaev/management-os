@@ -285,6 +285,7 @@ export const managementFeeRules = pgTable(
   "management_fee_rules",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id"),
     projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
     villaId: uuid("villa_id").references(() => villas.id, { onDelete: "cascade" }),
     ruleName: text("rule_name").notNull(),
@@ -300,6 +301,7 @@ export const managementFeeRules = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("management_fee_rules_org_idx").on(t.organizationId),
     index("management_fee_rules_project_idx").on(t.projectId),
     index("management_fee_rules_villa_idx").on(t.villaId),
   ],

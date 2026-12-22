@@ -442,9 +442,11 @@ export async function createManagementFeeRuleAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const d = parsed.data;
-  const refusal = await ledgerRefusal(db, d);
+  // Neither villa nor project: a general rule for the whole company.
+  const refusal = d.villaId || d.projectId ? await ledgerRefusal(db, d) : null;
   if (refusal) return { ok: false, error: refusal };
   await db.insert(managementFeeRules).values({
+    organizationId: await requireOrgId(),
     projectId: nullable(d.projectId),
     villaId: nullable(d.villaId),
     ruleName: d.ruleName,
@@ -569,6 +571,7 @@ export async function generateOwnerStatementAction(
     currency: parsed.data.currency,
     actorUserId: me?.id ?? null,
     organizationId,
+    replaceVoided: true,
   });
   if (!result.ok) {
     const map: Record<string, string> = {
@@ -579,6 +582,7 @@ export async function generateOwnerStatementAction(
       no_shares_in_scope: "No shares match the chosen villa/project scope.",
       statement_issued_already_exists: "An issued statement already exists. Void it before regenerating.",
       statement_approved_already_exists: "An approved statement already exists. Void it before regenerating.",
+      statement_sent_already_exists: "This statement was already sent to the owner. Void it before regenerating.",
       statement_paid_already_exists: "A paid statement already exists. Void it before regenerating.",
     };
     return { ok: false, error: map[result.reason] ?? result.reason };
@@ -627,21 +631,15 @@ export async function setStatementStatusAction(
   const updates: Record<string, unknown> = { status: parsed.data.next };
   if (parsed.data.next === "issued") updates.issuedAt = new Date();
   if (parsed.data.next === "approved") updates.approvedAt = new Date();
-  try {
-    await db
-      .update(ownerStatements)
-      .set(updates)
-      .where(
-        and(
-          eq(ownerStatements.id, parsed.data.id),
-          eq(ownerStatements.organizationId, organizationId),
-        ),
-      );
-  } catch (err) {
-    // The status CHECK constraint does not list every lifecycle state yet.
-    if (!dbErrorText(err).includes("owner_statements_status_check")) throw err;
-    return { ok: false, error: `The database cannot store the "${parsed.data.next}" status yet. Nothing was changed.` };
-  }
+  await db
+    .update(ownerStatements)
+    .set(updates)
+    .where(
+      and(
+        eq(ownerStatements.id, parsed.data.id),
+        eq(ownerStatements.organizationId, organizationId),
+      ),
+    );
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: `owner_statement.${parsed.data.next}`,

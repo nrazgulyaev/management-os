@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, lte, inArray, lt, gt, isNull, or, sql } from "drizzle-orm";
+import { and, eq, gte, lte, inArray, lt, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb, rowsOf, type DB } from "@/lib/db/client";
 import {
   expenseAllocations,
@@ -72,7 +72,29 @@ export type GenerateInput = {
    * formula generator has no custom-deduction concept.
    */
   settingsOverride?: StatementSettings;
+  /**
+   * Recalculate a voided statement into a fresh draft. Only a person asks for this;
+   * the monthly job must not bring back a statement somebody voided on purpose.
+   */
+  replaceVoided?: boolean;
 };
+
+/** What the voided version left behind: nobody has issued, sent or acknowledged the new one. */
+const REGENERATED_AFTER_VOID = {
+  issuedAt: null,
+  approvedAt: null,
+  sentAt: null,
+  sentToEmail: null,
+  pdfUrl: null,
+  contentHash: null,
+  ownerState: "pending",
+  ownerViewedAt: null,
+  ownerAckedAt: null,
+  ownerDisputedAt: null,
+  autoAckAt: null,
+  disputeNotes: null,
+  disputeReasonKind: null,
+} as const;
 
 export type GenerateOutput =
   | { ok: true; statementId: string; statementCode: string; created: boolean }
@@ -1128,6 +1150,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
       .from(managementFeeRules)
       .where(
         and(
+          // A general rule (no villa, no project) must never reach another company.
+          eq(managementFeeRules.organizationId, input.organizationId),
           eq(managementFeeRules.status, "active"),
           lte(managementFeeRules.startsOn, periodEnd),
           or(isNull(managementFeeRules.endsOn), gte(managementFeeRules.endsOn, periodStart)),
@@ -1341,6 +1365,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
         eq(ownerStatements.ownerId, input.ownerId),
         eq(ownerStatements.periodId, input.periodId),
         eq(ownerStatements.organizationId, input.organizationId),
+        // The disputed original that a reissue replaced is history, not the live statement.
+        ne(ownerStatements.ownerState, "superseded"),
         headlineVillaId
           ? eq(ownerStatements.villaId, headlineVillaId)
           : isNull(ownerStatements.villaId),
@@ -1348,7 +1374,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
     )
     .limit(1);
 
-  if (existing && existing.status !== "draft") {
+  // A voided statement is regenerated in place: one row per owner, villa and period.
+  if (existing && existing.status !== "draft" && !(existing.status === "voided" && input.replaceVoided)) {
     return {
       ok: false,
       reason: `statement_${existing.status}_already_exists`,
@@ -1394,6 +1421,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
         adrMinor: adrMinor ?? null,
         revparMinor: revparMinor ?? null,
         status: "draft",
+        ...(existing.status === "voided" ? REGENERATED_AFTER_VOID : {}),
       })
       .where(
         and(
@@ -1593,6 +1621,7 @@ export async function regenerateOwnerVillaViaEngine(
     ownerId,
     villaId,
     periodId,
+    replaceVoided: true,
     settingsOverride: reproduceCronStatementSettings(commissionFraction),
   });
 }
