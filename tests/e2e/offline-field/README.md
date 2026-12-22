@@ -40,7 +40,8 @@ Ports: app 4121, fake Supabase 4122, upgrade-test proxy 4123
 - Playwright WebKit cannot navigate while emulating offline, so there the
   reload-while-offline steps are skipped; offline reopening is covered in both
   browsers by cutting the server (proxy) instead.
-- Playwright WebKit cannot store a Blob in IndexedDB; the app's byte fallback is
-  what runs there, so real Safari's Blob path is not exercised.
+- Playwright WebKit cannot store a Blob in IndexedDB (so the app stores photo
+  bytes) and cannot read a Blob at all while emulating offline, so the photo
+  tests only tell the page it is offline there.
 - The upgrade test leaves the app before expecting the new worker: Chromium may
   keep a new worker waiting while the old one is still busy.

@@ -155,8 +155,10 @@ test("server unreachable: a visited page reopens from the device and the queue a
     expect(await itemResults(w)).toEqual(["pending", "pending", "pending"]);
     state.down = false;
     await page.reload();
+    await hydrated(page);
+    // The database, not the banner: "nothing waiting" is also true before the banner appears.
+    await expect.poll(() => itemResults(w)).toEqual(["pass", "fail", "pending"]);
     await expectWaiting(page, 0);
-    expect(await itemResults(w)).toEqual(["pass", "fail", "pending"]);
     expect(await receipts(w)).toBe(2);
   } finally {
     await context.close();

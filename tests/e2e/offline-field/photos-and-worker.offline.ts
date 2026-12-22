@@ -2,12 +2,29 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import {
   sql, FAKE, seed, signIn, signOut, hydrated, swReady, offlineReady, itemCard, expectWaiting, deviceQueue, goOffline, count,
   answer, inspectionUrl, punchUrl, proxy, PROXY_PORT, type ProxyState,
 } from "./world";
 
+
+// Playwright's WebKit cannot read any Blob while emulating offline (NotReadableError),
+// so for photos only tell the app it is offline; it sends nothing while it believes that.
+const webkit = (ctx: BrowserContext) => ctx.browser()?.browserType().name() === "webkit";
+const setOnLine = (page: Page, value: boolean) =>
+  page.evaluate((v) => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => v });
+    window.dispatchEvent(new Event(v ? "online" : "offline"));
+  }, value);
+async function loseSignal(ctx: BrowserContext, page: Page) {
+  if (webkit(ctx)) await setOnLine(page, false);
+  else await goOffline(ctx, page);
+}
+async function regainSignal(ctx: BrowserContext, page: Page) {
+  if (webkit(ctx)) await setOnLine(page, true);
+  else await ctx.setOffline(false);
+}
 
 /** A JPEG-labelled file of exactly `size` bytes with recognisable content. */
 const file = (name: string, size: number, fill: number) => ({ name, mimeType: "image/jpeg", buffer: Buffer.alloc(size, fill) });
@@ -25,7 +42,7 @@ test("inspection photo retaken offline: the last one wins, after a reload", asyn
   const w = await seed();
   await signIn(page, w.a);
   await open(page, inspectionUrl(w));
-  await goOffline(context, page);
+  await loseSignal(context, page);
   await answer(page, "Pool clean", "Pass");
   const input = itemCard(page, "Pool clean").locator('input[type="file"]');
   for (const fill of [1, 2, 3, 4]) {
@@ -39,7 +56,7 @@ test("inspection photo retaken offline: the last one wins, after a reload", asyn
     await hydrated(page);
     await expectWaiting(page, 2);
   }
-  await context.setOffline(false);
+  await regainSignal(context, page);
   await expectWaiting(page, 0);
   const [it] = await sql`select photo_path from inspection_items where id = ${w.items[0]}`;
   const stored = (await uploads())[`task-attachments/${it.photo_path}`];
@@ -50,7 +67,7 @@ test("large punch photo queued offline arrives whole, once; an oversized one is 
   const w = await seed();
   await signIn(page, w.a);
   await open(page, `/development-os/punch-list/${w.snags[0].id}`);
-  await goOffline(context, page);
+  await loseSignal(context, page);
   const input = page.locator('input[type="file"]').first();
   const big = file("big.jpg", 9 * 1024 * 1024, 7);
   await input.setInputFiles(big);
@@ -62,7 +79,7 @@ test("large punch photo queued offline arrives whole, once; an oversized one is 
     await hydrated(page);
     await expectWaiting(page, 1);
   }
-  await context.setOffline(false);
+  await regainSignal(context, page);
   await expectWaiting(page, 0);
   expect(await count(sql`select count(*)::int n from punch_item_photos where punch_item_id = ${w.snags[0].id}`)).toBe(1);
   const [d] = await sql`select storage_bucket, storage_path, size_bytes::int as size from documents where entity_id = ${w.snags[0].id}`;
@@ -74,13 +91,13 @@ test("oversized photo on a snag created offline is reported, not silently droppe
   const w = await seed();
   await signIn(page, w.a);
   await open(page, punchUrl(w));
-  await goOffline(context, page);
+  await loseSignal(context, page);
   await page.getByPlaceholder(/Master bath \| Cracked tile/).fill("Bath | Snag with photos | tiling");
   await page.getByRole("button", { name: "Add all" }).click();
   const pending = page.locator("div.flex-wrap", { hasText: "Snag with photos" }).filter({ hasText: "Add photo" }).last();
   await pending.locator('input[type="file"]').setInputFiles([file("ok.jpg", 5000, 1), file("huge.jpg", 11 * 1024 * 1024, 2)]);
   await expect(page.getByText(/huge\.jpg: over 10 MB/)).toBeVisible();
-  await context.setOffline(false);
+  await regainSignal(context, page);
   await expectWaiting(page, 0);
   expect(await count(sql`select count(*)::int n from punch_item_photos ph join punch_items p on p.id = ph.punch_item_id where p.organization_id = ${w.orgId}`)).toBe(1);
 });
@@ -90,12 +107,12 @@ test("site photo queued by one user is not uploaded by the next user of the devi
   const url = "/development-os/operations/site-reports/quick-photo";
   await signIn(page, w.a);
   await open(page, url);
-  await goOffline(context, page);
+  await loseSignal(context, page);
   await page.locator('input[type="file"]').setInputFiles(file("site.jpg", 4000, 5));
   await page.getByRole("button", { name: "Submit photo" }).click();
   await expect.poll(async () => (await deviceQueue(page)).photos.length).toBe(1);
   await page.goto("about:blank");
-  await context.setOffline(false);
+  await regainSignal(context, page);
   await page.goto("/dashboard");
   await signOut(page);
   await signIn(page, w.b);

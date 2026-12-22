@@ -187,25 +187,21 @@ export async function queueOfflinePhoto(input: {
 }): Promise<string> {
   const db = await openDb();
   const id = generateClientActionId();
-  const record: OfflinePhoto = {
+  // The bytes, not the Blob: some WebKit sessions (e.g. private browsing)
+  // cannot store a Blob, and a failed Blob put on a retake left the photo
+  // store locked, so trying the Blob first is not safe.
+  await putPhoto(db, {
     id,
-    blob: input.blob,
+    bytes: await input.blob.arrayBuffer(),
+    mime: input.blob.type,
     metadata: input.metadata,
     createdAt: new Date().toISOString(),
-  };
-  try {
-    await putPhoto(db, record);
-  } catch {
-    // Some WebKit sessions (e.g. private browsing) cannot store a Blob in
-    // IndexedDB but can store its bytes.
-    const { blob, ...rest } = record;
-    await putPhoto(db, { ...rest, bytes: await blob.arrayBuffer(), mime: blob.type });
-  }
+  });
   notifyPhotoQueueChanged();
   return id;
 }
 
-/** As stored: a Blob, or its bytes where Blobs cannot be stored. */
+/** As stored: bytes; photos queued by earlier releases hold a Blob. */
 type StoredPhoto = Omit<OfflinePhoto, "blob"> & ({ blob: Blob } | { bytes: ArrayBuffer; mime: string });
 
 function putPhoto(db: IDBDatabase, record: StoredPhoto): Promise<void> {
