@@ -16,7 +16,7 @@
  * event (best-effort, never blocks the primary write).
  */
 
-import { and, desc, eq, or, isNull } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { crmActivities } from "@/lib/db/schema/crm-activities";
 import { contacts } from "@/lib/db/schema/contacts";
@@ -24,6 +24,7 @@ import { buyers } from "@/lib/db/schema/buyers";
 import { leads } from "@/lib/db/schema/marketing";
 import { ownershipShares } from "@/lib/db/schema/ownership";
 import { requireOrgId } from "@/features/auth/require-org";
+import { orgOfUser, ownedRow } from "@/lib/tenancy/row-owner";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { recordAuditEvent } from "@/features/audit/services";
 import {
@@ -210,10 +211,11 @@ export async function listCrmActivities(
     const conds = [
       eq(crmActivities.subjectType, subjectType),
       eq(crmActivities.subjectId, subjectId),
-      // Tenant isolation — own-org rows + legacy null-org rows.
-      or(
-        eq(crmActivities.organizationId, organizationId),
-        isNull(crmActivities.organizationId),
+      // Tenant isolation. An unstamped row belongs to its author's company.
+      ownedRow(
+        crmActivities.organizationId,
+        organizationId,
+        orgOfUser(crmActivities.actorAppUserId),
       ),
     ];
     if (opts?.kind && isCrmActivityKind(opts.kind)) {

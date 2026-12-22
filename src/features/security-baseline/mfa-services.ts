@@ -9,6 +9,7 @@ import {
   type AuthMfaFactor,
 } from "@/lib/db/schema/security";
 import { appUsers } from "@/lib/db/schema/identity";
+import { orgOfUser, ownedRow } from "@/lib/tenancy/row-owner";
 import { mfaIssuer } from "@/lib/env";
 import {
   buildOtpauthUrl,
@@ -346,21 +347,29 @@ export async function revokeMfaFactorAsAdmin(input: {
   const db = getDb();
   if (!db) return { ok: false };
   const scopeOrgId = input.organizationId ?? null;
+  // TENANCY — request-path callers scope to their session org; a factor in
+  // another org is invisible (do not revoke, do not leak existence). An
+  // unstamped factor belongs to its user's company.
   const [factor] = await db
     .select({
       id: authMfaFactors.id,
       appUserId: authMfaFactors.appUserId,
-      organizationId: authMfaFactors.organizationId,
     })
     .from(authMfaFactors)
-    .where(eq(authMfaFactors.id, input.factorId))
+    .where(
+      and(
+        eq(authMfaFactors.id, input.factorId),
+        scopeOrgId
+          ? ownedRow(
+              authMfaFactors.organizationId,
+              scopeOrgId,
+              orgOfUser(authMfaFactors.appUserId),
+            )
+          : undefined,
+      ),
+    )
     .limit(1);
   if (!factor) return { ok: false };
-  // TENANCY — request-path callers scope to their session org; a factor in
-  // another org is invisible (do not revoke, do not leak existence).
-  if (scopeOrgId && factor.organizationId && factor.organizationId !== scopeOrgId) {
-    return { ok: false };
-  }
   const now = new Date();
   await db
     .update(authMfaFactors)

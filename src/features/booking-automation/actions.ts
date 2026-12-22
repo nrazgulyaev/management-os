@@ -16,6 +16,7 @@ import {
   bookingIdSchema,
   createAutomationRuleSchema,
 } from "./schema";
+import { automationRuleOwnedByOrg } from "./rule-scope";
 import { runBookingAutomationForBooking } from "./services";
 import type { ActionResult } from "@/features/projects/actions";
 
@@ -111,7 +112,7 @@ export async function updateBookingAutomationRuleAction(
     .where(
       and(
         eq(bookingAutomationRules.id, parsedId.data.id),
-        eq(bookingAutomationRules.organizationId, organizationId),
+        automationRuleOwnedByOrg(organizationId),
       ),
     );
 
