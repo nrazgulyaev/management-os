@@ -234,6 +234,16 @@ const nextConfig = {
     "gpt-tokenizer",
   ],
 
+  // Font files have content-hashed names, so browsers may keep them forever.
+  async headers() {
+    return [
+      {
+        source: "/fonts/:file*.woff2",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ];
+  },
+
   async redirects() {
     return [
       ...INDEX_REDIRECTS,

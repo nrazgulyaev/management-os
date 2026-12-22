@@ -1,17 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import {
-  Newsreader,
-  Inter,
-  JetBrains_Mono,
-  Space_Grotesk,
-  IBM_Plex_Mono,
-  Fraunces,
-  Inter_Tight,
-  Instrument_Serif,
-} from "next/font/google";
+import { preload } from "react-dom";
 import { headers } from "next/headers";
 import { Analytics } from "@vercel/analytics/next";
 import { CommandPaletteProvider } from "@/components/command-palette-provider";
+import "@/styles/fonts.css";
 import "./globals.css";
 
 /**
@@ -38,66 +30,26 @@ import "./globals.css";
  * port-from-prototype JSX from `_handoff/*.html` can address them
  * directly via inline styles.
  */
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  variable: "--font-newsreader",
-  display: "swap",
-  style: ["normal", "italic"],
-  weight: ["400", "500"],
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains",
-  display: "swap",
-});
-
-const space = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-space",
-  display: "swap",
-});
-
-const plex = IBM_Plex_Mono({
-  subsets: ["latin"],
-  variable: "--font-plex",
-  display: "swap",
-  weight: ["400", "500"],
-});
-
-// App redesign 2026-12 (clean dashboards) — one tight grotesk for display,
-// body and figures across Management OS, Development OS and the portals.
-// Wired through src/styles/theme-v2.css.
-const interTight = Inter_Tight({
-  subsets: ["latin"],
-  variable: "--font-inter-tight",
-  display: "swap",
-  weight: ["400", "500", "600"],
-});
-
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-fraunces",
-  display: "swap",
-  style: ["normal", "italic"],
-  weight: ["400", "500"],
-});
-
-// Theme v3 (2026-12-20): Development OS family display serif.
-// Management family uses Fraunces (above). Wired via src/styles/theme-v2.css.
-const instrument = Instrument_Serif({
-  subsets: ["latin"],
-  variable: "--font-instrument",
-  display: "swap",
-  style: ["normal", "italic"],
-  weight: "400",
-});
+/**
+ * Latin faces to preload. The faces and their --font-* variables are declared
+ * in src/styles/fonts.css and served from public/fonts, so the build does not
+ * depend on Google Fonts. Fraunces = Management family display serif,
+ * Instrument Serif = Development family, Inter Tight = app body (theme-v2.css).
+ */
+const PRELOAD_FONTS = [
+  "inter-normal-586e57b3d60ee73a",
+  "ibm-plex-mono-normal-cdec7fa3927eb560",
+  "ibm-plex-mono-normal-af5dd2b5d3f396f3",
+  "inter-tight-normal-103fc5fac08dcb15",
+  "space-grotesk-normal-36966cca54120369",
+  "jetbrains-mono-normal-bb3ef058b751a6ad",
+  "instrument-serif-normal-e6099e249fd938cc",
+  "instrument-serif-italic-9cc5b37ab1350db7",
+  "fraunces-normal-ddcc54618477386d",
+  "fraunces-italic-e7c3e87a1342aad3",
+  "newsreader-normal-5611c55482296524",
+  "newsreader-italic-4b9bb515ce6d026f",
+];
 
 export const metadata: Metadata = {
   title: {
@@ -159,23 +111,15 @@ export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const dataProduct = await resolveDataProduct();
-  const fontVars = [
-    newsreader.variable,
-    inter.variable,
-    jetbrainsMono.variable,
-    space.variable,
-    plex.variable,
-    fraunces.variable,
-    interTight.variable,
-    instrument.variable,
-  ].join(" ");
+  for (const font of PRELOAD_FONTS) {
+    preload(`/fonts/${font}.woff2`, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  }
   // Legacy `--font-display` / `--font-sans` / `--font-mono` are aliased
   // to the new typeface variables in globals.css :root so existing
   // primitives keep rendering with the swapped typefaces.
   return (
     <html
       lang="en"
-      className={fontVars}
       data-product={dataProduct ?? undefined}
       suppressHydrationWarning
     >
