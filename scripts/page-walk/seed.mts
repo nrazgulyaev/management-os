@@ -132,7 +132,7 @@ const personas: Record<string, { sub: string; email: string; orgId: string; appU
   empty: await persona(empty.id, "admin@osprey.example.test", "Osprey Admin", "super_admin"),
   platform: await persona(ops.id, PLATFORM_EMAIL, "Platform Operator", "super_admin"),
   investor: await persona(rich.id, "lp@kestrel.example.test", "Kestrel LP", null),
-  owner: await persona(rich.id, "owner@kestrel.example.test", "Kestrel Owner", null),
+  owner: await persona(rich.id, "owner@kestrel.example.test", "Kestrel Owner", "investor_owner"),
 };
 const notes: string[] = [];
 
