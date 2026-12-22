@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, asc, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, sql, type SQL } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -22,6 +23,25 @@ import { resolveGuestChainByToken } from "./guest-status-services";
  * status center.  Public access is gated by token; admin access is
  * gated by permissions on the action layer.
  */
+
+// -----------------------------------------------------------------------------
+// Tenancy
+// -----------------------------------------------------------------------------
+
+/**
+ * A thread / snapshot belongs to the org stamped on it, or — for rows written
+ * before the stamp existed (NULL) — to the org that owns its hold. A bare
+ * `organization_id IS NULL` must never match: that showed the row to everyone.
+ */
+function ownedByOrg(
+  orgColumn: AnyPgColumn,
+  holdIdColumn: AnyPgColumn,
+  organizationId: string,
+) {
+  return sql`(${orgColumn} = ${organizationId} or (${orgColumn} is null and exists (
+    select 1 from direct_booking_holds h
+     where h.id = ${holdIdColumn} and h.organization_id = ${organizationId})))`;
+}
 
 // -----------------------------------------------------------------------------
 // Thread resolution
@@ -46,6 +66,7 @@ export async function getOrCreateGuestMessageThreadForToken(
     const [row] = await db
       .insert(directBookingGuestMessageThreads)
       .values({
+        organizationId: chain.hold.organizationId,
         holdId: chain.hold.id,
         requestId: chain.request.id,
         bookingId: chain.booking?.id ?? null,
@@ -61,7 +82,7 @@ export async function getOrCreateGuestMessageThreadForToken(
   if (existing) return existing;
   const [row] = await db
     .insert(directBookingGuestMessageThreads)
-    .values({ holdId: chain.hold.id })
+    .values({ organizationId: chain.hold.organizationId, holdId: chain.hold.id })
     .returning();
   return row;
 }
@@ -182,8 +203,7 @@ export async function createStaffMessageInThread(
   visibility: "guest_visible" | "internal_only",
   createdByAppUserId: string | null,
   // TENANCY: the action passes requireOrgId() so a staff reply cannot land in
-  // another tenant's thread. Nullable legacy org rows (pre-0153 backfill) are
-  // still accepted via or(isNull(...)).
+  // another tenant's thread.
   organizationId: string,
 ): Promise<CreateGuestMessageOutcome> {
   const db = getDb();
@@ -196,10 +216,7 @@ export async function createStaffMessageInThread(
     .where(
       and(
         eq(directBookingGuestMessageThreads.id, threadId),
-        or(
-          isNull(directBookingGuestMessageThreads.organizationId),
-          eq(directBookingGuestMessageThreads.organizationId, organizationId),
-        ),
+        ownedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
       ),
     )
     .limit(1);
@@ -270,10 +287,7 @@ export async function markStaffThreadRead(
     .where(
       and(
         eq(directBookingGuestMessageThreads.id, threadId),
-        or(
-          isNull(directBookingGuestMessageThreads.organizationId),
-          eq(directBookingGuestMessageThreads.organizationId, organizationId),
-        ),
+        ownedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
       ),
     )
     .limit(1);
@@ -319,9 +333,9 @@ export async function listAdminThreads(opts?: {
   const db = getDb();
   if (!db) return [];
   const organizationId = await requireOrgId();
-  const conditions = [
-    eq(directBookingGuestMessageThreads.organizationId, organizationId),
-  ] as ReturnType<typeof eq>[];
+  const conditions: SQL[] = [
+    ownedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
+  ];
   if (opts?.status) {
     conditions.push(eq(directBookingGuestMessageThreads.status, opts.status));
   }
@@ -366,7 +380,7 @@ export async function getAdminThreadById(
     .where(
       and(
         eq(directBookingGuestMessageThreads.id, threadId),
-        eq(directBookingGuestMessageThreads.organizationId, organizationId),
+        ownedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
       ),
     )
     .limit(1);
@@ -394,10 +408,7 @@ export async function setThreadStatus(
     .where(
       and(
         eq(directBookingGuestMessageThreads.id, threadId),
-        or(
-          isNull(directBookingGuestMessageThreads.organizationId),
-          eq(directBookingGuestMessageThreads.organizationId, organizationId),
-        ),
+        ownedByOrg(directBookingGuestMessageThreads.organizationId, directBookingGuestMessageThreads.holdId, organizationId),
       ),
     );
   return { ok: true };
@@ -431,12 +442,8 @@ export async function listAdminSnapshots(opts?: {
   const { directBookingGuestStatusSnapshots } = await import(
     "@/lib/db/schema/direct-booking-guest"
   );
-  // TENANCY: list only the caller's tenant snapshots (legacy NULL-org rows
-  // stay visible until the 0153 backfill completes).
-  const orgFilter = or(
-    isNull(directBookingGuestStatusSnapshots.organizationId),
-    eq(directBookingGuestStatusSnapshots.organizationId, organizationId),
-  );
+  // TENANCY: list only the caller's tenant snapshots.
+  const orgFilter = ownedByOrg(directBookingGuestStatusSnapshots.organizationId, directBookingGuestStatusSnapshots.holdId, organizationId);
   const where = opts?.stage
     ? and(eq(directBookingGuestStatusSnapshots.publicStage, opts.stage), orgFilter)
     : orgFilter;
@@ -483,10 +490,7 @@ export async function getAdminSnapshotById(
     .where(
       and(
         eq(directBookingGuestStatusSnapshots.id, id),
-        or(
-          isNull(directBookingGuestStatusSnapshots.organizationId),
-          eq(directBookingGuestStatusSnapshots.organizationId, organizationId),
-        ),
+        ownedByOrg(directBookingGuestStatusSnapshots.organizationId, directBookingGuestStatusSnapshots.holdId, organizationId),
       ),
     )
     .limit(1);

@@ -199,6 +199,7 @@ export async function rebuildGuestStatusSnapshotForHold(
     await db
       .update(directBookingGuestStatusSnapshots)
       .set({
+        organizationId: hold.organizationId,
         requestId: request?.id ?? null,
         depositId: deposit?.id ?? null,
         bookingId: booking?.id ?? null,
@@ -226,6 +227,7 @@ export async function rebuildGuestStatusSnapshotForHold(
     return { prevStage, nextStage: stage, inserted: false };
   }
   await db.insert(directBookingGuestStatusSnapshots).values({
+    organizationId: hold.organizationId,
     holdId: hold.id,
     requestId: request?.id ?? null,
     depositId: deposit?.id ?? null,

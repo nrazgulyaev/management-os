@@ -9,6 +9,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { GenerateVillaSnapshotForm } from "@/components/owner-intelligence/snapshot-buttons";
 import { requireCabinetAccess } from "@/features/keystone/access";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Villa health detail" };
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export default async function HealthDetailPage({
   const { allowed } = await requireCabinetAccess("owners");
   if (!allowed) return <CabinetGate cabinet="Owner intelligence" />;
   const { villaId } = await params;
+  notFoundUnlessUuid(villaId);
   const snapshots = await listOwnerVillaHealthSnapshots({
     villaId,
     organizationId: await requireOrgId(),

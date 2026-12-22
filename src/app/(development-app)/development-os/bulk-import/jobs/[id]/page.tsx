@@ -17,6 +17,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getBulkImportJob } from "@/lib/development/server/bulk-import/import-actions";
 import { safeQuery } from "@/lib/development/safe-query";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 /**
  * Bulk import job detail — per-row error log.
@@ -55,6 +56,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const job = await safeQuery(
     "bulkImportJob.meta",
     getBulkImportJob({ jobId: id }),
@@ -72,6 +74,7 @@ export default async function BulkImportJobDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const job = await safeQuery(
     "bulkImportJob",
     getBulkImportJob({ jobId: id }),

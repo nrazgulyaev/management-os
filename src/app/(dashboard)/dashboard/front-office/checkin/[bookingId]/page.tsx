@@ -9,6 +9,7 @@ import {
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { CheckinClient } from "./_checkin-client";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Check-in" };
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function CheckinPage({
   params: Promise<{ bookingId: string }>;
 }) {
   const { bookingId } = await params;
+  notFoundUnlessUuid(bookingId);
   const booking = await getBookingDetail(bookingId);
   if (!booking) notFound();
 

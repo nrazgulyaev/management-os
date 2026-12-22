@@ -101,7 +101,7 @@ function deriveStage(statuses: MilestoneStatus[]): MilestoneStatus | "completed"
  * stays on a single round-trip plus the prefs lookup.
  */
 export async function listInstallmentPlans(
-  organizationId?: string,
+  organizationId: string,
 ): Promise<InstallmentPlanSummary[]> {
   const db = getDb();
   if (!db) return [];
@@ -117,11 +117,7 @@ export async function listInstallmentPlans(
     .innerJoin(contacts, eq(contacts.id, contractGroups.contactId))
     .innerJoin(villas, eq(villas.id, contractGroups.villaId))
     .innerJoin(projects, eq(projects.id, contractGroups.projectId))
-    .where(
-      organizationId
-        ? eq(contractGroups.organizationId, organizationId)
-        : undefined,
-    )
+    .where(eq(contractGroups.organizationId, organizationId))
     .orderBy(desc(contractGroups.createdAt));
 
   if (groupRows.length === 0) return [];

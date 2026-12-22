@@ -11,6 +11,7 @@ import { ExtractionReviewPanel } from "@/components/development/finance/extracti
 import { getBankAccounts } from "@/lib/development/server/bank-accounts";
 import { getCostCategories } from "@/lib/development/server/cost-categories";
 import { safeQuery } from "@/lib/development/safe-query";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = {
   title: "Extraction review · Development OS",
@@ -23,6 +24,7 @@ export default async function ExtractionDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) {
     return (

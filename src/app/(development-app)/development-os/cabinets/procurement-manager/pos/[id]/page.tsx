@@ -37,6 +37,7 @@ import {
 } from "./_controls";
 
 import { requireOrgId } from "@/features/auth/require-org";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 /**
  * Procurement — purchase order detail. Real reads against
  * `material_purchase_orders` (+ lines, deliveries) with the procure-to-pay
@@ -59,6 +60,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) return { title: "Purchase order · Development OS" };
   const [po] = await db
@@ -75,6 +77,7 @@ export default async function PoDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) {
     return (

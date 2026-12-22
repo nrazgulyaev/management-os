@@ -20,6 +20,7 @@ import {
 } from "@/lib/investor-portal/capital-calls-queries";
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = {
   title: "Capital call · Arconique Investor Portal",
@@ -32,6 +33,7 @@ export default async function CapitalCallDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
   const strings = getPortalStrings(session.reportingLanguage);

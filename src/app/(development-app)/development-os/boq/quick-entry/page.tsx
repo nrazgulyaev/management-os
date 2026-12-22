@@ -19,7 +19,7 @@ import { listBoqDocuments } from "@/lib/development/server/boq/boq-queries";
 import { getCostCategories } from "@/lib/development/server/cost-categories";
 import { safeQuery } from "@/lib/development/safe-query";
 import { boqSections } from "@/lib/db/schema/boq";
-import { asc, sql } from "drizzle-orm";
+import { asc, inArray } from "drizzle-orm";
 import {
   BoqQuickEntryForm,
   type BoqDocumentOption,
@@ -67,7 +67,7 @@ export default async function BoqQuickEntryPage() {
             sectionName: boqSections.sectionName,
           })
           .from(boqSections)
-          .where(sql`${boqSections.boqDocumentId} = ANY(${docIds}::uuid[])`)
+          .where(inArray(boqSections.boqDocumentId, docIds))
           .orderBy(asc(boqSections.displayOrder));
 
   const sectionsByDocId = new Map<

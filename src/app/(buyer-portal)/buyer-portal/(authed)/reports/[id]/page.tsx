@@ -6,6 +6,7 @@ import { BuyerShell } from "@/components/buyer-portal/buyer-shell";
 import { getBuyerSession } from "@/lib/buyer-portal/session";
 import { getBuyerProgressReport } from "@/lib/buyer-portal/reports";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = {
   title: "Progress report · Buyer Portal",
@@ -18,6 +19,7 @@ export default async function BuyerReportDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const session = await getBuyerSession();
   if (!session) redirect("/buyer-portal/login");
   const buyer = session;

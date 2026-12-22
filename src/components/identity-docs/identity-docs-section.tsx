@@ -34,14 +34,11 @@ export async function IdentityDocsSection({
           isoDay(new Date()),
         )
       : null;
-  const slotLabel = (slot: number) =>
-    subjectType === "guest" ? `Adult ${slot + 1}` : slot === 1 ? "Company deed" : "ID";
   return (
     <div className="space-y-2">
       {readiness ? <p className="text-xs text-ink-2">{readiness.label}</p> : null}
       <IdentityDocsPanel
         subjectType={subjectType}
-        slotLabel={slotLabel}
         storageReady={getIdentityStorage().configured}
         canReview={canReview}
         docs={docs.map((d) => ({

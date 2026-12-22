@@ -11,6 +11,7 @@ import { deriveTier } from "@/features/owners/derive-tier";
 import { getOwnerChurnView } from "@/features/owners/retention-churn-service";
 import { listOwnerStatements } from "@/features/finance/services";
 import { OwnerChurnPanel } from "../../owners/[id]/_churn-panel";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Owner intelligence · Drill-in" };
 export const dynamic = "force-dynamic";
@@ -46,6 +47,7 @@ export default async function OwnerIntelDrillIn({
   if (!allowed) return <CabinetGate cabinet="Owner intelligence" />;
 
   const { ownerId } = await params;
+  notFoundUnlessUuid(ownerId);
   const owner = await getOwnerById(ownerId).catch(() => null);
   if (!owner) notFound();
 

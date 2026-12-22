@@ -9,6 +9,7 @@ import { getDb } from "@/lib/db/client";
 import { getResidualUnit } from "@/lib/development/server/residual-inventory/residual-queries";
 import { getInvestors } from "@/lib/development/server/investors";
 import { ResidualUnitControls } from "./_residual-unit-controls";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = {
   title: "Residual unit · Development OS",
@@ -27,6 +28,7 @@ export default async function ResidualUnitDetailPage({
   params: Promise<{ unitId: string }>;
 }) {
   const { unitId } = await params;
+  notFoundUnlessUuid(unitId);
   const db = getDb();
   if (!db) {
     return (

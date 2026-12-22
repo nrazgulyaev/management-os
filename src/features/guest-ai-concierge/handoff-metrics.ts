@@ -1,6 +1,6 @@
 import "server-only";
 
-import { desc, eq, isNull, or, sql } from "drizzle-orm";
+import { desc, eq, isNull, or, sql, and, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -175,7 +175,10 @@ export async function getHandoffMetricsView(opts?: {
       })
       .from(guestAiHandoffReplyAttachments)
       .where(
-        sql`${guestAiHandoffReplyAttachments.handoffId} = ANY(${handoffIds}) and ${guestAiHandoffReplyAttachments.uploadStatus} = 'uploaded'`,
+        and(
+        inArray(guestAiHandoffReplyAttachments.handoffId, handoffIds),
+        eq(guestAiHandoffReplyAttachments.uploadStatus, "uploaded"),
+      ),
       )
       .groupBy(guestAiHandoffReplyAttachments.handoffId);
     const counts = new Map<HandoffType, number>();

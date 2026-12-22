@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { getOwnerStayRequestById } from "@/features/owner-stays/services";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { OwnerCancelStayButton } from "@/components/owner-stays/owner-cancel-button";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 /**
  * P1 owner-rental-pool — owner-stay detail re-skin.
@@ -63,6 +64,7 @@ export default async function OwnerStayDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const owner = await getCurrentOwnerContext().catch(() => null);
   if (!owner) redirect("/dashboard");
 

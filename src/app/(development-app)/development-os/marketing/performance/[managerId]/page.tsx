@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { safeQuery } from "@/lib/development/safe-query";
 import { loadRepSnapshots } from "@/lib/development/server/marketing/manager-performance-queries";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 /**
  * `/development-os/marketing/performance/[managerId]` — one rep's period
@@ -40,6 +41,7 @@ export default async function RepDetailPage({
   params: Promise<{ managerId: string }>;
 }) {
   const { managerId } = await params;
+  notFoundUnlessUuid(managerId);
   const rows = await safeQuery(
     "repDetailSnapshots",
     loadRepSnapshots({ managerId, limit: 100 }),

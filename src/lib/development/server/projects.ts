@@ -110,8 +110,8 @@ export async function getDevelopmentProjects(): Promise<DevelopmentProjectListIt
   // project read derives from this list, so this anchors them all).
   const organizationId = await requireOrgId();
 
-  // P116A — swallow missing-relation errors so the page renders mock data
-  // when the development OS schema hasn't been applied to this DB.
+  // A tenant with no projects (or a failed read) gets an empty list — never the
+  // demo projects, which would look like real records of theirs.
   let rows;
   try {
     rows = await db
@@ -131,20 +131,10 @@ export async function getDevelopmentProjects(): Promise<DevelopmentProjectListIt
       .where(eq(projects.organizationId, organizationId))
       .orderBy(projects.createdAt);
   } catch {
-    return mockDevelopmentProjects.map((p) => ({
-      ...p,
-      realProjectId: p.id,
-      source: "mock" as const,
-    }));
+    return [];
   }
 
-  if (rows.length === 0) {
-    return mockDevelopmentProjects.map((p) => ({
-      ...p,
-      realProjectId: p.id,
-      source: "mock" as const,
-    }));
-  }
+  if (rows.length === 0) return [];
 
   // Aggregate units per project in one round trip.
   let unitAgg: Array<{

@@ -10,13 +10,19 @@ import {
 } from "@/lib/db/schema/qa-qc";
 import { qualityStandards } from "@/lib/db/schema/method-quality";
 import { requireOrgId } from "@/features/auth/require-org";
+import { visibleToOrg } from "@/lib/development/server/reference-scope";
 
 export async function listQaQcCategories() {
   const db = requireDb();
   return db
     .select()
     .from(qaQcCategories)
-    .where(eq(qaQcCategories.isActive, true))
+    .where(
+      and(
+        eq(qaQcCategories.isActive, true),
+        visibleToOrg(qaQcCategories.organizationId, await requireOrgId()),
+      ),
+    )
     .orderBy(qaQcCategories.displayOrder);
 }
 

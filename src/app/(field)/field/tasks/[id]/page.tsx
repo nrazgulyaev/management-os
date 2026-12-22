@@ -26,6 +26,7 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { getDb } from "@/lib/db/client";
 import { mapPoolAll } from "@/lib/db/map-pool";
 import { villas } from "@/lib/db/schema/projects";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 /** Stage 11.B.1 — minimal villa coordinates lookup for the field
  *  PWA's GeoCheckIn anchor. Returns null when the villa has no
@@ -60,6 +61,7 @@ export default async function FieldTaskDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const task = await getOperationTaskById(id);
   if (!task) notFound();
 

@@ -9,6 +9,7 @@ import { isAiConfigured, isAiDryRun } from "@/lib/env";
 import { getUpdate, listRecipients } from "@/lib/development/server/investor-updates/updates";
 import { STATUS_LABEL, factsLines, type UpdateStatus } from "@/lib/development/investor-updates/update-pure";
 import { formatDate } from "@/lib/utils";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Investor update · Development OS" };
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ const EMAIL_LABEL: Record<string, string> = { sent: "Email sent", dry_run: "Emai
 
 export default async function InvestorUpdateDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const orgId = await requireOrgId();
   const u = await getUpdate(orgId, id).catch(() => null);
   if (!u) notFound();

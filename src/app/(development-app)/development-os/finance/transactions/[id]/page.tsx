@@ -29,6 +29,7 @@ import {
   type CommitmentOption,
 } from "./_controls";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Transaction · Development OS" };
 export const dynamic = "force-dynamic";
@@ -39,6 +40,7 @@ export default async function TransactionDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) {
     return (
@@ -55,7 +57,12 @@ export default async function TransactionDetailPage({
   const [t] = await db
     .select()
     .from(devTransactions)
-    .where(eq(devTransactions.id, id))
+    .where(
+      and(
+        eq(devTransactions.id, id),
+        eq(devTransactions.organizationId, await requireOrgId()),
+      ),
+    )
     .limit(1);
   if (!t) notFound();
 
