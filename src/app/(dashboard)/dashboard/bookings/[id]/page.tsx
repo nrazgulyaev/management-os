@@ -662,7 +662,7 @@ export default async function BookingDetailPage({
               Email
             </a>
           ) : (
-            <button className="btn btn-secondary btn-sm flex-1 opacity-50 cursor-not-allowed" disabled>
+            <button className="btn btn-secondary btn-sm flex-1 opacity-50 cursor-not-allowed" disabled title="No guest email on file">
               Email
             </button>
           )}
@@ -674,7 +674,7 @@ export default async function BookingDetailPage({
               SMS
             </a>
           ) : (
-            <button className="btn btn-secondary btn-sm flex-1 opacity-50 cursor-not-allowed" disabled>
+            <button className="btn btn-secondary btn-sm flex-1 opacity-50 cursor-not-allowed" disabled title="No guest phone on file">
               SMS
             </button>
           )}

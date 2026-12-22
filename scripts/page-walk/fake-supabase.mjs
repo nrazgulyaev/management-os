@@ -2,10 +2,19 @@
 // @supabase/ssr getUser(), the middleware's JWKS check and the admin/storage
 // calls pages make. It trusts whatever `sub` the token names: TEST USE ONLY.
 import { createServer } from "node:http";
-import { generateKeyPairSync, sign } from "node:crypto";
-import { AUTH_PORT } from "./env.mjs";
+import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { AUTH_PORT, OUT } from "./env.mjs";
 
-const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+// one key per output folder, so a script can mint cookies for a server another
+// process started
+const KEY_FILE = path.join(OUT, "fake-auth-key.pem");
+if (!existsSync(KEY_FILE)) {
+  writeFileSync(KEY_FILE, generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "pem", type: "pkcs8" }));
+}
+const privateKey = createPrivateKey(readFileSync(KEY_FILE));
+const publicKey = createPublicKey(privateKey);
 const jwk = { ...publicKey.export({ format: "jwk" }), kid: "page-walk", alg: "ES256", use: "sig" };
 const b64 = (v) => Buffer.from(typeof v === "string" ? v : JSON.stringify(v)).toString("base64url");
 const EXP = () => Math.floor(Date.now() / 1000) + 86400;

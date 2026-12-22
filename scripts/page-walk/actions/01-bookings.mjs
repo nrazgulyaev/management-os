@@ -1,6 +1,6 @@
 import { ORG, done, fill, go, logMark, logSince, main, messages, open, settle, sql } from "./lib.mjs";
 
-const [villa] = await sql`select v.id, v.unit_code from villas v join projects p on p.id=v.project_id where p.organization_id=${ORG} and v.status='active' order by v.unit_code limit 1`;
+const [villa] = await sql`select v.id, v.unit_code from villas v join projects p on p.id=v.project_id where p.organization_id=${ORG} and v.status<>'archived' order by v.unit_code limit 1`;
 const run = Date.now().toString(36).slice(-5).toUpperCase();
 const code = `PW-${run}`;
 const year = 2030 + (Date.now() % 40);
@@ -56,14 +56,14 @@ console.log((await main(page)).slice(0, 200));
 from = logMark();
 await go(page, "/dashboard/availability/blocks/new");
 const bf = page.locator("form").filter({ has: page.locator('[name="startsAt"]') });
-await fill(bf, { villaId: villa.id, title: `Block ${run}`, startsAt: `${d(3, 11)}T12:00`, endsAt: `${d(3, 12)}T12:00` });
+await fill(bf, { villaId: villa.id, blockType: "maintenance_block", title: `Block ${run}`, startsAt: `${d(3, 11)}T12:00`, endsAt: `${d(3, 12)}T12:00` });
 await bf.locator("button[type=submit]").click();
 await settle(page);
 await show("block over a booked night", page, from);
 console.log("   db:", await sql`select title, block_type, starts_at, status from villa_calendar_blocks where title=${"Block " + run}`);
 from = logMark();
 await go(page, "/dashboard/availability/blocks/new");
-await fill(bf, { villaId: villa.id, title: `Free ${run}`, startsAt: `${d(5, 1)}T12:00`, endsAt: `${d(5, 3)}T12:00` });
+await fill(bf, { villaId: villa.id, blockType: "maintenance_block", title: `Free ${run}`, startsAt: `${d(5, 1)}T12:00`, endsAt: `${d(5, 3)}T12:00` });
 await bf.locator("button[type=submit]").dblclick();
 await settle(page);
 await show("block on free nights (double click)", page, from);
@@ -72,6 +72,7 @@ console.log("   db:", await sql`select title, status, organization_id=${ORG} own
 // detail page: payment, charge, guest, notes, extend, status
 await go(page, new URL(detail).pathname);
 from = logMark();
+await page.getByRole("button", { name: /^Charges/ }).first().click();
 await page.getByRole("button", { name: "+ Add payment" }).first().click();
 const dlg = page.getByRole("dialog");
 await dlg.locator('[name="amount"]').fill("0");
