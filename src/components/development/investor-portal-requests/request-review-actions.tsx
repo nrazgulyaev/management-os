@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Loader2, CheckCircle, X, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +23,7 @@ export function RequestReviewActions({
   requestId: string;
   status: string;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
@@ -38,6 +40,7 @@ export function RequestReviewActions({
           rejectionReason: decision === "rejected" ? reason : null,
         });
         setResult(`Status now: ${out.status}.`);
+        router.refresh();
       } catch (e) {
         setError(errorText(e, "Review failed"));
       }
@@ -54,6 +57,7 @@ export function RequestReviewActions({
             ? `Executed. Created wallet_movement ${out.movement.id.slice(0, 8)}.`
             : "Executed. Debited the wallet's available balance.",
         );
+        router.refresh();
       } catch (e) {
         setError(errorText(e, "Execute failed"));
       }

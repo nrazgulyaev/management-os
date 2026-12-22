@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 /**
  * Stage 7.F.A.3 — Dev OS purchase-request approve / reject actions.
  *
@@ -22,6 +23,7 @@ export function DevOsPurchaseRequestActions({
   status: string;
   canApprove: boolean;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -44,6 +46,7 @@ export function DevOsPurchaseRequestActions({
           newStatus,
           rejectionReason,
         });
+        router.refresh();
         setSuccess(`Marked ${newStatus}`);
       } catch (err) {
         setError(errorText(err));

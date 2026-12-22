@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Loader2, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ export function QuotationSelectButton({
 }: {
   quotationId: string;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +47,7 @@ export function QuotationSelectButton({
                       quotationId,
                       selectionReason: reason || undefined,
                     });
+                    router.refresh();
                   } catch (e) {
                     setError(
                       errorText(e, "Select failed"),

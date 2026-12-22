@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Loader2, Receipt, AlertCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -66,6 +67,7 @@ export function TransactionTaxClassifyCard({
   transaction: TransactionTaxState;
   taxTypes: TaxTypeOption[];
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [taxTypeId, setTaxTypeId] = useState<string>(
     transaction.taxTypeId ?? "",
@@ -133,6 +135,7 @@ export function TransactionTaxClassifyCard({
           status: targetStatus,
           taxDocumentId: taxDocumentId || undefined,
         });
+        router.refresh();
       } catch (e) {
         setError(errorText(e, "Classify failed"));
       }

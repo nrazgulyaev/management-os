@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ export function QaQcTransitionActions({
   issueId: string;
   status: QaQcStatus;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -32,6 +34,7 @@ export function QaQcTransitionActions({
     startTransition(async () => {
       try {
         await transitionQaQcIssue({ issueId, to });
+        router.refresh();
       } catch (e) {
         setError(errorText(e, "Transition failed"));
       }

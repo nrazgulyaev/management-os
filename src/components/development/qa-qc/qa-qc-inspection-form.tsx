@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Loader2, CheckCircle, XCircle, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ export function QaQcInspectionForm({
   issueId: string;
   standards?: QaQcStandardOption[];
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<"passed" | "failed" | "partial_pass">("passed");
   const [notes, setNotes] = useState("");
@@ -46,6 +48,7 @@ export function QaQcInspectionForm({
           resultNotes: notes || null,
           standardId: standardId || null,
         });
+        router.refresh();
         setSuccess(
           `Inspection #${out.inspection.inspectionNumber} recorded. Status now '${out.newStatus}'.`,
         );
