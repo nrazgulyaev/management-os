@@ -1,5 +1,6 @@
 "use server";
 
+import { requireInternalUser } from "@/features/auth/permissions";
 import { revalidatePath } from "next/cache";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import {
@@ -13,7 +14,7 @@ import {
 /**
  * STORAGE-1 — Server-action wrappers around storage-service.
  *
- * Each action enforces auth via getCurrentAppUser() and adds
+ * Upload and delete are staff-only; each action checks the caller and adds
  * revalidatePath() side effects. Authorization beyond "signed-in"
  * is delegated to callers (page-level role checks); the service
  * itself does NOT check role to keep cron + system jobs unblocked.
@@ -28,6 +29,8 @@ interface ActionResult {
 }
 
 export async function uploadDocumentAction(formData: FormData): Promise<ActionResult> {
+  // Staff only: owner, investor and buyer portal accounts never manage company files.
+  await requireInternalUser();
   const user = await getCurrentAppUser();
   if (!user) return { ok: false, error: "Sign in required" };
 
@@ -75,6 +78,8 @@ export async function getDocumentSignedUrlAction(
 }
 
 export async function deleteDocumentAction(documentId: string): Promise<ActionResult> {
+  // Staff only: owner, investor and buyer portal accounts never manage company files.
+  await requireInternalUser();
   const user = await getCurrentAppUser();
   if (!user) return { ok: false, error: "Sign in required" };
   const result = await deleteDocument(documentId, user.organizationId);
