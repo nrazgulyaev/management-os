@@ -1,5 +1,6 @@
 "use server";
 
+import { filledFields } from "@/lib/forms/form-values-pure";
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
@@ -83,7 +84,7 @@ export async function createOperationTaskAction(
   formData: FormData,
 ): Promise<ActionResult> {
   await requirePermission("operations.write");
-  const parsed = createOperationTaskSchema.safeParse(Object.fromEntries(formData.entries()));
+  const parsed = createOperationTaskSchema.safeParse(filledFields(formData));
   if (!parsed.success) {
     return {
       ok: false,
@@ -900,7 +901,7 @@ export async function createPreventiveScheduleAction(
   formData: FormData,
 ): Promise<ActionResult> {
   await requirePermission("operations.write");
-  const parsed = createPreventiveScheduleSchema.safeParse(Object.fromEntries(formData.entries()));
+  const parsed = createPreventiveScheduleSchema.safeParse(filledFields(formData));
   if (!parsed.success) {
     return {
       ok: false,

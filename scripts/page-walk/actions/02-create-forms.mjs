@@ -1,5 +1,5 @@
 // Every "new record" page: submit empty, then fill it and double click.
-//   node 02-create-forms.mjs [regex]
+//   node 02-create-forms.mjs [regex]     (REQUIRED_ONLY=1: leave optional fields empty)
 import { execFileSync } from "node:child_process";
 import { APP, ORG, done, go, logMark, logSince, messages, open, settle, sql } from "./lib.mjs";
 import { autofill } from "./autofill.mjs";
@@ -32,7 +32,7 @@ for (const route of routes) {
     console.log(`## ${route}\n   empty: rows=[${empty.diff}] stayed=${empty.url === route} msg=${JSON.stringify(empty.msg)}${log ? "\n   LOG " + log.slice(0, 500) : ""}`);
     if (empty.url !== route) await go(page, route);
     page.errors.splice(0);
-    await autofill(form, tag);
+    await autofill(form, tag, { requiredOnly: Boolean(process.env.REQUIRED_ONLY) });
     from = logMark();
     before = await snapshot();
     await submit.dblclick({ timeout: 5000 });

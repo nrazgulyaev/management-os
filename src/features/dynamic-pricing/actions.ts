@@ -1,5 +1,6 @@
 "use server";
 
+import { filledFields } from "@/lib/forms/form-values-pure";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
@@ -46,7 +47,7 @@ export async function createPricingRuleSetAction(
 ): Promise<ActionResult & { id?: string }> {
   await requirePermission("dynamic_pricing.write");
   const parsed = createPricingRuleSetSchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    filledFields(formData),
   );
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };

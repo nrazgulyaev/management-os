@@ -1,11 +1,12 @@
 // Fills every visible control of a form with a plausible value.
-export async function autofill(form, tag) {
+export async function autofill(form, tag, { requiredOnly = false } = {}) {
   const handles = await form.locator("input:not([type=hidden]):not([type=submit]):not([type=button]), select, textarea").elementHandles();
   let day = 0;
   for (const el of handles) {
     const m = await el.evaluate((n) => ({ tag: n.tagName, type: n.type, name: n.name, req: n.required, value: n.value, dis: n.disabled || n.readOnly, mode: n.inputMode, ph: n.placeholder, max: n.maxLength, min: n.min,
       options: n.tagName === "SELECT" ? [...n.options].filter((o) => !o.disabled).map((o) => o.value) : [] }));
     if (m.dis || !(await el.isVisible())) continue;
+    if (requiredOnly && !m.req) continue;
     const name = m.name || "";
     if (m.tag === "SELECT") {
       if (!m.value) { const v = m.options.find(Boolean); if (v) await el.selectOption(v); }

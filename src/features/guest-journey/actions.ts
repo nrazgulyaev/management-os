@@ -1,5 +1,6 @@
 "use server";
 
+import { filledFields } from "@/lib/forms/form-values-pure";
 import { revalidatePath } from "next/cache";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
@@ -49,7 +50,7 @@ export async function createGuestJourneyRuleAction(
 ): Promise<ActionResult & { id?: string }> {
   await requirePermission("guest_journey.write");
   const parsed = createGuestJourneyRuleSchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    filledFields(formData),
   );
   if (!parsed.success) {
     return {

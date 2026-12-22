@@ -32,6 +32,11 @@ export interface RecordAuditEventOptions {
   tx?: AuditTx;
 }
 
+const jsonSafe = <T>(v: T): T =>
+  v === undefined || v === null
+    ? v
+    : JSON.parse(JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x)));
+
 /**
  * Append-only audit write. Silently no-ops when the database is not
  * configured so demo flows do not crash.
@@ -72,6 +77,10 @@ export async function recordAuditEvent(
     }
     await writer.insert(auditEvents).values({
       ...event,
+      // money is BIGINT and JSON cannot hold it: without this the row is lost
+      before: jsonSafe(event.before),
+      after: jsonSafe(event.after),
+      metadata: jsonSafe(event.metadata),
       organizationId,
       ipAddress: ip ?? null,
       userAgent: ua ?? null,
