@@ -18,6 +18,7 @@ const STATIC_ASSETS = ["/manifest.json"];
 // Routes that MUST NOT be cached (sensitive financial data).
 const SENSITIVE_PATTERNS = [
   /\/api\/cron\//,
+  /\/api\/offline-sync\//,
   /investor/i,
   /\/tax/i,
   /wallet/i,
