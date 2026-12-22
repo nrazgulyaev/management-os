@@ -16,6 +16,22 @@ import { dbErrorText } from "@/lib/db/errors";
 export const metadata: Metadata = { title: "New vendor · Development OS" };
 export const dynamic = "force-dynamic";
 
+// Module level: an inline server action cannot call a function declared inside
+// the page component.
+function friendlyVendorError(err: unknown): string {
+  const raw = dbErrorText(err);
+  // Postgres SQLSTATE (dbErrorText appends it)
+  if (raw.includes("23505")) return "Vendor code already exists — please choose a unique code.";
+  if (raw.includes("23514")) return "Invalid value — please re-check vendor type and other fields.";
+  if (raw.includes("23502")) return "A required field is missing.";
+  if (raw.includes("violates check constraint")) return raw;
+  // Zod validation
+  if (raw.startsWith("[") || raw.includes("Invalid")) {
+    return `Validation error: ${raw.slice(0, 200)}`;
+  }
+  return raw.slice(0, 300);
+}
+
 export default async function NewVendorPage({
   searchParams,
 }: {
@@ -97,20 +113,6 @@ export default async function NewVendorPage({
     if (result) {
       redirect(`/development-os/vendors/${result.vendorCode}`);
     }
-  }
-
-  function friendlyVendorError(err: unknown): string {
-    const raw = dbErrorText(err);
-    // Postgres SQLSTATE (dbErrorText appends it)
-    if (raw.includes("23505")) return "Vendor code already exists — please choose a unique code.";
-    if (raw.includes("23514")) return "Invalid value — please re-check vendor type and other fields.";
-    if (raw.includes("23502")) return "A required field is missing.";
-    if (raw.includes("violates check constraint")) return raw;
-    // Zod validation
-    if (raw.startsWith("[") || raw.includes("Invalid")) {
-      return `Validation error: ${raw.slice(0, 200)}`;
-    }
-    return raw.slice(0, 300);
   }
 
   return (
