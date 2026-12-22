@@ -90,7 +90,7 @@ test("site photo queued by one user is not uploaded by the next user of the devi
   await open(page, url);
   await goOffline(context, page);
   await page.locator('input[type="file"]').setInputFiles(file("site.jpg", 4000, 5));
-  await page.getByRole("button", { name: /save|upload|queue/i }).first().click();
+  await page.getByRole("button", { name: "Submit photo" }).click();
   await expect.poll(async () => (await deviceQueue(page)).photos.length).toBe(1);
   await page.goto("about:blank");
   await context.setOffline(false);
@@ -137,7 +137,10 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
   const page = await context.newPage();
   try {
     await signIn(page, w.a);
-    await open(page, punchUrl(w));
+    // The old worker cannot store a page on request, so no offlineReady here.
+    await page.goto(punchUrl(w));
+    await hydrated(page);
+    await swReady(page);
     await page.reload();
     const names = () => page.evaluate(() => caches.keys());
     await expect.poll(names).toContain("arconique-v1-dynamic");
@@ -149,8 +152,17 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
     state.sw = null; // deploy: /sw.js is now the current worker
     await context.setOffline(false);
     await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); });
+    // Chromium activates a waiting worker once the old one is idle: the user
+    // leaving the app and coming back.
+    await page.goto("about:blank");
+    await page.waitForTimeout(3000);
+    await page.goto(punchUrl(w));
     await expect.poll(async () => (await names()).filter((n) => /arconique-v[12]-/.test(n)), { timeout: 30_000 }).toEqual([]);
 
+    page.on("console", (m) => { if (!m.text().includes("woff2")) console.log("console", m.text().slice(0, 200)); });
+    await page.goto(inspectionUrl(w));
+    await page.waitForTimeout(3000);
+    console.log(await page.evaluate(async () => { const o: string[] = [location.href, navigator.serviceWorker.controller?.state ?? "none"]; for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) if (!r.url.includes("_next")) o.push(n + " " + r.url); return o; }));
     await open(page, inspectionUrl(w)); // a single online visit
     await goOffline(context, page);
     await page.reload();

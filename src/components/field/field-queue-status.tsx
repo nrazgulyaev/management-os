@@ -70,9 +70,10 @@ export function useFieldGroup(
         window.removeEventListener("offline", onOffline);
       };
     }
-    const onVisible = () => { if (document.visibilityState === "visible") void kick(); };
+    // Opening or returning to the page retries at once; only the poll honours the backoff.
+    const onVisible = () => { if (document.visibilityState === "visible") void kick(true); };
     const onSw = (e: MessageEvent) => { if (e.data && e.data.type === "drain-photos") void kick(); };
-    void kick();
+    void kick(true);
     document.addEventListener("visibilitychange", onVisible);
     navigator.serviceWorker?.addEventListener("message", onSw);
     const t = setInterval(() => void kick(), 30_000);

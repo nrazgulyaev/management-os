@@ -353,9 +353,15 @@ export interface PhotoDrainResult {
 
 export const PHOTO_QUEUE_EVENT = "arconique:photo-queue-changed";
 
+// Other tabs share the same IndexedDB queue: tell them too, so their counts stay right.
+const otherTabs =
+  typeof window !== "undefined" && typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("arconique-field-queue") : null;
+if (otherTabs) otherTabs.onmessage = () => window.dispatchEvent(new Event(PHOTO_QUEUE_EVENT));
+
 function notifyPhotoQueueChanged() {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event(PHOTO_QUEUE_EVENT));
+    otherTabs?.postMessage("changed");
   }
 }
 

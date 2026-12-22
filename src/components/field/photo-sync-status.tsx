@@ -44,22 +44,22 @@ export function usePhotoSync(drive: boolean) {
     if (!drive) {
       return () => window.removeEventListener(PHOTO_QUEUE_EVENT, onChange);
     }
-    const tryDrain = () => {
-      if (navigator.onLine) void drain();
+    const tryDrain = (ignoreBackoff = false) => {
+      if (navigator.onLine) void drain(ignoreBackoff);
     };
     const onVisible = () => {
-      if (document.visibilityState === "visible") tryDrain();
+      if (document.visibilityState === "visible") tryDrain(true);
     };
     const onSwMessage = (e: MessageEvent) => {
       if (e.data && e.data.type === "drain-photos") tryDrain();
     };
-    tryDrain();
+    tryDrain(true);
     // Signal is back: send now instead of waiting out the retry timer.
     const onOnline = () => void drain(true);
     window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onVisible);
     navigator.serviceWorker?.addEventListener("message", onSwMessage);
-    const t = setInterval(tryDrain, 60_000);
+    const t = setInterval(() => tryDrain(), 60_000);
     return () => {
       window.removeEventListener(PHOTO_QUEUE_EVENT, onChange);
       window.removeEventListener("online", onOnline);

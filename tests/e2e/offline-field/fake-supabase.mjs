@@ -103,6 +103,12 @@ createServer(async (req, res) => {
       return send(200, { Key: key });
     }
   }
+  if (p.startsWith("/storage/v1/object/list/")) {
+    const bucket = p.slice("/storage/v1/object/list/".length);
+    const { prefix = "", search = "" } = json();
+    const dir = `${bucket}/${prefix}/`;
+    return send(200, [...uploads.keys()].filter((k) => k.startsWith(dir) && k.slice(dir.length).includes(search)).map((k) => ({ name: k.slice(dir.length) })));
+  }
   if (p.startsWith("/storage/v1/object/sign/")) return send(200, { signedURL: "/object/none?token=t", signedUrl: "/object/none" });
   return send(404, { error: "not implemented" });
 }).listen(PORT, () => console.log(`fake supabase on ${PORT}`));

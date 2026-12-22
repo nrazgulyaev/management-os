@@ -82,10 +82,9 @@ export async function expireSession(u: User) {
 
 /** The page must be interactive before clicking (SSR buttons exist before hydration). */
 export async function hydrated(page: Page) {
-  await page.waitForFunction(() => {
-    const b = document.querySelector("main button, button.btn");
-    return !!b && Object.keys(b).some((k) => k.startsWith("__reactProps"));
-  });
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("main button, button.btn, form button")].some((b) => Object.keys(b).some((k) => k.startsWith("__reactProps"))),
+  );
 }
 
 /** Wait until this page and its build files are stored for offline use (the app does this itself). */
