@@ -162,4 +162,16 @@ loginAs(B);
 const atk = await rec(a4.id, "50", "EVIL");
 check("org B cannot record a wire on org A's allocation (not found), nothing changed", !!atk.error && /not found/i.test(atk.error) && (await snap()) === before && (await sql`select wire_ref from capital_call_allocations where id = ${a4.id}`)[0].wire_ref === "W-LP2");
 
+// ---- a capital call requested from the commitment page is the org's own row and is listed there ----
+loginAs(A);
+const dda = await import("../../src/lib/development/server/drawdown-actions");
+const { getCommitment } = await import("../../src/lib/development/server/commitments");
+const reqd = await act(() => dda.requestDrawdown({ commitmentId: c2.id, amountMinor: "12300", currency: "USD", fxRateAtDrawdown: "1", dueDate: "2027-03-01", triggerReason: "manual" }));
+const [own] = await sql`select organization_id o from capital_drawdowns where id = ${reqd.result?.id ?? null}`;
+check("requested drawdown carries the org", own?.o === A.orgId, reqd.error ?? JSON.stringify(own));
+const listed = (await getCommitment(c2.id))?.drawdowns.some((d) => d.id === reqd.result?.id);
+await sql`update capital_drawdowns set organization_id = null where id = ${reqd.result!.id}`;
+const legacy = (await getCommitment(c2.id))?.drawdowns.some((d) => d.id === reqd.result?.id);
+check("commitment page lists it, including a legacy row without an org", !!listed && !!legacy);
+
 await done();

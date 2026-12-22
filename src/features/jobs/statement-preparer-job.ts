@@ -38,36 +38,27 @@ export async function runStatementPreparerJob(handle: JobRunHandle): Promise<Job
       return { runs: 0, skipped: 0, errors: 0, missing: 0 } as const;
     }
 
-    // Resolve the period row for the prior month.
-    const [periodRow] = await db
-      .select({ id: statementPeriods.id, label: statementPeriods.label })
-      .from(statementPeriods)
-      .where(
-        and(
-          sql`to_char(${statementPeriods.periodStart}, 'YYYY-MM') = ${period}`,
-        ),
-      )
-      .limit(1);
-
-    if (!periodRow) {
-      await handle.event("info", `No statement_period for ${period}; nothing to prepare.`);
-      return { runs: 0, skipped: 0, errors: 0, missing: 0 } as const;
-    }
-
-    // Active owners whose latest statement for this period is missing.
-    // LEFT JOIN to owner_statements (period_id) and filter to rows where
-    // the join produced NULL.
+    // Periods belong to a company: each owner is compared with their own company's period.
     const missing = await db
       .select({
         ownerId: owners.id,
         ownerName: owners.displayName,
+        periodId: statementPeriods.id,
+        periodLabel: statementPeriods.label,
       })
       .from(owners)
+      .innerJoin(
+        statementPeriods,
+        and(
+          eq(statementPeriods.organizationId, owners.organizationId),
+          sql`to_char(${statementPeriods.periodStart}, 'YYYY-MM') = ${period}`,
+        ),
+      )
       .leftJoin(
         ownerStatements,
         and(
           eq(ownerStatements.ownerId, owners.id),
-          eq(ownerStatements.periodId, periodRow.id),
+          eq(ownerStatements.periodId, statementPeriods.id),
         ),
       )
       .where(and(eq(owners.status, "active"), isNull(ownerStatements.id)))
@@ -87,8 +78,8 @@ export async function runStatementPreparerJob(handle: JobRunHandle): Promise<Job
         // is implemented.
         await handle.event("info", `Statement missing: owner=${m.ownerName} period=${period}`, {
           ownerId: m.ownerId,
-          periodId: periodRow.id,
-          periodLabel: periodRow.label,
+          periodId: m.periodId,
+          periodLabel: m.periodLabel,
         });
         skipped += 1;
       } catch (err) {

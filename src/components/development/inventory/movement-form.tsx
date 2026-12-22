@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { recordInventoryMovement } from "@/lib/development/server/inventory/inventory-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const MOVEMENT_TYPES = [
   "received",
@@ -94,7 +95,7 @@ export function InventoryMovementForm({
           )}`,
         );
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Movement failed");
+        setError(errorText(e, "Movement failed"));
       }
     });
   }

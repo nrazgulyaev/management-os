@@ -13,6 +13,8 @@ import {
   overlayImpersonation,
 } from "@/features/impersonation/resolve-pure";
 
+import { ACCESS_DENIED_DIGEST } from "@/lib/errors/digests";
+
 export type { CurrentUserContext, RoleKey };
 export { hasPermissionImpl as hasPermission };
 
@@ -37,6 +39,9 @@ export const getCurrentUserContext = cache(
 
 export class AuthorizationError extends Error {
   readonly code = "UNAUTHORIZED";
+  // Next.js hides server error messages in production but keeps a preset
+  // digest, which is how the error screen knows this was a permission refusal.
+  readonly digest = ACCESS_DENIED_DIGEST;
   constructor(message = "Not authorised") {
     super(message);
   }

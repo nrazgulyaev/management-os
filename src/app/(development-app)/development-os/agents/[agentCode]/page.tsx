@@ -15,6 +15,7 @@ import {
 } from "@/lib/agents/thread-actions";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { AgentChat } from "./agent-chat";
+import { PendingButton } from "@/components/admin/pending-button";
 
 export const dynamic = "force-dynamic";
 
@@ -204,13 +205,12 @@ function ThreadRow({
         <form action={deleteThreadAction} className="opacity-0 group-hover:opacity-100 transition-opacity">
           <input type="hidden" name="threadId" value={thread.id} />
           <input type="hidden" name="agentCode" value={agentCode} />
-          <button
-            type="submit"
+          <PendingButton
             title="Delete conversation"
             className="p-1 rounded-sm hover:bg-danger/10 text-ink-tertiary hover:text-danger"
           >
             <Trash2 className="w-3 h-3" strokeWidth={1.75} />
-          </button>
+          </PendingButton>
         </form>
       </div>
     </li>

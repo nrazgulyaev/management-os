@@ -21,7 +21,7 @@ export async function GET(
   const ctxResult = await getCurrentUserContext();
   const isInternal = ctxResult.isInternal && ctxResult.mode === "live";
   if (!isInternal) {
-    if (!["issued", "approved", "paid"].includes(statement.status)) {
+    if (!["issued", "approved", "sent", "paid"].includes(statement.status)) {
       return new NextResponse("Statement not yet issued", { status: 403 });
     }
     const ownerIds = await getOwnerIdsForCurrentUser();

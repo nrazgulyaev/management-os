@@ -58,6 +58,7 @@ import {
   requiredKycDocKinds,
   type KycDocKind,
 } from "@/lib/investor-kyc/rules";
+import { commitmentOwnedByOrg } from "@/lib/development/server/commitment-scope";
 
 type Db = ReturnType<typeof requireDb>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -72,13 +73,6 @@ export interface Actor {
   userAgent?: string | null;
 }
 
-const orgScopedCommitment = (organizationId: string) =>
-  // capital_commitments.organization_id is a legacy-nullable column (see
-  // commitment-actions.ts); investor ownership is the primary tenant anchor.
-  or(
-    isNull(capitalCommitments.organizationId),
-    eq(capitalCommitments.organizationId, organizationId),
-  );
 
 async function loadInvestor(db: DbOrTx, organizationId: string, investorId: string) {
   const [row] = await db
@@ -610,7 +604,7 @@ export async function signCommitmentCore(
             and(
               eq(capitalCommitments.id, commitmentId),
               eq(capitalCommitments.investorId, investorId),
-              orgScopedCommitment(organizationId),
+              commitmentOwnedByOrg(organizationId),
             ),
           )
           .for("update", { of: capitalCommitments })

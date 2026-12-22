@@ -19,6 +19,7 @@ import {
   transitionRfi,
 } from "@/lib/development/server/rfis/rfi-actions";
 import type { RfiStatus } from "@/features/development/rfi/rfi-routing";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const STATUS_TONE: Record<RfiStatus, "warning" | "info" | "success"> = {
   open: "warning",
@@ -53,7 +54,7 @@ export function RfiRespondPanel({
         await respondToRfi({ rfiId, projectSlug, responseText: draft.trim() });
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to save response");
+        setError(errorText(e, "Failed to save response"));
       }
     });
   }
@@ -68,7 +69,7 @@ export function RfiRespondPanel({
         await transitionRfi({ rfiId, projectSlug, to: "closed" });
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to close RFI");
+        setError(errorText(e, "Failed to close RFI"));
       }
     });
   }

@@ -19,6 +19,7 @@ import {
   createRuleAction,
   setRuleActiveAction,
 } from "@/lib/banking/bookkeeper-actions";
+import { SubmitButton } from "@/components/admin/submit-button";
 
 export const metadata: Metadata = { title: "Reconciliation rules · Finance" };
 export const dynamic = "force-dynamic";
@@ -144,10 +145,10 @@ export default async function RulesPage() {
             </select>
           </Field>
           <div className="md:col-span-2 flex justify-end">
-            <Button type="submit" variant="primary">
+            <SubmitButton pendingLabel="Working…" variant="primary">
               <Plus className="w-4 h-4" strokeWidth={1.75} />
               Create rule
-            </Button>
+            </SubmitButton>
           </div>
         </form>
       </div>
@@ -191,9 +192,9 @@ export default async function RulesPage() {
                     </TD>
                     <TD className="text-right">
                       <form action={toggleBound}>
-                        <Button type="submit" variant="secondary" size="sm">
+                        <SubmitButton pendingLabel="Working…" variant="secondary" size="sm">
                           {r.isActive ? "Pause" : "Activate"}
-                        </Button>
+                        </SubmitButton>
                       </form>
                     </TD>
                   </TR>

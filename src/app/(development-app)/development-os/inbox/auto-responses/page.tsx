@@ -10,6 +10,7 @@ import {
   createAutoResponseRuleAction,
   setRuleActiveAction,
 } from "@/lib/messaging/inbox-actions";
+import { PendingButton } from "@/components/admin/pending-button";
 
 export const metadata: Metadata = { title: "Auto-responses · Inbox" };
 export const dynamic = "force-dynamic";
@@ -148,10 +149,10 @@ export default async function AutoResponsesPage() {
             />
           </Field>
           <div className="md:col-span-2 flex justify-end">
-            <button type="submit" className="btn btn-accent">
+            <PendingButton className="btn btn-accent">
               <Plus className="w-4 h-4" strokeWidth={1.75} />
               Create rule
-            </button>
+            </PendingButton>
           </div>
         </form>
       </div>
@@ -202,12 +203,11 @@ export default async function AutoResponsesPage() {
                       </td>
                       <td className="text-right">
                         <form action={toggleBound}>
-                          <button
-                            type="submit"
+                          <PendingButton
                             className="btn btn-secondary btn-sm"
                           >
                             {r.isActive ? "Pause" : "Activate"}
-                          </button>
+                          </PendingButton>
                         </form>
                       </td>
                     </tr>

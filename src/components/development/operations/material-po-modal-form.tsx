@@ -8,6 +8,7 @@ import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { createMaterialPO } from "@/lib/development/server/material-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.6 — Create Material PO modal (Tier 4).
@@ -95,7 +96,7 @@ export function MaterialPOModalForm({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to create PO");
+        setError(errorText(e, "Failed to create PO"));
       }
     });
   }
@@ -126,7 +127,7 @@ export function MaterialPOModalForm({
               <input
                 name="poCode"
                 required
-                pattern="[A-Za-z0-9_-]+"
+                pattern="[A-Za-z0-9_\-]+"
                 placeholder="PO-2026-001"
                 className={inputCls}
               />

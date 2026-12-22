@@ -12,6 +12,7 @@ import {
 } from "./webhook-helpers";
 import { assertPublicUrl } from "@/lib/net/safe-url";
 import { openSigningSecret } from "./signing-secret-crypto";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /** Subscriptions get auto-disabled after this many consecutive failures. */
 const AUTO_DISABLE_AFTER_FAILURES = 10;
@@ -151,7 +152,7 @@ export async function dispatchWebhookDelivery(args: {
     }
   } catch (e) {
     errorMessage =
-      e instanceof Error ? e.message : "Network error during delivery";
+      errorText(e, "Network error during delivery");
   }
 
   const durationMs = Date.now() - start;

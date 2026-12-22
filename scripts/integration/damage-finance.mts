@@ -77,7 +77,7 @@ const [eD] = await expenses(dd);
 check("D management-borne expense", eD?.cost_bearer === "management" && eD?.owner_chargeable === false);
 
 // E — closed statement period → refused, status NOT changed, nothing posted.
-await sql`insert into statement_periods (period_start, period_end, label, status) values ('2026-11-01', '2026-11-30', ${"Nov " + tag}, 'locked') on conflict do nothing`;
+await sql`insert into statement_periods (organization_id, period_start, period_end, label, status) values (${org.id}, '2026-11-01', '2026-11-30', ${"Nov " + tag}, 'locked') on conflict do nothing`;
 const e = await report({ status: "open" });
 const rE = await resolve(e, "repaired", 7000, "2026-11-15");
 const dE = await row(e);

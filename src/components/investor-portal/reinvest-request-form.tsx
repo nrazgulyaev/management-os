@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Investor-side write surface — submit a reinvest request to redeploy
@@ -78,7 +79,7 @@ export function ReinvestRequestForm({
         setNotes("");
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Submit failed");
+        setError(errorText(e, "Submit failed"));
       }
     });
   }

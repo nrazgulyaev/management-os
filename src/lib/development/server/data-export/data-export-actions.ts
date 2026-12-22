@@ -13,6 +13,7 @@ import {
   type ExportFormat,
   type ExportTable,
 } from "./export-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 // SECURITY: organizationId and requestedBy are NEVER trusted from the client —
 // the export cron faithfully dumps req.organizationId's full dataset, so a
@@ -33,6 +34,7 @@ const requestSchema = z.object({
 });
 
 export async function requestDataExport(input: z.input<typeof requestSchema>) {
+  return userFacing(async () => {
   const parsed = requestSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -56,9 +58,11 @@ export async function requestDataExport(input: z.input<typeof requestSchema>) {
     })
     .returning({ id: dataExportRequests.id });
   return { ok: true as const, exportRequestId: inserted[0].id };
+});
 }
 
 export async function listExportRequestsForOrg(organizationId: string) {
+  return userFacing(async () => {
   // Exported from a "use server" module = public RPC whose rows carry the
   // export download URL: only the caller's own org may be listed.
   await requireInternalUser();
@@ -73,4 +77,5 @@ export async function listExportRequestsForOrg(organizationId: string) {
         eq(dataExportRequests.organizationId, organizationId),
       ),
     );
+});
 }

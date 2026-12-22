@@ -12,6 +12,8 @@
 
 import { revalidatePath } from "next/cache";
 import { deleteQaQcPhoto } from "@/lib/development/server/qa-qc/qa-qc-photo-upload-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -19,6 +21,8 @@ export async function deleteQaQcPhotoAction(
   photoId: string,
   issueCode: string,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await deleteQaQcPhoto({ photoId });
     revalidatePath(
@@ -28,7 +32,8 @@ export async function deleteQaQcPhotoAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to delete photo.",
+      error: errorText(e, "Failed to delete photo."),
     };
   }
+});
 }

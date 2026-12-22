@@ -315,7 +315,10 @@ export async function upsertWifiAction(
         projectId: parsed.data.projectId ?? null,
       }))
     ) {
-      return { ok: false, error: "Villa or project not found." };
+      return {
+        ok: false,
+        error: parsed.data.villaId || parsed.data.projectId ? "Villa or project not found." : "Pick a villa or a project.",
+      };
     }
     const [row] = await db
       .insert(villaWifiCredentials)
@@ -428,7 +431,10 @@ export async function upsertEmergencyContactAction(
         projectId: parsed.data.projectId ?? null,
       }))
     ) {
-      return { ok: false, error: "Villa or project not found." };
+      return {
+        ok: false,
+        error: parsed.data.villaId || parsed.data.projectId ? "Villa or project not found." : "Pick a villa or a project.",
+      };
     }
     const [row] = await db
       .insert(villaEmergencyContacts)
@@ -546,7 +552,10 @@ export async function upsertNeighborhoodPlaceAction(
         projectId: parsed.data.projectId ?? null,
       }))
     ) {
-      return { ok: false, error: "Villa or project not found." };
+      return {
+        ok: false,
+        error: parsed.data.villaId || parsed.data.projectId ? "Villa or project not found." : "Pick a villa or a project.",
+      };
     }
     const [row] = await db
       .insert(villaNeighborhoodPlaces)

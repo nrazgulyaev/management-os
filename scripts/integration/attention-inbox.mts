@@ -29,7 +29,7 @@ async function seed(w: typeof A, bag: Record<string, string>, label: string) {
     const [villa] = await tx`insert into villas (project_id, slug, unit_code, asset_type_id) values (${proj.id}, ${"v" + label + tag}, ${"V" + label}, ${randomUUID()}) returning id`;
     const [owner] = await tx`insert into owners (organization_id, display_name) values (${w.orgId}, ${"Owner " + label}) returning id`;
     const pStart = new Date(Date.UTC(2100 + Math.floor(Math.random() * 800), Math.floor(Math.random() * 12), 1 + Math.floor(Math.random() * 20))).toISOString().slice(0, 10);
-    const [period] = await tx`insert into statement_periods (period_start, period_end, label, status) values (${pStart}::date, ${pStart}::date + 30, ${"Oct " + label + tag}, 'open') returning id`;
+    const [period] = await tx`insert into statement_periods (organization_id, period_start, period_end, label, status) values (${w.orgId}, ${pStart}::date, ${pStart}::date + 30, ${"Oct " + label + tag}, 'open') returning id`;
     const mkStmt = async (code: string, status: string, ownerState: string, extra = "") => {
       const [s] = await tx`insert into owner_statements (owner_id, period_id, statement_code, management_model, currency, status, owner_state, organization_id, net_payout_minor, approved_at, issued_at, owner_disputed_at, created_at)
         values (${owner.id}, ${period.id}, ${code + label + tag}, 'revenue_share', 'USD', ${status}, ${ownerState}, ${w.orgId}, 250000, now() - interval '20 days', now() - interval '20 days', now() - interval '10 days', now() - interval '20 days') returning id`;

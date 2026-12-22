@@ -426,22 +426,11 @@ export async function listReserveMovements(): Promise<WithSource<ReserveMovement
 export async function listManagementFeeRules(): Promise<WithSource<ManagementFeeRuleRow>[]> {
   const db = getDb();
   if (!db) return [];
-  // TENANCY-FINANCE — management_fee_rules has no organization_id. Anchor org via
-  // the rule's villa (→ its project) or its own project_id, mirroring
-  // listExpenseLines. Rules with neither anchor cannot be scoped and are excluded
-  // (otherwise every tenant's fee percentages/amounts would list globally).
   const organizationId = await requireOrgId();
-  const villaProject = alias(projects, "villa_project_mfr");
-  const ruleProject = alias(projects, "rule_project_mfr");
   const rows = await db
     .select({ r: managementFeeRules })
     .from(managementFeeRules)
-    .leftJoin(villas, eq(villas.id, managementFeeRules.villaId))
-    .leftJoin(villaProject, eq(villaProject.id, villas.projectId))
-    .leftJoin(ruleProject, eq(ruleProject.id, managementFeeRules.projectId))
-    .where(
-      sql`COALESCE(${villaProject.organizationId}, ${ruleProject.organizationId}) = ${organizationId}`,
-    )
+    .where(eq(managementFeeRules.organizationId, organizationId))
     .orderBy(desc(managementFeeRules.startsOn));
   return rows.map(({ r }) => ({
     source: "db" as const,
@@ -462,22 +451,12 @@ export async function listManagementFeeRules(): Promise<WithSource<ManagementFee
 export async function listStatementPeriods(): Promise<WithSource<PeriodRow>[]> {
   const db = getDb();
   if (!db) return [];
-  // TENANCY-FINANCE — statement_periods is a shared dimension with no
-  // organization_id. Lowest-risk scoping: restrict to periods that have at
-  // least one owner_statements row for the caller's org, so an empty tenant
-  // returns 0 rows instead of every period.
   const organizationId = await requireOrgId();
   const rows = await db
     .select()
     .from(statementPeriods)
     .where(
-      inArray(
-        statementPeriods.id,
-        db
-          .select({ id: ownerStatements.periodId })
-          .from(ownerStatements)
-          .where(eq(ownerStatements.organizationId, organizationId)),
-      ),
+      eq(statementPeriods.organizationId, organizationId),
     )
     .orderBy(desc(statementPeriods.periodStart));
   return rows.map((r) => ({
@@ -495,11 +474,6 @@ export async function listStatementPeriods(): Promise<WithSource<PeriodRow>[]> {
 export async function getStatementPeriodById(id: string): Promise<WithSource<PeriodRow> | null> {
   const db = getDb();
   if (!db) return null;
-  // TENANCY-FINANCE — statement_periods is a shared dimension with no
-  // organization_id (see concerns/migration note). Scope this detail read the
-  // same way listStatementPeriods does: only resolve a period the caller's org
-  // actually has owner_statements in, so a foreign period id 404s instead of
-  // leaking another tenant's period dates/label/status.
   const organizationId = await requireOrgId();
   const [r] = await db
     .select()
@@ -507,13 +481,7 @@ export async function getStatementPeriodById(id: string): Promise<WithSource<Per
     .where(
       and(
         eq(statementPeriods.id, id),
-        inArray(
-          statementPeriods.id,
-          db
-            .select({ id: ownerStatements.periodId })
-            .from(ownerStatements)
-            .where(eq(ownerStatements.organizationId, organizationId)),
-        ),
+        eq(statementPeriods.organizationId, organizationId),
       ),
     )
     .limit(1);
@@ -816,13 +784,7 @@ export async function getFinanceSummary(currency = "USD"): Promise<FinanceDashbo
     .where(
       and(
         inArray(statementPeriods.status, ["open", "closing", "closed", "locked"]),
-        inArray(
-          statementPeriods.id,
-          db
-            .select({ id: ownerStatements.periodId })
-            .from(ownerStatements)
-            .where(eq(ownerStatements.organizationId, organizationId)),
-        ),
+        eq(statementPeriods.organizationId, organizationId),
       ),
     )
     .orderBy(desc(statementPeriods.periodStart))

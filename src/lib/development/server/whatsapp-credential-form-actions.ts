@@ -36,6 +36,7 @@ import {
   getWhatsAppProviderForOrg,
   loadOrgWhatsAppCredentials,
 } from "@/lib/whatsapp/org-credentials";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 const credentialsSchema = z.object({
   // TENANCY — organizationId is NEVER accepted from the client; this is a
@@ -57,6 +58,7 @@ export type WhatsappCredentialsInput = z.infer<typeof credentialsSchema>;
 export async function saveWhatsappCredentialsAction(
   input: WhatsappCredentialsInput,
 ): Promise<{ ok: true; connectionId: string } | { ok: false; error: string }> {
+  return userFacing(async () => {
   await requirePermission("whatsapp.admin");
   const organizationId = await requireOrgId();
   const parsed = credentialsSchema.safeParse(input);
@@ -148,6 +150,7 @@ export async function saveWhatsappCredentialsAction(
 
   revalidatePath("/development-os/settings/whatsapp");
   return { ok: true, connectionId };
+});
 }
 
 const testMessageSchema = z.object({
@@ -165,6 +168,7 @@ export async function sendWhatsappTestMessageAction(
   | { ok: true; messageSid: string | null; provider: string; usedSavedCredentials: boolean }
   | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   await requirePermission("whatsapp.admin");
   const organizationId = await requireOrgId();
   const parsed = testMessageSchema.safeParse(input);
@@ -204,9 +208,10 @@ export async function sendWhatsappTestMessageAction(
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : String(err),
+      error: errorText(err),
     };
   }
+});
 }
 
 /**
@@ -218,6 +223,7 @@ export async function sendWhatsappTestMessageAction(
 export async function disconnectWhatsappCredentialsAction(
   _input?: { organizationId?: string },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   await requirePermission("whatsapp.admin");
   // TENANCY — org is derived server-side, never from input. As written before,
   // an admin of org A could deactivate org B's active twilio_whatsapp
@@ -263,4 +269,5 @@ export async function disconnectWhatsappCredentialsAction(
 
   revalidatePath("/development-os/settings/whatsapp");
   return { ok: true };
+});
 }

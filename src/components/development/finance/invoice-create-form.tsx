@@ -6,6 +6,7 @@ import { Loader2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createInvoice } from "@/lib/development/server/invoices/invoice-actions";
 import type { BillFormOptions } from "@/lib/development/server/invoices/vendor-bills";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Multi-section invoice create form. Single page (no wizard) per
@@ -182,7 +183,7 @@ export function InvoiceCreateForm({
         if (onSuccess) onSuccess();
         else router.push(`/development-os/finance/invoices/${out.id}`);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Create failed");
+        setError(errorText(e, "Create failed"));
       }
     });
   }

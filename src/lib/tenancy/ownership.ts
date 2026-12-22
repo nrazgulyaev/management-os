@@ -4,7 +4,7 @@ import type { getDb } from "@/lib/db/client";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { owners, payoutMethods } from "@/lib/db/schema/ownership";
 import { contacts } from "@/lib/db/schema/contacts";
-import { bookings } from "@/lib/db/schema/bookings";
+import { bookings, guests } from "@/lib/db/schema/bookings";
 
 /**
  * Org-ownership checks for ids that arrive from a form / RPC payload.
@@ -89,6 +89,16 @@ export async function bookingInOrg(db: Db, bookingId: string | null | undefined,
     .select({ id: bookings.id })
     .from(bookings)
     .where(and(eq(bookings.id, bookingId), eq(bookings.organizationId, orgId)))
+    .limit(1);
+  return Boolean(row);
+}
+
+export async function guestInOrg(db: Db, guestId: string | null | undefined, orgId: string) {
+  if (!guestId) return true;
+  const [row] = await db
+    .select({ id: guests.id })
+    .from(guests)
+    .where(and(eq(guests.id, guestId), eq(guests.organizationId, orgId)))
     .limit(1);
   return Boolean(row);
 }

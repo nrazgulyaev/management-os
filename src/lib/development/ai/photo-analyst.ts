@@ -19,6 +19,7 @@ import { computeCallCost } from "@/lib/ai/cost";
 import { checkBudget } from "@/lib/ai/budget";
 import { getStorageProvider } from "@/lib/storage";
 import { aiModel } from "@/lib/env";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * AI Photo Analyst — analyses one site report photo with Claude vision.
@@ -210,7 +211,7 @@ export async function analyzePhoto(
       timeoutMs: 30_000,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "provider error";
+    const message = errorText(err, "provider error");
     await markRunFailed(runId, message);
     return {
       photoId,
@@ -226,7 +227,7 @@ export async function analyzePhoto(
   try {
     parsed = ResponseSchema.parse(parseModelJson(providerResp.content));
   } catch (err) {
-    const message = err instanceof Error ? err.message : "parse failed";
+    const message = errorText(err, "parse failed");
     await markRunFailed(runId, `parse: ${message}`, providerResp);
     return {
       photoId,

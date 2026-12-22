@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -58,11 +58,13 @@ export async function recordGuestReadReceipts(args: {
   const seenIds = new Set(seen.map((r) => r.replyId));
   const fresh = unread.filter((r) => !seenIds.has(r.id));
   if (fresh.length === 0) return { marked: 0 };
+  const organizationId = await handoffOrganizationId(args.handoffId);
 
   await db
     .insert(guestAiHandoffReplyReads)
     .values(
       fresh.map((r) => ({
+        organizationId,
         replyId: r.id,
         handoffId: args.handoffId,
         readerType: "guest" as const,
@@ -93,6 +95,18 @@ export async function recordGuestReadReceipts(args: {
     .where(eq(guestAiHandoffs.id, args.handoffId));
 
   return { marked: fresh.length };
+}
+
+/** The org to stamp on a receipt: the handoff's own, else its stay link's. */
+async function handoffOrganizationId(handoffId: string): Promise<string | null> {
+  const db = getDb();
+  if (!db) return null;
+  const [row] = await db
+    .select({ id: sql<string | null>`${orgOfHandoff(guestAiHandoffs.id)}` })
+    .from(guestAiHandoffs)
+    .where(eq(guestAiHandoffs.id, handoffId))
+    .limit(1);
+  return row?.id ?? null;
 }
 
 export async function recordStaffReadReceipts(args: {
@@ -140,10 +154,12 @@ export async function recordStaffReadReceipts(args: {
     return { marked: 0 };
   }
 
+  const organizationId = await handoffOrganizationId(args.handoffId);
   await db
     .insert(guestAiHandoffReplyReads)
     .values(
       fresh.map((r) => ({
+        organizationId,
         replyId: r.id,
         handoffId: args.handoffId,
         readerType: "staff" as const,
@@ -180,6 +196,8 @@ export type {
 } from "./read-receipts-pure";
 
 import type { ReadReceiptSummary } from "./read-receipts-pure";
+import { handoffChildOwnedByOrg } from "./session-scope";
+import { orgOfHandoff } from "@/lib/tenancy/row-owner";
 
 export async function listReadReceiptsForHandoff(
   handoffId: string,
@@ -246,9 +264,10 @@ export async function medianFirstStaffReadSeconds(): Promise<FirstStaffReadStat>
     .where(
       and(
         eq(guestAiHandoffReplies.authorType, "guest"),
-        or(
-          isNull(guestAiHandoffReplies.organizationId),
-          eq(guestAiHandoffReplies.organizationId, organizationId),
+        handoffChildOwnedByOrg(
+          guestAiHandoffReplies.organizationId,
+          guestAiHandoffReplies.handoffId,
+          organizationId,
         ),
       ),
     )

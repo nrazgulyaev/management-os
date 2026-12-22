@@ -8,6 +8,7 @@ import { marketingLeadSources } from "@/lib/db/schema/marketing";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { editableByOrg } from "@/lib/development/server/reference-scope";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 // DATA-1: these server actions had no auth and wrote rows shared by every
 // org. Now: staff only; new sources belong to the caller's org; platform
@@ -37,6 +38,7 @@ const createSchema = z.object({
 });
 
 export async function createLeadSource(input: z.input<typeof createSchema>) {
+  return userFacing(async () => {
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -55,9 +57,11 @@ export async function createLeadSource(input: z.input<typeof createSchema>) {
     defaultAttributionModel: parsed.data.defaultAttributionModel ?? null,
   });
   return { ok: true as const };
+});
 }
 
 export async function deactivateLeadSource(sourceKey: string) {
+  return userFacing(async () => {
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
   const updated = await db
@@ -67,6 +71,7 @@ export async function deactivateLeadSource(sourceKey: string) {
     .returning({ id: marketingLeadSources.id });
   if (updated.length === 0) return { ok: false as const, error: "Lead source not found or not editable" };
   return { ok: true as const };
+});
 }
 
 /**
@@ -81,6 +86,7 @@ export async function updateLeadSource(
   sourceKey: string,
   input: z.input<typeof updateSchema>,
 ) {
+  return userFacing(async () => {
   const parsed = updateSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -100,4 +106,5 @@ export async function updateLeadSource(
     .returning({ id: marketingLeadSources.id });
   if (updated.length === 0) return { ok: false as const, error: "Lead source not found or not editable" };
   return { ok: true as const };
+});
 }

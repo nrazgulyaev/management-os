@@ -8,6 +8,7 @@ import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form
 import { SubmitButton } from "@/components/admin/submit-button";
 import { EntityModal } from "@/components/forms/entity-modal";
 import { createLead } from "@/lib/development/server/lead-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.5 — Add Lead modal.
@@ -61,7 +62,7 @@ export function LeadModalForm({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to add lead");
+        setError(errorText(e, "Failed to add lead"));
       }
     });
   }

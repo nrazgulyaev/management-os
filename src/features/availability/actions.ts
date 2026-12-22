@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, notInArray, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { projects, villas } from "@/lib/db/schema/projects";
@@ -10,6 +10,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { orgOfVilla, ownedRow } from "@/lib/tenancy/row-owner";
 import {
   assignBookingToVillaSchema,
   cancelCalendarBlockSchema,
@@ -56,6 +57,24 @@ export async function createVillaCalendarBlockAction(
       ok: false,
       error: `Conflicts with ${conflicts.length} existing block(s).`,
     };
+  }
+
+  // A booking need not have a calendar block, so look at the bookings too.
+  const [booked] = await db
+    .select({ code: bookings.bookingCode })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.villaId, parsed.data.villaId),
+        eq(bookings.organizationId, organizationId),
+        notInArray(bookings.status, ["cancelled", "no_show", "checked_out"]),
+        lt(bookings.checkIn, endsAt.toISOString().slice(0, 10)),
+        gt(bookings.checkOut, startsAt.toISOString().slice(0, 10)),
+      ),
+    )
+    .limit(1);
+  if (booked) {
+    return { ok: false, error: `Conflicts with booking ${booked.code} on those nights.` };
   }
 
   // Tenant scope: the villaId is the cross-org vector. Villas carry no org
@@ -124,17 +143,22 @@ export async function cancelVillaCalendarBlockAction(
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
 
+  // Tenant scope: a block that is not this company's reads as not-found.
+  // Unstamped blocks belong to the villa's company.
+  const ownBlock = and(
+    eq(villaCalendarBlocks.id, parsed.data.id),
+    ownedRow(
+      villaCalendarBlocks.organizationId,
+      organizationId,
+      orgOfVilla(villaCalendarBlocks.villaId),
+    ),
+  );
   const [before] = await db
     .select()
     .from(villaCalendarBlocks)
-    .where(eq(villaCalendarBlocks.id, parsed.data.id))
+    .where(ownBlock)
     .limit(1);
-  // Tenant scope: NULL org = pre-threading (migration 0149) row, allowed;
-  // a set-but-mismatched org is a cross-org id → treat as not found.
-  if (
-    !before ||
-    (before.organizationId && before.organizationId !== organizationId)
-  ) {
+  if (!before) {
     return { ok: false, error: "Block not found." };
   }
   if (before.sourceType === "booking") {
@@ -151,16 +175,7 @@ export async function cancelVillaCalendarBlockAction(
   await db
     .update(villaCalendarBlocks)
     .set({ status: "cancelled", updatedAt: new Date() })
-    .where(
-      and(
-        eq(villaCalendarBlocks.id, parsed.data.id),
-        // Defense-in-depth vs TOCTOU: allow NULL-org (legacy) or own-org only.
-        or(
-          isNull(villaCalendarBlocks.organizationId),
-          eq(villaCalendarBlocks.organizationId, organizationId),
-        ),
-      ),
-    );
+    .where(ownBlock);
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,

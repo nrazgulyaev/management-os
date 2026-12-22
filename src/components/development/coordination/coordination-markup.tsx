@@ -25,6 +25,7 @@ import {
   saveCoordinationAnnotations,
   fetchCoordinationAnnotations,
 } from "@/lib/development/server/coordination/coordination-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -96,7 +97,7 @@ export function CoordinationMarkup({
       setSaveState("saved");
     } catch (err) {
       setSaveState("error");
-      setErrorMsg(err instanceof Error ? err.message : "Failed to save markup");
+      setErrorMsg(errorText(err, "Failed to save markup"));
     } finally {
       inFlight.current = false;
       if (queued.current) {

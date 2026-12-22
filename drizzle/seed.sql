@@ -289,19 +289,19 @@ BEGIN
   -- Statement periods (current + previous month, anchored to 2026-04 for the demo).
   -- Both periods start as `open` so the seed can post historical data; operators
   -- can close them via /dashboard/finance/periods to demo the lock trigger.
-  INSERT INTO statement_periods (id, period_start, period_end, label, status) VALUES
-    ('1eda0900-0000-0000-0000-000000000301', '2026-03-01', '2026-03-31', 'March 2026', 'open'),
-    ('1eda0900-0000-0000-0000-000000000302', '2026-04-01', '2026-04-30', 'April 2026', 'open')
-  ON CONFLICT (period_start, period_end) DO UPDATE
+  INSERT INTO statement_periods (id, organization_id, period_start, period_end, label, status) VALUES
+    ('1eda0900-0000-0000-0000-000000000301', (SELECT id FROM organizations WHERE organization_code = 'ARCONIQUE_DEFAULT'), '2026-03-01', '2026-03-31', 'March 2026', 'open'),
+    ('1eda0900-0000-0000-0000-000000000302', (SELECT id FROM organizations WHERE organization_code = 'ARCONIQUE_DEFAULT'), '2026-04-01', '2026-04-30', 'April 2026', 'open')
+  ON CONFLICT (organization_id, period_start, period_end) DO UPDATE
     SET label = EXCLUDED.label,
         status = 'open',
         closed_at = NULL,
         locked_at = NULL;
 
   -- Management fee rule: 18% of gross, applies portfolio-wide
-  INSERT INTO management_fee_rules (id, project_id, villa_id, rule_name, fee_model, fee_percent, currency, starts_on, status)
+  INSERT INTO management_fee_rules (id, organization_id, project_id, villa_id, rule_name, fee_model, fee_percent, currency, starts_on, status)
   VALUES (
-    '1eda0901-0000-0000-0000-000000000001', NULL, NULL,
+    '1eda0901-0000-0000-0000-000000000001', (SELECT id FROM organizations WHERE organization_code = 'ARCONIQUE_DEFAULT'), NULL, NULL,
     'Standard 18% of gross', 'percent_of_gross', 18.000, 'USD', '2024-01-01', 'active'
   )
   ON CONFLICT (id) DO NOTHING;

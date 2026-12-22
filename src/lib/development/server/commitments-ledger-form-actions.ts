@@ -9,6 +9,7 @@ import {
   updateCommitmentLedgerStatus,
 } from "./commitments-ledger-actions";
 import { recordTransaction } from "./transaction-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Commitments lifecycle — `"use server"` form surface for the client
@@ -34,6 +35,7 @@ function fail(error: string): ActionResult {
 export async function cancelCommitmentLedgerAction(
   formData: FormData,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const id = String(formData.get("id") ?? "");
@@ -47,8 +49,9 @@ export async function cancelCommitmentLedgerAction(
     revalidatePath("/development-os/finance/commitments");
     return { ok: true };
   } catch (err) {
-    return fail(err instanceof Error ? err.message : String(err));
+    return fail(errorText(err));
   }
+});
 }
 
 const STATUSES = [
@@ -66,6 +69,7 @@ const STATUSES = [
 export async function updateCommitmentLedgerStatusAction(
   formData: FormData,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const id = String(formData.get("id") ?? "");
@@ -82,8 +86,9 @@ export async function updateCommitmentLedgerStatusAction(
     revalidatePath("/development-os/finance/commitments");
     return { ok: true };
   } catch (err) {
-    return fail(err instanceof Error ? err.message : String(err));
+    return fail(errorText(err));
   }
+});
 }
 
 const markPaidSchema = z.object({
@@ -110,6 +115,7 @@ export async function markCommitmentPaidAction(formData: FormData): Promise<
   | { ok: true; transactionCode: string }
   | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const parsed = markPaidSchema.safeParse({
@@ -149,7 +155,8 @@ export async function markCommitmentPaidAction(formData: FormData): Promise<
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : String(err),
+      error: errorText(err),
     };
   }
+});
 }

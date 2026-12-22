@@ -12,6 +12,7 @@ import {
   type PublishedSnapshot,
   type Scenarios,
 } from "@/lib/development/feasibility/feasibility-pure";
+import { orgOfInvestor } from "@/lib/tenancy/row-owner";
 
 /**
  * Feasibility model reads + project pre-fill. Every query is scoped to the
@@ -419,7 +420,7 @@ export async function listPublishedForecastsForInvestor(investorId: string): Pro
          AND f.is_baseline AND f.archived_at IS NULL
          AND f.shared_snapshot IS NOT NULL
        WHERE cc.investor_id = ${investorId}
-         AND (cc.organization_id IS NULL OR cc.organization_id = p.organization_id)
+         AND coalesce(cc.organization_id, ${orgOfInvestor(sql`cc.investor_id`)}) = p.organization_id
        ORDER BY p.id, f.shared_at DESC`),
   );
   return rows

@@ -17,6 +17,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { updateSpecification } from "@/lib/development/server/specifications/specification-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 interface VendorOption {
   id: string;
@@ -97,7 +98,7 @@ export function SpecificationEditForm({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Update failed.");
+        setErr(errorText(e, "Update failed."));
       }
     });
   }

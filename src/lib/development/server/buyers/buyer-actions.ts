@@ -6,6 +6,7 @@ import { requireDb } from "@/lib/db/client";
 import { buyers, buyerUnitAssignments } from "@/lib/db/schema/buyers";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const KYC_STATUSES = [
   "not_started",
@@ -37,6 +38,7 @@ const createBuyerSchema = z.object({
 });
 
 export async function createBuyer(input: z.input<typeof createBuyerSchema>) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = createBuyerSchema.parse(input);
@@ -65,6 +67,7 @@ export async function createBuyer(input: z.input<typeof createBuyerSchema>) {
     })
     .returning();
   return row;
+});
 }
 
 const assignUnitSchema = z.object({
@@ -79,6 +82,7 @@ const assignUnitSchema = z.object({
 export async function assignUnitToBuyer(
   input: z.input<typeof assignUnitSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = assignUnitSchema.parse(input);
@@ -97,6 +101,7 @@ export async function assignUnitToBuyer(
     })
     .returning();
   return row;
+});
 }
 
 // Portal access is granted via inviteBuyerToPortal (buyer-portal-invite.ts),
@@ -111,6 +116,7 @@ const updateKycSchema = z.object({
 export async function updateBuyerKycStatus(
   input: z.input<typeof updateKycSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = updateKycSchema.parse(input);
@@ -130,4 +136,5 @@ export async function updateBuyerKycStatus(
     )
     .returning();
   return row;
+});
 }

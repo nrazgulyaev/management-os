@@ -1,5 +1,6 @@
 // Photos queued offline, and the service worker itself (upgrade from v1, offline open).
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
@@ -134,8 +135,12 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
   const w = await seed();
   const state: ProxyState = { sw: readFileSync(path.join(__dirname, "sw-v1.fixture.js"), "utf8") };
   const server = await proxy(state);
-  const context = await browser.newContext({ baseURL: `http://localhost:${PROXY_PORT}` });
-  const page = await context.newPage();
+  // A profile on disk, so the browser can be closed and opened again like the app on a phone.
+  const profile = mkdtempSync(path.join(tmpdir(), "offline-upgrade-"));
+  const launch = () => browser.browserType().launchPersistentContext(profile, { baseURL: `http://localhost:${PROXY_PORT}` });
+  const persisted = browserName === "chromium";
+  let context = persisted ? await launch() : await browser.newContext({ baseURL: `http://localhost:${PROXY_PORT}` });
+  let page = await context.newPage();
   try {
     await signIn(page, w.a);
     // The old worker cannot store a page on request, so no offlineReady here.
@@ -153,17 +158,21 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
     state.sw = null; // deploy: /sw.js is now the current worker
     await context.setOffline(false);
     await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); });
-    // Chromium activates a waiting worker once the old one is idle: the user
-    // leaving the app and coming back.
-    await page.goto("about:blank");
-    await page.waitForTimeout(3000);
+    // The user closes the app and opens it later. Not a navigation in the same tab: with
+    // Playwright attached to a worker being swapped, Chromium drops the next page request
+    // without reporting it (7 of 9 tries; 0 of 8 in Chrome driven without attaching).
+    // (WebKit has no such problem, and its test profile does not survive a restart.)
+    if (persisted) {
+      await context.close();
+      context = await launch();
+      page = await context.newPage();
+    } else {
+      await page.goto("about:blank");
+      await page.waitForTimeout(3000);
+    }
     await page.goto(punchUrl(w));
     await expect.poll(async () => (await names()).filter((n) => /arconique-v[12]-/.test(n)), { timeout: 30_000 }).toEqual([]);
 
-    page.on("console", (m) => { if (!m.text().includes("woff2")) console.log("console", m.text().slice(0, 200)); });
-    await page.goto(inspectionUrl(w));
-    await page.waitForTimeout(3000);
-    console.log(await page.evaluate(async () => { const o: string[] = [location.href, navigator.serviceWorker.controller?.state ?? "none"]; for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) if (!r.url.includes("_next")) o.push(n + " " + r.url); return o; }));
     await open(page, inspectionUrl(w)); // a single online visit
     // WebKit cannot navigate while Playwright emulates offline; cut the server instead.
     if (browserName === "webkit") state.down = true;
@@ -176,9 +185,12 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
     await context.setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expectWaiting(page, 0);
-    expect(await count(sql`select count(*)::int n from punch_items where organization_id = ${w.orgId} and description = 'Survives the upgrade'`)).toBe(1);
+    // This page's banner covers the inspection only; the punch item may still be on its way.
+    await expect.poll(() => count(sql`select count(*)::int n from punch_items where organization_id = ${w.orgId} and description = 'Survives the upgrade'`)).toBe(1);
+    await expect.poll(async () => (await deviceQueue(page)).ops.length).toBe(0);
   } finally {
     await context.close();
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
     server.closeAllConnections();
     server.close();
   }

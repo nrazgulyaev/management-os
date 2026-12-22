@@ -39,6 +39,9 @@ export function appEnv() {
     HOME: process.env.HOME,
     NODE_ENV: "production",
     NEXT_TELEMETRY_DISABLED: "1",
+    // a local build must never report to the real Sentry project
+    NEXT_PUBLIC_SENTRY_DSN: "http://x@localhost:9/1",
+    SENTRY_DSN: "http://x@localhost:9/1",
     DATABASE_URL: localDatabaseUrl(),
     NEXT_PUBLIC_SUPABASE_URL: AUTH_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: "page-walk-anon-key-000000000000",
@@ -48,6 +51,9 @@ export function appEnv() {
     CRON_SECRET: "page-walk-cron-secret-0000",
     APP_BASE_URL: APP,
     PLATFORM_ADMIN_EMAILS: PLATFORM_EMAIL,
+    // errors of a local run must not reach the real Sentry
+    NEXT_PUBLIC_SENTRY_DSN: "http://x@localhost:9/1",
+    SENTRY_DSN: "http://x@localhost:9/1",
     NOTIFICATIONS_DRY_RUN: "1",
     AI_DRY_RUN: "1",
     GOOGLE_WORKSPACE_DRY_RUN: "1",

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { projects } from "@/lib/db/schema/projects";
@@ -19,6 +19,7 @@ import type {
   LeadListItem,
   LeadPipelineMetrics,
 } from "@/lib/development/types/sales";
+import { agentOwnedByOrg, leadSourceVisibleToOrg } from "@/lib/development/server/people-scope";
 
 /**
  * Re-export shared types so callers that already import them from
@@ -139,14 +140,7 @@ export async function getLeadsPipeline(
     })
     .from(agents)
     .innerJoin(contacts, eq(contacts.id, agents.contactId))
-    // `agents.organization_id` is nullable (migration 0154 backfill): keep
-    // shared/seed agents visible while excluding other tenants' agents.
-    .where(
-      or(
-        eq(agents.organizationId, organizationId),
-        isNull(agents.organizationId),
-      ),
-    );
+    .where(agentOwnedByOrg(organizationId));
   const agentNameById = new Map(
     allAgents.map((a) => [a.id, a.agencyName ?? a.contactName]),
   );
@@ -299,12 +293,7 @@ export async function getActiveLeadSources(): Promise<ActiveLeadSourceOption[]> 
     .where(
       and(
         eq(leadSources.isActive, true),
-        // `lead_sources.organization_id` is nullable (migration 0154):
-        // keep shared/default-org sources visible, exclude other tenants'.
-        or(
-          eq(leadSources.organizationId, organizationId),
-          isNull(leadSources.organizationId),
-        ),
+        leadSourceVisibleToOrg(organizationId),
       ),
     )
     .orderBy(leadSources.sourceCode);

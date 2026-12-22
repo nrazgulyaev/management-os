@@ -19,6 +19,7 @@
  *    blocking its dependants
  */
 import { backoffMs, MAX_PHOTO_ATTEMPTS } from "./photo-drain";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface FieldOp {
   id: string;
@@ -116,7 +117,7 @@ export async function drainFieldOps(opts: {
     try {
       outcome = await opts.handler(op);
     } catch (e) {
-      outcome = { kind: "retry", reason: e instanceof Error ? e.message : "Sync failed", network: true };
+      outcome = { kind: "retry", reason: errorText(e, "Sync failed"), network: true };
     }
     if (outcome.kind === "ok") {
       await opts.store.remove(op.id);

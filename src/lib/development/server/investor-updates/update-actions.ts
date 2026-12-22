@@ -28,6 +28,7 @@ import {
   type UpdateText,
 } from "@/lib/development/investor-updates/update-pure";
 import { collectFacts, listRecipients } from "./updates";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Quarterly investor update writes. Org + actor come from the session; the
@@ -88,6 +89,7 @@ function revalidate(id?: string) {
 
 // ---------------------------------------------------------------------------
 export async function createUpdateAction(input: unknown): Promise<Result<{ id: string }>> {
+  return userFacing(async () => {
   const parsed = z.object({ projectId: uuid, year: z.coerce.number().int(), quarter: z.coerce.number().int() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Pick a project, year and quarter." };
   let period;
@@ -113,12 +115,14 @@ export async function createUpdateAction(input: unknown): Promise<Result<{ id: s
   await audit(c, "dev.investor_update.created", row.id, { projectId: parsed.data.projectId, period: period.label });
   revalidate(row.id);
   return { ok: true, id: row.id };
+});
 }
 
 const textSchema = z.object({ title: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(20000) });
 const saveSchema = z.object({ id: uuid, bodies: z.object({ en: textSchema, ru: textSchema, id: textSchema }) });
 
 export async function saveUpdateAction(input: unknown): Promise<Result> {
+  return userFacing(async () => {
   const parsed = saveSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Every language needs a title (max 200) and a body (max 20,000 characters)." };
   const c = await ctx();
@@ -137,9 +141,11 @@ export async function saveUpdateAction(input: unknown): Promise<Result> {
   await audit(c, "dev.investor_update.edited", u.id, { wasApproved: u.status === "approved" });
   revalidate(u.id);
   return { ok: true };
+});
 }
 
 export async function rebuildDraftAction(input: unknown): Promise<Result> {
+  return userFacing(async () => {
   const parsed = z.object({ id: uuid }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid update." };
   const c = await ctx();
@@ -158,9 +164,11 @@ export async function rebuildDraftAction(input: unknown): Promise<Result> {
   await audit(c, "dev.investor_update.rebuilt", u.id);
   revalidate(u.id);
   return { ok: true };
+});
 }
 
 export async function deleteDraftAction(input: unknown): Promise<Result> {
+  return userFacing(async () => {
   const parsed = z.object({ id: uuid }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid update." };
   const c = await ctx();
@@ -171,9 +179,11 @@ export async function deleteDraftAction(input: unknown): Promise<Result> {
   await audit(c, "dev.investor_update.deleted", u.id);
   revalidate();
   return { ok: true };
+});
 }
 
 export async function polishWithAiAction(input: unknown): Promise<Result<{ note: string }>> {
+  return userFacing(async () => {
   const parsed = z.object({ id: uuid, lang: z.enum(["en", "ru", "id"]) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid request." };
   const c = await ctx();
@@ -220,9 +230,11 @@ export async function polishWithAiAction(input: unknown): Promise<Result<{ note:
   await audit(c, "dev.investor_update.ai_polished", u.id, { lang });
   revalidate(u.id);
   return { ok: true, note };
+});
 }
 
 export async function approveUpdateAction(input: unknown): Promise<Result> {
+  return userFacing(async () => {
   const parsed = z.object({ id: uuid }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid update." };
   const c = await ctx();
@@ -242,6 +254,7 @@ export async function approveUpdateAction(input: unknown): Promise<Result> {
   await audit(c, "dev.investor_update.approved", u.id);
   revalidate(u.id);
   return { ok: true };
+});
 }
 
 export interface SendSummary {
@@ -253,6 +266,7 @@ export interface SendSummary {
 }
 
 export async function sendUpdateAction(input: unknown): Promise<Result<{ summary: SendSummary }>> {
+  return userFacing(async () => {
   const parsed = z.object({ id: uuid }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid update." };
   const c = await ctx();
@@ -315,4 +329,5 @@ export async function sendUpdateAction(input: unknown): Promise<Result<{ summary
   await audit(c, "dev.investor_update.sent", u.id, { ...summary, projectId: u.project_id });
   revalidate(u.id);
   return { ok: true, summary };
+});
 }

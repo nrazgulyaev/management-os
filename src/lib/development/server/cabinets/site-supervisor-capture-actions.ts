@@ -31,6 +31,8 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { buildDailyDigest } from "@/lib/development/server/ai/daily-construction-digest/daily-digest-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 export interface ActionResult {
   ok: boolean;
@@ -73,6 +75,8 @@ export interface CaptureFrameRow {
 export async function listTodaysCaptureFrames(
   limit = 50,
 ): Promise<CaptureFrameRow[]> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const db = getDb();
   if (!db) return [];
   const orgId = await requireOrgId();
@@ -140,6 +144,7 @@ export async function listTodaysCaptureFrames(
     capturedByName: r.captured_by_name,
     capturedAt: r.captured_at,
   }));
+});
 }
 
 export interface ZoneChip {
@@ -149,6 +154,8 @@ export interface ZoneChip {
 
 /** Distinct active-zone chips: project codes + recently-used zone names. */
 export async function listActiveZones(): Promise<ZoneChip[]> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const db = getDb();
   if (!db) return [];
   const orgId = await requireOrgId();
@@ -165,6 +172,7 @@ export async function listActiveZones(): Promise<ZoneChip[]> {
     id: r.id,
     label: r.label,
   }));
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -183,6 +191,7 @@ const noteSchema = baseSchema.extend({
 export async function captureNote(
   input: z.input<typeof noteSchema>,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   const parsed = noteSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Note text is required." };
   await requireInternalUser();
@@ -212,6 +221,7 @@ export async function captureNote(
     after: { zone: parsed.data.activeZone ?? null },
   });
   return { ok: true, frameId: frame.id };
+});
 }
 
 const incidentSchema = baseSchema.extend({
@@ -222,6 +232,7 @@ const incidentSchema = baseSchema.extend({
 export async function captureIncident(
   input: z.input<typeof incidentSchema>,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   const parsed = incidentSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "Incident severity + description are required." };
@@ -257,6 +268,7 @@ export async function captureIncident(
     after: { severity: parsed.data.severity, zone: parsed.data.activeZone ?? null },
   });
   return { ok: true, frameId: frame.id };
+});
 }
 
 const photoSchema = baseSchema.extend({
@@ -277,6 +289,7 @@ const photoSchema = baseSchema.extend({
 export async function capturePhoto(
   input: z.input<typeof photoSchema>,
 ): Promise<ActionResult & { dryRun?: boolean }> {
+  return userFacing(async () => {
   const parsed = photoSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "A photo file is required." };
   await requireInternalUser();
@@ -332,6 +345,7 @@ export async function capturePhoto(
     after: { dryRun, zone: parsed.data.activeZone ?? null },
   });
   return { ok: true, frameId, dryRun };
+});
 }
 
 const voiceSchema = baseSchema.extend({
@@ -351,6 +365,7 @@ const voiceSchema = baseSchema.extend({
 export async function captureVoiceNote(
   input: z.input<typeof voiceSchema>,
 ): Promise<ActionResult & { dryRun?: boolean }> {
+  return userFacing(async () => {
   const parsed = voiceSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "An audio file is required." };
   await requireInternalUser();
@@ -407,6 +422,7 @@ export async function captureVoiceNote(
     after: { dryRun, durationSeconds: parsed.data.durationSeconds ?? null },
   });
   return { ok: true, frameId, dryRun };
+});
 }
 
 const deleteSchema = z.object({ frameId: z.string().uuid() });
@@ -415,6 +431,7 @@ const deleteSchema = z.object({ frameId: z.string().uuid() });
 export async function deleteCaptureFrame(
   input: z.input<typeof deleteSchema>,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
   const parsed = deleteSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid frame id." };
   await requireInternalUser();
@@ -441,6 +458,7 @@ export async function deleteCaptureFrame(
     entityId: parsed.data.frameId,
   });
   return { ok: true };
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -461,6 +479,7 @@ export async function compileDailySummary(input?: {
   activeZone?: string | null;
   crewOnShift?: number | null;
 }): Promise<CompileSummaryResult> {
+  return userFacing(async () => {
   await requireInternalUser();
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
@@ -559,6 +578,7 @@ export async function compileDailySummary(input?: {
   });
 
   return { ok: true, frameId: frame.id, summaryMarkdown };
+});
 }
 
 // ---------------------------------------------------------------------------

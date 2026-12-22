@@ -18,6 +18,7 @@ import {
   type BankActor,
   type BankCoreResult,
 } from "@/lib/investor-bank/core";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const idSchema = z.string().uuid();
 
@@ -36,14 +37,17 @@ async function operator(): Promise<{ organizationId: string; actor: BankActor }>
 }
 
 export async function approvePayoutAccountAction(requestId: string): Promise<BankCoreResult> {
+  return userFacing(async () => {
   const { organizationId, actor } = await operator();
   if (!idSchema.safeParse(requestId).success) return { ok: false, error: "Invalid request." };
   const res = await decideBankRequestCore(requireDb(), { organizationId, requestId, decision: "approve", actor });
   revalidatePath("/development-os/investors", "layout");
   return res;
+});
 }
 
 export async function rejectPayoutAccountAction(requestId: string, reason: string): Promise<BankCoreResult> {
+  return userFacing(async () => {
   const { organizationId, actor } = await operator();
   if (!idSchema.safeParse(requestId).success) return { ok: false, error: "Invalid request." };
   const res = await decideBankRequestCore(requireDb(), {
@@ -55,6 +59,7 @@ export async function rejectPayoutAccountAction(requestId: string, reason: strin
   });
   revalidatePath("/development-os/investors", "layout");
   return res;
+});
 }
 
 export async function saveInvestorClassificationAction(
@@ -70,6 +75,7 @@ export async function saveInvestorClassificationAction(
     sourceOfFunds?: string;
   },
 ): Promise<BankCoreResult> {
+  return userFacing(async () => {
   const { organizationId, actor } = await operator();
   if (!idSchema.safeParse(investorId).success) return { ok: false, error: "Invalid investor." };
   const res = await saveClassificationCore(requireDb(), {
@@ -81,4 +87,5 @@ export async function saveInvestorClassificationAction(
   revalidatePath("/development-os/investors", "layout");
   revalidatePath("/investor-portal/profile");
   return res;
+});
 }

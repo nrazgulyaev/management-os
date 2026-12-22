@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, lte, inArray, lt, gt, isNull, or, sql } from "drizzle-orm";
+import { and, eq, gte, lte, inArray, lt, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb, rowsOf, type DB } from "@/lib/db/client";
 import {
   expenseAllocations,
@@ -35,6 +35,8 @@ import { getStatementSettings, type StatementSettings } from "./statement-settin
 import { resolveOwnerCommissionAsOf } from "@/features/owners/commission-rates";
 import { requireOrgId } from "@/features/auth/require-org";
 import { resolveOrCreatePeriod } from "./statement-generation";
+import { ownedRow, orgOfProject, orgOfVilla } from "@/lib/tenancy/row-owner";
+import { ownerOwnedByOrg } from "@/features/owners/owner-scope";
 
 // -----------------------------------------------------------------------------
 // Public API
@@ -70,7 +72,29 @@ export type GenerateInput = {
    * formula generator has no custom-deduction concept.
    */
   settingsOverride?: StatementSettings;
+  /**
+   * Recalculate a voided statement into a fresh draft. Only a person asks for this;
+   * the monthly job must not bring back a statement somebody voided on purpose.
+   */
+  replaceVoided?: boolean;
 };
+
+/** What the voided version left behind: nobody has issued, sent or acknowledged the new one. */
+const REGENERATED_AFTER_VOID = {
+  issuedAt: null,
+  approvedAt: null,
+  sentAt: null,
+  sentToEmail: null,
+  pdfUrl: null,
+  contentHash: null,
+  ownerState: "pending",
+  ownerViewedAt: null,
+  ownerAckedAt: null,
+  ownerDisputedAt: null,
+  autoAckAt: null,
+  disputeNotes: null,
+  disputeReasonKind: null,
+} as const;
 
 export type GenerateOutput =
   | { ok: true; statementId: string; statementCode: string; created: boolean }
@@ -149,7 +173,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
   const [period] = await db
     .select()
     .from(statementPeriods)
-    .where(eq(statementPeriods.id, input.periodId))
+    .where(and(eq(statementPeriods.id, input.periodId), eq(statementPeriods.organizationId, input.organizationId)))
     .limit(1);
   if (!period) return { ok: false, reason: "period_not_found" };
 
@@ -161,12 +185,9 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
   const [owner] = await db
     .select()
     .from(owners)
-    .where(eq(owners.id, input.ownerId))
+    .where(and(eq(owners.id, input.ownerId), ownerOwnedByOrg(input.organizationId)))
     .limit(1);
-  if (
-    !owner ||
-    (owner.organizationId && owner.organizationId !== input.organizationId)
-  ) {
+  if (!owner) {
     return { ok: false, reason: "owner_not_found" };
   }
 
@@ -198,13 +219,13 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
         eq(ownershipShares.status, "active"),
         lte(ownershipShares.startsOn, periodEnd),
         or(isNull(ownershipShares.endsOn), gte(ownershipShares.endsOn, periodStart)),
-        // TENANCY (write-flow IDOR): ownership_shares.organizationId is a
-        // nullable backfill column (migration 0154, not query-threaded). Keep
-        // NULL (pre-threading) rows so legacy statements still compute, but
-        // exclude any share explicitly anchored to a different tenant.
-        or(
-          isNull(ownershipShares.organizationId),
-          eq(ownershipShares.organizationId, input.organizationId),
+        // TENANCY: an unstamped share counts for the company that owns its
+        // villa / project, so legacy statements still compute.
+        ownedRow(
+          ownershipShares.organizationId,
+          input.organizationId,
+          orgOfVilla(ownershipShares.villaId),
+          orgOfProject(ownershipShares.projectId),
         ),
       ),
     );
@@ -1129,6 +1150,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
       .from(managementFeeRules)
       .where(
         and(
+          // A general rule (no villa, no project) must never reach another company.
+          eq(managementFeeRules.organizationId, input.organizationId),
           eq(managementFeeRules.status, "active"),
           lte(managementFeeRules.startsOn, periodEnd),
           or(isNull(managementFeeRules.endsOn), gte(managementFeeRules.endsOn, periodStart)),
@@ -1342,6 +1365,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
         eq(ownerStatements.ownerId, input.ownerId),
         eq(ownerStatements.periodId, input.periodId),
         eq(ownerStatements.organizationId, input.organizationId),
+        // The disputed original that a reissue replaced is history, not the live statement.
+        ne(ownerStatements.ownerState, "superseded"),
         headlineVillaId
           ? eq(ownerStatements.villaId, headlineVillaId)
           : isNull(ownerStatements.villaId),
@@ -1349,7 +1374,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
     )
     .limit(1);
 
-  if (existing && existing.status !== "draft") {
+  // A voided statement is regenerated in place: one row per owner, villa and period.
+  if (existing && existing.status !== "draft" && !(existing.status === "voided" && input.replaceVoided)) {
     return {
       ok: false,
       reason: `statement_${existing.status}_already_exists`,
@@ -1395,6 +1421,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
         adrMinor: adrMinor ?? null,
         revparMinor: revparMinor ?? null,
         status: "draft",
+        ...(existing.status === "voided" ? REGENERATED_AFTER_VOID : {}),
       })
       .where(
         and(
@@ -1536,7 +1563,7 @@ export async function generateAllPendingStatementsViaEngine(
   const db = getDb();
   if (!db) return [];
   const orgId = await requireOrgId();
-  const periodId = await resolveOrCreatePeriod(db, periodMonth);
+  const periodId = await resolveOrCreatePeriod(db, orgId, periodMonth);
 
   const rows = await db.execute<{ owner_id: string; villa_id: string }>(sql`
     SELECT DISTINCT os.owner_id::text AS owner_id, b.villa_id::text AS villa_id
@@ -1587,13 +1614,14 @@ export async function regenerateOwnerVillaViaEngine(
 ): Promise<GenerateOutput> {
   const db = getDb();
   if (!db) return { ok: false, reason: "db_missing" };
-  const periodId = await resolveOrCreatePeriod(db, periodMonth);
+  const periodId = await resolveOrCreatePeriod(db, orgId, periodMonth);
   const commissionFraction = await resolveOwnerCommissionFraction(db, orgId, ownerId, periodMonth);
   return generateOwnerStatement({
     organizationId: orgId,
     ownerId,
     villaId,
     periodId,
+    replaceVoided: true,
     settingsOverride: reproduceCronStatementSettings(commissionFraction),
   });
 }

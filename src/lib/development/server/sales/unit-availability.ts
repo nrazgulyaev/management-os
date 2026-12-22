@@ -1,6 +1,7 @@
 import "server-only";
 
 import { sql } from "drizzle-orm";
+import { orgOfVilla, ownedRow } from "@/lib/tenancy/row-owner";
 import { getDb, rowsOf } from "@/lib/db/client";
 import {
   resolveUnitState,
@@ -107,7 +108,7 @@ export async function getUnitAvailability(
         LEFT JOIN contacts gc ON gc.id = g.contact_id
         LEFT JOIN LATERAL (
           SELECT status FROM residual_inventory_units
-           WHERE unit_id = v.id AND (organization_id = ${organizationId} OR organization_id IS NULL)
+           WHERE unit_id = v.id AND ${ownedRow(sql`organization_id`, organizationId, orgOfVilla(sql`unit_id`))}
            ORDER BY updated_at DESC LIMIT 1) ri ON true
         LEFT JOIN LATERAL (
           SELECT status FROM buyer_unit_assignments

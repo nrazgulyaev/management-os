@@ -24,6 +24,7 @@ import {
   bulkInsertMovements,
   type BulkMovementResult,
 } from "@/lib/development/server/inventory/inventory-bulk-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const MOVEMENT_TYPES = [
   "received",
@@ -194,7 +195,7 @@ export function MovementsQuickEntryForm({
         });
         setResult(out);
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(errorText(err));
       }
     });
   };

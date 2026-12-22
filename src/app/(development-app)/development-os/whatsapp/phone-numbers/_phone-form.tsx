@@ -21,6 +21,7 @@ import {
   createWhatsappPhoneNumber,
   updateWhatsappPhoneNumber,
 } from "@/lib/development/server/whatsapp-credentials-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const NUMBER_TYPES = [
   { value: "arconique_outbound", label: "Arconique outbound" },
@@ -88,7 +89,7 @@ export function PhoneModalForm({
         router.refresh();
       } catch (e) {
         setError(
-          e instanceof Error ? e.message : "Failed to save phone number",
+          errorText(e, "Failed to save phone number"),
         );
       }
     });

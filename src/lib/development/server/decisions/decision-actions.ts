@@ -6,6 +6,7 @@ import { requireDb } from "@/lib/db/client";
 import { projectDecisions } from "@/lib/db/schema/project-memory";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const createSchema = z.object({
   title: z.string().min(1),
@@ -27,6 +28,7 @@ const createSchema = z.object({
 export async function createProjectDecision(
   input: z.input<typeof createSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = createSchema.parse(input);
@@ -66,6 +68,7 @@ export async function createProjectDecision(
     })
     .returning();
   return row;
+});
 }
 
 const supersedeSchema = z.object({
@@ -80,6 +83,7 @@ const supersedeSchema = z.object({
 export async function supersedeProjectDecision(
   input: z.input<typeof supersedeSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = supersedeSchema.parse(input);
@@ -120,9 +124,11 @@ export async function supersedeProjectDecision(
 
     return { old, new: newDec };
   });
+});
 }
 
 export async function reverseProjectDecision(input: { decisionId: string }) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const db = requireDb();
@@ -137,4 +143,5 @@ export async function reverseProjectDecision(input: { decisionId: string }) {
     )
     .returning();
   return row;
+});
 }

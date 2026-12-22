@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createMethodStatement } from "@/lib/development/server/method-statements/method-statement-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const CATEGORIES = [
   "structural",
@@ -88,7 +89,7 @@ export function MethodStatementForm({
         if (onSuccess) onSuccess();
         else router.push(`/development-os/method-statements/${encodeURIComponent(out.methodCode)}`);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Create failed");
+        setError(errorText(e, "Create failed"));
       }
     });
   }

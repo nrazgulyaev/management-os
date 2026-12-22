@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { createPurchaseRequest } from "@/lib/development/server/procurement/procurement-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Mobile-first purchase request form. Touch-friendly inputs (44px+
@@ -108,7 +109,7 @@ export function PurchaseRequestMobileForm({
         if (onSuccess) onSuccess();
         else router.push(`/development-os/procurement/purchase-requests/${out.requestCode}`);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Create failed");
+        setError(errorText(e, "Create failed"));
       }
     });
   }

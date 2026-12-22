@@ -22,6 +22,7 @@ import {
   type CsvBoqItem,
   type CsvBoqSection,
 } from "./boq-import-export";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const STATUSES = [
   "draft",
@@ -49,6 +50,7 @@ const createDocSchema = z.object({
 export async function createBoqDocument(
   input: z.input<typeof createDocSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = createDocSchema.parse(input);
@@ -72,6 +74,7 @@ export async function createBoqDocument(
     })
     .returning();
   return row;
+});
 }
 
 const addSectionSchema = z.object({
@@ -84,6 +87,7 @@ const addSectionSchema = z.object({
 });
 
 export async function addBoqSection(input: z.input<typeof addSectionSchema>) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = addSectionSchema.parse(input);
@@ -101,6 +105,7 @@ export async function addBoqSection(input: z.input<typeof addSectionSchema>) {
     })
     .returning();
   return row;
+});
 }
 
 const addItemSchema = z.object({
@@ -126,6 +131,7 @@ const addItemSchema = z.object({
  * total atomically.
  */
 export async function addBoqItem(input: z.input<typeof addItemSchema>) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = addItemSchema.parse(input);
@@ -166,6 +172,7 @@ export async function addBoqItem(input: z.input<typeof addItemSchema>) {
     }
     return item;
   });
+});
 }
 
 /** Recompute section subtotals + document total. Atomic helper. */
@@ -225,12 +232,14 @@ async function recomputeBoqTotalsTx(
 
 /** Manual recompute trigger (also runs after every addBoqItem). */
 export async function recomputeBoqTotals(input: { boqDocumentId: string }) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const db = requireDb();
   return db.transaction(async (tx) => {
     await recomputeBoqTotalsTx(tx, input.boqDocumentId, organizationId);
   });
+});
 }
 
 const importCsvSchema = z.object({
@@ -246,6 +255,7 @@ const importCsvSchema = z.object({
 export async function importBoqFromCsv(
   input: z.input<typeof importCsvSchema>,
 ) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = importCsvSchema.parse(input);
@@ -305,10 +315,12 @@ export async function importBoqFromCsv(
       itemCount: csvData.items.length,
     };
   });
+});
 }
 
 /** Build a CSV string for download. */
 export async function exportBoqAsCsv(input: { boqDocumentId: string }) {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const db = requireDb();
@@ -349,6 +361,7 @@ export async function exportBoqAsCsv(input: { boqDocumentId: string }) {
     currency: it.rateCurrency,
   }));
   return serializeBoqCsv({ sections: csvSections, items: csvItems });
+});
 }
 
 const inlineAddSchema = z.object({
@@ -375,6 +388,7 @@ const inlineAddSchema = z.object({
 export async function addBoqLineInline(
   input: z.input<typeof inlineAddSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = inlineAddSchema.parse(input);
@@ -447,6 +461,7 @@ export async function addBoqLineInline(
   });
 
   return item;
+});
 }
 
 const diffSchema = z.object({
@@ -462,9 +477,11 @@ const diffSchema = z.object({
 export async function compareBoqRevisions(
   input: z.input<typeof diffSchema>,
 ): Promise<BoqRevisionDiff> {
+  return userFacing(async () => {
   await requireInternalUser();
   const parsed = diffSchema.parse(input);
   return diffBoqRevisions(parsed.docAId, parsed.docBId);
+});
 }
 
 const deleteItemSchema = z.object({
@@ -478,6 +495,7 @@ const deleteItemSchema = z.object({
  * removal (before-image captured for reversibility).
  */
 export async function deleteBoqLine(input: z.input<typeof deleteItemSchema>) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = deleteItemSchema.parse(input);
@@ -534,6 +552,7 @@ export async function deleteBoqLine(input: z.input<typeof deleteItemSchema>) {
   });
 
   return { deletedId: item.id };
+});
 }
 
 const editLineSchema = z.object({
@@ -556,6 +575,7 @@ const editLineSchema = z.object({
  * (before + after images for reversibility).
  */
 export async function editBoqLine(input: z.input<typeof editLineSchema>) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = editLineSchema.parse(input);
@@ -656,6 +676,7 @@ export async function editBoqLine(input: z.input<typeof editLineSchema>) {
   });
 
   return updated ?? item;
+});
 }
 
 const transitionSchema = z.object({
@@ -666,6 +687,7 @@ const transitionSchema = z.object({
 export async function transitionBoqStatus(
   input: z.input<typeof transitionSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = transitionSchema.parse(input);
@@ -686,4 +708,5 @@ export async function transitionBoqStatus(
     )
     .returning();
   return row;
+});
 }

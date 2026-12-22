@@ -50,6 +50,7 @@ import {
 import { CoordinationItemDrawer } from "./coordination-item-drawer";
 import { CoordinationMarkup } from "./coordination-markup";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface DefectCategoryOption {
   id: string;
@@ -164,7 +165,7 @@ export function CoordinationBoard({
         setPlaceMode(false);
         router.refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to place pin");
+        setError(errorText(err, "Failed to place pin"));
       }
     });
   }
@@ -176,7 +177,7 @@ export function CoordinationBoard({
         await removeCoordinationPin({ pinId });
         router.refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to remove pin");
+        setError(errorText(err, "Failed to remove pin"));
       }
     });
   }
@@ -550,7 +551,7 @@ function NewItemFooter({
         reset();
         router.refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to create item");
+        setError(errorText(err, "Failed to create item"));
       }
     });
   }

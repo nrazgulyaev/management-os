@@ -15,6 +15,8 @@ import {
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
+import { assertHoldDatesStillAvailable } from "@/features/direct-booking/availability";
+import { resyncBookingCalendarBlock } from "@/features/availability/services";
 import { requireOrgId } from "@/features/auth/require-org";
 import type { ActionResult } from "@/features/projects/actions";
 
@@ -282,6 +284,16 @@ export async function extendBookingStayAction(
     return { ok: false, error: "Those dates overlap another booking on this villa." };
   }
 
+  // The added nights may also be held or blocked (owner stay, maintenance).
+  if (newCheckOut > bk.checkOut) {
+    const avail = await assertHoldDatesStillAvailable(
+      bk.villaId, bk.checkOut, newCheckOut, undefined, bookingId,
+    );
+    if (!avail.available) {
+      return { ok: false, error: "The villa is held or blocked for those extra nights." };
+    }
+  }
+
   const nights = differenceInCalendarDays(new Date(newCheckOut), new Date(bk.checkIn));
   await db
     .update(bookings)
@@ -298,6 +310,7 @@ export async function extendBookingStayAction(
     after: { checkOut: newCheckOut, nights },
     metadata: { field: "checkOut", reason: "extend_stay" },
   });
+  await resyncBookingCalendarBlock(bookingId);
 
   revalidatePath(`/dashboard/bookings/${bookingId}`);
   return { ok: true };

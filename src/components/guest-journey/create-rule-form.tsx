@@ -42,7 +42,7 @@ export function CreateGuestJourneyRuleForm({
   onSuccess?: () => void;
   onCancel?: () => void;
 } = {}) {
-  const [state, dispatch] = useActionState(
+  const [state, dispatch, pending] = useActionState(
     createGuestJourneyRuleAction,
     null,
   );
@@ -114,6 +114,7 @@ export function CreateGuestJourneyRuleForm({
       <div className="flex items-center gap-3">
         <button
           type="submit"
+          disabled={pending}
           className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
         >
           Create rule

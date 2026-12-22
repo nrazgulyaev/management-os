@@ -11,6 +11,7 @@ import {
   RECEIVING_DECISION_LABEL,
   RECEIVING_DECISION_HINT,
 } from "@/lib/development/constants/receiving-constants";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * At-dock receiving decision form. Records one auditable QC-hold against
@@ -81,7 +82,7 @@ export function ReceivingDecisionPanel({
         router.refresh();
       } catch (err) {
         setError(
-          err instanceof Error ? err.message : "Failed to record decision.",
+          errorText(err, "Failed to record decision."),
         );
       }
     });

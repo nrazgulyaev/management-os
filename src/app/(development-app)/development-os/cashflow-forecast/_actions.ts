@@ -10,6 +10,8 @@ import {
   generateCashflowForecast,
   transitionCashflowForecast,
 } from "@/lib/development/server/cashflow/cashflow-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const PATH = "/development-os/cashflow-forecast";
 
@@ -27,24 +29,30 @@ export interface GenerateForecastInput {
 export async function generateForecastAction(
   input: GenerateForecastInput,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await generateCashflowForecast(input);
     revalidatePath(PATH);
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Generate failed." };
+    return { ok: false, error: errorText(e, "Generate failed.") };
   }
+});
 }
 
 export async function transitionForecastAction(
   forecastId: string,
   to: "draft" | "active" | "archived" | "superseded",
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await transitionCashflowForecast({ forecastId, to });
     revalidatePath(PATH);
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Transition failed." };
+    return { ok: false, error: errorText(e, "Transition failed.") };
   }
+});
 }

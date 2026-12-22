@@ -20,6 +20,8 @@ import {
 } from "@/lib/development/constants/site-constants";
 
 import { requireOrgId } from "@/features/auth/require-org";
+import { errorText } from "@/lib/errors/user-error-pure";
+import { PendingButton } from "@/components/admin/pending-button";
 export const metadata: Metadata = {
   title: "New site report · Development OS",
 };
@@ -214,7 +216,7 @@ export default async function NewSiteReportPage({
       redirect(`/development-os/site-reports/${result.id}`);
     } catch (err) {
       if (err instanceof Error && err.message.startsWith("NEXT_REDIRECT")) throw err;
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       redirect(
         `/development-os/site-reports/new?projectId=${projectId}&reportDate=${reportDate}&error=${encodeURIComponent(msg)}`,
       );
@@ -520,9 +522,9 @@ export default async function NewSiteReportPage({
             Saves as draft. Photos can be added on the detail page after
             saving. Submit for review via the detail page.
           </p>
-          <button type="submit" className="btn btn-accent">
+          <PendingButton className="btn btn-accent">
             Save draft
-          </button>
+          </PendingButton>
         </div>
       </form>
     </DevelopmentShell>

@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql, or } from "drizzle-orm";
+import { preferenceOwnedByOrg, queueOwnedByOrg } from "./queue-scope";
 import { getDb, rowsOf } from "@/lib/db/client";
 import {
   notificationDeliveries,
@@ -43,6 +44,8 @@ export type { ResolvedRecipient, RecipientQueueRow } from "./recipients";
 // -----------------------------------------------------------------------------
 
 interface PreferenceLookupKeys {
+  /** Company of the queue row being delivered. */
+  organizationId?: string | null;
   appUserId: string | null;
   ownerId: string | null;
   roleKey: string | null;
@@ -67,6 +70,18 @@ export async function loadEffectivePreference(
       and(
         eq(notificationPreferences.channel, keys.channel),
         eq(notificationPreferences.templateKey, keys.templateKey),
+        // One company's "global" or role preference never applies to another's
+        // deliveries. Without a company only the recipient's own rows count.
+        keys.organizationId
+          ? preferenceOwnedByOrg(keys.organizationId)
+          : or(
+              keys.appUserId
+                ? eq(notificationPreferences.appUserId, keys.appUserId)
+                : sql`false`,
+              keys.ownerId
+                ? eq(notificationPreferences.ownerId, keys.ownerId)
+                : sql`false`,
+            ),
       ),
     );
 
@@ -290,6 +305,7 @@ export async function deliverNotification(
         roleKey: r.roleKey,
         channel,
         templateKey: n.templateKey,
+        organizationId: n.organizationId,
       });
       const decision = shouldSuppressByPreference(pref, now, r.timezone);
       if (decision.suppress) {
@@ -584,7 +600,7 @@ export async function deliverPendingNotifications(
  * keep calling unscoped (pass null). Request-path callers MUST pass
  * `await requireOrgId()` so a foreign queue id cannot be requeued. The org
  * column is a nullable legacy anchor (migration 0151): NULL rows are
- * pre-threading and allowed; a set-but-mismatched org is refused as "not
+ * pre-threading and follows its addressee; anything else is refused as "not
  * found" so existence is not leaked.
  */
 export async function requeueNotification(
@@ -596,11 +612,14 @@ export async function requeueNotification(
   const [row] = await db
     .select()
     .from(notificationQueue)
-    .where(eq(notificationQueue.id, notificationId))
+    .where(
+      and(
+        eq(notificationQueue.id, notificationId),
+        organizationId ? queueOwnedByOrg(organizationId) : undefined,
+      ),
+    )
     .limit(1);
   if (!row) return { ok: false, reason: "not found" };
-  if (organizationId && row.organizationId && row.organizationId !== organizationId)
-    return { ok: false, reason: "not found" };
   await db
     .update(notificationQueue)
     .set({

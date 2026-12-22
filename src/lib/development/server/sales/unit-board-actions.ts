@@ -12,6 +12,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { OFFER_VALIDITY_DAYS } from "@/lib/development/sales/unit-board-pure";
 import { checkBoardWrite, isSellable, refusalMessage } from "@/lib/development/sales/unit-availability-pure";
 import { getUnitAvailability } from "./unit-availability";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Unit board writes. Org + actor come from the session; every villa id from
@@ -66,6 +67,7 @@ export async function setUnitsReleaseAction(input: {
   villaIds: string[];
   releaseStatus: "released" | "not_released";
 }): Promise<Result<{ updated: number }>> {
+  return userFacing(async () => {
   const parsed = z
     .object({ villaIds: ids, releaseStatus: z.enum(["released", "not_released"]) })
     .safeParse(input);
@@ -99,6 +101,7 @@ export async function setUnitsReleaseAction(input: {
   }).catch(() => undefined);
   revalidatePath(BOARD_PATH);
   return { ok: true, updated: villaIds.length };
+});
 }
 
 export async function holdUnitsAction(input: {
@@ -106,6 +109,7 @@ export async function holdUnitsAction(input: {
   days: number;
   note?: string;
 }): Promise<Result<{ updated: number }>> {
+  return userFacing(async () => {
   const parsed = z
     .object({ villaIds: ids, days: z.number().int().min(0).max(90), note: z.string().max(300).optional() })
     .safeParse(input);
@@ -140,6 +144,7 @@ export async function holdUnitsAction(input: {
   }).catch(() => undefined);
   revalidatePath(BOARD_PATH);
   return { ok: true, updated: villaIds.length };
+});
 }
 
 const createOfferSchema = z.object({
@@ -153,6 +158,7 @@ const createOfferSchema = z.object({
 export async function createOfferAction(
   input: z.input<typeof createOfferSchema>,
 ): Promise<Result<{ token: string; offerId: string }>> {
+  return userFacing(async () => {
   const parsed = createOfferSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Pick at least one payment plan and a validity period." };
   const { db, organizationId, userId } = await ctx();
@@ -214,9 +220,11 @@ export async function createOfferAction(
   }).catch(() => undefined);
   revalidatePath(BOARD_PATH);
   return { ok: true, token, offerId: row.id };
+});
 }
 
 export async function revokeOfferAction(input: { offerId: string }): Promise<Result> {
+  return userFacing(async () => {
   const parsed = z.object({ offerId: z.string().uuid() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Offer not found." };
   const { db, organizationId, userId } = await ctx();
@@ -236,4 +244,5 @@ export async function revokeOfferAction(input: { offerId: string }): Promise<Res
   }).catch(() => undefined);
   revalidatePath(BOARD_PATH);
   return { ok: true };
+});
 }

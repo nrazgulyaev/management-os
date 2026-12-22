@@ -13,6 +13,7 @@ import {
   markInvestorDraftSent,
 } from "@/lib/development/server/investor-qa-actions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Inline HITL panel on the investor detail page. Two parts:
@@ -208,7 +209,7 @@ function DraftCard({ draft }: { draft: DraftRow }) {
                     try {
                       await approveInvestorDraft({ draftId: draft.id });
                     } catch (e) {
-                      setError(e instanceof Error ? e.message : "Approve failed");
+                      setError(errorText(e, "Approve failed"));
                     }
                   });
                 }}
@@ -232,7 +233,7 @@ function DraftCard({ draft }: { draft: DraftRow }) {
                     try {
                       await rejectInvestorDraft({ draftId: draft.id });
                     } catch (e) {
-                      setError(e instanceof Error ? e.message : "Reject failed");
+                      setError(errorText(e, "Reject failed"));
                     }
                   });
                 }}
@@ -256,7 +257,7 @@ function DraftCard({ draft }: { draft: DraftRow }) {
                       });
                       setEditing(false);
                     } catch (e) {
-                      setError(e instanceof Error ? e.message : "Save failed");
+                      setError(errorText(e, "Save failed"));
                     }
                   });
                 }}

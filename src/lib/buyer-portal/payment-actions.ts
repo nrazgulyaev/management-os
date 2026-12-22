@@ -29,12 +29,14 @@ import { getBuyerSession } from "@/lib/buyer-portal/session";
 import { buyers, buyerUnitAssignments } from "@/lib/db/schema/buyers";
 import { contractGroups, contractMilestones } from "@/lib/db/schema/sales";
 import { settleContractMilestonePaid } from "@/features/payments/installment-settlement";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const markPaidSchema = z.object({ milestoneId: z.string().uuid() });
 
 export async function markBuyerInstallmentPaid(input: {
   milestoneId: string;
 }): Promise<{ ok: boolean; error?: string; nowPaid?: boolean }> {
+  return userFacing(async () => {
   const parsed = markPaidSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid input." };
 
@@ -137,4 +139,5 @@ export async function markBuyerInstallmentPaid(input: {
   revalidatePath("/buyer-portal/payments");
   revalidatePath("/buyer-portal/documents");
   return { ok: true, nowPaid: true };
+});
 }

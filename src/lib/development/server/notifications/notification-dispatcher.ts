@@ -9,6 +9,7 @@ import {
 } from "@/lib/db/schema/pwa";
 import { getVapidKeys } from "../push/vapid-keys";
 import { classifyDeliveryFailure } from "../push/dispatch-helpers";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 let vapidConfigured = false;
 
@@ -154,7 +155,7 @@ export async function dispatchPendingNotifications(): Promise<DispatchResult> {
         (e as { statusCode?: number })?.statusCode ?? 500;
       const action = classifyDeliveryFailure(status);
       const reason =
-        (e as Error)?.message ?? `HTTP ${status} from push endpoint`;
+        errorText(e) ?? `HTTP ${status} from push endpoint`;
       await db
         .update(notificationDispatchLog)
         .set({

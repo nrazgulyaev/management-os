@@ -11,6 +11,7 @@ import {
   createInvestor,
   updateInvestor,
 } from "@/lib/development/server/investor-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Stage 6.P0.6 — Add Investor modal (Tier 4).
@@ -108,11 +109,9 @@ export function InvestorModalForm({
         router.refresh();
       } catch (e) {
         setError(
-          e instanceof Error
-            ? e.message
-            : isEdit
+          errorText(e, isEdit
               ? "Failed to update investor"
-              : "Failed to add investor",
+              : "Failed to add investor"),
         );
       }
     });
@@ -154,7 +153,7 @@ export function InvestorModalForm({
               <input
                 name="investorCode"
                 required
-                pattern="[A-Za-z0-9_-]+"
+                pattern="[A-Za-z0-9_\-]+"
                 placeholder="ALICE_LP_2026"
                 defaultValue={defaults?.investorCode ?? ""}
                 className={inputCls}

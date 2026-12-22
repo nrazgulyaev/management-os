@@ -20,6 +20,13 @@
  *     createApiKey / disconnectGoogleConnection / the weekly-report bug happened).
  *     Org must be derived server-side via requireOrgId(). Any NET-NEW file fails.
  *
+ *   CHECK 3 — a row matched because its organization_id is NULL. A row of
+ *     unknown owner is nobody's: resolve it through its parent with
+ *     ownedRow() (src/lib/tenancy/row-owner.ts). Only platform reference data
+ *     may match NULL, and each such site is listed with a count and a reason in
+ *     the baseline (nullOrgMatches). A new site, or one more in a listed file,
+ *     fails.
+ *
  * The baselines (scripts/tenancy-guard-baseline.json) only ever SHRINK: when you
  * scope a baselined file, delete its line. To intentionally accept a new exception
  * (a genuinely-global table, a pure helper), add it to the baseline WITH a comment
@@ -47,6 +54,18 @@ const ROOTS = ["src/features", "src/lib", "src/app"];
 const DB_RE = /\b(?:db|tx)\s*\.\s*(?:select|insert|update|delete)\(/;
 const ORG_RE = /requireOrgId|requireInternalUser|organizationId|organization_id/;
 const FORM_ORG_RE = /formData\.get\(["']organizationId["']\)/;
+const NULL_ORG_RES = [
+  /\bisNull\(\s*[\w.]+\.organizationId\b/g,
+  /\borganization_id\s+is\s+null\b/gi,
+  // JS form: `row.organizationId && row.organizationId !== org` lets NULL through.
+  /([\w?.]+)\.(organizationId|organization_id)\s*&&\s*\1\.\2\s*!==/g,
+];
+const stripComments = (src) =>
+  src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const countNullOrg = (src) => {
+  const code = stripComments(src);
+  return NULL_ORG_RES.reduce((n, re) => n + (code.match(re)?.length ?? 0), 0);
+};
 const SKIP_DIR = /(^|\/)(db|__tests__|node_modules)(\/|$)/; // db = schema/migrate, not app queries
 const SKIP_FILE = /\.(test|spec)\.[tj]sx?$/;
 
@@ -66,6 +85,9 @@ const baseline = JSON.parse(readFileSync(join(ROOT, "scripts/tenancy-guard-basel
 const baseUnscoped = new Set(baseline.unscopedDbFiles);
 const baseFormOrg = new Set(baseline.formParsedOrgFiles);
 
+const allowNull = baseline.nullOrgMatches ?? {};
+const newNullOrg = [];
+const staleNullOrg = [];
 const files = ROOTS.flatMap((r) => walk(join(ROOT, r)));
 const newUnscoped = [];
 const newFormOrg = [];
@@ -81,11 +103,16 @@ for (const rel of files) {
     staleUnscoped.push(rel); // file now references org → baseline can shrink
   }
   if (FORM_ORG_RE.test(src) && !baseFormOrg.has(rel)) newFormOrg.push(rel);
+  const nulls = countNullOrg(src);
+  const allowed = allowNull[rel]?.count ?? 0;
+  if (nulls > allowed) newNullOrg.push(`${rel} (${nulls} found, ${allowed} allowed)`);
+  else if (nulls < allowed) staleNullOrg.push(`${rel} (${nulls} found, ${allowed} allowed)`);
 }
 
 // --write-baseline: freeze the current accepted state (run once after a fix sweep).
 if (process.argv.includes("--write-baseline")) {
-  const cur = { unscopedDbFiles: [], formParsedOrgFiles: [] };
+  // nullOrgMatches is hand-written (each entry needs a reason); it is kept.
+  const cur = { unscopedDbFiles: [], formParsedOrgFiles: [], nullOrgMatches: allowNull };
   for (const rel of files) {
     const src = readFileSync(join(ROOT, rel), "utf8");
     if (DB_RE.test(src) && !ORG_RE.test(src)) cur.unscopedDbFiles.push(rel);
@@ -111,6 +138,17 @@ if (newFormOrg.length) {
   console.error(`\n❌ TENANCY GUARD — ${newFormOrg.length} NEW file(s) parsing a client-supplied organizationId (cross-tenant IDOR risk):`);
   for (const f of newFormOrg) console.error(`   • ${f}`);
   console.error(`   → Derive org server-side via requireOrgId(); never trust formData.get("organizationId").`);
+}
+if (newNullOrg.length) {
+  failed = true;
+  console.error(`\n❌ TENANCY GUARD — new match on a NULL organization_id (that shows the row to every company):`);
+  for (const f of newNullOrg) console.error(`   • ${f}`);
+  console.error(`   → Resolve the row through its parent with ownedRow() from src/lib/tenancy/row-owner.ts. Only platform reference data may be listed in nullOrgMatches, with a reason.`);
+}
+if (staleNullOrg.length) {
+  failed = true;
+  console.error(`\n❌ TENANCY GUARD — nullOrgMatches allows more than the code has; lower the count so it cannot grow back:`);
+  for (const f of staleNullOrg) console.error(`   • ${f}`);
 }
 if (staleUnscoped.length) {
   console.warn(`\n⚠️  TENANCY GUARD — ${staleUnscoped.length} baselined file(s) now reference org and can be REMOVED from scripts/tenancy-guard-baseline.json (unscopedDbFiles):`);

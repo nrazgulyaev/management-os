@@ -5,6 +5,18 @@ import * as Sentry from "@sentry/nextjs";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ACCESS_DENIED_DIGEST, READ_ONLY_DIGEST } from "@/lib/errors/digests";
+
+const REFUSALS: Record<string, { title: string; body: string }> = {
+  [ACCESS_DENIED_DIGEST]: {
+    title: "You don't have permission to do that.",
+    body: "Your role does not include this action, so nothing was changed. Ask a company admin if you need access.",
+  },
+  [READ_ONLY_DIGEST]: {
+    title: "This view is read-only.",
+    body: "You are viewing as this customer, so nothing was changed. Exit the customer view to make changes.",
+  },
+};
 
 /**
  * OBSERVABILITY-SPINE-H — shared recovery UI for the portal route-group
@@ -40,10 +52,13 @@ export function RouteErrorBoundary({
   homeHref,
   homeLabel,
 }: RouteErrorBoundaryProps) {
+  const refusal = error.digest ? REFUSALS[error.digest] : undefined;
+
   useEffect(() => {
+    if (refusal) return;
     console.error(`[${portalLabel}] route render error`, error);
     Sentry.captureException(error, { tags: { portal: portalLabel } });
-  }, [error, portalLabel]);
+  }, [error, portalLabel, refusal]);
 
   return (
     <main className="min-h-[60vh] flex items-center justify-center bg-canvas px-6 py-16">
@@ -55,12 +70,11 @@ export function RouteErrorBoundary({
           {portalLabel}
         </div>
         <h1 className="text-display text-[32px] leading-[1.1] font-medium text-ink">
-          Something went wrong.
+          {refusal?.title ?? "Something went wrong."}
         </h1>
         <p className="text-ink-secondary text-base leading-relaxed">
-          This view hit an unexpected error. Your data is safe — only the page
-          failed to render. Try again, or head back and pick up where you left
-          off.
+          {refusal?.body ??
+            "This view hit an unexpected error. Your data is safe — only the page failed to render. Try again, or head back and pick up where you left off."}
         </p>
         <div className="flex items-center justify-center gap-3 pt-1">
           <Button variant="primary" onClick={() => reset()}>
@@ -70,7 +84,7 @@ export function RouteErrorBoundary({
             <Link href={homeHref}>{homeLabel}</Link>
           </Button>
         </div>
-        {error.digest && (
+        {error.digest && !refusal && (
           <p className="text-xs text-ink-tertiary pt-2 font-mono">
             digest: {error.digest}
           </p>

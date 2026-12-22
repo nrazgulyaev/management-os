@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
+import { orgOfTicket } from "@/lib/tenancy/row-owner";
 import { computeSlaStatus, type TicketPriority } from "@/features/maintenance/sla";
 
 /**
@@ -76,8 +77,9 @@ export async function runMaintenanceSlaScan(
     );
 
     const ins = await db.execute(sql`
-      INSERT INTO sla_breaches (ticket_id, breached_at, breach_minutes)
-      SELECT ${t.id}::uuid, to_timestamp(${breachedAtMs / 1000}), ${breachMinutes}
+      INSERT INTO sla_breaches (organization_id, ticket_id, breached_at, breach_minutes)
+      SELECT ${orgOfTicket(sql`${t.id}::uuid`)}, ${t.id}::uuid,
+             to_timestamp(${breachedAtMs / 1000}), ${breachMinutes}
       WHERE NOT EXISTS (
         SELECT 1 FROM sla_breaches
          WHERE ticket_id = ${t.id}::uuid

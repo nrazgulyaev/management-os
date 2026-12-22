@@ -1,0 +1,17 @@
+import { done, goto, markLog, newLog, open, report, rows, notice, sql, text, dump, settle } from "./lib.mjs";
+const C = process.argv[2];
+const page = await open(`/development-os/finance/commitments/${C}`);
+await page.getByRole("button", { name: /^Pay [\d,.]+ USD/ }).click(); await settle(page);
+const panel = page.locator("main div.card", { has: page.getByText(/^Pay claim #/) }).last();
+console.log((await panel.innerText()).replace(/\s+/g, " "), await panel.locator("button").evaluateAll((b) => b.map((x) => x.innerText + (x.disabled ? " DISABLED" : ""))));
+const st = async () => (await rows(sql`select status, invoice_id from dev_subcontract_claims where commitment_id = ${C}`))[0];
+const tx = async () => rows(sql`select amount_minor::text a, currency, direction, organization_id o from dev_transactions where related_commitment_id = ${C}`);
+const amt = panel.getByPlaceholder(/Amount \(blank/);
+await amt.fill("999999"); markLog(); await panel.getByRole("button", { name: "Record payment" }).click(); await settle(page, 1500);
+report("claim payment over payable refused", (await tx()).length === 0, `${(await panel.innerText().catch(() => "")).slice(0, 100)} ${await notice(page)}`);
+await amt.fill(""); markLog(); await panel.getByRole("button", { name: "Record payment" }).dblclick(); await page.waitForTimeout(3000);
+const t = await tx();
+report("claim payment (double click)", t.length === 1 && t[0].a === "95000", `${(await st()).status} ${JSON.stringify(t)} ${await notice(page)} ${(await text(page)).replace(/\s+/g, " ").match(/Payment recorded[^.]{0,60}/)?.[0]} ${newLog()}`);
+await page.reload(); await settle(page);
+console.log((await text(page)).replace(/\s+/g, " ").match(/TERMS.{0,200}/)?.[0]);
+await done();

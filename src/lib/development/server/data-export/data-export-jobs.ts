@@ -15,6 +15,7 @@ import {
   type ExportFormat,
   type ExportTable,
 } from "./export-helpers";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const SCOPE_TABLES: Record<string, string[]> = {
   full_organization: [
@@ -133,7 +134,7 @@ export async function processExportRequest(args: { exportRequestId: string }) {
       .where(eq(dataExportRequests.id, req.id));
     return { ok: true as const, sizeBytes, tables: tables.length };
   } catch (e) {
-    const msg = e instanceof Error ? e.message : "Export failed";
+    const msg = errorText(e, "Export failed");
     await db
       .update(dataExportRequests)
       .set({

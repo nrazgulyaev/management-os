@@ -13,6 +13,7 @@ import {
   rotateSigningSecret,
   unsubscribeWebhook,
 } from "@/lib/development/server/webhooks/webhook-actions";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Org-scoped co-located adapters for the webhooks admin surface.
@@ -42,6 +43,7 @@ async function assertOwned(subscriptionId: string): Promise<{ ok: true } | { ok:
 export async function testFireWebhookScoped(
   input: z.input<typeof idSchema>,
 ): Promise<{ ok: true; status?: number | string } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const parsed = idSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid input" };
   const owned = await assertOwned(parsed.data.subscriptionId);
@@ -56,11 +58,13 @@ export async function testFireWebhookScoped(
     | undefined;
   const status = r?.httpStatusCode ?? r?.status ?? undefined;
   return { ok: true, status };
+});
 }
 
 export async function rotateSigningSecretScoped(
   input: z.input<typeof idSchema>,
 ): Promise<{ ok: true; signingSecret: string } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const parsed = idSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid input" };
   const owned = await assertOwned(parsed.data.subscriptionId);
@@ -71,11 +75,13 @@ export async function rotateSigningSecretScoped(
   if (!result.ok) return { ok: false, error: result.error ?? "Rotate failed" };
   revalidatePath(PATH);
   return { ok: true, signingSecret: result.signingSecret };
+});
 }
 
 export async function unsubscribeWebhookScoped(
   input: z.input<typeof idSchema>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const parsed = idSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid input" };
   const owned = await assertOwned(parsed.data.subscriptionId);
@@ -87,6 +93,7 @@ export async function unsubscribeWebhookScoped(
   if (!result.ok) return { ok: false, error: result.error ?? "Unsubscribe failed" };
   revalidatePath(PATH);
   return { ok: true };
+});
 }
 
 export interface DeliveryLogRow {
@@ -103,6 +110,7 @@ export interface DeliveryLogRow {
 export async function loadDeliveryLogScoped(
   input: z.input<typeof idSchema>,
 ): Promise<{ ok: true; rows: DeliveryLogRow[] } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const parsed = idSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid input" };
   const owned = await assertOwned(parsed.data.subscriptionId);
@@ -119,4 +127,5 @@ export async function loadDeliveryLogScoped(
     errorMessage: d.errorMessage ?? null,
   }));
   return { ok: true, rows };
+});
 }

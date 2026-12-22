@@ -18,6 +18,8 @@ import {
 } from "@/lib/development/constants/investor-constants";
 
 import { requireOrgId } from "@/features/auth/require-org";
+import { errorText } from "@/lib/errors/user-error-pure";
+import { PendingButton } from "@/components/admin/pending-button";
 export const metadata: Metadata = {
   title: "New commitment · Development OS",
 };
@@ -82,7 +84,7 @@ export default async function NewCommitmentLedgerPage({
       redirect("/development-os/finance/commitments");
     } catch (err) {
       if (err instanceof Error && err.message.startsWith("NEXT_REDIRECT")) throw err;
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       redirect(
         `/development-os/finance/commitments/new?error=${encodeURIComponent(msg)}`,
       );
@@ -252,7 +254,7 @@ export default async function NewCommitmentLedgerPage({
           </Card>
         </div>
         <div className="flex items-center justify-end">
-          <button type="submit" className="btn btn-accent">Create commitment</button>
+          <PendingButton className="btn btn-accent">Create commitment</PendingButton>
         </div>
       </form>
     </DevelopmentShell>

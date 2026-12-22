@@ -80,6 +80,7 @@ function hashLines(periodMonth: string, lines: DraftLine[]): string {
  */
 export async function resolveOrCreatePeriod(
   db: ReturnType<typeof getDb>,
+  organizationId: string,
   periodMonth: string,
 ): Promise<string> {
   if (!db) throw new Error("DB not configured");
@@ -87,21 +88,28 @@ export async function resolveOrCreatePeriod(
   const periodStart = `${y}-${String(m).padStart(2, "0")}-01`;
   const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const periodEnd = `${y}-${String(m).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-  const existing = await db
-    .select({ id: statementPeriods.id })
-    .from(statementPeriods)
-    .where(eq(statementPeriods.periodStart, periodStart))
-    .limit(1);
-  if (existing[0]) return existing[0].id;
+  const find = async () =>
+    (
+      await db
+        .select({ id: statementPeriods.id })
+        .from(statementPeriods)
+        .where(and(eq(statementPeriods.organizationId, organizationId), eq(statementPeriods.periodStart, periodStart)))
+        .limit(1)
+    )[0]?.id;
+  const existing = await find();
+  if (existing) return existing;
   const label = new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", { timeZone: APP_TIME_ZONE,
     month: "long",
     year: "numeric",
   });
   const [row] = await db
     .insert(statementPeriods)
-    .values({ periodStart, periodEnd, label, status: "open" })
+    .values({ organizationId, periodStart, periodEnd, label, status: "open" })
+    .onConflictDoNothing()
     .returning({ id: statementPeriods.id });
-  return row!.id;
+  const id = row?.id ?? (await find());
+  if (!id) throw new Error(`Statement period ${periodMonth} could not be created.`);
+  return id;
 }
 
 interface OwnerVillaContext {
@@ -676,7 +684,7 @@ export async function generateStatementForOwnerVilla(
   const contentHash = hashLines(periodMonth, lines);
 
   // Upsert statement.
-  const periodId = await resolveOrCreatePeriod(db, periodMonth);
+  const periodId = await resolveOrCreatePeriod(db, orgId, periodMonth);
   const statementCode = `STM-${periodMonth.replace(/-/g, "").slice(0, 6)}-${ownerId.slice(0, 4)}-${villaId.slice(0, 4)}`;
 
   // Idempotency: delete existing statement (cascade clears lines) then re-insert.

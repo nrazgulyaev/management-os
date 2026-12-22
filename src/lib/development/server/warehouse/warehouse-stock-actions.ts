@@ -15,6 +15,7 @@ import {
   devOsInventoryMovements,
 } from "@/lib/db/schema/dev-os-inventory";
 import type { CycleCountResult } from "./warehouse-inbound-types";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Warehouse cycle-count adjustment (dev-warehouse mock §01 "+ Adjustment").
@@ -65,6 +66,7 @@ const countSchema = z.object({
 export async function recordCycleCount(
   input: z.input<typeof countSchema>,
 ): Promise<CycleCountResult> {
+  return userFacing(async () => {
   const parsed = countSchema.parse(input);
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -250,4 +252,5 @@ export async function recordCycleCount(
     };
     }),
   );
+});
 }

@@ -29,10 +29,12 @@ import { buyers } from "@/lib/db/schema/buyers";
 import { recordAuditEvent } from "@/features/audit/services";
 import { listIdentityDocs, submitSubjectDocsTx } from "@/lib/identity-docs/core";
 import { getIdentityStorage } from "@/lib/identity-docs/storage";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 export type BuyerKycSubmitResult = { ok: true } | { ok: false; error: string };
 
 export async function submitBuyerKyc(): Promise<BuyerKycSubmitResult> {
+  return userFacing(async () => {
   const session = await getBuyerSession();
   if (!session) return { ok: false, error: "Not authenticated." };
 
@@ -127,4 +129,5 @@ export async function submitBuyerKyc(): Promise<BuyerKycSubmitResult> {
   revalidatePath("/buyer-portal/kyc");
   revalidatePath("/buyer-portal/dashboard");
   return { ok: true };
+});
 }

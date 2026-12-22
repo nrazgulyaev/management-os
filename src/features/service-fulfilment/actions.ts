@@ -1,5 +1,6 @@
 "use server";
 
+import { filledFields } from "@/lib/forms/form-values-pure";
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
@@ -86,6 +87,7 @@ import {
   notifyVendorConfirmed,
   notifyVendorInvoiceReceived,
 } from "./notifications";
+import { serviceVendorOwnedByOrg } from "./vendor-scope";
 import type { ActionResult } from "@/features/projects/actions";
 
 // =============================================================================
@@ -98,7 +100,7 @@ export async function createServiceVendorAction(
 ): Promise<ActionResult & { id?: string }> {
   await requirePermission("service_vendor.write");
   const parsed = createServiceVendorSchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    filledFields(formData),
   );
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -106,10 +108,12 @@ export async function createServiceVendorAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
+  const organizationId = await requireOrgId();
   const v = parsed.data;
   const [row] = await db
     .insert(serviceVendors)
     .values({
+      organizationId,
       vendorCode: v.vendorCode,
       displayName: v.displayName,
       legalName: v.legalName ?? null,
@@ -123,8 +127,9 @@ export async function createServiceVendorAction(
       internalNotes: v.internalNotes ?? null,
       createdBy: me?.id ?? null,
     })
+    .onConflictDoNothing({ target: serviceVendors.vendorCode })
     .returning({ id: serviceVendors.id });
-  if (!row) return { ok: false, error: "Insert failed." };
+  if (!row) return { ok: false, error: "Vendor code already in use." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "service_vendor.create",
@@ -150,11 +155,14 @@ export async function updateServiceVendorAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
+  const organizationId = await requireOrgId();
   const { id, ...values } = parsed.data;
-  await db
+  const updated = await db
     .update(serviceVendors)
     .set({ ...values, updatedAt: new Date() })
-    .where(eq(serviceVendors.id, id));
+    .where(and(eq(serviceVendors.id, id), serviceVendorOwnedByOrg(organizationId)))
+    .returning({ id: serviceVendors.id });
+  if (updated.length === 0) return { ok: false, error: "Vendor not found." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "service_vendor.update",
@@ -174,10 +182,13 @@ async function setVendorStatus(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
-  await db
+  const organizationId = await requireOrgId();
+  const updated = await db
     .update(serviceVendors)
     .set({ status, updatedAt: new Date() })
-    .where(eq(serviceVendors.id, id));
+    .where(and(eq(serviceVendors.id, id), serviceVendorOwnedByOrg(organizationId)))
+    .returning({ id: serviceVendors.id });
+  if (updated.length === 0) return { ok: false, error: "Vendor not found." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: `service_vendor.${status}`,
@@ -213,7 +224,7 @@ export async function attachVendorToServiceAction(
 ): Promise<ActionResult> {
   await requirePermission("service_vendor.write");
   const parsed = attachVendorToServiceSchema.safeParse(
-    Object.fromEntries(formData.entries()),
+    filledFields(formData),
   );
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -222,6 +233,9 @@ export async function attachVendorToServiceAction(
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
   const v = parsed.data;
+  if (!(await vendorAndServiceInOrg(db, v.vendorId, v.serviceId, await requireOrgId()))) {
+    return { ok: false, error: "Vendor or service not found." };
+  }
   const [existing] = await db
     .select()
     .from(serviceVendorServices)
@@ -279,6 +293,9 @@ export async function pauseVendorServiceAction(
   if (!parsed.success) return { ok: false, error: "Invalid input." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
+  if (!(await vendorAndServiceInOrg(db, parsed.data.vendorId, parsed.data.serviceId, await requireOrgId()))) {
+    return { ok: false, error: "Vendor or service not found." };
+  }
   await db
     .update(serviceVendorServices)
     .set({ status: "paused", updatedAt: new Date() })
@@ -414,16 +431,14 @@ export async function assignFulfilmentVendorAction(
   const [vendor] = await db
     .select()
     .from(serviceVendors)
-    .where(eq(serviceVendors.id, v.vendorId))
+    .where(
+      and(
+        eq(serviceVendors.id, v.vendorId),
+        serviceVendorOwnedByOrg(organizationId),
+      ),
+    )
     .limit(1);
-  // Vendor org is a nullable 0153 backfill anchor: NULL = pre-threading
-  // (allowed), set-but-mismatched = another tenant's vendor (rejected).
-  if (
-    !vendor ||
-    (vendor.organizationId && vendor.organizationId !== organizationId)
-  ) {
-    return { ok: false, error: "Vendor not found." };
-  }
+  if (!vendor) return { ok: false, error: "Vendor not found." };
 
   await db
     .update(guestServiceFulfilments)
@@ -1346,6 +1361,17 @@ export async function createVendorInvoiceAction(
   // anchor) before minting one, and stamp the verified caller org on the row.
   const owned = await loadFulfilmentInOrg(db, v.fulfilmentId, organizationId);
   if (!owned) return { ok: false, error: "Fulfilment not found." };
+  const [vendor] = await db
+    .select({ name: serviceVendors.displayName })
+    .from(serviceVendors)
+    .where(
+      and(
+        eq(serviceVendors.id, v.vendorId),
+        serviceVendorOwnedByOrg(organizationId),
+      ),
+    )
+    .limit(1);
+  if (!vendor) return { ok: false, error: "Vendor not found." };
   const [row] = await db
     .insert(serviceVendorInvoices)
     .values({
@@ -1370,15 +1396,10 @@ export async function createVendorInvoiceAction(
     title: `Invoice received${v.invoiceNumber ? ` · ${v.invoiceNumber}` : ""}`,
     metadataJson: { amountMinor: v.amountMinor, currency: v.currency },
   });
-  const [vendor] = await db
-    .select({ name: serviceVendors.displayName })
-    .from(serviceVendors)
-    .where(eq(serviceVendors.id, v.vendorId))
-    .limit(1);
   await notifyVendorInvoiceReceived({
     invoiceId: row.id,
     fulfilmentCode: await fulfilmentCodeOf(db, v.fulfilmentId),
-    vendorName: vendor?.name ?? "vendor",
+    vendorName: vendor.name,
   });
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
@@ -2000,4 +2021,19 @@ async function pickUniqueFulfilmentCode(
   }
   // Fallback: append a random suffix.
   return `FUL-${today.replaceAll("-", "")}-${randomFulfilmentSuffix()}`;
+}
+
+async function vendorAndServiceInOrg(
+  db: NonNullable<ReturnType<typeof getDb>>,
+  vendorId: string,
+  serviceId: string,
+  orgId: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: serviceVendors.id })
+    .from(serviceVendors)
+    .innerJoin(guestServices, and(eq(guestServices.id, serviceId), eq(guestServices.organizationId, orgId)))
+    .where(and(eq(serviceVendors.id, vendorId), eq(serviceVendors.organizationId, orgId)))
+    .limit(1);
+  return Boolean(row);
 }

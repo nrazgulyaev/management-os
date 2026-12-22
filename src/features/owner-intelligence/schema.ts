@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formBool } from "@/lib/forms/form-bool-pure";
 
 export const calendarDensityEnum = z.enum([
   "compact",
@@ -65,8 +66,8 @@ export const createManualGuestReviewSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
-  ownerVisible: z.coerce.boolean().optional().default(true),
-  publicVisible: z.coerce.boolean().optional().default(false),
+  ownerVisible: formBool(true),
+  publicVisible: formBool(false),
   status: guestReviewStatusEnum.optional().default("published"),
   sentiment: guestReviewSentimentEnum.optional(),
 });

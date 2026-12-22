@@ -7,6 +7,7 @@ import {
   computeWaterfallAllocation,
   type WaterfallRuleType,
 } from "@/lib/development/server/waterfall/waterfall-helpers";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Interactive waterfall simulator. Operator types the scenario inputs;
@@ -72,7 +73,7 @@ export function WaterfallSimulator() {
       });
     } catch (e) {
       return {
-        error: e instanceof Error ? e.message : "compute failed",
+        error: errorText(e, "compute failed"),
       };
     }
   }, [

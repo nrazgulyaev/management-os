@@ -26,6 +26,7 @@ import {
   matchInvoiceAction,
   assignCategoryAction,
 } from "@/lib/banking/bookkeeper-actions";
+import { PendingButton } from "@/components/admin/pending-button";
 
 export const metadata: Metadata = { title: "Bank review · Finance" };
 export const dynamic = "force-dynamic";
@@ -158,10 +159,10 @@ export default async function BankReviewPage({
                     </TD>
                     <TD className="text-right">
                       <form action={sync}>
-                        <button type="submit" className="btn btn-secondary btn-sm">
+                        <PendingButton className="btn btn-secondary btn-sm">
                           <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
                           Sync
-                        </button>
+                        </PendingButton>
                       </form>
                     </TD>
                   </TR>
@@ -282,12 +283,11 @@ export default async function BankReviewPage({
                             </option>
                           ))}
                         </select>
-                        <button
-                          type="submit"
+                        <PendingButton
                           className="btn btn-secondary btn-sm"
                         >
                           Save
-                        </button>
+                        </PendingButton>
                       </form>
                     </TD>
                     <TD>
@@ -315,12 +315,11 @@ export default async function BankReviewPage({
                               </option>
                             ))}
                           </select>
-                          <button
-                            type="submit"
+                          <PendingButton
                             className="btn btn-accent btn-sm"
                           >
                             Match
-                          </button>
+                          </PendingButton>
                         </form>
                       ) : (
                         <span className="text-xs text-ink-tertiary">—</span>
@@ -333,9 +332,9 @@ export default async function BankReviewPage({
                           name="bankTransactionId"
                           value={t.id}
                         />
-                        <button type="submit" className="btn btn-secondary btn-sm">
+                        <PendingButton className="btn btn-secondary btn-sm">
                           Ignore
-                        </button>
+                        </PendingButton>
                       </form>
                     </TD>
                   </TR>

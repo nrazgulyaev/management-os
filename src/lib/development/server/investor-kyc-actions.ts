@@ -19,6 +19,7 @@ import {
   type Actor,
   type CoreResult,
 } from "@/lib/investor-kyc/core";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const idSchema = z.string().uuid();
 
@@ -41,17 +42,20 @@ function refresh() {
 }
 
 export async function approveInvestorKycAction(investorId: string): Promise<CoreResult> {
+  return userFacing(async () => {
   const { organizationId, actor } = await operator();
   if (!idSchema.safeParse(investorId).success) return { ok: false, error: "Invalid investor." };
   const res = await reviewKycCore(requireDb(), { organizationId, investorId, decision: "approve", actor });
   refresh();
   return res;
+});
 }
 
 export async function rejectInvestorKycAction(
   investorId: string,
   reason: string,
 ): Promise<CoreResult> {
+  return userFacing(async () => {
   const { organizationId, actor } = await operator();
   if (!idSchema.safeParse(investorId).success) return { ok: false, error: "Invalid investor." };
   const res = await reviewKycCore(requireDb(), {
@@ -63,6 +67,7 @@ export async function rejectInvestorKycAction(
   });
   refresh();
   return res;
+});
 }
 
 /** Explicit, audited operator override of the KYC gate (reason required). */
@@ -70,6 +75,7 @@ export async function grantInvestorKycOverrideAction(
   investorId: string,
   reason: string,
 ): Promise<CoreResult> {
+  return userFacing(async () => {
   const { organizationId, actor } = await operator();
   if (!idSchema.safeParse(investorId).success) return { ok: false, error: "Invalid investor." };
   const res = await setKycOverrideCore(requireDb(), {
@@ -80,12 +86,15 @@ export async function grantInvestorKycOverrideAction(
   });
   refresh();
   return res;
+});
 }
 
 export async function clearInvestorKycOverrideAction(investorId: string): Promise<CoreResult> {
+  return userFacing(async () => {
   const { organizationId, actor } = await operator();
   if (!idSchema.safeParse(investorId).success) return { ok: false, error: "Invalid investor." };
   const res = await setKycOverrideCore(requireDb(), { organizationId, investorId, reason: null, actor });
   refresh();
   return res;
+});
 }

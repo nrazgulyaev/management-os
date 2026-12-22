@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   bookingAutomationRules,
@@ -64,19 +64,8 @@ export async function listBookingAutomationRules(): Promise<WithSource<Automatio
     })
     .from(bookingAutomationRules)
     .leftJoin(villas, eq(villas.id, bookingAutomationRules.villaId))
-    // TENANCY: caller's own rules + shared NULL-org default rows. The runtime
-    // writers (createBookingAutomationRuleAction, the default seeder) all stamp
-    // org, BUT drizzle/seed.sql still INSERTs the two fixed-UUID default rules
-    // with NO organization_id column → NULL-org rows are legitimately written
-    // on every seed run. Tightening to eq(org) would hide those shared default
-    // rules from all tenants on a freshly seeded DB, so the isNull tolerance is
-    // intentional here. NULL-org default rules are read-only catalog rows.
-    .where(
-      or(
-        eq(bookingAutomationRules.organizationId, organizationId),
-        isNull(bookingAutomationRules.organizationId),
-      ),
-    )
+    // TENANCY: the caller's own rules plus the read-only platform defaults.
+    .where(automationRuleAppliesToOrg(organizationId))
     .orderBy(asc(bookingAutomationRules.ruleName));
   return rows.map((r) => ({
     source: "db" as const,
@@ -147,6 +136,7 @@ export async function listBookingAutomationRuns(opts?: {
 // Title interpolation lives in a pure module so tests can import it without
 // dragging in this `server-only` file. Re-export for callers.
 import { applyTitleTemplate, type TitleContext } from "./title";
+import { automationRuleAppliesToOrg } from "./rule-scope";
 export { applyTitleTemplate };
 export type { TitleContext };
 
@@ -160,17 +150,12 @@ export async function createDefaultBookingAutomationRulesIfMissing(
   const db = getDb();
   if (!db) return 0;
   const orgId = organizationId ?? (await requireOrgId());
-  // TENANCY: count only the caller's own rules (+ NULL-org legacy rows) so a
+  // TENANCY: count the rules that fire for this company, so a
   // fresh tenant still seeds its defaults once another org has seeded.
   const [existing] = await db
     .select({ count: sql<number>`count(*)` })
     .from(bookingAutomationRules)
-    .where(
-      or(
-        eq(bookingAutomationRules.organizationId, orgId),
-        isNull(bookingAutomationRules.organizationId),
-      ),
-    );
+    .where(automationRuleAppliesToOrg(orgId));
   if (Number(existing?.count ?? 0) > 0) return 0;
   await db.insert(bookingAutomationRules).values(
     DEFAULT_RULES.map((r) => ({
@@ -238,9 +223,7 @@ export async function runBookingAutomationForBooking(
     .where(eq(villas.id, booking.villaId))
     .limit(1);
 
-  // TENANCY: only evaluate the booking's own org rules (+ NULL-org legacy/
-  // seed rules from migration 0154). Without this, every tenant's active
-  // rules fired against this booking.
+  // TENANCY: only the booking company's rules and the platform defaults.
   const rules = await db
     .select()
     .from(bookingAutomationRules)
@@ -248,10 +231,7 @@ export async function runBookingAutomationForBooking(
       and(
         eq(bookingAutomationRules.status, "active"),
         eq(bookingAutomationRules.triggerEvent, "booking_created"),
-        or(
-          eq(bookingAutomationRules.organizationId, booking.organizationId),
-          isNull(bookingAutomationRules.organizationId),
-        ),
+        automationRuleAppliesToOrg(booking.organizationId),
       ),
     );
 

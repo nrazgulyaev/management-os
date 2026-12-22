@@ -10,6 +10,7 @@ import {
 } from "@/lib/db/schema/investor-capital";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { commitmentOwnedByOrg } from "@/lib/development/server/commitment-scope";
 
 /**
  * Wallet write actions. **All transactional**: every balance change
@@ -175,19 +176,16 @@ export async function reinvestFromWallet(
       .select({
         id: capitalCommitments.id,
         status: capitalCommitments.status,
-        organizationId: capitalCommitments.organizationId,
       })
       .from(capitalCommitments)
-      .where(eq(capitalCommitments.id, parsed.targetCommitmentId))
+      .where(
+        and(
+          eq(capitalCommitments.id, parsed.targetCommitmentId),
+          commitmentOwnedByOrg(organizationId),
+        ),
+      )
       .limit(1);
-    // capital_commitments.organization_id is a nullable legacy column
-    // (migration 0072): NULL = pre-threading row (allowed); a set-but-
-    // mismatched org means a cross-org target and is rejected.
-    if (
-      !targetCommitment ||
-      (targetCommitment.organizationId &&
-        targetCommitment.organizationId !== organizationId)
-    ) {
+    if (!targetCommitment) {
       throw new Error("Target commitment not found");
     }
     if (targetCommitment.status !== "active") {

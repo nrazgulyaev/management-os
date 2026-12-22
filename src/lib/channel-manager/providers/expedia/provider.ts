@@ -38,6 +38,7 @@ import {
   type ExpediaProductLine,
 } from "./client";
 import { parseEQCBookings, parseEQCResponse } from "./eqc-parsers";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const CHANNEL_NAME: ChannelName = "expedia";
 
@@ -188,7 +189,7 @@ export class ExpediaProvider implements ChannelManagerProvider {
         connected: false,
         details: {
           channel: this.name,
-          error: err instanceof Error ? err.message : String(err),
+          error: errorText(err),
         },
       };
     }

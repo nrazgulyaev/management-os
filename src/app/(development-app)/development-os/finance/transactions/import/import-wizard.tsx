@@ -36,6 +36,7 @@ import {
   type SavedImportTemplate,
 } from "@/lib/development/server/import-template-actions";
 import { cn } from "@/lib/utils";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface ImportBankAccountOption {
   id: string;
@@ -186,7 +187,7 @@ function UploadTab({ bankAccountId }: { bankAccountId: string | null }) {
       const buf = await file.arrayBuffer();
       setParsed(await parseXlsx(buf));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       setParsed(null);
     }
   }
@@ -360,7 +361,7 @@ function TemplatePicker({
         setSaveName("");
         setInfo(`Saved "${saved.name}" v${saved.version}.`);
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(errorText(err));
       }
     });
   }
@@ -604,7 +605,7 @@ function ReviewPreview({
         });
         setResult(out);
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(errorText(err));
       }
     });
   }

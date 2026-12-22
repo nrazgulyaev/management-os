@@ -8,6 +8,7 @@ import { riskRadarAlerts } from "@/lib/db/schema/executive";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * P1 — Executive risk drill-in mitigation verbs.
@@ -69,6 +70,7 @@ const savePlanSchema = z.object({
 export async function saveMitigationPlan(
   input: z.input<typeof savePlanSchema>,
 ): Promise<Result> {
+  return userFacing(async () => {
   const parsed = savePlanSchema.parse(input);
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
@@ -98,8 +100,9 @@ export async function saveMitigationPlan(
     });
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "unknown" };
+    return { ok: false, error: errorText(e, "unknown") };
   }
+});
 }
 
 const briefSchema = z.object({
@@ -117,6 +120,7 @@ const briefSchema = z.object({
 export async function briefBoard(
   input: z.input<typeof briefSchema>,
 ): Promise<Result> {
+  return userFacing(async () => {
   const parsed = briefSchema.parse(input);
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
@@ -147,8 +151,9 @@ export async function briefBoard(
     });
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "unknown" };
+    return { ok: false, error: errorText(e, "unknown") };
   }
+});
 }
 
 const lockPriceSchema = z.object({
@@ -165,6 +170,7 @@ const lockPriceSchema = z.object({
 export async function lockPriceAdvanceOrder(
   input: z.input<typeof lockPriceSchema>,
 ): Promise<Result> {
+  return userFacing(async () => {
   const parsed = lockPriceSchema.parse(input);
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
@@ -197,6 +203,7 @@ export async function lockPriceAdvanceOrder(
     });
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "unknown" };
+    return { ok: false, error: errorText(e, "unknown") };
   }
+});
 }

@@ -26,6 +26,8 @@ import {
   columnMappingSchema,
   type ColumnMapping,
 } from "./transaction-import";
+import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const SOURCE_KIND_VALUES = [
   "csv",
@@ -76,6 +78,8 @@ function toSaved(row: ImportTemplate): SavedImportTemplate {
 export async function saveImportTemplate(
   input: z.input<typeof saveSchema>,
 ): Promise<SavedImportTemplate> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = saveSchema.parse(input);
   const db = requireDb();
   const orgId = await requireOrgId();
@@ -108,6 +112,7 @@ export async function saveImportTemplate(
     })
     .returning();
   return toSaved(row);
+});
 }
 
 /**
@@ -117,6 +122,8 @@ export async function saveImportTemplate(
 export async function listImportTemplates(): Promise<
   SavedImportTemplate[]
 > {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const db = requireDb();
   const orgId = await requireOrgId();
 
@@ -174,6 +181,7 @@ export async function listImportTemplates(): Promise<
     useCount: r.use_count,
     updatedAt: r.updated_at,
   }));
+});
 }
 
 const useSchema = z.object({
@@ -188,6 +196,8 @@ const useSchema = z.object({
 export async function recordImportTemplateUse(
   input: z.input<typeof useSchema>,
 ): Promise<void> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = useSchema.parse(input);
   const db = requireDb();
   // TENANCY — scope the use-count bump to the caller's org so a forged
@@ -206,6 +216,7 @@ export async function recordImportTemplateUse(
         eq(importTemplates.organizationId, orgId),
       ),
     );
+});
 }
 
 /**
@@ -215,6 +226,8 @@ export async function recordImportTemplateUse(
 export async function deactivateImportTemplate(
   input: z.input<typeof useSchema>,
 ): Promise<void> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = useSchema.parse(input);
   const db = requireDb();
   // TENANCY — scope the soft-delete to the caller's org so a forged template
@@ -229,6 +242,7 @@ export async function deactivateImportTemplate(
         eq(importTemplates.organizationId, orgId),
       ),
     );
+});
 }
 
 // Re-export for the wizard client component (importing from a

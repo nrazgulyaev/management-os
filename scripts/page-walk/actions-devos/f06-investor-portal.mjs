@@ -1,0 +1,54 @@
+// The investor's own actions: language, password, payout account, withdrawal.
+import { done, fill, goto, markLog, newLog, open, press, report, rows, notice, sql, ORG, text, fx } from "./lib.mjs";
+const J = (v) => JSON.stringify(v, (k, x) => (typeof x === "bigint" ? String(x) : x));
+const [link] = await rows(sql`select investor_id id from app_users_investors where app_user_id = ${fx.personas.investor.appUserId}`);
+const page = await open("/investor-portal/profile", "investor");
+const flat = async () => (await text(page)).replace(/\s+/g, " ");
+await fill(page, { language: "ru" }, "form:has([name=language])");
+await press(page, "Save", { root: "form:has([name=language])", dbl: true });
+const [i1] = await rows(sql`select reporting_language l from investors where id = ${link.id}`);
+report("investor language", i1.l === "ru", `${i1.l} ${await notice(page)} ${(await flat()).match(/.{0,40}updated.{0,40}/i)?.[0]}`);
+await goto(page, "/investor-portal/profile");
+await fill(page, { language: "en" }, "form:has([name=language])"); await press(page, "Save", { root: "form:has([name=language])" });
+const pw = "form:has([name=newPassword])";
+await goto(page, "/investor-portal/profile");
+await fill(page, { newPassword: "short", confirm: "short" }, pw); await press(page, "Update password", { root: pw });
+report("investor password (weak: browser blocks)", await page.locator(pw + " input:invalid").count() > 0, `${page.url()} ${await notice(page)}`);
+await goto(page, "/investor-portal/profile");
+await fill(page, { newPassword: "Longpassword123", confirm: "Longpassword124" }, pw); await press(page, "Update password", { root: pw });
+report("investor password (mismatch)", /match/i.test(await flat()), `${await notice(page)}`);
+await goto(page, "/investor-portal/profile");
+await fill(page, { newPassword: "Longpassword123", confirm: "Longpassword123" }, pw); await press(page, "Update password", { root: pw });
+report("investor password (valid; fake auth has no update)", !/went wrong/i.test(await flat()), `${decodeURIComponent(page.url()).slice(-200)} ${await notice(page)}`);
+
+await goto(page, "/investor-portal/profile/payout-account");
+const po = "form:has([name=accountNumber])";
+const pq = () => rows(sql`select * from investor_bank_account_requests where investor_id = ${link.id} order by created_at desc`).catch((e) => e.message);
+if (await page.getByRole("button", { name: "Cancel request" }).count()) { await press(page, "Cancel request"); report("payout cancel request", !(await page.getByRole("button", { name: "Cancel request" }).count()), await notice(page)); }
+const before = await pq();
+await fill(page, { holderName: "Alpha Capital", bankName: "DBS", accountNumber: "1", currency: "DOLLARS", country: "Indonesia" }, po);
+markLog(); await press(page, "Submit for approval", { root: po });
+report("payout account (invalid)", (await pq()).length === before.length, `${J(before).slice(0, 80)} ${await notice(page)}`);
+await goto(page, "/investor-portal/profile/payout-account");
+await fill(page, { holderName: "Alpha Capital", bankName: "DBS", accountNumber: "SG12345678901", currency: "USD", country: "SG" }, po);
+await press(page, "Submit for approval", { root: po, dbl: true });
+const after = await pq();
+await page.reload();
+report("payout account (double click)", after.length === before.length + 1, `${before.length}->${after.length} ${await notice(page)} ${newLog()} ${(await flat()).match(/.{0,60}(pending|review).{0,60}/i)?.[0]}`);
+
+await goto(page, "/investor-portal/wallet/withdraw");
+const wq = () => rows(sql`select request_type, status, organization_id o from investor_portal_requests where investor_id = ${link.id} order by created_at desc`);
+const w0 = (await wq()).length;
+const wf = page.locator("form", { has: page.getByRole("button", { name: "Submit withdrawal request" }) }).first();
+await wf.locator("input[type=number]").fill("999999999");
+await wf.getByRole("button", { name: /Submit/ }).click(); await page.waitForTimeout(1500);
+report("withdrawal (over balance)", (await wq()).length === w0, await notice(page));
+await goto(page, "/investor-portal/wallet/withdraw"); markLog();
+await wf.locator("input[type=number]").fill("250.75");
+await wf.getByRole("button", { name: /Submit/ }).dblclick(); await page.waitForTimeout(2000);
+let r = await wq();
+report("withdrawal request (double click)", r.length === w0 + 1 && r[0].o === ORG, `${r.length - w0} ${J(r[0])?.slice(0, 200)} ${await notice(page)} ${(await flat()).match(/.{0,60}(submitted|received).{0,80}/i)?.[0]} ${newLog()}`);
+await goto(page, "/investor-portal/requests");
+console.log((await flat()).slice(0, 300));
+if (page.errors.length) console.log([...new Set(page.errors)].slice(0, 6));
+await done();

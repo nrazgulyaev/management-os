@@ -28,6 +28,8 @@ import {
   SUPPORTED_CURRENCIES,
   type SupportedCurrency,
 } from "@/lib/development/constants/investor-constants";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const LIST_PATH = "/development-os/commitments";
 
@@ -50,7 +52,7 @@ function isCurrency(v: string): v is SupportedCurrency {
 }
 
 function fail(e: unknown, fallback: string): { ok: false; error: string } {
-  return { ok: false, error: e instanceof Error ? e.message : fallback };
+  return { ok: false, error: errorText(e, fallback) };
 }
 
 // ---------------------------------------------------------------------------
@@ -73,6 +75,8 @@ export interface CreateCommitmentFormInput {
 export async function createCommitmentAction(
   input: CreateCommitmentFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     if (!isCurrency(input.committedCurrency)) {
       throw new Error("Unsupported currency.");
@@ -97,6 +101,7 @@ export async function createCommitmentAction(
   } catch (e) {
     return fail(e, "Failed to create commitment.");
   }
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -114,6 +119,8 @@ export interface UpdateCommitmentTermsFormInput {
 export async function updateCommitmentTermsAction(
   input: UpdateCommitmentTermsFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await updateCommitmentTerms(input.id, {
       ...(input.profitSharePercent !== undefined && {
@@ -131,12 +138,15 @@ export async function updateCommitmentTermsAction(
   } catch (e) {
     return fail(e, "Failed to update commitment terms.");
   }
+});
 }
 
 export async function cancelCommitmentAction(
   id: string,
   reason: string,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await cancelCommitment(id, reason);
     revalidatePath(`${LIST_PATH}/${id}`);
@@ -145,9 +155,12 @@ export async function cancelCommitmentAction(
   } catch (e) {
     return fail(e, "Failed to cancel commitment.");
   }
+});
 }
 
 export async function closeCommitmentAction(id: string): Promise<ActionResult> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await closeCommitment(id);
     revalidatePath(`${LIST_PATH}/${id}`);
@@ -156,6 +169,7 @@ export async function closeCommitmentAction(id: string): Promise<ActionResult> {
   } catch (e) {
     return fail(e, "Failed to close commitment.");
   }
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -175,6 +189,8 @@ export interface RequestDrawdownFormInput {
 export async function requestDrawdownAction(
   input: RequestDrawdownFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     if (!isCurrency(input.currency)) {
       throw new Error("Unsupported currency.");
@@ -193,6 +209,7 @@ export async function requestDrawdownAction(
   } catch (e) {
     return fail(e, "Failed to request capital call.");
   }
+});
 }
 
 export interface ConfirmDrawdownFormInput {
@@ -206,6 +223,8 @@ export interface ConfirmDrawdownFormInput {
 export async function confirmDrawdownReceiptAction(
   input: ConfirmDrawdownFormInput,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await confirmDrawdownReceipt({
       drawdownId: input.drawdownId,
@@ -218,6 +237,7 @@ export async function confirmDrawdownReceiptAction(
   } catch (e) {
     return fail(e, "Failed to confirm drawdown receipt.");
   }
+});
 }
 
 export async function cancelDrawdownAction(
@@ -225,6 +245,8 @@ export async function cancelDrawdownAction(
   drawdownId: string,
   reason: string,
 ): Promise<ActionResult> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await cancelDrawdown(drawdownId, reason);
     revalidatePath(`${LIST_PATH}/${commitmentId}`);
@@ -232,4 +254,5 @@ export async function cancelDrawdownAction(
   } catch (e) {
     return fail(e, "Failed to cancel drawdown.");
   }
+});
 }

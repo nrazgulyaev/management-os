@@ -1,9 +1,10 @@
 import "server-only";
 
-import { and, eq, isNull, or, type SQL } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { documents } from "@/lib/db/schema/documents";
+import { documentOwnedByOrg } from "./document-scope";
 
 /**
  * Sprint STORAGE-1 — Supabase Storage backend.
@@ -32,6 +33,7 @@ export type DocumentEntityType =
   | "villa"
   | "owner"
   | "booking"
+  | "contact"
   | "supplier"
   | "task"
   | "maintenance"
@@ -189,24 +191,23 @@ export interface SignedUrlResult {
 
 export async function getDocumentSignedUrl(
   documentId: string,
-  // TENANCY: callers that hold an app_user org pass it so a foreign documentId
-  // reads as not-found. Optional — the buyer-portal route has no org context
-  // and re-verifies the doc via buyerCanAccessDocument() before calling here.
-  organizationId?: string,
+  // TENANCY: operator callers pass their org, so another company's documentId
+  // reads as not-found. Omitted only by the portal routes, which check the
+  // caller's own entitlement to the document before calling here.
+  organizationId?: string | null,
 ): Promise<SignedUrlResult> {
   const admin = getSupabaseAdmin();
   if (!admin) return { ok: false, error: "Supabase admin client not configured" };
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
 
-  // Legacy rows predate documents.organization_id (nullable) — widen so
-  // un-backfilled docs stay reachable, but a doc owned by another org is blocked.
-  const orgPredicate: SQL | undefined = organizationId
-    ? or(
-        isNull(documents.organizationId),
-        eq(documents.organizationId, organizationId),
-      )
-    : undefined;
+  // A caller that passes an empty org sees nothing.
+  const orgPredicate: SQL | undefined =
+    organizationId === undefined
+      ? undefined
+      : organizationId
+        ? documentOwnedByOrg(organizationId)
+        : sql`false`;
 
   const [doc] = await db
     .select({
@@ -241,17 +242,14 @@ export interface DeleteDocumentResult {
 export async function deleteDocument(
   documentId: string,
   // TENANCY: required — the deletion both removes the storage object and the
-  // row, so it must be gated to the caller's org. Legacy nullable-org rows are
-  // widened in so they remain deletable by their owning tenant.
+  // row, so it must be gated to the caller's org.
   organizationId: string,
 ): Promise<DeleteDocumentResult> {
   const admin = getSupabaseAdmin();
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
-  const orgPredicate = or(
-    isNull(documents.organizationId),
-    eq(documents.organizationId, organizationId),
-  );
+  if (!organizationId) return { ok: false, error: "Document not found" };
+  const orgPredicate = documentOwnedByOrg(organizationId);
   const [doc] = await db
     .select({ bucket: documents.storageBucket, path: documents.storagePath })
     .from(documents)
@@ -281,19 +279,12 @@ export interface DocumentListRow {
 export async function listDocumentsByEntity(
   entityType: DocumentEntityType,
   entityId: string,
-  // TENANCY: optional org scope — when wired into a tenant surface, pass the
-  // caller's org so the listing cannot enumerate another tenant's documents.
-  // Legacy nullable-org rows are widened in.
-  organizationId?: string,
+  // TENANCY: the caller's org; the listing never spans companies.
+  organizationId: string,
 ): Promise<DocumentListRow[]> {
   const db = getDb();
   if (!db) return [];
-  const orgPredicate: SQL | undefined = organizationId
-    ? or(
-        isNull(documents.organizationId),
-        eq(documents.organizationId, organizationId),
-      )
-    : undefined;
+  if (!organizationId) return [];
   return db
     .select({
       id: documents.id,
@@ -311,7 +302,7 @@ export async function listDocumentsByEntity(
         eq(documents.entityType, entityType),
         eq(documents.entityId, entityId),
         eq(documents.status, "active"),
-        orgPredicate,
+        documentOwnedByOrg(organizationId),
       ),
     );
 }

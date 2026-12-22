@@ -10,6 +10,7 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { SyncResult } from "./types";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export interface HttpLike {
   status: number;
@@ -72,7 +73,7 @@ export function errorResult(
     recordsProcessed: recordCount,
     recordsSucceeded: 0,
     recordsFailed: recordCount,
-    errors: [{ message: err instanceof Error ? err.message : String(err) }],
+    errors: [{ message: errorText(err) }],
     durationMs: Date.now() - startMs,
     apiCallsCount: 0,
   };

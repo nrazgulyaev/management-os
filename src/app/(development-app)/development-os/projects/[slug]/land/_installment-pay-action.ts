@@ -11,6 +11,8 @@
 
 import { revalidatePath } from "next/cache";
 import { markLandInstallmentPaid } from "@/lib/development/server/land/land-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 export async function recordLandInstallmentPaymentAction(input: {
   installmentId: string;
@@ -20,6 +22,8 @@ export async function recordLandInstallmentPaymentAction(input: {
   paidAmountMinor: string;
   paymentMethod?: string;
 }): Promise<{ ok: boolean; status?: "paid" | "partial"; error?: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const res = await markLandInstallmentPaid({
       installmentId: input.installmentId,
@@ -30,6 +34,7 @@ export async function recordLandInstallmentPaymentAction(input: {
     revalidatePath(`/development-os/projects/${input.slug}/land`);
     return { ok: true, status: res.status };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Failed to record payment." };
+    return { ok: false, error: errorText(e, "Failed to record payment.") };
   }
+});
 }

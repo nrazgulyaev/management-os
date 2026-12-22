@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, lt, lte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   directBookingExpiryRuns,
@@ -21,6 +21,8 @@ import {
   type RateLimitDecision,
   type RateLimitWindow,
 } from "./hold-pure";
+import { holdOwnedByOrg, requestOwnedByOrg } from "./org-scope";
+import { ownedRow, orgOfGuest } from "@/lib/tenancy/row-owner";
 
 /**
  * Read services for the direct-booking domain. Mutations live in
@@ -43,23 +45,14 @@ export async function getHoldByTokenHash(
 export async function getHoldById(
   id: string,
   // TENANCY: admin/request-path callers pass the verified caller org so a
-  // cross-org id resolves to no row (returns null). The org column is a
-  // nullable legacy anchor (migration 0153) — a NULL pre-backfill row is still
-  // readable (mirrors getDirectBookingDetailByHoldId); only a set-but-mismatched
-  // org is rejected. Internal/system callers may pass nothing and stay
-  // org-agnostic.
+  // cross-org id resolves to no row (returns null). Internal/system callers may
+  // pass nothing and stay org-agnostic.
   organizationId: string | null = null,
 ): Promise<DirectBookingHold | null> {
   const db = getDb();
   if (!db) return null;
   const where = organizationId
-    ? and(
-        eq(directBookingHolds.id, id),
-        or(
-          isNull(directBookingHolds.organizationId),
-          eq(directBookingHolds.organizationId, organizationId),
-        ),
-      )
+    ? and(eq(directBookingHolds.id, id), holdOwnedByOrg(organizationId))
     : eq(directBookingHolds.id, id);
   const [row] = await db
     .select()
@@ -354,21 +347,13 @@ export async function updateHoldStatus(
   // TENANCY: admin-path callers (e.g. cancel) pass the verified caller org so a
   // cross-org hold id resolves to no row (returns null). Cron/system + public
   // token-authenticated callers (expiry.ts, public-api.ts) pass nothing and
-  // stay org-agnostic. The org column is a nullable legacy anchor (migration
-  // 0153) — a NULL pre-backfill row is still writable; only a set-but-mismatched
-  // org is rejected. Mirrors updateRequestStatus.
+  // stay org-agnostic. Mirrors updateRequestStatus.
   organizationId: string | null = null,
 ): Promise<DirectBookingHold | null> {
   const db = getDb();
   if (!db) return null;
   const where = organizationId
-    ? and(
-        eq(directBookingHolds.id, id),
-        or(
-          isNull(directBookingHolds.organizationId),
-          eq(directBookingHolds.organizationId, organizationId),
-        ),
-      )
+    ? and(eq(directBookingHolds.id, id), holdOwnedByOrg(organizationId))
     : eq(directBookingHolds.id, id);
   const [row] = await db
     .update(directBookingHolds)
@@ -396,22 +381,13 @@ export async function updateRequestStatus(
   patch?: Partial<DirectBookingRequest>,
   // TENANCY: request-path callers pass the verified caller org so a cross-org
   // id resolves to no row (returns null = "Request not found"). Cron/system
-  // callers (expiry.ts) pass nothing and stay org-agnostic. The org column is
-  // a nullable legacy anchor (migration 0153) — a NULL pre-backfill row is
-  // still writable by the internal caller; only a set-but-mismatched org is
-  // rejected.
+  // callers (expiry.ts) pass nothing and stay org-agnostic.
   organizationId: string | null = null,
 ): Promise<DirectBookingRequest | null> {
   const db = getDb();
   if (!db) return null;
   const where = organizationId
-    ? and(
-        eq(directBookingRequests.id, id),
-        or(
-          isNull(directBookingRequests.organizationId),
-          eq(directBookingRequests.organizationId, organizationId),
-        ),
-      )
+    ? and(eq(directBookingRequests.id, id), requestOwnedByOrg(organizationId))
     : eq(directBookingRequests.id, id);
   const [row] = await db
     .update(directBookingRequests)
@@ -431,7 +407,15 @@ export async function appendRequestEvent(args: {
 }): Promise<void> {
   const db = getDb();
   if (!db) return;
+  // Copy the request's org: callers include the guest and cron paths, which
+  // have no session org.
+  const [parent] = await db
+    .select({ organizationId: directBookingRequests.organizationId })
+    .from(directBookingRequests)
+    .where(eq(directBookingRequests.id, args.requestId))
+    .limit(1);
   await db.insert(directBookingRequestEvents).values({
+    organizationId: parent?.organizationId ?? null,
     requestId: args.requestId,
     eventType: args.eventType,
     actorType: args.actorType,
@@ -451,18 +435,25 @@ export async function upsertGuestByEmail(args: {
   phone?: string | null;
   nationality?: string | null;
   /** TENANCY (0176): org of the booking this guest is being created for.
-   *  Nullable for the public path where the hold's org may be unset; the
-   *  guests column is nullable and the backfill covers any gap. */
+   *  An existing guest is reused only within this org: the same e-mail at
+   *  another company is a different record. */
   organizationId: string | null;
 }): Promise<string | null> {
   const db = getDb();
   if (!db) return null;
   const normalised = args.email.trim().toLowerCase();
-  const [existing] = await db
-    .select({ id: guests.id })
-    .from(guests)
-    .where(eq(guests.email, normalised))
-    .limit(1);
+  const [existing] = args.organizationId
+    ? await db
+        .select({ id: guests.id })
+        .from(guests)
+        .where(
+          and(
+            eq(guests.email, normalised),
+            ownedRow(guests.organizationId, args.organizationId, orgOfGuest(guests.id)),
+          ),
+        )
+        .limit(1)
+    : [];
   if (existing) {
     await db
       .update(guests)

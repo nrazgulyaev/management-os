@@ -9,6 +9,8 @@
  */
 
 import { upsertLandProfile } from "@/lib/development/server/land/land-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 type AcquisitionMode =
   | "leasehold"
@@ -30,6 +32,8 @@ export async function upsertLandProfileAction(input: {
   zoningClassification?: string;
   notes?: string;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const { id } = await upsertLandProfile({
       projectId: input.projectId,
@@ -49,7 +53,8 @@ export async function upsertLandProfileAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to save land profile.",
+      error: errorText(e, "Failed to save land profile."),
     };
   }
+});
 }

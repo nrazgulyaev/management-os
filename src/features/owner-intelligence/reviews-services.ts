@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -10,6 +10,7 @@ import {
 import { ownershipShares } from "@/lib/db/schema/ownership";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { aggregateReviewRating } from "./health-pure";
+import { reviewOwnedByOrg } from "@/features/owner-intelligence/review-scope";
 
 /**
  * Reviews services — owner-safe projections.
@@ -225,10 +226,8 @@ export async function getReviewById(
 ): Promise<GuestReview | null> {
   const db = getDb();
   if (!db) return null;
-  // TENANCY (AUTHZ_SCOPE): guest_reviews.organizationId is a nullable backfill
-  // column (migration 0154). AND a legacy-safe org predicate so a cross-org
-  // review id reads as not-found instead of leaking the raw record; NULL
-  // (pre-threading) rows stay visible, matching this domain's action writes.
+  // TENANCY (AUTHZ_SCOPE): a cross-org review id reads as not-found instead of
+  // leaking the raw record.
   const organizationId = await requireOrgId();
   const [row] = await db
     .select()
@@ -236,10 +235,7 @@ export async function getReviewById(
     .where(
       and(
         eq(guestReviews.id, id),
-        or(
-          isNull(guestReviews.organizationId),
-          eq(guestReviews.organizationId, organizationId),
-        ),
+        reviewOwnedByOrg(organizationId),
       ),
     )
     .limit(1);

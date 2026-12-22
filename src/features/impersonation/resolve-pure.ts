@@ -19,6 +19,7 @@
 import type { CurrentUserContext } from "@/features/auth/permission-matrix";
 import { platformTierIn, type PlatformTier } from "@/features/auth/require-super-admin-pure";
 import { verifyImpersonationToken } from "./token-pure";
+import { READ_ONLY_DIGEST } from "../../lib/errors/digests";
 
 export interface ImpersonationSessionRow {
   id: string;
@@ -108,6 +109,7 @@ export function overlayImpersonation(
 
 export class ImpersonationReadOnlyError extends Error {
   readonly code = "IMPERSONATION_READ_ONLY";
+  readonly digest = READ_ONLY_DIGEST;
   constructor(
     message = "Read-only while viewing as customer. Exit the customer view to make changes.",
   ) {

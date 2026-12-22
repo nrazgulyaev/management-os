@@ -285,6 +285,7 @@ export const managementFeeRules = pgTable(
   "management_fee_rules",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id"),
     projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
     villaId: uuid("villa_id").references(() => villas.id, { onDelete: "cascade" }),
     ruleName: text("rule_name").notNull(),
@@ -300,6 +301,7 @@ export const managementFeeRules = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("management_fee_rules_org_idx").on(t.organizationId),
     index("management_fee_rules_project_idx").on(t.projectId),
     index("management_fee_rules_villa_idx").on(t.villaId),
   ],
@@ -424,6 +426,7 @@ export const statementPeriods = pgTable(
   "statement_periods",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id").notNull(),
     periodStart: date("period_start").notNull(),
     periodEnd: date("period_end").notNull(),
     label: text("label").notNull(),
@@ -435,7 +438,7 @@ export const statementPeriods = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("statement_periods_range_unique").on(t.periodStart, t.periodEnd),
+    uniqueIndex("statement_periods_org_range_unique").on(t.organizationId, t.periodStart, t.periodEnd),
     index("statement_periods_status_idx").on(t.status),
   ],
 );

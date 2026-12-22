@@ -1,10 +1,13 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { getDb } from "@/lib/db/client";
 import { projects } from "@/lib/db/schema/projects";
 import { vendors } from "@/lib/db/schema/site-operations";
 import { contacts } from "@/lib/db/schema/contacts";
+import { suppliers } from "@/lib/db/schema/inventory";
+import { villas } from "@/lib/db/schema/projects";
+import { orgOfVilla } from "@/lib/tenancy/row-owner";
 import { devCostCategories, devCommitmentsLedger } from "@/lib/db/schema/dev-finance";
 
 /**
@@ -20,6 +23,8 @@ type Db = NonNullable<ReturnType<typeof getDb>>;
 
 export type OwnedRefs = {
   projectId?: string | null;
+  villaId?: string | null;
+  supplierId?: string | null;
   vendorId?: string | null;
   contactId?: string | null;
   categoryId?: string | null;
@@ -42,6 +47,14 @@ export async function assertRefsInOrg(
   if (refs.projectId) {
     checks.push(["projectId", db.select({ id: projects.id }).from(projects)
       .where(and(eq(projects.id, refs.projectId), eq(projects.organizationId, organizationId))).limit(1)]);
+  }
+  if (refs.villaId) {
+    checks.push(["villaId", db.select({ id: villas.id }).from(villas)
+      .where(and(eq(villas.id, refs.villaId), sql`${orgOfVilla(villas.id)} = ${organizationId}`)).limit(1)]);
+  }
+  if (refs.supplierId) {
+    checks.push(["supplierId", db.select({ id: suppliers.id }).from(suppliers)
+      .where(and(eq(suppliers.id, refs.supplierId), eq(suppliers.organizationId, organizationId))).limit(1)]);
   }
   if (refs.vendorId) {
     checks.push(["vendorId", db.select({ id: vendors.id }).from(vendors)

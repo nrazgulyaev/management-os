@@ -18,6 +18,7 @@ import {
   STAGES,
   type Stage,
 } from "@/lib/development/capital-raise/capital-raise-pure";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Capital-raise writes. Org + actor come from the session only. Every
@@ -111,6 +112,7 @@ const targetSchema = z.object({
 });
 
 export async function saveRaiseTargetAction(input: unknown): Promise<Result> {
+  return userFacing(async () => {
   const p = targetSchema.safeParse(input);
   if (!p.success) return { ok: false, error: "Check the target amount and date." };
   const c = await ctx();
@@ -126,6 +128,7 @@ export async function saveRaiseTargetAction(input: unknown): Promise<Result> {
   await audit(c, "dev.capital_raise.target_saved", p.data.projectId, { targetUsdMinor: minor.toString() });
   revalidatePath(BASE);
   return { ok: true };
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -144,6 +147,7 @@ const prospectFields = {
 const createSchema = z.object({ projectId: uuid, ...prospectFields });
 
 export async function createProspectAction(input: unknown): Promise<Result<{ id: string }>> {
+  return userFacing(async () => {
   const p = createSchema.safeParse(input);
   if (!p.success) return { ok: false, error: "Check the prospect details (name, amount, email, probability)." };
   const c = await ctx();
@@ -176,11 +180,13 @@ export async function createProspectAction(input: unknown): Promise<Result<{ id:
   await audit(c, "dev.capital_raise.prospect_created", row.id, { projectId: d.projectId, amountUsdMinor: minor.toString() });
   revalidatePath(BASE);
   return { ok: true, id: row.id };
+});
 }
 
 const updateSchema = z.object({ id: uuid, ...prospectFields });
 
 export async function updateProspectAction(input: unknown): Promise<Result> {
+  return userFacing(async () => {
   const p = updateSchema.safeParse(input);
   if (!p.success) return { ok: false, error: "Check the prospect details." };
   const c = await ctx();
@@ -205,11 +211,13 @@ export async function updateProspectAction(input: unknown): Promise<Result> {
   await audit(c, "dev.capital_raise.prospect_updated", d.id);
   revalidatePath(BASE);
   return { ok: true };
+});
 }
 
 const moveSchema = z.object({ id: uuid, stage: z.enum(STAGES), probabilityPct: z.number().int().min(0).max(100).optional() });
 
 export async function moveProspectStageAction(input: unknown): Promise<Result> {
+  return userFacing(async () => {
   const p = moveSchema.safeParse(input);
   if (!p.success) return { ok: false, error: "Invalid stage." };
   const c = await ctx();
@@ -225,11 +233,13 @@ export async function moveProspectStageAction(input: unknown): Promise<Result> {
   await audit(c, "dev.capital_raise.stage_changed", p.data.id, { from: cur.stage, to: p.data.stage });
   revalidatePath(BASE);
   return { ok: true };
+});
 }
 
 const noteSchema = z.object({ id: uuid, body: z.string().trim().min(1).max(2000) });
 
 export async function addProspectNoteAction(input: unknown): Promise<Result> {
+  return userFacing(async () => {
   const p = noteSchema.safeParse(input);
   if (!p.success) return { ok: false, error: "Write a note first." };
   const c = await ctx();
@@ -237,6 +247,7 @@ export async function addProspectNoteAction(input: unknown): Promise<Result> {
   await log(c, p.data.id, "note", p.data.body);
   revalidatePath(BASE);
   return { ok: true };
+});
 }
 
 // ---------------------------------------------------------------------------
@@ -255,6 +266,7 @@ const convertSchema = z.object({
  * click cannot create two commitments.
  */
 export async function convertProspectAction(input: unknown): Promise<Result<{ commitmentId: string; commitmentCode: string }>> {
+  return userFacing(async () => {
   const p = convertSchema.safeParse(input);
   if (!p.success || Number(p.data.profitSharePercent) > 100) {
     return { ok: false, error: "Enter the profit share as a percentage between 0 and 100." };
@@ -321,6 +333,7 @@ export async function convertProspectAction(input: unknown): Promise<Result<{ co
     return { ok: true, commitmentId: cm.id, commitmentCode: cm.commitmentCode };
   } catch (e) {
     await release();
-    return { ok: false, error: e instanceof Error ? e.message : "Could not create the commitment." };
+    return { ok: false, error: errorText(e, "Could not create the commitment.") };
   }
+});
 }

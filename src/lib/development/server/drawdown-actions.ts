@@ -120,6 +120,7 @@ export async function requestDrawdown(
     const [row] = await tx
       .insert(capitalDrawdowns)
       .values({
+        organizationId,
         commitmentId: parsed.commitmentId,
         drawdownNumber,
         amountMinor,

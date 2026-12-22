@@ -13,6 +13,7 @@ import {
   revokeUserRole,
 } from "@/lib/development/server/roles/role-actions";
 import { ALL_ROLE_KEYS, type RoleKey } from "@/lib/development/server/roles/role-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Co-located, org-scoped adapters for the Users & roles admin surface.
@@ -38,6 +39,7 @@ const grantSchema = z.object({
 export async function grantRoleScoped(
   input: z.input<typeof grantSchema>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = grantSchema.safeParse(input);
@@ -72,6 +74,7 @@ export async function grantRoleScoped(
   if (!result.ok) return { ok: false, error: result.error ?? "Grant failed" };
   revalidatePath(PATH);
   return { ok: true };
+});
 }
 
 const revokeSchema = z.object({ roleId: z.string().uuid() });
@@ -79,6 +82,7 @@ const revokeSchema = z.object({ roleId: z.string().uuid() });
 export async function revokeRoleScoped(
   input: z.input<typeof revokeSchema>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = revokeSchema.safeParse(input);
@@ -112,4 +116,5 @@ export async function revokeRoleScoped(
   if (!result.ok) return { ok: false, error: result.error ?? "Revoke failed" };
   revalidatePath(PATH);
   return { ok: true };
+});
 }

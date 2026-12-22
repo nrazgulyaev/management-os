@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { createBoqDocument } from "@/lib/development/server/boq/boq-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export function BoqForm({
   projects,
@@ -39,7 +40,7 @@ export function BoqForm({
         });
         router.push(`/development-os/boq/${encodeURIComponent(out.boqCode)}`);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Create failed");
+        setError(errorText(e, "Create failed"));
       }
     });
   }

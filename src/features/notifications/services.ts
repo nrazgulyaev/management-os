@@ -1,7 +1,7 @@
 import "server-only";
 
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
-import { getDb } from "@/lib/db/client";
+import { getDb, rowsOf } from "@/lib/db/client";
 import {
   inAppNotifications,
   notificationDeliveries,
@@ -12,6 +12,8 @@ import { appUsers } from "@/lib/db/schema/identity";
 import { appUsersOwners } from "@/lib/db/schema/access-grants";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requireOrgId } from "@/features/auth/require-org";
+import { getScopedOrgId } from "@/features/auth/org-context";
+import { orgOfRecipient } from "./queue-scope";
 import { demoOwnerIdFallback } from "@/features/demo-data/owner-fallback";
 import {
   isDemoOwnerFallbackActive,
@@ -70,6 +72,29 @@ export async function queueNotification(
   const db = getDb();
   if (!db) return null;
 
+  // Every row belongs to a company: the caller's, else the addressee's, else
+  // the job scope. A role notification without one is not queued, because
+  // delivery could not tell whose staff to send it to.
+  let organizationId: string | null = input.organizationId ?? null;
+  if (!organizationId && input.recipientId) {
+    const [r] = rowsOf<{ org: string | null }>(
+      await db.execute(
+        sql`select ${orgOfRecipient(
+          sql`${input.recipientType}::text`,
+          sql`${input.recipientId}::uuid`,
+        )} as org`,
+      ),
+    );
+    organizationId = r?.org ?? null;
+  }
+  organizationId ??= getScopedOrgId();
+  if (!organizationId && input.recipientType === "role") {
+    console.warn("[notifications] role notification without a company dropped", {
+      templateKey: input.templateKey,
+    });
+    return null;
+  }
+
   if (input.dedupeKey) {
     const [existing] = await db
       .select()
@@ -90,8 +115,7 @@ export async function queueNotification(
   const [row] = await db
     .insert(notificationQueue)
     .values({
-      // TENANCY-FINANCE-DOCS — optional org anchor (nullable column).
-      organizationId: input.organizationId ?? null,
+      organizationId,
       recipientType: input.recipientType,
       recipientId: input.recipientId ?? null,
       channel: input.channel,

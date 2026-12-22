@@ -4,7 +4,7 @@ import { getUnitAvailabilityOne } from "@/lib/development/server/sales/unit-avai
 import { reservationBlockReason } from "@/lib/development/sales/unit-availability-pure";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { contactRoles, contacts } from "@/lib/db/schema/contacts";
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
@@ -20,6 +20,8 @@ import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
 import { calculateCurrentPrice, createPriceSnapshot } from "./pricing";
+import { contactOwnedByOrg, contactRoleOwnedByOrg } from "@/lib/development/server/people-scope";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const createReservationSchema = z.object({
   contactId: z.string().uuid(),
@@ -61,6 +63,7 @@ export type CreateReservationResult =
 export async function createReservation(
   formData: FormData,
 ): Promise<CreateReservationResult> {
+  return userFacing(async () => {
   // AUTH: internal-only write. Throws for non-internal callers.
   await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -119,14 +122,14 @@ export async function createReservation(
   }
 
   // TENANCY — the buyer contact id comes from the form; it must be one of the
-  // caller's contacts (nullable backfilled column → accept legacy NULL-org).
+  // caller's contacts.
   const [buyer] = await db
     .select({ id: contacts.id })
     .from(contacts)
     .where(
       and(
         eq(contacts.id, data.contactId),
-        or(eq(contacts.organizationId, organizationId), isNull(contacts.organizationId)),
+        contactOwnedByOrg(organizationId),
       ),
     )
     .limit(1);
@@ -135,8 +138,7 @@ export async function createReservation(
   }
 
   // SCOPE: if a contactRoleId is supplied (the row that gets transitioned to
-  // 'reservation'), confirm it exists and is in-org. contactRoles.organizationId
-  // is a nullable backfilled column, so accept NULL-org (legacy) rows too.
+  // 'reservation'), confirm it exists and is in-org.
   if (data.contactRoleId) {
     const [role] = await db
       .select({ id: contactRoles.id, contactId: contactRoles.contactId })
@@ -145,10 +147,7 @@ export async function createReservation(
         and(
           eq(contactRoles.id, data.contactRoleId),
           eq(contactRoles.contactId, data.contactId),
-          or(
-            eq(contactRoles.organizationId, organizationId),
-            isNull(contactRoles.organizationId),
-          ),
+          contactRoleOwnedByOrg(organizationId),
         ),
       )
       .limit(1);
@@ -220,10 +219,7 @@ export async function createReservation(
         .where(
           and(
             eq(contactRoles.id, data.contactRoleId),
-            or(
-              eq(contactRoles.organizationId, organizationId),
-              isNull(contactRoles.organizationId),
-            ),
+            contactRoleOwnedByOrg(organizationId),
           ),
         );
     }
@@ -244,6 +240,7 @@ export async function createReservation(
     }
     return { ok: false, error: dbErrorText(err) };
   }
+});
 }
 
 const cancelReservationSchema = z.object({
@@ -255,6 +252,7 @@ const cancelReservationSchema = z.object({
 export async function cancelReservation(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   // AUTH: internal-only money/status write. Throws for non-internal callers.
   await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -300,6 +298,7 @@ export async function cancelReservation(
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/reservations`);
   return { ok: true };
+});
 }
 
 const extendReservationSchema = z.object({
@@ -310,6 +309,7 @@ const extendReservationSchema = z.object({
 export async function extendReservationExpiry(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   // AUTH: internal-only status write. Throws for non-internal callers.
   await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -348,6 +348,7 @@ export async function extendReservationExpiry(
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/reservations`);
   return { ok: true };
+});
 }
 
 const markReservationPaidSchema = z.object({
@@ -358,6 +359,7 @@ const markReservationPaidSchema = z.object({
 export async function markReservationPaid(
   formData: FormData,
 ): Promise<{ ok: boolean; error?: string }> {
+  return userFacing(async () => {
   // AUTH: internal-only money/status write. Throws for non-internal callers.
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
@@ -427,4 +429,5 @@ export async function markReservationPaid(
 
   revalidatePath(`${DEVELOPMENT_APP_PATH}/reservations`);
   return { ok: true };
+});
 }

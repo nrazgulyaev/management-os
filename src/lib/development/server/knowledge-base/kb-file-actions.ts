@@ -44,6 +44,7 @@ import {
   kbPathPrefix,
   type KbUploadTarget,
 } from "@/lib/development/knowledge-base/kb-upload-rules";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 export type KbActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -58,6 +59,7 @@ const requestSchema = z.object({
 export async function requestKbUploadAction(
   input: z.input<typeof requestSchema>,
 ): Promise<KbActionResult<{ signedUrl: string; path: string }>> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = requestSchema.safeParse(input);
@@ -86,6 +88,7 @@ export async function requestKbUploadAction(
   const { data, error } = await admin.storage.from(KB_BUCKET).createSignedUploadUrl(path);
   if (error || !data) return { ok: false, error: "Could not start the upload. Try again." };
   return { ok: true, signedUrl: data.signedUrl, path };
+});
 }
 
 const drawingRevisionUploadSchema = z.object({
@@ -99,6 +102,7 @@ const drawingRevisionUploadSchema = z.object({
 export async function completeDrawingRevisionUploadAction(
   input: z.input<typeof drawingRevisionUploadSchema>,
 ): Promise<KbActionResult<{ revisionId: string }>> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = drawingRevisionUploadSchema.safeParse(input);
@@ -154,6 +158,7 @@ export async function completeDrawingRevisionUploadAction(
   });
   revalidatePath(`/development-os/drawings/${encodeURIComponent(drawing.code)}`);
   return { ok: true, revisionId };
+});
 }
 
 const qsPhotoSchema = z.object({
@@ -165,6 +170,7 @@ const qsPhotoSchema = z.object({
 export async function completeQualityStandardPhotoUploadAction(
   input: z.input<typeof qsPhotoSchema>,
 ): Promise<KbActionResult<{ documentId: string }>> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = qsPhotoSchema.safeParse(input);
@@ -203,12 +209,14 @@ export async function completeQualityStandardPhotoUploadAction(
 
   revalidatePath(`/development-os/quality-standards/${encodeURIComponent(qs.code)}`);
   return { ok: true, documentId: doc.documentId };
+});
 }
 
 export async function removeQualityStandardPhotoAction(input: {
   standardId: string;
   documentId: string;
 }): Promise<KbActionResult> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = z.object({ standardId: z.string().uuid(), documentId: z.string().uuid() }).safeParse(input);
@@ -229,4 +237,5 @@ export async function removeQualityStandardPhotoAction(input: {
     .where(and(eq(documents.id, parsed.data.documentId), eq(documents.organizationId, organizationId)));
   revalidatePath(`/development-os/quality-standards/${encodeURIComponent(qs.code)}`);
   return { ok: true };
+});
 }

@@ -21,6 +21,7 @@ import {
   deactivateSpecification,
   supersedeSpecification,
 } from "@/lib/development/server/specifications/specification-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 const CATEGORIES = [
   "wall_finish",
@@ -83,7 +84,7 @@ export function SpecificationLifecycleActions({
         await deactivateSpecification({ id: specId });
         router.refresh();
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Deactivate failed.");
+        setErr(errorText(e, "Deactivate failed."));
       }
     });
   }
@@ -114,7 +115,7 @@ export function SpecificationLifecycleActions({
           `/development-os/specifications/${encodeURIComponent(created.specCode)}`,
         );
       } catch (e) {
-        setErr(e instanceof Error ? e.message : "Supersede failed.");
+        setErr(errorText(e, "Supersede failed."));
       }
     });
   }

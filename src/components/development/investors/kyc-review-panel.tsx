@@ -8,6 +8,7 @@ import {
   grantInvestorKycOverrideAction,
   rejectInvestorKycAction,
 } from "@/lib/development/server/investor-kyc-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Operator controls for the investor KYC (manual review). All decisions are
@@ -40,7 +41,7 @@ export function KycReviewPanel({
         router.refresh();
       }
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     } finally {
       setBusy(null);
     }

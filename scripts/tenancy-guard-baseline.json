@@ -17,7 +17,6 @@
     "src/features/channels/services.ts",
     "src/features/checkins/queries.ts",
     "src/features/direct-booking/guest-status-lifecycle.ts",
-    "src/features/finance/validation.ts",
     "src/features/front-office/queries.ts",
     "src/features/guest-ai-concierge/context.ts",
     "src/features/guest-ai-concierge/handoff-rate-limit.ts",
@@ -33,9 +32,7 @@
     "src/features/jobs/calendar-sync-job.ts",
     "src/features/jobs/locks.ts",
     "src/features/jobs/material-usage-bridge-job.ts",
-    "src/features/jobs/notification-digest-job.ts",
     "src/features/jobs/runner.ts",
-    "src/features/jobs/statement-preparer-job.ts",
     "src/features/owner-intelligence/calendar-services.ts",
     "src/features/owner-portal/generate-bundle.ts",
     "src/features/owner-portal/get-calendar.ts",
@@ -102,5 +99,55 @@
   "formParsedOrgFiles": [
     "src/lib/agents/actions.ts",
     "src/lib/agents/knowledge-actions.ts"
-  ]
+  ],
+  "nullOrgMatches": {
+    "src/features/audit/services.ts": {
+      "count": 1,
+      "reason": "legacy audit event, matched only when its actor is in this company"
+    },
+    "src/features/security-baseline/mfa-services.ts": {
+      "count": 1,
+      "reason": "legacy security event, matched only when its user is in this company"
+    },
+    "src/features/booking-automation/rule-scope.ts": {
+      "count": 1,
+      "reason": "platform default rules from the seed; read-only to tenants"
+    },
+    "src/features/direct-booking/deposits.ts": {
+      "count": 1,
+      "reason": "platform manual_stub payment provider without credentials; read-only"
+    },
+    "src/lib/agents/retrieval.ts": {
+      "count": 1,
+      "reason": "platform knowledge base uploaded by a super admin"
+    },
+    "src/lib/agents/thread-actions.ts": {
+      "count": 1,
+      "reason": "platform knowledge base uploaded by a super admin"
+    },
+    "src/lib/development/server/assets/asset-actions.ts": {
+      "count": 2,
+      "reason": "platform asset types (reference data); tenants cannot edit them"
+    },
+    "src/lib/development/server/assets/asset-queries.ts": {
+      "count": 1,
+      "reason": "platform asset types (reference data)"
+    },
+    "src/lib/development/server/cabinets/cfo-cabinet-queries.ts": {
+      "count": 1,
+      "reason": "platform tax types (reference data)"
+    },
+    "src/lib/development/server/calendar/calendar-actions.ts": {
+      "count": 1,
+      "reason": "shared calendar lookup; only a super admin may write to it"
+    },
+    "src/lib/development/server/calendar/calendar-queries.ts": {
+      "count": 4,
+      "reason": "shared calendars and holidays (reference data)"
+    },
+    "src/lib/branding/recipient-brand.ts": {
+      "count": 1,
+      "reason": "not a grant: any other company on the address falls back to the default brand"
+    }
+  }
 }

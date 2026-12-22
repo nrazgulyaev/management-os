@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentAppUser } from "@/features/auth/current-user";
+import { requireInternalUser } from "@/features/auth/permissions";
 import { getDocumentSignedUrl } from "@/features/storage/storage-service";
 
 /**
@@ -27,6 +28,13 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  // Operators only, like /api/documents/[id]/download: this route is scoped by
+  // company, not by the portal user's own records.
+  try {
+    await requireInternalUser();
+  } catch {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   const user = await getCurrentAppUser();
   if (!user) {
     return NextResponse.json({ error: "Sign in required" }, { status: 401 });

@@ -19,6 +19,7 @@ import {
   type TakeoffKind,
 } from "@/lib/development/takeoff-geometry";
 import { rollupBoqTotals } from "./boq-helpers";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
 
 /**
  * Block 09 ESTIMATOR — the takeoff → BOQ round-trip.
@@ -133,6 +134,7 @@ const saveSchema = z.object({
 export async function saveTakeoffMeasurement(
   input: z.input<typeof saveSchema>,
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  return userFacing(async () => {
   try {
     const ctx = await requireInternalUser();
     const organizationId = await requireOrgId();
@@ -195,8 +197,9 @@ export async function saveTakeoffMeasurement(
 
     return { ok: true, id: row.id };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "save_failed" };
+    return { ok: false, error: errorText(e, "save_failed") };
   }
+});
 }
 
 // ───────────────────────── edit / re-cost ─────────────────────────
@@ -220,6 +223,7 @@ const editSchema = z.object({
 export async function editTakeoffMeasurement(
   input: z.input<typeof editSchema>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   try {
     const ctx = await requireInternalUser();
     const organizationId = await requireOrgId();
@@ -326,8 +330,9 @@ export async function editTakeoffMeasurement(
 
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "edit_failed" };
+    return { ok: false, error: errorText(e, "edit_failed") };
   }
+});
 }
 
 // ───────────────────────── delete ─────────────────────────
@@ -346,6 +351,7 @@ const deleteSchema = z.object({
 export async function deleteTakeoffMeasurement(
   input: z.input<typeof deleteSchema>,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
   try {
     const ctx = await requireInternalUser();
     const organizationId = await requireOrgId();
@@ -425,9 +431,10 @@ export async function deleteTakeoffMeasurement(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "delete_failed",
+      error: errorText(e, "delete_failed"),
     };
   }
+});
 }
 
 // ───────────────────── push / re-push into BOQ ─────────────────────
@@ -450,6 +457,7 @@ export async function pushTakeoffToBoq(
   | { ok: true; boqItemId: string; created: boolean }
   | { ok: false; error: string }
 > {
+  return userFacing(async () => {
   try {
     const ctx = await requireInternalUser();
     const organizationId = await requireOrgId();
@@ -590,6 +598,7 @@ export async function pushTakeoffToBoq(
 
     return { ok: true, boqItemId: result.boqItemId, created: result.created };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "push_failed" };
+    return { ok: false, error: errorText(e, "push_failed") };
   }
+});
 }

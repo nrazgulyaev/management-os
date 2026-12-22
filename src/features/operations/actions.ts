@@ -1,5 +1,6 @@
 "use server";
 
+import { filledFields } from "@/lib/forms/form-values-pure";
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
@@ -83,7 +84,7 @@ export async function createOperationTaskAction(
   formData: FormData,
 ): Promise<ActionResult> {
   await requirePermission("operations.write");
-  const parsed = createOperationTaskSchema.safeParse(Object.fromEntries(formData.entries()));
+  const parsed = createOperationTaskSchema.safeParse(filledFields(formData));
   if (!parsed.success) {
     return {
       ok: false,
@@ -436,6 +437,7 @@ export async function updateChecklistItemAction(
     .select({
       id: taskChecklistItems.id,
       checklistId: taskChecklistItems.checklistId,
+      taskId: operationTasks.id,
       status: taskChecklistItems.status,
       notes: taskChecklistItems.notes,
       valueText: taskChecklistItems.valueText,
@@ -495,6 +497,9 @@ export async function updateChecklistItemAction(
     after: { status: parsed.data.status },
   });
 
+  // Without this the page keeps the old ticks and "Submit for review" stays off.
+  revalidatePath(`/dashboard/operations/tasks/${item.taskId}`);
+  revalidatePath(`/field/tasks/${item.taskId}`);
   return { ok: true };
 }
 
@@ -519,6 +524,7 @@ export async function completeChecklistAction(
       id: taskChecklists.id,
       taskId: taskChecklists.taskId,
       status: taskChecklists.status,
+      taskStatus: operationTasks.status,
     })
     .from(taskChecklists)
     .innerJoin(operationTasks, eq(operationTasks.id, taskChecklists.taskId))
@@ -530,6 +536,15 @@ export async function completeChecklistAction(
     )
     .limit(1);
   if (!checklist) return { ok: false, error: "Checklist not found." };
+  if (checklist.status === "approved" || checklist.taskStatus === "approved") {
+    return { ok: false, error: "This checklist is already approved." };
+  }
+  if (checklist.taskStatus === "cancelled") {
+    return { ok: false, error: "This task was cancelled." };
+  }
+  if (["open", "scheduled", "blocked"].includes(checklist.taskStatus)) {
+    return { ok: false, error: "Start the task before submitting it for review." };
+  }
 
   const items = await db
     .select()
@@ -611,6 +626,7 @@ export async function approveChecklistAction(
       id: taskChecklists.id,
       taskId: taskChecklists.taskId,
       status: taskChecklists.status,
+      taskStatus: operationTasks.status,
     })
     .from(taskChecklists)
     .innerJoin(operationTasks, eq(operationTasks.id, taskChecklists.taskId))
@@ -622,6 +638,9 @@ export async function approveChecklistAction(
     )
     .limit(1);
   if (!checklist) return { ok: false, error: "Checklist not found." };
+  if (checklist.taskStatus === "cancelled") {
+    return { ok: false, error: "This task was cancelled." };
+  }
   if (checklist.status !== "completed") {
     return { ok: false, error: "Only completed checklists can be approved." };
   }
@@ -900,7 +919,7 @@ export async function createPreventiveScheduleAction(
   formData: FormData,
 ): Promise<ActionResult> {
   await requirePermission("operations.write");
-  const parsed = createPreventiveScheduleSchema.safeParse(Object.fromEntries(formData.entries()));
+  const parsed = createPreventiveScheduleSchema.safeParse(filledFields(formData));
   if (!parsed.success) {
     return {
       ok: false,

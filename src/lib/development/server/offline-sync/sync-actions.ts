@@ -7,6 +7,7 @@ import { getDb, rowsOf } from "@/lib/db/client";
 import { offlineActionQueue } from "@/lib/db/schema/pwa";
 import { requireOrgId } from "@/features/auth/require-org";
 import { nextOfflineActionCode } from "../push/dispatch-helpers";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const ACTION_TYPES = z.enum([
   "create_site_report",
@@ -47,6 +48,7 @@ export interface SubmitOfflineActionResult {
 export async function submitOfflineAction(
   input: z.input<typeof submissionSchema>,
 ): Promise<SubmitOfflineActionResult> {
+  return userFacing(async () => {
   const parsed = submissionSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message };
@@ -95,4 +97,5 @@ export async function submitOfflineAction(
     syncStatus: "received",
   });
   return { ok: true, status: "received", actionCode: code };
+});
 }

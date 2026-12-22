@@ -198,7 +198,7 @@ export async function resolveDamageReportTx(
 ): Promise<ResolveDamageOutcome> {
   // Refuse up front if the posting date's statement period is closed — the
   // DB trigger would reject the ledger insert anyway.
-  const locked = await findLockingPeriod(db, input.postingDate);
+  const locked = await findLockingPeriod(db, input.postingDate, input.organizationId);
   return db.transaction(async (tx): Promise<ResolveDamageOutcome> => {
     const [before] = await tx
       .select()

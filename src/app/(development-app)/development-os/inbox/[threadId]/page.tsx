@@ -19,6 +19,7 @@ import { listAppUsers } from "@/features/auth/users-service";
 import type { MessagingChannel } from "@/lib/db/schema/messaging";
 import { InboxAiComposer } from "./inbox-ai-composer";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { PendingButton } from "@/components/admin/pending-button";
 
 export const metadata: Metadata = { title: "Thread · Inbox" };
 export const dynamic = "force-dynamic";
@@ -118,9 +119,9 @@ export default async function ThreadDetailPage({
           </Link>
           {thread.unreadCount > 0 && (
             <form action={markReadBound}>
-              <button type="submit" className="btn btn-secondary btn-sm">
+              <PendingButton className="btn btn-secondary btn-sm">
                 Mark read
-              </button>
+              </PendingButton>
             </form>
           )}
         </div>
@@ -228,9 +229,9 @@ export default async function ThreadDetailPage({
             <option value="spam">Spam</option>
             <option value="pending_assignment">Pending assignment</option>
           </select>
-          <button type="submit" className="btn btn-secondary btn-sm">
+          <PendingButton className="btn btn-secondary btn-sm">
             Update status
-          </button>
+          </PendingButton>
         </form>
 
         <form
@@ -257,9 +258,9 @@ export default async function ThreadDetailPage({
               </option>
             ))}
           </select>
-          <button type="submit" className="btn btn-secondary btn-sm">
+          <PendingButton className="btn btn-secondary btn-sm">
             Save assignee
-          </button>
+          </PendingButton>
           {currentAssigneeName && (
             <span className="text-ink-tertiary">
               Currently: {currentAssigneeName}

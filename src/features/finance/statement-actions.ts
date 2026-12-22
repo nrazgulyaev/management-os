@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { requirePermission } from "@/features/auth/permissions";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { ownerStatements, statementLines } from "@/lib/db/schema/finance";
 import { ownerThreads } from "@/lib/db/schema/owner-threads";
@@ -51,6 +52,7 @@ async function loadStatementForOrg(statementId: string) {
 }
 
 export async function approveStatement(statementId: string): Promise<ActionResult> {
+  await requirePermission("finance.issue_statement");
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   const user = await getCurrentAppUser();
@@ -93,6 +95,7 @@ export async function requestStatementChanges(
   statementId: string,
   notes: string,
 ): Promise<ActionResult> {
+  await requirePermission("finance.issue_statement");
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   const statement = await loadStatementForOrg(statementId);
@@ -113,6 +116,7 @@ export async function markStatementSent(
   statementId: string,
   sentToEmail: string,
 ): Promise<ActionResult & { emailReason?: string }> {
+  await requirePermission("finance.issue_statement");
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   const user = await getCurrentAppUser();
@@ -254,6 +258,7 @@ export async function markStatementSent(
 export async function resolveDisputeAndReissue(
   statementId: string,
 ): Promise<ActionResult & { newStatementId?: string }> {
+  await requirePermission("finance.issue_statement");
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
   const user = await getCurrentAppUser();
@@ -278,66 +283,75 @@ export async function resolveDisputeAndReissue(
     );
   const revisedCode = `${base}-R${siblings.length}`;
 
-  // 1) revised statement — a draft copy the builder can correct.
-  const [created] = await db
-    .insert(ownerStatements)
-    .values({
-      ownerId: old.ownerId,
-      villaId: old.villaId,
-      projectId: old.projectId,
-      periodId: old.periodId,
-      statementCode: revisedCode,
-      managementModel: old.managementModel,
-      currency: old.currency,
-      grossRevenueMinor: old.grossRevenueMinor,
-      totalFeesMinor: old.totalFeesMinor,
-      totalExpensesMinor: old.totalExpensesMinor,
-      totalTaxesMinor: old.totalTaxesMinor,
-      totalReservesMinor: old.totalReservesMinor,
-      managementFeeMinor: old.managementFeeMinor,
-      netPayoutMinor: old.netPayoutMinor,
-      occupancyRate: old.occupancyRate,
-      adrMinor: old.adrMinor,
-      revparMinor: old.revparMinor,
-      annualizedYield: old.annualizedYield,
-      status: "draft",
-      organizationId: old.organizationId,
-      periodMonth: old.periodMonth,
-      operatorCommissionPct: old.operatorCommissionPct,
-      fxRateSnapshot: old.fxRateSnapshot,
-      netToOwnerUsdMinor: old.netToOwnerUsdMinor,
-      createdBy: user.id,
-      ownerState: "pending",
-    })
-    .returning({ id: ownerStatements.id });
+  const newId = await db.transaction(async (tx) => {
+    // 1) supersede the old row first: only one live statement per owner, villa and month.
+    await tx
+      .update(ownerStatements)
+      .set({ ownerState: "superseded", updatedAt: new Date() })
+      .where(eq(ownerStatements.id, statementId));
 
-  // copy the line items so the revised draft is a valid starting point.
-  const oldLines = await db
-    .select()
-    .from(statementLines)
-    .where(eq(statementLines.statementId, statementId));
-  if (oldLines.length) {
-    await db.insert(statementLines).values(
-      oldLines.map((l) => ({
-        statementId: created.id,
-        lineType: l.lineType,
-        sourceTable: l.sourceTable,
-        sourceId: l.sourceId,
-        category: l.category,
-        description: l.description,
-        amountMinor: l.amountMinor,
-        currency: l.currency,
-        ownerVisible: l.ownerVisible,
-        sortOrder: l.sortOrder,
-      })),
-    );
-  }
+    // 2) revised statement — a draft copy the builder can correct.
+    const [created] = await tx
+      .insert(ownerStatements)
+      .values({
+        ownerId: old.ownerId,
+        villaId: old.villaId,
+        projectId: old.projectId,
+        periodId: old.periodId,
+        statementCode: revisedCode,
+        managementModel: old.managementModel,
+        currency: old.currency,
+        grossRevenueMinor: old.grossRevenueMinor,
+        totalFeesMinor: old.totalFeesMinor,
+        totalExpensesMinor: old.totalExpensesMinor,
+        totalTaxesMinor: old.totalTaxesMinor,
+        totalReservesMinor: old.totalReservesMinor,
+        managementFeeMinor: old.managementFeeMinor,
+        netPayoutMinor: old.netPayoutMinor,
+        occupancyRate: old.occupancyRate,
+        adrMinor: old.adrMinor,
+        revparMinor: old.revparMinor,
+        annualizedYield: old.annualizedYield,
+        status: "draft",
+        organizationId: old.organizationId,
+        periodMonth: old.periodMonth,
+        operatorCommissionPct: old.operatorCommissionPct,
+        fxRateSnapshot: old.fxRateSnapshot,
+        netToOwnerUsdMinor: old.netToOwnerUsdMinor,
+        createdBy: user.id,
+        ownerState: "pending",
+      })
+      .returning({ id: ownerStatements.id });
 
-  // 2) supersede the old row (forward link).
-  await db
-    .update(ownerStatements)
-    .set({ ownerState: "superseded", supersededById: created.id, updatedAt: new Date() })
-    .where(eq(ownerStatements.id, statementId));
+    // copy the line items so the revised draft is a valid starting point.
+    const oldLines = await tx
+      .select()
+      .from(statementLines)
+      .where(eq(statementLines.statementId, statementId));
+    if (oldLines.length) {
+      await tx.insert(statementLines).values(
+        oldLines.map((l) => ({
+          statementId: created.id,
+          lineType: l.lineType,
+          sourceTable: l.sourceTable,
+          sourceId: l.sourceId,
+          category: l.category,
+          description: l.description,
+          amountMinor: l.amountMinor,
+          currency: l.currency,
+          ownerVisible: l.ownerVisible,
+          sortOrder: l.sortOrder,
+        })),
+      );
+    }
+
+    await tx
+      .update(ownerStatements)
+      .set({ supersededById: created.id })
+      .where(eq(ownerStatements.id, statementId));
+
+    return created.id;
+  });
 
   // 3) resolve the dispute thread.
   if (old.disputeThreadId) {
@@ -352,22 +366,23 @@ export async function resolveDisputeAndReissue(
     action: "statement.superseded",
     entityType: "owner_statement",
     entityId: statementId,
-    after: { supersededById: created.id, revisedCode },
+    after: { supersededById: newId, revisedCode },
   });
   await recordAuditEvent({
     actorUserId: user.id,
     action: "statement.reissued",
     entityType: "owner_statement",
-    entityId: created.id,
+    entityId: newId,
     after: { revisedFrom: statementId },
   });
 
   revalidatePath("/dashboard/finance");
   revalidatePath("/owner/statements");
-  return { ok: true, newStatementId: created.id };
+  return { ok: true, newStatementId: newId };
 }
 
 export async function generateAllForPeriod(periodMonth: string): Promise<ActionResult & { count?: number }> {
+  await requirePermission("finance.issue_statement");
   try {
     // CRON-CONVERGENCE: bulk monthly generation now runs the CANONICAL engine
     // (reproduce-cron config) per (owner, villa) — byte-exact with the legacy
@@ -385,11 +400,20 @@ export async function regenerateStatement(
   villaId: string,
   periodMonth: string,
 ): Promise<ActionResult> {
+  await requirePermission("finance.issue_statement");
   try {
     const orgId = await requireOrgId();
     // CRON-CONVERGENCE: regenerate via the canonical engine (reproduce-cron
     // config) so a manual regenerate matches the monthly cron byte-for-byte.
-    await regenerateOwnerVillaViaEngine(orgId, ownerId, villaId, periodMonth);
+    const result = await regenerateOwnerVillaViaEngine(orgId, ownerId, villaId, periodMonth);
+    if (!result.ok) {
+      return {
+        ok: false,
+        error: /^statement_\w+_already_exists$/.test(result.reason)
+          ? "Only a draft or voided statement can be regenerated. Void it first."
+          : `The statement was not regenerated (${result.reason.replace(/_/g, " ")}).`,
+      };
+    }
     revalidatePath("/dashboard/finance");
     return { ok: true };
   } catch (e) {

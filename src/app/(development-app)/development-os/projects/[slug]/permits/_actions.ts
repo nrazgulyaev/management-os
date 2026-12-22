@@ -14,6 +14,8 @@ import {
   transitionPermitStatus,
   attachPermitDocument,
 } from "@/lib/development/server/permits/permit-actions";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 type PermitType =
   | "pbg"
@@ -51,6 +53,8 @@ export async function createPermitAction(input: {
   responsiblePerson?: string;
   notes?: string;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const { id } = await createPermit({
       projectId: input.projectId,
@@ -69,9 +73,10 @@ export async function createPermitAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to create permit.",
+      error: errorText(e, "Failed to create permit."),
     };
   }
+});
 }
 
 export async function transitionPermitStatusAction(input: {
@@ -82,6 +87,8 @@ export async function transitionPermitStatusAction(input: {
   expiresAt?: string;
   rejectionReason?: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await transitionPermitStatus({
       permitId: input.permitId,
@@ -96,9 +103,10 @@ export async function transitionPermitStatusAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to update permit.",
+      error: errorText(e, "Failed to update permit."),
     };
   }
+});
 }
 
 export async function attachPermitDocumentAction(input: {
@@ -107,6 +115,8 @@ export async function attachPermitDocumentAction(input: {
   documentId: string;
   documentRole?: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     await attachPermitDocument({
       permitId: input.permitId,
@@ -118,7 +128,8 @@ export async function attachPermitDocumentAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to attach document.",
+      error: errorText(e, "Failed to attach document."),
     };
   }
+});
 }

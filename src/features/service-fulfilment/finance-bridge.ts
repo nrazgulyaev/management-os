@@ -1,5 +1,6 @@
 import "server-only";
 
+import { orgOfPlace } from "@/lib/tenancy/row-owner";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
@@ -160,7 +161,7 @@ export async function bridgeFulfilmentToFinance(
 
   const serviceDate = orderServiceDate(order);
   const lockingPeriod = serviceDate
-    ? await findLockingPeriod(db, serviceDate)
+    ? await findLockingPeriod(db, serviceDate, orgOfPlace(order.villaId, order.projectId))
     : null;
   if (lockingPeriod) {
     await upsertFinanceLink(db, {

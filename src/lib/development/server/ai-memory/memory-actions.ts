@@ -12,6 +12,8 @@ import {
 } from "./memory-helpers";
 import { bumpMemoryObservation } from "./memory-loader";
 import { requireOrgId } from "@/features/auth/require-org";
+import { userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 const createSchema = z.object({
   projectId: z.string().uuid(),
@@ -36,6 +38,8 @@ const createSchema = z.object({
  * observation count or supersede the prior item rather than duplicate.
  */
 export async function ingestMemoryItem(input: z.input<typeof createSchema>) {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message };
@@ -140,12 +144,15 @@ export async function ingestMemoryItem(input: z.input<typeof createSchema>) {
     verdict: verdict.suggestion,
     memoryId: inserted[0].id,
   };
+});
 }
 
 export async function archiveMemoryItem(args: {
   memoryId: string;
   reason: string;
 }) {
+  return userFacing(async () => {
+  await requireOrgStaff();
   const db = getDb();
   if (!db) return { ok: false as const, error: "DB not configured" };
   const organizationId = await requireOrgId();
@@ -163,4 +170,5 @@ export async function archiveMemoryItem(args: {
       ),
     );
   return { ok: true as const };
+});
 }

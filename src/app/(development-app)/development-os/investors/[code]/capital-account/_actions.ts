@@ -23,6 +23,8 @@ import { recomputeWallets } from "@/lib/development/server/capital-account/capit
 import { requireDb } from "@/lib/db/client";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { errorText, userFacing } from "@/lib/errors/user-error-pure";
+import { requireOrgStaff } from "@/features/auth/require-staff";
 
 function pathFor(code: string) {
   return `/development-os/investors/${code}/capital-account`;
@@ -76,6 +78,8 @@ export interface RecordAdjustmentInput {
 export async function recordAdjustmentAction(
   input: RecordAdjustmentInput,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const reason = input.reason.trim();
     if (!reason) return { ok: false, error: "A reason is required." };
@@ -94,9 +98,10 @@ export async function recordAdjustmentAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to record adjustment.",
+      error: errorText(e, "Failed to record adjustment."),
     };
   }
+});
 }
 
 export async function reverseMovementAction(input: {
@@ -104,6 +109,8 @@ export async function reverseMovementAction(input: {
   movementId: string;
   reason: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const reason = input.reason.trim();
     if (!reason) return { ok: false, error: "A reason is required." };
@@ -113,9 +120,10 @@ export async function reverseMovementAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to reverse movement.",
+      error: errorText(e, "Failed to reverse movement."),
     };
   }
+});
 }
 
 export interface MoveCapitalInput {
@@ -133,6 +141,8 @@ export interface MoveCapitalInput {
 export async function moveCapitalAction(
   input: MoveCapitalInput,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  return userFacing(async () => {
+  await requireOrgStaff();
   try {
     const reason = input.reason.trim();
     if (!reason) return { ok: false, error: "A reason is required." };
@@ -154,9 +164,10 @@ export async function moveCapitalAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "Failed to move capital.",
+      error: errorText(e, "Failed to move capital."),
     };
   }
+});
 }
 
 /**
@@ -168,6 +179,7 @@ export async function recomputeCapitalAccountAction(input: {
   code: string;
   investorId: string;
 }): Promise<{ ok: true; recomputed: number; healed: number } | { ok: false; error: string }> {
+  return userFacing(async () => {
   try {
     await requireInternalUser();
     const organizationId = await requireOrgId();
@@ -176,6 +188,7 @@ export async function recomputeCapitalAccountAction(input: {
     revalidatePath(pathFor(input.code));
     return { ok: true, recomputed: res.recomputed, healed: res.healed };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Recompute failed." };
+    return { ok: false, error: errorText(e, "Recompute failed.") };
   }
+});
 }

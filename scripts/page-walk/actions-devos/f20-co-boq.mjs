@@ -1,0 +1,25 @@
+import { done, goto, markLog, newLog, open, press, report, rows, notice, sql, ORG, text, dump, settle } from "./lib.mjs";
+const short = (d) => d.split("\n").filter((l) => /button|input|select|textarea/.test(l) && !/Sign out|Search villa/.test(l)).map((l) => l.slice(0, 160)).join("\n");
+const co = "/development-os/projects/cpalphayx4qn7750601/change-orders/CO-e454534a-2026-001";
+const st = async () => (await rows(sql`select * from change_orders where project_id = (select id from projects where slug = 'cpalphayx4qn7750601') order by created_at desc limit 1`))[0];
+const page = await open(co);
+const flat = async () => (await text(page)).replace(/\s+/g, " ");
+await press(page, "Approve");
+markLog(); await press(page, "Confirm approve", { dbl: true });
+report("change order approve (double click)", (await st()).status === "approved", `${(await st()).status} ${await notice(page)} ${newLog()} dialog=${page.lastDialog}`);
+await page.reload(); await settle(page);
+report("change order approval persists", /APPROVED/.test(await flat()), "");
+
+const B = process.argv[2];
+await goto(page, `/development-os/boq/${B}`);
+await press(page, "+ Add section");
+const sections = async () => (await rows(sql`select count(*)::int n from boq_sections s join boq_documents d on d.id = s.boq_document_id where d.boq_code = ${B}`))[0].n;
+await press(page, "Save section");
+report("BOQ section (empty)", (await sections()) === 0, await notice(page));
+await page.getByPlaceholder("A", { exact: true }).fill("A"); await page.getByPlaceholder("Substructure").fill("Substructure");
+markLog(); await press(page, "Save section", { dbl: true });
+report("BOQ section add (double click)", (await sections()) === 1, `${await sections()} ${await notice(page)} ${newLog()}`);
+await goto(page, `/development-os/boq/${B}`);
+console.log(short(await dump(page, "main")));
+if (page.errors.length) console.log([...new Set(page.errors)].slice(0, 6));
+await done();

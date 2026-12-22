@@ -44,6 +44,7 @@ import {
   rfiStatus,
 } from "@/features/development/rfi/rfi-routing";
 import type { SubmittalStatus } from "@/lib/db/schema/submittals";
+import { userFacing } from "@/lib/errors/user-error-pure";
 
 const COORDINATION = "/development-os/coordination";
 
@@ -56,8 +57,10 @@ export async function fetchCoordinationThread(input: {
   kind: CoordinationItemKind;
   id: string;
 }): Promise<CoordinationThreadMessage[]> {
+  return userFacing(async () => {
   await requireInternalUser();
   return loadThreadMessages(input);
+});
 }
 
 const PRIORITIES = ["low", "medium", "high", "critical"] as const;
@@ -106,6 +109,7 @@ export interface CreatedItem {
 export async function createSubmittal(
   input: z.input<typeof createSubmittalSchema>,
 ): Promise<CreatedItem> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = createSubmittalSchema.parse(input);
@@ -161,6 +165,7 @@ export async function createSubmittal(
 
   revalidatePath(COORDINATION);
   return { id: row.id, ref: row.ref };
+});
 }
 
 // ── Create an RFI inline (mirrors the RFI cabinet's ref scheme) ────────
@@ -175,6 +180,7 @@ const createRfiSchema = z.object({
 export async function createCoordinationRfi(
   input: z.input<typeof createRfiSchema>,
 ): Promise<CreatedItem> {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = createRfiSchema.parse(input);
@@ -219,6 +225,7 @@ export async function createCoordinationRfi(
 
   revalidatePath(COORDINATION);
   return { id: row.id, ref: row.ref };
+});
 }
 
 // ── Place a pin (links an existing item to a revision position) ────────
@@ -233,6 +240,7 @@ const placePinSchema = z.object({
 export async function placeCoordinationPin(
   input: z.input<typeof placePinSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = placePinSchema.parse(input);
@@ -295,6 +303,7 @@ export async function placeCoordinationPin(
 
   revalidateRevision(parsed.revisionId);
   return row;
+});
 }
 
 const removePinSchema = z.object({ pinId: z.string().uuid() });
@@ -302,6 +311,7 @@ const removePinSchema = z.object({ pinId: z.string().uuid() });
 export async function removeCoordinationPin(
   input: z.input<typeof removePinSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = removePinSchema.parse(input);
@@ -329,6 +339,7 @@ export async function removeCoordinationPin(
 
   revalidateRevision(deleted.revisionId);
   return deleted;
+});
 }
 
 // ── Reply thread ──────────────────────────────────────────────────────
@@ -341,6 +352,7 @@ const replySchema = z.object({
 export async function postCoordinationReply(
   input: z.input<typeof replySchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = replySchema.parse(input);
@@ -370,6 +382,7 @@ export async function postCoordinationReply(
 
   revalidatePath(COORDINATION);
   return row;
+});
 }
 
 // ── Approve / close lifecycle ─────────────────────────────────────────
@@ -387,6 +400,7 @@ const transitionSchema = z.object({
 export async function transitionCoordinationItem(
   input: z.input<typeof transitionSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = transitionSchema.parse(input);
@@ -528,6 +542,7 @@ export async function transitionCoordinationItem(
 
   revalidatePath(COORDINATION);
   return row;
+});
 }
 
 // ── Drawing markup persistence (annotations) ──────────────────────────
@@ -560,6 +575,7 @@ const saveAnnotationsSchema = z.object({
 export async function saveCoordinationAnnotations(
   input: z.input<typeof saveAnnotationsSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = saveAnnotationsSchema.parse(input);
@@ -607,6 +623,7 @@ export async function saveCoordinationAnnotations(
 
   revalidateRevision(parsed.revisionId);
   return row;
+});
 }
 
 export interface CoordinationAnnotationState {
@@ -619,6 +636,7 @@ export interface CoordinationAnnotationState {
 export async function fetchCoordinationAnnotations(input: {
   revisionId: string;
 }): Promise<CoordinationAnnotationState> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = z.object({ revisionId: z.string().uuid() }).parse(input);
@@ -644,6 +662,7 @@ export async function fetchCoordinationAnnotations(input: {
     scalePixels: row?.scalePixels ?? null,
     scaleMeters: row?.scaleMeters ?? null,
   };
+});
 }
 
 // ── Submittal → Procurement gate wiring ───────────────────────────────
@@ -664,6 +683,7 @@ export interface GatedRequestSummary {
 export async function fetchGatedRequests(input: {
   submittalId: string;
 }): Promise<GatedRequestSummary[]> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = z.object({ submittalId: z.string().uuid() }).parse(input);
@@ -699,6 +719,7 @@ export async function fetchGatedRequests(input: {
     );
 
   return rows.map((r) => ({ ...r, unblocked: open }));
+});
 }
 
 const linkGateSchema = z.object({
@@ -714,6 +735,7 @@ const linkGateSchema = z.object({
 export async function linkSubmittalGate(
   input: z.input<typeof linkGateSchema>,
 ) {
+  return userFacing(async () => {
   const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = linkGateSchema.parse(input);
@@ -768,6 +790,7 @@ export async function linkSubmittalGate(
   revalidatePath(COORDINATION);
   revalidatePath("/development-os/procurement");
   return { ok: true as const };
+});
 }
 
 /** Lists project purchase requests available to gate on a submittal. */
@@ -782,6 +805,7 @@ export interface LinkableRequest {
 export async function fetchLinkableRequests(input: {
   submittalId: string;
 }): Promise<LinkableRequest[]> {
+  return userFacing(async () => {
   await requireInternalUser();
   const organizationId = await requireOrgId();
   const parsed = z.object({ submittalId: z.string().uuid() }).parse(input);
@@ -811,4 +835,5 @@ export async function fetchLinkableRequests(input: {
     )
     .orderBy(desc(devOsPurchaseRequests.createdAt));
   return rows;
+});
 }

@@ -14,7 +14,7 @@ export function CreateRuleSetForm({
   onSuccess?: () => void;
   onCancel?: () => void;
 } = {}) {
-  const [state, dispatch] = useActionState(createPricingRuleSetAction, null);
+  const [state, dispatch, pending] = useActionState(createPricingRuleSetAction, null);
   const router = useRouter();
   useEffect(() => {
     if (state?.ok && state.id) {
@@ -77,7 +77,7 @@ export function CreateRuleSetForm({
             Cancel
           </button>
         )}
-        <button type="submit" className={`btn btn-accent btn-sm${onCancel ? "" : " ml-auto"}`}>
+        <button type="submit" disabled={pending} className={`btn btn-accent btn-sm${onCancel ? "" : " ml-auto"}`}>
           Create rule set
         </button>
       </div>

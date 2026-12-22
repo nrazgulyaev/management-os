@@ -36,6 +36,7 @@ import { documents } from "@/lib/db/schema/documents";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { formatMoneyMinor } from "@/lib/money";
 import { receiptStoragePath } from "@/lib/buyer-portal/receipts";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /** Canonical documents bucket — the buyer download route resolves through it. */
 export const BUYER_DOC_BUCKET = "arconique-documents";
@@ -397,7 +398,7 @@ export async function uploadBuyerDocumentBytes(
       sizeBytes: bytes.byteLength,
     };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "upload-failed" };
+    return { ok: false, error: errorText(err, "upload-failed") };
   }
 }
 

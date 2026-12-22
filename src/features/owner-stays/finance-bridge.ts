@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, asc, desc, eq, gt, inArray, lte } from "drizzle-orm";
+import { orgOfPlace } from "@/lib/tenancy/row-owner";
+import { and, asc, desc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { ownerStayRequests } from "@/lib/db/schema/owner-stays";
 import { ownerStayFinanceLinks } from "@/lib/db/schema/owner-stay-finance";
@@ -147,6 +148,7 @@ export async function createFinanceRowsForOwnerStay(
   );
 
   // Pull candidate statement periods that could contain `effectiveDate`.
+  const ownPeriod = sql`${statementPeriods.organizationId} = coalesce(${req.organizationId}::uuid, ${orgOfPlace(req.villaId, req.projectId)})`;
   const periodRows = await db
     .select({
       id: statementPeriods.id,
@@ -157,6 +159,7 @@ export async function createFinanceRowsForOwnerStay(
     .from(statementPeriods)
     .where(
       and(
+        ownPeriod,
         lte(statementPeriods.periodStart, effectiveDate),
         gt(statementPeriods.periodEnd, effectiveDate),
       ),
@@ -173,7 +176,7 @@ export async function createFinanceRowsForOwnerStay(
       periodEnd: statementPeriods.periodEnd,
     })
     .from(statementPeriods)
-    .where(lte(statementPeriods.periodStart, effectiveDate))
+    .where(and(ownPeriod, lte(statementPeriods.periodStart, effectiveDate)))
     .orderBy(desc(statementPeriods.periodStart))
     .limit(20);
   const candidatePeriods: StatementPeriodLike[] = [

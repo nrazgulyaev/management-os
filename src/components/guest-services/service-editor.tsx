@@ -38,7 +38,7 @@ export function ServiceEditorForm({
   onSuccess?: () => void;
   onCancel?: () => void;
 }) {
-  const [state, dispatch] = useActionState(upsertServiceAction, null);
+  const [state, dispatch, pending] = useActionState(upsertServiceAction, null);
   React.useEffect(() => {
     if (state?.ok && onSuccess) onSuccess();
   }, [state, onSuccess]);
@@ -62,7 +62,7 @@ export function ServiceEditorForm({
         <input
           name="serviceKey"
           required
-          pattern="[a-z0-9_-]+"
+          pattern="[a-z0-9_\-]+"
           defaultValue={service?.serviceKey ?? ""}
           className="h-10 px-3 rounded-sm border border-line-soft bg-canvas text-sm text-ink font-mono"
           placeholder="airport-transfer"
@@ -292,6 +292,7 @@ export function ServiceEditorForm({
       <div className="md:col-span-2 flex items-center gap-3 mt-2">
         <button
           type="submit"
+          disabled={pending}
           className="h-10 px-5 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90 transition-colors"
         >
           {service ? "Save changes" : "Create service"}

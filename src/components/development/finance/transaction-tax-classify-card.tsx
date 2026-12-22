@@ -1,10 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Loader2, Receipt, AlertCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { classifyTransactionTax } from "@/lib/development/server/tax/tax-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 /**
  * Bookkeeper-critical UI: per-transaction tax classification.
@@ -65,6 +67,7 @@ export function TransactionTaxClassifyCard({
   transaction: TransactionTaxState;
   taxTypes: TaxTypeOption[];
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [taxTypeId, setTaxTypeId] = useState<string>(
     transaction.taxTypeId ?? "",
@@ -132,8 +135,9 @@ export function TransactionTaxClassifyCard({
           status: targetStatus,
           taxDocumentId: taxDocumentId || undefined,
         });
+        router.refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Classify failed");
+        setError(errorText(e, "Classify failed"));
       }
     });
   }

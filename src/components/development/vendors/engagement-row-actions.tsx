@@ -21,6 +21,7 @@ import {
   setEngagementStatus,
   terminateVendorEngagement,
 } from "@/lib/development/server/vendor-actions";
+import { errorText } from "@/lib/errors/user-error-pure";
 
 export function EngagementRowActions({
   engagementId,
@@ -43,7 +44,7 @@ export function EngagementRowActions({
       await setEngagementStatus(engagementId, "completed");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update");
+      setError(errorText(err, "Failed to update"));
     } finally {
       setPending(false);
     }
@@ -64,7 +65,7 @@ export function EngagementRowActions({
       await terminateVendorEngagement(engagementId, reason.trim());
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to terminate");
+      setError(errorText(err, "Failed to terminate"));
     } finally {
       setPending(false);
     }
