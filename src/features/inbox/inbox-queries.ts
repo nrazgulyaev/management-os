@@ -13,6 +13,8 @@ import {
   type RawConversation,
   type TimelineEntry,
 } from "./inbox-pure";
+import { orgOfContact } from "@/lib/tenancy/row-owner";
+import { holdChildOwnedByOrg } from "@/features/direct-booking/org-scope";
 
 /**
  * Reads for the management unified inbox. EVERY query takes the organization id as a parameter
@@ -61,7 +63,7 @@ async function readThreads(org: string, onlyId?: string): Promise<RawConversatio
              lm.content_text AS preview, lm.direction AS last_dir, lm.sender_user_id::text AS last_sender, lm.channel AS last_channel,
              bk.id::text AS booking_id, bk.booking_code, vl.id::text AS villa_id, vl.name AS villa_name
         FROM conversation_threads t
-        LEFT JOIN contacts c ON c.id = t.contact_id AND (c.organization_id = ${org} OR c.organization_id IS NULL)
+        LEFT JOIN contacts c ON c.id = t.contact_id AND coalesce(c.organization_id, ${orgOfContact(sql`c.id`)}) = ${org}
         LEFT JOIN LATERAL (
           SELECT m.content_text, m.direction, m.sender_user_id, m.channel
             FROM conversation_messages m
@@ -123,7 +125,7 @@ async function readConcierge(org: string, onlyId?: string): Promise<RawConversat
                       AND h.status IN ('pending','open','assigned')) AS handoff_open
         FROM guest_ai_concierge_sessions s
         LEFT JOIN bookings b ON b.id = s.booking_id AND b.organization_id = ${org}
-        LEFT JOIN guests g ON g.id = b.guest_id AND (g.organization_id = ${org} OR g.organization_id IS NULL)
+        LEFT JOIN guests g ON g.id = b.guest_id AND coalesce(g.organization_id, b.organization_id) = ${org}
         LEFT JOIN villas vl ON vl.id = b.villa_id
           AND EXISTS (SELECT 1 FROM projects p WHERE p.id = vl.project_id AND p.organization_id = ${org})
         JOIN LATERAL (
@@ -185,13 +187,13 @@ async function readDirect(org: string, onlyId?: string): Promise<RawConversation
         FROM direct_booking_guest_message_threads th
         LEFT JOIN direct_booking_requests r ON r.id = th.request_id AND r.organization_id = ${org}
         LEFT JOIN bookings b ON b.id = coalesce(th.booking_id, r.booking_id) AND b.organization_id = ${org}
-        LEFT JOIN guests g ON g.id = b.guest_id AND (g.organization_id = ${org} OR g.organization_id IS NULL)
+        LEFT JOIN guests g ON g.id = b.guest_id AND coalesce(g.organization_id, b.organization_id) = ${org}
         LEFT JOIN villas vl ON vl.id = coalesce(b.villa_id, r.villa_id)
           AND EXISTS (SELECT 1 FROM projects p WHERE p.id = vl.project_id AND p.organization_id = ${org})
         JOIN LATERAL (
           SELECT m.body, m.author_type FROM direct_booking_guest_messages m
            WHERE m.thread_id = th.id ORDER BY m.created_at DESC LIMIT 1) lm ON true
-       WHERE (th.organization_id = ${org} OR (th.organization_id IS NULL AND (b.id IS NOT NULL OR r.id IS NOT NULL)))
+       WHERE ${holdChildOwnedByOrg(sql`th.organization_id`, sql`th.hold_id`, org)}
          AND th.status NOT IN ('closed','archived') ${idCond}
        ORDER BY th.last_message_at DESC NULLS LAST
        LIMIT ${PER_SOURCE_LIMIT}`),
@@ -375,10 +377,7 @@ export async function conversationInOrg(org: string, kind: InboxKind, id: string
     case "direct":
       q = sql`SELECT 1 FROM direct_booking_guest_message_threads th
                WHERE th.id = ${id}
-                 AND (th.organization_id = ${org}
-                      OR (th.organization_id IS NULL AND (
-                           EXISTS (SELECT 1 FROM bookings b WHERE b.id = th.booking_id AND b.organization_id = ${org})
-                        OR EXISTS (SELECT 1 FROM direct_booking_requests r WHERE r.id = th.request_id AND r.organization_id = ${org}))))`;
+                 AND ${holdChildOwnedByOrg(sql`th.organization_id`, sql`th.hold_id`, org)}`;
       break;
   }
   return rowsOf(await db.execute(q)).length > 0;

@@ -4,7 +4,7 @@ import { getUnitAvailabilityOne } from "@/lib/development/server/sales/unit-avai
 import { reservationBlockReason } from "@/lib/development/sales/unit-availability-pure";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { contactRoles, contacts } from "@/lib/db/schema/contacts";
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
@@ -20,6 +20,7 @@ import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { recordAuditEvent } from "@/features/audit/services";
 import { calculateCurrentPrice, createPriceSnapshot } from "./pricing";
+import { contactOwnedByOrg, contactRoleOwnedByOrg } from "@/lib/development/server/people-scope";
 
 const createReservationSchema = z.object({
   contactId: z.string().uuid(),
@@ -119,14 +120,14 @@ export async function createReservation(
   }
 
   // TENANCY — the buyer contact id comes from the form; it must be one of the
-  // caller's contacts (nullable backfilled column → accept legacy NULL-org).
+  // caller's contacts.
   const [buyer] = await db
     .select({ id: contacts.id })
     .from(contacts)
     .where(
       and(
         eq(contacts.id, data.contactId),
-        or(eq(contacts.organizationId, organizationId), isNull(contacts.organizationId)),
+        contactOwnedByOrg(organizationId),
       ),
     )
     .limit(1);
@@ -135,8 +136,7 @@ export async function createReservation(
   }
 
   // SCOPE: if a contactRoleId is supplied (the row that gets transitioned to
-  // 'reservation'), confirm it exists and is in-org. contactRoles.organizationId
-  // is a nullable backfilled column, so accept NULL-org (legacy) rows too.
+  // 'reservation'), confirm it exists and is in-org.
   if (data.contactRoleId) {
     const [role] = await db
       .select({ id: contactRoles.id, contactId: contactRoles.contactId })
@@ -145,10 +145,7 @@ export async function createReservation(
         and(
           eq(contactRoles.id, data.contactRoleId),
           eq(contactRoles.contactId, data.contactId),
-          or(
-            eq(contactRoles.organizationId, organizationId),
-            isNull(contactRoles.organizationId),
-          ),
+          contactRoleOwnedByOrg(organizationId),
         ),
       )
       .limit(1);
@@ -220,10 +217,7 @@ export async function createReservation(
         .where(
           and(
             eq(contactRoles.id, data.contactRoleId),
-            or(
-              eq(contactRoles.organizationId, organizationId),
-              isNull(contactRoles.organizationId),
-            ),
+            contactRoleOwnedByOrg(organizationId),
           ),
         );
     }
