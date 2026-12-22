@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { ownedRow, orgOfProject } from "@/lib/tenancy/row-owner";
 
 /**
  * W2 — procurement_analyst agent-outputs band for the Procurement
@@ -48,7 +49,7 @@ export async function loadProcurementAnalystBand(): Promise<
            created_at::text AS created_at
       FROM agent_outputs
      WHERE agent_key = 'procurement_analyst'
-       AND (organization_id = ${organizationId} OR organization_id IS NULL)
+       AND ${ownedRow(sql`agent_outputs.organization_id`, organizationId, orgOfProject(sql`agent_outputs.project_id`))}
      ORDER BY created_at DESC
      LIMIT 3
   `);
