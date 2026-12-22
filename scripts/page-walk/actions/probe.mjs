@@ -1,7 +1,8 @@
 // Lists the forms, buttons and links of pages:  node probe.mjs <persona> <url>...
-import { done, main, open } from "./lib.mjs";
+import { done, fx, main, open, rolePersona } from "./lib.mjs";
 
 const [persona, ...urls] = process.argv.slice(2);
+if (persona !== "anon" && !fx.personas[persona]) await rolePersona(persona);
 for (const url of urls) {
   const page = await open(persona, url);
   const info = await page.evaluate(() => {
