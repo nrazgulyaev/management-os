@@ -1,13 +1,11 @@
 // Photos queued offline, and the service worker itself (upgrade from v1, offline open).
-import { createServer, request, type Server } from "node:http";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
-import { APP_PORT } from "./env.mjs";
 import {
   sql, FAKE, seed, signIn, signOut, hydrated, swReady, offlineReady, itemCard, expectWaiting, deviceQueue, goOffline, count,
-  answer, inspectionUrl, punchUrl,
+  answer, inspectionUrl, punchUrl, proxy, PROXY_PORT, type ProxyState,
 } from "./world";
 
 
@@ -23,7 +21,7 @@ async function open(page: Page, url: string) {
   await offlineReady(page);
 }
 
-test("inspection photo retaken offline: the last one wins, after a reload", async ({ page, context }) => {
+test("inspection photo retaken offline: the last one wins, after a reload", async ({ page, context, browserName }) => {
   const w = await seed();
   await signIn(page, w.a);
   await open(page, inspectionUrl(w));
@@ -36,9 +34,11 @@ test("inspection photo retaken offline: the last one wins, after a reload", asyn
     await page.waitForTimeout(150);
   }
   await expectWaiting(page, 2); // one answer + one photo
-  await page.reload();
-  await hydrated(page);
-  await expectWaiting(page, 2);
+  if (browserName !== "webkit") {
+    await page.reload();
+    await hydrated(page);
+    await expectWaiting(page, 2);
+  }
   await context.setOffline(false);
   await expectWaiting(page, 0);
   const [it] = await sql`select photo_path from inspection_items where id = ${w.items[0]}`;
@@ -46,7 +46,7 @@ test("inspection photo retaken offline: the last one wins, after a reload", asyn
   expect(stored?.sha256).toBe(sha(file("", 2004, 4).buffer));
 });
 
-test("large punch photo queued offline arrives whole, once; an oversized one is reported", async ({ page, context }) => {
+test("large punch photo queued offline arrives whole, once; an oversized one is reported", async ({ page, context, browserName }) => {
   const w = await seed();
   await signIn(page, w.a);
   await open(page, `/development-os/punch-list/${w.snags[0].id}`);
@@ -57,9 +57,11 @@ test("large punch photo queued offline arrives whole, once; an oversized one is 
   await expectWaiting(page, 1);
   await input.setInputFiles(file("huge.jpg", 11 * 1024 * 1024, 8));
   await expect(page.getByText(/huge\.jpg: over 10 MB/)).toBeVisible();
-  await page.reload();
-  await hydrated(page);
-  await expectWaiting(page, 1);
+  if (browserName !== "webkit") {
+    await page.reload();
+    await hydrated(page);
+    await expectWaiting(page, 1);
+  }
   await context.setOffline(false);
   await expectWaiting(page, 0);
   expect(await count(sql`select count(*)::int n from punch_item_photos where punch_item_id = ${w.snags[0].id}`)).toBe(1);
@@ -111,29 +113,11 @@ test("site photo queued by one user is not uploaded by the next user of the devi
   expect((await sql`select uploaded_by from documents where organization_id = ${w.orgId}`)[0].uploaded_by).toBe(w.a.id);
 });
 
-// A tiny proxy in front of the app, so the test can serve the old v1 worker first.
-function proxy(port: number, state: { sw: string | null }): Promise<Server> {
-  const s = createServer((req, res) => {
-    if (req.url === "/sw.js" && state.sw) {
-      res.writeHead(200, { "content-type": "application/javascript", "cache-control": "no-store" });
-      return res.end(state.sw);
-    }
-    const up = request({ host: "localhost", port: APP_PORT, path: req.url, method: req.method, headers: req.headers }, (r) => {
-      res.writeHead(r.statusCode ?? 502, r.headers);
-      r.pipe(res);
-    });
-    up.on("error", () => { res.writeHead(502); res.end(); });
-    req.pipe(up);
-  });
-  return new Promise((ok) => s.listen(port, () => ok(s)));
-}
-
-test("an updated worker replaces the v1 cache, keeps the queue, and visited pages open offline", async ({ browser }) => {
+test("an updated worker replaces the v1 cache, keeps the queue, and visited pages open offline", async ({ browser, browserName }) => {
   const w = await seed();
-  const port = APP_PORT + 2;
-  const state: { sw: string | null } = { sw: readFileSync(path.join(__dirname, "sw-v1.fixture.js"), "utf8") };
-  const server = await proxy(port, state);
-  const context = await browser.newContext({ baseURL: `http://localhost:${port}` });
+  const state: ProxyState = { sw: readFileSync(path.join(__dirname, "sw-v1.fixture.js"), "utf8") };
+  const server = await proxy(state);
+  const context = await browser.newContext({ baseURL: `http://localhost:${PROXY_PORT}` });
   const page = await context.newPage();
   try {
     await signIn(page, w.a);
@@ -164,12 +148,16 @@ test("an updated worker replaces the v1 cache, keeps the queue, and visited page
     await page.waitForTimeout(3000);
     console.log(await page.evaluate(async () => { const o: string[] = [location.href, navigator.serviceWorker.controller?.state ?? "none"]; for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) if (!r.url.includes("_next")) o.push(n + " " + r.url); return o; }));
     await open(page, inspectionUrl(w)); // a single online visit
-    await goOffline(context, page);
+    // WebKit cannot navigate while Playwright emulates offline; cut the server instead.
+    if (browserName === "webkit") state.down = true;
+    else await goOffline(context, page);
     await page.reload();
     await expect(page.getByRole("button", { name: "Finish inspection" })).toBeVisible();
     await hydrated(page);
     await answer(page, "Pool clean", "Pass");
+    state.down = false;
     await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expectWaiting(page, 0);
     expect(await count(sql`select count(*)::int n from punch_items where organization_id = ${w.orgId} and description = 'Survives the upgrade'`)).toBe(1);
   } finally {

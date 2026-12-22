@@ -37,5 +37,10 @@ Ports: app 4121, fake Supabase 4122, upgrade-test proxy 4123
 
 - Offline is Playwright's network emulation, not a real phone radio; Background
   Sync and iOS storage eviction are not covered.
+- Playwright WebKit cannot navigate while emulating offline, so there the
+  reload-while-offline steps are skipped; offline reopening is covered in both
+  browsers by cutting the server (proxy) instead.
+- Playwright WebKit cannot store a Blob in IndexedDB; the app's byte fallback is
+  what runs there, so real Safari's Blob path is not exercised.
 - The upgrade test leaves the app before expecting the new worker: Chromium may
   keep a new worker waiting while the old one is still busy.

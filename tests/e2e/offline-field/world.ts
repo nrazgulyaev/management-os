@@ -1,8 +1,9 @@
 // Seeds a fresh org per test in the LOCAL database, and small browser helpers.
 import { randomUUID } from "node:crypto";
+import { createServer, request, type Server } from "node:http";
 import postgres from "postgres";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
-import { DATABASE_URL, FAKE_PORT } from "./env.mjs";
+import { APP_PORT, DATABASE_URL, FAKE_PORT } from "./env.mjs";
 
 export const sql = postgres(DATABASE_URL, { max: 2, idle_timeout: 2, onnotice: () => {} });
 export const FAKE = `http://localhost:${FAKE_PORT}`;
@@ -172,4 +173,40 @@ export async function itemResults(w: World) {
 
 export async function count(q: Promise<Array<{ n: string | number }>>) {
   return Number((await q)[0].n);
+}
+
+export const PROXY_PORT = APP_PORT + 2;
+export interface ProxyState {
+  /** Served instead of the app's /sw.js. */
+  sw?: string | null;
+  /** Server unreachable: every connection is cut. */
+  down?: boolean;
+  /** Forward this many server actions, then cut the line before the reply. */
+  dropReplies?: number;
+  dropped?: number;
+}
+
+/** A tiny proxy in front of the app, to misbehave the way a real network does. */
+export async function proxy(state: ProxyState): Promise<Server> {
+  const s = createServer((req, res) => {
+    if (state.down) return void req.socket.destroy();
+    if (req.url === "/sw.js" && state.sw) {
+      res.writeHead(200, { "content-type": "application/javascript", "cache-control": "no-store" });
+      return void res.end(state.sw);
+    }
+    const up = request({ host: "localhost", port: APP_PORT, path: req.url, method: req.method, headers: req.headers }, (r) => {
+      if (req.method === "POST" && req.headers["next-action"] && state.dropReplies) {
+        state.dropReplies--;
+        r.resume();
+        // The server has done the work by now; the device never hears back.
+        return void r.on("end", () => { state.dropped = (state.dropped ?? 0) + 1; res.socket?.destroy(); });
+      }
+      res.writeHead(r.statusCode ?? 502, r.headers);
+      r.pipe(res);
+    });
+    up.on("error", () => { res.writeHead(502); res.end(); });
+    req.pipe(up);
+  });
+  await new Promise<void>((ok) => s.listen(PROXY_PORT, () => ok()));
+  return s;
 }

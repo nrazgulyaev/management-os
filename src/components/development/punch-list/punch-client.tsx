@@ -203,7 +203,8 @@ function PendingSnags({ viewerId }: { viewerId: string }) {
     for (const file of Array.from(files ?? [])) {
       if (!ALLOWED.includes(file.type)) { bad.push(`${file.name}: unsupported type`); continue; }
       if (file.size > 10 * 1024 * 1024) { bad.push(`${file.name}: over 10 MB`); continue; }
-      await queueOfflinePhoto({ blob: file, metadata: { target: "punch_item", targetClientId: id, group: id, owner: viewerId, photoKind: "before", fileName: file.name } });
+      await queueOfflinePhoto({ blob: file, metadata: { target: "punch_item", targetClientId: id, group: id, owner: viewerId, photoKind: "before", fileName: file.name } })
+        .catch(() => bad.push(`${file.name}: could not be saved on this device`));
     }
     if (bad.length) setSkipped(`Not saved. ${bad.join("; ")}`);
     wakeSync();
@@ -368,8 +369,12 @@ export function PunchPhotoUpload({ itemId, viewerId }: { itemId: string; viewerI
     for (const file of Array.from(files)) {
       if (!ALLOWED.includes(file.type)) { setMsg({ ok: false, text: `${file.name}: unsupported type` }); continue; }
       if (file.size > 10 * 1024 * 1024) { setMsg({ ok: false, text: `${file.name}: over 10 MB` }); continue; }
-      await queueOfflinePhoto({ blob: file, metadata: { target: "punch_item", targetId: itemId, group: itemId, owner: viewerId, photoKind: kind, fileName: file.name } });
-      queued++;
+      try {
+        await queueOfflinePhoto({ blob: file, metadata: { target: "punch_item", targetId: itemId, group: itemId, owner: viewerId, photoKind: kind, fileName: file.name } });
+        queued++;
+      } catch {
+        setMsg({ ok: false, text: `${file.name}: could not be saved on this device` });
+      }
     }
     setBusy(false);
     if (ref.current) ref.current.value = "";

@@ -193,10 +193,26 @@ export async function queueOfflinePhoto(input: {
     metadata: input.metadata,
     createdAt: new Date().toISOString(),
   };
-  await new Promise<void>((resolve, reject) => {
+  try {
+    await putPhoto(db, record);
+  } catch {
+    // Some WebKit sessions (e.g. private browsing) cannot store a Blob in
+    // IndexedDB but can store its bytes.
+    const { blob, ...rest } = record;
+    await putPhoto(db, { ...rest, bytes: await blob.arrayBuffer(), mime: blob.type });
+  }
+  notifyPhotoQueueChanged();
+  return id;
+}
+
+/** As stored: a Blob, or its bytes where Blobs cannot be stored. */
+type StoredPhoto = Omit<OfflinePhoto, "blob"> & ({ blob: Blob } | { bytes: ArrayBuffer; mime: string });
+
+function putPhoto(db: IDBDatabase, record: StoredPhoto): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
     const tx = db.transaction(PHOTO_STORE, "readwrite");
     const store = tx.objectStore(PHOTO_STORE);
-    const m = input.metadata;
+    const m = record.metadata;
     if (m.target === "inspection_item") {
       // An inspection item has one photo: a retake replaces the unsent one.
       const all = store.getAll();
@@ -211,9 +227,8 @@ export async function queueOfflinePhoto(input: {
     }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error("Could not save on this device"));
   });
-  notifyPhotoQueueChanged();
-  return id;
 }
 
 export async function getPendingPhotos(): Promise<OfflinePhoto[]> {
@@ -222,7 +237,9 @@ export async function getPendingPhotos(): Promise<OfflinePhoto[]> {
     const tx = db.transaction(PHOTO_STORE, "readonly");
     const req = tx.objectStore(PHOTO_STORE).getAll();
     // Stored under random ids: upload in the order they were taken.
-    req.onsuccess = () => resolve((req.result as OfflinePhoto[]).sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+    req.onsuccess = () => resolve((req.result as StoredPhoto[])
+      .map((p): OfflinePhoto => ("blob" in p ? p : { id: p.id, metadata: p.metadata, createdAt: p.createdAt, attempts: (p as OfflinePhoto).attempts, nextAttemptAt: (p as OfflinePhoto).nextAttemptAt, failed: (p as OfflinePhoto).failed, lastError: (p as OfflinePhoto).lastError, blob: new Blob([p.bytes], { type: p.mime }) }))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
     req.onerror = () => reject(req.error);
   });
 }

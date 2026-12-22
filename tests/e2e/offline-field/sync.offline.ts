@@ -2,7 +2,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import {
   sql, seed, signIn, signOut, expireSession, hydrated, swReady, offlineReady, answer, itemCard, banner, expectWaiting,
-  deviceQueue, goOffline, itemResults, count, inspectionUrl, punchUrl, type World,
+  deviceQueue, goOffline, itemResults, count, inspectionUrl, punchUrl, proxy, PROXY_PORT, type ProxyState, type World,
 } from "./world";
 
 
@@ -36,7 +36,7 @@ async function addSnags(page: Page, lines: string[]) {
 
 const snagRow = (page: Page, text: string) => page.locator("tr", { hasText: text });
 
-test("inspection: offline changes survive a reload and arrive once, in order", async ({ page, context }) => {
+test("inspection: offline changes survive a reload and arrive once, in order", async ({ page, context, browserName }) => {
   const w = await seed();
   await signIn(page, w.a);
   await open(page, inspectionUrl(w)); // visited ONCE while online
@@ -46,8 +46,11 @@ test("inspection: offline changes survive a reload and arrive once, in order", a
   await page.getByRole("button", { name: "Finish inspection" }).click();
   await expectWaiting(page, 4);
 
-  await page.reload();
-  await hydrated(page);
+  // Playwright WebKit cannot navigate while offline (see the server-unreachable test).
+  if (browserName !== "webkit") {
+    await page.reload();
+    await hydrated(page);
+  }
   await expectWaiting(page, 4);
   await expect(itemCard(page, "Kitchen clean").getByRole("button", { name: "Fail", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByPlaceholder("Note (what is wrong?)")).toHaveValue("Grease on hob");
@@ -61,7 +64,24 @@ test("inspection: offline changes survive a reload and arrive once, in order", a
   expect((await deviceQueue(page)).ops).toEqual([]);
 });
 
-test("punch list: offline changes survive a reload and arrive once, in order", async ({ page, context }) => {
+test("a queue refresh while typing does not wipe the note", async ({ page, context }) => {
+  const w = await seed();
+  await signIn(page, w.a);
+  await open(page, inspectionUrl(w));
+  await goOffline(context, page);
+  await answer(page, "Kitchen clean", "Fail");
+  const note = itemCard(page, "Kitchen clean").getByPlaceholder("Note (what is wrong?)");
+  await note.pressSequentially("Half typed");
+  // Another change lands (another tab, the 30 s poll): the queue is re-read.
+  await answer(page, "Garden tidy", "Pass");
+  await expect(note).toHaveValue("Half typed");
+  await note.focus();
+  await page.evaluate(() => window.dispatchEvent(new Event("arconique:photo-queue-changed")));
+  await page.waitForTimeout(500);
+  await expect(note).toHaveValue("Half typed");
+});
+
+test("punch list: offline changes survive a reload and arrive once, in order", async ({ page, context, browserName }) => {
   const w = await seed();
   await signIn(page, w.a);
   await open(page, punchUrl(w));
@@ -72,8 +92,10 @@ test("punch list: offline changes survive a reload and arrive once, in order", a
   await snagRow(page, "Cracked tile").getByRole("button", { name: "Ready for review" }).click();
   await expectWaiting(page, 4);
 
-  await page.reload();
-  await hydrated(page);
+  if (browserName !== "webkit") {
+    await page.reload();
+    await hydrated(page);
+  }
   await expectWaiting(page, 4);
   await expect(snagRow(page, "Cracked tile").getByRole("button", { name: "Accept and close" })).toBeVisible();
 
@@ -86,30 +108,61 @@ test("punch list: offline changes survive a reload and arrive once, in order", a
   await expect(snagRow(page, "Offline snag one")).toBeVisible();
 });
 
-test("reply lost after the server processed the request: the retry does not duplicate", async ({ page, context }) => {
+test("reply lost after the server processed the request: the retry does not duplicate", async ({ browser }) => {
   const w = await seed();
-  await signIn(page, w.a);
-  await open(page, punchUrl(w));
-  await goOffline(context, page);
-  await addSnags(page, ["Bath | Lost reply snag | tiling"]);
-  await snagRow(page, "Cracked tile").getByRole("button", { name: "Start" }).click();
-  await expectWaiting(page, 2);
+  const state: ProxyState = {};
+  const server = await proxy(state);
+  const context = await browser.newContext({ baseURL: `http://localhost:${PROXY_PORT}` });
+  const page = await context.newPage();
+  try {
+    await signIn(page, w.a);
+    await open(page, punchUrl(w));
+    await goOffline(context, page);
+    await addSnags(page, ["Bath | Lost reply snag | tiling"]);
+    await snagRow(page, "Cracked tile").getByRole("button", { name: "Start" }).click();
+    await expectWaiting(page, 2);
 
-  let dropped = 0;
-  await context.route("**/*", async (route) => {
-    if (isAction(route.request()) && dropped < 1) {
-      dropped++;
-      await route.fetch(); // the server does the work...
-      return route.abort("connectionreset"); // ...the device never hears back
-    }
-    return route.fallback();
-  });
-  await context.setOffline(false);
-  await expect.poll(() => dropped).toBe(1);
-  await expectWaiting(page, 0); // retries by itself after the backoff
-  expect(await snagRows(w, "Lost reply snag")).toHaveLength(1);
-  expect((await snagRows(w, "Cracked tile"))[0].status).toBe("in_progress");
-  expect(await receipts(w)).toBe(2);
+    state.dropReplies = 1;
+    await context.setOffline(false);
+    await expect.poll(() => state.dropped).toBe(1);
+    await expectWaiting(page, 0); // retries by itself after the backoff
+    expect(await snagRows(w, "Lost reply snag")).toHaveLength(1);
+    expect((await snagRows(w, "Cracked tile"))[0].status).toBe("in_progress");
+    expect(await receipts(w)).toBe(2);
+  } finally {
+    await context.close();
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("server unreachable: a visited page reopens from the device and the queue arrives later", async ({ browser }) => {
+  const w = await seed();
+  const state: ProxyState = {};
+  const server = await proxy(state);
+  const context = await browser.newContext({ baseURL: `http://localhost:${PROXY_PORT}` });
+  const page = await context.newPage();
+  try {
+    await signIn(page, w.a);
+    await open(page, inspectionUrl(w));
+    state.down = true;
+    await answer(page, "Pool clean", "Pass");
+    await answer(page, "Kitchen clean", "Fail");
+    await page.reload();
+    await hydrated(page);
+    await expectWaiting(page, 2);
+    await expect(itemCard(page, "Kitchen clean").getByRole("button", { name: "Fail", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(await itemResults(w)).toEqual(["pending", "pending", "pending"]);
+    state.down = false;
+    await page.reload();
+    await expectWaiting(page, 0);
+    expect(await itemResults(w)).toEqual(["pass", "fail", "pending"]);
+    expect(await receipts(w)).toBe(2);
+  } finally {
+    await context.close();
+    server.closeAllConnections();
+    server.close();
+  }
 });
 
 test("server rejects one item: the user is told and later items still sync", async ({ page, context }) => {
@@ -183,6 +236,7 @@ test("shared device: the next user cannot send or see the previous user's work",
   expect((await deviceQueue(page)).ops).toHaveLength(3);
 
   // Offline, B must not be served pages A was looking at.
+  await page.goto("about:blank");
   await goOffline(context, page);
   await page.goto(punchUrl(w)).catch(() => undefined);
   await expect(page.getByText("Ayu")).toHaveCount(0);
@@ -204,6 +258,7 @@ test("expired session then another user signs in: no cached pages of the first u
   await expireSession(w.a);
   await context.clearCookies();
   await signIn(page, w.b);
+  await page.goto("about:blank");
   await goOffline(context, page);
   await page.goto(punchUrl(w)).catch(() => undefined);
   await expect(page.getByRole("button", { name: "Add all" })).toHaveCount(0);
@@ -231,6 +286,6 @@ test("two tabs open while syncing: exactly once, in order", async ({ page, conte
   for (let i = 0; i < 5; i++) expect(await snagRows(w, `Two tab snag ${i}`)).toHaveLength(1);
   expect((await snagRows(w, "Cracked tile"))[0].status).toBe("ready_for_review");
   expect(await receipts(w)).toBe(7);
-  const codes = await sql`select description from punch_items where organization_id = ${w.orgId} and client_op_id is not null order by code`;
+  const codes = await sql`select description from punch_items where organization_id = ${w.orgId} and client_op_id is not null order by created_at`;
   expect(codes.map((c) => c.description)).toEqual(Array.from({ length: 5 }, (_, i) => `Two tab snag ${i}`));
 });
