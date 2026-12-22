@@ -9,6 +9,7 @@ import {
   getCalendarByCode,
   listHolidays,
 } from "@/lib/development/server/calendar/calendar-queries";
+import { getCurrentUserContext } from "@/features/auth/permissions";
 import { CalendarControls } from "./_calendar-controls";
 
 export const metadata: Metadata = { title: "Calendar · Schedule" };
@@ -23,6 +24,9 @@ export default async function CalendarDetailPage({
   const cal = await getCalendarByCode(code);
   if (!cal) notFound();
   const holidays = await listHolidays(cal.id);
+  // Shared calendars are platform reference data: read-only for tenants.
+  const user = await getCurrentUserContext();
+  const canEdit = cal.organizationId !== null || user.isSuperAdmin;
   return (
     <DevelopmentShell>
       <div className="page-header">
@@ -39,6 +43,7 @@ export default async function CalendarDetailPage({
           </p>
         </div>
         <div className="actions flex flex-wrap items-center gap-2">
+          {canEdit ? (
           <CalendarControls
             calendar={{
               id: cal.id,
@@ -50,6 +55,9 @@ export default async function CalendarDetailPage({
               notes: cal.notes,
             }}
           />
+          ) : (
+            <HandoffBadge tone="soft">shared · read-only</HandoffBadge>
+          )}
           <Link
             href="/development-os/schedule/calendars"
             className="btn btn-secondary btn-sm"

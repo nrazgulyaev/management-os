@@ -1,7 +1,7 @@
 "use server";
 import "server-only";
 
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import {
@@ -10,6 +10,8 @@ import {
   workingCalendars,
 } from "@/lib/db/schema/schedule-sophistication";
 import { requireOrgId } from "@/features/auth/require-org";
+import { requireInternalUser } from "@/features/auth/permissions";
+import { editableByOrg } from "@/lib/development/server/reference-scope";
 
 const createPoolSchema = z.object({
   resourceCode: z.string().min(2).max(80),
@@ -201,22 +203,23 @@ export async function editWorkingCalendar(
     patch.isDefault = parsed.data.isDefault;
   if (parsed.data.notes !== undefined) patch.notes = parsed.data.notes;
 
-  // TENANCY — scope the UPDATE to the caller's org. NULL-org rows are intended
-  // shared reference calendars (matching the addHoliday/calendar-queries
-  // pattern), so they remain editable; another org's calendar does not.
+  // TENANCY — shared calendars (no org) feed every company's schedule, so only
+  // a super admin may change them; another org's calendar is out of reach.
+  const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
-  await db
+  const updated = await db
     .update(workingCalendars)
     .set(patch)
     .where(
       and(
         eq(workingCalendars.id, parsed.data.id),
-        or(
-          eq(workingCalendars.organizationId, organizationId),
-          isNull(workingCalendars.organizationId),
-        ),
+        editableByOrg(workingCalendars.organizationId, organizationId, ctx.isSuperAdmin),
       ),
-    );
+    )
+    .returning({ id: workingCalendars.id });
+  if (updated.length === 0) {
+    return { ok: false as const, error: "Calendar not found, or it is a shared read-only calendar." };
+  }
   return { ok: true as const };
 }
 
@@ -225,20 +228,21 @@ export async function archiveWorkingCalendar(args: {
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const db = getDb();
   if (!db) return { ok: false, error: "DB not configured" };
-  // TENANCY — scope the archive UPDATE to the caller's org (NULL-org shared
-  // reference calendars stay archivable; another org's calendar does not).
+  // TENANCY — same rule as editWorkingCalendar.
+  const ctx = await requireInternalUser();
   const organizationId = await requireOrgId();
-  await db
+  const updated = await db
     .update(workingCalendars)
     .set({ isActive: false, updatedAt: new Date() })
     .where(
       and(
         eq(workingCalendars.id, args.id),
-        or(
-          eq(workingCalendars.organizationId, organizationId),
-          isNull(workingCalendars.organizationId),
-        ),
+        editableByOrg(workingCalendars.organizationId, organizationId, ctx.isSuperAdmin),
       ),
-    );
+    )
+    .returning({ id: workingCalendars.id });
+  if (updated.length === 0) {
+    return { ok: false, error: "Calendar not found, or it is a shared read-only calendar." };
+  }
   return { ok: true };
 }
