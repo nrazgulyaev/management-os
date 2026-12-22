@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { StayShell } from "@/components/layout/stay-shell";
+import { StayShellFrame } from "@/components/layout/stay-shell-frame";
+import { defaultBrand } from "@/lib/branding/branding-pure";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Send } from "lucide-react";
@@ -52,7 +53,8 @@ export default function StayDemoConciergePage() {
   }
 
   return (
-    <StayShell
+    <StayShellFrame
+      brand={defaultBrand()}
       villaName={DEMO_STAY.villaName}
       dates="25 Apr → 29 Apr · 4 nights"
       basePath="/stay/demo"
@@ -127,6 +129,6 @@ export default function StayDemoConciergePage() {
           </form>
         </section>
       </div>
-    </StayShell>
+    </StayShellFrame>
   );
 }
