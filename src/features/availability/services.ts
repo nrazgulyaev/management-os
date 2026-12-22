@@ -379,6 +379,26 @@ export async function syncBookingCalendarBlock(
   return { blockId: inserted!.id, action: "created" };
 }
 
+/**
+ * Re-align a booking's calendar block, if it has one, after its dates, villa or
+ * status changed. Bookings without a block are read from `bookings` itself.
+ */
+export async function resyncBookingCalendarBlock(bookingId: string): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+  const [existing] = await db
+    .select({ id: villaCalendarBlocks.id })
+    .from(villaCalendarBlocks)
+    .where(
+      and(
+        eq(villaCalendarBlocks.sourceType, "booking"),
+        eq(villaCalendarBlocks.sourceId, bookingId),
+      ),
+    )
+    .limit(1);
+  if (existing) await syncBookingCalendarBlock(bookingId);
+}
+
 // -----------------------------------------------------------------------------
 // Re-exports for action layer
 // -----------------------------------------------------------------------------

@@ -38,6 +38,8 @@ export async function assertHoldDatesStillAvailable(
   checkIn: string,
   checkOut: string,
   excludeHoldId?: string,
+  /** The booking being moved: neither it nor its calendar block conflicts. */
+  excludeBookingId?: string,
 ): Promise<AvailabilityCheck> {
   const db = getDb();
   if (!db) return { available: true, reason: "available" };
@@ -51,6 +53,7 @@ export async function assertHoldDatesStillAvailable(
     .where(
       and(
         eq(bookings.villaId, villaId),
+        excludeBookingId ? ne(bookings.id, excludeBookingId) : undefined,
         sql`${bookings.checkOut} > ${checkIn}`,
         sql`${bookings.checkIn} < ${checkOut}`,
         sql`${bookings.status} NOT IN ('cancelled','no_show')`,
@@ -78,6 +81,9 @@ export async function assertHoldDatesStillAvailable(
     );
 
   for (const b of conflictBlocks) {
+    if (excludeBookingId && b.sourceType === "booking" && b.sourceId === excludeBookingId) {
+      continue;
+    }
     // If this block belongs to the same hold we're checking — ignore.
     if (
       excludeHoldId &&

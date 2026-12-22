@@ -15,6 +15,7 @@ import {
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
+import { resyncBookingCalendarBlock } from "@/features/availability/services";
 import { requireOrgId } from "@/features/auth/require-org";
 import type { ActionResult } from "@/features/projects/actions";
 
@@ -298,6 +299,7 @@ export async function extendBookingStayAction(
     after: { checkOut: newCheckOut, nights },
     metadata: { field: "checkOut", reason: "extend_stay" },
   });
+  await resyncBookingCalendarBlock(bookingId);
 
   revalidatePath(`/dashboard/bookings/${bookingId}`);
   return { ok: true };
