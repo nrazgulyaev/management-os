@@ -27,7 +27,9 @@ const steps = {
     where id = (select e.id from esign_envelopes e join contract_groups g on g.id = e.contract_group_id and g.organization_id = e.organization_id
                  where e.organization_id = ${org} limit 1)`,
   digests: () => sql`update executive_digests set organization_id = ${org} where organization_id is null`,
-  ownerStatements: () => sql`update owner_statements set owner_id = ${owner.id}, status = 'issued' where organization_id = ${org}`,
+  ownerStatements: () => sql`update owner_statements set owner_id = ${owner.id}, status = 'issued', owner_state = 'pending'
+    where id in (select distinct on (villa_id, period_month) id from owner_statements where organization_id = ${org} order by villa_id, period_month, created_at desc)
+      and not exists (select 1 from owner_statements mine where mine.owner_id = ${owner.id})`,
   disputes: () => sql`update owner_threads set kind = 'dispute', owner_id = ${owner.id}, related_entity_id = (select id from owner_statements where organization_id = ${org} limit 1) where organization_id = ${org}`,
   bookings: () => sql`update owner_booking_summaries set owner_id = ${owner.id}, owner_visible = true where organization_id = ${org}`,
   stays: () => sql`update owner_stay_requests set owner_id = ${owner.id} where organization_id = ${org}`,
