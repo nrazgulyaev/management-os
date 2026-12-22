@@ -28,6 +28,11 @@ import {
   receivePurchaseOrderLineSchema,
 } from "./schema";
 import {
+  purchaseOrderLineOwnedByOrg,
+  purchaseOrderOwnedByOrg,
+  purchaseRequestOwnedByOrg,
+} from "./org-scope";
+import {
   buildPurchaseOrderCode,
   buildPurchaseRequestCode,
 } from "./codes";
@@ -106,12 +111,10 @@ async function transitionPurchaseRequest(
   const [before] = await db
     .select()
     .from(purchaseRequests)
-    .where(eq(purchaseRequests.id, parsed.data.id))
+    .where(and(eq(purchaseRequests.id, parsed.data.id), purchaseRequestOwnedByOrg(organizationId)))
     .limit(1);
-  // Tenant scope: a foreign PR id reads as not-found. organization_id is a
-  // nullable legacy anchor (0153) — a NULL row predates threading and is
-  // allowed; a set-but-mismatched org is rejected.
-  if (!before || (before.organizationId && before.organizationId !== organizationId)) {
+  // Tenant scope: a PR/PO that is not this company's reads as not-found.
+  if (!before) {
     return { ok: false, error: "Purchase request not found." };
   }
   if (!canTransition(PR_TRANSITIONS, before.status, to)) {
@@ -190,10 +193,10 @@ export async function addPurchaseRequestLineAction(
   const [pr] = await db
     .select()
     .from(purchaseRequests)
-    .where(eq(purchaseRequests.id, d.requestId))
+    .where(and(eq(purchaseRequests.id, d.requestId), purchaseRequestOwnedByOrg(organizationId)))
     .limit(1);
-  // Tenant scope: a foreign PR id reads as not-found. NULL org = legacy, allowed.
-  if (!pr || (pr.organizationId && pr.organizationId !== organizationId)) {
+  // Tenant scope: a PR/PO that is not this company's reads as not-found.
+  if (!pr) {
     return { ok: false, error: "Purchase request not found." };
   }
   if (["ordered", "cancelled", "rejected"].includes(pr.status)) {
@@ -268,11 +271,10 @@ export async function createPurchaseOrderFromRequestAction(
   const [pr] = await db
     .select()
     .from(purchaseRequests)
-    .where(eq(purchaseRequests.id, parsed.data.id))
+    .where(and(eq(purchaseRequests.id, parsed.data.id), purchaseRequestOwnedByOrg(organizationId)))
     .limit(1);
-  // Tenant scope: foreign PR 404s before any PO (money + future stock) is
-  // minted. NULL org = legacy, allowed.
-  if (!pr || (pr.organizationId && pr.organizationId !== organizationId)) {
+  // Tenant scope: a PR/PO that is not this company's reads as not-found.
+  if (!pr) {
     return { ok: false, error: "Purchase request not found." };
   }
   if (pr.status !== "approved") {
@@ -403,10 +405,10 @@ async function transitionPurchaseOrder(
   const [before] = await db
     .select()
     .from(purchaseOrders)
-    .where(eq(purchaseOrders.id, parsed.data.id))
+    .where(and(eq(purchaseOrders.id, parsed.data.id), purchaseOrderOwnedByOrg(organizationId)))
     .limit(1);
-  // Tenant scope: foreign PO 404s. NULL org = legacy, allowed.
-  if (!before || (before.organizationId && before.organizationId !== organizationId)) {
+  // Tenant scope: a PR/PO that is not this company's reads as not-found.
+  if (!before) {
     return { ok: false, error: "PO not found." };
   }
   if (!canTransition(PO_TRANSITIONS, before.status, to)) {
@@ -477,11 +479,10 @@ export async function receivePurchaseOrderLineAction(
   const [line] = await db
     .select()
     .from(purchaseOrderLines)
-    .where(eq(purchaseOrderLines.id, d.lineId))
+    .where(and(eq(purchaseOrderLines.id, d.lineId), purchaseOrderLineOwnedByOrg(organizationId)))
     .limit(1);
-  // Tenant scope: foreign PO line 404s before any stock receive (which mints
-  // inventory via applyMovement, itself org-guarded). NULL org = legacy.
-  if (!line || (line.organizationId && line.organizationId !== organizationId)) {
+  // Tenant scope: a PR/PO that is not this company's reads as not-found.
+  if (!line) {
     return { ok: false, error: "PO line not found." };
   }
   if (line.purchaseOrderId !== d.purchaseOrderId) {
@@ -577,10 +578,10 @@ export async function markPurchaseOrderReceivedAction(
   const [before] = await db
     .select()
     .from(purchaseOrders)
-    .where(eq(purchaseOrders.id, parsed.data.id))
+    .where(and(eq(purchaseOrders.id, parsed.data.id), purchaseOrderOwnedByOrg(organizationId)))
     .limit(1);
-  // Tenant scope: foreign PO 404s. NULL org = legacy, allowed.
-  if (!before || (before.organizationId && before.organizationId !== organizationId)) {
+  // Tenant scope: a PR/PO that is not this company's reads as not-found.
+  if (!before) {
     return { ok: false, error: "PO not found." };
   }
   if (before.status === "received") return { ok: true };
@@ -632,10 +633,10 @@ export async function addPurchaseOrderLineAction(
   const [po] = await db
     .select()
     .from(purchaseOrders)
-    .where(eq(purchaseOrders.id, d.purchaseOrderId))
+    .where(and(eq(purchaseOrders.id, d.purchaseOrderId), purchaseOrderOwnedByOrg(organizationId)))
     .limit(1);
-  // Tenant scope: a foreign PO id reads as not-found. NULL org = legacy, allowed.
-  if (!po || (po.organizationId && po.organizationId !== organizationId)) {
+  // Tenant scope: a PR/PO that is not this company's reads as not-found.
+  if (!po) {
     return { ok: false, error: "PO not found." };
   }
   if (["received", "cancelled"].includes(po.status)) {
