@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   guestAiHandoffReplies,
@@ -38,6 +38,7 @@ import {
   markGuestReadAt,
   markStaffReadAt,
 } from "./replies-services";
+import { handoffOwnedByOrg } from "./session-scope";
 
 export type ReplyActionState =
   | null
@@ -147,6 +148,7 @@ export async function createGuestHandoffReplyAction(
   const [row] = await db
     .insert(guestAiHandoffReplies)
     .values({
+      organizationId: handoff.organizationId ?? stay.organizationId,
       handoffId: v.handoffId,
       serviceRequestId: handoff.serviceRequestId,
       authorType: "guest",
@@ -230,16 +232,15 @@ export async function createStaffHandoffReplyAction(
   const [handoff] = await db
     .select()
     .from(guestAiHandoffs)
-    .where(eq(guestAiHandoffs.id, v.handoffId))
+    .where(
+      and(
+        eq(guestAiHandoffs.id, v.handoffId),
+        handoffOwnedByOrg(organizationId),
+      ),
+    )
     .limit(1);
-  // Tenancy guard: guest_ai_handoffs.organization_id is a nullable 0154
-  // backfill anchor. NULL = pre-threading (allowed); set-but-mismatched =
-  // another tenant's handoff (rejected) — never post a staff/guest-visible
-  // reply into another org's thread.
-  if (
-    !handoff ||
-    (handoff.organizationId && handoff.organizationId !== organizationId)
-  ) {
+  // Never post a staff/guest-visible reply into another org's thread.
+  if (!handoff) {
     return { ok: false, error: "Handoff not found." };
   }
   if (!canStaffReply(handoff.status as HandoffStatus)) {
@@ -255,6 +256,7 @@ export async function createStaffHandoffReplyAction(
   const [row] = await db
     .insert(guestAiHandoffReplies)
     .values({
+      organizationId,
       handoffId: v.handoffId,
       serviceRequestId: handoff.serviceRequestId,
       authorType: "staff",

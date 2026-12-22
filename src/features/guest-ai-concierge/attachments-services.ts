@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -16,6 +16,7 @@ import {
   type AttachmentVisibility,
 } from "./attachments-pure";
 import { createSignedDownloadUrl } from "./attachments-storage";
+import { handoffOwnedByOrg } from "./session-scope";
 
 /**
  * Internal admin projection of attachments — keeps `storagePath` so
@@ -31,10 +32,8 @@ export async function listAdminAttachmentsForHandoff(
   const db = getDb();
   if (!db) return [];
   const organizationId = await requireOrgId();
-  // Tenancy: scope through the parent handoff. guest_ai_handoffs.organization_id
-  // is a nullable 0154 backfill anchor — NULL = pre-threading (shared);
-  // set-but-mismatched belongs to another tenant and is excluded, so we never
-  // mint signed download URLs for cross-org attachments.
+  // Tenancy: scope through the parent handoff, so we never mint signed
+  // download URLs for cross-org attachments.
   const rows = (
     await db
       .select({ att: guestAiHandoffReplyAttachments })
@@ -47,10 +46,7 @@ export async function listAdminAttachmentsForHandoff(
         and(
           eq(guestAiHandoffReplyAttachments.handoffId, handoffId),
           sql`${guestAiHandoffReplyAttachments.uploadStatus} <> 'deleted'`,
-          or(
-            isNull(guestAiHandoffs.organizationId),
-            eq(guestAiHandoffs.organizationId, organizationId),
-          ),
+          handoffOwnedByOrg(organizationId),
         ),
       )
       .orderBy(asc(guestAiHandoffReplyAttachments.createdAt))
@@ -278,10 +274,7 @@ export async function preflightAttachment(args: {
       args.orgId
         ? and(
             eq(guestAiHandoffs.id, reply.handoffId),
-            or(
-              isNull(guestAiHandoffs.organizationId),
-              eq(guestAiHandoffs.organizationId, args.orgId),
-            ),
+            handoffOwnedByOrg(args.orgId),
           )
         : eq(guestAiHandoffs.id, reply.handoffId),
     )

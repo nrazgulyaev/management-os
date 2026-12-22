@@ -20,6 +20,7 @@
  * concierge cabinet) and every state write is audit-logged.
  */
 
+import { guestStayTokens } from "@/lib/db/schema/guest-stays";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -56,7 +57,7 @@ export type QuickActionResult =
 interface SessionContext {
   sessionId: string;
   guestStayTokenId: string;
-  /** Org anchor — session row's organization_id, falling back to the booking's. */
+  /** Org anchor — the session's, else the booking's, else the stay link's. */
   organizationId: string | null;
   bookingId: string | null;
   villaId: string | null;
@@ -104,6 +105,14 @@ async function loadSessionContext(
     guestId = booking?.guestId ?? null;
     organizationId = organizationId ?? booking?.organizationId ?? null;
   }
+  if (!organizationId) {
+    const [stay] = await db
+      .select({ organizationId: guestStayTokens.organizationId })
+      .from(guestStayTokens)
+      .where(eq(guestStayTokens.id, session.guestStayTokenId))
+      .limit(1);
+    organizationId = stay?.organizationId ?? null;
+  }
   return {
     sessionId: session.id,
     guestStayTokenId: session.guestStayTokenId,
@@ -131,11 +140,10 @@ async function guardSession(
   const ctx = await loadSessionContext(sessionId);
   if (!ctx) return { ok: false, error: "Session not found." };
   // Tenant scope: the gate above only checks the verb. A concierge session
-  // carries an org anchor (its own column, falling back to the booking's);
-  // a cross-org session reads as not-found so no work / booking charge can be
-  // spawned against another tenant. NULL org = legacy/unresolved → allowed.
+  // carries an org anchor; a cross-org or unowned session reads as not-found so
+  // no work / booking charge can be spawned against another tenant.
   const organizationId = await requireOrgId();
-  if (ctx.organizationId && ctx.organizationId !== organizationId) {
+  if (ctx.organizationId !== organizationId) {
     return { ok: false, error: "Session not found." };
   }
   return { ok: true, ctx };

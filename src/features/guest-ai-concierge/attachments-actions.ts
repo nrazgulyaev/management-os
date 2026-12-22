@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   guestAiHandoffReplyAttachments,
@@ -42,6 +42,7 @@ import {
   deleteStorageObject,
 } from "./attachments-storage";
 import { processAttachmentMetadata } from "./metadata-strip";
+import { handoffOwnedByOrg } from "./session-scope";
 
 // =============================================================================
 // Action result envelope
@@ -324,8 +325,7 @@ export async function createStaffReplyAttachmentUploadAction(
   if (!meta.ok) return { ok: false, error: humaniseValidation(meta.reason) };
 
   // TENANCY: preflight resolves the reply/handoff by id; pass orgId so a
-  // cross-org handoff is rejected (nullable 0154 anchor → NULL allowed,
-  // set-but-mismatched rejected) before we ever mint a storage token or insert.
+  // cross-org handoff is rejected before we mint a storage token or insert.
   const pre = await preflightAttachment({
     replyId: v.replyId,
     expectedHandoffId: v.handoffId,
@@ -475,10 +475,8 @@ export async function deleteStaffReplyAttachmentAction(
 
 /**
  * TENANCY guard for staff attachment mutations. Confirms the attachment's
- * parent handoff belongs to `organizationId`. guest_ai_handoffs.organization_id
- * is a nullable 0154 backfill anchor — NULL = pre-threading (allowed),
- * set-but-mismatched = another tenant's handoff (rejected). Returns true when
- * the caller may mutate the attachment.
+ * parent handoff belongs to `organizationId`. Returns true when the caller may
+ * mutate the attachment.
  */
 async function staffAttachmentInOrg(
   handoffId: string,
@@ -492,10 +490,7 @@ async function staffAttachmentInOrg(
     .where(
       and(
         eq(guestAiHandoffs.id, handoffId),
-        or(
-          isNull(guestAiHandoffs.organizationId),
-          eq(guestAiHandoffs.organizationId, organizationId),
-        ),
+        handoffOwnedByOrg(organizationId),
       ),
     )
     .limit(1);

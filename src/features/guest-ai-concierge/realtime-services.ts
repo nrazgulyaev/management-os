@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gt, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   guestAiHandoffReplies,
@@ -21,6 +21,7 @@ import {
   formatBytes,
   type AllowedMimeType,
 } from "./attachments-pure";
+import { handoffOwnedByOrg } from "./session-scope";
 
 /**
  * V9M — poll-based event sources for the concierge SSE streams.
@@ -91,12 +92,7 @@ export async function seedGuestCursor(
     .where(
       and(
         eq(guestAiHandoffReplies.handoffId, handoffId),
-        organizationId
-          ? or(
-              isNull(guestAiHandoffs.organizationId),
-              eq(guestAiHandoffs.organizationId, organizationId),
-            )
-          : undefined,
+        organizationId ? handoffOwnedByOrg(organizationId) : undefined,
       ),
     );
   cursor.lastReplyAt = agg?.lastReplyAt ?? null;
@@ -539,12 +535,7 @@ async function loadHandoff(
     .where(
       and(
         eq(guestAiHandoffs.id, handoffId),
-        organizationId
-          ? or(
-              isNull(guestAiHandoffs.organizationId),
-              eq(guestAiHandoffs.organizationId, organizationId),
-            )
-          : undefined,
+        organizationId ? handoffOwnedByOrg(organizationId) : undefined,
       ),
     )
     .limit(1);

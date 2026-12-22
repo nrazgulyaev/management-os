@@ -1,6 +1,6 @@
 import "server-only";
 
-import { desc, eq, isNull, or, sql, and, inArray } from "drizzle-orm";
+import { desc, eq, sql, and, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -21,6 +21,7 @@ import {
 } from "./replies-pure";
 import { medianFirstStaffReadSeconds } from "./read-receipts-services";
 import type { HandoffPriority, HandoffType } from "./handoff-pure";
+import { handoffOwnedByOrg } from "./session-scope";
 
 export interface HandoffMetricsView {
   sla: SlaSummary;
@@ -88,14 +89,7 @@ export async function getHandoffMetricsView(opts?: {
     .from(guestAiHandoffs)
     .leftJoin(bookings, eq(bookings.id, guestAiHandoffs.bookingId))
     .leftJoin(villas, eq(villas.id, bookings.villaId))
-    // Tenancy: guest_ai_handoffs.organization_id is a nullable 0154 backfill
-    // anchor — NULL = pre-threading (shared); set-but-mismatched excluded.
-    .where(
-      or(
-        isNull(guestAiHandoffs.organizationId),
-        eq(guestAiHandoffs.organizationId, organizationId),
-      ),
-    )
+    .where(handoffOwnedByOrg(organizationId))
     .orderBy(desc(guestAiHandoffs.createdAt))
     .limit(opts?.limit ?? 1000);
 
