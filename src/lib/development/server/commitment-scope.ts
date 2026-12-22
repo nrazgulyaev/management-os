@@ -5,8 +5,8 @@ import "server-only";
  * always stamped, so no commitment drops out of its own company's totals.
  */
 
-import type { SQL } from "drizzle-orm";
-import { capitalCommitments } from "@/lib/db/schema/investor-capital";
+import { sql, type SQL } from "drizzle-orm";
+import { capitalCommitments, capitalDrawdowns } from "@/lib/db/schema/investor-capital";
 import { orgOfInvestor, ownedRow } from "@/lib/tenancy/row-owner";
 
 export const commitmentOwnedByOrg = (organizationId: string): SQL =>
@@ -14,4 +14,12 @@ export const commitmentOwnedByOrg = (organizationId: string): SQL =>
     capitalCommitments.organizationId,
     organizationId,
     orgOfInvestor(capitalCommitments.investorId),
+  );
+
+/** A capital call without a stamp belongs to the company of its commitment. */
+export const drawdownOwnedByOrg = (organizationId: string): SQL =>
+  ownedRow(
+    capitalDrawdowns.organizationId,
+    organizationId,
+    sql`(select coalesce(_cc.organization_id, ${orgOfInvestor(sql`_cc.investor_id`)}) from capital_commitments _cc where _cc.id = ${capitalDrawdowns.commitmentId})`,
   );
