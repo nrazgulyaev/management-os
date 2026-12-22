@@ -4,8 +4,7 @@ import type { getDb } from "@/lib/db/client";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { owners, payoutMethods } from "@/lib/db/schema/ownership";
 import { contacts } from "@/lib/db/schema/contacts";
-import { bookings } from "@/lib/db/schema/bookings";
-import { guests } from "@/lib/db/schema/guests";
+import { bookings, guests } from "@/lib/db/schema/bookings";
 
 /**
  * Org-ownership checks for ids that arrive from a form / RPC payload.
