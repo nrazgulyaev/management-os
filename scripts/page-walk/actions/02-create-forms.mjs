@@ -40,6 +40,15 @@ for (const route of routes) {
     log = logSince(from);
     const after = diff(before, await snapshot());
     console.log(`   filled: rows=[${after}] url=${page.url().replace(APP, "")} msg=${JSON.stringify((await messages(page)).filter((m) => !m.startsWith("Connected")))} errors=${JSON.stringify(page.errors)}${log ? "\n   LOG " + log.slice(0, 700) : ""}`);
+    // the same values again: a duplicate must be refused in words, never a crash
+    await go(page, route);
+    page.errors.splice(0);
+    await autofill(form, tag, { requiredOnly: Boolean(process.env.REQUIRED_ONLY) });
+    from = logMark();
+    before = await snapshot();
+    await submit.click({ timeout: 5000 });
+    await settle(page);
+    console.log(`   again: rows=[${diff(before, await snapshot())}] stayed=${page.url().replace(APP, "") === route} msg=${JSON.stringify((await messages(page)).filter((m) => !m.startsWith("Connected")))}${page.errors.length ? " errors=" + JSON.stringify(page.errors) : ""}`);
   } catch (e) {
     console.log(`## ${route}: SCRIPT ${e.message.split("\n").slice(0, 3).join(" ")}`);
   }
