@@ -14,7 +14,14 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `${name}.png
 const [villa] = await sql`select v.id, v.name, v.unit_code from villas v join projects p on p.id = v.project_id where p.organization_id = ${ORG} and v.status not in ('archived','out_of_service') order by v.unit_code limit 1`;
 await sql`insert into channel_connections (organization_id, villa_id, channel, external_property_id, status) values (${ORG}, ${villa.id}, 'booking_com', 'walk-ext', 'active') on conflict do nothing`;
 
-const page = await open("admin", "/dashboard/channels/manager");
+const page = await open("admin");
+page.setDefaultTimeout(30000); // the first page after a start is slow
+let from = Date.now();
+await go(page, "/dashboard/channels/manager");
+console.log(`first open ${Date.now() - from} ms`);
+from = Date.now();
+await go(page, "/dashboard/channels/manager");
+console.log(`second open ${Date.now() - from} ms`);
 const text = async () => page.evaluate(() => (document.querySelector("main") ?? document.body).innerText);
 await page.selectOption("#ari-channel", "booking_com").catch(() => {});
 let t = await text();
