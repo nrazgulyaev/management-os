@@ -161,6 +161,31 @@ const same = await Promise.all(Array.from({ length: 10 }, () => intake(cA, reser
 const [sc] = await sql`select count(*)::int c from bookings where source_reference = ${"same" + tag}`;
 check("ten deliveries of one booking at once give one booking and no errors", sc.c === 1 && same.every((r) => r.outcome !== "threw" && r.outcome !== "failed"), `${sc.c} ${[...new Set(same.map((r) => r.outcome))]}`);
 
+// ---- D8 buttons of the channel manager page ----
+const mgr = await import("../../src/features/channels/manager-actions");
+loginAs(A);
+const sendRes = await act(() => mgr.sendVillaToChannelAction(null, fd({ villaId: vA.id, channelKey: "booking_com" })));
+check("D8 Send now without credentials says not connected", JSON.stringify(sendRes).includes("Not connected"), JSON.stringify(sendRes));
+const noConn = await act(() => mgr.sendVillaToChannelAction(null, fd({ villaId: vA.id, channelKey: "agoda" })));
+check("D8 Send now to a channel never connected says not connected", JSON.stringify(noConn).includes("Not connected"), JSON.stringify(noConn));
+await sql`update channel_connections set status = 'error' where id = ${cA}`;
+for (const syncType of ["inventory_push", "rates_push", "reservations_pull"]) {
+  const r = await act(() => mgr.retryConnectionSyncAction(null, fd({ connectionId: cA, syncType })));
+  check(`D8 retry ${syncType} does not claim success`, JSON.stringify(r).includes('"ok":false'), JSON.stringify(r));
+}
+const [st] = await sql`select status from channel_connections where id = ${cA}`;
+check("D8 a failed retry leaves the connection in error", st.status === "error", st.status);
+const [fake] = await sql`select count(*)::int c from channel_push_events where organization_id = ${A.orgId}`;
+check("D8 nothing is recorded as sent", fake.c === 0, String(fake.c));
+loginAs(B);
+const foreignRetry = await act(() => mgr.retryConnectionSyncAction(null, fd({ connectionId: cA, syncType: "inventory_push" })));
+check("another company cannot use the connection", JSON.stringify(foreignRetry).includes("not found"), JSON.stringify(foreignRetry));
+loginAs(A);
+const { getAriPushGrid } = await import("../../src/features/channels/manager");
+const gridNow = await getAriPushGrid({ days: 14 });
+const cell = (n: number) => gridNow.villas.find((v) => v.villaId === vA.id)?.cells.find((c) => c.date === day(n));
+check("the grid starts today in Bali and shows blocks as closed", gridNow.dates[0] === day(0) && cell(8)?.available === false && cell(8)?.reason === "maintenance_block", JSON.stringify(cell(8)));
+
 // ---- D10 ----
 const [ch] = await sql`select count(*)::int c from booking_channels where lower(name) = 'booking.com' and key in ('booking', 'booking_com')`;
 check("D10 one shared Booking.com catalogue row, no duplicate", ch.c === 1, String(ch.c));

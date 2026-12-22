@@ -1,214 +1,87 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { bookings } from "@/lib/db/schema/bookings";
+import { channelConnections } from "@/lib/db/schema/channel-manager";
 import {
-  projects as projectsTable,
-  villas as villasTable,
-} from "@/lib/db/schema/projects";
-import {
-  channelConnections,
-  channelSyncLog,
-} from "@/lib/db/schema/channel-manager";
-import { channelPushEvents } from "@/lib/db/schema/dynamic-pricing";
+  pullAndIngestReservationsForConnection,
+  syncInventoryForConnection,
+  syncRatesForConnection,
+} from "@/lib/channel-manager/service";
+import { syncBookingCalendarBlock } from "@/features/availability/services";
+import { connectionChannel } from "./manager";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import type { ActionResult } from "@/features/projects/actions";
 
 /**
- * Block 06 — Channel-Manager MANAGER layer, write side.
- *
- * Three operator actions on top of the existing connect/registry:
- *   - enqueueAriPushAction       (a) simulate an ARI push for villa × range
- *   - resolveDoubleBookingAction (b) pick the winning booking, close the loser
- *   - retryConnectionSyncAction  (c) re-attempt a connection's sync (simulated)
- *
- * HARD CONSTRAINT: real OTA API push is DEFERRED TO LAUNCH (same posture as the
- * PSP). The push EXECUTION here stays SIMULATED — channel_push_events.status
- * lands on 'simulated', never on a real 'sent'. Everything is permission-gated,
- * org-scoped via the current user, and audit-logged.
+ * Channel manager, write side. Each action reports what really happened: a villa
+ * without a working connection answers "not connected", never "sent".
  */
 
 const PUSH_PATH = "/dashboard/channels/manager";
 
-function pushEventCode(): string {
-  return `CPE-${Date.now().toString(36).toUpperCase()}-${Math.random()
-    .toString(36)
-    .slice(2, 6)
-    .toUpperCase()}`;
-}
-
 // ---------------------------------------------------------------------------
-// (a) ARI push — enqueue + mark simulated, recording the would-be payload.
+// (a) Send one villa's calendar and prices to one channel now.
 // ---------------------------------------------------------------------------
-const ariPushSchema = z.object({
+const sendSchema = z.object({
   villaId: z.string().uuid(),
   channelKey: z.string().min(1).max(64),
-  dateStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  dateEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  eventType: z
-    .enum(["rate_update", "availability_update", "ari_full_sync"])
-    .default("ari_full_sync"),
 });
 
-export async function enqueueAriPushAction(
+export async function sendVillaToChannelAction(
   _prev: ActionResult | null,
   formData: FormData,
-): Promise<ActionResult> {
+): Promise<ActionResult & { message?: string }> {
   if (!(await canManageEntity("channel"))) {
     return { ok: false, error: "Not authorised." };
   }
-  const parsed = ariPushSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) {
-    return {
-      ok: false,
-      error: "Please review the form and correct the highlighted fields.",
-      fieldErrors: parsed.error.flatten().fieldErrors,
-    };
-  }
+  const parsed = sendSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { ok: false, error: "Choose a villa and a channel." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
   if (!me) return { ok: false, error: "Not authorised." };
   const organizationId = me.organizationId;
-  const { villaId, channelKey, dateStart, dateEnd } = parsed.data;
-  if (dateEnd < dateStart) {
-    return { ok: false, error: "End date must be on or after the start date." };
-  }
+  const { villaId, channelKey } = parsed.data;
 
-  // Tenant scope: villas carry no org column — resolve via
-  // projects.organization_id so a foreign villaId returns no row and the
-  // existing not-found guard covers it without leaking existence.
-  const [villa] = await db
-    .select({
-      id: villasTable.id,
-      name: villasTable.name,
-      unitCode: villasTable.unitCode,
-      projectId: villasTable.projectId,
-      adr: villasTable.currentNightlyRateUsd,
-    })
-    .from(villasTable)
-    .innerJoin(projectsTable, eq(projectsTable.id, villasTable.projectId))
+  const [conn] = await db
+    .select({ id: channelConnections.id, status: channelConnections.status })
+    .from(channelConnections)
     .where(
       and(
-        eq(villasTable.id, villaId),
-        eq(projectsTable.organizationId, organizationId),
+        eq(channelConnections.organizationId, organizationId),
+        eq(channelConnections.villaId, villaId),
+        eq(channelConnections.channel, connectionChannel(channelKey)),
+        ne(channelConnections.status, "archived"),
       ),
     )
     .limit(1);
-  if (!villa) return { ok: false, error: "Villa not found." };
+  if (!conn) return { ok: false, error: "Not connected. Nothing was sent." };
 
-  // Build the would-be ARI payload: per-night availability (closed when a
-  // confirmed stay covers it) + nightly rate in MINOR units. This is exactly
-  // what a real push WOULD carry — but the execution stays simulated.
-  const stays = await db
-    .select({ checkIn: bookings.checkIn, checkOut: bookings.checkOut })
-    .from(bookings)
-    .where(
-      and(
-        eq(bookings.villaId, villaId),
-        inArray(bookings.status, ["confirmed", "checked_in", "tentative"]),
-        sql`${bookings.checkIn} <= ${dateEnd} AND ${bookings.checkOut} > ${dateStart}`,
-      ),
-    );
-  const closed = new Set<string>();
-  for (const s of stays) {
-    const d = new Date(`${s.checkIn}T00:00:00.000Z`);
-    const end = new Date(`${s.checkOut}T00:00:00.000Z`);
-    while (d < end) {
-      closed.add(d.toISOString().slice(0, 10));
-      d.setUTCDate(d.getUTCDate() + 1);
-    }
-  }
-
-  const adr = villa.adr ? Number(villa.adr) : 0;
-  const rateMinor = BigInt(Math.round(adr * 100));
-  const cells: { date: string; available: boolean; rateMinor: string; currency: string }[] =
-    [];
-  const cur = new Date(`${dateStart}T00:00:00.000Z`);
-  const last = new Date(`${dateEnd}T00:00:00.000Z`);
-  while (cur <= last) {
-    const iso = cur.toISOString().slice(0, 10);
-    cells.push({
-      date: iso,
-      available: !closed.has(iso),
-      rateMinor: rateMinor.toString(),
-      currency: "USD",
-    });
-    cur.setUTCDate(cur.getUTCDate() + 1);
-  }
-
-  const payload = {
-    simulated: true as const,
-    note: "Channel-manager API integration is deferred to launch. This payload was NOT transmitted.",
-    villaId: villa.id,
-    villaLabel: villa.name ?? villa.unitCode,
-    channelKey,
-    eventType: parsed.data.eventType,
-    dateStart,
-    dateEnd,
-    nights: cells.length,
-    closedNights: cells.filter((c) => !c.available).length,
-    cells,
-  };
-
-  const eventCode = pushEventCode();
-  let eventId: string | null = null;
-  try {
-    // queued → simulated, in-tx, so the lifecycle is visible + auditable.
-    const [row] = await db
-      .insert(channelPushEvents)
-      .values({
-        organizationId,
-        eventCode,
-        eventType: parsed.data.eventType,
-        channelKey,
-        villaId: villa.id,
-        projectId: villa.projectId,
-        dateStart,
-        dateEnd,
-        payloadJson: payload,
-        status: "queued",
-        createdBy: me.id,
-      })
-      .returning({ id: channelPushEvents.id });
-    eventId = row?.id ?? null;
-    if (eventId) {
-      await db
-        .update(channelPushEvents)
-        .set({ status: "simulated", updatedAt: new Date() })
-        .where(eq(channelPushEvents.id, eventId));
-    }
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "Failed to enqueue push.",
-    };
-  }
-
+  // Availability first: a wrong price costs less than a double booking.
+  const calendar = await syncInventoryForConnection(conn.id, { triggerSource: "manual" });
+  const prices = calendar.ok
+    ? await syncRatesForConnection(conn.id, { triggerSource: "manual" })
+    : null;
   await recordAuditEvent({
+    organizationId,
     actorUserId: me.id,
-    action: "channel.ari_push.simulate",
-    entityType: "channel_push_event",
-    entityId: eventId,
-    after: {
-      eventCode,
-      channelKey,
-      villaId: villa.id,
-      dateStart,
-      dateEnd,
-      nights: cells.length,
-      status: "simulated",
-    },
-    metadata: { simulated: true },
+    action: "channel.send",
+    entityType: "channel_connection",
+    entityId: conn.id,
+    after: { calendarOk: calendar.ok, pricesOk: prices?.ok ?? false, error: calendar.error ?? prices?.error ?? null },
   });
-
   revalidatePath(PUSH_PATH);
-  return { ok: true };
+  if (!calendar.ok) return { ok: false, error: calendar.error ?? "The channel did not accept the calendar." };
+  if (!prices?.ok) {
+    return { ok: false, error: `Calendar sent. Prices not sent: ${prices?.error ?? "the channel refused them"}` };
+  }
+  return { ok: true, message: `Sent: ${calendar.recordsSucceeded} dates, ${prices.recordsSucceeded} prices` };
 }
 
 // ---------------------------------------------------------------------------
@@ -266,6 +139,9 @@ export async function resolveDoubleBookingAction(
   if (loser.status === "cancelled") {
     return { ok: false, error: "That booking is already cancelled." };
   }
+  if (loser.status === "checked_in" || loser.status === "checked_out") {
+    return { ok: false, error: "That guest has already arrived. Move them to another villa instead." };
+  }
 
   try {
     await db
@@ -288,7 +164,11 @@ export async function resolveDoubleBookingAction(
     };
   }
 
+  // Free the cancelled booking's nights in the calendar too.
+  await syncBookingCalendarBlock(loser.id, me.id);
+
   await recordAuditEvent({
+    organizationId,
     actorUserId: me.id,
     action: "booking.cancel.conflict_resolution",
     entityType: "booking",
@@ -310,7 +190,7 @@ export async function resolveDoubleBookingAction(
 }
 
 // ---------------------------------------------------------------------------
-// (c) Retry a connection sync — simulated attempt, logged to channel_sync_log.
+// (c) Try a connection's sync again, for real.
 // ---------------------------------------------------------------------------
 const retrySchema = z.object({
   connectionId: z.string().uuid(),
@@ -322,7 +202,7 @@ const retrySchema = z.object({
 export async function retryConnectionSyncAction(
   _prev: ActionResult | null,
   formData: FormData,
-): Promise<ActionResult> {
+): Promise<ActionResult & { message?: string }> {
   if (!(await canManageEntity("channel"))) {
     return { ok: false, error: "Not authorised." };
   }
@@ -337,12 +217,7 @@ export async function retryConnectionSyncAction(
 
   // Tenant scope: a cross-org connectionId reads as the existing not-found path.
   const [conn] = await db
-    .select({
-      id: channelConnections.id,
-      organizationId: channelConnections.organizationId,
-      channel: channelConnections.channel,
-      status: channelConnections.status,
-    })
+    .select({ id: channelConnections.id, channel: channelConnections.channel })
     .from(channelConnections)
     .where(
       and(
@@ -353,67 +228,39 @@ export async function retryConnectionSyncAction(
     .limit(1);
   if (!conn) return { ok: false, error: "Connection not found." };
 
-  const now = new Date();
-  try {
-    // Simulated success — clears the error + advances the connection back to
-    // active. A real integration would call the provider client here; deferred.
-    await db.insert(channelSyncLog).values({
-      organizationId,
-      channelConnectionId: conn.id,
-      syncType,
-      triggerSource: "manual",
-      status: "success",
-      recordsProcessed: 0,
-      recordsSucceeded: 0,
-      recordsFailed: 0,
-      apiCallsCount: 0,
-      errorMessage: "Simulated retry — channel API integration deferred to launch.",
-      triggeredAt: now,
-      completedAt: now,
-    });
+  // Each of these writes its own sync log and the connection's last result.
+  const result =
+    syncType === "rates_push"
+      ? await syncRatesForConnection(conn.id, { triggerSource: "manual" })
+      : syncType === "reservations_pull"
+        ? await pullAndIngestReservationsForConnection(conn.id)
+        : await syncInventoryForConnection(conn.id, { triggerSource: "manual" });
 
-    const isInventory = syncType !== "reservations_pull";
+  if (result.ok) {
+    // The channel answered, so the connection is working again.
     await db
       .update(channelConnections)
-      .set(
-        isInventory
-          ? {
-              status: conn.status === "error" ? "active" : conn.status,
-              lastInventorySyncAt: now,
-              lastInventorySyncStatus: "success",
-              lastInventorySyncError: null,
-              updatedAt: now,
-            }
-          : {
-              status: conn.status === "error" ? "active" : conn.status,
-              lastReservationSyncAt: now,
-              lastReservationSyncStatus: "success",
-              lastReservationSyncError: null,
-              updatedAt: now,
-            },
-      )
+      .set({ status: "active", updatedAt: new Date() })
       .where(
         and(
           eq(channelConnections.id, conn.id),
           eq(channelConnections.organizationId, organizationId),
+          eq(channelConnections.status, "error"),
         ),
       );
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "Retry failed.",
-    };
   }
 
   await recordAuditEvent({
+    organizationId,
     actorUserId: me.id,
     action: "channel.connection.retry_sync",
     entityType: "channel_connection",
     entityId: conn.id,
-    after: { syncType, status: "success" },
-    metadata: { simulated: true, channel: conn.channel },
+    after: { syncType, ok: result.ok, error: result.error ?? null },
+    metadata: { channel: conn.channel },
   });
-
   revalidatePath(PUSH_PATH);
-  return { ok: true };
+  return result.ok
+    ? { ok: true, message: `Done: ${result.recordsSucceeded} records` }
+    : { ok: false, error: result.error ?? "The sync failed." };
 }

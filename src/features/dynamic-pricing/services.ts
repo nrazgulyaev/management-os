@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gte, lt, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { orgOfVilla, ownedRow } from "@/lib/tenancy/row-owner";
@@ -20,9 +20,6 @@ import {
   type PricingRuleSet,
 } from "@/lib/db/schema/dynamic-pricing";
 import { projects, villas } from "@/lib/db/schema/projects";
-import { bookings } from "@/lib/db/schema/bookings";
-import { villaCalendarBlocks } from "@/lib/db/schema/availability";
-import { ownerStayRequests } from "@/lib/db/schema/owner-stays";
 import {
   enumerateStayNights,
   isoDay,

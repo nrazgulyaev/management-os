@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, gt, isNull, lt, notInArray, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { projects, villas } from "@/lib/db/schema/projects";

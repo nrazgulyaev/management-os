@@ -2,9 +2,8 @@
 
 import type { CSSProperties } from "react";
 import { useMemo, useState, useTransition } from "react";
-import { HandoffBadge } from "@/components/dashboard/primitives";
 import { formatMoneyMinor } from "@/lib/money";
-import { enqueueAriPushAction } from "@/features/channels/manager-actions";
+import { sendVillaToChannelAction } from "@/features/channels/manager-actions";
 import type { AriGridData } from "@/features/channels/manager";
 
 function fmtDay(iso: string): { dow: string; dn: string; weekend: boolean } {
@@ -34,7 +33,7 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
 
   const dateStart = data.dates[0];
   const dateEnd = data.dates[data.dates.length - 1];
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const today = data.anchor;
   const headerDays = useMemo(() => data.dates.map(fmtDay), [data.dates]);
 
   function pushVilla(villaId: string) {
@@ -43,25 +42,21 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
     const fd = new FormData();
     fd.set("villaId", villaId);
     fd.set("channelKey", channelKey);
-    fd.set("dateStart", dateStart);
-    fd.set("dateEnd", dateEnd);
-    fd.set("eventType", "ari_full_sync");
     startTransition(async () => {
-      const res = await enqueueAriPushAction(null, fd);
+      const res = await sendVillaToChannelAction(null, fd);
       setBusyVilla(null);
       setFlash({
         villaId,
         ok: res.ok,
-        msg: res.ok ? "Queued → simulated-sent" : res.error ?? "Push failed",
+        msg: res.ok ? res.message ?? "Sent" : res.error,
       });
-      window.setTimeout(() => setFlash(null), 4000);
     });
   }
 
   if (data.villas.length === 0) {
     return (
       <p className="text-sm text-ink-3">
-        No active villas to push. Add a villa to build an ARI grid.
+        No active villas yet. Add a villa to see its calendar here.
       </p>
     );
   }
@@ -74,7 +69,7 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
       {/* Toolbar — mirrors the mock filter-bar */}
       <div className="filter-bar mb-0">
         <label className="field-label" htmlFor="ari-channel">
-          Target channel
+          Channel
         </label>
         <select
           id="ari-channel"
@@ -96,7 +91,6 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
         <span className="font-mono text-[11px] text-ink-3">
           {dateStart} — {dateEnd} · {data.dates.length} nights
         </span>
-        <HandoffBadge tone="info">Simulated — API deferred to launch</HandoffBadge>
       </div>
 
       {/* ChannelGrid-styled ARI matrix */}
@@ -127,10 +121,14 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm ml-auto !px-2.5 !py-1"
-                  disabled={!channelKey || (pending && busyVilla === v.villaId)}
+                  disabled={!v.connected.includes(channelKey) || (pending && busyVilla === v.villaId)}
                   onClick={() => pushVilla(v.villaId)}
                 >
-                  {pending && busyVilla === v.villaId ? "Pushing…" : "Push"}
+                  {!v.connected.includes(channelKey)
+                    ? "Not connected"
+                    : pending && busyVilla === v.villaId
+                      ? "Sending…"
+                      : "Send now"}
                 </button>
               </div>
               {v.cells.map((c, i) => {
@@ -139,7 +137,6 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
                   "cg-cell",
                   d?.weekend ? "weekend" : "",
                   c.available ? "" : "booked",
-                  c.lastPushStatus ? "synced" : "",
                 ]
                   .filter(Boolean)
                   .join(" ");
@@ -150,17 +147,16 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
                     title={
                       c.available
                         ? `Open · ${formatMoneyMinor(BigInt(c.rateMinor), c.currency)}`
-                        : `Closed · ${c.bookingCode ?? "booked"}`
+                        : `Closed · ${(c.reason ?? "unavailable").replaceAll("_", " ")}`
                     }
                   >
                     {c.available ? (
                       <span className="rate">{rateLabel(c.rateMinor, c.currency)}</span>
                     ) : (
                       <span className="rate text-[9.5px] uppercase tracking-wide">
-                        {c.bookingCode ? "bk" : "—"}
+                        {c.reason === "guest_booking" ? "bk" : "—"}
                       </span>
                     )}
-                    {c.lastPushStatus && <span className="indicator" aria-hidden />}
                   </div>
                 );
               })}
@@ -170,18 +166,14 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
           <div className="cg-legend">
             <span className="item">
               <span className="sw sw-ink" />
-              open · rate shown
+              open · current nightly rate
             </span>
             <span className="item">
               <span className="sw sw-ok" />
-              booked
-            </span>
-            <span className="item">
-              <span className="sw sw-ok" />
-              push recorded
+              closed
             </span>
             <span className="ml-auto font-mono text-[10.5px] text-ink-4">
-              push records the exact ARI payload — no live OTA call is made
+              prices sent to a channel come from the pricing rules
             </span>
           </div>
         </div>

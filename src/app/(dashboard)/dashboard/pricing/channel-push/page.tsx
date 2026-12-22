@@ -6,7 +6,7 @@ import {
 } from "@/features/dynamic-pricing/services";
 import { SimulatePushFormDs } from "./_simulate-form";
 
-export const metadata = { title: "Channel push" };
+export const metadata = { title: "Channel preview" };
 export const dynamic = "force-dynamic";
 
 function eventTone(status: string): "ok" | "danger" | "soft" {
@@ -23,12 +23,12 @@ export default async function ChannelPushPage() {
       <div className="page-header !mb-0 !pb-[18px]">
         <div className="left">
           <div className="crumb">
-            <Link href="/dashboard/pricing">Dynamic pricing</Link> / <span>Channel push</span>
+            <Link href="/dashboard/pricing">Dynamic pricing</Link> / <span>Channel preview</span>
           </div>
-          <h1>Channel push</h1>
+          <h1>Channel preview</h1>
           <p className="text-[13.5px] text-ink-3 mt-2 max-w-[720px]">
-            Outbound stub. Records what we WOULD push to a channel manager — no real OTA
-            integration.
+            Shows the prices and dates a channel would get from a rule set. Nothing is
+            sent from this page.
           </p>
         </div>
         <div className="actions">
@@ -39,14 +39,14 @@ export default async function ChannelPushPage() {
       </div>
 
       <div className="card card-pad mt-[18px] mb-[18px]">
-        <div className="label text-[9.5px] mb-3.5">Simulate · build a push payload</div>
+        <div className="label text-[9.5px] mb-3.5">Build a preview</div>
         <SimulatePushFormDs ruleSets={sets.map((s) => ({ id: s.id, name: s.name }))} />
       </div>
 
       <div className="flex items-baseline justify-between mb-2.5">
         <span className="label text-[9.5px]">History</span>
         <span className="font-mono text-[11px] text-ink-4">
-          {events.length} event{events.length === 1 ? "" : "s"}
+          {events.length} preview{events.length === 1 ? "" : "s"}
         </span>
       </div>
       <div className="card overflow-hidden">
@@ -64,7 +64,7 @@ export default async function ChannelPushPage() {
             {events.length === 0 && (
               <tr>
                 <td colSpan={5} className="text-center text-ink-3 py-6">
-                  No events yet — simulate a push above.
+                  No previews yet. Build one above.
                 </td>
               </tr>
             )}
@@ -77,7 +77,7 @@ export default async function ChannelPushPage() {
                   {e.dateStart} → {e.dateEnd}
                 </td>
                 <td>
-                  <HandoffBadge tone={eventTone(e.status)}>{e.status}</HandoffBadge>
+                  <HandoffBadge tone={eventTone(e.status)}>{e.status === "simulated" ? "Preview, not sent" : e.status}</HandoffBadge>
                 </td>
               </tr>
             ))}

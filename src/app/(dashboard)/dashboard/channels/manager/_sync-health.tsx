@@ -50,7 +50,7 @@ export function SyncHealth({ rows }: { rows: ConnectionSyncHealth[] }) {
         ...prev,
         [connectionId]: {
           ok: res.ok,
-          text: res.ok ? "Retried (simulated)" : res.error ?? "Retry failed",
+          text: res.ok ? res.message ?? "Done" : res.error,
         },
       }));
     });

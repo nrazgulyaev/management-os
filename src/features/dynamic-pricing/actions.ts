@@ -640,7 +640,9 @@ export async function simulateChannelPushAction(
     createdBy: me?.id ?? null,
     organizationId,
   });
+  if (!out.id) return { ok: false, error: "Rule set not found." };
   await recordAuditEvent({
+    organizationId,
     actorUserId: me?.id ?? null,
     action: "dynamic_pricing.channel_push.simulate",
     entityType: "channel_push_event",

@@ -1,3 +1,4 @@
+import { baliDate } from "@/features/availability/villa-availability";
 import Link from "next/link";
 import {
   Kpi,
@@ -65,10 +66,9 @@ const BLOCK_TONE: Record<
   internal_hold: "ink",
 };
 
-function startOfTodayUtc() {
-  const d = new Date();
-  d.setUTCHours(0, 0, 0, 0);
-  return d;
+/** Today in Bali; the grid draws its columns as UTC days. */
+function startOfToday() {
+  return new Date(`${baliDate()}T00:00:00.000Z`);
 }
 
 function fmtDay(ms: number): string {
@@ -87,7 +87,7 @@ function dayLabel(ms: number): string {
 }
 
 export default async function AvailabilityPage() {
-  const winStart = startOfTodayUtc();
+  const winStart = startOfToday();
   const winStartMs = winStart.getTime();
   const winEnd = new Date(winStartMs + DAYS * DAY_MS);
   const tonightEnd = new Date(winStartMs + DAY_MS);

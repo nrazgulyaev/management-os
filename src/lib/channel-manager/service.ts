@@ -910,7 +910,9 @@ export async function syncInventoryForConnection(
   if (!connection) {
     return zeroOrchestrationResult({ error: "connection not found" });
   }
-  if (connection.status !== "active") {
+  // A person may retry a connection that is in error; schedules leave it alone.
+  const retrying = connection.status === "error" && opts.triggerSource === "manual";
+  if (connection.status !== "active" && !retrying) {
     return zeroOrchestrationResult({
       error: `connection status ${connection.status} — skipping`,
     });
@@ -1031,7 +1033,9 @@ export async function syncRatesForConnection(
   if (!connection) {
     return zeroOrchestrationResult({ error: "connection not found" });
   }
-  if (connection.status !== "active") {
+  // A person may retry a connection that is in error; schedules leave it alone.
+  const retrying = connection.status === "error" && opts.triggerSource === "manual";
+  if (connection.status !== "active" && !retrying) {
     return zeroOrchestrationResult({
       error: `connection status ${connection.status} — skipping`,
     });
@@ -1165,6 +1169,12 @@ export async function pullAndIngestReservationsForConnection(
       ...zeroOrchestrationResult({
         error: `credentials could not be decrypted: ${err instanceof Error ? err.message : String(err)}`,
       }),
+      ingestionOutcomes: [],
+    };
+  }
+  if (!credsResolved) {
+    return {
+      ...zeroOrchestrationResult({ error: "Not connected: this connection has no credentials. Nothing was read." }),
       ingestionOutcomes: [],
     };
   }

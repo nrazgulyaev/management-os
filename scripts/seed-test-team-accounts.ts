@@ -45,7 +45,8 @@ const ARCONIQUE_ORG_ID = "08e669f9-4298-4cd7-8cf6-c0ac7b092e14";
 interface TeamAccount {
   displayName: string;
   email: string;
-  password: string;
+  /** Env variable holding the password. This repository never holds one. */
+  passwordEnv: string;
   roleKey: "cfo_accountant" | "qs_analyst" | "site_supervisor";
   /** Operator-facing label for the docs printout */
   label: string;
@@ -55,25 +56,33 @@ const ACCOUNTS: TeamAccount[] = [
   {
     displayName: "Ali (test bookkeeper)",
     email: "ali-test@arconique.local",
-    password: "ArcAli-2026-bookkeeper",
+    passwordEnv: "TEST_ACCOUNT_PASSWORD_ALI",
     roleKey: "cfo_accountant",
     label: "bookkeeper",
   },
   {
     displayName: "Sutanti (test QS / cost analyst)",
     email: "sutanti-test@arconique.local",
-    password: "ArcSutanti-2026-qscost",
+    passwordEnv: "TEST_ACCOUNT_PASSWORD_SUTANTI",
     roleKey: "qs_analyst",
     label: "cost_analyst",
   },
   {
     displayName: "NG (test site supervisor)",
     email: "ng-test@arconique.local",
-    password: "ArcNG-2026-sitemanager",
+    passwordEnv: "TEST_ACCOUNT_PASSWORD_NG",
     roleKey: "site_supervisor",
     label: "site_supervisor",
   },
 ];
+
+function passwordOf(acct: TeamAccount): string {
+  const value = process.env[acct.passwordEnv];
+  if (!value || value.length < 12) {
+    throw new Error(`Set ${acct.passwordEnv} (at least 12 characters) in .env.local first`);
+  }
+  return value;
+}
 
 interface Args {
   wipe: boolean;
@@ -107,6 +116,8 @@ async function main(): Promise<void> {
     );
     process.exit(1);
   }
+  // Before anything is wiped or written.
+  ACCOUNTS.forEach(passwordOf);
   const sb = createClient(url, serviceKey, { auth: { persistSession: false } });
   const db = getDb();
 
@@ -171,7 +182,7 @@ async function main(): Promise<void> {
     } else {
       const { data: created, error: createErr } = await sb.auth.admin.createUser({
         email: acct.email,
-        password: acct.password,
+        password: passwordOf(acct),
         email_confirm: true,
         user_metadata: {
           display_name: acct.displayName,
@@ -308,7 +319,7 @@ async function main(): Promise<void> {
     console.log(`
   ${row?.status ?? "✗"} ${acct.displayName}
     email:    ${acct.email}
-    password: ${acct.password}
+    password: the value of ${acct.passwordEnv}
     role:     ${acct.roleKey} (${acct.label})
     app_user: ${row?.appUserId ?? "—"}
     sign-in:  https://management.arconique.com/login (or development.* for cabinets)`);

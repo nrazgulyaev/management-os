@@ -132,7 +132,8 @@ export async function listAvailableVillas(opts: {
   // leak villas from other tenants.
   const organizationId = await requireOrgId();
   const villaFilters = [
-    eq(villas.status, "active"),
+    // `status` also carries the day-to-day state (ready, occupied, cleaning…).
+    notInArray(villas.status, ["archived", "out_of_service"]),
     eq(projectsTable.organizationId, organizationId),
   ];
   if (opts.projectId) villaFilters.push(eq(villas.projectId, opts.projectId));
