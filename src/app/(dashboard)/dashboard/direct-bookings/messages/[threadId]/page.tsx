@@ -7,6 +7,7 @@ import {
   AdminReplyForm,
   AdminSetThreadStatusButton,
 } from "@/components/direct-booking/guest-status-buttons";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Direct booking thread" };
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ export default async function GuestMessageThreadPage({
   params: Promise<{ threadId: string }>;
 }) {
   const { threadId } = await params;
+  notFoundUnlessUuid(threadId);
   const data = await getAdminThreadById(threadId);
   if (!data) notFound();
   const { thread, messages } = data;

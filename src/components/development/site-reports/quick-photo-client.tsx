@@ -24,8 +24,8 @@ const LAST_PROJECT_KEY = "arconique:quick-photo:project";
  * signed-URL pipeline (idempotent on its client id) when the connection returns.
  */
 export function QuickPhotoClient({
-  projects, units, report,
-}: { projects: QuickPhotoProject[]; units: QuickPhotoUnit[]; report: QuickPhotoReport | null }) {
+  projects, units, report, viewerId,
+}: { projects: QuickPhotoProject[]; units: QuickPhotoUnit[]; report: QuickPhotoReport | null; viewerId?: string }) {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
@@ -50,8 +50,8 @@ export function QuickPhotoClient({
       await queueOfflinePhoto({
         blob,
         metadata: report
-          ? { siteReportId: report.id, description, takenAt: new Date().toISOString() }
-          : { projectId, villaId: villaId || undefined, location: location.trim() || undefined, description, takenAt: new Date().toISOString() },
+          ? { owner: viewerId, siteReportId: report.id, description, takenAt: new Date().toISOString() }
+          : { owner: viewerId, projectId, villaId: villaId || undefined, location: location.trim() || undefined, description, takenAt: new Date().toISOString() },
       });
       if (!report) window.localStorage.setItem(LAST_PROJECT_KEY, projectId);
       await requestBackgroundSync();

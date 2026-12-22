@@ -4,7 +4,8 @@ import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { listMyVillas } from "@/features/owner-portal/owner-portal-queries";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { enforcePortalProduct } from "@/features/auth/products-access";
-import { getOrgBranding } from "@/lib/branding/branding-queries";
+import { getOrgBranding, getViewerOrgBranding } from "@/lib/branding/branding-queries";
+import { brandedLayoutMetadata } from "@/lib/branding/portal-metadata";
 import { OrgBrandingScope } from "@/components/branding/org-branding";
 
 /**
@@ -21,6 +22,10 @@ import { OrgBrandingScope } from "@/components/branding/org-branding";
  */
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata() {
+  return brandedLayoutMetadata(await getViewerOrgBranding(), {}, "");
+}
 
 export default async function OwnerLayout({
   children,

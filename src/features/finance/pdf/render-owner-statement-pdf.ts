@@ -47,17 +47,18 @@ export async function renderOwnerStatementPdf(
     : null;
 
   // Cast to the DocumentProps element type that `renderToBuffer` expects.
+  // getOwnerStatementById is scoped by requireOrgId(), so this IS the statement's org.
+  const brand = await getOrgBranding(await requireOrgId());
   const element = React.createElement(OwnerStatementPdf, {
     statement,
     lines,
     audience: opts.audience,
     generatedAt,
     explanationSnapshot,
-    // getOwnerStatementById is scoped by requireOrgId(), so this IS the statement's org.
-    brand: await getOrgBranding(await requireOrgId()),
+    brand,
   }) as React.ReactElement<DocumentProps>;
 
   const buffer = await renderToBuffer(element);
 
-  return { buffer, filename: statementPdfFilename(statement) };
+  return { buffer, filename: statementPdfFilename(statement, brand.displayName) };
 }

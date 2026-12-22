@@ -1,3 +1,4 @@
+import { getHoldTokenBranding } from "@/lib/branding/branding-queries";
 import { notFound, redirect } from "next/navigation";
 import { Section } from "@/components/ui/section";
 import { Badge } from "@/components/ui/badge";
@@ -32,7 +33,7 @@ export default async function BookingHoldPage({
     redirect(`/book/hold/${token}/status`);
   }
   return (
-    <GuestShell villaName={view.villa.label} dates={`${view.checkIn} → ${view.checkOut}`}>
+    <GuestShell brand={await getHoldTokenBranding(token)} villaName={view.villa.label} dates={`${view.checkIn} → ${view.checkOut}`}>
       <div className="flex flex-col gap-8">
         <header className="flex flex-col gap-2">
           <span className="text-[11px] uppercase tracking-widest text-ink-tertiary">
@@ -69,6 +70,7 @@ export default async function BookingHoldPage({
         </Section>
         <Section eyebrow="Your details" title="Contact">
           <CheckoutForm
+            brandName={(await getHoldTokenBranding(token)).displayName}
             token={token}
             holdCode={view.holdCode}
             defaultGuestCount={view.guestCount}

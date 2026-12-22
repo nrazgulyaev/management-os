@@ -1,3 +1,4 @@
+import { getStayTokenBranding } from "@/lib/branding/branding-queries";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { GuestShell } from "@/components/layout/guest-shell";
@@ -89,7 +90,7 @@ export default async function VerifyPage({
   const hasContact = Boolean(status.recipientMasked);
 
   return (
-    <GuestShell villaName={villaLabel} dates={dateRange}>
+    <GuestShell brand={await getStayTokenBranding(token)} villaName={villaLabel} dates={dateRange}>
       <div className="flex flex-col gap-6">
         <VerificationForm
           token={token}

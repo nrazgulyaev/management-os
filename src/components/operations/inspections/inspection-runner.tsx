@@ -53,11 +53,18 @@ export function InspectionRunner({ inspection, viewerId }: { inspection: Inspect
   const readOnly = inspection.status !== "in_progress";
   const locked = readOnly || q.summary.completionQueued;
   const score = scoreInspection(items);
+  // Items whose note is being typed and is not queued yet.
+  const typing = useRef(new Set<string>());
   const patch = (id: string, p: Partial<InspectionItemRow>) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)));
 
   // Unsynced local answers/photos win over the (possibly stale) server render.
   useEffect(() => {
-    setItems((xs) => overlayInspectionItems(xs, q.ops, q.photos, inspection.id, viewerId));
+    // The queue is re-read at any time: it must not wipe a note still being typed.
+    setItems((xs) =>
+      overlayInspectionItems(xs, q.ops, q.photos, inspection.id, viewerId).map((it, i) =>
+        typing.current.has(it.id) ? { ...it, note: xs[i].note } : it,
+      ),
+    );
   }, [q.ops, q.photos, inspection.id, viewerId]);
   // Completion finished syncing while this page is open: pull the final state.
   const hadCompletion = useRef(false);
@@ -84,10 +91,16 @@ export function InspectionRunner({ inspection, viewerId }: { inspection: Inspect
     setBusy(it.id);
     start(async () => {
       const small = await shrink(f);
-      await queueOfflinePhoto({
-        blob: small,
-        metadata: { target: "inspection_item", targetId: it.id, group: inspection.id, owner: viewerId, fileName: "photo.jpg" },
-      });
+      try {
+        await queueOfflinePhoto({
+          blob: small,
+          metadata: { target: "inspection_item", targetId: it.id, group: inspection.id, owner: viewerId, fileName: "photo.jpg" },
+        });
+      } catch {
+        setMsg("The photo could not be saved on this device. Free some space and take it again.");
+        setBusy(null);
+        return;
+      }
       patch(it.id, { hasPhoto: true });
       wakeSync();
       setBusy(null);
@@ -96,7 +109,7 @@ export function InspectionRunner({ inspection, viewerId }: { inspection: Inspect
   };
   const saveNote = (it: InspectionItemRow) => {
     if (it.result === "pending" || locked) return;
-    void queueItem(it, it.result as "pass" | "fail" | "na", it.note);
+    void queueItem(it, it.result as "pass" | "fail" | "na", it.note).then(() => typing.current.delete(it.id));
   };
   const raise = (it: InspectionItemRow, kind: "maintenance" | "damage", cause?: "wear" | "guest") => {
     if (!q.online) { setMsg("Raising a ticket needs a connection."); return; }
@@ -182,7 +195,7 @@ export function InspectionRunner({ inspection, viewerId }: { inspection: Inspect
               {readOnly && <div className="text-[13px] text-ink-2">{it.result === "pass" ? "Pass" : it.result === "fail" ? "Fail" : it.result === "na" ? "N/A" : "Not answered"}{it.hasPhoto ? " · photo" : ""}</div>}
               {(it.result === "fail" || it.note) && (
                 <textarea className={textareaCls} rows={2} placeholder="Note (what is wrong?)" value={it.note ?? ""} disabled={locked}
-                  onChange={(e) => patch(it.id, { note: e.target.value })} onBlur={() => saveNote(it)} />
+                  onChange={(e) => { typing.current.add(it.id); patch(it.id, { note: e.target.value }); }} onBlur={() => saveNote(it)} />
               )}
               {it.result === "fail" && (
                 <div className="flex flex-col gap-2">

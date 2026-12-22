@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -34,9 +36,11 @@ import {
 } from "@/lib/development/constants/investor-constants";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
-export const metadata: Metadata = {
-  title: "Commitment · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Commitment · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function CommitmentDetailPage({
@@ -44,6 +48,7 @@ export default async function CommitmentDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const { id } = await params;
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
@@ -162,7 +167,7 @@ export default async function CommitmentDetailPage({
             <p className="text-sm text-ink-3">This commitment can no longer be signed.</p>
           ) : pendingRequest ? (
             <p className="text-sm text-ink-2">
-              Arconique sent you this subscription agreement for signature with a one-time-code check.{" "}
+              {brandName} sent you this subscription agreement for signature with a one-time-code check.{" "}
               <Link href={`/investor-portal/esign/${pendingRequest.id}`} className="font-semibold text-amber-deep">
                 Review and sign →
               </Link>

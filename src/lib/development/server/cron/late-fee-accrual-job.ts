@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   contractGroups,
@@ -60,7 +60,7 @@ export async function runDevOsLateFeeAccrual(
       .where(
         and(
           eq(lateFeeRules.isActive, true),
-          sql`${lateFeeRules.projectId} = ANY(${projectIds})`,
+          inArray(lateFeeRules.projectId, projectIds),
         ),
       );
     for (const r of rules) ruleByProject.set(r.projectId, r);

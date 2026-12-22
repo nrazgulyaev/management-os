@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { guestStayTokenVerifications } from "@/lib/db/schema/guest-stay-security";
@@ -237,7 +238,7 @@ export async function issueVerificationCode(
                 : "in_app",
         templateKey: "guest_stay.verification_code",
         title: "Your stay verification code",
-        body: `Your Arconique stay verification code is ${code}. It expires in 10 minutes.`,
+        body: `Your ${(await getOrgBranding(tokenRow.organizationId)).displayName} stay verification code is ${code}. It expires in 10 minutes.`,
         payload: {
           recipient,
           recipientMasked,

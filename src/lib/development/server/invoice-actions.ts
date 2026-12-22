@@ -13,8 +13,11 @@ import { documents } from "@/lib/db/schema/documents";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { DEVELOPMENT_APP_PATH } from "@/lib/development/constants";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { renderInvoicePdfFromInvoice } from "@/lib/development/pdf/render-invoice-pdf";
 import { sendDevOsEmail } from "./email";
+import { getInvoiceSettings } from "./invoice-settings";
+import { INVOICE_SETTINGS_PATH, missingForSending } from "../invoice-settings-pure";
 import { contacts } from "@/lib/db/schema/contacts";
 
 /**
@@ -257,7 +260,7 @@ const sendInvoiceSchema = z.object({
  */
 export async function sendInvoice(
   formData: FormData,
-): Promise<{ ok: boolean; error?: string; deliveryId?: string }> {
+): Promise<{ ok: boolean; error?: string; settingsHref?: string; deliveryId?: string }> {
   const parsed = sendInvoiceSchema.safeParse({
     invoiceId: formData.get("invoiceId"),
     recipientEmail: formData.get("recipientEmail") || undefined,
@@ -292,6 +295,19 @@ export async function sendInvoice(
     .limit(1);
   if (!ownerGroup) return { ok: false, error: "Invoice not found." };
 
+  if (invoiceRow.status === "void") return { ok: false, error: "This invoice is void." };
+
+  // A buyer is never asked to pay without knowing who to pay and where.
+  const settings = await getInvoiceSettings(organizationId);
+  const missing = missingForSending(settings);
+  if (missing.length > 0) {
+    return {
+      ok: false,
+      error: `Invoice not sent: add your ${missing.join(" and ")} first.`,
+      settingsHref: INVOICE_SETTINGS_PATH,
+    };
+  }
+
   // Resolve recipient email.
   let recipient = parsed.data.recipientEmail;
   const recipientContactId: string | null = invoiceRow.contactId;
@@ -319,7 +335,19 @@ export async function sendInvoice(
     return { ok: false, error: `PDF generation failed: ${pdfResult.error}` };
   }
 
-  const subject = `Invoice ${invoiceRow.invoiceNumber} — Arconique`;
+  // Rendered now, so the attachment carries the current bank details and reads
+  // "Sent" instead of "Draft".
+  const sentAt = new Date();
+  const issuedAt = invoiceRow.issuedAt ?? sentAt;
+  const pdf = await renderInvoicePdfFromInvoice(invoiceRow.id, {
+    status: invoiceRow.status === "draft" ? "sent" : invoiceRow.status,
+    issuedAt,
+  });
+  if (!pdf) return { ok: false, error: "Could not render invoice (data missing)." };
+
+  const brand = await getOrgBranding(organizationId);
+  const seller = brand.isCustom ? brand.displayName : settings!.legalName!;
+  const subject = `Invoice ${invoiceRow.invoiceNumber} — ${seller}`;
   const intro =
     "Please find attached the invoice for your contract milestone. Use the reference on the invoice when initiating the payment.";
 
@@ -328,6 +356,11 @@ export async function sendInvoice(
     subject,
     bodyText: intro,
     bodyHtml: `<p>${intro}</p>`,
+    fromName: seller.replace(/[<>",]/g, " "),
+    replyTo: settings!.billingEmail ?? undefined,
+    attachments: [
+      { filename: pdf.filename, content: pdf.buffer.toString("base64"), contentType: "application/pdf" },
+    ],
     metadata: {
       triggerEntityType: "invoice",
       triggerEntityId: invoiceRow.id,
@@ -348,7 +381,8 @@ export async function sendInvoice(
     .update(invoices)
     .set({
       status: sendResult.status === "sent" ? "sent" : invoiceRow.status,
-      sentAt: sendResult.status === "sent" ? new Date() : invoiceRow.sentAt,
+      sentAt: sendResult.status === "sent" ? sentAt : invoiceRow.sentAt,
+      issuedAt: sendResult.status === "sent" ? issuedAt : invoiceRow.issuedAt,
       sentTo: recipient,
       updatedAt: new Date(),
     })

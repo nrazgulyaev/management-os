@@ -632,6 +632,6 @@ export const config = {
     // /manifest.json or /icons/* to `/` (defaultLanding), so the browser
     // receives HTML when it expects JSON / an image and surfaces a
     // "Manifest: Syntax error" or broken icon.
-    "/((?!_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|robots\\.txt|sitemap\\.xml|icons/|landing/|os/).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|robots\\.txt|sitemap\\.xml|icons/|fonts/|landing/|os/).*)",
   ],
 };

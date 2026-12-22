@@ -4,19 +4,16 @@
 // caching to prevent leakage on a stolen device.
 
 // v2: purge v1 caches (v1 served cached authenticated pages before the network).
-const CACHE_VERSION = "arconique-v2";
+// v3: purge v2 caches (v2 precached signed-in pages at install and kept them
+// across sign-out).
+const CACHE_VERSION = "arconique-v3";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const PHOTO_QUEUE = "arconique-photo-queue";
 
-const STATIC_ASSETS = [
-  "/",
-  "/development-os/dashboard",
-  "/development-os/cabinets/site-supervisor",
-  "/development-os/site-reports",
-  "/development-os/qa-qc",
-  "/manifest.json",
-];
+// Public files only: the static cache survives sign-out, so it must never hold a
+// page rendered for a signed-in user.
+const STATIC_ASSETS = ["/manifest.json"];
 
 // Routes that MUST NOT be cached (sensitive financial data).
 const SENSITIVE_PATTERNS = [
@@ -81,7 +78,36 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "CLEAR_USER_CACHE") {
     event.waitUntil(caches.delete(DYNAMIC_CACHE));
   }
+  if (event.data && event.data.type === "CACHE_PAGE") {
+    event.waitUntil(cachePageForOffline(event.data.url, event.data.assets || []));
+  }
 });
+
+// The first visit to a page happens before the worker controls it (and in-app
+// navigation only fetches RSC payloads), so the page asks for its own HTML and
+// build assets to be stored; otherwise it would not open offline.
+async function cachePageForOffline(pageUrl, assets) {
+  const isOwn = (u) => new URL(u, self.location.origin).origin === self.location.origin;
+  const statics = await caches.open(STATIC_CACHE);
+  await Promise.all(
+    assets
+      .filter((u) => isOwn(u) && new URL(u).pathname.startsWith("/_next/static/"))
+      .map(async (u) => {
+        if (!(await statics.match(u))) await statics.add(u).catch(() => {});
+      }),
+  );
+  if (!pageUrl || !isOwn(pageUrl) || isSensitive(pageUrl)) return;
+  try {
+    const response = await fetch(pageUrl, { credentials: "same-origin" });
+    // A redirect means this is not the page (e.g. the session ended).
+    if (response.ok && !response.redirected) {
+      const cache = await caches.open(DYNAMIC_CACHE);
+      await cache.put(pageUrl, response);
+    }
+  } catch (e) {
+    // Offline: keep whatever is already cached.
+  }
+}
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
@@ -91,6 +117,20 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (request.method !== "GET") return;
+
+  // Showing the sign-in page means the identity may change (session expired, a
+  // different person about to sign in): drop the previous user's pages. Not on
+  // a prefetch, and not offline (nobody can sign in then).
+  if (
+    url.origin === self.location.origin &&
+    url.pathname === "/login" &&
+    isPageRequest(request, url) &&
+    !request.headers.get("Next-Router-Prefetch") &&
+    self.navigator.onLine !== false
+  ) {
+    event.waitUntil(caches.delete(DYNAMIC_CACHE));
+    return;
+  }
 
   if (isSensitive(url.toString())) {
     // Network-only — never cache.
@@ -109,8 +149,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (request.destination === "image" || request.destination === "font") {
+  // Hashed build output is immutable and holds no user data.
+  if (url.origin === self.location.origin && url.pathname.startsWith("/_next/static/")) {
     event.respondWith(cacheFirst(request, STATIC_CACHE));
+    return;
+  }
+
+  // Other images can be user content: keep them in the cache sign-out clears.
+  if (request.destination === "image" || request.destination === "font") {
+    event.respondWith(cacheFirst(request, DYNAMIC_CACHE));
     return;
   }
 
@@ -120,7 +167,8 @@ self.addEventListener("fetch", (event) => {
 async function networkFirst(request, cacheName) {
   try {
     const response = await fetch(request);
-    if (response.ok) {
+    // Never file a followed redirect (e.g. the sign-in page) under this URL.
+    if (response.ok && !response.redirected) {
       const cache = await caches.open(cacheName);
       cache.put(request, response.clone());
     }

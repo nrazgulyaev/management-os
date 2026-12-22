@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  * otherwise photos go to the project photo inbox.
  */
 export default async function QuickPhotoPage({ searchParams }: { searchParams: Promise<{ reportId?: string }> }) {
-  await requireInternalUser();
+  const viewerId = (await requireInternalUser()).appUser?.id;
   const orgId = await requireOrgId();
   const { reportId } = await searchParams;
   const [projects, units] = await Promise.all([listProjectOptions(orgId), listUnitOptions(orgId)]);
@@ -30,6 +30,7 @@ export default async function QuickPhotoPage({ searchParams }: { searchParams: P
 
   return (
     <QuickPhotoClient
+      viewerId={viewerId}
       projects={projects}
       units={units.map((u) => ({ id: u.id, projectId: u.projectId, name: u.name }))}
       report={report}

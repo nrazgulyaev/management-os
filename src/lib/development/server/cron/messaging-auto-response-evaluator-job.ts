@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, isNotNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, lt, sql, inArray } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import {
   autoResponseRules,
@@ -97,7 +97,7 @@ export async function runMessagingAutoResponseEvaluator(
             eq(conversationThreads.status, "active"),
             isNotNull(conversationThreads.lastInboundAt),
             lt(conversationThreads.lastInboundAt, cutoff),
-            sql`${conversationThreads.primaryChannel} = ANY(${rule.channels})`,
+            inArray(conversationThreads.primaryChannel, rule.channels),
           ),
         )
         .limit(50);

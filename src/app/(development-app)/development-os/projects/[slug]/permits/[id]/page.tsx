@@ -8,6 +8,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { getPermit } from "@/lib/development/server/permits/permit-actions";
 import { PermitStatusControl, PermitAttachDocument } from "./_controls";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Permit · Development OS" };
 export const dynamic = "force-dynamic";
@@ -30,6 +31,7 @@ export default async function PermitDetailPage({
   params: Promise<{ slug: string; id: string }>;
 }) {
   const { slug, id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) {
     return (

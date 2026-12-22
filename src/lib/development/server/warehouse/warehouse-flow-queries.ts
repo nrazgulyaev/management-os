@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { requireDb } from "@/lib/db/client";
 import {
@@ -317,7 +317,7 @@ export async function listTodayPicksByDestination(
       and(
         eq(devOsInventoryMovements.organizationId, organizationId),
         sql`${devOsInventoryMovements.movementDate} = CURRENT_DATE`,
-        sql`${devOsInventoryMovements.movementType} = ANY(${ISSUE_TYPES})`,
+        inArray(devOsInventoryMovements.movementType, ISSUE_TYPES),
       ),
     );
 

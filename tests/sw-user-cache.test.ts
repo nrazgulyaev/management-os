@@ -26,3 +26,11 @@ test("sw: field-op / photo IndexedDB queues are not cleared on identity change",
   const clearBlock = sw.slice(sw.indexOf("function isIdentityChange"), sw.indexOf('self.addEventListener("fetch"'));
   assert.doesNotMatch(clearBlock, /indexedDB\.deleteDatabase/);
 });
+
+test("sw: the install-time (sign-out surviving) cache holds public files only", () => {
+  assert.match(sw, /const STATIC_ASSETS = \["\/manifest\.json"\];/);
+});
+
+test("sw: the sign-in page drops the previous user's cached pages", () => {
+  assert.match(sw, /url\.pathname === "\/login"[\s\S]{0,200}caches\.delete\(DYNAMIC_CACHE\)/);
+});

@@ -13,6 +13,7 @@ import {
 import { ownerStatements } from "@/lib/db/schema/finance";
 import { owners } from "@/lib/db/schema/ownership";
 import { isEmailConfigured, sendEmail } from "@/features/email/email-service";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { statementReady } from "@/features/email/templates";
 
 /**
@@ -191,7 +192,9 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
                   "en",
                   { month: "long", year: "numeric", timeZone: "UTC" },
                 );
+                const senderBrand = await getOrgBranding(org.id);
                 const tpl = statementReady({
+                  brandName: senderBrand.isCustom ? senderBrand.displayName : null,
                   ownerFirstName: ownerRow.name?.split(" ")[0] ?? "there",
                   monthLabel,
                   villaCode: null,

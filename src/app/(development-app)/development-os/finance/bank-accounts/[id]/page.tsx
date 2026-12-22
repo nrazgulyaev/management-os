@@ -16,6 +16,7 @@ import {
 import { safeQuery } from "@/lib/development/safe-query";
 import { BankAccountControls } from "./_account-controls";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 /** minor (string) → MAJOR-unit string for prefilling the controls. */
 function minorToMajorString(minor: string | null, currency: string): string {
@@ -35,6 +36,7 @@ export default async function BankAccountDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const db = getDb();
   if (!db) {
     return (

@@ -59,7 +59,7 @@ export default async function CapitalCallsListPage() {
             <CapitalCallCard
               key={c.id}
               href={`/development-os/cfo/capital-calls/${c.id}`}
-              ref={c.ref}
+              refCode={c.ref}
               projectLabel={c.projectLabel}
               totalUsdMinor={c.totalUsdMinor}
               receivedUsdMinor={c.receivedUsdMinor}

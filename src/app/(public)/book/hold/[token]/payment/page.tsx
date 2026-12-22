@@ -1,3 +1,4 @@
+import { getHoldTokenBranding } from "@/lib/branding/branding-queries";
 import { notFound } from "next/navigation";
 import { GuestShell } from "@/components/layout/guest-shell";
 import { Section } from "@/components/ui/section";
@@ -31,6 +32,7 @@ export default async function HoldPaymentPage({
   );
   return (
     <GuestShell
+      brand={await getHoldTokenBranding(token)}
       villaName={hold.villa.label}
       dates={`${hold.checkIn} → ${hold.checkOut}`}
     >

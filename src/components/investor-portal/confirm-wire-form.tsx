@@ -14,9 +14,11 @@ import { Input } from "@/components/ui/input";
  * reconciles against the bank statement.
  */
 export function ConfirmWireForm({
+  brandName,
   allocationId,
   allocatedLabel,
 }: {
+  brandName: string;
   allocationId: string;
   allocatedLabel: string;
 }) {
@@ -41,7 +43,7 @@ export function ConfirmWireForm({
       });
       if (res.ok) {
         setSuccess(
-          "Wire confirmation recorded. Arconique finance will reconcile it against the incoming transfer.",
+          `Wire confirmation recorded. ${brandName} finance will reconcile it against the incoming transfer.`,
         );
         setWireRef("");
         router.refresh();
@@ -86,7 +88,7 @@ export function ConfirmWireForm({
       {error && <p className="text-xs text-danger">{error}</p>}
       <p className="text-[11px] text-ink-tertiary">
         This records that you have sent the wire for your slice of this capital
-        call. No payment is taken here — Arconique finance reconciles the
+        call. No payment is taken here — {brandName} finance reconciles the
         confirmation against the incoming bank transfer.
       </p>
     </form>

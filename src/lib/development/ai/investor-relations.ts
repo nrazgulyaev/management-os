@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { and, desc, eq, sum } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
@@ -212,6 +213,8 @@ export async function draftInvestorResponse(
   ]);
 
   // Project names for the projects this investor is in.
+  const brandName = (await getOrgBranding(investor.organizationId)).displayName;
+
   const projectIds = [
     ...new Set(commitmentRows.map((c) => c.projectId).filter(Boolean)),
   ] as string[];
@@ -295,7 +298,7 @@ export async function draftInvestorResponse(
   try {
     providerResp = await provider.complete({
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: SYSTEM_PROMPT.replaceAll("Arconique", brandName) },
         { role: "user", content: userPrompt },
       ],
       maxTokens: 1200,
@@ -325,7 +328,7 @@ export async function draftInvestorResponse(
         investor.legalName,
         responseLanguage,
         contextSummary,
-      );
+      ).replace("Arconique Investor Relations Team", `${brandName} Investor Relations Team`);
 
   // 6) Cost + draft persist.
   const cost = computeCallCost({

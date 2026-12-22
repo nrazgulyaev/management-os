@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Download, FileText } from "lucide-react";
@@ -10,9 +12,11 @@ import { getPortalStrings } from "@/lib/investor-portal/translations";
 import { PortalShell } from "@/components/investor-portal/portal-shell";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
-export const metadata: Metadata = {
-  title: "Documents · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Documents · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 /** Filename extension chip shown on each doc tile. */
@@ -64,6 +68,7 @@ function groupDocuments(docs: InvestorDocumentRow[]): DocGroup[] {
 }
 
 export default async function PortalDocumentsPage() {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
   const strings = getPortalStrings(session.reportingLanguage);
@@ -102,7 +107,7 @@ export default async function PortalDocumentsPage() {
               No documents linked yet
             </p>
             <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-ink-tertiary">
-              As Arconique uploads commitment agreements, capital-call notices,
+              As {brandName} uploads commitment agreements, capital-call notices,
               and distribution receipts to your account, they&apos;ll appear
               here. You&apos;ll receive a notification per upload.
             </p>

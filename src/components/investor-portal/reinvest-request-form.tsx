@@ -16,10 +16,12 @@ import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
  * money moves on submit. Manual settlement only (PSP deferred to launch).
  */
 export function ReinvestRequestForm({
+  brandName,
   sourceProjectId,
   availableMinor,
   targetProjects,
 }: {
+  brandName: string;
   /** Retained for call-site compatibility; the action resolves the
    * investor from the portal session and ignores any client value. */
   investorId?: string;
@@ -70,7 +72,7 @@ export function ReinvestRequestForm({
           investorNotes: notes || null,
         });
         setSuccess(
-          `Request ${out.requestCode} submitted. The Arconique team will review and execute.`,
+          `Request ${out.requestCode} submitted. The ${brandName} team will review and execute.`,
         );
         setAmount("");
         setNotes("");
@@ -141,7 +143,7 @@ export function ReinvestRequestForm({
       </Button>
       {error && <p className="text-xs text-danger">{error}</p>}
       <p className="text-[11px] text-ink-tertiary">
-        Submitting creates a request — no money moves until Arconique reviews,
+        Submitting creates a request — no money moves until {brandName} reviews,
         approves, and explicitly executes it.
       </p>
     </form>

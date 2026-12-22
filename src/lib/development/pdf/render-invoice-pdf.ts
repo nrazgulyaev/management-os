@@ -17,6 +17,11 @@ import {
   contracts as contractsTable,
   invoices,
 } from "@/lib/db/schema/sales";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
+import { DEFAULT_BRAND_NAME } from "@/lib/branding/branding-pure";
+import { organizations } from "@/lib/db/schema/saas";
+import { hasBankDetails } from "@/lib/development/invoice-settings-pure";
+import { getInvoiceSettings } from "@/lib/development/server/invoice-settings";
 import { InvoicePdf, type InvoicePdfData, type InvoicePdfLineItem } from "./invoice-pdf";
 import type { InvoiceLanguage } from "./invoice-translations";
 import { APP_TIME_ZONE } from "@/lib/timezone";
@@ -35,11 +40,6 @@ import { APP_TIME_ZONE } from "@/lib/timezone";
 export interface RenderInvoiceOptions {
   /** Override the buyer's preferred language. */
   languageOverride?: InvoiceLanguage;
-  /** Optional issuer block override (defaults to a deterministic
-   *  Arconique placeholder until real entity config exists). */
-  issuerOverride?: InvoicePdfData["issuer"];
-  /** Optional bank account override; when null the PDF prints "—". */
-  bankAccountOverride?: InvoicePdfData["bankAccount"];
 }
 
 export interface RenderedInvoice {
@@ -50,24 +50,14 @@ export interface RenderedInvoice {
   invoiceNumber: string;
 }
 
-const DEFAULT_ISSUER: InvoicePdfData["issuer"] = {
-  legalName: "Arconique Development Pte. Ltd.",
-  addressLines: [
-    "Jl. Pantai Berawa No. 88",
-    "Canggu, Bali 80361",
-    "Indonesia",
-  ],
-  taxId: "01.234.567.8-901.000",
-  email: "billing@arconique.com",
-  phone: "+62 361 000 0000",
-};
-
-const DEFAULT_BANK: InvoicePdfData["bankAccount"] = {
-  bankName: "Bank Mandiri (Persero) Tbk",
-  accountName: "Arconique Development Pte. Ltd.",
-  accountNumber: "144-00-0000000-0",
-  swiftBic: "BMRIIDJA",
-};
+async function organizationName(organizationId: string): Promise<string> {
+  const [row] = await getDb()!
+    .select({ name: organizations.name })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId))
+    .limit(1);
+  return row?.name ?? "";
+}
 
 function fmtDate(iso: string | null | undefined, lang: InvoiceLanguage): string {
   if (!iso) return "—";
@@ -98,7 +88,7 @@ function detectLanguage(
 
 export async function renderInvoicePdfFromInvoice(
   invoiceId: string,
-  options: RenderInvoiceOptions = {},
+  options: RenderInvoiceOptions & { status?: string; issuedAt?: Date } = {},
 ): Promise<RenderedInvoice | null> {
   const db = getDb();
   if (!db) return null;
@@ -112,16 +102,14 @@ export async function renderInvoicePdfFromInvoice(
     ...options,
     invoicePresetNumber: invoiceRow.invoiceNumber,
     invoicePresetType: invoiceRow.invoiceType,
-    invoicePresetIssuedAt: invoiceRow.issuedAt
-      ? invoiceRow.issuedAt.toISOString()
-      : new Date().toISOString(),
+    invoicePresetIssuedAt: (invoiceRow.issuedAt ?? options.issuedAt ?? new Date()).toISOString(),
     invoicePresetDueDate: invoiceRow.dueDate,
     invoicePresetCurrency: invoiceRow.currency,
     invoicePresetLanguage: invoiceRow.language as InvoiceLanguage,
     invoicePresetFxRate: Number(invoiceRow.fxRate),
     invoicePresetAmountUsdMinor: invoiceRow.amountUsdMinor,
     invoicePresetAmountIdrMinor: invoiceRow.amountIdrMinor,
-    invoicePresetStatus: invoiceRow.status,
+    invoicePresetStatus: options.status ?? invoiceRow.status,
   });
 }
 
@@ -264,7 +252,32 @@ export async function renderInvoiceFromMilestone(
       ),
     );
 
+  // The seller is the org that owns the contract. Only what that org entered is
+  // printed: nothing about the issuer or its bank is ever defaulted.
+  const brand = await getOrgBranding(groupRow.organizationId);
+  const settings = await getInvoiceSettings(groupRow.organizationId);
+  const issuer: InvoicePdfData["issuer"] = {
+    legalName:
+      settings?.legalName ??
+      brand.legalName ??
+      (brand.displayName !== DEFAULT_BRAND_NAME ? brand.displayName : null) ??
+      (await organizationName(groupRow.organizationId)),
+    addressLines: settings?.address?.split("\n").filter(Boolean) ?? [],
+    taxId: settings?.taxId ?? undefined,
+    email: settings?.billingEmail ?? undefined,
+    phone: settings?.billingPhone ?? undefined,
+  };
+  const bankAccount: InvoicePdfData["bankAccount"] = hasBankDetails(settings)
+    ? {
+        bankName: settings!.bankName!,
+        accountName: settings!.bankAccountName!,
+        accountNumber: settings!.bankAccountNumber!,
+        swiftBic: settings!.bankSwift ?? undefined,
+      }
+    : null;
+
   const data: InvoicePdfData = {
+    brand,
     invoiceNumber: options.invoicePresetNumber ?? `ARC-PREVIEW-${milestoneId.slice(0, 8)}`,
     invoiceType:
       (options.invoicePresetType as InvoicePdfData["invoiceType"]) ??
@@ -288,7 +301,7 @@ export async function renderInvoiceFromMilestone(
       language,
     ),
     generatedAtFormatted: nowIso(),
-    issuer: options.issuerOverride ?? DEFAULT_ISSUER,
+    issuer,
     recipient: {
       fullName: buyerRow.fullName,
       email: buyerRow.email,
@@ -313,10 +326,8 @@ export async function renderInvoiceFromMilestone(
     },
     lineItems,
     grandTotalIdrMinor: grandTotalIdr.toString(),
-    bankAccount:
-      options.bankAccountOverride === undefined
-        ? DEFAULT_BANK
-        : options.bankAccountOverride,
+    bankAccount,
+    paymentNote: settings?.paymentNote,
     reference: `${options.invoicePresetNumber ?? "MS"}-${villaRow.unitCode}-${milestoneRow.sequence}`,
   };
 

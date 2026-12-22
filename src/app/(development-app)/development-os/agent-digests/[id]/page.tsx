@@ -6,6 +6,7 @@ import { requireDb, rowsOf } from "@/lib/db/client";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { getDigestByIdForCurrentUser } from "@/features/digests/queries";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Digest detail · Dev OS" };
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function DevDigestDetailPage({
     redirect("/login?next=/development-os/agent-digests");
   }
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const digest = await getDigestByIdForCurrentUser(id);
   if (!digest) notFound();
 

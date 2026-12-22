@@ -24,7 +24,7 @@ export function RequestStatusBadge({ status }: { status: string }) {
  * (rejected / cancelled) collapse to a single tone-coded note instead of
  * the stepper. Pure server component.
  */
-export function RequestLifecycle({ status }: { status: string }) {
+export function RequestLifecycle({ status, brandName }: { status: string; brandName: string }) {
   const s = status as PortalRequestStatus;
 
   if (s === "rejected" || s === "cancelled") {
@@ -34,7 +34,7 @@ export function RequestLifecycle({ status }: { status: string }) {
         <RequestStatusBadge status={s} />
         <span className="text-ink-tertiary">
           {s === "rejected"
-            ? "The Arconique team declined this request."
+            ? `The ${brandName} team declined this request.`
             : "This request was cancelled before execution."}
         </span>
       </div>

@@ -5,6 +5,7 @@ import { ProgressBar } from "@/components/projects/progress-bar";
 import { NumKpi } from "@/components/projects/num-kpi";
 import { loadCfoCapitalCallDetail } from "@/lib/development/server/investor/cfo-capital-call-reads";
 import { RecordReceiptButton } from "./_receipt-control";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 /**
  * Phase 2.2 dev-02 — Capital call detail.
@@ -24,6 +25,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const c = await loadCfoCapitalCallDetail(id);
   return { title: c ? `${c.ref} · Capital call` : "Capital call" };
 }
@@ -38,6 +40,7 @@ export default async function CapitalCallDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const c = await loadCfoCapitalCallDetail(id);
   if (!c) notFound();
 

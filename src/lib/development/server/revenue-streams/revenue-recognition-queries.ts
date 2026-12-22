@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 import { requireDb, rowsOf } from "@/lib/db/client";
+import { requireOrgId } from "@/features/auth/require-org";
 
 /**
  * Revenue-recognition view (read-side aggregation only — no schema).
@@ -125,6 +126,7 @@ function int(v: string | null | undefined): number {
  */
 export async function getRevenueRecognitionView(): Promise<RecognitionView> {
   const db = requireDb();
+  const organizationId = await requireOrgId();
 
   // 1. Sales / contract cash, split by AJB (notarial transfer) status.
   const salesRes = await db.execute<RawProjectRow>(sql`
@@ -150,6 +152,7 @@ export async function getRevenueRecognitionView(): Promise<RecognitionView> {
     LEFT JOIN contract_groups cg ON cg.project_id = p.id
       AND cg.status <> 'cancelled'
     LEFT JOIN contract_milestones cm ON cm.contract_group_id = cg.id
+    WHERE p.organization_id = ${organizationId}
     GROUP BY p.id, p.name, p.slug
   `);
 
@@ -176,6 +179,7 @@ export async function getRevenueRecognitionView(): Promise<RecognitionView> {
         LIMIT 1
       ) AS stream_currency
     FROM revenue_streams r1
+    WHERE r1.organization_id = ${organizationId}
     GROUP BY project_id
   `);
 
@@ -194,7 +198,8 @@ export async function getRevenueRecognitionView(): Promise<RecognitionView> {
     LEFT JOIN villas v ON v.id = cg.villa_id
     LEFT JOIN contacts c ON c.id = cg.contact_id
     LEFT JOIN contract_milestones cm ON cm.contract_group_id = cg.id
-    WHERE cg.status NOT IN ('cancelled', 'completed')
+    WHERE cg.organization_id = ${organizationId}
+      AND cg.status NOT IN ('cancelled', 'completed')
       AND cg.completed_at IS NULL
     GROUP BY p.name, v.unit_code, c.full_name,
              cg.total_contract_value_usd_minor, cg.status, cg.id

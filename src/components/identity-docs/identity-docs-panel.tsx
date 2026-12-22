@@ -10,6 +10,7 @@ import {
 import {
   IDENTITY_DOC_TYPE_LABEL,
   IDENTITY_STATUS_LABEL,
+  identitySlotLabel,
   type IdentityDocType,
   type IdentityStatus,
   type IdentitySubjectType,
@@ -41,13 +42,11 @@ const TONE: Record<IdentityStatus, string> = {
 export function IdentityDocsPanel({
   subjectType,
   docs,
-  slotLabel,
   storageReady,
   canReview,
 }: {
   subjectType: IdentitySubjectType;
   docs: PanelDoc[];
-  slotLabel: (slot: number) => string;
   storageReady: boolean;
   canReview: boolean;
 }) {
@@ -105,7 +104,7 @@ export function IdentityDocsPanel({
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 text-sm">
                   <div className="font-medium text-ink">
-                    {slotLabel(d.slot)} ·{" "}
+                    {identitySlotLabel(subjectType, d.slot)} ·{" "}
                     {IDENTITY_DOC_TYPE_LABEL[d.docType as IdentityDocType] ?? d.docType}
                   </div>
                   <div className="text-xs text-ink-3">

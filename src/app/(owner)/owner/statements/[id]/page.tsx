@@ -1,3 +1,4 @@
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import {
@@ -28,6 +29,7 @@ import { StatementSourceBreakdown } from "@/components/finance/statement-source-
 import { StatementWarningList } from "@/components/finance/statement-warning-list";
 import { StatementExplanationCard } from "@/components/finance/statement-explanation-card";
 import { StatementLinkedActivity } from "@/components/finance/statement-linked-activity";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Statement" };
 export const dynamic = "force-dynamic";
@@ -37,7 +39,9 @@ export default async function OwnerStatementDetail({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const statement = await getOwnerStatementById(id);
   if (!statement) notFound();
 
@@ -166,7 +170,13 @@ export default async function OwnerStatementDetail({
           fallbackBullets={[]}
         />
         <StatementSourceBreakdown
-          groups={groups.filter((g) => g.ownerVisible)}
+          groups={groups
+            .filter((g) => g.ownerVisible)
+            .map((g) => ({
+              ...g,
+              // Stored at rebuild time with the platform name.
+              groupDescription: g.groupDescription?.replaceAll("through Arconique", `through ${brandName}`) ?? null,
+            }))}
           groupLines={groupLines}
           audience="owner"
         />

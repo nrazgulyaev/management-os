@@ -10,7 +10,7 @@ import { devNotificationDeliveryLog } from "@/lib/db/schema/sales";
 import { env, isResendConfigured } from "@/lib/env";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getOrgBranding } from "@/lib/branding/branding-queries";
-import { brandEmailBodies } from "@/lib/branding/branding-pure";
+import { brandEmailBodies, type OrgBrand } from "@/lib/branding/branding-pure";
 import { getOrganizationByCode } from "./organizations/organization-queries";
 
 /**
@@ -82,6 +82,12 @@ export interface DevOsEmailMessage {
   logBodyText?: string;
   fromName?: string;
   replyTo?: string;
+  /**
+   * White-label override resolved by the caller: a recipient-specific brand, or
+   * `defaultBrand()` for mail Arconique sends in its own name (SaaS billing).
+   * Omit to brand with the sending org.
+   */
+  brand?: OrgBrand;
   /** Extra MIME headers (e.g. List-Unsubscribe for marketing mail). */
   headers?: Record<string, string>;
   attachments?: Array<{
@@ -234,7 +240,13 @@ export async function sendDevOsEmail(
       channel: "email",
       templateName: message.metadata?.templateName ?? "ad_hoc",
       subject: message.subject,
-      body: message.logBodyText ?? message.bodyText,
+      // Attachments are logged by name and size only, never their bytes.
+      body: [
+        message.logBodyText ?? message.bodyText,
+        ...(message.attachments ?? []).map(
+          (a) => `[Attachment: ${a.filename}, ${Buffer.from(a.content, "base64").length} bytes]`,
+        ),
+      ].join("\n"),
       status: "queued",
     })
     .returning({ id: devNotificationDeliveryLog.id });
@@ -259,7 +271,7 @@ export async function sendDevOsEmail(
 
   // White-label: display name + logo header + legal/support footer from the SENDING org's
   // branding (organizationId resolved above, never client input). No custom brand = unchanged.
-  const brand = await getOrgBranding(organizationId);
+  const brand = message.brand ?? (await getOrgBranding(organizationId));
   let outgoing = message;
   if (brand.isCustom) {
     const bodies = brandEmailBodies(brand, message.bodyHtml, message.bodyText);

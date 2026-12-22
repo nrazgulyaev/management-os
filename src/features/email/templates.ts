@@ -13,20 +13,21 @@ const BRAND_TERRA = "#c4583c";
 const BRAND_INK = "#1f1d1a";
 const BRAND_CREAM = "#f8f3eb";
 
-function wrap(content: string): string {
+/** `ownBrand` false = a white-labelled sender: the service adds its header/footer. */
+function wrap(content: string, ownBrand = true): string {
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8" /></head>
 <body style="margin:0;padding:0;background:${BRAND_CREAM};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:${BRAND_INK};">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND_CREAM};padding:48px 24px;">
     <tr><td>
       <table width="560" align="center" cellpadding="0" cellspacing="0" style="margin:0 auto;background:#ffffff;border-radius:8px;overflow:hidden;border:1px solid #ece6dc;">
-        <tr><td style="padding:32px 40px 16px;">
+        ${ownBrand ? `<tr><td style="padding:32px 40px 16px;">
           <div style="font-size:14px;font-weight:700;letter-spacing:0.1em;color:${BRAND_TERRA};margin-bottom:4px;">ARCONIQUE</div>
-        </td></tr>
+        </td></tr>` : `<tr><td style="padding:32px 40px 0;"></td></tr>`}
         <tr><td style="padding:0 40px 32px;">${content}</td></tr>
-        <tr><td style="padding:16px 40px;background:${BRAND_CREAM};font-size:11px;color:#7a716a;border-top:1px solid #ece6dc;">
+        ${ownBrand ? `<tr><td style="padding:16px 40px;background:${BRAND_CREAM};font-size:11px;color:#7a716a;border-top:1px solid #ece6dc;">
           Premium villa management. <a href="https://arconique.com" style="color:${BRAND_TERRA};text-decoration:none;">arconique.com</a>
-        </td></tr>
+        </td></tr>` : ""}
       </table>
     </td></tr>
   </table>
@@ -39,6 +40,8 @@ export interface StatementReadyArgs {
   villaCode: string | null;
   netToOwnerUsdMinor: bigint;
   portalUrl: string;
+  /** Set when the sending org is white-labelled. */
+  brandName?: string | null;
 }
 
 export function statementReady(args: StatementReadyArgs) {
@@ -64,7 +67,7 @@ export function statementReady(args: StatementReadyArgs) {
     <p style="margin:0;font-size:13px;color:#7a716a;">
       Hash-signed and auditable. Reply to this email if you have questions.
     </p>
-  `);
+  `, !args.brandName);
   const text = `Hi ${args.ownerFirstName},
 
 Your ${args.monthLabel} statement for ${args.villaCode ?? "your villa"} is ready.
@@ -73,7 +76,7 @@ Net to you: USD ${usd}
 
 View it here: ${args.portalUrl}
 
-— Arconique`;
+— ${args.brandName ?? "Arconique"}`;
   return {
     subject: `Your ${args.monthLabel} statement is ready`,
     html,

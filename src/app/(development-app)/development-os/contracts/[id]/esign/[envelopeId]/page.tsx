@@ -9,6 +9,7 @@ import { getEvidence } from "@/lib/development/server/esign/envelope-service";
 import { ENVELOPE_STATUS_LABEL } from "@/lib/esign/envelope-pure";
 import type { ContractSnapshot } from "@/lib/esign/envelope-pure";
 import { PrintButton } from "./print-button";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Signature evidence · Development OS" };
 export const dynamic = "force-dynamic";
@@ -32,6 +33,8 @@ const EVENT_LABEL: Record<string, string> = {
 
 export default async function EvidencePage({ params }: { params: Promise<{ id: string; envelopeId: string }> }) {
   const { id, envelopeId } = await params;
+  notFoundUnlessUuid(id);
+  notFoundUnlessUuid(envelopeId);
   const orgId = await requireOrgId();
   const ev = await getEvidence(orgId, envelopeId);
   // The envelope must belong to the contract in the URL (and to this org).

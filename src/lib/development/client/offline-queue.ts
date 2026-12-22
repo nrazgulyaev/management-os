@@ -187,20 +187,46 @@ export async function queueOfflinePhoto(input: {
 }): Promise<string> {
   const db = await openDb();
   const id = generateClientActionId();
-  const record: OfflinePhoto = {
+  // The bytes, not the Blob: some WebKit sessions (e.g. private browsing)
+  // cannot store a Blob, and a failed Blob put on a retake left the photo
+  // store locked, so trying the Blob first is not safe.
+  await putPhoto(db, {
     id,
-    blob: input.blob,
+    bytes: await input.blob.arrayBuffer(),
+    mime: input.blob.type,
     metadata: input.metadata,
     createdAt: new Date().toISOString(),
-  };
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(PHOTO_STORE, "readwrite");
-    tx.objectStore(PHOTO_STORE).put(record);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
   });
   notifyPhotoQueueChanged();
   return id;
+}
+
+/** As stored: bytes; photos queued by earlier releases hold a Blob. */
+type StoredPhoto =
+  | OfflinePhoto
+  | (Omit<OfflinePhoto, "blob"> & { bytes: ArrayBuffer; mime: string });
+
+function putPhoto(db: IDBDatabase, record: StoredPhoto): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(PHOTO_STORE, "readwrite");
+    const store = tx.objectStore(PHOTO_STORE);
+    const m = record.metadata;
+    if (m.target === "inspection_item") {
+      // An inspection item has one photo: a retake replaces the unsent one.
+      const all = store.getAll();
+      all.onsuccess = () => {
+        for (const p of all.result as OfflinePhoto[]) {
+          if (p.metadata.target === m.target && p.metadata.targetId === m.targetId && p.metadata.owner === m.owner) store.delete(p.id);
+        }
+        store.put(record);
+      };
+    } else {
+      store.put(record);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error("Could not save on this device"));
+  });
 }
 
 export async function getPendingPhotos(): Promise<OfflinePhoto[]> {
@@ -208,7 +234,14 @@ export async function getPendingPhotos(): Promise<OfflinePhoto[]> {
   return new Promise<OfflinePhoto[]>((resolve, reject) => {
     const tx = db.transaction(PHOTO_STORE, "readonly");
     const req = tx.objectStore(PHOTO_STORE).getAll();
-    req.onsuccess = () => resolve(req.result as OfflinePhoto[]);
+    // Stored under random ids: upload in the order they were taken.
+    req.onsuccess = () => resolve((req.result as StoredPhoto[])
+      .map((p): OfflinePhoto => {
+        if ("blob" in p) return p;
+        const { bytes, mime, ...rest } = p;
+        return { ...rest, blob: new Blob([bytes], { type: mime }) };
+      })
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
     req.onerror = () => reject(req.error);
   });
 }
@@ -339,9 +372,15 @@ export interface PhotoDrainResult {
 
 export const PHOTO_QUEUE_EVENT = "arconique:photo-queue-changed";
 
+// Other tabs share the same IndexedDB queue: tell them too, so their counts stay right.
+const otherTabs =
+  typeof window !== "undefined" && typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("arconique-field-queue") : null;
+if (otherTabs) otherTabs.onmessage = () => window.dispatchEvent(new Event(PHOTO_QUEUE_EVENT));
+
 function notifyPhotoQueueChanged() {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event(PHOTO_QUEUE_EVENT));
+    otherTabs?.postMessage("changed");
   }
 }
 
@@ -394,7 +433,7 @@ export function drainPendingPhotos(
   opts: { ignoreBackoff?: boolean } = {},
 ): Promise<PhotoDrainResult> {
   if (draining) return draining;
-  draining = (async (): Promise<PhotoDrainResult> => {
+  const run = async (): Promise<PhotoDrainResult> => {
     if (!isBrowser()) return { uploaded: 0, failed: 0, remaining: 0 };
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       return {
@@ -437,7 +476,13 @@ export function drainPendingPhotos(
     const summary = await getPhotoQueueSummary();
     notifyPhotoQueueChanged();
     return { uploaded: r.uploaded, failed: r.failed, remaining: summary.total };
-  })().finally(() => {
+  };
+  // One drain at a time across every open tab, so two tabs never send the same
+  // item at once or send a later one ahead of it.
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  const locked = async (): Promise<PhotoDrainResult> =>
+    locks ? await locks.request("arconique-field-drain", run) : await run();
+  draining = locked().finally(() => {
     draining = null;
   });
   return draining;

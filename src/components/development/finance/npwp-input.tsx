@@ -20,7 +20,7 @@ import { validateNpwp, NPWP_FORMAT_HINT } from "@/lib/tax/npwp";
 export function NpwpInput({
   name = "taxId",
   defaultValue,
-  placeholder = "01.234.567.8-901.000",
+  placeholder = "XX.XXX.XXX.X-XXX.XXX",
   className,
   ariaLabel,
 }: {

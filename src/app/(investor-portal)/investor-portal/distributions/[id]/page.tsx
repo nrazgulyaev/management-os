@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -29,9 +31,11 @@ import {
 } from "@/lib/development/server/investor-statements/statement-queries";
 import { fmtMinorUsd } from "@/lib/development/server/investor-statements/statement-pure";
 
-export const metadata: Metadata = {
-  title: "Distribution · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Distribution · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PortalDistributionDetailPage({

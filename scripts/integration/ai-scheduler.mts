@@ -53,7 +53,7 @@ const blob = encryptCredentials(JSON.stringify({ apiKey: ORG_KEY }), process.env
 await sql`insert into org_ai_agent_config (organization_id, agent_key, is_enabled, provider, model, api_key_encrypted, api_key_set_at)
   values (${D}, ${AGENT}, true, 'anthropic', 'claude-sonnet-4-5', ${sql.json(blob as never)}, now())`;
 await sql`insert into agent_configurations (agent_key, display_name, agent_type, system_prompt, user_prompt_template, is_active)
-  values (${AGENT}, 'Daily', 'recurring', 's', 'u', true) on conflict (agent_key) do update set is_active = true`;
+  values (${AGENT}, 'Daily', 'daily_digest', 's', 'u', true) on conflict (agent_key) do update set is_active = true`;
 await sql`set session_replication_role = origin`;
 
 const counts = async (o: string) => {

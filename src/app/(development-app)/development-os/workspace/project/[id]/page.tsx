@@ -13,6 +13,7 @@ import {
 } from "@/lib/development/server/workspace/workspace-queries";
 import { usdCompact } from "@/lib/development/server/workspace/usd-format";
 import { getProjectFinancialSummary } from "@/lib/development/server/budget";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 /**
  * UNIT build-workspace-roleviews · (b) project drill —
@@ -34,6 +35,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const header = await getWorkspaceProjectHeader(id).catch(() => null);
   return {
     title: header ? `Workspace · ${header.name}` : "Workspace · project",
@@ -71,6 +73,7 @@ export default async function WorkspaceProjectDrillPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
 
   const header = await getWorkspaceProjectHeader(id).catch(() => null);
   if (!header) notFound();

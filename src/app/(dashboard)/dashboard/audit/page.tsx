@@ -32,7 +32,7 @@ export default async function AuditPage() {
   const events = await listAuditEvents({ limit: 200 });
   const source = events[0]?.source ?? "mock";
 
-  const since24 = Date.now() - 24 * 86_400_000;
+  const since24 = Date.now() - 86_400_000;
   const events24h = events.filter(
     (e) => new Date(e.createdAt).getTime() >= since24,
   ).length;

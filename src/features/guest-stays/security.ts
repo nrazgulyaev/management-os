@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -114,7 +114,7 @@ export async function listSecurityEvents(opts?: {
   if (opts?.severity) {
     if (Array.isArray(opts.severity)) {
       filters.push(
-        sql`${guestStaySecurityEvents.severity} = ANY(${opts.severity})`,
+        inArray(guestStaySecurityEvents.severity, opts.severity),
       );
     } else {
       filters.push(eq(guestStaySecurityEvents.severity, opts.severity));

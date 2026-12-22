@@ -32,6 +32,7 @@ import {
 import {
   MILESTONE_STATUS_LABEL,
 } from "@/lib/development/constants/payment-constants";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Contract · Development OS" };
 export const dynamic = "force-dynamic";
@@ -85,6 +86,7 @@ export default async function ContractDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const [detail, ctx] = await Promise.all([
     getContractGroupById(id),
     getCurrentUserContext(),

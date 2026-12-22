@@ -2,8 +2,9 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
+import { sessionOwnedByOrg } from "./session-scope";
 import {
   guestAiConciergeSessions,
   guestAiHandoffs,
@@ -520,10 +521,7 @@ export async function archiveSessionAction(
     .where(
       and(
         eq(guestAiConciergeSessions.id, id),
-        or(
-          isNull(guestAiConciergeSessions.organizationId),
-          eq(guestAiConciergeSessions.organizationId, organizationId),
-        ),
+        sessionOwnedByOrg(organizationId),
       ),
     )
     .limit(1);
@@ -537,10 +535,7 @@ export async function archiveSessionAction(
     .where(
       and(
         eq(guestAiConciergeSessions.id, id),
-        or(
-          isNull(guestAiConciergeSessions.organizationId),
-          eq(guestAiConciergeSessions.organizationId, organizationId),
-        ),
+        sessionOwnedByOrg(organizationId),
       ),
     );
   await recordAuditEvent({

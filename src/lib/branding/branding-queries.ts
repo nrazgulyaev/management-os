@@ -5,6 +5,9 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { orgBranding } from "@/lib/db/schema/org-branding";
 import { guestStayTokens } from "@/lib/db/schema/guest-stays";
+import { directBookingHolds } from "@/lib/db/schema/direct-booking";
+import { projects, villas } from "@/lib/db/schema/projects";
+import { hashHoldToken } from "@/features/direct-booking/token";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { hashStayToken } from "@/features/guest-stays/token";
 import { brandFromRow, defaultBrand, type OrgBrand } from "./branding-pure";
@@ -58,6 +61,25 @@ export const getStayTokenBranding = cache(async (token: string): Promise<OrgBran
       .where(eq(guestStayTokens.tokenHash, hashStayToken(token)))
       .limit(1);
     return getOrgBranding(row?.organizationId ?? null);
+  } catch {
+    return defaultBrand();
+  }
+});
+
+/** Public direct-booking hold pages: the org that owns the held villa. */
+export const getHoldTokenBranding = cache(async (token: string): Promise<OrgBrand> => {
+  if (!token || token.length > 256) return defaultBrand();
+  try {
+    const db = getDb();
+    if (!db) return defaultBrand();
+    const [row] = await db
+      .select({ holdOrg: directBookingHolds.organizationId, villaOrg: projects.organizationId })
+      .from(directBookingHolds)
+      .leftJoin(villas, eq(villas.id, directBookingHolds.villaId))
+      .leftJoin(projects, eq(projects.id, villas.projectId))
+      .where(eq(directBookingHolds.holdTokenHash, hashHoldToken(token)))
+      .limit(1);
+    return getOrgBranding(row?.holdOrg ?? row?.villaOrg ?? null);
   } catch {
     return defaultBrand();
   }

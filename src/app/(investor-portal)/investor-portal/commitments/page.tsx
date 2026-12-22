@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -19,12 +21,15 @@ import {
   formatUsdMinor,
 } from "@/lib/development/constants/investor-constants";
 
-export const metadata: Metadata = {
-  title: "My commitments · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `My commitments · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function CommitmentsPage() {
+  const brandName = (await getViewerOrgBranding()).displayName;
   const session = await getInvestorSession();
   if (!session) redirect("/investor-portal/login");
   const strings = getPortalStrings(session.reportingLanguage);
@@ -64,7 +69,7 @@ export default async function CommitmentsPage() {
       {commitments.length === 0 ? (
         <PortalEmpty
           title={strings.dashNoCommitments}
-          body="Once Arconique attaches a capital commitment to your account, it will appear here with drawn-percent + wallet position + status."
+          body={`Once ${brandName} attaches a capital commitment to your account, it will appear here with drawn-percent + wallet position + status.`}
         />
       ) : (
         <PortalTableCard>

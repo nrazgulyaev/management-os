@@ -1,3 +1,5 @@
+import { brandedPageTitle } from "@/lib/branding/portal-metadata";
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -16,9 +18,11 @@ import {
   type XirrCurvePoint,
 } from "@/components/investor-portal/xirr-curve-chart";
 
-export const metadata: Metadata = {
-  title: "Forecasts · Arconique Investor Portal",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...brandedPageTitle(await getViewerOrgBranding(), (name) => `Forecasts · ${name} Investor Portal`),
+  };
+}
 export const dynamic = "force-dynamic";
 
 const CONFIDENCE_LABEL: Record<string, string> = {

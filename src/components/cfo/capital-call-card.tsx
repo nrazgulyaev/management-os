@@ -14,7 +14,8 @@ export type CapitalCallStatus = "drafting" | "issued" | "partial" | "received";
 
 export interface CapitalCallCardProps {
   href: string;
-  ref: string;
+  /** Not `ref`: React reserves that prop name. */
+  refCode: string;
   projectLabel: string;
   totalUsdMinor: bigint | number;
   /** 0..total — paid to date (cents). */
@@ -53,7 +54,7 @@ function fmt(value: bigint | number): string {
 
 export function CapitalCallCard({
   href,
-  ref,
+  refCode,
   projectLabel,
   totalUsdMinor,
   receivedUsdMinor,
@@ -68,7 +69,7 @@ export function CapitalCallCard({
   return (
     <Link className="capital-call-card" href={href}>
       <div className="head">
-        <span className="ref mono">{ref}</span>
+        <span className="ref mono">{refCode}</span>
         <span className={`status-pill ${STATUS_CLASS[status]}`}>{STATUS_LABEL[status]}</span>
       </div>
       <div className="project">{projectLabel}</div>

@@ -1,3 +1,4 @@
+import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { SectionHeading } from "@/components/dashboard/primitives";
@@ -16,6 +17,7 @@ import {
   type RevenueBreakdownEntry,
 } from "@/features/owner-bookings/revenue-pure";
 import { formatMoneyMinor } from "@/lib/money";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Booking detail" };
 export const dynamic = "force-dynamic";
@@ -43,6 +45,7 @@ export default async function OwnerBookingDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  notFoundUnlessUuid(id);
   const summary = await getOwnerBookingSummaryById(id, { ownerOnly: true });
   if (!summary) notFound();
   const breakdowns = await listOwnerBookingBreakdowns(summary.id, {
@@ -62,6 +65,7 @@ export default async function OwnerBookingDetail({
       totalAmountMinor: summary.totalAmountMinor,
     },
     visibleBreakdowns,
+    (await getViewerOrgBranding()).displayName,
   );
   return (
     <div className="flex flex-col gap-10">

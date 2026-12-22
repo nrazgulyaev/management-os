@@ -15,6 +15,7 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
 import { safeQuery } from "@/lib/development/safe-query";
 import { AddBudgetLineButton } from "../_budget-line-form";
+import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata: Metadata = { title: "Project budget · Development OS" };
 export const dynamic = "force-dynamic";
@@ -25,6 +26,7 @@ export default async function ProjectBudgetDetailPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = await params;
+  notFoundUnlessUuid(projectId);
   const db = getDb();
   if (!db) {
     return (
