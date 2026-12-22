@@ -1,9 +1,10 @@
 # Test team accounts (TEST-ACCOUNTS-1)
 
-> **INTERNAL DEMO ONLY.** These are seeded test credentials for the operator's
-> own team to exercise the platform as each cabinet role. They live on a
-> private deployment; if this codebase or these credentials are ever shared
-> externally, **rotate the passwords first** via Supabase Admin → Users.
+> **INTERNAL DEMO ONLY.** Test accounts for the operator's own team, one per
+> cabinet role. Passwords are not kept in this repository: put them in
+> `.env.local` under the names in the table (12 characters or more). Earlier
+> passwords remain in the git history, so they must be changed in
+> Supabase Admin → Users.
 
 Seeded by `scripts/seed-test-team-accounts.ts` — idempotent, safe to re-run.
 
@@ -14,11 +15,11 @@ npm run seed:test-team-accounts -- --wipe   # delete + recreate
 
 ## Accounts
 
-| Display name | Email | Password | Cabinet role |
+| Display name | Email | Password variable | Cabinet role |
 |---|---|---|---|
-| Ali (test bookkeeper) | `ali-test@arconique.local` | `ArcAli-2026-bookkeeper` | `cfo_accountant` |
-| Sutanti (test QS / cost analyst) | `sutanti-test@arconique.local` | `ArcSutanti-2026-qscost` | `qs_analyst` |
-| NG (test site supervisor) | `ng-test@arconique.local` | `ArcNG-2026-sitemanager` | `site_supervisor` |
+| Ali (test bookkeeper) | `ali-test@arconique.local` | `TEST_ACCOUNT_PASSWORD_ALI` | `cfo_accountant` |
+| Sutanti (test QS / cost analyst) | `sutanti-test@arconique.local` | `TEST_ACCOUNT_PASSWORD_SUTANTI` | `qs_analyst` |
+| NG (test site supervisor) | `ng-test@arconique.local` | `TEST_ACCOUNT_PASSWORD_NG` | `site_supervisor` |
 
 All three are scoped to the Arconique org (`08e669f9-4298-4cd7-8cf6-c0ac7b092e14`) with `scope='company_wide'` and `is_primary=true`.
 

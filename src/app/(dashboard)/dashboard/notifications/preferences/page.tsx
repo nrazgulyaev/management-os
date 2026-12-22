@@ -2,9 +2,8 @@ import Link from "next/link";
 import { Card, Kpi } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { TableEmpty } from "@/components/ui/table-empty";
-import { ModalFirstAddButton } from "@/components/ui/primitives/modal-first-add-button";
 import { SelfPreferenceForm } from "@/components/notifications/self-preference-form";
-import { PreferenceForm } from "@/components/notifications/preference-form";
+import { PreferenceAddButton } from "@/components/notifications/preference-add-button";
 import { PreferenceEditButton } from "@/components/notifications/preference-edit-button";
 import { listNotificationPreferences } from "@/features/notifications/services";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
@@ -37,12 +36,7 @@ export default async function NotificationPreferencesPage() {
         </div>
         {canManage && (
           <div className="actions">
-            <ModalFirstAddButton
-              label="Add preference"
-              modalTitle="Add preference"
-              modalDescription="Configure a per-user, per-owner, per-role or global channel preference."
-              formComponent={PreferenceForm}
-            />
+            <PreferenceAddButton />
           </div>
         )}
       </div>

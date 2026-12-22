@@ -102,6 +102,24 @@ export function mapStatusToInternal(
 }
 
 // ---------------------------------------------------------------------------
+// Stored copy of a reservation (jsonb cannot hold bigint or Date)
+// ---------------------------------------------------------------------------
+
+const MONEY_FIELDS = ["totalAmountMinor", "commissionMinor", "taxesMinor", "serviceFeesMinor"] as const;
+const DATE_FIELDS = ["checkIn", "checkOut", "reservationCreatedAt"] as const;
+
+export function storeReservation(r: ChannelReservationData): Record<string, unknown> {
+  return JSON.parse(JSON.stringify(r, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
+}
+
+export function reviveReservation(stored: unknown): ChannelReservationData {
+  const out = { ...(stored as Record<string, unknown>) };
+  for (const f of MONEY_FIELDS) if (out[f] != null) out[f] = BigInt(out[f] as string);
+  for (const f of DATE_FIELDS) if (out[f] != null) out[f] = new Date(out[f] as string);
+  return out as unknown as ChannelReservationData;
+}
+
+// ---------------------------------------------------------------------------
 // 2) detectChanges — diff old vs new reservation
 // ---------------------------------------------------------------------------
 

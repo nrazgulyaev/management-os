@@ -17,6 +17,7 @@ import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { bookingStatusEnum, createBookingSchema } from "./schema";
 import { assertHoldDatesStillAvailable } from "@/features/direct-booking/availability";
+import { unavailableMessage, withVillaLock } from "@/features/availability/occupancy";
 import type { ActionResult } from "@/features/projects/actions";
 
 const idSchema = z.string().uuid();
@@ -47,14 +48,6 @@ function isAllowedTransition(
 ): boolean {
   if (from === to) return true; // idempotent re-apply is a no-op, not an attack
   return (table[from] ?? []).includes(to);
-}
-
-function unavailableMessage(reason: string): string {
-  return reason === "booking_conflict"
-    ? "This villa is already booked for one or more of those nights."
-    : reason === "hold_conflict"
-      ? "Those nights are on hold for this villa — release the hold first."
-      : "This villa is blocked (maintenance / out-of-order) for those nights.";
 }
 
 /** Statuses that mean "the guest is coming" — automation (cleaning tasks) runs. */
@@ -98,22 +91,6 @@ export async function createBookingAction(
     return { ok: false, error: "Villa not found.", fieldErrors: { villaId: ["Villa not found."] } };
   }
 
-  // Overlap guard — a villa can't hold two stays on the same nights.
-  // Skips cancelled / no-show (they don't occupy the calendar). Reuses
-  // the canonical availability check (existing bookings + active blocks
-  // / holds, half-open [check_in, check_out)).
-  if (d.status !== "cancelled" && d.status !== "no_show") {
-    const avail = await assertHoldDatesStillAvailable(d.villaId, d.checkIn, d.checkOut);
-    if (!avail.available) {
-      const reasonMsg = unavailableMessage(avail.reason);
-      return {
-        ok: false,
-        error: reasonMsg,
-        fieldErrors: { checkIn: [reasonMsg], villaId: [reasonMsg] },
-      };
-    }
-  }
-
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
   if (!(await guestInOrg(db, d.guestId, organizationId))) {
@@ -122,9 +99,20 @@ export async function createBookingAction(
   const netExpected =
     d.grossAmount + d.cleaningFeeAmount - d.channelFeeAmount - d.paymentFeeAmount;
 
+  // A villa can't hold two stays on the same nights. Checked and written under
+  // one lock, so two people pressing Save together cannot both succeed.
+  // Cancelled and no-show bookings take no nights.
+  const occupies = d.status !== "cancelled" && d.status !== "no_show";
   let id: string;
   try {
-    const [row] = await db
+    const saved = await withVillaLock(d.villaId, async (tx) => {
+      if (occupies) {
+        const avail = await assertHoldDatesStillAvailable(
+          d.villaId, d.checkIn, d.checkOut, undefined, undefined, tx,
+        );
+        if (!avail.available) return { refused: unavailableMessage(avail.reason) };
+      }
+      const [row] = await tx
       .insert(bookings)
       .values({
         organizationId,
@@ -148,7 +136,13 @@ export async function createBookingAction(
         notes: d.notes && d.notes !== "" ? d.notes : null,
       })
       .returning({ id: bookings.id });
-    id = row.id;
+      return { id: row.id };
+    });
+    if ("refused" in saved) {
+      const msg = saved.refused!;
+      return { ok: false, error: msg, fieldErrors: { checkIn: [msg], villaId: [msg] } };
+    }
+    id = saved.id;
   } catch (err) {
     const msg = dbErrorText(err);
     return {
@@ -228,42 +222,43 @@ export async function updateBookingAction(
     d.checkOut !== before.checkOut ||
     before.status === "cancelled" ||
     before.status === "no_show";
-  if (occupies && moved) {
-    const avail = await assertHoldDatesStillAvailable(
-      d.villaId, d.checkIn, d.checkOut, undefined, id.data,
-    );
-    if (!avail.available) {
-      const reasonMsg = unavailableMessage(avail.reason);
-      return { ok: false, error: reasonMsg, fieldErrors: { checkIn: [reasonMsg] } };
-    }
-  }
   const netExpected =
     d.grossAmount + d.cleaningFeeAmount - d.channelFeeAmount - d.paymentFeeAmount;
 
   try {
-  await db
-    .update(bookings)
-    .set({
-      villaId: d.villaId,
-      channelId: d.channelId && d.channelId !== "" ? d.channelId : null,
-      guestId: d.guestId && d.guestId !== "" ? d.guestId : null,
-      bookingCode: d.bookingCode,
-      sourceReference: d.sourceReference && d.sourceReference !== "" ? d.sourceReference : null,
-      status: d.status,
-      checkIn: d.checkIn,
-      checkOut: d.checkOut,
-      nights,
-      adults: d.adults ?? null,
-      children: d.children ?? null,
-      currency: d.currency,
-      grossAmount: String(d.grossAmount),
-      cleaningFeeAmount: String(d.cleaningFeeAmount),
-      channelFeeAmount: String(d.channelFeeAmount),
-      paymentFeeAmount: String(d.paymentFeeAmount),
-      netExpectedAmount: String(netExpected),
-      notes: d.notes && d.notes !== "" ? d.notes : null,
-    })
-    .where(and(eq(bookings.id, id.data), eq(bookings.organizationId, organizationId)));
+    const refused = await withVillaLock([d.villaId, before.villaId], async (tx) => {
+      if (occupies && moved) {
+        const avail = await assertHoldDatesStillAvailable(
+          d.villaId, d.checkIn, d.checkOut, undefined, id.data, tx,
+        );
+        if (!avail.available) return unavailableMessage(avail.reason);
+      }
+      await tx
+        .update(bookings)
+        .set({
+          villaId: d.villaId,
+          channelId: d.channelId && d.channelId !== "" ? d.channelId : null,
+          guestId: d.guestId && d.guestId !== "" ? d.guestId : null,
+          bookingCode: d.bookingCode,
+          sourceReference: d.sourceReference && d.sourceReference !== "" ? d.sourceReference : null,
+          status: d.status,
+          checkIn: d.checkIn,
+          checkOut: d.checkOut,
+          nights,
+          adults: d.adults ?? null,
+          children: d.children ?? null,
+          currency: d.currency,
+          grossAmount: String(d.grossAmount),
+          cleaningFeeAmount: String(d.cleaningFeeAmount),
+          channelFeeAmount: String(d.channelFeeAmount),
+          paymentFeeAmount: String(d.paymentFeeAmount),
+          netExpectedAmount: String(netExpected),
+          notes: d.notes && d.notes !== "" ? d.notes : null,
+        })
+        .where(and(eq(bookings.id, id.data), eq(bookings.organizationId, organizationId)));
+      return null;
+    });
+    if (refused) return { ok: false, error: refused, fieldErrors: { checkIn: [refused] } };
   } catch (err) {
     return {
       ok: false,

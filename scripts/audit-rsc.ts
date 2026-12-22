@@ -114,17 +114,31 @@ function buildClientRegistry(files: string[]): Map<string, string> {
   return map;
 }
 
+/** A function that opens with "use server" is a server action: it may cross. */
+function isServerAction(fn: ts.FunctionLikeDeclaration): boolean {
+  const first = fn.body && ts.isBlock(fn.body) ? fn.body.statements[0] : undefined;
+  return (
+    !!first &&
+    ts.isExpressionStatement(first) &&
+    ts.isStringLiteral(first.expression) &&
+    first.expression.text === "use server"
+  );
+}
+
 function collectLocalFunctionNames(sf: ts.SourceFile): Set<string> {
   const names = new Set<string>();
   ts.forEachChild(sf, function visit(node) {
-    if (ts.isFunctionDeclaration(node) && node.name) names.add(node.name.text);
+    if (ts.isFunctionDeclaration(node) && node.name) {
+      if (!isServerAction(node)) names.add(node.name.text);
+    }
     else if (ts.isVariableStatement(node)) {
       for (const d of node.declarationList.declarations) {
         if (
           ts.isIdentifier(d.name) &&
           d.initializer &&
           (ts.isArrowFunction(d.initializer) ||
-            ts.isFunctionExpression(d.initializer))
+            ts.isFunctionExpression(d.initializer)) &&
+          !isServerAction(d.initializer)
         ) {
           names.add(d.name.text);
         }

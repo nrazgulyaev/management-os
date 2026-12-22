@@ -28,9 +28,10 @@ const healthLabel: Record<ConnectionSyncHealth["health"], string> = {
   down: "Failing",
 };
 
+/** Bali time (UTC+8). */
 function fmtTime(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toISOString().slice(0, 16).replace("T", " ");
+  return new Date(Date.parse(iso) + 8 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
 }
 
 export function SyncHealth({ rows }: { rows: ConnectionSyncHealth[] }) {
@@ -50,7 +51,7 @@ export function SyncHealth({ rows }: { rows: ConnectionSyncHealth[] }) {
         ...prev,
         [connectionId]: {
           ok: res.ok,
-          text: res.ok ? "Retried (simulated)" : res.error ?? "Retry failed",
+          text: res.ok ? res.message ?? "Done" : res.error,
         },
       }));
     });
@@ -95,9 +96,11 @@ export function SyncHealth({ rows }: { rows: ConnectionSyncHealth[] }) {
                   </td>
                   <td className="text-ink-2">{CHANNEL_LABELS[r.channel] ?? r.channel}</td>
                   <td>
-                    <HandoffBadge tone={healthTone[r.health]}>
-                      {healthLabel[r.health]}
-                    </HandoffBadge>
+                    {r.health === "ok" && !r.lastInventorySyncAt && !r.lastReservationSyncAt ? (
+                      <HandoffBadge tone="soft">Never synced</HandoffBadge>
+                    ) : (
+                      <HandoffBadge tone={healthTone[r.health]}>{healthLabel[r.health]}</HandoffBadge>
+                    )}
                     {r.recentFailures > 0 && (
                       <span className="ml-2 font-mono text-[11px] text-ink-3">
                         {r.recentFailures} fail{r.recentFailures === 1 ? "" : "s"}/7d

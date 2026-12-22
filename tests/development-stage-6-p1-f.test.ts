@@ -423,7 +423,9 @@ test("service: handleIncomingReservation has new/modified/cancelled paths + conf
   }
   // Calls into the pure helpers — never reimplements them.
   assert.match(src, /detectChanges\(/);
-  assert.match(src, /detectOverlap\(/);
+  // Overlaps come from the one shared availability rule, inside the villa lock.
+  assert.match(src, /findVillaConflicts\(/);
+  assert.match(src, /withVillaLock\(/);
   assert.match(src, /calculateRefund\(/);
   assert.match(src, /mapReservationToBooking\(/);
 });

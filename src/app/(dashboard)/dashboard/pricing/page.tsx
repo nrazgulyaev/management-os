@@ -274,7 +274,7 @@ export default async function PricingProductionView({
             Run engine
           </Link>
           <Link href="/dashboard/pricing/channel-push" className="btn btn-accent btn-sm">
-            Push to channels
+            Channel preview
           </Link>
         </div>
       </div>
@@ -449,7 +449,7 @@ export default async function PricingProductionView({
         <HubLink href="/dashboard/pricing/calendar" title="Calendar" description="Multi-villa nightly calendar + availability." />
         <HubLink href="/dashboard/pricing/quote" title="Quote tester" description="Run a stay against a villa + channel." />
         <HubLink href="/dashboard/pricing/logs" title="Quote logs" description="Public + admin quote observability." />
-        <HubLink href="/dashboard/pricing/channel-push" title="Channel push" description="Simulate outbound rate / availability pushes." />
+        <HubLink href="/dashboard/pricing/channel-push" title="Channel preview" description="See what a channel would get from a rule set." />
         <HubLink href="/dashboard/bookings/rates" title="Legacy rate plans" description="Rate plans + seasons + overrides." />
       </div>
     </>

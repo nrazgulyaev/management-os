@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * DS-styled simulate-push form. Same fields, names, defaults and server
- * action (simulateChannelPushAction) as the legacy
- * src/components/dynamic-pricing/simulate-push-form.tsx — chrome only.
- */
-
 import { useActionState } from "react";
 import { simulateChannelPushAction } from "@/features/dynamic-pricing/actions";
 
@@ -52,7 +46,7 @@ export function SimulatePushFormDs({
         </select>
       </label>
       <button type="submit" disabled={pending} className="btn btn-accent btn-sm">
-        {pending ? "Simulating…" : "Simulate push"}
+        {pending ? "Building…" : "Build preview"}
       </button>
       {state?.ok && state.eventCode && (
         <span className="font-mono text-[11px] text-success">{state.eventCode}</span>

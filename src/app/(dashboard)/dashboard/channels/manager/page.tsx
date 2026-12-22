@@ -52,9 +52,8 @@ export default async function ChannelManagerPage() {
           </div>
           <h1>Channel manager</h1>
           <p className="text-[13.5px] text-ink-3 mt-2 max-w-[560px]">
-            Push ARI to your OTA channels, resolve cross-channel double-bookings, and
-            watch per-connection sync health. The push execution is simulated — the
-            live OTA API integration is deferred to launch.
+            Send calendars and prices to connected channels, resolve bookings that
+            overlap, and see how each connection is doing.
           </p>
         </div>
         <div className="actions">
@@ -90,14 +89,14 @@ export default async function ChannelManagerPage() {
 
       <section className="mt-2">
         <div className="section-heading mb-[18px]">
-          <div className="label mb-1.5">(a) ARI push</div>
-          <h2 className="text-[28px]">Availability · rate · inventory grid</h2>
+          <div className="label mb-1.5">(a) Calendar</div>
+          <h2 className="text-[28px]">Free nights by villa</h2>
         </div>
         {db ? (
           <AriPushGrid data={grid} />
         ) : (
           <p className="text-sm text-ink-3">
-            Connect a database to build the ARI grid.
+            Connect a database to see the calendar.
           </p>
         )}
       </section>

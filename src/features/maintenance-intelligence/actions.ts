@@ -10,6 +10,13 @@ import {
   maintenanceRiskEvents,
 } from "@/lib/db/schema/maintenance-intelligence";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
+import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
+import {
+  findVillaConflicts,
+  unavailableMessage,
+  unavailableReason,
+  withVillaLock,
+} from "@/features/availability/occupancy";
 import { operationTasks } from "@/lib/db/schema/operations";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { recordAuditEvent } from "@/features/audit/services";
@@ -514,20 +521,38 @@ async function generateTaskFromPlan(
     plan.guestDisruptionLevel === "medium" ||
     plan.guestDisruptionLevel === "high"
   ) {
-    await db.insert(villaCalendarBlocks).values({
-      organizationId: plan.organizationId,
-      villaId: plan.villaId,
-      projectId: plan.projectId,
-      blockType: "maintenance_block",
-      sourceType: "operation_task",
-      sourceId: task!.id,
-      startsAt: start,
-      endsAt: end,
-      title: `Preventive · ${plan.planName}`,
-      status: "active",
-      ownerVisible: true,
-      guestVisible: false,
-      createdBy: actorUserId,
+    await withVillaLock(plan.villaId, async (tx) => {
+      const taken = await findVillaConflicts(tx, {
+        villaId: plan.villaId,
+        from: baliDate(start),
+        to: addDaysIso(baliDate(new Date(end.getTime() - 1)), 1),
+      });
+      if (taken.length > 0) {
+        // Somebody already has these nights. Keep the task, say why the villa
+        // is not blocked, and let a person choose the hour or another day.
+        await tx
+          .update(operationTasks)
+          .set({
+            description: `Generated from plan ${plan.id.slice(0, 8)}. ${unavailableMessage(unavailableReason(taken[0]))} The villa was not blocked: agree a time or move the task.`,
+          })
+          .where(eq(operationTasks.id, task!.id));
+        return;
+      }
+      await tx.insert(villaCalendarBlocks).values({
+        organizationId: plan.organizationId,
+        villaId: plan.villaId,
+        projectId: plan.projectId,
+        blockType: "maintenance_block",
+        sourceType: "operation_task",
+        sourceId: task!.id,
+        startsAt: start,
+        endsAt: end,
+        title: `Preventive · ${plan.planName}`,
+        status: "active",
+        ownerVisible: true,
+        guestVisible: false,
+        createdBy: actorUserId,
+      });
     });
   }
 

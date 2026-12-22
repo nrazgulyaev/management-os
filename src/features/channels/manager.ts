@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { bookings, bookingChannels } from "@/lib/db/schema/bookings";
@@ -10,28 +10,23 @@ import {
   channelSyncLog,
   type ChannelName,
 } from "@/lib/db/schema/channel-manager";
-import { channelPushEvents } from "@/lib/db/schema/dynamic-pricing";
+import { loadOccupancyFacts } from "@/features/availability/occupancy";
+import {
+  addDaysIso,
+  baliDate,
+  villaNights,
+  type OccupancyReason,
+} from "@/features/availability/villa-availability";
 
 /**
- * Block 06 — Channel-Manager MANAGER layer.
- *
- * The connect/registry + per-villa iCal coverage already exist; this module
- * is the OPERATOR cabinet on top of them:
- *
- *   (a) ARI push grid          — villa × day availability/rate/inventory the
- *                                platform WOULD push; the push EXECUTION stays
- *                                SIMULATED (channel_push_events.status), same
- *                                deferred-to-launch posture as the PSP.
- *   (b) sync-conflict resolver — bookings overlapping across channels on the
- *                                same villa/dates, derived from the real
- *                                bookings table (no new table).
- *   (c) sync-health + retry    — per channel_connection sync state + recent
- *                                attempts from channel_sync_log.
- *
- * Pure read side. Every write goes through actions.ts so the permission /
- * audit / org-scope discipline lives in one place. RLS keeps per-org honest
- * at the DB layer; reads do not re-filter by organization_id.
+ * Channel manager, read side: the villa × day grid, bookings that overlap across
+ * channels, and the state of each connection. Every read filters by company.
  */
+
+/** The channel list calls it "booking"; connections call it "booking_com". */
+export function connectionChannel(key: string): ChannelName {
+  return (key === "booking" ? "booking_com" : key) as ChannelName;
+}
 
 // ---------------------------------------------------------------------------
 // Shared date helpers (UTC-anchored, ISO-day keyed)
@@ -62,15 +57,12 @@ function rangesOverlap(aIn: string, aOut: string, bIn: string, bOut: string): bo
 export interface AriGridCell {
   /** ISO day. */
   date: string;
-  /** Available to sell? false when a confirmed booking covers the night. */
+  /** Free to sell, by the same rule every booking path uses. */
   available: boolean;
+  reason: OccupancyReason | null;
   /** Nightly rate in MINOR units (bigint serialised as string for the wire). */
   rateMinor: string;
   currency: string;
-  /** Booking code occupying the night, when unavailable. */
-  bookingCode: string | null;
-  /** Most recent push status touching this date, if any. */
-  lastPushStatus: string | null;
 }
 
 export interface AriGridVilla {
@@ -80,6 +72,8 @@ export interface AriGridVilla {
   /** Base nightly rate in MINOR units, derived from the villa ADR. */
   baseRateMinor: string;
   cells: AriGridCell[];
+  /** Channel keys with an active connection for this villa. */
+  connected: string[];
 }
 
 export interface AriGridData {
@@ -93,22 +87,18 @@ export interface AriGridData {
 export interface GetAriGridInput {
   /** Default 14, max 30. */
   days?: number;
-  /** ISO anchor day; defaults to today (UTC). */
+  /** ISO anchor day; defaults to today in Bali. */
   anchor?: string;
 }
 
 /**
- * Build the per-villa × day ARI grid. Availability is derived from confirmed
- * bookings (a night with a confirmed/checked-in stay is closed); rate is the
- * villa's current ADR in minor units. The grid is a PREVIEW of the payload a
- * push would carry — no rate engine roundtrip, so it stays cheap to render.
+ * The grid shows each villa's free nights and its current nightly rate. The
+ * price sent to a channel comes from the pricing rules.
  */
 export async function getAriPushGrid(input: GetAriGridInput = {}): Promise<AriGridData> {
   const days = Math.max(1, Math.min(30, input.days ?? 14));
-  const anchor = input.anchor ?? isoDay(new Date());
+  const anchor = input.anchor ?? baliDate();
   const dates = buildDateWindow(anchor, days);
-  const windowStart = dates[0];
-  const windowEnd = dates[dates.length - 1];
 
   const db = getDb();
   if (!db) {
@@ -141,66 +131,24 @@ export async function getAriPushGrid(input: GetAriGridInput = {}): Promise<AriGr
   }
   const villaIds = villaRows.map((v) => v.id);
 
-  // Confirmed / in-progress stays intersecting the window — close those nights.
-  const stayRows = await db
-    .select({
-      villaId: bookings.villaId,
-      bookingCode: bookings.bookingCode,
-      checkIn: bookings.checkIn,
-      checkOut: bookings.checkOut,
-    })
-    .from(bookings)
-    .where(
-      and(
-        eq(bookings.organizationId, organizationId),
-        inArray(bookings.villaId, villaIds),
-        inArray(bookings.status, ["confirmed", "checked_in", "tentative"]),
-        sql`${bookings.checkIn} <= ${windowEnd} AND ${bookings.checkOut} > ${windowStart}`,
+  const to = addDaysIso(dates[dates.length - 1], 1);
+  const [factsByVilla, connections] = await Promise.all([
+    loadOccupancyFacts(db, villaIds, dates[0], to),
+    db
+      .select({ villaId: channelConnections.villaId, channel: channelConnections.channel })
+      .from(channelConnections)
+      .where(
+        and(
+          eq(channelConnections.organizationId, organizationId),
+          eq(channelConnections.status, "active"),
+        ),
       ),
-    );
-
-  // Most recent push status per (villaId, date) — drives the per-cell badge.
-  const pushRows = await db
-    .select({
-      villaId: channelPushEvents.villaId,
-      dateStart: channelPushEvents.dateStart,
-      dateEnd: channelPushEvents.dateEnd,
-      status: channelPushEvents.status,
-      createdAt: channelPushEvents.createdAt,
-    })
-    .from(channelPushEvents)
-    .where(
-      and(
-        inArray(channelPushEvents.villaId, villaIds),
-        sql`${channelPushEvents.dateStart} <= ${windowEnd} AND ${channelPushEvents.dateEnd} >= ${windowStart}`,
-      ),
-    )
-    .orderBy(desc(channelPushEvents.createdAt));
-
-  // villaId → date → bookingCode  (closed nights)
-  const closed = new Map<string, Map<string, string>>();
-  for (const s of stayRows) {
-    const m = closed.get(s.villaId) ?? new Map<string, string>();
-    for (const d of dates) {
-      if (d >= s.checkIn && d < s.checkOut) m.set(d, s.bookingCode);
-    }
-    closed.set(s.villaId, m);
-  }
-
-  // villaId → date → first (newest) push status seen.
-  const pushStatus = new Map<string, Map<string, string>>();
-  for (const p of pushRows) {
-    if (!p.villaId) continue;
-    const m = pushStatus.get(p.villaId) ?? new Map<string, string>();
-    for (const d of dates) {
-      if (d >= p.dateStart && d <= p.dateEnd && !m.has(d)) m.set(d, p.status);
-    }
-    pushStatus.set(p.villaId, m);
-  }
+  ]);
+  const now = new Date();
 
   const villas: AriGridVilla[] = villaRows.map((v) => {
-    const closedForVilla = closed.get(v.id);
-    const pushForVilla = pushStatus.get(v.id);
+    const facts = factsByVilla.get(v.id);
+    const nights = facts ? villaNights(facts, dates[0], to, { now }) : [];
     const adr = v.adr ? Number(v.adr) : 0;
     const baseRateMinor = BigInt(Math.round(adr * 100));
     // current_nightly_rate_usd is USD-denominated by column contract.
@@ -210,17 +158,14 @@ export async function getAriPushGrid(input: GetAriGridInput = {}): Promise<AriGr
       villaName: v.name ?? v.unitCode,
       unitCode: v.unitCode,
       baseRateMinor: baseRateMinor.toString(),
-      cells: dates.map((d) => {
-        const bookingCode = closedForVilla?.get(d) ?? null;
-        return {
-          date: d,
-          available: !bookingCode,
-          rateMinor: baseRateMinor.toString(),
-          currency,
-          bookingCode,
-          lastPushStatus: pushForVilla?.get(d) ?? null,
-        };
-      }),
+      connected: connections.filter((c) => c.villaId === v.id).map((c) => c.channel),
+      cells: nights.map((n) => ({
+        date: n.date,
+        available: n.available,
+        reason: n.reason,
+        rateMinor: baseRateMinor.toString(),
+        currency,
+      })),
     };
   });
 
@@ -233,7 +178,7 @@ export async function getAriPushGrid(input: GetAriGridInput = {}): Promise<AriGr
   return {
     dates,
     villas,
-    channelKeys: chanRows.map((c) => ({ key: c.key, name: c.name })),
+    channelKeys: chanRows.map((c) => ({ key: connectionChannel(c.key), name: c.name })),
     anchor,
   };
 }

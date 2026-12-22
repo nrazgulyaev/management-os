@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gt, lt, ne, sql } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import {
@@ -8,7 +8,12 @@ import {
   type DirectBookingHold,
 } from "@/lib/db/schema/direct-booking";
 import { villas, projects } from "@/lib/db/schema/projects";
-import { bookings } from "@/lib/db/schema/bookings";
+import {
+  findVillaConflicts,
+  unavailableReason,
+  type DbExecutor,
+  type UnavailableReason,
+} from "@/features/availability/occupancy";
 
 /**
  * Direct-booking availability helpers — bridge between the hold layer
@@ -22,87 +27,33 @@ import { bookings } from "@/lib/db/schema/bookings";
 
 export interface AvailabilityCheck {
   available: boolean;
-  reason: "available" | "booking_conflict" | "block_conflict" | "hold_conflict";
+  reason: "available" | UnavailableReason;
 }
 
 /**
- * Pure-ish: given a `[checkIn, checkOut)` window for a villa, return
- * whether the dates are still bookable. Considers:
- *   - existing bookings (excludes cancelled / no_show)
- *   - existing active calendar blocks (any type)
- *   - existing active holds whose calendar block we exclude via
- *     `excludeHoldId`
+ * Are the nights `[checkIn, checkOut)` of a villa free? Bookings, live holds,
+ * owner stays, blocks and the turnover policy, see `availability/occupancy.ts`.
+ * To write after checking, call this inside `withVillaLock` and pass its `tx`.
  */
 export async function assertHoldDatesStillAvailable(
   villaId: string,
   checkIn: string,
   checkOut: string,
   excludeHoldId?: string,
-  /** The booking being moved: neither it nor its calendar block conflicts. */
+  /** The booking being moved must not conflict with itself. */
   excludeBookingId?: string,
+  executor: DbExecutor | null = getDb(),
 ): Promise<AvailabilityCheck> {
-  const db = getDb();
-  if (!db) return { available: true, reason: "available" };
-  const startsAt = new Date(`${checkIn}T00:00:00.000Z`);
-  const endsAt = new Date(`${checkOut}T00:00:00.000Z`);
-
-  // Bookings overlap (half-open).
-  const conflictBookings = await db
-    .select({ id: bookings.id })
-    .from(bookings)
-    .where(
-      and(
-        eq(bookings.villaId, villaId),
-        excludeBookingId ? ne(bookings.id, excludeBookingId) : undefined,
-        sql`${bookings.checkOut} > ${checkIn}`,
-        sql`${bookings.checkIn} < ${checkOut}`,
-        sql`${bookings.status} NOT IN ('cancelled','no_show')`,
-      ),
-    )
-    .limit(1);
-  if (conflictBookings.length > 0) {
-    return { available: false, reason: "booking_conflict" };
-  }
-
-  const conflictBlocks = await db
-    .select({
-      id: villaCalendarBlocks.id,
-      sourceType: villaCalendarBlocks.sourceType,
-      sourceId: villaCalendarBlocks.sourceId,
-    })
-    .from(villaCalendarBlocks)
-    .where(
-      and(
-        eq(villaCalendarBlocks.villaId, villaId),
-        eq(villaCalendarBlocks.status, "active"),
-        // half-open [start, end): a block that ends as the stay begins is free
-        lt(villaCalendarBlocks.startsAt, endsAt),
-        gt(villaCalendarBlocks.endsAt, startsAt),
-      ),
-    );
-
-  for (const b of conflictBlocks) {
-    if (excludeBookingId && b.sourceType === "booking" && b.sourceId === excludeBookingId) {
-      continue;
-    }
-    // If this block belongs to the same hold we're checking — ignore.
-    if (
-      excludeHoldId &&
-      b.sourceType === "direct_booking_hold" &&
-      b.sourceId === excludeHoldId
-    ) {
-      continue;
-    }
-    return {
-      available: false,
-      reason:
-        b.sourceType === "direct_booking_hold"
-          ? "hold_conflict"
-          : "block_conflict",
-    };
-  }
-
-  return { available: true, reason: "available" };
+  if (!executor) return { available: true, reason: "available" };
+  const [conflict] = await findVillaConflicts(executor, {
+    villaId,
+    from: checkIn,
+    to: checkOut,
+    exclude: { holdId: excludeHoldId, bookingId: excludeBookingId },
+  });
+  return conflict
+    ? { available: false, reason: unavailableReason(conflict) }
+    : { available: true, reason: "available" };
 }
 
 /**

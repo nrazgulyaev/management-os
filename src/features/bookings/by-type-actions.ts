@@ -14,6 +14,7 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { assertHoldDatesStillAvailable } from "@/features/direct-booking/availability";
+import { withVillaLock } from "@/features/availability/occupancy";
 import { listAvailableVillaTypes, type AvailableVillaType } from "./type-availability";
 import type { ActionResult } from "@/features/projects/actions";
 
@@ -74,12 +75,6 @@ export async function createBookingByTypeAction(
   }
   const villaId = t.freeVillaIds[0];
 
-  // Final overlap guard on the picked unit (race-safe-ish).
-  const avail = await assertHoldDatesStillAvailable(villaId, d.checkIn, d.checkOut);
-  if (!avail.available) {
-    return { ok: false, error: "That villa was just taken — try again." };
-  }
-
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
@@ -88,7 +83,12 @@ export async function createBookingByTypeAction(
 
   let id: string;
   try {
-    const [row] = await db
+    const savedId = await withVillaLock(villaId, async (tx) => {
+      const avail = await assertHoldDatesStillAvailable(
+        villaId, d.checkIn, d.checkOut, undefined, undefined, tx,
+      );
+      if (!avail.available) return null;
+      const [row] = await tx
       .insert(bookings)
       .values({
         organizationId,
@@ -110,7 +110,10 @@ export async function createBookingByTypeAction(
         notes: d.guestName && d.guestName !== "" ? d.guestName : null,
       })
       .returning({ id: bookings.id });
-    id = row.id;
+      return row.id;
+    });
+    if (!savedId) return { ok: false, error: "That villa was just taken. Try again." };
+    id = savedId;
   } catch (err) {
     const msg = dbErrorText(err);
     return {

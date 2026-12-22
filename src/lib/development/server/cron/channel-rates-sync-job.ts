@@ -15,8 +15,7 @@ import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
  * every-15-min.
  *
  * Skips connections with no rates configured (the service helper
- * returns ok:true with a "no rates configured" reason — that's not a
- * failure, just a no-op until the operator sets up rate plans).
+ * returns `noPrices`; they are counted apart from both sent and failed).
  */
 export async function runChannelRatesSync(
   _handle: JobRunHandle,
@@ -31,8 +30,8 @@ export async function runChannelRatesSync(
       const r = await syncRatesForConnection(c.id, {
         triggerSource: "cron",
       });
-      if (!r.ok) failed++;
-      else if (r.recordsProcessed === 0) skipped++;
+      if (r.noPrices) skipped++;
+      else if (!r.ok) failed++;
       else succeeded++;
       totalApiCalls += r.apiCallsCount;
     } catch {
@@ -41,7 +40,7 @@ export async function runChannelRatesSync(
   }
   return {
     status: failed === 0 ? "success" : succeeded > 0 ? "partial_success" : "failed",
-    summary: `Pushed rates for ${succeeded} of ${connections.length} (${skipped} skipped, ${totalApiCalls} API calls).`,
+    summary: `Pushed rates for ${succeeded} of ${connections.length} (${skipped} without prices, ${totalApiCalls} API calls).`,
     metrics: {
       total_connections: connections.length,
       succeeded,

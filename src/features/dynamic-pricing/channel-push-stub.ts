@@ -10,9 +10,9 @@ import {
 import { quoteDynamicCalendar } from "./services";
 
 /**
- * Outbound channel-manager STUB — does not call any real API.
- * Records the would-be payload as a `simulated` event so admins can
- * review what the platform would push when integration ships.
+ * Preview only: works out what a channel would get from a rule set and keeps it
+ * for review. Nothing leaves the platform. Real sending is in
+ * `lib/channel-manager/service.ts`.
  */
 export async function simulateChannelPushForRatePlan(args: {
   ruleSetId: string;

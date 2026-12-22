@@ -223,12 +223,12 @@ export function resolvePlatformIntegrationTrust(
 
   // ── Channel-manager OTA push — SIMULATED / DEFERRED ──────────────────
   // Per-org inbound sync is real and lives in the Live-connections section
-  // above; the *push* of rates/availability to OTAs is simulated.
+  // above; the *push* needs a connection with credentials of its own.
   out.push({
     key: "ota_push",
     tier: "dry_run",
     reason:
-      "Inbound reservation sync is managed per-org above. Outbound OTA rate/availability push is simulated — no live write hits Booking.com / Airbnb.",
+      "Inbound reservation sync is managed per-org above. Calendars and prices are sent only by connections with their own credentials; without them nothing is sent and the sync says so. Not yet proven against a live channel.",
     probe: "none",
     encryptedAtRest: true,
     simulated: true,

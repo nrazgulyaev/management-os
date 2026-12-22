@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, desc, eq, lt, lte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
+import type { DbExecutor } from "@/features/availability/occupancy";
 import {
   directBookingExpiryRuns,
   directBookingHoldRateLimits,
@@ -330,8 +331,8 @@ export async function getDirectBookingMetrics(
 
 export async function insertHold(
   values: NewDirectBookingHold,
+  db: DbExecutor | null = getDb(),
 ): Promise<DirectBookingHold | null> {
-  const db = getDb();
   if (!db) return null;
   const [row] = await db
     .insert(directBookingHolds)

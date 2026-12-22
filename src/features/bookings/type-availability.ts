@@ -1,11 +1,10 @@
 import "server-only";
 
-import { and, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
+import { and, eq, notInArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { assetTypes } from "@/lib/db/schema/asset-types";
-import { bookings } from "@/lib/db/schema/bookings";
-import { villaCalendarBlocks } from "@/lib/db/schema/availability";
+import { freeVillaIds } from "@/features/availability/occupancy";
 import { requireOrgId } from "@/features/auth/require-org";
 
 /**
@@ -52,34 +51,7 @@ export async function listAvailableVillaTypes(
   if (villaRows.length === 0) return [];
   const allVillaIds = villaRows.map((v) => v.id);
 
-  const [bookingBusy, blockBusy] = await Promise.all([
-    db
-      .select({ villaId: bookings.villaId })
-      .from(bookings)
-      .where(
-        and(
-          inArray(bookings.villaId, allVillaIds),
-          sql`${bookings.status} NOT IN ('cancelled','no_show')`,
-          sql`${bookings.checkOut} > ${checkIn}`,
-          sql`${bookings.checkIn} < ${checkOut}`,
-        ),
-      ),
-    db
-      .select({ villaId: villaCalendarBlocks.villaId })
-      .from(villaCalendarBlocks)
-      .where(
-        and(
-          inArray(villaCalendarBlocks.villaId, allVillaIds),
-          eq(villaCalendarBlocks.status, "active"),
-          lte(villaCalendarBlocks.startsAt, new Date(`${checkOut}T00:00:00.000Z`)),
-          gte(villaCalendarBlocks.endsAt, new Date(`${checkIn}T00:00:00.000Z`)),
-        ),
-      ),
-  ]);
-  const busy = new Set<string>([
-    ...bookingBusy.map((b) => b.villaId),
-    ...blockBusy.map((b) => b.villaId),
-  ]);
+  const free = await freeVillaIds(db, allVillaIds, checkIn, checkOut);
 
   const byType = new Map<string, AvailableVillaType>();
   for (const v of villaRows) {
@@ -89,7 +61,7 @@ export async function listAvailableVillaTypes(
       byType.set(v.assetTypeId, t);
     }
     t.totalVillas++;
-    if (!busy.has(v.id)) t.freeVillaIds.push(v.id);
+    if (free.has(v.id)) t.freeVillaIds.push(v.id);
   }
   return Array.from(byType.values()).sort((a, b) => a.typeName.localeCompare(b.typeName));
 }

@@ -88,7 +88,6 @@
     "tests/sprint-4-5-bookkeeper-polish.test.ts",
     "tests/sprint-4-import-wizard.test.ts",
     "tests/sprint-arch-1-subdomain-routing.test.ts",
-    "tests/sprint-hotfix-4-no-function-prop-on-rsc-boundary.test.ts",
     "tests/sprint-ld-1-landing-pages.test.ts",
     "tests/sprint-ld-2-feature-pages.test.ts",
     "tests/sprint-md-1-data-entry-consumers.test.ts",

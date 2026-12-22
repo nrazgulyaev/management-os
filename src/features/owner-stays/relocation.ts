@@ -7,13 +7,9 @@ import {
   ownerStayRequests,
   villaEquivalenceGroupMembers,
 } from "@/lib/db/schema/owner-stays";
-import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { villas } from "@/lib/db/schema/projects";
 import { bookings } from "@/lib/db/schema/bookings";
-import {
-  bookingDatesToBlockRange,
-  detectConflicts,
-} from "@/features/availability/calendar";
+import { findVillaConflicts, withVillaLock } from "@/features/availability/occupancy";
 import { syncBookingCalendarBlock } from "@/features/availability/services";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -150,37 +146,15 @@ export async function findRelocationCandidates(
     .limit(1);
   if (!req) return { created: 0 };
 
-  // Re-quote the owner-stay window as a UTC range.
-  const { startsAt: ownerStartsAt, endsAt: ownerEndsAt } =
-    bookingDatesToBlockRange(
-      req.requestedStart as unknown as string,
-      req.requestedEnd as unknown as string,
-    );
-
-  // Find conflicting active guest bookings on the requested villa.
-  const conflictingBlocks = await db
-    .select({
-      id: villaCalendarBlocks.id,
-      sourceId: villaCalendarBlocks.sourceId,
-      villaId: villaCalendarBlocks.villaId,
-      blockType: villaCalendarBlocks.blockType,
-      status: villaCalendarBlocks.status,
-      startsAt: villaCalendarBlocks.startsAt,
-      endsAt: villaCalendarBlocks.endsAt,
+  // The guests who are in the way.
+  const overlapping = (
+    await findVillaConflicts(db, {
+      villaId: req.villaId,
+      from: req.requestedStart,
+      to: req.requestedEnd,
+      exclude: { ownerStayId: req.id },
     })
-    .from(villaCalendarBlocks)
-    .where(
-      and(
-        eq(villaCalendarBlocks.villaId, req.villaId),
-        eq(villaCalendarBlocks.status, "active"),
-        eq(villaCalendarBlocks.blockType, "guest_booking"),
-      ),
-    );
-  const overlapping = conflictingBlocks.filter(
-    (b) =>
-      new Date(b.startsAt).getTime() < ownerEndsAt.getTime() &&
-      new Date(b.endsAt).getTime() > ownerStartsAt.getTime(),
-  );
+  ).filter((c) => c.source === "booking");
   if (overlapping.length === 0) {
     // Nothing to relocate — clear stale candidate rows and return.
     await db
@@ -251,18 +225,12 @@ export async function findRelocationCandidates(
     for (const member of groupMembers) {
       if (member.m.villaId === req.villaId) continue;
 
-      // Pull active blocks on the candidate target intersecting the booking.
-      const targetBlocks = await db
-        .select()
-        .from(villaCalendarBlocks)
-        .where(
-          and(
-            eq(villaCalendarBlocks.villaId, member.m.villaId),
-            eq(villaCalendarBlocks.status, "active"),
-          ),
-        );
-      const bookingStartTs = `${booking.checkIn as unknown as string}T00:00:00Z`;
-      const bookingEndTs = `${booking.checkOut as unknown as string}T00:00:00Z`;
+      const taken = await findVillaConflicts(db, {
+        villaId: member.m.villaId,
+        from: booking.checkIn,
+        to: booking.checkOut,
+      });
+      if (taken.length > 0) continue;
       const evaluation = evaluateCandidate({
         booking: {
           id: booking.id,
@@ -270,10 +238,14 @@ export async function findRelocationCandidates(
           checkIn: booking.checkIn as unknown as string,
           checkOut: booking.checkOut as unknown as string,
         },
-        targetActiveBlocks: targetBlocks,
+        targetActiveBlocks: [], // checked above
         targetVilla: {
           id: member.m.villaId,
-          status: member.villaStatus ?? "unknown",
+          // Villas carry an operating status (ready, occupied, cleaning…).
+          status:
+            member.villaStatus && !["archived", "out_of_service"].includes(member.villaStatus)
+              ? "active"
+              : "inactive",
         },
         fromMembership: {
           villaId: sourceMembership.villaId,
@@ -288,10 +260,6 @@ export async function findRelocationCandidates(
           status: member.m.status,
         } satisfies EquivalenceMembership,
       });
-
-      // Avoid lint warnings on temp variables we keep for clarity.
-      void bookingStartTs;
-      void bookingEndTs;
 
       if (!evaluation.ok) continue;
 
@@ -373,35 +341,29 @@ export async function applyRelocationCandidate(
     };
   }
 
-  // Re-validate against live state (target may have been booked since approval).
-  const targetBlocks = await db
-    .select()
-    .from(villaCalendarBlocks)
-    .where(
-      and(
-        eq(villaCalendarBlocks.villaId, c.toVillaId),
-        eq(villaCalendarBlocks.status, "active"),
-      ),
-    );
   const [booking] = await db
     .select()
     .from(bookings)
-    .where(eq(bookings.id, c.bookingId))
+    .where(and(eq(bookings.id, c.bookingId), eq(bookings.organizationId, organizationId)))
     .limit(1);
   if (!booking) return { ok: false, reason: "booking gone" };
-  const conflicts = detectConflicts(targetBlocks, {
-    villaId: c.toVillaId,
-    startsAt: `${booking.checkIn as unknown as string}T00:00:00Z`,
-    endsAt: `${booking.checkOut as unknown as string}T00:00:00Z`,
-  });
-  if (conflicts.length > 0) {
-    return { ok: false, reason: "target villa now has conflicts" };
-  }
 
-  await db
-    .update(bookings)
-    .set({ villaId: c.toVillaId, updatedAt: new Date() })
-    .where(eq(bookings.id, c.bookingId));
+  // Checked again now: the target may have been taken since the approval.
+  const moved = await withVillaLock([booking.villaId, c.toVillaId], async (tx) => {
+    const taken = await findVillaConflicts(tx, {
+      villaId: c.toVillaId,
+      from: booking.checkIn,
+      to: booking.checkOut,
+      exclude: { bookingId: booking.id },
+    });
+    if (taken.length > 0) return false;
+    await tx
+      .update(bookings)
+      .set({ villaId: c.toVillaId, updatedAt: new Date() })
+      .where(and(eq(bookings.id, c.bookingId), eq(bookings.organizationId, organizationId)));
+    return true;
+  });
+  if (!moved) return { ok: false, reason: "target villa now has conflicts" };
 
   // Re-sync the booking's calendar block.
   await syncBookingCalendarBlock(c.bookingId, actorUserId);

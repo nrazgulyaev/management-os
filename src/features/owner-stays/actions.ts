@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   ownerStayPolicies,
@@ -13,6 +13,12 @@ import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { ownershipShares } from "@/lib/db/schema/ownership";
 import { appUsersOwners } from "@/lib/db/schema/access-grants";
+import {
+  findVillaConflicts,
+  unavailableMessage,
+  unavailableReason,
+  withVillaLock,
+} from "@/features/availability/occupancy";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
@@ -606,38 +612,56 @@ export async function approveOwnerStayRequestAction(
   // Materialise the calendar block.
   const startsAt = new Date(`${req.requestedStart as unknown as string}T00:00:00.000Z`);
   const endsAt = new Date(`${req.requestedEnd as unknown as string}T00:00:00.000Z`);
-  const [block] = await db
-    .insert(villaCalendarBlocks)
-    .values({
-      organizationId,
+  const saved = await withVillaLock(req.villaId, async (tx) => {
+    const [conflict] = await findVillaConflicts(tx, {
       villaId: req.villaId,
-      projectId: req.projectId,
-      blockType: "owner_stay",
-      sourceType: "owner_stay_request",
-      sourceId: req.id,
-      startsAt,
-      endsAt,
-      title: `Owner stay`,
-      description: req.purpose,
-      status: "active",
-      ownerVisible: true,
-      guestVisible: false,
-      createdBy: me?.id ?? null,
-    })
-    .returning({ id: villaCalendarBlocks.id });
+      from: req.requestedStart,
+      to: req.requestedEnd,
+      exclude: { ownerStayId: req.id },
+    });
+    if (conflict) {
+      return {
+        refused:
+          conflict.source === "booking"
+            ? "A guest is booked on those nights. Move the guest to another villa first."
+            : unavailableMessage(unavailableReason(conflict)),
+      };
+    }
+    const [block] = await tx
+      .insert(villaCalendarBlocks)
+      .values({
+        organizationId,
+        villaId: req.villaId,
+        projectId: req.projectId,
+        blockType: "owner_stay",
+        sourceType: "owner_stay_request",
+        sourceId: req.id,
+        startsAt,
+        endsAt,
+        title: `Owner stay`,
+        description: req.purpose,
+        status: "active",
+        ownerVisible: true,
+        guestVisible: false,
+        createdBy: me?.id ?? null,
+      })
+      .returning({ id: villaCalendarBlocks.id });
 
-  await db
-    .update(ownerStayRequests)
-    .set({
-      status: "approved",
-      adminDecision: "approved",
-      adminNotes: parsed.data.adminNotes ?? req.adminNotes,
-      approvedBy: me?.id ?? null,
-      approvedAt: new Date(),
-      createdCalendarBlockId: block!.id,
-      updatedAt: new Date(),
-    })
-    .where(eq(ownerStayRequests.id, req.id));
+    await tx
+      .update(ownerStayRequests)
+      .set({
+        status: "approved",
+        adminDecision: "approved",
+        adminNotes: parsed.data.adminNotes ?? req.adminNotes,
+        approvedBy: me?.id ?? null,
+        approvedAt: new Date(),
+        createdCalendarBlockId: block!.id,
+        updatedAt: new Date(),
+      })
+      .where(eq(ownerStayRequests.id, req.id));
+    return { blockId: block!.id };
+  });
+  if ("refused" in saved) return { ok: false, error: saved.refused! };
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
@@ -645,7 +669,7 @@ export async function approveOwnerStayRequestAction(
     entityType: "owner_stay_request",
     entityId: req.id,
     before: { status: req.status },
-    after: { status: "approved", calendarBlockId: block!.id },
+    after: { status: "approved", calendarBlockId: saved.blockId },
   });
 
   try {
@@ -661,7 +685,7 @@ export async function approveOwnerStayRequestAction(
   revalidatePath("/owner/stays");
   revalidatePath("/dashboard/owner-stays");
   revalidatePath("/dashboard/availability");
-  return { ok: true, calendarBlockId: block!.id };
+  return { ok: true, calendarBlockId: saved.blockId };
 }
 
 export async function rejectOwnerStayRequestAction(

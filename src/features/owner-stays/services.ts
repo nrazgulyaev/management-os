@@ -16,16 +16,13 @@ import { owners } from "@/lib/db/schema/ownership";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { appUsersOwners } from "@/lib/db/schema/access-grants";
 import { getCurrentAppUser } from "@/features/auth/current-user";
+import { findVillaConflicts } from "@/features/availability/occupancy";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
   DEMO_OWNER_CONTEXT,
   isDemoOwnerFallbackActive,
   listDemoOwnerStayRequests,
 } from "@/features/demo-data/owner-portal-fallback";
-import {
-  loadActiveBlocksForVilla,
-  detectAvailabilityConflicts,
-} from "@/features/availability/services";
 import { quoteForRange } from "@/features/pricing/services";
 import { estimateOwnerStay, type OwnerStayEstimate } from "./estimate";
 import {
@@ -361,26 +358,22 @@ export async function estimateOwnerStayRequest(input: {
   // Surface conflicts but don't block the estimate. Generic shape — owner-
   // facing UI will translate to a "dates unavailable" message without
   // exposing booking codes / guest details.
-  const startTs = new Date(`${input.requestedStart}T00:00:00.000Z`);
-  const endTs = new Date(`${input.requestedEnd}T00:00:00.000Z`);
-  const conflicts = await detectAvailabilityConflicts(
-    input.villaId,
-    startTs,
-    endTs,
-  );
-  const hasGuestBookingConflict = conflicts.some(
-    (c) => c.blockType === "guest_booking",
-  );
+  const conflicts = await findVillaConflicts(db, {
+    villaId: input.villaId,
+    from: input.requestedStart,
+    to: input.requestedEnd,
+  });
+  const hasGuestBookingConflict = conflicts.some((c) => c.reason === "guest_booking");
 
   return {
     estimate,
     policy,
     ratePlanId: quote.ratePlanId,
     conflicts: conflicts.map((c) => ({
-      id: c.id,
-      blockType: c.blockType,
-      startsAt: new Date(c.startsAt).toISOString(),
-      endsAt: new Date(c.endsAt).toISOString(),
+      id: c.sourceId ?? "",
+      blockType: c.reason,
+      startsAt: `${c.from}T00:00:00.000Z`,
+      endsAt: `${c.to}T00:00:00.000Z`,
     })),
     hasGuestBookingConflict,
     hasAnyConflict: conflicts.length > 0,
@@ -862,7 +855,6 @@ export const _drizzleHelpers = {
   lte,
   isNull,
   or,
-  loadActiveBlocksForVilla,
   villaCalendarBlocks,
   bookingRelocationCandidates,
   villaEquivalenceGroups,

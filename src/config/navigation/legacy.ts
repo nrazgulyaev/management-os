@@ -236,7 +236,7 @@ export const dashboardNav: NavGroup[] = [
       { href: "/dashboard/pricing/calendar", label: "Calendar" },
       { href: "/dashboard/pricing/quote", label: "Quote tester" },
       { href: "/dashboard/pricing/logs", label: "Logs" },
-      { href: "/dashboard/pricing/channel-push", label: "Channel push" },
+      { href: "/dashboard/pricing/channel-push", label: "Channel preview" },
     ],
   },
   {
