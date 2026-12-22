@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { orgOfRequest } from "@/lib/tenancy/row-owner";
+import { and, desc, eq, gte, isNull, lte, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   directBookingHolds,
@@ -96,12 +97,14 @@ async function loadRequestContext(
 async function findStatementPeriodForDate(
   db: NonNullable<ReturnType<typeof getDb>>,
   date: string,
+  organizationId: SQL,
 ): Promise<{ id: string; status: string } | null> {
   const [row] = await db
     .select({ id: statementPeriods.id, status: statementPeriods.status })
     .from(statementPeriods)
     .where(
       and(
+        sql`${statementPeriods.organizationId} = ${organizationId}`,
         lte(statementPeriods.periodStart, date),
         gte(statementPeriods.periodEnd, date),
       ),
@@ -509,8 +512,9 @@ export async function postDirectBookingRevenue(
   }
 
   // Statement period lookup + lock check.
-  const period = await findStatementPeriodForDate(db, serviceDate);
-  const lockingPeriod = await findLockingPeriod(db, serviceDate);
+  const periodOrg = orgOfRequest(requestId);
+  const period = await findStatementPeriodForDate(db, serviceDate, periodOrg);
+  const lockingPeriod = await findLockingPeriod(db, serviceDate, periodOrg);
   if (lockingPeriod) {
     const link = await upsertLink(db, {
       requestId,

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { orgOfPlace } from "@/lib/tenancy/row-owner";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -250,7 +251,11 @@ export async function createExpenseFromTaskMaterialUsage(
 
   // Period-lock check: refuse to insert into a closed/locked period.
   const expenseDate = (task.completedAt ?? new Date()).toISOString().slice(0, 10);
-  const lock = await findLockingPeriod(db, expenseDate);
+  const lock = await findLockingPeriod(
+    db,
+    expenseDate,
+    linkOrgId ?? orgOfPlace(task.villaId, task.projectId),
+  );
   if (lock) {
     return upsertLink(usageId, {
       status: "skipped_locked_period",

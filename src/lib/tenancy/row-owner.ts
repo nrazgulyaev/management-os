@@ -45,6 +45,10 @@ export const orgOfProject = (ref: Ref): SQL =>
 export const orgOfVilla = (ref: Ref): SQL =>
   sql`(select _vp.organization_id from villas _vv join projects _vp on _vp.id = _vv.project_id where _vv.id = ${ref})`;
 
+/** The org of a villa, or of a project when there is no villa. Either id may be missing. */
+export const orgOfPlace = (villaId: Ref | null, projectId: Ref | null): SQL =>
+  sql`coalesce(${orgOfVilla(villaId ?? sql`null::uuid`)}, ${orgOfProject(projectId ?? sql`null::uuid`)})`;
+
 export const orgOfBooking = (ref: Ref): SQL =>
   sql`(select _bk.organization_id from bookings _bk where _bk.id = ${ref})`;
 

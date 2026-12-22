@@ -267,12 +267,12 @@ async function main() {
     let [period] = await db
       .select({ id: statementPeriods.id })
       .from(statementPeriods)
-      .where(eq(statementPeriods.periodStart, "2026-05-01"))
+      .where(and(eq(statementPeriods.organizationId, organizationId), eq(statementPeriods.periodStart, "2026-05-01")))
       .limit(1);
     if (!period) {
       [period] = await db
         .insert(statementPeriods)
-        .values({ periodStart: "2026-05-01", periodEnd: "2026-05-31", label: "May 2026" })
+        .values({ organizationId, periodStart: "2026-05-01", periodEnd: "2026-05-31", label: "May 2026" })
         .returning({ id: statementPeriods.id });
     }
     let [stmt] = await db

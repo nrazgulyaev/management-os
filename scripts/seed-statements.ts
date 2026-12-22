@@ -240,13 +240,13 @@ async function generateOne(
   const periodEnd = `${y}-${String(m).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
   const label = new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", { month: "long", year: "numeric" });
   const pRow = await db.execute<{ id: string }>(sql`
-    SELECT id::text FROM statement_periods WHERE period_start = ${periodStart}::date LIMIT 1
+    SELECT id::text FROM statement_periods WHERE organization_id = ${orgId}::uuid AND period_start = ${periodStart}::date LIMIT 1
   `);
   let periodId = asRows<{ id: string }>(pRow)[0]?.id;
   if (!periodId) {
     const inserted = await db.execute<{ id: string }>(sql`
-      INSERT INTO statement_periods (period_start, period_end, label, status)
-      VALUES (${periodStart}::date, ${periodEnd}::date, ${label}, ${"open"})
+      INSERT INTO statement_periods (organization_id, period_start, period_end, label, status)
+      VALUES (${orgId}::uuid, ${periodStart}::date, ${periodEnd}::date, ${label}, ${"open"})
       RETURNING id::text
     `);
     periodId = asRows<{ id: string }>(inserted)[0]?.id;

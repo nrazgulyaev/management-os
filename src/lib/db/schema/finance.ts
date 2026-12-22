@@ -426,6 +426,7 @@ export const statementPeriods = pgTable(
   "statement_periods",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id").notNull(),
     periodStart: date("period_start").notNull(),
     periodEnd: date("period_end").notNull(),
     label: text("label").notNull(),
@@ -437,7 +438,7 @@ export const statementPeriods = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("statement_periods_range_unique").on(t.periodStart, t.periodEnd),
+    uniqueIndex("statement_periods_org_range_unique").on(t.organizationId, t.periodStart, t.periodEnd),
     index("statement_periods_status_idx").on(t.status),
   ],
 );

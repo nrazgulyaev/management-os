@@ -34,7 +34,7 @@ async function stmt(orgId: string, ownerId: string, villaId: string, month: stri
   let p: { id: string } | undefined;
   while (!p) {
     const start = new Date(Date.UTC(2000 + Math.floor(Math.random() * 7900), Math.floor(Math.random() * 12), 1 + Math.floor(Math.random() * 28))).toISOString().slice(0, 10);
-    [p] = await sql`insert into statement_periods (period_start, period_end, label, status) values (${start}::date, ${start}::date + 30, ${"per" + n + tag + start}, 'open') on conflict do nothing returning id`;
+    [p] = await sql`insert into statement_periods (organization_id, period_start, period_end, label, status) values (${orgId}, ${start}::date, ${start}::date + 30, ${"per" + n + tag + start}, 'open') on conflict do nothing returning id`;
   }
   const [s] = await sql`insert into owner_statements (owner_id, villa_id, period_id, period_month, statement_code, management_model, currency, status, owner_state, organization_id,
       gross_revenue_minor, total_fees_minor, management_fee_minor, total_expenses_minor, total_taxes_minor, total_reserves_minor, net_payout_minor)

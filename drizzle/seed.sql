@@ -289,10 +289,10 @@ BEGIN
   -- Statement periods (current + previous month, anchored to 2026-04 for the demo).
   -- Both periods start as `open` so the seed can post historical data; operators
   -- can close them via /dashboard/finance/periods to demo the lock trigger.
-  INSERT INTO statement_periods (id, period_start, period_end, label, status) VALUES
-    ('1eda0900-0000-0000-0000-000000000301', '2026-03-01', '2026-03-31', 'March 2026', 'open'),
-    ('1eda0900-0000-0000-0000-000000000302', '2026-04-01', '2026-04-30', 'April 2026', 'open')
-  ON CONFLICT (period_start, period_end) DO UPDATE
+  INSERT INTO statement_periods (id, organization_id, period_start, period_end, label, status) VALUES
+    ('1eda0900-0000-0000-0000-000000000301', (SELECT id FROM organizations WHERE organization_code = 'ARCONIQUE_DEFAULT'), '2026-03-01', '2026-03-31', 'March 2026', 'open'),
+    ('1eda0900-0000-0000-0000-000000000302', (SELECT id FROM organizations WHERE organization_code = 'ARCONIQUE_DEFAULT'), '2026-04-01', '2026-04-30', 'April 2026', 'open')
+  ON CONFLICT (organization_id, period_start, period_end) DO UPDATE
     SET label = EXCLUDED.label,
         status = 'open',
         closed_at = NULL,

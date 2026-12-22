@@ -403,7 +403,7 @@ export async function runPayrollAction(
   }
 
   // Refuse if the target period is closed/locked (same guard manual expenses use).
-  const lock = await findLockingPeriod(db, expenseDate);
+  const lock = await findLockingPeriod(db, expenseDate, organizationId);
   if (lock) {
     return { ok: false, error: `Period "${lock.label}" is ${lock.status}. Cannot post payroll into it.` };
   }

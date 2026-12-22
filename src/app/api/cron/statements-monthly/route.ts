@@ -77,11 +77,6 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
   const db = getDb();
   if (!db) return [];
 
-  // CRON-CONVERGENCE: the engine (generateOwnerStatement) requires a pre-existing
-  // periodId. Resolve (or create) the period ONCE for this run, using the SAME
-  // first-of-month anchor the legacy formula path used.
-  const periodId = await resolveOrCreatePeriod(db, periodMonth);
-
   const orgRows = await db.execute<{ id: string; name: string | null }>(sql`
     SELECT DISTINCT o.id::text AS id, o.name
       FROM organizations o
@@ -98,6 +93,8 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
     // SEC-3b — settings / deductions read via requireOrgId() inside the
     // generator must resolve to THIS org, not the internal org.
     await runWithOrgContext(org.id, async () => {
+      // The engine requires an existing period; periods belong to a company.
+      const periodId = await resolveOrCreatePeriod(db, org.id, periodMonth);
       const targets = await db.execute<{ owner_id: string; villa_id: string }>(sql`
         SELECT DISTINCT os.owner_id::text AS owner_id, b.villa_id::text AS villa_id
           FROM ownership_shares os

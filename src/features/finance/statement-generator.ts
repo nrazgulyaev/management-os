@@ -173,7 +173,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
   const [period] = await db
     .select()
     .from(statementPeriods)
-    .where(eq(statementPeriods.id, input.periodId))
+    .where(and(eq(statementPeriods.id, input.periodId), eq(statementPeriods.organizationId, input.organizationId)))
     .limit(1);
   if (!period) return { ok: false, reason: "period_not_found" };
 
@@ -1563,7 +1563,7 @@ export async function generateAllPendingStatementsViaEngine(
   const db = getDb();
   if (!db) return [];
   const orgId = await requireOrgId();
-  const periodId = await resolveOrCreatePeriod(db, periodMonth);
+  const periodId = await resolveOrCreatePeriod(db, orgId, periodMonth);
 
   const rows = await db.execute<{ owner_id: string; villa_id: string }>(sql`
     SELECT DISTINCT os.owner_id::text AS owner_id, b.villa_id::text AS villa_id
@@ -1614,7 +1614,7 @@ export async function regenerateOwnerVillaViaEngine(
 ): Promise<GenerateOutput> {
   const db = getDb();
   if (!db) return { ok: false, reason: "db_missing" };
-  const periodId = await resolveOrCreatePeriod(db, periodMonth);
+  const periodId = await resolveOrCreatePeriod(db, orgId, periodMonth);
   const commissionFraction = await resolveOwnerCommissionFraction(db, orgId, ownerId, periodMonth);
   return generateOwnerStatement({
     organizationId: orgId,

@@ -16,7 +16,6 @@ globalThis.fetch = (async (url: string | URL) => {
 const A = await makeOrg("NullA", "management");
 const B = await makeOrg("NullB", "management");
 
-// statement_periods is unique by range, so each run takes its own year.
 const year = 2100 + Math.floor(Math.random() * 7000);
 
 const S = await sql.begin(async (tx) => {
@@ -59,7 +58,7 @@ const S = await sql.begin(async (tx) => {
   // Legacy owner with a legacy share on A's villa.
   const owner = await one(tx`insert into owners (display_name) values ('Legacy Owner') returning id`);
   await tx`insert into ownership_shares (owner_id, villa_id, share_percent, starts_on, status) values (${owner}, ${va}, 100, '2020-01-01', 'active')`;
-  const period = await one(tx`insert into statement_periods (period_start, period_end, label, status) values (${`${year}-01-01`}, ${`${year}-01-31`}, ${"nr" + tag}, 'open') returning id`);
+  const period = await one(tx`insert into statement_periods (organization_id, period_start, period_end, label, status) values (${A.orgId}, ${`${year}-01-01`}, ${`${year}-01-31`}, ${"nr" + tag}, 'open') returning id`);
 
   // Lead sources: platform seed, A legacy via agent, orphan contact.
   const contact = (org: string | null, k: string) =>
@@ -128,7 +127,8 @@ check("committed total: B unchanged", (await committed(B.orgId)) === "70000", aw
 
 // ---- statement for a legacy owner ----
 const gen = await import("../../src/features/finance/statement-generator");
-const sB = await gen.generateOwnerStatement({ ownerId: S.owner, periodId: S.period, organizationId: B.orgId });
+const [periodB] = await sql`insert into statement_periods (organization_id, period_start, period_end, label, status) values (${B.orgId}, ${`${year}-01-01`}, ${`${year}-01-31`}, 'B', 'open') returning id`;
+const sB = await gen.generateOwnerStatement({ ownerId: S.owner, periodId: periodB.id, organizationId: B.orgId });
 check("statement: B cannot generate for A's legacy owner", !sB.ok && sB.reason === "owner_not_found", JSON.stringify(sB, (_k, v) => (typeof v === "bigint" ? String(v) : v)));
 loginAs(A);
 const sA = await gen.generateOwnerStatement({ ownerId: S.owner, periodId: S.period, organizationId: A.orgId });

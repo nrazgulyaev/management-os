@@ -65,7 +65,7 @@ async function ledgerRefusal(
   const organizationId = await requireOrgId();
   if (!(await anchorsInOrg(db, d, organizationId))) return "Villa, project or booking not found.";
   if (!(await ownerInOrg(db, d.ownerId, organizationId))) return "Owner not found.";
-  const lock = date ? await findLockingPeriod(db, date) : null;
+  const lock = date ? await findLockingPeriod(db, date, organizationId) : null;
   return lock ? `Period "${lock.label}" is ${lock.status}. Use a finance adjustment instead.` : null;
 }
 
@@ -481,6 +481,7 @@ export async function createStatementPeriodAction(
     const [row] = await db
       .insert(statementPeriods)
       .values({
+        organizationId: await requireOrgId(),
         periodStart: parsed.data.periodStart,
         periodEnd: parsed.data.periodEnd,
         label: parsed.data.label,
@@ -517,10 +518,11 @@ export async function setPeriodStatusAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
+  const own = and(eq(statementPeriods.id, parsed.data.id), eq(statementPeriods.organizationId, await requireOrgId()));
   const [before] = await db
     .select()
     .from(statementPeriods)
-    .where(eq(statementPeriods.id, parsed.data.id))
+    .where(own)
     .limit(1);
   if (!before) return { ok: false, error: "Period not found." };
   const updates: Record<string, unknown> = { status: parsed.data.next };
@@ -531,7 +533,7 @@ export async function setPeriodStatusAction(
   if (parsed.data.next === "locked") {
     updates.lockedAt = new Date();
   }
-  await db.update(statementPeriods).set(updates).where(eq(statementPeriods.id, parsed.data.id));
+  await db.update(statementPeriods).set(updates).where(own);
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: `finance.period.${parsed.data.next}`,
