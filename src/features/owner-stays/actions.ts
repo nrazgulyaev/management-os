@@ -613,53 +613,53 @@ export async function approveOwnerStayRequestAction(
   const startsAt = new Date(`${req.requestedStart as unknown as string}T00:00:00.000Z`);
   const endsAt = new Date(`${req.requestedEnd as unknown as string}T00:00:00.000Z`);
   const saved = await withVillaLock(req.villaId, async (tx) => {
-  const [conflict] = await findVillaConflicts(tx, {
-    villaId: req.villaId,
-    from: req.requestedStart,
-    to: req.requestedEnd,
-    exclude: { ownerStayId: req.id },
-  });
-  if (conflict) {
-    return {
-      refused:
-        conflict.source === "booking"
-          ? "A guest is booked on those nights. Move the guest to another villa first."
-          : unavailableMessage(unavailableReason(conflict)),
-    };
-  }
-  const [block] = await tx
-    .insert(villaCalendarBlocks)
-    .values({
-      organizationId,
+    const [conflict] = await findVillaConflicts(tx, {
       villaId: req.villaId,
-      projectId: req.projectId,
-      blockType: "owner_stay",
-      sourceType: "owner_stay_request",
-      sourceId: req.id,
-      startsAt,
-      endsAt,
-      title: `Owner stay`,
-      description: req.purpose,
-      status: "active",
-      ownerVisible: true,
-      guestVisible: false,
-      createdBy: me?.id ?? null,
-    })
-    .returning({ id: villaCalendarBlocks.id });
+      from: req.requestedStart,
+      to: req.requestedEnd,
+      exclude: { ownerStayId: req.id },
+    });
+    if (conflict) {
+      return {
+        refused:
+          conflict.source === "booking"
+            ? "A guest is booked on those nights. Move the guest to another villa first."
+            : unavailableMessage(unavailableReason(conflict)),
+      };
+    }
+    const [block] = await tx
+      .insert(villaCalendarBlocks)
+      .values({
+        organizationId,
+        villaId: req.villaId,
+        projectId: req.projectId,
+        blockType: "owner_stay",
+        sourceType: "owner_stay_request",
+        sourceId: req.id,
+        startsAt,
+        endsAt,
+        title: `Owner stay`,
+        description: req.purpose,
+        status: "active",
+        ownerVisible: true,
+        guestVisible: false,
+        createdBy: me?.id ?? null,
+      })
+      .returning({ id: villaCalendarBlocks.id });
 
-  await tx
-    .update(ownerStayRequests)
-    .set({
-      status: "approved",
-      adminDecision: "approved",
-      adminNotes: parsed.data.adminNotes ?? req.adminNotes,
-      approvedBy: me?.id ?? null,
-      approvedAt: new Date(),
-      createdCalendarBlockId: block!.id,
-      updatedAt: new Date(),
-    })
-    .where(eq(ownerStayRequests.id, req.id));
-  return { blockId: block!.id };
+    await tx
+      .update(ownerStayRequests)
+      .set({
+        status: "approved",
+        adminDecision: "approved",
+        adminNotes: parsed.data.adminNotes ?? req.adminNotes,
+        approvedBy: me?.id ?? null,
+        approvedAt: new Date(),
+        createdCalendarBlockId: block!.id,
+        updatedAt: new Date(),
+      })
+      .where(eq(ownerStayRequests.id, req.id));
+    return { blockId: block!.id };
   });
   if ("refused" in saved) return { ok: false, error: saved.refused! };
 

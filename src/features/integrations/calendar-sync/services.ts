@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, asc, desc, eq, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { findVillaConflicts } from "@/features/availability/occupancy";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -254,11 +255,7 @@ export interface OverlappingBooking {
   checkOut: string;
 }
 
-/**
- * Find bookings on the same villa that overlap [checkIn, checkOut). Honour
- * the iCal convention that DTEND is exclusive — `checkout = next_checkin`
- * is NOT an overlap.
- */
+/** Bookings that share a night with [checkIn, checkOut), by the common rule. */
 export async function detectBookingConflicts(
   villaId: string,
   checkIn: string,
@@ -267,20 +264,16 @@ export async function detectBookingConflicts(
 ): Promise<OverlappingBooking[]> {
   const db = getDb();
   if (!db) return [];
-  const filters = [
-    eq(bookings.villaId, villaId),
-    // overlap condition: existing.checkIn < new.checkOut AND existing.checkOut > new.checkIn
-    sql`${bookings.checkIn} < ${checkOut}::date`,
-    sql`${bookings.checkOut} > ${checkIn}::date`,
-    or(
-      eq(bookings.status, "confirmed"),
-      eq(bookings.status, "checked_in"),
-      eq(bookings.status, "tentative"),
-    ),
-  ];
-  if (excludeBookingId) filters.push(ne(bookings.id, excludeBookingId));
-
-  const rows = await db
+  const ids = (
+    await findVillaConflicts(db, {
+      villaId,
+      from: checkIn,
+      to: checkOut,
+      exclude: { bookingId: excludeBookingId },
+    })
+  ).flatMap((c) => (c.reason === "guest_booking" && c.source === "booking" && c.sourceId ? [c.sourceId] : []));
+  if (ids.length === 0) return [];
+  return db
     .select({
       id: bookings.id,
       bookingCode: bookings.bookingCode,
@@ -288,7 +281,6 @@ export async function detectBookingConflicts(
       checkOut: bookings.checkOut,
     })
     .from(bookings)
-    .where(and(...filters));
-
-  return rows;
+    .where(inArray(bookings.id, ids))
+    .orderBy(bookings.checkIn);
 }

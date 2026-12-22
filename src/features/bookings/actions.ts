@@ -226,39 +226,39 @@ export async function updateBookingAction(
     d.grossAmount + d.cleaningFeeAmount - d.channelFeeAmount - d.paymentFeeAmount;
 
   try {
-  const refused = await withVillaLock([d.villaId, before.villaId], async (tx) => {
-  if (occupies && moved) {
-    const avail = await assertHoldDatesStillAvailable(
-      d.villaId, d.checkIn, d.checkOut, undefined, id.data, tx,
-    );
-    if (!avail.available) return unavailableMessage(avail.reason);
-  }
-  await tx
-    .update(bookings)
-    .set({
-      villaId: d.villaId,
-      channelId: d.channelId && d.channelId !== "" ? d.channelId : null,
-      guestId: d.guestId && d.guestId !== "" ? d.guestId : null,
-      bookingCode: d.bookingCode,
-      sourceReference: d.sourceReference && d.sourceReference !== "" ? d.sourceReference : null,
-      status: d.status,
-      checkIn: d.checkIn,
-      checkOut: d.checkOut,
-      nights,
-      adults: d.adults ?? null,
-      children: d.children ?? null,
-      currency: d.currency,
-      grossAmount: String(d.grossAmount),
-      cleaningFeeAmount: String(d.cleaningFeeAmount),
-      channelFeeAmount: String(d.channelFeeAmount),
-      paymentFeeAmount: String(d.paymentFeeAmount),
-      netExpectedAmount: String(netExpected),
-      notes: d.notes && d.notes !== "" ? d.notes : null,
-    })
-    .where(and(eq(bookings.id, id.data), eq(bookings.organizationId, organizationId)));
-  return null;
-  });
-  if (refused) return { ok: false, error: refused, fieldErrors: { checkIn: [refused] } };
+    const refused = await withVillaLock([d.villaId, before.villaId], async (tx) => {
+      if (occupies && moved) {
+        const avail = await assertHoldDatesStillAvailable(
+          d.villaId, d.checkIn, d.checkOut, undefined, id.data, tx,
+        );
+        if (!avail.available) return unavailableMessage(avail.reason);
+      }
+      await tx
+        .update(bookings)
+        .set({
+          villaId: d.villaId,
+          channelId: d.channelId && d.channelId !== "" ? d.channelId : null,
+          guestId: d.guestId && d.guestId !== "" ? d.guestId : null,
+          bookingCode: d.bookingCode,
+          sourceReference: d.sourceReference && d.sourceReference !== "" ? d.sourceReference : null,
+          status: d.status,
+          checkIn: d.checkIn,
+          checkOut: d.checkOut,
+          nights,
+          adults: d.adults ?? null,
+          children: d.children ?? null,
+          currency: d.currency,
+          grossAmount: String(d.grossAmount),
+          cleaningFeeAmount: String(d.cleaningFeeAmount),
+          channelFeeAmount: String(d.channelFeeAmount),
+          paymentFeeAmount: String(d.paymentFeeAmount),
+          netExpectedAmount: String(netExpected),
+          notes: d.notes && d.notes !== "" ? d.notes : null,
+        })
+        .where(and(eq(bookings.id, id.data), eq(bookings.organizationId, organizationId)));
+      return null;
+    });
+    if (refused) return { ok: false, error: refused, fieldErrors: { checkIn: [refused] } };
   } catch (err) {
     return {
       ok: false,

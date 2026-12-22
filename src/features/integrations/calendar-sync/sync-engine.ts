@@ -571,6 +571,18 @@ export async function materialiseCalendarEventAsBooking(
     let inserted: { id: string } | undefined;
     try {
       const saved = await withVillaLock(feed.villaId, async (tx) => {
+        // A second click that waited here finds the booking the first one made.
+        const [made] = await tx
+          .select({ id: bookings.id })
+          .from(bookings)
+          .where(
+            and(
+              eq(bookings.villaId, feed.villaId),
+              eq(bookings.sourceReference, ev.externalUid),
+            ),
+          )
+          .limit(1);
+        if (made) return made;
         const [conflict] = await findVillaConflicts(tx, {
           villaId: feed.villaId,
           from: ev.checkIn,
@@ -580,31 +592,31 @@ export async function materialiseCalendarEventAsBooking(
         });
         if (conflict) return { refused: unavailableMessage(unavailableReason(conflict)) };
         const [row] = await tx
-        .insert(bookings)
-        .values({
-          organizationId,
-          villaId: feed.villaId,
-          channelId: feed.bookingChannelId,
-          guestId: null,
-          bookingCode,
-          sourceReference: ev.externalUid,
-          status: "confirmed",
-          checkIn: ev.checkIn,
-          checkOut: ev.checkOut,
-          nights,
-          currency: "USD",
-          // Channel iCal feeds rarely include money. Leave amounts at zero —
-          // we never invent financial values.
-          grossAmount: "0",
-          cleaningFeeAmount: "0",
-          channelFeeAmount: "0",
-          paymentFeeAmount: "0",
-          netExpectedAmount: "0",
-          notes: ev.externalSummary
-            ? `Imported from calendar feed: ${ev.externalSummary}`
-            : `Imported from calendar feed (${feed.feedName})`,
-        })
-        .returning({ id: bookings.id });
+          .insert(bookings)
+          .values({
+            organizationId,
+            villaId: feed.villaId,
+            channelId: feed.bookingChannelId,
+            guestId: null,
+            bookingCode,
+            sourceReference: ev.externalUid,
+            status: "confirmed",
+            checkIn: ev.checkIn,
+            checkOut: ev.checkOut,
+            nights,
+            currency: "USD",
+            // Channel iCal feeds rarely include money. Leave amounts at zero —
+            // we never invent financial values.
+            grossAmount: "0",
+            cleaningFeeAmount: "0",
+            channelFeeAmount: "0",
+            paymentFeeAmount: "0",
+            netExpectedAmount: "0",
+            notes: ev.externalSummary
+              ? `Imported from calendar feed: ${ev.externalSummary}`
+              : `Imported from calendar feed (${feed.feedName})`,
+          })
+          .returning({ id: bookings.id });
         return row;
       });
       if (saved && "refused" in saved) return { error: saved.refused };
