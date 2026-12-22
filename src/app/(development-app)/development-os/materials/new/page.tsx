@@ -166,7 +166,7 @@ export default async function NewMaterialPoPage({
                 type="text"
                 name="poCode"
                 required
-                pattern="[A-Za-z0-9_-]+"
+                pattern="[A-Za-z0-9_\-]+"
                 placeholder="PO-2026-0001"
                 className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm font-mono"
               />

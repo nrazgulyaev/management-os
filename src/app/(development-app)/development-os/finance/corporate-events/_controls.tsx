@@ -144,7 +144,7 @@ function EventModal({
                 name="eventCode"
                 className="input mono"
                 required
-                pattern="[A-Za-z0-9_-]+"
+                pattern="[A-Za-z0-9_\-]+"
                 placeholder="CE-2026-0007"
                 defaultValue={initial?.eventCode ?? ""}
                 onChange={() => setDirty(true)}

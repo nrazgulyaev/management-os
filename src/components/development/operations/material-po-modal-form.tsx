@@ -127,7 +127,7 @@ export function MaterialPOModalForm({
               <input
                 name="poCode"
                 required
-                pattern="[A-Za-z0-9_-]+"
+                pattern="[A-Za-z0-9_\-]+"
                 placeholder="PO-2026-001"
                 className={inputCls}
               />

@@ -153,7 +153,7 @@ export function InvestorModalForm({
               <input
                 name="investorCode"
                 required
-                pattern="[A-Za-z0-9_-]+"
+                pattern="[A-Za-z0-9_\-]+"
                 placeholder="ALICE_LP_2026"
                 defaultValue={defaults?.investorCode ?? ""}
                 className={inputCls}

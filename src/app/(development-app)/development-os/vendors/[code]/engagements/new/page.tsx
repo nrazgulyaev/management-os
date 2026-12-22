@@ -150,7 +150,7 @@ export default async function NewEngagementPage({
                 type="text"
                 name="engagementCode"
                 required
-                pattern="[A-Za-z0-9_-]+"
+                pattern="[A-Za-z0-9_\-]+"
                 placeholder="ENG-2026-001"
                 className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm font-mono"
               />

@@ -87,7 +87,7 @@ export function CreateZoneForm({
                   <input
                     name="zoneCode"
                     required
-                    pattern="[A-Za-z0-9_-]+"
+                    pattern="[A-Za-z0-9_\-]+"
                     title="Letters, numbers, dash or underscore only"
                     className={inputCls}
                     placeholder="A-01"

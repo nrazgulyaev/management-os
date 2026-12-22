@@ -154,7 +154,7 @@ export default async function NewDeliveryPage({
                 type="text"
                 name="deliveryCode"
                 required
-                pattern="[A-Za-z0-9_-]+"
+                pattern="[A-Za-z0-9_\-]+"
                 placeholder="DEL-2026-0001"
                 className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm font-mono"
               />
