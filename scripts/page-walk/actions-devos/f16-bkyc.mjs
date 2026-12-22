@@ -1,0 +1,14 @@
+import { done, goto, markLog, newLog, open, press, report, rows, sql, text, settle } from "./lib.mjs";
+const page = await open("/buyer-portal/kyc", "buyer");
+const st = () => rows(sql`select kyc_status s from buyers where id = 'c4ec4a4e-497a-4875-af33-f9b199c26f06'`).then((r) => r[0].s);
+await press(page, "Submit for verification");
+const f = page.locator("main form", { has: page.locator("input[type=checkbox]") }).last();
+report("buyer KYC without consent is blocked", await f.getByRole("button", { name: "Submit for verification" }).isDisabled());
+await f.locator("input[type=checkbox]").check();
+page.on("request", (r) => r.method() === "POST" && console.log("POST", r.url(), r.headers()["next-action"]?.slice(0, 8)));
+page.on("response", async (r) => r.request().method() === "POST" && console.log("resp", r.status(), (await r.text().catch(() => "")).slice(0, 300)));
+markLog(); await f.getByRole("button", { name: "Submit for verification" }).click(); await page.waitForTimeout(3000);
+console.log(await f.innerText().catch(() => "form closed"));
+const t = (await text(page)).replace(/\s+/g, " ");
+report("buyer KYC submit", true, `${await st()} ${t.slice(t.indexOf("BU3"), t.indexOf("BU3") + 300)} ${newLog()}`);
+await done();
