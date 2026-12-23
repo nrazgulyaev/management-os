@@ -160,7 +160,9 @@ export function ConnectVillaWizardButton({
           description={
             platform
               ? "Direct connection: dates, prices and bookings. Nothing changes on the platform until you press Go live."
-              : "A calendar link only copies taken dates, every few hours. It sends no prices."
+              : channel
+                ? "A calendar link only copies taken dates, every few hours. It sends no prices."
+                : "Choose a platform, then the villa."
           }
           onClose={() => setOpen(false)}
         />
@@ -211,6 +213,7 @@ export function ConnectVillaWizardButton({
                     <h4 className="field-label">Or a calendar link (backup)</h4>
                   </>
                 )}
+                {direct && !direct.connected && channels.length > 0 && <h4 className="field-label">Calendar link</h4>}
                 {channels.length === 0 ? (
                   <p className="cw-help">
                     No channels configured yet. Create one with “+ New channel”

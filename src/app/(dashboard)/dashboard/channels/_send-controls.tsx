@@ -8,7 +8,7 @@ import { goLiveAction, retryVillaSendingAction, setChannelSendingAction } from "
 type Outcome = { ok: boolean; text: string } | null;
 
 /** A button that asks first, runs one action and says what came of it. */
-function Confirmed({
+export function Confirmed({
   label,
   className,
   title,

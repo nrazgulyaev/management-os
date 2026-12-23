@@ -34,7 +34,7 @@ export function ConflictResolver({ conflicts }: { conflicts: DoubleBookingConfli
   if (conflicts.length === 0) {
     return (
       <div className="empty">
-        <div className="title">No double-bookings</div>
+        <div className="title">No overlapping bookings in the calendar</div>
         <div className="copy">
           Overlapping stays on the same villa from different channels would surface
           here for resolution. Conflicts never auto-resolve.

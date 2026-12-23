@@ -242,6 +242,78 @@ export async function getConnectOptions(transportFor: TransportFor = openTranspo
   };
 }
 
+export interface ConflictSide {
+  code: string;
+  guest: string;
+  checkIn: string;
+  checkOut: string;
+  /** Where it was booked. Null: booked directly. */
+  platform: string | null;
+}
+
+export interface ChannelConflict {
+  id: string;
+  villaName: string;
+  platform: string;
+  /** The booking's number at the platform. */
+  number: string;
+  guest: string;
+  checkIn: string;
+  checkOut: string;
+  /** Set when the platform changed a booking we already hold: that one, as it stands here. */
+  own: ConflictSide | null;
+  /** Our booking that has the nights. Null: a block, hold or owner stay has them. */
+  against: ConflictSide | null;
+}
+
+/** Platform bookings that are not in the calendar because the nights are taken. */
+export async function listChannelConflicts(): Promise<ChannelConflict[]> {
+  const db = getDb();
+  if (!db) return [];
+  const organizationId = await requireOrgId();
+  const side = (alias: string) => {
+    const a = sql.raw(alias);
+    return sql`(select json_build_object('code', b.booking_code, 'guest', coalesce(nullif(g.full_name, ''), 'Guest with no name'), 'checkIn', b.check_in::text, 'checkOut', b.check_out::text, 'platform', c.name)
+        from bookings b
+        left join guests g on g.id = b.guest_id
+        left join booking_channels c on c.id = b.channel_id and c.type <> 'direct'
+       where b.id = ${a} and b.organization_id = ${organizationId})`;
+  };
+  const rows = rowsOf<{
+    id: string;
+    villa: string;
+    channel: string;
+    number: string;
+    first: string | null;
+    last: string | null;
+    check_in: string;
+    check_out: string;
+    own: ConflictSide | null;
+    against: ConflictSide | null;
+  }>(
+    await db.execute(sql`
+      select r.id, coalesce(v.name, v.unit_code) as villa, cc.channel, r.external_reservation_id as number,
+             r.guest_first_name as first, r.guest_last_name as last, r.check_in::text as check_in, r.check_out::text as check_out,
+             ${side("r.internal_booking_id")} as own, ${side("r.conflict_with_booking_id")} as against
+        from channel_reservations r
+        join channel_connections cc on cc.id = r.channel_connection_id
+        join villas v on v.id = cc.villa_id
+       where r.organization_id = ${organizationId} and r.conflict_pending
+       order by r.check_in limit 100`),
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    villaName: r.villa,
+    platform: channelName(r.channel),
+    number: r.number,
+    guest: [r.first, r.last].filter(Boolean).join(" ") || "Guest",
+    checkIn: r.check_in,
+    checkOut: r.check_out,
+    own: r.own,
+    against: r.against,
+  }));
+}
+
 export interface GoLivePreview {
   /** Empty = the villa may go live. */
   problems: string[];

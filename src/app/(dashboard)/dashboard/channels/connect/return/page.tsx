@@ -24,7 +24,7 @@ export default async function SignInReturnPage({ searchParams }: { searchParams:
           <div className="crumb">
             <Link href="/dashboard/channels">Channels</Link> / <span>Sign-in</span>
           </div>
-          <h1>{ok ? "Choose the listing" : "Sign-in was not finished"}</h1>
+          <h1>{ok ? "Finish connecting" : "Sign-in was not finished"}</h1>
         </div>
       </div>
       {ok ? (

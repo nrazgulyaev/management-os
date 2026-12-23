@@ -50,7 +50,7 @@ export async function sendVillaToChannelAction(
   const { villaId, channelKey } = parsed.data;
 
   const [conn] = await db
-    .select({ id: channelConnections.id, status: channelConnections.status })
+    .select({ id: channelConnections.id, status: channelConnections.status, direct: channelConnections.transportAccountId })
     .from(channelConnections)
     .where(
       and(
@@ -62,6 +62,7 @@ export async function sendVillaToChannelAction(
     )
     .limit(1);
   if (!conn) return { ok: false, error: "Not connected. Nothing was sent." };
+  if (conn.direct) return { ok: true, message: "Direct connection: changes are sent by themselves. See the status page." };
 
   // Availability first: a wrong price costs less than a double booking.
   const calendar = await syncInventoryForConnection(conn.id, { triggerSource: "manual" });

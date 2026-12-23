@@ -99,7 +99,7 @@ export default async function ChannelsPage() {
       {status && <DeliveryBanner status={status} canWrite={canWrite} />}
 
       <section className="ch-screen mt-[18px]" aria-labelledby="direct-heading">
-        <h2 id="direct-heading" className="display text-[22px] font-normal mb-2">Direct connections</h2>
+        <h2 id="direct-heading" className="mb-2">Direct connections</h2>
         {!status ? (
           <div className="ch-banner is-warn" role="alert">
             <span>The connection status could not be read. Reload the page.</span>
@@ -136,7 +136,7 @@ export default async function ChannelsPage() {
                   </div>
                   <VillaStateBadge state={v.state} companyStopped={status.companyStopped} />
                   <Link href={`/dashboard/channels/connect/${v.villaId}`} className="btn btn-secondary btn-sm">
-                    Compare and go live
+                    {v.state === "observing" ? "Compare and go live" : "Compare with platforms"}
                   </Link>
                 </div>
                 <div className="ch-chips">

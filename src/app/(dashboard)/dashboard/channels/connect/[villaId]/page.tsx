@@ -103,12 +103,12 @@ export default async function GoLivePage({ params }: { params: Promise<{ villaId
 
       {preview.problems.length > 0 && waiting && (
         <section className="card card-pad mt-4" aria-labelledby="todo-heading">
-          <h2 id="todo-heading" className="display text-[20px] font-normal mb-2">To do before going live</h2>
+          <h2 id="todo-heading" className="mb-2">To do before going live</h2>
           <ul className="ch-todo">
             {preview.problems.map((p) => (
               <li key={p}>
                 <span>{p}</span>
-                <Fix problem={p} isAdmin={direct.isAdmin} />
+                <Fix problem={p} isAdmin={direct.isAdmin} villaId={villaId} />
               </li>
             ))}
           </ul>
@@ -125,7 +125,7 @@ export default async function GoLivePage({ params }: { params: Promise<{ villaId
         <section key={c.connectionId} className="card card-pad mt-4" aria-label={c.name}>
           <div className="ch-row">
             <div className="ch-name">
-              <h2 className="display text-[20px] font-normal">{c.name}</h2>
+              <h2>{c.name}</h2>
               <span className="ch-sub">{c.listingTitle ? `Listing: ${c.listingTitle}` : "No listing chosen yet"}</span>
             </div>
             {c.row && <ChannelStateBadge channel={c.row} />}
@@ -140,7 +140,7 @@ export default async function GoLivePage({ params }: { params: Promise<{ villaId
               />
             )}
           </div>
-          <Compare channel={c} preview={preview} />
+          <Compare channel={c} preview={preview} live={c.row?.state === "live"} />
         </section>
       ))}
 
@@ -155,19 +155,21 @@ export default async function GoLivePage({ params }: { params: Promise<{ villaId
   );
 }
 
-function Fix({ problem, isAdmin }: { problem: string; isAdmin: boolean }) {
+function Fix({ problem, isAdmin, villaId }: { problem: string; isAdmin: boolean; villaId: string }) {
   const [href, label] = /price/i.test(problem)
     ? ["/dashboard/bookings/rates", "Open prices"]
     : /company's channel connection/i.test(problem)
       ? isAdmin ? [SETTINGS_HREF, "Open settings"] : ["", ""]
       : /stopped/i.test(problem)
         ? ["/dashboard/channels/status", "Open status"]
-        : ["", ""];
+        : /listing on at least one platform|not prepared/i.test(problem)
+          ? ["", ""]
+          : [`/dashboard/villas/${villaId}/launch`, "Open launch checklist"];
   return href ? <Link href={href} className="underline">{label}</Link> : null;
 }
 
 /** "On the platform now" beside "after switching on", with what could not be read said plainly. */
-function Compare({ channel: c, preview }: { channel: GoLivePreview["channels"][number]; preview: GoLivePreview }) {
+function Compare({ channel: c, preview, live }: { channel: GoLivePreview["channels"][number]; preview: GoLivePreview; live: boolean }) {
   const after = preview.nights.map((n) => ({ date: n.date, free: n.free, ...n.after[c.channel] }));
   const open = after.filter((n) => n.free && !n.closed);
   const prices = open.flatMap((n) => (n.priceMinor === null ? [] : [BigInt(n.priceMinor)])).sort((a, b) => (a < b ? -1 : 1));
@@ -188,7 +190,7 @@ function Compare({ channel: c, preview }: { channel: GoLivePreview["channels"][n
             <dd>
               {c.now?.priceMinor != null
                 ? `${money(c.now.priceMinor, c.now.currency ?? preview.currency)} usual nightly price`
-                : `${c.name} does not tell us. Look at its calendar before going live.`}
+                : `${c.name} does not tell us. ${live ? "Look at its calendar to check." : "Look at its calendar before going live."}`}
             </dd>
             <dt>Minimum stay</dt>
             <dd>{c.now?.minStay != null ? `${c.now.minStay} night(s)` : `Not told. Check on ${c.name}.`}</dd>
@@ -201,7 +203,7 @@ function Compare({ channel: c, preview }: { channel: GoLivePreview["channels"][n
           </dl>
         </div>
         <div>
-          <h3 className="field-label">After switching on</h3>
+          <h3 className="field-label">{live ? "Sent from Arconique" : "After switching on"}</h3>
           <dl className="ch-counts">
             <dt>Price</dt>
             <dd>{range(prices, (p) => money(String(p), preview.currency))} a night</dd>
@@ -212,7 +214,7 @@ function Compare({ channel: c, preview }: { channel: GoLivePreview["channels"][n
           </dl>
         </div>
       </div>
-      {opening.length > 0 && (
+      {opening.length > 0 && !live && (
         <div className="ch-banner is-warn" role="alert">
           <span>
             <strong>{opening.length} night(s) closed on {c.name} today will open for booking</strong> (first: {opening.slice(0, 5).map((o) => shortDay(o.date)).join(", ")}).
@@ -228,8 +230,8 @@ function Compare({ channel: c, preview }: { channel: GoLivePreview["channels"][n
               <tr>
                 <th>Night</th>
                 <th>Now there</th>
-                <th>After: price</th>
-                <th>After: min</th>
+                <th>{live ? "Here: price" : "After: price"}</th>
+                <th>{live ? "Here: min" : "After: min"}</th>
               </tr>
             </thead>
             <tbody>

@@ -5,6 +5,8 @@ import { z } from "zod";
 import { canManageEntity, getCurrentUserContext } from "@/features/auth/permissions";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { env } from "@/lib/env";
+import { resolveConflictByConfirmingNew, resolveConflictByRejectingNew } from "@/lib/channel-manager/service";
+import { resolveAlert } from "@/lib/channel-manager/delivery/alerts";
 import {
   chooseListing,
   finishSignIn,
@@ -141,4 +143,22 @@ export async function retryVillaSendingAction(villaId: string): Promise<Result<{
   const r = await retryVilla(me, villaId);
   refresh();
   return r;
+}
+
+/** A platform booked nights that are taken: keep what the calendar has, or take the platform's booking. */
+export async function resolveChannelConflictAction(input: { reservationId: string; decision: "keep_ours" | "take_theirs" }): Promise<Result> {
+  const me = await actor();
+  if (!me) return DENIED;
+  const p = z.object({ reservationId: id, decision: z.enum(["keep_ours", "take_theirs"]) }).safeParse(input);
+  if (!p.success) return INVALID;
+  // Taking the platform's booking cancels one of ours.
+  if (p.data.decision === "take_theirs" && !(await canManageEntity("booking"))) {
+    return { ok: false, error: "You don't have permission to cancel bookings." };
+  }
+  const resolve = p.data.decision === "keep_ours" ? resolveConflictByRejectingNew : resolveConflictByConfirmingNew;
+  const r = await resolve(p.data.reservationId);
+  if (!r.ok) return { ok: false, error: r.error ?? "That did not work." };
+  await resolveAlert(me.organizationId, "double_booking", p.data.reservationId);
+  refresh();
+  return { ok: true };
 }

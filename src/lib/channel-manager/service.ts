@@ -590,9 +590,10 @@ export async function resolveConflictByRejectingNew(
     .update(channelReservations)
     .set({
       conflictPending: false,
-      reservationState: "cancelled",
-      cancellationDate: new Date(),
-      cancellationReason: "Operator rejected during conflict resolution",
+      // A rejected change of dates leaves our booking standing: the reservation is not cancelled.
+      ...(row.internalBookingId
+        ? { conflictWithBookingId: null }
+        : { reservationState: "cancelled", cancellationDate: new Date(), cancellationReason: "Operator rejected during conflict resolution" }),
       updatedAt: new Date(),
     })
     .where(

@@ -80,7 +80,7 @@ export default async function ChannelStatusPage() {
           </div>
 
           <section className="mt-6" aria-labelledby="alerts-heading">
-            <h2 id="alerts-heading" className="display text-[22px] font-normal mb-2">
+            <h2 id="alerts-heading" className="mb-2">
               Open problems{status.alerts.length > 0 ? ` · ${status.alerts.length}` : ""}
             </h2>
             {status.alerts.length === 0 ? (
@@ -104,7 +104,7 @@ export default async function ChannelStatusPage() {
           </section>
 
           <section className="mt-6" aria-labelledby="villas-heading">
-            <h2 id="villas-heading" className="display text-[22px] font-normal mb-1">Villas</h2>
+            <h2 id="villas-heading" className="mb-1">Villas</h2>
             <p className="ch-sub mb-2">Counts cover the last 24 hours. Free dates are one list for all platforms of a villa.</p>
             {prepared.length === 0 ? (
               <div className="card card-pad">

@@ -349,3 +349,13 @@
   [data-product="management"] .ch-tabs a { min-height: 44px; }
   [data-product="management"] .ch-golive .btn { white-space: normal; }
 }
+[data-product="management"] .ch-screen h2:not(.display) {
+  font-family: var(--display-font), Georgia, serif;
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+[data-product="management"] .ch-nights :is(th, td) { padding-left: 6px; padding-right: 6px; }
+[data-product="management"] .ch-screen :is(.btn, .input, .select):disabled,
+[data-product="management"] .ch-picker .btn:disabled { opacity: 0.5; cursor: not-allowed; }

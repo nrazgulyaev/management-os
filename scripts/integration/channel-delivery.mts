@@ -150,6 +150,39 @@ const refused = await svc.resolveConflictByRejectingNew(dbl.id);
 await run();
 check("5 after the decision the nights open and the alert closes", refused.ok && avail().get(day(45)) === 1 && avail().get(day(42)) === 0 && (await alerts("double_booking")).length === 0);
 
+// The same decisions as the channel manager screen offers them.
+loginAs(A);
+const open = async (code: string) => (await queries.listChannelConflicts()).find((c) => c.number === code);
+await book(A.orgId, v1, day(50), day(53));
+fx.revision({ property: p1, code: "KEEP" + tag, from: day(51), to: day(55), ota: "Airbnb" });
+await pull(); await run();
+const keep = await open("KEEP" + tag);
+check("5 the screen shows both sides of a double booking", keep?.platform === "Airbnb" && keep.guest === "Ann Lee" && keep.against?.checkIn === day(50) && keep.own === null, JSON.stringify(keep));
+loginAs(B);
+check("5 another company neither sees nor decides it", (await queries.listChannelConflicts()).length === 0 && (await actions.resolveChannelConflictAction({ reservationId: keep!.id, decision: "take_theirs" })).ok === false);
+loginAs(A);
+fx.calls = [];
+const kept = await actions.resolveChannelConflictAction({ reservationId: keep!.id, decision: "keep_ours" });
+await run();
+check("5 keeping ours tells the platform nothing about the guest, and the other nights open again", kept.ok && fx.calls.every((c) => c.method === "GET" || c.path === "/availability" || c.path === "/restrictions") && avail().get(day(54)) === 1 && avail().get(day(50)) === 0 && (await alerts("double_booking")).length === 0, JSON.stringify(kept));
+check("5 the decision is in the audit trail", (await sql`select count(*)::int as n from audit_events where organization_id = ${A.orgId} and action = 'channel.conflict.reject_new'`)[0].n >= 1);
+const ours = await book(A.orgId, v1, day(56), day(58));
+fx.revision({ property: p1, code: "TAKE" + tag, from: day(56), to: day(59), ota: "Airbnb" });
+await pull(); await run();
+const taken = await actions.resolveChannelConflictAction({ reservationId: (await open("TAKE" + tag))!.id, decision: "take_theirs" });
+await run();
+check("5 taking the platform's booking cancels ours and puts theirs in", taken.ok && (await sql`select status from bookings where id = ${ours}`)[0].status === "cancelled" && (await sql`select count(*)::int as n from bookings where source_reference = ${"TAKE" + tag} and status = 'confirmed'`)[0].n === 1 && (await alerts("double_booking")).length === 0, JSON.stringify(taken));
+// A change of dates that runs into another booking: rejecting it does not cancel what we hold.
+await book(A.orgId, v1, day(66), day(68));
+fx.revision({ property: p1, code: "MOVE" + tag, from: day(62), to: day(64), at: at(50) });
+await pull();
+fx.revision({ property: p1, code: "MOVE" + tag, status: "modified", from: day(65), to: day(67), at: at(60) });
+await pull(); await run();
+const moved = await open("MOVE" + tag);
+const rejected = moved && (await actions.resolveChannelConflictAction({ reservationId: moved.id, decision: "keep_ours" }));
+const [mr] = await sql`select reservation_state, conflict_pending, internal_booking_id from channel_reservations where id = ${moved?.id ?? null}`;
+check("5 a rejected change leaves the booking and its reservation standing", !!rejected?.ok && moved?.own?.checkIn === day(62) && mr.reservation_state !== "cancelled" && !mr.conflict_pending && (await sql`select status from bookings where id = ${mr.internal_booking_id}`)[0].status === "confirmed", JSON.stringify({ moved, mr }));
+
 // ---- 6. outage of an hour ----
 fx.calls = []; fx.down = true;
 await book(A.orgId, v1, day(70), day(72));
@@ -230,6 +263,7 @@ await setup.setStopped(actA, { kind: "channel", connectionId: connA }, false);
 await run();
 check("9 resumed, the channel catches up", (await rate("airbnb", day(90)))?.rate === "210.00");
 const v3 = await mkVilla(A.orgId, "STOPPED");
+await readyToSell(A.orgId, v3);
 await setup.linkVilla(actA, v3);
 const c3 = await setup.startConnection(actA, { villaId: v3, channel: "booking_com", platformPropertyId: "6519420", publicUrl: "" });
 await setup.setStopped(actA, { kind: "villa", villaId: v3 }, true);
