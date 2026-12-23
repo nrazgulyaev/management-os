@@ -19,7 +19,7 @@ export type TransportFor = (account: ChannelTransportAccount) => ChannelTranspor
 /** Which transport an account uses. The only place that knows providers by name. */
 export const openTransport: TransportFor = (account) =>
   new ChannexTransport({
-    apiKey: openSecret(account.credentials),
+    apiKey: (JSON.parse(openSecret(account.credentials)) as { apiKey: string }).apiKey,
     environment: account.environment,
     groupId: account.externalGroupId,
   });

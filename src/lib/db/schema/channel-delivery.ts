@@ -1,5 +1,5 @@
 /**
- * Live channels (migration 0250): the company's delivery account, each villa's
+ * Live channels (migration 0251): the company's delivery account, each villa's
  * listing, the outbox, booking changes as they arrived, alerts, listing cards.
  *
  * Rows of `channel_outbox` are written by database triggers, in the transaction

@@ -29,6 +29,10 @@ import {
 
 export type { SyncFeedResult };
 import type { ActionResult } from "@/features/projects/actions";
+import { isConnectedDirectly } from "@/lib/channel-manager/delivery/setup";
+
+const DIRECT_CHANNEL_ERROR =
+  "This channel is already connected directly for this villa. A calendar link on top would count its bookings twice.";
 
 // -----------------------------------------------------------------------------
 // Feed CRUD
@@ -69,6 +73,9 @@ export async function createCalendarFeedAction(
     )
     .limit(1);
   if (!villaOk) return { ok: false, error: "Villa not found." };
+  if (await isConnectedDirectly(organizationId, d.villaId, d.bookingChannelId)) {
+    return { ok: false, error: DIRECT_CHANNEL_ERROR };
+  }
 
   const [row] = await db
     .insert(channelCalendarFeeds)
@@ -141,6 +148,9 @@ export async function editCalendarFeedAction(
     )
     .limit(1);
   if (!villaOk) return { ok: false, error: "Villa not found." };
+  if (await isConnectedDirectly(organizationId, d.villaId, d.bookingChannelId)) {
+    return { ok: false, error: DIRECT_CHANNEL_ERROR };
+  }
 
   // Scope the UPDATE to the caller's org — a cross-org feed id reads as "not
   // found" and can never have its URL / villa re-written.
@@ -198,6 +208,9 @@ async function setFeedStatus(
     .limit(1);
   if (!before) return { ok: false, error: "Feed not found." };
   if (before.status === next) return { ok: true };
+  if (next === "active" && (await isConnectedDirectly(organizationId, before.villaId, before.bookingChannelId))) {
+    return { ok: false, error: DIRECT_CHANNEL_ERROR };
+  }
 
   await db
     .update(channelCalendarFeeds)

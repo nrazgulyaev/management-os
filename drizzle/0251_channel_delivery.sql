@@ -1,4 +1,4 @@
--- 0250 Live channels: delivery account, villa listing, outbox, incoming changes, alerts, listing card.
+-- 0251 Live channels: delivery account, villa listing, outbox, incoming changes, alerts, listing card.
 -- Additive. Nothing is sent anywhere until a company has a delivery account and a villa is switched to live.
 
 -- 1. The company's account at the delivery service. Its name is shown to administrators only.
