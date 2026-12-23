@@ -38,9 +38,9 @@ export async function rateLimitConciergeMessage(args: {
   const [agg] = await db
     .select({
       hourCount: sql<number>`count(*) filter (where ${guestAiConciergeMessages.role} = 'user' and ${guestAiConciergeMessages.createdAt} >= ${sinceHour.toISOString()})`,
-      hourFirst: sql<Date | null>`min(${guestAiConciergeMessages.createdAt}) filter (where ${guestAiConciergeMessages.role} = 'user' and ${guestAiConciergeMessages.createdAt} >= ${sinceHour.toISOString()})`,
+      hourFirst: sql<string | null>`min(${guestAiConciergeMessages.createdAt}) filter (where ${guestAiConciergeMessages.role} = 'user' and ${guestAiConciergeMessages.createdAt} >= ${sinceHour.toISOString()})`,
       minuteCount: sql<number>`count(*) filter (where ${guestAiConciergeMessages.role} = 'user' and ${guestAiConciergeMessages.createdAt} >= ${sinceMinute.toISOString()})`,
-      minuteFirst: sql<Date | null>`min(${guestAiConciergeMessages.createdAt}) filter (where ${guestAiConciergeMessages.role} = 'user' and ${guestAiConciergeMessages.createdAt} >= ${sinceMinute.toISOString()})`,
+      minuteFirst: sql<string | null>`min(${guestAiConciergeMessages.createdAt}) filter (where ${guestAiConciergeMessages.role} = 'user' and ${guestAiConciergeMessages.createdAt} >= ${sinceMinute.toISOString()})`,
     })
     .from(guestAiConciergeMessages)
     .innerJoin(
@@ -60,12 +60,12 @@ export async function rateLimitConciergeMessage(args: {
   const prior: ConciergeRateState | null = agg
     ? {
         hour: {
-          windowStart: agg.hourFirst ?? now,
+          windowStart: agg.hourFirst ? new Date(agg.hourFirst) : now,
           count: Number(agg.hourCount ?? 0),
           blockedUntil: null,
         },
         minute: {
-          windowStart: agg.minuteFirst ?? now,
+          windowStart: agg.minuteFirst ? new Date(agg.minuteFirst) : now,
           count: Number(agg.minuteCount ?? 0),
           blockedUntil: null,
         },

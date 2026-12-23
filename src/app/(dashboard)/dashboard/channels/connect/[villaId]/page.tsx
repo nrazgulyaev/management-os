@@ -5,13 +5,14 @@ import { z } from "zod";
 import { Eye } from "lucide-react";
 import { Forbidden } from "@/components/ui/state";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
-import { getGoLivePreview, type GoLivePreview } from "@/features/channels/delivery-queries";
+import { getGoLivePreview, getVillaMessages, type GoLivePreview } from "@/features/channels/delivery-queries";
 import { safeQuery } from "@/lib/development/safe-query";
 import { formatMoneyMinor } from "@/lib/money";
 import { ConnectVillaWizardButton } from "../../_connect-wizard";
 import { loadChannelScreen } from "../../_data";
 import { DeliveryBanner } from "../../_delivery-banner";
 import { SETTINGS_HREF, shortDay } from "../../_format";
+import { MessagesSwitch } from "../../_messages-switch";
 import { GoLiveButton } from "../../_send-controls";
 import { ChannelStateBadge, VillaStateBadge } from "../../_state-badge";
 
@@ -27,9 +28,10 @@ export default async function GoLivePage({ params }: { params: Promise<{ villaId
   if (!hasPermission(ctx, "channels.read")) {
     return <Forbidden title="Channels are restricted" reason="Ask an administrator for the channels.read permission." />;
   }
-  const [screen, preview] = await Promise.all([
+  const [screen, preview, messages] = await Promise.all([
     loadChannelScreen(),
     safeQuery<GoLivePreview | null | "failed">("channels.preview", getGoLivePreview(villaId), "failed", 20_000),
+    safeQuery("channels.messages", getVillaMessages(villaId), null),
   ]);
   const { status, canWrite, wizardVillas, wizardChannels, direct } = screen;
   const villa = status?.villas.find((v) => v.villaId === villaId);
@@ -112,6 +114,18 @@ export default async function GoLivePage({ params }: { params: Promise<{ villaId
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {messages && direct.isAdmin && (
+        <section className="card card-pad mt-4" aria-label="Guest messages">
+          <div className="ch-row">
+            <div className="ch-name">
+              <h2>Messages</h2>
+              <span className="ch-sub">{messages.on ? "On: guest messages and reviews come into the inbox." : "Off: answer guests on the platforms."}</span>
+            </div>
+            <MessagesSwitch villaId={villaId} villaName={villa.name} on={messages.on} />
+          </div>
         </section>
       )}
 

@@ -48,7 +48,7 @@ interface ThreadRow {
   external_identifiers: Record<string, string> | null;
   contact_name: string | null; preview: string | null; last_dir: string | null; last_sender: string | null;
   last_channel: string | null; booking_id: string | null; booking_code: string | null;
-  villa_id: string | null; villa_name: string | null;
+  villa_id: string | null; villa_name: string | null; external_thread_id: string | null;
 }
 
 async function readThreads(org: string, onlyId?: string): Promise<RawConversation[]> {
@@ -58,7 +58,7 @@ async function readThreads(org: string, onlyId?: string): Promise<RawConversatio
   const rows = rowsOf<ThreadRow>(
     await db.execute(sql`
       SELECT t.id::text AS id, t.primary_channel, t.channels_used, t.subject, t.last_message_at, t.last_inbound_at,
-             t.last_outbound_at, t.unread_count, t.external_identifiers,
+             t.last_outbound_at, t.unread_count, t.external_identifiers, t.external_thread_id,
              c.full_name AS contact_name,
              lm.content_text AS preview, lm.direction AS last_dir, lm.sender_user_id::text AS last_sender, lm.channel AS last_channel,
              bk.id::text AS booking_id, bk.booking_code, vl.id::text AS villa_id, vl.name AS villa_name
@@ -68,13 +68,17 @@ async function readThreads(org: string, onlyId?: string): Promise<RawConversatio
           SELECT m.content_text, m.direction, m.sender_user_id, m.channel
             FROM conversation_messages m
            WHERE m.thread_id = t.id AND m.organization_id = ${org}
+             AND m.status NOT IN ('scheduled','cancelled') AND m.content_type <> 'system'
            ORDER BY coalesce(m.sent_at, m.received_at, m.created_at) DESC LIMIT 1) lm ON true
         LEFT JOIN LATERAL (
           SELECT b.id, b.booking_code, b.villa_id
             FROM bookings b
-           WHERE b.organization_id = ${org} AND b.guest_id = c.linked_guest_id AND ${BOOKING_NOT_CANCELLED}
+           WHERE b.organization_id = ${org}
+             AND (b.id = t.booking_id
+                  -- Not linked: the contact's nearest stay. A platform conversation is never guessed.
+                  OR (t.booking_id IS NULL AND t.external_thread_id IS NULL AND b.guest_id = c.linked_guest_id AND ${BOOKING_NOT_CANCELLED}))
            ORDER BY abs(extract(epoch FROM (b.check_in::timestamp - now()))) LIMIT 1) bk ON true
-        LEFT JOIN villas vl ON vl.id = bk.villa_id
+        LEFT JOIN villas vl ON vl.id = coalesce(t.villa_id, bk.villa_id)
           AND EXISTS (SELECT 1 FROM projects p WHERE p.id = vl.project_id AND p.organization_id = ${org})
        WHERE t.organization_id = ${org} AND t.status NOT IN ('spam','archived') ${idCond}
          AND t.last_message_at IS NOT NULL
@@ -82,16 +86,19 @@ async function readThreads(org: string, onlyId?: string): Promise<RawConversatio
        LIMIT ${PER_SOURCE_LIMIT}`),
   );
   return rows.map((r) => {
-    const channel = r.last_channel ?? r.primary_channel ?? r.channels_used?.[0] ?? "internal_note";
-    const ext = r.external_identifiers ?? {};
+    // A platform conversation is known by its platform and guest; its identifier means nothing to a person.
+    const platform = r.external_thread_id !== null;
+    const channel = (platform ? r.primary_channel : r.last_channel) ?? r.primary_channel ?? r.channels_used?.[0] ?? "internal_note";
+    const ext = platform ? {} : (r.external_identifiers ?? {});
+    const person = platform ? (r.subject ?? "Guest") : (r.contact_name ?? ext[channel] ?? null);
     const lastFrom: RawConversation["lastMessageFrom"] =
       r.last_dir === "inbound" ? "guest" : r.last_dir === "outbound" ? (r.last_sender ? "staff" : "system") : null;
     return {
       kind: "thread" as const,
       id: r.id,
       channel,
-      title: r.subject ?? r.contact_name ?? ext[channel] ?? "Conversation",
-      personName: r.contact_name ?? ext[channel] ?? null,
+      title: platform ? (person as string) : (r.subject ?? r.contact_name ?? ext[channel] ?? "Conversation"),
+      personName: person,
       bookingId: r.booking_id,
       bookingCode: r.booking_code,
       villaId: r.villa_id,
@@ -393,24 +400,38 @@ async function timelineThread(org: string, id: string): Promise<TimelineEntry[]>
   const rows = rowsOf<{
     id: string; direction: string; text: string | null; at: unknown; status: string; channel: string;
     sender_user_id: string | null; sender_name: string | null; staff_name: string | null; content_type: string;
+    origin: string | null; error_message: string | null; send_after: unknown; translated_text: string | null;
+    translated_language: string | null; language: string | null;
   }>(
     await db.execute(sql`
-      SELECT m.id::text AS id, m.direction, m.content_text AS text, coalesce(m.sent_at, m.received_at, m.created_at) AS at,
+      SELECT m.id::text AS id, m.direction, m.content_text AS text,
+             coalesce(m.sent_at, m.received_at, CASE WHEN m.status = 'scheduled' THEN m.send_after END, m.created_at) AS at,
              m.status, m.channel, m.sender_user_id::text AS sender_user_id, m.sender_display_name AS sender_name,
-             u.full_name AS staff_name, m.content_type
+             u.full_name AS staff_name, m.content_type, m.origin, m.error_message, m.send_after,
+             m.translated_text, m.translated_language, m.language
         FROM conversation_messages m
         LEFT JOIN app_users u ON u.id = m.sender_user_id AND u.organization_id = ${org}
        WHERE m.thread_id = ${id} AND m.organization_id = ${org}
-       ORDER BY coalesce(m.sent_at, m.received_at, m.created_at) DESC LIMIT 300`),
+       ORDER BY 4 DESC LIMIT 300`),
   );
   return rows.map((r) => ({
     id: r.id,
     at: d(r.at) ?? new Date(0),
-    from: r.direction === "inbound" ? "guest" : r.sender_user_id ? "staff" : "system",
-    authorName: r.direction === "inbound" ? r.sender_name : (r.staff_name ?? null),
+    // A notice of the platform is not the guest, and what was written there was written by our side.
+    from: r.content_type === "system" ? "system" : r.direction === "inbound" ? "guest" : r.sender_user_id || r.origin === "platform" ? "staff" : "system",
+    authorName: r.content_type === "system" ? null : r.direction === "inbound" ? r.sender_name : (r.staff_name ?? null),
     text: r.text ?? `[${r.content_type}]`,
     deliveryStatus: r.direction === "outbound" ? r.status : null,
     channel: r.channel,
+    guest: {
+      contentType: r.content_type,
+      origin: r.origin,
+      error: r.error_message,
+      sendAfter: r.status === "scheduled" ? (d(r.send_after)?.toISOString() ?? null) : null,
+      translatedText: r.translated_text,
+      translatedLanguage: r.translated_language,
+      language: r.language,
+    },
   }));
 }
 

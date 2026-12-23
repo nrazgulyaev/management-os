@@ -16,6 +16,10 @@ import {
   type InboxStatus,
 } from "@/features/inbox/inbox-pure";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { ToolSwitch } from "@/components/calendar/tool-switch";
+import { hasPermission } from "@/features/auth/permissions";
+import { getWorkTools, NO_TOOLS } from "@/features/workspace/tools";
+import { safeQuery } from "@/lib/development/safe-query";
 import { InboxAutoRefresh, ConversationPane } from "./_inbox-client";
 
 export const metadata = { title: "Inbox" };
@@ -70,12 +74,17 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const byChannel = countByChannel(withoutChannel);
   const selected = shown.find((i) => i.key === sp.c) ?? all.items.find((i) => i.key === sp.c) ?? null;
   const unreadTotal = all.items.filter((i) => i.status === "open" && i.unread).length;
+  const on = (await safeQuery("inbox.tools", getWorkTools(org), NO_TOOLS)).guestInbox;
+  const canSetUp = hasPermission(ctx, "channels.write");
+  const tap = on ? "max-lg:min-h-11 inline-flex items-center" : "";
+  // On a phone an open conversation takes the whole screen.
+  const behind = on && selected ? "max-lg:hidden" : "";
 
   const chip = (label: string, to: string, active: boolean, n?: number) => (
     <Link
       key={label}
       href={to}
-      className={`rounded-full border px-3 py-1 text-xs ${active ? "border-ink bg-ink text-white" : "border-line-soft text-ink-2"}`}
+      className={`rounded-full border px-3 py-1 text-xs ${tap} ${active ? "border-ink bg-ink text-white" : "border-line-soft text-ink-2"}`}
     >
       {label}
       {n !== undefined && <> <span className="num">{n}</span></>}
@@ -125,18 +134,26 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             direct-booking messages and the owner portal. Replies go out through each channel&apos;s own sender; channels that are not
             connected are shown read-only. {unreadTotal} unread.
           </p>
+          {(canSetUp || on) && (
+            <p className="my-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-3">
+              {!on && <span>Platform messages, AI drafts, saved replies and translation, for your whole team.</span>}
+              {on && canSetUp && <Link href="/dashboard/inbox/automatic" className={`underline ${tap}`}>Automatic answers</Link>}
+              {canSetUp && <ToolSwitch tool="guestInbox" on={!on} label={on ? "Use the previous inbox" : "Try the guest inbox"} />}
+            </p>
+          )}
         </div>
       </div>
       <InboxAutoRefresh />
+      {behind && <Link href={href(sp, { c: undefined })} className="btn btn-secondary btn-sm min-h-11 lg:hidden">← All conversations</Link>}
 
-      <div className="flex flex-wrap gap-2">
+      <div className={`flex flex-wrap gap-2 ${behind}`}>
         {STATUS_TABS.map((t) => chip(t.label, href(sp, { status: t.key === "open" ? undefined : t.key, c: undefined }), status === t.key))}
         <span className="mx-1 text-ink-3">|</span>
         {chip("Assigned to me", href(sp, { assignee: sp.assignee === "me" ? undefined : "me" }), filters.assignee === "me")}
         {chip("Unassigned", href(sp, { assignee: sp.assignee === "unassigned" ? undefined : "unassigned" }), filters.assignee === "unassigned")}
         {chip("Unread", href(sp, { unread: sp.unread === "1" ? undefined : "1" }), Boolean(filters.unread))}
       </div>
-      <div className="flex flex-wrap gap-2 items-center">
+      <div className={`flex flex-wrap gap-2 items-center ${behind}`}>
         {chip("All channels", href(sp, { channel: undefined }), !filters.channel, withoutChannel.length)}
         {Object.entries(byChannel).sort().map(([ch, n]) => chip(CHANNEL_LABEL[ch] ?? ch, href(sp, { channel: filters.channel === ch ? undefined : ch }), filters.channel === ch, n))}
         {all.villas.length > 0 && (
@@ -145,17 +162,17 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               <input key={k} type="hidden" name={k} value={v} />
             ))}
             <label className="text-xs text-ink-3" htmlFor="villa-filter">Villa</label>
-            <select id="villa-filter" name="villa" defaultValue={sp.villa ?? ""} className="h-8 rounded-sm border border-line-soft bg-canvas px-2 text-xs">
+            <select id="villa-filter" name="villa" defaultValue={sp.villa ?? ""} className={`h-8 rounded-sm border border-line-soft bg-canvas px-2 text-xs ${tap}`}>
               <option value="">All villas</option>
               {all.villas.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
             </select>
-            <button type="submit" className="h-8 rounded-sm border border-line-soft px-3 text-xs">Filter</button>
+            <button type="submit" className={`h-8 rounded-sm border border-line-soft px-3 text-xs ${tap}`}>Filter</button>
           </form>
         )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,420px)_1fr] items-start">
-        <Card padding="none" overflowHidden>
+        <Card padding="none" overflowHidden className={behind}>
           {shown.length === 0 ? (
             <p className="m-0 px-5 py-6 text-sm text-ink-3 italic">
               {all.items.length === 0
@@ -166,7 +183,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             <ul className="m-0 p-0 list-none max-h-[70vh] overflow-y-auto">{shown.map(row)}</ul>
           )}
         </Card>
-        <div>
+        <div className="min-w-0">
           {selected ? (
             <ConversationPane
               key={selected.key}

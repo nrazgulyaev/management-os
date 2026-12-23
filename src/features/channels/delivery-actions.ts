@@ -21,7 +21,9 @@ import {
   startConnection,
   type Actor,
   type Result,
+  setMessages,
 } from "@/lib/channel-manager/delivery/setup";
+import { getWorkTools } from "@/features/workspace/tools";
 import type { PlatformListing, SalesChannel } from "@/lib/channel-manager/delivery/transport";
 
 /**
@@ -169,6 +171,21 @@ export async function openLeftoverNightsAction(blockId: string): Promise<Result>
   if (!me) return DENIED;
   if (!id.safeParse(blockId).success) return INVALID;
   const r = await openLeftoverNights(me, blockId);
+  refresh();
+  return r;
+}
+
+/** Guest messages and reviews of one villa, for directors and administrators. */
+export async function setVillaMessagesAction(input: { villaId: string; on: boolean }): Promise<Result> {
+  const me = await actor();
+  const ctx = await getCurrentUserContext();
+  if (!me || !ctx.roles.some((r) => r === "super_admin" || r === "director")) {
+    return { ok: false, error: "Only a director or administrator can change this." };
+  }
+  const p = z.object({ villaId: id, on: z.boolean() }).safeParse(input);
+  if (!p.success) return INVALID;
+  if (!(await getWorkTools(me.organizationId)).guestInbox) return { ok: false, error: "The guest inbox is not switched on for your company." };
+  const r = await setMessages(me, p.data.villaId, p.data.on);
   refresh();
   return r;
 }
