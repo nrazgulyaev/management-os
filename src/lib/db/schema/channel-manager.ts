@@ -215,7 +215,12 @@ export const channelReservations = pgTable(
     reservationState: text("reservation_state").notNull().default("received"),
 
     conflictPending: boolean("conflict_pending").notNull().default(false),
+    /** Another channel reservation, never one of our bookings. */
     conflictWithReservationId: uuid("conflict_with_reservation_id"),
+    /** Our booking that already holds the nights. */
+    conflictWithBookingId: uuid("conflict_with_booking_id").references(() => bookings.id, {
+      onDelete: "set null",
+    }),
 
     cancellationDate: timestamp("cancellation_date", { withTimezone: true }),
     cancellationReason: text("cancellation_reason"),

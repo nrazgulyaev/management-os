@@ -131,7 +131,7 @@ export async function createInternalHoldBlockForDirectHold(
 }
 
 /**
- * Mark the hold's calendar block as `released` (status='released') so
+ * Mark the hold's calendar block as cancelled (the table knows no "released") so
  * the availability merger no longer counts it. We DO NOT hard-delete
  * the row — it stays for audit.
  */
@@ -142,12 +142,12 @@ export async function releaseInternalHoldBlockForDirectHold(
   if (!db) return { released: false };
   const result = await db
     .update(villaCalendarBlocks)
-    .set({ status: "released", updatedAt: new Date() })
+    .set({ status: "cancelled", updatedAt: new Date() })
     .where(
       and(
         eq(villaCalendarBlocks.sourceType, "direct_booking_hold"),
         eq(villaCalendarBlocks.sourceId, holdId),
-        ne(villaCalendarBlocks.status, "released"),
+        ne(villaCalendarBlocks.status, "cancelled"),
       ),
     )
     .returning({ id: villaCalendarBlocks.id });

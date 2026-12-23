@@ -123,7 +123,9 @@ check("availability: other org's villa -> 404", (await get(availRoute.GET, readA
 check("availability: archived villa -> 404", (await get(availRoute.GET, readA.full, `/api/partner/v1/availability?villa_id=${sa.archivedId}&from=${from}&to=${to}`)).status === 404);
 
 // ---------- quote == app pricing ----------
-const ci = iso(60), co = iso(65);
+// Thursday to Tuesday, so the stay always crosses a weekend.
+const thu = 60 + ((4 - new Date(iso(60) + "T00:00:00Z").getUTCDay() + 7) % 7);
+const ci = iso(thu), co = iso(thu + 5);
 const q = await get(quoteRoute.GET, readA.full, `/api/partner/v1/quote?villa_id=${sa.villaId}&check_in=${ci}&check_out=${co}&guests=2`);
 const appQ = await quoteDynamicStay({ villaId: sa.villaId, checkIn: ci, checkOut: co, channelKey: "direct", publicQuote: true, organizationId: A.orgId });
 check("quote: 200, kind=quote, currency + exponent", q.status === 200 && q.json?.kind === "quote" && q.json.currency === "USD" && q.json.minor_unit_exponent === 2, q.text.slice(0, 200));
