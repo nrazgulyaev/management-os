@@ -554,3 +554,11 @@
   color: var(--ink-4);
   margin-top: 6px;
 }
+
+/* A channel booking collides with ours: red, with "!" so it isn't colour alone. */
+[data-product="management"] .av-board .av-cell.av-conflict {
+  background: var(--danger);
+  color: var(--cream);
+  font-weight: 700;
+}
+[data-product="management"] .av-leg .av-sw-conflict { background: var(--danger); }

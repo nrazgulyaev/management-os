@@ -25,6 +25,7 @@ const CAL_BAR: Record<string, { bg: string; fg: string }> = {
   confirmed: { bg: "var(--forest)", fg: "var(--cream-warm)" },
   hold: { bg: "var(--terra)", fg: "var(--cream-warm)" },
   owner: { bg: "var(--gold)", fg: "var(--ink)" },
+  conflict: { bg: "var(--danger)", fg: "var(--cream-warm)" },
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -35,6 +36,7 @@ const STATUS_LABEL: Record<string, string> = {
   inquiry: "Inquiry",
   owner_stay: "Owner stay",
   hold: "Hold",
+  conflict: "Double booking, needs a decision",
 };
 
 const DAY_MS = 86_400_000;
@@ -126,10 +128,10 @@ export function OccupancyCalendar({
           <em className="text-[18px]">· {rangeLabel ?? `next ${nights} nights`}</em>
         </h2>
         <div className="flex items-center gap-4 text-[11px] text-ink-3">
-          {(["confirmed", "hold", "owner"] as const).map((k) => (
+          {(["confirmed", "hold", "owner", "conflict"] as const).map((k) => (
             <span key={k} className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-[3px]" style={{ background: CAL_BAR[k].bg }} />
-              {k === "confirmed" ? "Confirmed" : k === "hold" ? "Hold / tentative" : "Owner stay"}
+              {k === "confirmed" ? "Confirmed" : k === "hold" ? "Hold / tentative" : k === "owner" ? "Owner stay" : "! Double booking"}
             </span>
           ))}
         </div>
@@ -184,7 +186,7 @@ export function OccupancyCalendar({
                       <div className="text-[11px] text-ink-3 truncate">{v.villaName}</div>
                     )}
                   </Link>
-                  <div className="relative min-h-[44px]">
+                  <div className={`relative ${v.blocks.some((b) => b.kind === "conflict") ? "min-h-[76px]" : "min-h-[44px]"}`}>
                     <div
                       className="absolute inset-0 grid"
                       style={{ gridTemplateColumns: `repeat(${nights}, 1fr)` }}
@@ -220,8 +222,13 @@ export function OccupancyCalendar({
                         background: color.bg,
                         color: color.fg,
                       };
+                      // A colliding booking gets its own lane under the others.
+                      const lane =
+                        b.kind === "conflict"
+                          ? "bottom-1 h-[44px]"
+                          : `${v.blocks.some((x) => x.kind === "conflict") ? "top-[4px]" : "top-1/2 -translate-y-1/2"} h-[24px]`;
                       const cls =
-                        "absolute top-1/2 -translate-y-1/2 h-[24px] rounded-full text-[11px] flex items-center gap-1.5 px-2.5 overflow-hidden whitespace-nowrap transition-transform hover:scale-[1.02] hover:shadow-soft-card";
+                        `absolute ${lane} rounded-full text-[11px] flex items-center gap-1.5 px-2.5 overflow-hidden whitespace-nowrap transition-transform hover:scale-[1.02] hover:shadow-soft-card`;
                       const inner = (
                         <>
                           <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70 shrink-0" />
