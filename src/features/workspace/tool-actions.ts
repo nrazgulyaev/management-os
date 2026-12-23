@@ -1,0 +1,37 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { getDb } from "@/lib/db/client";
+import { orgWorkTools } from "@/lib/db/schema/live-calendar";
+import { recordAuditEvent } from "@/features/audit/services";
+import { requirePermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+
+const schema = z.object({ tool: z.enum(["liveCalendar", "managerDesk"]), on: z.boolean() });
+
+/** Switch a new screen on or off for the whole company. */
+export async function setWorkToolAction(input: z.infer<typeof schema>): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await requirePermission("channels.write");
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Unknown screen." };
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database is not configured." };
+  const organizationId = await requireOrgId();
+  const { tool, on } = parsed.data;
+  const by = ctx.appUser?.id ?? null;
+  await db
+    .insert(orgWorkTools)
+    .values({ organizationId, [tool]: on, updatedBy: by })
+    .onConflictDoUpdate({ target: orgWorkTools.organizationId, set: { [tool]: on, updatedBy: by, updatedAt: new Date() } });
+  await recordAuditEvent({
+    organizationId,
+    actorUserId: by,
+    action: "workspace.tool.set",
+    entityType: "organization",
+    entityId: organizationId,
+    after: { [tool]: on },
+  });
+  revalidatePath("/dashboard", "layout");
+  return { ok: true };
+}

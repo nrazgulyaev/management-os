@@ -402,8 +402,16 @@ export const villaRateOverrides = pgTable(
       .notNull()
       .references(() => villas.id, { onDelete: "cascade" }),
     stayDate: date("stay_date").notNull(),
-    nightlyRateMinor: bigint("nightly_rate_minor", { mode: "bigint" }).notNull(),
+    /** Null = no price typed for this night: the price rules decide (0252). */
+    nightlyRateMinor: bigint("nightly_rate_minor", { mode: "bigint" }),
     currency: text("currency").notNull().default("USD"),
+    /** For a guest arriving on this date. Null = the price rules decide. */
+    minStay: integer("min_stay"),
+    /** Not for sale on this night, on any channel. */
+    closed: boolean("closed").notNull().default(false),
+    closedToArrival: boolean("closed_to_arrival").notNull().default(false),
+    /** Nobody checks out on this date. */
+    closedToDeparture: boolean("closed_to_departure").notNull().default(false),
     note: text("note"),
     createdBy: uuid("created_by").references(() => appUsers.id, {
       onDelete: "set null",
