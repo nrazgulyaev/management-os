@@ -48,7 +48,7 @@ const form = (o: Record<string, string>, villaIds: string[] = []) => {
 loginAs(A);
 const saved = await admin.saveSiteAction(null, form({ slug, title: "Sea Stays", intro_en: "Welcome", defaultLanguage: "en" }, [v1, v2, vB]));
 check("settings: saved", !!saved?.ok, JSON.stringify(saved));
-let row = (await adminQ.siteOf(A.orgId))!;
+const row = (await adminQ.siteOf(A.orgId))!;
 check("settings: another company's villa is not listed", row.villaIds.length === 2 && !row.villaIds.includes(vB));
 check("settings: not shown to search engines unless asked", row.indexing === false);
 check("settings: reserved address refused", !!(await admin.saveSiteAction(null, form({ slug: "hold", title: "x" })))?.error);

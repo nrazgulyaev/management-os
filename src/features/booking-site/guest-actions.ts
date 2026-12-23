@@ -4,7 +4,7 @@
 
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { bookingOffers } from "@/lib/db/schema/booking-site";
 import { getHoldByTokenHash } from "@/features/direct-booking/services";
@@ -56,9 +56,12 @@ export async function payStayAction(input: { token: string; lang: string }): Pro
   const token = typeof input?.token === "string" ? input.token : "";
   const hold = token ? await getHoldByTokenHash(hashHoldToken(token)) : null;
   if (!hold) return { ok: false, error: "This booking link does not work." };
-  if (hold.offerId) {
+  if (hold.offerId && hold.organizationId) {
     const db = requireDb();
-    const [offer] = await db.select().from(bookingOffers).where(eq(bookingOffers.id, hold.offerId));
+    const [offer] = await db
+      .select()
+      .from(bookingOffers)
+      .where(and(eq(bookingOffers.id, hold.offerId), eq(bookingOffers.organizationId, hold.organizationId)));
     const state = offer ? await offerState(db, offer) : "revoked";
     if (state === "revoked" || state === "expired") return { ok: false, error: "offer_over" };
   }

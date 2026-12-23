@@ -350,9 +350,8 @@ test("stay/demo includes demo-only banner", () => {
 });
 
 test("hold status page clarifies no payment + review copy", () => {
-  const body = read(
-    "src/app/(public)/book/hold/[token]/status/page.tsx",
-  );
+  // The page reads its copy from the three-language dictionary.
+  const body = read("src/features/booking-site/i18n.ts");
   assert.match(body, /being reviewed/i);
   assert.match(body, /No payment|secure link/i);
 });
