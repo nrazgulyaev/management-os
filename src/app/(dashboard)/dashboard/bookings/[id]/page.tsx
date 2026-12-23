@@ -45,6 +45,7 @@ import type { WithSource } from "@/features/types";
 import { mapPoolAll } from "@/lib/db/map-pool";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 import { StayMoneyPanel } from "@/components/direct-booking/stay-money-panel";
+import { getWorkTools } from "@/features/workspace/tools";
 import { getStayMoney } from "@/features/direct-booking/stay-money";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -754,6 +755,8 @@ export default async function BookingDetailPage({
     });
 
   /* -------- panels -------- */
+  const registration = hasPermission(ctx, "bookings.write") && (await requireOrgId().then(getWorkTools).catch(() => null))?.stayTax;
+
   const overviewPanel = (
     <div className="flex flex-col gap-6 px-7 py-6">
       {stayMoney && <StayMoneyPanel money={stayMoney} canRefund={hasPermission(ctx, "direct_booking.deposit.refund")} showLink />}
@@ -871,7 +874,14 @@ export default async function BookingDetailPage({
         <span className="text-label">
           Guests <span className="text-ink-tertiary">· {namedCount} named · party of {pax}</span>
         </span>
-        <AddGuestButton bookingId={b.id} />
+        <div className="flex flex-wrap items-center gap-2">
+          {registration && (
+            <Link href={`/dashboard/bookings/${b.id}/registration`} className="btn btn-secondary btn-sm">
+              Registration
+            </Link>
+          )}
+          <AddGuestButton bookingId={b.id} />
+        </div>
       </div>
 
       {adultCards.length === 0 && partyChildren.length === 0 ? (
