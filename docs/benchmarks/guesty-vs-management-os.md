@@ -12,3 +12,5 @@ a real Guesty account.
 | Extend a booking by a night | Actions | 2: drag, confirm with the price difference | не измерено |
 | Morning round (arrivals, departures, cleaning, messages, channels, conflicts, unpaid) | Screens to open to see what needs doing | 1 | не измерено |
 | A change reaches the platforms | Time from saving to the platform confirming | not measured: no live channel yet | не измерено |
+| A guest books and pays without a manager | Pages from the search to the confirmation | 5: search, villa, details, payment, provider's page (2026-12-23, provider replaced by a local stand-in) | не измерено |
+| Find what a platform paid differently | Actions after opening the page | 3: upload, choose the file, save and compare (2026-12-23, invented report; the column names were recognised) | не измерено |
