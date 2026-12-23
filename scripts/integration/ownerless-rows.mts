@@ -210,7 +210,8 @@ check("and not on B's", !(await hasBreach()));
 // ---- rate overrides ----
 const pricing = await import("../../src/features/dynamic-pricing/services");
 const pricingActions = await import("../../src/features/dynamic-pricing/actions");
-const rate = (org?: string) => pricing.getVillaRateOverridesByDate(S.va, "2031-05-01", "2031-05-02", org);
+const rate = async (org?: string) =>
+  Object.fromEntries(Object.entries((await pricing.loadNightSettings([S.va], "2031-05-01", "2031-05-02", org)).get(S.va) ?? {}).map(([d, n]) => [d, n.priceMinor]));
 check("legacy override: operator quote matches the public quote",
   (await rate(A.orgId))["2031-05-01"] === 12345n && (await rate())["2031-05-01"] === 12345n);
 check("legacy override: not readable by B", Object.keys(await rate(B.orgId)).length === 0);

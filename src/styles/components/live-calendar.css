@@ -134,7 +134,7 @@
 [data-product] .lc-tap:disabled { color: var(--ink-4); }
 [data-product] .lc-tap.is-taken { background: var(--bar); border-top: 3px solid var(--edge); align-items: flex-start; border-right-color: transparent; }
 [data-product] .lc-tap.is-taken:not(.goes-on) { z-index: 1; border-left: 2px solid var(--edge); }
-[data-product] .lc-tap.is-taken > * { max-width: calc(var(--span) * 100% - 4px); padding-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+[data-product] .lc-tap.is-taken > * { max-width: calc(var(--span, 1) * 100% - 4px); padding-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 [data-product] .lc-tap.is-pale { opacity: 0.4; }
 [data-product] .lc-tap.is-selected { background: var(--peach); box-shadow: inset 0 0 0 2px var(--terra); }
 [data-product] .lc-tap:focus-visible { outline: 2px solid var(--terra); outline-offset: -2px; }
