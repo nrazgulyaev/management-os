@@ -31,12 +31,10 @@ function Tile({ attachment }: { attachment: AttachmentRow }) {
   const isPending = attachment.uploadStatus !== "uploaded";
   return (
     <a
-      href={attachment.signedUrl ?? "#"}
+      // No link while there is no file to open. A click handler here breaks server pages.
+      href={attachment.signedUrl ?? undefined}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={(e) => {
-        if (!attachment.signedUrl) e.preventDefault();
-      }}
       className="rounded-md border border-line-soft bg-surface overflow-hidden flex flex-col hover:border-line-strong transition-colors"
     >
       <div className="aspect-square bg-muted flex items-center justify-center relative">
