@@ -185,6 +185,12 @@ const nextConfig = {
   compress: true,
 
   experimental: {
+    // Two production builds in a row were killed for memory on Vercel's 16 GB
+    // machine (2026-12-22). The build needs between 4 and 5 GB of JS heap, so the
+    // build script caps it at 6 GB: 8 GB let garbage pile up on top of the
+    // compiler's native memory. If it fails with "JavaScript heap out of
+    // memory", the app has outgrown the cap.
+    webpackMemoryOptimizations: true,
     // HF-8 — Receipt OCR ships the receipt image inline (base64 in
     // FormData) to extractReceipt(). Default Next.js 15 Server Action
     // body limit is 1 MB; modern phone JPEGs are 2–5 MB and were
