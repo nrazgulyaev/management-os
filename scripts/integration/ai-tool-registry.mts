@@ -32,6 +32,8 @@ async function seed(orgId: string, mark: string, extraBookings = 0) {
     const [v] = await tx`insert into villas (project_id, slug, unit_code, name, asset_type_id, status, bedrooms)
                           values (${p.id}, ${"v-" + mark + tag}, ${"U-" + mark}, ${"Villa " + mark}, ${randomUUID()}, 'ready', 3) returning id`;
     const [g] = await tx`insert into guests (full_name, email, phone, organization_id) values (${"Guest " + mark}, ${"g-" + mark + "@x.test"}, '+62000', ${orgId}) returning id`;
+    // Overlapping bookings predate the database ban; it is lifted on this throwaway database to seed them.
+    await tx`alter table bookings drop constraint if exists bookings_no_overlap`;
     await tx`insert into bookings (villa_id, organization_id, guest_id, booking_code, status, check_in, check_out, nights, currency, gross_amount)
              values (${v.id}, ${orgId}, ${g.id}, ${"BK-" + mark + "-1-" + tag}, 'confirmed', ${today}, ${plus(3)}, 3, 'USD', 900)`;
     for (let i = 0; i < extraBookings; i++) {

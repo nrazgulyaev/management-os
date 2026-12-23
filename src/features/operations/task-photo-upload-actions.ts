@@ -150,7 +150,7 @@ export async function uploadTaskPhoto(
         fileName: parsed.fileName,
         mimeType: parsed.mimeType,
         sizeBytes: parsed.sizeBytes,
-        uploadStatus: dryRun ? "dry_run" : "uploaded",
+        uploadStatus: dryRun ? "pending" : "uploaded",
       })
       .returning({ id: taskAttachments.id });
 

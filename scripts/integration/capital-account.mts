@@ -15,9 +15,9 @@ const check = (name: string, ok: boolean, extra = "") => { console.log(ok ? "PAS
 const tag = Math.random().toString(36).slice(2, 8);
 
 await sql`set session_replication_role = replica`;
-const [org] = await sql`insert into organizations (organization_code, name, organization_type) values (${"C" + tag}, 'Dev', 'developer') returning id`;
-const [org2] = await sql`insert into organizations (organization_code, name, organization_type) values (${"D" + tag}, 'Other', 'developer') returning id`;
-const [inv] = await sql`insert into investors (organization_id, investor_code, investor_type, legal_name) values (${org.id}, ${"I" + tag}, 'individual', 'LP One') returning id`;
+const [org] = await sql`insert into organizations (organization_code, name, organization_type) values (${"C" + tag}, 'Dev', 'developer_client') returning id`;
+const [org2] = await sql`insert into organizations (organization_code, name, organization_type) values (${"D" + tag}, 'Other', 'developer_client') returning id`;
+const [inv] = await sql`insert into investors (organization_id, investor_code, investor_type, legal_name) values (${org.id}, ${"I" + tag}, 'lp_private', 'LP One') returning id`;
 const mkCommit = async (code: string) => (await sql`insert into capital_commitments (organization_id, investor_id, commitment_code, committed_amount_minor, committed_currency, committed_amount_usd_minor, fx_rate_at_commitment, profit_share_percent)
   values (${org.id}, ${inv.id}, ${code + tag}, 50000000, 'USD', 50000000, 1, 10) returning id`)[0].id as string;
 const c1 = await mkCommit("CM1-"), c2 = await mkCommit("CM2-");
@@ -34,7 +34,7 @@ await sql`insert into wallet_movements (organization_id, wallet_id, investor_id,
   (${org.id}, ${w2.id}, ${inv.id}, 'withdrawal_request', -2500000, 'pending_distribution', 'pending')`;
 // Residual claim 156,000 for the investor.
 await sql`insert into residual_unit_ownership_shares (organization_id, residual_unit_id, investor_id, ownership_percentage, economic_claim_minor, settlement_method, effective_date)
-  values (${org.id}, gen_random_uuid(), ${inv.id}, 50, 15600000, 'cash', '2026-06-01')`;
+  values (${org.id}, gen_random_uuid(), ${inv.id}, 50, 15600000, 'by_unrecovered_capital', '2026-06-01')`;
 await sql`set session_replication_role = origin`;
 const wal = async (id: string) => (await sql`select * from investor_wallets where id=${id}`)[0];
 

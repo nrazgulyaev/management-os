@@ -386,7 +386,8 @@ async function materialiseRule(
       organizationId: booking.organizationId,
       taskCode,
       title,
-      category: rule.taskCategory,
+      // Rules may say "concierge"; tasks file that under guest requests.
+      category: rule.taskCategory === "concierge" ? "guest_request" : rule.taskCategory,
       priority: rule.priority,
       source: "booking",
       taskTypeId,

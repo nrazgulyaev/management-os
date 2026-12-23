@@ -91,7 +91,10 @@ export async function listConciergeSessionsForCabinet(limit = 6): Promise<Concie
     message_count: string;
   }>(sql`
     SELECT s.id::text                                                   AS id,
-           s.status                                                       AS status,
+           -- "handoff" is not a stored session status: it is an open handoff.
+           CASE WHEN s.status = 'active' AND EXISTS (SELECT 1 FROM guest_ai_handoffs h
+                  WHERE h.guest_ai_concierge_session_id = s.id AND h.status NOT IN ('resolved','cancelled'))
+                THEN 'handoff' ELSE s.status END                          AS status,
            s.last_message_at::text                                        AS last_message_at,
            NULL::text                                                     AS language, /* PROD-10: sessions have no language column */
            b.booking_code                                                 AS booking_code,
@@ -165,7 +168,7 @@ export async function listConciergeHandoffsForCabinet(limit = 5): Promise<Concie
       LEFT JOIN bookings b ON b.id = s.booking_id
       LEFT JOIN villas v ON v.id = b.villa_id
      WHERE h.organization_id = ${organizationId}::uuid
-       AND h.status IN ('pending','open','assigned')
+       AND h.status NOT IN ('resolved','cancelled')
      ORDER BY h.created_at DESC
      LIMIT ${limit}
   `);

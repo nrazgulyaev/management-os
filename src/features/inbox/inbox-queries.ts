@@ -122,7 +122,7 @@ async function readConcierge(org: string, onlyId?: string): Promise<RawConversat
              vl.id::text AS villa_id, vl.name AS villa_name,
              lm.content AS preview, lm.role AS last_role, lm.model AS last_model, agg.last_at, agg.last_in, agg.last_out,
              EXISTS (SELECT 1 FROM guest_ai_handoffs h WHERE h.guest_ai_concierge_session_id = s.id
-                      AND h.status IN ('pending','open','assigned')) AS handoff_open
+                      AND h.status NOT IN ('resolved','cancelled')) AS handoff_open
         FROM guest_ai_concierge_sessions s
         LEFT JOIN bookings b ON b.id = s.booking_id AND b.organization_id = ${org}
         LEFT JOIN guests g ON g.id = b.guest_id AND coalesce(g.organization_id, b.organization_id) = ${org}

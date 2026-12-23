@@ -21,13 +21,13 @@ const pay = (invoiceId: string, amount: number, opts: { bank?: string; reason?: 
   })).then((r) => ({ ok: true as const, r }), (e: Error) => ({ ok: false as const, error: e.message }));
 
 await sql`set session_replication_role = replica`;
-const [org] = await sql`insert into organizations (organization_code, name, organization_type) values (${"G" + tag}, 'Dev', 'developer') returning id`;
+const [org] = await sql`insert into organizations (organization_code, name, organization_type) values (${"G" + tag}, 'Dev', 'developer_client') returning id`;
 const [proj] = await sql`insert into projects (organization_id, slug, name, location) values (${org.id}, ${"p" + tag}, 'P', 'Bali') returning id`;
 const [cat] = await sql`insert into dev_cost_categories (organization_id, category_code, display_name, category_type) values (${org.id}, ${"STR-" + tag}, 'Structure', 'capex') returning id`;
-const [vendor] = await sql`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${org.id}, ${"V" + tag}, 'PT Beton', 'supplier') returning id`;
+const [vendor] = await sql`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${org.id}, ${"V" + tag}, 'PT Beton', 'material_supplier') returning id`;
 await sql`insert into dev_fx_snapshots (organization_id, snapshot_date, rate_idr) values (${org.id}, '2026-12-01', 16000) on conflict do nothing`;
-const [bankIdr] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${org.id}, ${"BI" + tag}, 'Ops IDR', 'operating', 'IDR', 10000000000, 625000) returning id`;
-const [bankUsd] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency) values (${org.id}, ${"BU" + tag}, 'Ops USD', 'operating', 'USD') returning id`;
+const [bankIdr] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${org.id}, ${"BI" + tag}, 'Ops IDR', 'bank', 'IDR', 10000000000, 625000) returning id`;
+const [bankUsd] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency) values (${org.id}, ${"BU" + tag}, 'Ops USD', 'bank', 'USD') returning id`;
 const [cmt] = await sql`insert into dev_commitments_ledger (organization_id, project_id, category_id, commitment_code, amount_usd_minor, amount_currency, amount_original_minor, fx_rate_at_commit, description, committed_date)
   values (${org.id}, ${proj.id}, ${cat.id}, ${"CMT-" + tag}, 100000, 'IDR', 1600000000, 16000, 'PO', '2026-12-08') returning id`;
 // PO: IDR 16,000,000.00 = 10 × 1,600,000.00 ; USD 1,000.00
@@ -89,7 +89,7 @@ const [inv3] = await sql`select status, internal_notes from dev_invoices where i
 check("F with reason → paid, reason recorded", rF2.ok && inv3.status === "paid" && /variation order VO-3/.test(inv3.internal_notes ?? ""));
 
 // G — another org cannot pay this org's bill.
-const [org2] = await sql`insert into organizations (organization_code, name, organization_type) values (${"H" + tag}, 'Other', 'developer') returning id`;
+const [org2] = await sql`insert into organizations (organization_code, name, organization_type) values (${"H" + tag}, 'Other', 'developer_client') returning id`;
 const rG = await pay(b2, 1, { org: org2.id });
 check("G foreign org → not found", !rG.ok && /not found/i.test(rG.ok ? "" : rG.error));
 

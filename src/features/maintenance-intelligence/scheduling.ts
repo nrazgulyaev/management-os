@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -102,7 +102,7 @@ export async function suggestMaintenanceWindows(
       .select({ c: sql<number>`count(*)` })
       .from(villas)
       .where(
-        and(eq(villas.projectId, projectId), eq(villas.status, "active")),
+        and(eq(villas.projectId, projectId), ne(villas.status, "archived")),
       );
     totalVillasInProject = Number(c ?? 0);
 

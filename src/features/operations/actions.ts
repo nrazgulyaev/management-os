@@ -1453,15 +1453,19 @@ export async function archiveOperationTaskAction(
     )
     .limit(1);
   if (!before) return { ok: false, error: "Task not found." };
-  if (before.status === "archived") {
+  // There is no "archived" task status: archiving open work cancels it.
+  if (before.status === "cancelled") {
     return { ok: false, error: "Already archived." };
+  }
+  if (before.status === "completed" || before.status === "approved") {
+    return { ok: false, error: "Finished tasks are kept as history and can't be archived." };
   }
 
   const now = new Date();
   await db
     .update(operationTasks)
     .set({
-      status: "archived",
+      status: "cancelled",
       cancelledAt: now,
       internalNotes: d.reason && d.reason !== ""
         ? `[archived] ${d.reason}\n\n${before.internalNotes ?? ""}`.trim()
@@ -1481,7 +1485,7 @@ export async function archiveOperationTaskAction(
     entityType: "operation_task",
     entityId: d.id,
     before: { status: before.status },
-    after: { status: "archived", reason: d.reason ?? null },
+    after: { status: "cancelled", reason: d.reason ?? null },
   });
 
   revalidatePath("/dashboard/operations");
@@ -1593,15 +1597,17 @@ export async function archiveMaintenanceTicketAction(
   if (!(await ticketBelongsToOrg(db, before, organizationId))) {
     return { ok: false, error: "Ticket not found." };
   }
-  if (before.status === "archived") {
+  // There is no "archived" ticket status: resolved work is closed, open work cancelled.
+  if (before.status === "closed" || before.status === "cancelled") {
     return { ok: false, error: "Already archived." };
   }
+  const archivedStatus = before.status === "resolved" ? "closed" : "cancelled";
 
   const now = new Date();
   await db
     .update(maintenanceTickets)
     .set({
-      status: "archived",
+      status: archivedStatus,
       closedAt: before.closedAt ?? now,
       updatedAt: now,
     })
@@ -1613,7 +1619,7 @@ export async function archiveMaintenanceTicketAction(
     entityType: "maintenance_ticket",
     entityId: d.id,
     before: { status: before.status },
-    after: { status: "archived", reason: d.reason ?? null },
+    after: { status: archivedStatus, reason: d.reason ?? null },
   });
 
   revalidatePath("/dashboard/operations/maintenance");
@@ -1748,13 +1754,14 @@ export async function archiveDamageReportAction(
   if (!(await damageReportBelongsToOrg(db, before, organizationId))) {
     return { ok: false, error: "Report not found." };
   }
-  if (before.status === "archived") {
+  // There is no "archived" report status: archiving closes the report.
+  if (before.status === "closed") {
     return { ok: false, error: "Already archived." };
   }
 
   await db
     .update(damageReports)
-    .set({ status: "archived", updatedAt: new Date() })
+    .set({ status: "closed", updatedAt: new Date() })
     .where(eq(damageReports.id, d.id));
 
   await recordAuditEvent({
@@ -1763,7 +1770,7 @@ export async function archiveDamageReportAction(
     entityType: "damage_report",
     entityId: d.id,
     before: { status: before.status },
-    after: { status: "archived", reason: d.reason ?? null },
+    after: { status: "closed", reason: d.reason ?? null },
   });
 
   revalidatePath("/dashboard/operations/damage-reports");

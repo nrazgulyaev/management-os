@@ -32,7 +32,7 @@ async function seedProject(org: string, label: string) {
 async function seedInvestor(org: string, code: string, o: { email?: string | null; phone?: string | null; kyc?: string } = {}) {
   const email = o.email === undefined ? `${code.toLowerCase()}-${tag}@example.test` : o.email;
   const [i] = await sql`insert into investors (organization_id, investor_code, investor_type, legal_name, kyc_status, contact_email, whatsapp_phone)
-    values (${org}, ${code + tag}, 'individual', ${"Investor " + code}, ${o.kyc ?? "approved"}, ${email}, ${o.phone ?? null}) returning id`;
+    values (${org}, ${code + tag}, 'lp_private', ${"Investor " + code}, ${o.kyc ?? "approved"}, ${email}, ${o.phone ?? null}) returning id`;
   const authId = randomUUID();
   await sql`insert into auth.users (id) values (${authId})`;
   const [u] = await sql`insert into app_users (auth_user_id, email, full_name, organization_id, investor_id) values (${authId}, ${email ?? code + "@x.test"}, ${"Investor " + code}, ${org}, ${i.id}) returning id`;

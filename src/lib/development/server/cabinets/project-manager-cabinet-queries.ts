@@ -105,7 +105,7 @@ export async function loadProjectManagerCabinet(): Promise<ProjectManagerCabinet
       (SELECT COUNT(*)::text FROM projects WHERE projects.organization_id = ${orgId} AND (status NOT IN ('completed','paused','archived'))) AS active,
       (SELECT COUNT(*)::text FROM qa_qc_issues WHERE qa_qc_issues.organization_id = ${orgId} AND (status NOT IN ('closed','resolved'))) AS qaqc,
       (SELECT COUNT(*)::text FROM project_risks WHERE project_risks.organization_id = ${orgId} AND closed_at IS NULL) AS risks,
-      (SELECT COUNT(*)::text FROM change_orders WHERE change_orders.organization_id = ${orgId} AND (status = 'pending')) AS cos
+      (SELECT COUNT(*)::text FROM change_orders WHERE change_orders.organization_id = ${orgId} AND (status IN ('requested','under_review'))) AS cos
   `);
   const totals = rowsOf<{
     active: string; qaqc: string; risks: string; cos: string;
@@ -126,14 +126,14 @@ export async function loadProjectManagerCabinet(): Promise<ProjectManagerCabinet
       p.status,
       COALESCE((SELECT COUNT(*) FROM qa_qc_issues q WHERE q.organization_id = ${orgId} AND (q.project_id = p.id AND q.status NOT IN ('closed','resolved'))), 0)::text AS qaqc,
       COALESCE((SELECT COUNT(*) FROM project_risks r WHERE r.organization_id = ${orgId} AND r.project_id = p.id AND r.closed_at IS NULL), 0)::text AS risks,
-      COALESCE((SELECT COUNT(*) FROM change_orders co WHERE co.organization_id = ${orgId} AND (co.project_id = p.id AND co.status = 'pending')), 0)::text AS cos,
+      COALESCE((SELECT COUNT(*) FROM change_orders co WHERE co.organization_id = ${orgId} AND (co.project_id = p.id AND co.status IN ('requested','under_review'))), 0)::text AS cos,
       COALESCE((SELECT SUM(budgeted_amount_usd_minor)::text FROM dev_budget_lines b WHERE b.project_id = p.id AND b.superseded_at IS NULL), NULL) AS budget
     FROM projects p
    WHERE p.organization_id = ${orgId} AND (p.status NOT IN ('completed','paused','archived'))
    ORDER BY (
      COALESCE((SELECT COUNT(*) FROM qa_qc_issues q WHERE q.organization_id = ${orgId} AND (q.project_id = p.id AND q.status NOT IN ('closed','resolved'))), 0)
      + COALESCE((SELECT COUNT(*) FROM project_risks r WHERE r.organization_id = ${orgId} AND r.project_id = p.id AND r.closed_at IS NULL), 0)
-     + COALESCE((SELECT COUNT(*) FROM change_orders co WHERE co.organization_id = ${orgId} AND (co.project_id = p.id AND co.status = 'pending')), 0)
+     + COALESCE((SELECT COUNT(*) FROM change_orders co WHERE co.organization_id = ${orgId} AND (co.project_id = p.id AND co.status IN ('requested','under_review'))), 0)
    ) DESC
    LIMIT 5
   `);

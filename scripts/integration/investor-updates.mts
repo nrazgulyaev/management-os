@@ -29,7 +29,7 @@ const s = await sql.begin(async (tx) => {
     (${A.orgId}, ${p}, 'Permit', 'permit', '2026-07-01', null, 'in_progress'),
     (${A.orgId}, ${p2}, 'Secret other-project milestone', 'frame', '2026-09-01', null, 'planned')`;
   // budget 2,000,000.00 USD; spending: 1,000,000 before the quarter, 500,000 in the quarter, 700,000 after quarter end (must not count)
-  const [cat] = await tx`insert into dev_cost_categories (organization_id, category_code, category_type, display_name) values (${A.orgId}, ${"C" + tag}, 'construction', 'Build') returning id`;
+  const [cat] = await tx`insert into dev_cost_categories (organization_id, category_code, category_type, display_name) values (${A.orgId}, ${"C" + tag}, 'capex', 'Build') returning id`;
   await tx`insert into dev_budget_lines (organization_id, project_id, category_id, budgeted_amount_usd_minor, effective_from) values (${A.orgId}, ${p}, ${cat.id}, ${200_000_000}, '2026-01-01')`;
   await tx`insert into dev_budget_lines (organization_id, project_id, category_id, budgeted_amount_usd_minor, effective_from, superseded_at) values (${A.orgId}, ${p}, ${cat.id}, ${999_000_000}, '2025-01-01', now())`;
   const bank = { id: crypto.randomUUID() };
@@ -44,7 +44,7 @@ const s = await sql.begin(async (tx) => {
   const [ct] = await tx`insert into contacts (full_name) values ('Buyer One') returning id`;
   const cg = async (villa: string, val: number, status: string, signed: string) =>
     (await tx`insert into contract_groups (organization_id, contact_id, villa_id, project_id, template_id, group_type, total_contract_value_usd_minor, total_contract_value_idr_minor, fx_rate_at_signing, market_price_at_signing_usd_minor, contract_date, status, first_signed_at)
-              values (${A.orgId}, ${ct.id}, ${villa}, ${p}, gen_random_uuid(), 'standard', ${val}, ${val * 16000}, 16000, ${val}, ${signed}, ${status}, ${signed}) returning id`)[0].id as string;
+              values (${A.orgId}, ${ct.id}, ${villa}, ${p}, gen_random_uuid(), 'completed_leasehold', ${val}, ${val * 16000}, 16000, ${val}, ${signed}, ${status}, ${signed}) returning id`)[0].id as string;
   const g1 = await cg(vids[0], 90_000_000, "fully_signed", "2026-08-01");
   await cg(vids[1], 70_000_000, "fully_signed", "2026-04-01");
   await cg(vids[2], 55_000_000, "cancelled", "2026-08-02");
@@ -52,8 +52,8 @@ const s = await sql.begin(async (tx) => {
            values (${A.orgId}, ${g1}, 1, 'Deposit', 'on_signing', 30, 30_000_000, 480_000_000_000, 16000, 30_000_000, '2026-08-05', 'paid')`;
   // risks / decisions
   await tx`insert into project_risks (organization_id, risk_code, title, project_id, description, category, probability, impact, risk_score, identified_at) values
-    (${A.orgId}, ${"R1" + tag}, 'Rain delays', ${p}, 'd', 'schedule', 'high', 'high', 12, '2026-06-01'),
-    (${A.orgId}, ${"R2" + tag}, 'Closed risk', ${p}, 'd', 'schedule', 'low', 'low', 1, '2026-06-01')`;
+    (${A.orgId}, ${"R1" + tag}, 'Rain delays', ${p}, 'd', 'weather', 'high', 'major', 12, '2026-06-01'),
+    (${A.orgId}, ${"R2" + tag}, 'Closed risk', ${p}, 'd', 'weather', 'low', 'minor', 1, '2026-06-01')`;
   await tx`update project_risks set closed_at = '2026-07-01' where risk_code = ${"R2" + tag}`;
   // investors
   const mkInv = async (org: string, code: string, email: string | null, lang: string, contact?: string) =>
@@ -72,13 +72,13 @@ const s = await sql.begin(async (tx) => {
   await commit(B.orgId, iB, p, "CB"); // org-B investor pointing at A's project: must NOT receive
   // drawdowns for p: received in Q3 $1,000,000 (c1), received earlier $2,000,000 (c2), outstanding overdue $200,000 (c1)
   const dd = (c: string, n: number, amt: number, status: string, due: string, recv: string | null) =>
-    tx`insert into capital_drawdowns (commitment_id, drawdown_number, amount_minor, currency, amount_usd_minor, fx_rate_at_drawdown, due_date, trigger_reason, status, received_at) values (${c}, ${n}, ${amt}, 'USD', ${amt}, 1, ${due}, 'manual', ${status}, ${recv})`;
+    tx`insert into capital_drawdowns (organization_id, commitment_id, drawdown_number, amount_minor, currency, amount_usd_minor, fx_rate_at_drawdown, due_date, trigger_reason, status, received_at) values ((select organization_id from capital_commitments where id = ${c}), ${c}, ${n}, ${amt}, 'USD', ${amt}, 1, ${due}, 'manual', ${status}, ${recv})`;
   await dd(c1, 1, 100_000_000, "received", "2026-08-01", "2026-08-10");
   await dd(c2, 1, 200_000_000, "received", "2026-02-01", "2026-02-05");
   await dd(c1, 2, 20_000_000, "overdue", "2026-12-01", null);
   // a distribution in Q3 ($10,000), allocation executed for c1
   const [dist] = await tx`insert into distributions (organization_id, project_id, distribution_number, distribution_type, total_amount_usd_minor, trigger_reason, effective_date, declared_at, status) values (${A.orgId}, ${p}, 1, 'profit_distribution', 1_000_000, 'manual', '2026-09-10', '2026-09-10', 'completed') returning id`;
-  await tx`insert into distribution_allocations (organization_id, distribution_id, commitment_id, total_amount_usd_minor, outstanding_capital_at_declare_usd_minor, profit_share_percent_used, status, executed_at) values (${A.orgId}, ${dist.id}, ${c1}, 1_000_000, 0, 10, 'executed', now() - interval '5 days')`;
+  await tx`insert into distribution_allocations (organization_id, distribution_id, commitment_id, total_amount_usd_minor, profit_amount_usd_minor, outstanding_capital_at_declare_usd_minor, profit_share_percent_used, status, executed_at) values (${A.orgId}, ${dist.id}, ${c1}, 1_000_000, 1_000_000, 0, 10, 'executed', now() - interval '5 days')`;
   await tx`insert into investor_portal_requests (organization_id, investor_id, request_code, request_type, requested_amount_minor, status, submitted_at) values (${A.orgId}, ${i1}, ${"REQ" + tag}, 'withdrawal', 5_000_00, 'submitted', now() - interval '4 days')`;
   await tx`insert into contact_interactions (contact_id, organization_id, interaction_type, direction, occurred_at, subject) values (${invContact.id}, ${A.orgId}, 'call', 'outbound', now() - interval '10 days', 'Quarterly catch-up')`;
   return { p, p2, pB, i1, i2, i3, iB, c1 };

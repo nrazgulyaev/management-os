@@ -22,7 +22,7 @@ const actorOp = { userId: null, ipAddress: "198.51.100.1", userAgent: "op-agent"
 
 await sql`set session_replication_role = replica`;
 const mkOrg = async (c: string) =>
-  (await sql`insert into organizations (organization_code, name, organization_type) values (${c + tag}, ${c}, 'developer') returning id`)[0];
+  (await sql`insert into organizations (organization_code, name, organization_type) values (${c + tag}, ${c}, 'developer_client') returning id`)[0];
 const org = await mkOrg("A");
 const org2 = await mkOrg("B");
 const mkInv = async (o: string, code: string, entity: string) =>

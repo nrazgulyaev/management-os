@@ -55,7 +55,7 @@ export async function recordScheduledRun(
       organizationId: rec.organizationId,
       assistantKey: rec.assistantKey,
       runType: "scheduled",
-      status: rec.status,
+      status: rec.status === "completed" ? "succeeded" : rec.status,
       model: rec.model,
       promptTokens: prompt,
       completionTokens: completion,

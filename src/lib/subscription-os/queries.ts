@@ -336,7 +336,8 @@ export async function getRevenueSnapshot(): Promise<RevenueSnapshot> {
     .from(subscriptionLifecycleEvents)
     .where(
       and(
-        eq(subscriptionLifecycleEvents.eventType, "trial_converted"),
+        eq(subscriptionLifecycleEvents.eventType, "activated"),
+        eq(subscriptionLifecycleEvents.fromStatus, "trial"),
         gte(subscriptionLifecycleEvents.occurredAt, thirtyDaysAgo),
       ),
     );

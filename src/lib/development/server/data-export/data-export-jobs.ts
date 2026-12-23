@@ -28,10 +28,8 @@ const SCOPE_TABLES: Record<string, string[]> = {
     "app_users",
   ],
   projects_only: ["projects"],
-  financials_only: ["dev_transactions", "dev_invoices"],
-  users_only: ["app_users"],
-  ai_logs_only: ["agent_invocation_log", "agent_outputs", "project_ai_memory"],
-  custom_subset: [],
+  financial_data: ["dev_transactions", "dev_invoices"],
+  custom: [],
 };
 
 const ALLOWED_EXPORT_TABLES = new Set([
@@ -61,7 +59,7 @@ async function gatherTablesForScope(
   const db = getDb();
   if (!db) return [];
   const tableNames =
-    scope === "custom_subset"
+    scope === "custom"
       ? (customTables ?? []).filter((t) => ALLOWED_EXPORT_TABLES.has(t))
       : SCOPE_TABLES[scope] ?? [];
 

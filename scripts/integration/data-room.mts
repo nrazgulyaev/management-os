@@ -28,7 +28,7 @@ const s = await sql.begin(async (tx) => {
   await tx`set local session_replication_role = replica`;
   const mkProj = async (org: string, n: string) => (await tx`insert into projects (organization_id, slug, name, location) values (${org}, ${"dr" + n + tag}, ${n}, 'Uluwatu') returning id`)[0].id as string;
   const pA = await mkProj(A.orgId, "PA"), pB = await mkProj(B.orgId, "PB");
-  const mkInv = async (org: string, c: string) => (await tx`insert into investors (organization_id, investor_code, investor_type, legal_name) values (${org}, ${c + tag}, 'individual', ${"LP " + c}) returning id`)[0].id as string;
+  const mkInv = async (org: string, c: string) => (await tx`insert into investors (organization_id, investor_code, investor_type, legal_name) values (${org}, ${c + tag}, 'lp_private', ${"LP " + c}) returning id`)[0].id as string;
   const inv1 = await mkInv(A.orgId, "I1"), inv2 = await mkInv(A.orgId, "I2"), invB = await mkInv(B.orgId, "IB");
   const mkDoc = async (org: string | null, entity: string, t: string, path: string | null, status = "active") =>
     (await tx`insert into documents (organization_id, title, document_type, entity_type, entity_id, storage_bucket, storage_path, file_name, mime_type, status)

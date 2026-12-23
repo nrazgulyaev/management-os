@@ -204,7 +204,7 @@ export async function listArrivalReadiness(
     .where(
       and(
         inArray(serviceRequests.bookingId, bookingIds),
-        inArray(serviceRequests.status, ["new", "open", "in_progress"]),
+        inArray(serviceRequests.status, ["new", "accepted", "scheduled", "in_progress"]),
       ),
     );
   const srByBooking: Record<string, number> = {};

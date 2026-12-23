@@ -33,6 +33,25 @@ const requestSchema = z.object({
   notes: z.string().max(500).optional(),
 });
 
+/** The form's scope as the database names it; scopes it has no name for become a custom table list. */
+function storedScope(
+  scope: z.infer<typeof requestSchema>["exportScope"],
+  customTables: string[] | undefined,
+) {
+  switch (scope) {
+    case "financials_only":
+      return { exportScope: "financial_data", customTables: null };
+    case "custom_subset":
+      return { exportScope: "custom", customTables: customTables ?? null };
+    case "users_only":
+      return { exportScope: "custom", customTables: ["app_users"] };
+    case "ai_logs_only":
+      return { exportScope: "custom", customTables: ["agent_invocation_log", "agent_outputs", "project_ai_memory"] };
+    default:
+      return { exportScope: scope, customTables: null };
+  }
+}
+
 export async function requestDataExport(input: z.input<typeof requestSchema>) {
   return userFacing(async () => {
   const parsed = requestSchema.safeParse(input);
@@ -51,8 +70,7 @@ export async function requestDataExport(input: z.input<typeof requestSchema>) {
     .values({
       organizationId,
       requestedBy,
-      exportScope: parsed.data.exportScope,
-      customTables: parsed.data.customTables ?? null,
+      ...storedScope(parsed.data.exportScope, parsed.data.customTables),
       exportFormat: parsed.data.exportFormat,
       notes: parsed.data.notes ?? null,
     })

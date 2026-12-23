@@ -31,7 +31,7 @@ const seeded = await sql.begin(async (tx) => {
   await tx`insert into capital_drawdowns (organization_id, commitment_id, drawdown_number, amount_minor, currency, amount_usd_minor, fx_rate_at_drawdown, due_date, status, trigger_reason)
            values (${A.orgId}, ${c1}, 2, 5_000_000, 'USD', 5_000_000, 1, '2026-02-01', 'requested', 'manual')`;
   // p2: budget only 3.0M
-  const [cat] = await tx`insert into dev_cost_categories (organization_id, category_code, category_type, display_name) values (${A.orgId}, ${"C" + tag}, 'construction', 'Build') returning id`;
+  const [cat] = await tx`insert into dev_cost_categories (organization_id, category_code, category_type, display_name) values (${A.orgId}, ${"C" + tag}, 'capex', 'Build') returning id`;
   await tx`insert into dev_budget_lines (organization_id, project_id, category_id, budgeted_amount_usd_minor, effective_from) values (${A.orgId}, ${p2}, ${cat.id}, 200_000_000, '2026-01-01')`;
   await tx`insert into dev_budget_lines (organization_id, project_id, category_id, budgeted_amount_usd_minor, effective_from) values (${A.orgId}, ${p2}, ${cat.id}, 100_000_000, '2026-01-01')`;
   await tx`insert into dev_budget_lines (organization_id, project_id, category_id, budgeted_amount_usd_minor, effective_from, superseded_at) values (${A.orgId}, ${p2}, ${cat.id}, 999_000_000, '2025-01-01', now())`;

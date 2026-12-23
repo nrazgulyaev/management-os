@@ -128,7 +128,7 @@ export async function resolveAgentReadiness(
         and(
           eq(aiAssistantRuns.organizationId, organizationId),
           inArray(aiAssistantRuns.assistantKey, [...agentKeys]),
-          eq(aiAssistantRuns.status, "completed"),
+          inArray(aiAssistantRuns.status, ["succeeded", "success"]),
           ne(aiAssistantRuns.model, "dry-run-stub"),
           ne(aiAssistantRuns.model, "rule-based-dry-run"),
         ),

@@ -15,7 +15,7 @@ const B = await makeOrg("ValB", "developer");
 const s = await sql.begin(async (tx) => {
   await tx`set local session_replication_role = replica`;
   const [proj] = await tx`insert into projects (organization_id, slug, name, location) values (${A.orgId}, ${"val" + tag}, 'Val Villas', 'Uluwatu') returning id`;
-  const [vend] = await tx`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${A.orgId}, ${"V" + tag}, 'Vendor', 'supplier') returning id`;
+  const [vend] = await tx`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${A.orgId}, ${"V" + tag}, 'Vendor', 'material_supplier') returning id`;
   const loc = async (code: string, type: string, project: string | null) =>
     (await tx`insert into dev_os_inventory_locations (organization_id, location_code, display_name, location_type, project_id) values (${A.orgId}, ${code + tag}, ${code}, ${type}, ${project}) returning id`)[0].id as string;
   const W = await loc("W", "warehouse", null);
