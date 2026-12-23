@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
+import { and, eq, inArray, ne, notInArray } from "drizzle-orm";
 import { getDb, type DB } from "@/lib/db/client";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { bookingChannels, bookings, guests } from "@/lib/db/schema/bookings";
@@ -221,13 +221,14 @@ export async function platformBookings(
   const linked = await db
     .select({ bookingId: channelCalendarEvents.bookingId, channel: bookingChannels.name, feed: channelCalendarFeeds.feedName })
     .from(channelCalendarEvents)
+    .innerJoin(bookings, eq(bookings.id, channelCalendarEvents.bookingId))
     .innerJoin(channelCalendarFeeds, eq(channelCalendarFeeds.id, channelCalendarEvents.feedId))
     .leftJoin(bookingChannels, eq(bookingChannels.id, channelCalendarFeeds.bookingChannelId))
     .where(
       and(
         inArray(channelCalendarEvents.bookingId, bookingIds),
         eq(channelCalendarEvents.status, "active"),
-        or(isNull(channelCalendarEvents.organizationId), eq(channelCalendarEvents.organizationId, organizationId)),
+        eq(bookings.organizationId, organizationId),
       ),
     );
   const rows = await db
