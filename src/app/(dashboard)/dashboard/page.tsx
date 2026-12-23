@@ -204,6 +204,7 @@ async function deskAccess(ctx: CurrentUserContext): Promise<DeskAccess> {
     complete: hasPermission(ctx, "operations.write"),
     money: hasPermission(ctx, "finance.read") || hasPermission(ctx, "bookings.write"),
     channels: hasPermission(ctx, "channels.read"),
+    payments: hasPermission(ctx, "direct_booking.deposit.read"),
     inbox: (await inboxAccess()).read,
   };
 }

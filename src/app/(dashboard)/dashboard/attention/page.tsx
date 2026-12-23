@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { Forbidden } from "@/components/ui/state";
 import { AttentionRowActions } from "@/components/attention/attention-row-actions";
-import { getCurrentUserContext } from "@/features/auth/permissions";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { loadAttentionInbox, loadHiddenItems } from "@/features/attention/attention-store";
 import {
@@ -39,8 +39,9 @@ export default async function AttentionPage({
   const organizationId = await requireOrgId();
   const userId = ctx.appUser?.id ?? null;
 
-  const inbox = await loadAttentionInbox(organizationId, userId);
-  const hiddenItems = showHidden && userId ? await loadHiddenItems(organizationId, userId) : [];
+  const sight = { payments: hasPermission(ctx, "direct_booking.deposit.read") };
+  const inbox = await loadAttentionInbox(organizationId, userId, sight);
+  const hiddenItems = showHidden && userId ? await loadHiddenItems(organizationId, userId, sight) : [];
   const shown = filterByKind(inbox.visible, kind);
   const chip = (k: AttentionKind | null, label: string, n: number) => {
     const active = k === kind;

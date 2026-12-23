@@ -44,6 +44,11 @@ import {
 import type { WithSource } from "@/features/types";
 import { mapPoolAll } from "@/lib/db/map-pool";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { StayMoneyPanel } from "@/components/direct-booking/stay-money-panel";
+import { getStayMoney } from "@/features/direct-booking/stay-money";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { safeQuery } from "@/lib/development/safe-query";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Booking" };
@@ -593,6 +598,10 @@ export default async function BookingDetailPage({
     .catch(() => [] as { id: string; label: string }[]);
 
   const canReviewIds = await canManageEntity("booking").catch(() => false);
+  const ctx = await getCurrentUserContext();
+  const stayMoney = hasPermission(ctx, "direct_booking.deposit.read")
+    ? await safeQuery("booking.stayMoney", requireOrgId().then((org) => getStayMoney(org, { bookingId: id })), null, 8000)
+    : null;
   const m = makeMoney(b.currency);
   const pax = (b.adults ?? 0) + (b.children ?? 0);
   const hasPax = b.adults !== null || b.children !== null;
@@ -747,6 +756,7 @@ export default async function BookingDetailPage({
   /* -------- panels -------- */
   const overviewPanel = (
     <div className="flex flex-col gap-6 px-7 py-6">
+      {stayMoney && <StayMoneyPanel money={stayMoney} canRefund={hasPermission(ctx, "direct_booking.deposit.refund")} showLink />}
       <div className="rounded-lg border border-line-soft bg-surface overflow-hidden">
         <div className="px-5 py-3.5 border-b border-line-soft">
           <span className="text-label">Stay details</span>

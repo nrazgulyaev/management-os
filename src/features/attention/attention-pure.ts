@@ -23,6 +23,7 @@ export const ATTENTION_KINDS = [
   "commitment_due",
   "turnover_at_risk",
   "channel_alert",
+  "payment_needs_person",
 ] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 
@@ -41,6 +42,7 @@ export const KIND_LABEL: Record<AttentionKind, string> = {
   commitment_due: "Guest promises due",
   turnover_at_risk: "Turnovers at risk",
   channel_alert: "Channel problems",
+  payment_needs_person: "Payments to sort out",
 };
 
 export type Severity = "critical" | "high" | "medium" | "low";
