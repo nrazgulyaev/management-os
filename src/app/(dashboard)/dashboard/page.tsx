@@ -188,7 +188,7 @@ export default async function DashboardOverviewPage() {
         <DeskSection desk={desk} access={access} />
       </Suspense>
       <Suspense fallback={<p className="text-[13px] text-ink-tertiary">Loading the portfolio overview…</p>}>
-        <Overview withDesk={{ canMoney, after: desk }} />
+        <Overview withDesk={{ after: desk }} />
       </Suspense>
       {canSwitch && <DeskSwitch on />}
     </>
@@ -232,11 +232,14 @@ function ExportBrief() {
   );
 }
 
-/** `withDesk`: the desk above already has the heading and today's arrivals. */
-async function Overview({ withDesk }: { withDesk?: { canMoney: boolean; after: Promise<unknown> } } = {}) {
+/**
+ * `withDesk`: the desk above already has the heading and today's arrivals.
+ * Revenue is read and shown only for roles with access to finance.
+ */
+async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } } = {}) {
   // The desk gets the database first.
   await withDesk?.after.catch(() => null);
-  const money = withDesk?.canMoney ?? true;
+  const money = hasPermission(await getCurrentUserContext(), "finance.read");
   // DB-POOL-FANOUT-1 — bound concurrency to 4 so this render never
   // over-subscribes the postgres-js pool (max:5) behind the Supabase
   // transaction pooler. Each task keeps its own .catch() fallback, so a
@@ -249,12 +252,12 @@ async function Overview({ withDesk }: { withDesk?: { canMoney: boolean; after: P
         () => getLiveDashboardCounts().catch(() => null),
         () => getCurrentAppUser().catch(() => null),
         () => getPortfolioMetrics().catch(() => null),
-        () => getRevenueByChannel(1).catch(() => []),
-        () => getMonthlyRevenueStrip(6).catch(() => []),
-        () => getOwnersYtdPayouts(3).catch(() => []),
+        () => (money ? getRevenueByChannel(1).catch(() => []) : Promise.resolve([])),
+        () => (money ? getMonthlyRevenueStrip(6).catch(() => []) : Promise.resolve([])),
+        () => (money ? getOwnersYtdPayouts(3).catch(() => []) : Promise.resolve([])),
         () => getPortfolioProjects().catch(() => []),
         () => getTodaySchedule().catch(() => []),
-        () => getCurrentStatementNudge().catch(() => null),
+        () => (money ? getCurrentStatementNudge().catch(() => null) : Promise.resolve(null)),
         () => getOperationalHealthTiles().catch(() => null),
         () => getAgentActivity(6).catch(() => null),
         () => getSetupCounts().catch(() => null),
@@ -365,7 +368,7 @@ async function Overview({ withDesk }: { withDesk?: { canMoney: boolean; after: P
           }
           actions={
             <>
-              <ExportBrief />
+              {money && <ExportBrief />}
               <Link href="/dashboard/bookings" className="btn btn-primary btn-sm">
                 New booking +
               </Link>
@@ -376,8 +379,8 @@ async function Overview({ withDesk }: { withDesk?: { canMoney: boolean; after: P
 
       {/* Tropical hospitality top: revenue hero + attention hero */}
       <div
-        className={`grid gap-5 mb-5 items-stretch ${
-          withDesk ? "" : "grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+        className={`grid gap-5 items-stretch ${money || !withDesk ? "mb-5" : ""} ${
+          withDesk || !money ? "" : "grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
         }`}
       >
         {money && (
@@ -412,7 +415,9 @@ async function Overview({ withDesk }: { withDesk?: { canMoney: boolean; after: P
       </div>
 
       {/* Photo KPI cards — live portfolio metrics */}
-      <div className="grid gap-5 mb-5 grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))]">
+      <div
+        className={`grid gap-5 mb-5 ${money ? "grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))]" : "grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))]"}`}
+      >
         <PhotoKpi
           label="Occupancy YTD"
           value={metrics ? `${metrics.occupancyYtd}%` : "—"}
@@ -460,7 +465,7 @@ async function Overview({ withDesk }: { withDesk?: { canMoney: boolean; after: P
           </div>
         )}
         <Card className="p-5 flex flex-col gap-5">
-          <div className="text-[12px] text-ink-tertiary">Occupancy &amp; channel mix</div>
+          <div className="text-[12px] text-ink-tertiary">{money ? "Occupancy & channel mix" : "Occupancy"}</div>
           <div className="flex flex-wrap items-center gap-5">
             <Ring
               id="occ"
@@ -473,7 +478,9 @@ async function Overview({ withDesk }: { withDesk?: { canMoney: boolean; after: P
               <div className="text-[11px] text-ink-tertiary mt-1">occupied YTD</div>
             </Ring>
             <div className="flex-1 min-w-[min(100%,160px)]">
-              {channels.length === 0 ? (
+              {!money ? (
+                <p className="text-[13px] text-ink-tertiary m-0">Share of nights sold this year.</p>
+              ) : channels.length === 0 ? (
                 <p className="text-[13px] text-ink-tertiary m-0">No bookings this month yet.</p>
               ) : (
                 <ChannelSplit rows={channels} />
@@ -594,7 +601,7 @@ async function Overview({ withDesk }: { withDesk?: { canMoney: boolean; after: P
       </div>
 
       {/* Owners · AI agents · quick actions + digests */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 mb-3.5 items-start">
+      <div className={`grid grid-cols-1 md:grid-cols-2 gap-3.5 mb-3.5 items-start ${money ? "xl:grid-cols-3" : ""}`}>
         {money && (
           <Card className="p-5">
             <h3 className="text-[16px] font-medium m-0">Owners · YTD payouts</h3>

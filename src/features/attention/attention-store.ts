@@ -39,7 +39,17 @@ export interface AttentionInbox {
 export interface AttentionSight {
   /** Online payments that need a person (`direct_booking.deposit.read`). */
   payments?: boolean;
+  /** Amounts at stake (`finance.read`). */
+  money?: boolean;
+  /** Amounts guests still owe: whoever takes bookings collects them. */
+  balances?: boolean;
 }
+
+/** Ranked first, on the true amounts; then the amounts this reader may not see are not sent. */
+const veil = <T extends AttentionItem>(items: T[], sight: AttentionSight): T[] =>
+  items.map((i) =>
+    sight.money || (sight.balances && i.kind === "booking_unpaid") || i.kind === "payment_needs_person" ? i : { ...i, moneyMinor: null, currency: null },
+  );
 
 const allowed = (items: AttentionItem[], sight: AttentionSight) =>
   items.filter((i) => sight.payments || i.kind !== "payment_needs_person");
@@ -56,7 +66,7 @@ export async function loadAttentionInbox(
   ]);
   const { visible, hidden } = applyStates(allowed(items, sight), states, now);
   return {
-    visible: rankItems(visible),
+    visible: veil(rankItems(visible), sight),
     hiddenCount: hidden.length,
     counts: countByKind(visible),
     failedSources,
@@ -71,7 +81,7 @@ export async function loadHiddenItems(organizationId: string, userId: string, si
   ]);
   const { hidden } = applyStates(allowed(items, sight), states, now);
   const byKey = new Map(states.map((s) => [s.itemKey, s]));
-  return rankItems(hidden).map((i) => ({ ...i, state: byKey.get(i.key)! }));
+  return veil(rankItems(hidden), sight).map((i) => ({ ...i, state: byKey.get(i.key)! }));
 }
 
 export async function upsertItemState(args: {

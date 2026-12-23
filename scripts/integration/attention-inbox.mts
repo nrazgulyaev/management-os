@@ -198,4 +198,12 @@ check("disputed explained", expD.rows.find((r) => r.id === "dispute")?.status ==
 await sql`insert into payout_methods (owner_id, method_type, account_label, currency) values (${ids.B.owner}, 'wise', 'B only', 'EUR')`;
 check("other-org owner's methods not loaded", (await blockers.loadPayoutBlockerInput(A.orgId, ids.A.paidStmt))!.ownerPayoutMethods.every((m) => m.currency === "USD"));
 
+// amounts are sent only to the roles that may see them
+const priced = (await store.loadAttentionInbox(A.orgId, A.userId, { money: true })).visible;
+const plain = (await store.loadAttentionInbox(A.orgId, A.userId)).visible;
+const desk = (await store.loadAttentionInbox(A.orgId, A.userId, { balances: true })).visible;
+check("without finance access no amount is sent", priced.some((i) => i.moneyMinor !== null) && plain.every((i) => i.moneyMinor === null && i.currency === null));
+check("and the order stays the same", plain.map((i) => i.key).join() === priced.map((i) => i.key).join());
+check("whoever takes bookings sees only what guests owe", desk.some((i) => i.moneyMinor !== null) && desk.every((i) => i.moneyMinor === null || i.kind === "booking_unpaid"));
 await done();
+
