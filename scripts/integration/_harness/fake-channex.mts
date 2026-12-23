@@ -72,7 +72,7 @@ export class FakeChannex {
         if (v.rate !== undefined && Number(v.rate) < this.minRate) { warnings.push({ ...v, warning: { rate: ["is too low for this platform"] } }); continue; }
         if (!this.dropWrites) for (let d = v.date_from; d <= v.date_to; d = addDay(d, 1)) {
           const days = this.restrictions.get(v.rate_plan_id)!;
-          days.set(d, { ...(days.get(d) ?? { rate: "0.00" }), ...("rate" in v ? { rate: v.rate } : {}), min_stay_arrival: v.min_stay_arrival, stop_sell: v.stop_sell });
+          days.set(d, { ...(days.get(d) ?? { rate: "0.00" }), ...("rate" in v ? { rate: v.rate } : {}), min_stay_arrival: v.min_stay_arrival, stop_sell: v.stop_sell, closed_to_arrival: v.closed_to_arrival, closed_to_departure: v.closed_to_departure });
         }
       }
       return ok({ data: [{ id: randomUUID(), type: "task" }], meta: { message: "Success", warnings } });

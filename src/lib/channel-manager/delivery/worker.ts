@@ -7,7 +7,7 @@ import { addDaysIso, baliDate } from "@/features/availability/villa-availability
 import { logger } from "@/lib/observability/logger";
 import { openTransport, type TransportFor } from "./accounts";
 import { notifyNewAlerts, raiseAlert, resolveAlert } from "./alerts";
-import { desiredAvailability, desiredRates, HORIZON_NIGHTS } from "./desired";
+import { desiredAvailability, desiredRates, HORIZON_NIGHTS, sameLimits } from "./desired";
 import { dispatchDue, enqueueEverything } from "./dispatcher";
 import { pullChanges } from "./intake";
 import { compressNights } from "./ranges";
@@ -132,7 +132,7 @@ export async function compareNextVilla(transportFor: TransportFor, onlyVillaId?:
       const now = hasRates.get(c.plan!) ?? new Map();
       const off = rates.byChannel.get(c.channel as SalesChannel)!.filter((n) => {
         const h = now.get(n.date);
-        return !h || h.closed !== n.closed || h.minStay !== n.minStay || (n.priceMinor !== null && h.priceMinor !== n.priceMinor);
+        return !h || !sameLimits(h, n) || (n.priceMinor !== null && h.priceMinor !== n.priceMinor);
       });
       wrongPrices += off.length;
       await enqueueEverything({

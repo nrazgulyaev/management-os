@@ -214,11 +214,14 @@ export async function withVillaLock<T>(
   // One order for everybody, so two moves between the same villas cannot deadlock.
   const ids = [...new Set([villaIds].flat())].sort();
   return db.transaction(async (tx) => {
-    for (const id of ids) {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"villa-nights:" + id}, 0))`);
-    }
+    for (const id of ids) await lockNights(tx, id);
     return fn(tx);
   });
+}
+
+/** For a transaction that is already open. Prefer `withVillaLock`. */
+export async function lockNights(tx: DbExecutor, villaId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"villa-nights:" + villaId}, 0))`);
 }
 
 export type UnavailableReason =

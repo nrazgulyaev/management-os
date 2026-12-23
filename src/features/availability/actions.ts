@@ -12,6 +12,7 @@ import {
   unavailableReason,
   withVillaLock,
 } from "./occupancy";
+import { blockRefusal, insertManualBlock } from "./blocks";
 import { blockNights } from "./villa-availability";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
@@ -69,40 +70,22 @@ export async function createVillaCalendarBlockAction(
 
   const [from, to] = blockNights(startsAt, endsAt);
   const saved = await withVillaLock(parsed.data.villaId, async (tx) => {
-    // A guest who has already left does not stop work on the villa, and a block
-    // needs no cleaning time around it.
-    const conflict = (await findVillaConflicts(tx, { villaId: parsed.data.villaId, from, to })).find(
-      (c) => c.bookingStatus !== "checked_out" && c.reason !== "turnover",
-    );
-    if (conflict) {
-      if (conflict.source !== "booking") return { refused: unavailableMessage(unavailableReason(conflict)) };
-      const [b] = await tx
-        .select({ code: bookings.bookingCode })
-        .from(bookings)
-        .where(and(eq(bookings.id, conflict.sourceId!), eq(bookings.organizationId, organizationId)))
-        .limit(1);
-      return { refused: `Conflicts with booking ${b?.code ?? ""} on those nights.` };
-    }
-    const [row] = await tx
-    .insert(villaCalendarBlocks)
-    .values({
+    const refused = await blockRefusal(tx, organizationId, { villaId: parsed.data.villaId, from, to });
+    if (refused) return { refused };
+    const id = await insertManualBlock(tx, {
       organizationId,
       villaId: parsed.data.villaId,
       projectId,
       blockType: parsed.data.blockType,
-      sourceType: "manual",
-      sourceId: null,
       startsAt,
       endsAt,
       title: parsed.data.title,
       description: parsed.data.description ?? null,
-      status: "active",
       ownerVisible: parsed.data.ownerVisible ?? false,
       guestVisible: parsed.data.guestVisible ?? false,
       createdBy: me?.id ?? null,
-    })
-    .returning({ id: villaCalendarBlocks.id });
-    return { id: row!.id };
+    });
+    return { id };
   });
   if ("refused" in saved) return { ok: false, error: saved.refused! };
   const blockId = saved.id;

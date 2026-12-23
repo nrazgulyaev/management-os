@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lt, lte, sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { orgOfVilla, ownedRow } from "@/lib/tenancy/row-owner";
@@ -37,6 +37,7 @@ import type {
   DayOfWeekRule,
   MinStayRule,
   OccupancyRule,
+  NightSetting,
   RuleBundle,
   RuleSet,
   StopSellRule,
@@ -132,22 +133,21 @@ export async function getApplicablePricingRuleSet(
     )
     .orderBy(pricingRuleSets.priority);
 
-  const villaScoped = candidates.filter(
-    (c) => c.scopeType === "villa" && c.villaId === villa.id,
-  );
-  if (villaScoped[0]) return villaScoped[0];
+  return mostSpecific(candidates, villa);
+}
 
-  const projectScoped = candidates.filter(
-    (c) => c.scopeType === "project" && c.projectId === villa.projectId,
+/** `candidates` come ordered by priority. */
+function mostSpecific(candidates: PricingRuleSet[], villa: { id: string; projectId: string }): PricingRuleSet | null {
+  return (
+    candidates.find((c) => c.scopeType === "villa" && c.villaId === villa.id) ??
+    candidates.find((c) => c.scopeType === "project" && c.projectId === villa.projectId) ??
+    candidates.find((c) => c.scopeType === "global") ??
+    null
   );
-  if (projectScoped[0]) return projectScoped[0];
-
-  const global = candidates.filter((c) => c.scopeType === "global");
-  return global[0] ?? null;
 }
 
 export async function listPricingRulesForSet(
-  ruleSetId: string,
+  ruleSetId: string | string[],
   organizationId?: string,
 ): Promise<{
   dayOfWeek: typeof pricingDayOfWeekRules.$inferSelect[];
@@ -173,13 +173,14 @@ export async function listPricingRulesForSet(
   // a foreign rule set's rules never leak. When omitted (loadBundle, reached
   // from the org-agnostic public quote with an already-resolved rule set) the
   // ruleSetId filter alone suffices.
+  const ids = [ruleSetId].flat();
   const [dow, occ, close, channels, minStay, stopSell] = await Promise.all([
     db
       .select()
       .from(pricingDayOfWeekRules)
       .where(
         and(
-          eq(pricingDayOfWeekRules.ruleSetId, ruleSetId),
+          inArray(pricingDayOfWeekRules.ruleSetId, ids),
           organizationId
             ? eq(pricingDayOfWeekRules.organizationId, organizationId)
             : undefined,
@@ -191,7 +192,7 @@ export async function listPricingRulesForSet(
       .from(pricingOccupancyRules)
       .where(
         and(
-          eq(pricingOccupancyRules.ruleSetId, ruleSetId),
+          inArray(pricingOccupancyRules.ruleSetId, ids),
           organizationId
             ? eq(pricingOccupancyRules.organizationId, organizationId)
             : undefined,
@@ -203,7 +204,7 @@ export async function listPricingRulesForSet(
       .from(pricingCloseOutRules)
       .where(
         and(
-          eq(pricingCloseOutRules.ruleSetId, ruleSetId),
+          inArray(pricingCloseOutRules.ruleSetId, ids),
           organizationId
             ? eq(pricingCloseOutRules.organizationId, organizationId)
             : undefined,
@@ -215,7 +216,7 @@ export async function listPricingRulesForSet(
       .from(pricingChannelRules)
       .where(
         and(
-          eq(pricingChannelRules.ruleSetId, ruleSetId),
+          inArray(pricingChannelRules.ruleSetId, ids),
           organizationId
             ? eq(pricingChannelRules.organizationId, organizationId)
             : undefined,
@@ -227,7 +228,7 @@ export async function listPricingRulesForSet(
       .from(pricingMinStayRules)
       .where(
         and(
-          eq(pricingMinStayRules.ruleSetId, ruleSetId),
+          inArray(pricingMinStayRules.ruleSetId, ids),
           organizationId
             ? eq(pricingMinStayRules.organizationId, organizationId)
             : undefined,
@@ -239,7 +240,7 @@ export async function listPricingRulesForSet(
       .from(pricingStopSellRules)
       .where(
         and(
-          eq(pricingStopSellRules.ruleSetId, ruleSetId),
+          inArray(pricingStopSellRules.ruleSetId, ids),
           organizationId
             ? eq(pricingStopSellRules.organizationId, organizationId)
             : undefined,
@@ -274,10 +275,11 @@ function mapRuleSet(r: PricingRuleSet): RuleSet {
   };
 }
 
-async function loadBundle(
-  ruleSet: PricingRuleSet,
-): Promise<RuleBundle> {
-  const lists = await listPricingRulesForSet(ruleSet.id);
+async function loadBundle(ruleSet: PricingRuleSet): Promise<RuleBundle> {
+  return toBundle(ruleSet, await listPricingRulesForSet(ruleSet.id));
+}
+
+function toBundle(ruleSet: PricingRuleSet, lists: Awaited<ReturnType<typeof listPricingRulesForSet>>): RuleBundle {
   return {
     ruleSet: mapRuleSet(ruleSet),
     dayOfWeek: lists.dayOfWeek.map(
@@ -375,45 +377,51 @@ export interface VillaRateOverrideRow {
 }
 
 /**
- * Map of stayDate (YYYY-MM-DD) → override nightly rate (minor) for the
- * half-open range [startIso, endIso). Fed into quoteStay so an override wins
- * over every rule modifier.
+ * What a person set night by night for these villas: price, minimum stay,
+ * closures. Dates [startIso, endIso]: the last one is included because a check-out
+ * date can be closed. The public quote passes no company; everyone else must.
  */
-export async function getVillaRateOverridesByDate(
-  villaId: string,
+export async function loadNightSettings(
+  villaIds: string[],
   startIso: string,
   endIso: string,
   organizationId?: string,
-): Promise<Record<string, bigint>> {
+): Promise<Map<string, Record<string, NightSetting>>> {
+  const out = new Map<string, Record<string, NightSetting>>(villaIds.map((id) => [id, {}]));
   const db = getDb();
-  if (!db) return {};
+  if (!db || villaIds.length === 0) return out;
   const rows = await db
     .select({
+      villaId: villaRateOverrides.villaId,
       stayDate: villaRateOverrides.stayDate,
-      nightlyRateMinor: villaRateOverrides.nightlyRateMinor,
+      priceMinor: villaRateOverrides.nightlyRateMinor,
+      minStay: villaRateOverrides.minStay,
+      closed: villaRateOverrides.closed,
+      closedToArrival: villaRateOverrides.closedToArrival,
+      closedToDeparture: villaRateOverrides.closedToDeparture,
     })
     .from(villaRateOverrides)
     .where(
       and(
-        eq(villaRateOverrides.villaId, villaId),
+        inArray(villaRateOverrides.villaId, villaIds),
         gte(villaRateOverrides.stayDate, startIso),
-        lt(villaRateOverrides.stayDate, endIso),
-        // villa_rate_overrides carries organization_id (0153). When an org is
-        // supplied (dashboard / operator entrypoints) AND it in so a cross-org
-        // villaId yields no overrides. The public quote path passes no org.
+        lte(villaRateOverrides.stayDate, endIso),
         organizationId
-          ? ownedRow(
-              villaRateOverrides.organizationId,
-              organizationId,
-              orgOfVilla(villaRateOverrides.villaId),
-            )
+          ? ownedRow(villaRateOverrides.organizationId, organizationId, orgOfVilla(villaRateOverrides.villaId))
           : undefined,
       ),
     );
-  const out: Record<string, bigint> = {};
-  for (const r of rows) out[r.stayDate] = BigInt(r.nightlyRateMinor);
+  for (const { villaId, stayDate, ...set } of rows) {
+    out.get(villaId)![stayDate] = { ...set, priceMinor: set.priceMinor === null ? null : BigInt(set.priceMinor) };
+  }
   return out;
 }
+
+const typedPrices = (settings: Record<string, NightSetting>): Record<string, bigint> =>
+  Object.fromEntries(Object.entries(settings).flatMap(([d, s]) => (s.priceMinor === null ? [] : [[d, s.priceMinor]])));
+
+const closedByHand = (settings: Record<string, NightSetting>) =>
+  Object.entries(settings).flatMap(([d, s]) => (s.closed ? [{ startsOn: d, endsOn: d, channelKey: null }] : []));
 
 /** List-view of overrides for a villa within [startIso, endIso). */
 export async function listVillaRateOverrides(
@@ -437,6 +445,7 @@ export async function listVillaRateOverrides(
           organizationId,
           orgOfVilla(villaRateOverrides.villaId),
         ),
+        isNotNull(villaRateOverrides.nightlyRateMinor),
         gte(villaRateOverrides.stayDate, startIso),
         lt(villaRateOverrides.stayDate, endIso),
       ),
@@ -445,7 +454,7 @@ export async function listVillaRateOverrides(
   return rows.map((r) => ({
     id: r.id,
     stayDate: r.stayDate,
-    nightlyRateMinor: BigInt(r.nightlyRateMinor),
+    nightlyRateMinor: BigInt(r.nightlyRateMinor!),
     currency: r.currency,
     note: r.note,
   }));
@@ -464,6 +473,8 @@ export interface QuoteDynamicStayInput {
    * org-agnostic by design (prices only, no PII).
    */
   organizationId?: string;
+  /** Price a window night by night; it is not a stay, so no minimum or arrival rules. */
+  ignoreStayLimits?: boolean;
 }
 
 export interface QuoteDynamicStayResult {
@@ -491,13 +502,16 @@ export async function quoteDynamicStay(
   const bundle = await loadBundle(ruleSet);
   const today = baliDate();
 
+  const settings = (
+    await loadNightSettings([input.villaId], input.checkIn, input.checkOut, input.organizationId)
+  ).get(input.villaId)!;
   const db = getDb();
   const facts = db
     ? (await loadOccupancyFacts(db, [input.villaId], input.checkIn, input.checkOut)).get(input.villaId)
     : undefined;
   const manualBlocksByDate: Record<string, { reason: string }> = {};
   if (facts) {
-    facts.closedDates.push(...bundle.stopSell);
+    facts.closedDates.push(...bundle.stopSell, ...closedByHand(settings));
     for (const n of villaNights(facts, input.checkIn, input.checkOut, {
       now: new Date(),
       saleChannel: channelKey,
@@ -506,12 +520,7 @@ export async function quoteDynamicStay(
     }
   }
 
-  const manualOverridesByDate = await getVillaRateOverridesByDate(
-    input.villaId,
-    input.checkIn,
-    input.checkOut,
-    input.organizationId,
-  );
+  const manualOverridesByDate = typedPrices(settings);
 
   const stay = quoteStay({
     checkIn: input.checkIn,
@@ -521,6 +530,8 @@ export async function quoteDynamicStay(
     bundle,
     manualBlocksByDate,
     manualOverridesByDate,
+    nightSettings: settings,
+    ignoreStayLimits: input.ignoreStayLimits,
   });
   return { stay, ruleSet, overridesByDate: manualOverridesByDate };
 }
@@ -538,9 +549,9 @@ export async function loadChannelNights(input: {
 }): Promise<{ currency: string; byChannel: Map<string, ChannelNight[]> } | null> {
   const ruleSet = await getApplicablePricingRuleSet(input.villaId, input.organizationId);
   if (!ruleSet) return null;
-  const [bundle, overrides] = await Promise.all([
+  const [bundle, settings] = await Promise.all([
     loadBundle(ruleSet),
-    getVillaRateOverridesByDate(input.villaId, input.from, input.to, input.organizationId),
+    loadNightSettings([input.villaId], input.from, input.to, input.organizationId),
   ]);
   const today = baliDate();
   return {
@@ -548,19 +559,68 @@ export async function loadChannelNights(input: {
     byChannel: new Map(
       input.channelKeys.map((channelKey) => [
         channelKey,
-        channelNights({ from: input.from, to: input.to, today, channelKey, bundle, overrides }),
+        channelNights({ from: input.from, to: input.to, today, channelKey, bundle, settings: settings.get(input.villaId)! }),
       ]),
     ),
   };
 }
 
-/** Dates closed for sale by the villa's active pricing rules. */
+/** Rules and typed nights of many villas in a fixed number of queries. */
+export async function loadVillaPricing(
+  villas: Array<{ id: string; projectId: string }>,
+  organizationId: string,
+  from: string,
+  to: string,
+): Promise<Map<string, { bundle: RuleBundle | null; settings: Record<string, NightSetting> }>> {
+  const db = getDb();
+  if (!db) return new Map();
+  const [candidates, settings] = await Promise.all([
+    db
+      .select()
+      .from(pricingRuleSets)
+      .where(and(eq(pricingRuleSets.status, "active"), eq(pricingRuleSets.organizationId, organizationId)))
+      .orderBy(pricingRuleSets.priority),
+    loadNightSettings(villas.map((v) => v.id), from, to, organizationId),
+  ]);
+  const chosen = new Map(villas.map((v) => [v.id, mostSpecific(candidates, v)]));
+  const sets = [...new Set([...chosen.values()].filter((r) => r !== null))];
+  const rules = sets.length > 0 ? await listPricingRulesForSet(sets.map((r) => r.id)) : null;
+  const bundles = new Map(
+    sets.map((r) => {
+      const of = <T extends { ruleSetId: string }>(rows: T[]) => rows.filter((x) => x.ruleSetId === r.id);
+      return [
+        r.id,
+        toBundle(r, {
+          dayOfWeek: of(rules!.dayOfWeek),
+          occupancy: of(rules!.occupancy),
+          closeOut: of(rules!.closeOut),
+          channels: of(rules!.channels),
+          minStay: of(rules!.minStay),
+          stopSell: of(rules!.stopSell),
+        }),
+      ] as const;
+    }),
+  );
+  return new Map(
+    villas.map((v) => {
+      const set = chosen.get(v.id);
+      return [v.id, { bundle: set ? bundles.get(set.id)! : null, settings: settings.get(v.id)! }];
+    }),
+  );
+}
+
+/** Dates in [from, to) closed for sale by the villa's active pricing rules or by hand. */
 export async function listClosedDates(
   villaId: string,
   organizationId: string,
+  from: string,
+  to: string,
 ): Promise<Array<{ startsOn: string; endsOn: string; channelKey: string | null }>> {
-  const ruleSet = await getApplicablePricingRuleSet(villaId, organizationId);
-  return ruleSet ? (await loadBundle(ruleSet)).stopSell : [];
+  const [ruleSet, settings] = await Promise.all([
+    getApplicablePricingRuleSet(villaId, organizationId),
+    loadNightSettings([villaId], from, to, organizationId),
+  ]);
+  return [...(ruleSet ? (await loadBundle(ruleSet)).stopSell : []), ...closedByHand(settings.get(villaId)!)];
 }
 
 function emptyStay(
@@ -623,6 +683,7 @@ export async function quoteDynamicCalendar(
     channelKey: input.channelKey,
     publicQuote: false,
     organizationId: input.organizationId,
+    ignoreStayLimits: true,
   });
   for (const n of result.stay.nightly) {
     cells.push({

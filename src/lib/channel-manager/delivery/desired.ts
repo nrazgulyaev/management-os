@@ -5,7 +5,7 @@ import { villaNights } from "@/features/availability/villa-availability";
 import { loadChannelNights } from "@/features/dynamic-pricing/services";
 import { enumerateStayNights, type ChannelNight } from "@/features/dynamic-pricing/quote-pure";
 import { compressNights } from "./ranges";
-import type { AvailabilityRange, NightRange, RateRange, SalesChannel } from "./transport";
+import type { AvailabilityRange, NightRange, RateNight, RateRange, SalesChannel } from "./transport";
 
 /**
  * What the platforms should show, worked out from the database at the moment of
@@ -63,14 +63,19 @@ export async function desiredRates(
     }
     return { ok: true, byChannel };
   }
-  const closed = enumerateStayNights(range.from, range.to).map((date) => ({ date, priceMinor: null, minStay: 1, closed: true }));
+  const closed = enumerateStayNights(range.from, range.to).map((date) => ({ date, priceMinor: null, minStay: 1, closed: true, closedToArrival: false, closedToDeparture: false }));
   return { ok: false, reason: loaded ? "currency" : "no_rules", byChannel: new Map(input.channels.map((c) => [c, closed])) };
+}
+
+/** Everything but the price. */
+export function sameLimits(a: Omit<RateNight, "priceMinor">, b: Omit<RateNight, "priceMinor">): boolean {
+  return a.minStay === b.minStay && a.closed === b.closed && a.closedToArrival === b.closedToArrival && a.closedToDeparture === b.closedToDeparture;
 }
 
 export function rateRanges(ratePlanId: string, nights: ChannelNight[]): RateRange[] {
   return compressNights(
     nights,
-    (a, b) => a.priceMinor === b.priceMinor && a.minStay === b.minStay && a.closed === b.closed,
+    (a, b) => a.priceMinor === b.priceMinor && sameLimits(a, b),
   ).map((r) => ({
     from: r.from,
     to: r.to,
@@ -78,5 +83,7 @@ export function rateRanges(ratePlanId: string, nights: ChannelNight[]): RateRang
     priceMinor: r.value.priceMinor,
     minStay: r.value.minStay,
     closed: r.value.closed,
+    closedToArrival: r.value.closedToArrival,
+    closedToDeparture: r.value.closedToDeparture,
   }));
 }

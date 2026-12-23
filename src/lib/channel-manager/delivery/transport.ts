@@ -42,12 +42,18 @@ export interface AvailabilityRange extends NightRange {
   units: number;
 }
 
-export interface RateRange extends NightRange {
-  ratePlanId: string;
+export interface RateNight {
   /** Null = no price known: the range is only closed or opened, no price is sent. */
   priceMinor: bigint | null;
+  /** For a guest arriving on the date. */
   minStay: number;
   closed: boolean;
+  closedToArrival: boolean;
+  closedToDeparture: boolean;
+}
+
+export interface RateRange extends NightRange, RateNight {
+  ratePlanId: string;
 }
 
 /** `failed`: try again later. `rejected`: the same data will be refused again. */

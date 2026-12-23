@@ -328,6 +328,8 @@ export class ChannexTransport implements ChannelTransport {
         ...(r.priceMinor !== null ? { rate: minorToDecimal(r.priceMinor) } : {}),
         min_stay_arrival: Math.max(1, r.minStay),
         stop_sell: r.closed,
+        closed_to_arrival: r.closedToArrival,
+        closed_to_departure: r.closedToDeparture,
       })),
     );
   }
@@ -338,7 +340,7 @@ export class ChannexTransport implements ChannelTransport {
   }
 
   async readRates(l: ListingRef, range: NightRange) {
-    const json = await this.call("GET", `/restrictions?${span(l, range)}&filter[restrictions]=rate,min_stay_arrival,stop_sell`);
+    const json = await this.call("GET", `/restrictions?${span(l, range)}&filter[restrictions]=rate,min_stay_arrival,stop_sell,closed_to_arrival,closed_to_departure`);
     return new Map(
       Object.entries(obj(json.data)).map(([plan, days]) => [
         plan,
@@ -346,7 +348,7 @@ export class ChannexTransport implements ChannelTransport {
           Object.entries(obj(days)).map(([d, v]) => {
             const o = obj(v);
             const price = decimalToMinor(o.rate);
-            return [d, { priceMinor: price === 0n ? null : price, minStay: Number(o.min_stay_arrival ?? 1), closed: o.stop_sell === true }] as const;
+            return [d, { priceMinor: price === 0n ? null : price, minStay: Number(o.min_stay_arrival ?? 1), closed: o.stop_sell === true, closedToArrival: o.closed_to_arrival === true, closedToDeparture: o.closed_to_departure === true }] as const;
           }),
         ),
       ]),

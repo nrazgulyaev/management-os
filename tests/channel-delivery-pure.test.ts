@@ -85,9 +85,13 @@ test("nights for a platform: own markup, closed dates per platform, typed price 
     stopSell: [{ id: "s", name: "s", startsOn: "2027-05-02", endsOn: "2027-05-02", channelKey: "airbnb", reason: "manual", status: "active" }],
   };
   const run = (channelKey: string, overrides: Record<string, bigint> = {}) =>
-    channelNights({ from: "2027-05-01", to: "2027-05-04", today: "2027-01-01", channelKey, bundle: bundle as never, overrides });
+    channelNights({ from: "2027-05-01", to: "2027-05-04", today: "2027-01-01", channelKey, bundle: bundle as never, explain: true,
+      settings: Object.fromEntries(Object.entries(overrides).map(([d, priceMinor]) => [d, { priceMinor, minStay: 5, closed: false, closedToArrival: true, closedToDeparture: false }])),
+    });
   assert.deepEqual(run("airbnb").map((n) => n.closed), [false, true, false]);
   assert.deepEqual(run("booking_com").map((n) => n.closed), [false, false, false]);
   assert.equal(run("airbnb", { "2027-05-03": 7_000n })[2].priceMinor, 7_000n);
   assert.equal(run("airbnb").length, 3);
+  const typed = run("airbnb", { "2027-05-03": 7_000n })[2];
+  assert.deepEqual([typed.minStay, typed.closedToArrival, typed.closedToDeparture, typed.reason], [5, true, false, "Set by hand"]);
 });

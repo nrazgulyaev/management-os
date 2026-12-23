@@ -209,7 +209,7 @@ export async function GET(request: NextRequest) {
 }
 
 function mapPublicReason(
-  r: "ok" | "no_nights" | "stop_sell" | "min_los" | "unavailable",
+  r: "ok" | "no_nights" | "stop_sell" | "min_los" | "closed_to_arrival" | "closed_to_departure" | "unavailable",
 ): string {
   switch (r) {
     case "ok":
@@ -220,6 +220,8 @@ function mapPublicReason(
       return "stop_sell";
     case "min_los":
       return "min_los_violation";
+    case "closed_to_arrival":
+    case "closed_to_departure":
     case "unavailable":
       return "unavailable";
   }

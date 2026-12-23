@@ -1595,7 +1595,7 @@ async function availabilityToSend(
 ): Promise<Map<string, number>> {
   const facts = (await loadOccupancyFacts(db, [villaId], from, to)).get(villaId);
   if (!facts) throw new Error("Villa not found");
-  facts.closedDates.push(...(await listClosedDates(villaId, organizationId)));
+  facts.closedDates.push(...(await listClosedDates(villaId, organizationId, from, to)));
   const nights = villaNights(facts, from, to, { now: new Date(), saleChannel: channelKey });
   return new Map(nights.map((n) => [n.date, n.available ? 1 : 0]));
 }
