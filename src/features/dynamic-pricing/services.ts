@@ -509,31 +509,52 @@ export async function quoteDynamicStay(
   const facts = db
     ? (await loadOccupancyFacts(db, [input.villaId], input.checkIn, input.checkOut)).get(input.villaId)
     : undefined;
-  const manualBlocksByDate: Record<string, { reason: string }> = {};
-  if (facts) {
-    facts.closedDates.push(...bundle.stopSell, ...closedByHand(settings));
-    for (const n of villaNights(facts, input.checkIn, input.checkOut, {
-      now: new Date(),
-      saleChannel: channelKey,
-    })) {
-      if (n.reason) manualBlocksByDate[n.date] = { reason: n.reason };
-    }
-  }
-
-  const manualOverridesByDate = typedPrices(settings);
-
-  const stay = quoteStay({
+  const stay = stayFromFacts({
     checkIn: input.checkIn,
     checkOut: input.checkOut,
     today,
     channelKey,
     bundle,
-    manualBlocksByDate,
-    manualOverridesByDate,
-    nightSettings: settings,
+    settings,
+    facts,
     ignoreStayLimits: input.ignoreStayLimits,
   });
+  const manualOverridesByDate = typedPrices(settings);
   return { stay, ruleSet, overridesByDate: manualOverridesByDate };
+}
+
+/**
+ * A stay from data already loaded. The one place a quote is put together, so a
+ * search over many villas cannot disagree with a single quote.
+ */
+export function stayFromFacts(input: {
+  checkIn: string;
+  checkOut: string;
+  today: string;
+  channelKey: string;
+  bundle: RuleBundle;
+  settings: Record<string, NightSetting>;
+  facts: Parameters<typeof villaNights>[0] | undefined;
+  ignoreStayLimits?: boolean;
+}): QuoteStay {
+  const manualBlocksByDate: Record<string, { reason: string }> = {};
+  if (input.facts) {
+    const facts = { ...input.facts, closedDates: [...input.facts.closedDates, ...input.bundle.stopSell, ...closedByHand(input.settings)] };
+    for (const n of villaNights(facts, input.checkIn, input.checkOut, { now: new Date(), saleChannel: input.channelKey })) {
+      if (n.reason) manualBlocksByDate[n.date] = { reason: n.reason };
+    }
+  }
+  return quoteStay({
+    checkIn: input.checkIn,
+    checkOut: input.checkOut,
+    today: input.today,
+    channelKey: input.channelKey,
+    bundle: input.bundle,
+    manualBlocksByDate,
+    manualOverridesByDate: typedPrices(input.settings),
+    nightSettings: input.settings,
+    ignoreStayLimits: input.ignoreStayLimits,
+  });
 }
 
 /**

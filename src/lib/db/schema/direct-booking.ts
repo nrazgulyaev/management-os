@@ -17,6 +17,7 @@ import { projects, villas } from "./projects";
 import { bookings, guests } from "./bookings";
 import { pricingQuoteLogs } from "./dynamic-pricing";
 import { organizations } from "./saas";
+import { bookingCoupons, bookingOffers } from "./booking-site";
 
 /**
  * Prompt 105 — Direct Booking Hold & Checkout Stub.
@@ -64,6 +65,9 @@ export const directBookingHolds = pgTable(
       () => bookings.id,
       { onDelete: "set null" },
     ),
+    /** What set the price, when not the price rules alone (0255). */
+    couponId: uuid("coupon_id").references(() => bookingCoupons.id, { onDelete: "set null" }),
+    offerId: uuid("offer_id").references(() => bookingOffers.id, { onDelete: "set null" }),
     sourceIpHash: text("source_ip_hash"),
     userAgentHash: text("user_agent_hash"),
     createdAt: timestamp("created_at", { withTimezone: true })

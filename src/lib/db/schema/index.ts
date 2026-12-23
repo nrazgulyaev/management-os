@@ -185,3 +185,4 @@ export * from "./identity-documents";
 export * from "./field-sync";
 export * from "./inventory-valuation";
 export * from "./booking-payments";
+export * from "./booking-site";

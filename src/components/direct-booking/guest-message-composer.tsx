@@ -3,16 +3,21 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { guestReplyToBookingThreadAction } from "@/features/direct-booking/guest-status-actions";
+import { siteText } from "@/features/booking-site/i18n";
+import type { SiteLang } from "@/features/booking-site/pure";
 
 export function GuestMessageComposer({
   token,
   disabled,
   disabledReason,
+  lang = "en",
 }: {
   token: string;
   disabled: boolean;
   disabledReason: string | null;
+  lang?: SiteLang;
 }) {
+  const t = siteText(lang).messages;
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -21,8 +26,7 @@ export function GuestMessageComposer({
   if (disabled) {
     return (
       <div className="rounded-md border border-line-soft bg-muted/40 p-4 text-xs text-ink-tertiary">
-        {disabledReason ??
-          "Messaging is not available for this booking request."}
+        {disabledReason ?? t.closed}
       </div>
     );
   }
@@ -35,30 +39,26 @@ export function GuestMessageComposer({
         setSuccess(null);
         const text = body.trim();
         if (text.length < 2) {
-          setError("Please write a short message.");
+          setError(t.short);
           return;
         }
         startTransition(async () => {
           const out = await guestReplyToBookingThreadAction(token, text);
           if (out.ok) {
             setBody("");
-            setSuccess(
-              "Thanks — our concierge team has been notified.",
-            );
+            setSuccess(t.sent);
           } else {
             const reason = out.reason ?? "unknown";
             if (reason === "rate_limited") {
-              setError(
-                "You have sent a few messages recently. Please try again in a little while.",
-              );
+              setError(t.slow);
             } else if (reason === "messaging_disabled") {
-              setError("Messaging is disabled for this booking.");
+              setError(t.closed);
             } else if (reason === "thread_closed") {
-              setError("This conversation is closed.");
+              setError(t.closed);
             } else if (reason.startsWith("invalid_body")) {
-              setError("Please write a longer message.");
+              setError(t.short);
             } else {
-              setError("We could not send your message just now.");
+              setError(t.failed);
             }
           }
         });
@@ -69,14 +69,14 @@ export function GuestMessageComposer({
         rows={3}
         value={body}
         onChange={(e) => setBody(e.target.value)}
-        placeholder="Type a message to our concierge team…"
+        placeholder={t.placeholder}
         className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-tertiary focus:outline-none focus:ring-2 focus:ring-accent/50"
         maxLength={4000}
       />
       {error && <p className="text-xs text-danger">{error}</p>}
       {success && <p className="text-xs text-success">{success}</p>}
       <Button type="submit" disabled={pending}>
-        {pending ? "Sending…" : "Send message to concierge"}
+        {pending ? t.sending : t.send}
       </Button>
     </form>
   );

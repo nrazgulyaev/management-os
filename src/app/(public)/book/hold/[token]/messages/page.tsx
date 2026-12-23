@@ -1,9 +1,8 @@
-import { getHoldTokenBranding } from "@/lib/branding/branding-queries";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { GuestShell } from "@/components/layout/guest-shell";
-import { Section } from "@/components/ui/section";
-import { Badge } from "@/components/ui/badge";
+import { Card, Heading, HoldShell } from "@/components/booking-site/hold-shell";
+import { holdPage } from "@/features/booking-site/hold-page";
+import { formatMoment } from "@/features/booking-site/pure";
 import { GuestMessageComposer } from "@/components/direct-booking/guest-message-composer";
 import {
   resolveGuestChainByToken,
@@ -11,18 +10,17 @@ import {
   getGuestStatusSnapshotByHoldToken,
 } from "@/features/direct-booking/guest-status-services";
 import { listGuestMessagesByHoldToken, markGuestThreadReadForToken } from "@/features/direct-booking/guest-messages";
-import {
-  type PublicGuestStage,
-  isTerminalStage,
-} from "@/features/direct-booking/guest-status-pure";
+import { type PublicGuestStage, isTerminalStage } from "@/features/direct-booking/guest-status-pure";
 
-export const metadata = { title: "Concierge messages" };
+export const metadata = { title: "Messages", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 export default async function GuestMessagesPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<{ lang?: string }>;
 }) {
   const { token } = await params;
   const chain = await resolveGuestChainByToken(token);
@@ -32,9 +30,10 @@ export default async function GuestMessagesPage({
   } catch (err) {
     console.error("[guest-messages] rebuild failed", err);
   }
-  const [snapshot, messages] = await Promise.all([
+  const [snapshot, messages, ctx] = await Promise.all([
     getGuestStatusSnapshotByHoldToken(token),
     listGuestMessagesByHoldToken(token),
+    holdPage(token, (await searchParams).lang),
   ]);
   if (!snapshot) notFound();
   // Mark guest as read on view.
@@ -45,74 +44,34 @@ export default async function GuestMessagesPage({
   }
   const stage = snapshot.publicStage as PublicGuestStage;
   const disabled = isTerminalStage(stage) || stage === "failed";
+  const { t, lang } = ctx;
   return (
-    <GuestShell
-      brand={await getHoldTokenBranding(token)}
-      villaName={snapshot.villaLabel ?? "Villa"}
-      dates={`${snapshot.checkIn ?? ""} → ${snapshot.checkOut ?? ""}`}
-    >
-      <div className="flex flex-col gap-6">
-        <header className="flex flex-col gap-2">
-          <Link
-            href={`/book/hold/${token}/status`}
-            className="text-xs text-ink-tertiary hover:text-ink"
-          >
-            ← Back to booking status
-          </Link>
-          <h1 className="text-display text-2xl md:text-3xl font-medium text-ink">
-            Concierge messages
-          </h1>
-          <p className="text-sm text-ink-secondary max-w-prose">
-            A simple thread between you and our concierge team. Please
-            don&apos;t share payment details, passwords, or access codes.
-          </p>
-        </header>
-        <Section eyebrow="Conversation" title={`${messages.length} message${messages.length === 1 ? "" : "s"}`}>
+    <HoldShell ctx={ctx} token={token} path="/messages">
+      <div className="flex flex-col gap-5">
+        <Link href={`/book/hold/${token}/status?lang=${lang}`} className="text-sm text-ink-tertiary hover:text-ink">
+          ← {t.messages.back}
+        </Link>
+        <Heading title={t.messages.title} body={t.messages.body} />
+        <Card title={t.messages.conversation}>
           {messages.length === 0 ? (
-            <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-              No messages yet. Use the form below to start the conversation.
-            </p>
+            <p className="text-sm text-ink-tertiary">{t.messages.none}</p>
           ) : (
-            <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft">
+            <ul className="flex flex-col divide-y divide-line-soft">
               {messages.map((m) => (
-                <li
-                  key={m.id}
-                  className="px-4 py-3 flex flex-col gap-1"
-                >
-                  <div className="flex items-center gap-2 text-[11px] text-ink-tertiary">
-                    <Badge tone={m.authorType === "staff" ? "accent" : "neutral"}>
-                      {m.authorType === "staff"
-                        ? "Concierge"
-                        : m.authorType === "system"
-                          ? "System"
-                          : "You"}
-                    </Badge>
-                    <span>
-                      {m.createdAt instanceof Date
-                        ? m.createdAt.toISOString().slice(0, 16).replace("T", " ")
-                        : (m.createdAt as unknown as string)}
-                    </span>
-                  </div>
-                  <p className="text-sm text-ink leading-relaxed">
-                    {m.bodyRedacted}
-                  </p>
+                <li key={m.id} className="flex flex-col gap-1 py-2">
+                  <span className="text-xs text-ink-tertiary">
+                    {m.authorType === "staff" ? t.messages.staff : m.authorType === "system" ? t.messages.system : t.messages.you} · {formatMoment(m.createdAt, lang)}
+                  </span>
+                  <p className="whitespace-pre-line break-words text-sm">{m.bodyRedacted}</p>
                 </li>
               ))}
             </ul>
           )}
-        </Section>
-        <Section eyebrow="Reply" title="Send a message">
-          <GuestMessageComposer
-            token={token}
-            disabled={disabled}
-            disabledReason={
-              disabled
-                ? "Messaging is disabled for this booking request."
-                : null
-            }
-          />
-        </Section>
+        </Card>
+        <Card title={t.messages.reply}>
+          <GuestMessageComposer token={token} lang={lang} disabled={disabled} disabledReason={disabled ? t.messages.closed : null} />
+        </Card>
       </div>
-    </GuestShell>
+    </HoldShell>
   );
 }
