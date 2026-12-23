@@ -93,6 +93,7 @@ import {
   runDevOsDataExportProcessor,
   runDevOsRateLimitCleanup,
   runDevOsBulkImportProcessor,
+  runChannelDelivery,
   runChannelInventorySync,
   runChannelRatesSync,
   runChannelReservationsPull,
@@ -241,6 +242,7 @@ export const KNOWN_JOBS = new Set([
   // Development OS · Stage 6.P0.7
   "dev_os_bulk_import_processor",
   // Development OS · Stage 6.P1.G — channel manager
+  "channel_delivery",
   "channel_inventory_sync",
   "channel_rates_sync",
   "channel_reservations_pull",
@@ -368,6 +370,7 @@ export type JobKey =
   | "dev_os_data_export_processor"
   | "dev_os_rate_limit_cleanup"
   | "dev_os_bulk_import_processor"
+  | "channel_delivery"
   | "channel_inventory_sync"
   | "channel_rates_sync"
   | "channel_reservations_pull"
@@ -623,6 +626,8 @@ export async function executeJob(
         return runDevOsRateLimitCleanup(handle);
       case "dev_os_bulk_import_processor":
         return runDevOsBulkImportProcessor(handle);
+      case "channel_delivery":
+        return runChannelDelivery(handle);
       case "channel_inventory_sync":
         return runChannelInventorySync(handle);
       case "channel_rates_sync":

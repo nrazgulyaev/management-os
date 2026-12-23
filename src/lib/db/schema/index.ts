@@ -76,6 +76,7 @@ export * from "./pwa";
 export * from "./saas";
 export * from "./bulk-import";
 export * from "./channel-manager";
+export * from "./channel-delivery";
 export * from "./messaging";
 export * from "./banking";
 export * from "./payment-processors";

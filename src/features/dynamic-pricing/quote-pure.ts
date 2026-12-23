@@ -688,3 +688,70 @@ function weekdayLabel(weekday: number): string {
 function occBandLabel(rule: { occupancyMin: number; occupancyMax: number }): string {
   return `${Math.round(Number(rule.occupancyMin) * 100)}–${Math.round(Number(rule.occupancyMax) * 100)}%`;
 }
+
+// -----------------------------------------------------------------------------
+// Nights for a sales channel
+// -----------------------------------------------------------------------------
+
+export interface ChannelNight {
+  date: string;
+  /** Null when there is no price above zero. */
+  priceMinor: bigint | null;
+  /** Nights a guest arriving on this date has to stay. */
+  minStay: number;
+  /** Closed for sale by a price rule. Says nothing about the villa being taken. */
+  closed: boolean;
+}
+
+/** Rules were first written for "booking"; connections say "booking_com". */
+const channelRuleKey = (key: string) => (key === "booking" ? "booking_com" : key);
+
+/**
+ * Price, minimum stay and sales stops of every night, whether or not the villa is
+ * free: a night that is taken today can be cancelled tomorrow, and its price has
+ * to be right by then.
+ */
+export function channelNights(input: {
+  from: string;
+  to: string;
+  today: string;
+  channelKey: string;
+  bundle: RuleBundle;
+  overrides: Record<string, bigint>;
+}): ChannelNight[] {
+  const channelKey = channelRuleKey(input.channelKey);
+  const today = parseIsoDate(input.today)!;
+  const bundle: RuleBundle = {
+    ...input.bundle,
+    channels: input.bundle.channels.map((r) => ({ ...r, channelKey: channelRuleKey(r.channelKey) })),
+    stopSell: [],
+    closeOut: input.bundle.closeOut.filter((r) => r.modifierType !== "stop_sell"),
+  };
+  const stops = input.bundle.stopSell.map((r) => ({ ...r, channelKey: r.channelKey && channelRuleKey(r.channelKey) }));
+  return enumerateStayNights(input.from, input.to).map((date) => {
+    const override = input.overrides[date] ?? null;
+    const price = quoteNight({ date, today: input.today, channelKey, occupancy: 0, bundle, manualOverrideMinor: override }).finalRateMinor;
+    const closeOut = resolveCloseOutRule(parseIsoDate(date)!, today, input.bundle.closeOut);
+    return {
+      date,
+      priceMinor: price > 0n ? price : null,
+      minStay: arrivalMinStay(date, bundle.minStay),
+      closed:
+        resolveStopSell(date, channelKey, stops) !== null ||
+        // A price typed for the night opens it again, as in the calendar.
+        (override === null && closeOut?.modifierType === "stop_sell"),
+    };
+  });
+}
+
+/** The shortest stay from this date that our own check would accept. */
+function arrivalMinStay(date: string, rules: ReadonlyArray<MinStayRule>): number {
+  let nights = 1;
+  for (let i = 0; i < 10; i++) {
+    const end = new Date(parseIsoDate(date)!.getTime() + nights * 86_400_000);
+    const { minLos } = resolveMinStayRequirement(date, isoDay(end), rules);
+    if (minLos <= nights) break;
+    nights = minLos;
+  }
+  return nights;
+}

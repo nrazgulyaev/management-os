@@ -21,10 +21,12 @@ import {
 } from "@/lib/db/schema/dynamic-pricing";
 import { projects, villas } from "@/lib/db/schema/projects";
 import {
+  channelNights,
   enumerateStayNights,
   isoDay,
   parseIsoDate,
   quoteStay,
+  type ChannelNight,
   type QuoteStay,
 } from "./quote-pure";
 import { loadOccupancyFacts } from "@/features/availability/occupancy";
@@ -521,6 +523,35 @@ export async function quoteDynamicStay(
     manualOverridesByDate,
   });
   return { stay, ruleSet, overridesByDate: manualOverridesByDate };
+}
+
+/**
+ * Prices, minimum stays and sales stops of a villa for several channels at once.
+ * Null when the villa has no active price rules.
+ */
+export async function loadChannelNights(input: {
+  villaId: string;
+  organizationId: string;
+  from: string;
+  to: string;
+  channelKeys: string[];
+}): Promise<{ currency: string; byChannel: Map<string, ChannelNight[]> } | null> {
+  const ruleSet = await getApplicablePricingRuleSet(input.villaId, input.organizationId);
+  if (!ruleSet) return null;
+  const [bundle, overrides] = await Promise.all([
+    loadBundle(ruleSet),
+    getVillaRateOverridesByDate(input.villaId, input.from, input.to, input.organizationId),
+  ]);
+  const today = baliDate();
+  return {
+    currency: ruleSet.currency,
+    byChannel: new Map(
+      input.channelKeys.map((channelKey) => [
+        channelKey,
+        channelNights({ from: input.from, to: input.to, today, channelKey, bundle, overrides }),
+      ]),
+    ),
+  };
 }
 
 /** Dates closed for sale by the villa's active pricing rules. */

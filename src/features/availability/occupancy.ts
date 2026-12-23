@@ -5,6 +5,7 @@ import { getDb, type DB } from "@/lib/db/client";
 import { bookings } from "@/lib/db/schema/bookings";
 import { directBookingHolds } from "@/lib/db/schema/direct-booking";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
+import { channelConnections, channelReservations } from "@/lib/db/schema/channel-manager";
 import { ownerStayRequests } from "@/lib/db/schema/owner-stays";
 import { orgTurnoverPolicy } from "@/lib/db/schema/operations";
 import { projects, villas } from "@/lib/db/schema/projects";
@@ -40,6 +41,7 @@ const emptyFacts = (turnover: OccupancyFacts["turnover"]) => ({
   holds: [] as Array<OccupancyFacts["holds"][number]>,
   blocks: [] as Array<OccupancyFacts["blocks"][number]>,
   ownerStays: [] as Array<OccupancyFacts["ownerStays"][number]>,
+  channelConflicts: [] as Array<NonNullable<OccupancyFacts["channelConflicts"]>[number]>,
   closedDates: [] as Array<OccupancyFacts["closedDates"][number]>,
   turnover,
 });
@@ -79,7 +81,7 @@ export async function loadOccupancyFacts(
   // Neighbouring stays matter too when cleaning needs an empty night.
   const lo = addDaysIso(from, -buffer);
   const hi = addDaysIso(to, buffer);
-  const [bookingRows, holdRows, blockRows, stayRows] = await Promise.all([
+  const [bookingRows, holdRows, blockRows, stayRows, conflictRows] = await Promise.all([
     executor
       .select({
         villaId: bookings.villaId,
@@ -146,11 +148,29 @@ export async function loadOccupancyFacts(
           gt(ownerStayRequests.requestedEnd, lo),
         ),
       ),
+    executor
+      .select({
+        villaId: channelConnections.villaId,
+        id: channelReservations.id,
+        checkIn: channelReservations.checkIn,
+        checkOut: channelReservations.checkOut,
+      })
+      .from(channelReservations)
+      .innerJoin(channelConnections, eq(channelConnections.id, channelReservations.channelConnectionId))
+      .where(
+        and(
+          inArray(channelConnections.villaId, villaIds),
+          eq(channelReservations.conflictPending, true),
+          lt(channelReservations.checkIn, hi),
+          gt(channelReservations.checkOut, lo),
+        ),
+      ),
   ]);
   for (const r of bookingRows) out.get(r.villaId)?.bookings.push(r);
   for (const r of holdRows) out.get(r.villaId)?.holds.push(r);
   for (const r of blockRows) out.get(r.villaId)?.blocks.push(r);
   for (const r of stayRows) out.get(r.villaId)?.ownerStays.push(r);
+  for (const r of conflictRows) out.get(r.villaId)?.channelConflicts.push(r);
   return out;
 }
 
@@ -205,12 +225,14 @@ export type UnavailableReason =
   | "booking_conflict"
   | "hold_conflict"
   | "block_conflict"
+  | "channel_conflict"
   | "turnover_conflict";
 
 export function unavailableReason(conflict: OccupiedRange): UnavailableReason {
   if (conflict.reason === "turnover") return "turnover_conflict";
   if (conflict.source === "booking") return "booking_conflict";
   if (conflict.source === "hold") return "hold_conflict";
+  if (conflict.source === "channel_conflict") return "channel_conflict";
   return "block_conflict";
 }
 
@@ -220,6 +242,8 @@ export function unavailableMessage(reason: UnavailableReason | "available"): str
       return "This villa is already booked for one or more of those nights.";
     case "hold_conflict":
       return "Those nights are on hold for this villa. Release the hold first.";
+    case "channel_conflict":
+      return "A channel booking is waiting for a decision on those nights. Resolve it in Channels first.";
     case "turnover_conflict":
       return "There is no time to clean the villa between those stays. Check the turnover policy.";
     default:

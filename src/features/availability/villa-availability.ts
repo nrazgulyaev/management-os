@@ -42,6 +42,8 @@ export interface OccupancyFacts {
     requestedEnd: string;
     status: string;
   }>;
+  /** Channel bookings that collide with something and wait for a person. */
+  channelConflicts?: ReadonlyArray<{ id: string; checkIn: string; checkOut: string }>;
   /** Dates closed for sale; both ends included. `channelKey` null = every channel. */
   closedDates: ReadonlyArray<{ startsOn: string; endsOn: string; channelKey: string | null }>;
   turnover: { checkoutTime: string; checkinTime: string; minTurnoverMinutes: number };
@@ -55,7 +57,13 @@ export interface OccupancyOptions {
    */
   saleChannel?: string;
   /** The record being changed must not conflict with itself. */
-  exclude?: { bookingId?: string; holdId?: string; ownerStayId?: string; blockSourceId?: string };
+  exclude?: {
+    bookingId?: string;
+    holdId?: string;
+    ownerStayId?: string;
+    blockSourceId?: string;
+    channelReservationId?: string;
+  };
 }
 
 export interface OccupiedRange {
@@ -63,7 +71,7 @@ export interface OccupiedRange {
   from: string;
   to: string;
   reason: OccupancyReason;
-  source: "booking" | "hold" | "owner_stay" | "block" | "closed_dates";
+  source: "booking" | "hold" | "owner_stay" | "block" | "channel_conflict" | "closed_dates";
   sourceId: string | null;
   /** Status of the booking behind the range. */
   bookingStatus?: string;
@@ -166,6 +174,12 @@ export function occupiedRanges(facts: OccupancyFacts, opts: OccupancyOptions): O
     if (new Date(h.expiresAt).getTime() <= opts.now.getTime()) continue;
     add({ from: h.checkIn, to: h.checkOut, reason: "internal_hold", source: "hold", sourceId: h.id });
   }
+  // The channel has promised these nights to a guest. Until a person decides, they
+  // must not be sold a third time.
+  for (const c of facts.channelConflicts ?? []) {
+    if (c.id === ex.channelReservationId) continue;
+    add({ from: c.checkIn, to: c.checkOut, reason: "channel_hold", source: "channel_conflict", sourceId: c.id });
+  }
   if (opts.saleChannel !== undefined) {
     for (const c of facts.closedDates) {
       if (c.channelKey && c.channelKey !== opts.saleChannel) continue;
@@ -176,7 +190,7 @@ export function occupiedRanges(facts: OccupancyFacts, opts: OccupancyOptions): O
 }
 
 /** People sleep in the villa, so it needs cleaning before the next arrival. */
-const isStay = (r: OccupiedRange) => r.source === "booking" || r.source === "owner_stay" || r.source === "hold";
+const isStay = (r: OccupiedRange) => r.source !== "block" && r.source !== "closed_dates";
 
 /**
  * What stands in the way of a new stay on [from, to). Empty = free. A range whose

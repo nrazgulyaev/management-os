@@ -34,6 +34,7 @@ export type ScheduleEntry = {
 export const SCHEDULES: Record<string, ScheduleEntry> = {
   // ── Frequent operational sweeps ─────────────────────────────────────────
   "direct-booking-expiry": { path: "/api/cron/direct-booking-expiry", cron: "*/5 * * * *" },
+  "channel-delivery": { path: "/api/cron/channel-delivery", cron: "* * * * *" },
   "channel-reservations-pull": { path: "/api/cron/channel-reservations-pull", cron: "*/5 * * * *" },
   "channel-inventory-sync": { path: "/api/cron/channel-inventory-sync", cron: "*/15 * * * *" },
   "channel-rates-sync": { path: "/api/cron/channel-rates-sync", cron: "*/30 * * * *" },
