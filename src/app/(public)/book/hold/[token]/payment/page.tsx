@@ -56,6 +56,11 @@ export default async function HoldPaymentPage({
           <Card>
             <p className="text-sm text-ink-tertiary">{t.pay.confirmed.code}</p>
             <p className="font-mono text-2xl break-all">{view.bookingCode}</p>
+            {view.paidMinor && (
+              <dl>
+                <Row label={t.pay.confirmed.paid} value={money(view.paidMinor)} />
+              </dl>
+            )}
           </Card>
         )}
         {view.state === "waiting" && <WaitingForPayment lang={lang} />}

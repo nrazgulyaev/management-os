@@ -65,6 +65,10 @@ const off = await book(vIdr, "2027-03-01", "2027-03-03");
 check("off: the guest is told a manager answers", (await pay.getStayPayment(off.token))?.state === "by_manager");
 check("off: no payment page", !(await start(off.token)).ok && fx.invoices.size === 0);
 await sql`insert into org_work_tools (organization_id, online_payments) values (${A.orgId}, true), (${B.orgId}, true)`;
+const goodKeys = (await sql`select credentials from payment_processor_connections where organization_id = ${A.orgId}`)[0].credentials;
+await sql`update payment_processor_connections set credentials = ${JSON.stringify({ ...goodKeys, c: "A".repeat(80) })}::text::jsonb where organization_id = ${A.orgId}`;
+check("unreadable keys: a manager answers, no crash", (await pay.getStayPayment(off.token))?.state === "by_manager" && !(await start(off.token)).ok);
+await sql`update payment_processor_connections set credentials = ${JSON.stringify(goodKeys)}::text::jsonb where organization_id = ${A.orgId}`;
 
 // ── the whole way in rupiah ──────────────────────────────────────────────────
 const one = await book(vIdr, "2027-04-01", "2027-04-04");

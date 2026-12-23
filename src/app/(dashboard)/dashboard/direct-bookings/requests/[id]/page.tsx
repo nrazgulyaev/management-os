@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatMoment } from "@/features/booking-site/pure";
 import { notFound } from "next/navigation";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { getRequestDetailById } from "@/features/direct-booking/services";
@@ -234,10 +235,10 @@ export default async function DirectBookingRequestDetailPage({
                           {e.eventType.replace(/_/g, " ")}
                         </span>
                         <span className="text-[11px] font-mono text-ink-tertiary">
-                          {e.createdAt.toISOString()}
+                          {formatMoment(e.createdAt, "en")}
                         </span>
                       </div>
-                      <span className="text-xs text-ink-tertiary capitalize">
+                      <span className="text-xs text-ink-tertiary first-letter:uppercase">
                         {e.actorType}
                         {e.message ? ` — ${e.message}` : ""}
                       </span>

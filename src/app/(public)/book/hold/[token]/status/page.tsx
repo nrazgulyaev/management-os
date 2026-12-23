@@ -84,7 +84,7 @@ export default async function HoldStatusPage({
             <Row label={t.pay.nights} value={snapshot.nights ?? "—"} />
             <Row label={t.pay.guests} value={snapshot.guestCount ?? "—"} />
             {total && <Row strong label={t.status.total} value={total} />}
-            {deposit && <Row label={t.status.deposit} value={deposit} />}
+            {deposit && <Row label={payment?.paidMinor ? t.pay.confirmed.paid : t.status.deposit} value={deposit} />}
             {balance && <Row label={t.status.balance} value={balance} />}
           </dl>
         </Card>

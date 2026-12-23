@@ -60,7 +60,13 @@ export async function xenditConnection(organizationId: string): Promise<Connecti
 }
 
 export function xenditOf(connection: Connection): PaymentProviderInterface | null {
-  const creds = openCredentials<PaymentCredentials>(connection.credentials);
+  let creds: PaymentCredentials | null = null;
+  try {
+    creds = openCredentials<PaymentCredentials>(connection.credentials);
+  } catch {
+    // The stored keys no longer open: guests go to a manager instead of an error page.
+    console.error("[stay-payment] the stored payment keys cannot be read; enter them again", { connectionId: connection.id });
+  }
   return creds?.provider === "xendit" ? selectPaymentProvider("xendit", creds) : null;
 }
 
@@ -75,7 +81,7 @@ async function usdRate(typed: string | null): Promise<string | null> {
 export async function onlineCharge(organizationId: string, totalMinor: bigint, currency: string) {
   if (!(await getWorkTools(organizationId)).onlinePayments) return null;
   const [connection, settings] = await Promise.all([xenditConnection(organizationId), bookingPaymentSettings(organizationId)]);
-  if (!connection || totalMinor <= 0n) return null;
+  if (!connection || totalMinor <= 0n || !xenditOf(connection)) return null;
   const nowMinor = dueNow(totalMinor, settings);
   const charge = chargeInRupiah(nowMinor, currency, currency === "USD" ? await usdRate(settings.usdToIdr) : null);
   return charge ? { connection, settings, dueNowMinor: nowMinor, charge } : null;
@@ -152,6 +158,7 @@ export async function getStayPayment(token: string): Promise<StayPaymentView | n
         : null,
     checkoutUrl: state === "waiting" ? (open?.url ?? null) : null,
     payUntil: state === "waiting" ? (open?.until.toISOString() ?? null) : state === "ready_to_pay" || state === "details_needed" ? hold.expiresAt.toISOString() : null,
+    paidMinor: deposit && PAID.includes(deposit.status) ? deposit.amountMinor.toString() : null,
     bookingCode: booking?.code ?? null,
   };
 }

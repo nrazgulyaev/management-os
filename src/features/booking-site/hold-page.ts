@@ -29,6 +29,8 @@ export const holdPage = cache(async (token: string, asked?: string | string[]) =
     brand: live && !brand.isCustom ? { ...brand, displayName: live.title } : brand,
     name: live?.title ?? brand.displayName,
     siteHref: live ? `/book/${live.slug}?lang=${lang}` : null,
+    contactPhone: live?.contactPhone ?? null,
+    contactWhatsapp: live?.contactWhatsapp ?? null,
     contactEmail: live?.contactEmail ?? (brand.isCustom ? brand.supportEmail : null),
     price: hold ? priceParts(hold.quoteSnapshotJson, hold.totalMinor) : null,
   };

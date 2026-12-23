@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { formatMoment } from "@/features/booking-site/pure";
 import Link from "next/link";
 import { Card } from "@/components/dashboard/primitives";
 import {
@@ -102,10 +103,10 @@ export default async function DepositDetailPage({
                       {e.eventType.replace(/_/g, " ")}
                     </span>
                     <span className="text-[11px] font-mono text-ink-tertiary">
-                      {e.createdAt.toISOString()}
+                      {formatMoment(e.createdAt, "en")}
                     </span>
                   </div>
-                  <span className="text-xs text-ink-tertiary capitalize">
+                  <span className="text-xs text-ink-tertiary first-letter:uppercase">
                     {e.actorType}
                     {e.message ? ` — ${e.message}` : ""}
                   </span>

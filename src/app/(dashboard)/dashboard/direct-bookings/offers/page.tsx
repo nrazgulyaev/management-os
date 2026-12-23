@@ -51,7 +51,7 @@ export default async function OffersPage() {
         </p>
       ) : (
         <Card padding="none" overflowHidden>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="data">
               <thead>
                 <tr>

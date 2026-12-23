@@ -43,6 +43,9 @@ const monthOf = (iso: string, plus: number) => {
   return d.toISOString().slice(0, 7);
 };
 
+/** Two to four photos: the last ones are wide, so the block beside the big photo has no hole. */
+const wideTile = (i: number, count: number) => count === 2 || count === 3 || (count === 4 && i === 3);
+
 export default async function SiteVillaPage(props: Props) {
   const data = await load(props);
   if (!data) notFound();
@@ -159,8 +162,8 @@ export default async function SiteVillaPage(props: Props) {
 
         {villa.photos.length > 0 ? (
           <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto rounded-2xl md:grid md:grid-cols-4 md:overflow-visible">
-            {villa.photos.slice(0, 12).map((p, i) => (
-              <div key={p.url} className={`relative aspect-[4/3] w-[88%] shrink-0 snap-center overflow-hidden rounded-2xl bg-muted md:w-auto ${i === 0 ? "md:col-span-2 md:row-span-2" : ""}`}>
+            {villa.photos.slice(0, 12).map((p, i, all) => (
+              <div key={p.url} className={`relative aspect-[4/3] w-[88%] shrink-0 snap-center overflow-hidden rounded-2xl bg-muted md:w-auto ${i === 0 ? "md:col-span-2 md:row-span-2" : wideTile(i, all.length) ? "md:col-span-2 md:aspect-auto md:min-h-48" : ""}`}>
                 <Photo url={p.url} alt={p.caption || villa.name} sizes={i === 0 ? "(min-width: 768px) 540px, 90vw" : "(min-width: 768px) 270px, 90vw"} priority={i === 0} />
               </div>
             ))}
@@ -241,11 +244,11 @@ export default async function SiteVillaPage(props: Props) {
             <h2 className="text-display text-xl font-medium">{t.villa.price}</h2>
             <form method="get" action={path} className="grid grid-cols-2 gap-3">
               <input type="hidden" name="lang" value={lang} />
-              <label className="flex min-w-0 flex-col gap-1 text-xs text-ink-tertiary">
+              <label className="col-span-2 flex min-w-0 flex-col sm:col-span-1 gap-1 text-xs text-ink-tertiary">
                 {t.search.checkIn}
                 <input className="input w-full min-w-0" type="date" name="in" required min={today} defaultValue={checkIn ?? ""} key={`in-${checkIn}`} />
               </label>
-              <label className="flex min-w-0 flex-col gap-1 text-xs text-ink-tertiary">
+              <label className="col-span-2 flex min-w-0 flex-col sm:col-span-1 gap-1 text-xs text-ink-tertiary">
                 {t.search.checkOut}
                 <input className="input w-full min-w-0" type="date" name="out" required min={today} defaultValue={checkOut ?? ""} key={`out-${checkOut}`} />
               </label>

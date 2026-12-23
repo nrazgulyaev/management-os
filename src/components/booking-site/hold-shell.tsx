@@ -9,7 +9,7 @@ type Ctx = Awaited<ReturnType<typeof holdPage>>;
 /** A booking page in the company's frame. `path` is the part after the token. */
 export function HoldShell({ ctx, token, path = "", children }: { ctx: Ctx; token: string; path?: string; children: React.ReactNode }) {
   return (
-    <SiteShell brand={ctx.brand} name={ctx.name} homeHref={ctx.siteHref} lang={ctx.lang} langHref={(l) => `/book/hold/${token}${path}?lang=${l}`} contact={{ email: ctx.contactEmail }}>
+    <SiteShell brand={ctx.brand} name={ctx.name} homeHref={ctx.siteHref} lang={ctx.lang} langHref={(l) => `/book/hold/${token}${path}?lang=${l}`} contact={{ email: ctx.contactEmail, phone: ctx.contactPhone, whatsapp: ctx.contactWhatsapp }}>
       {children}
     </SiteShell>
   );

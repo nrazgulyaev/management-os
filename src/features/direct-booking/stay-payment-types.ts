@@ -34,6 +34,8 @@ export interface StayPaymentView {
   charge: { currency: string; amountMinor: string; fxRate: string | null } | null;
   checkoutUrl: string | null;
   payUntil: string | null;
+  /** Money that has reached us; null while nothing has. */
+  paidMinor: string | null;
   bookingCode: string | null;
 }
 

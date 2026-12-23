@@ -50,7 +50,7 @@ export function StayCalendar({
         const lead = (first.getUTCDay() + 6) % 7;
         return (
           <div key={month} className="rounded-2xl border border-line-soft bg-surface p-2 sm:p-3">
-            <h3 className="px-1 pb-2 text-sm font-medium capitalize">{formatMonth(month, lang)}</h3>
+            <h3 className="px-1 pb-2 text-sm font-medium first-letter:uppercase">{formatMonth(month, lang)}</h3>
             <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-ink-tertiary">
               {weekdayNames(lang).map((d) => (
                 <span key={d}>{d}</span>
