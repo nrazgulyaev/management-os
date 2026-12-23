@@ -6,6 +6,8 @@ import { VillaHero, type VillaKpi } from "@/components/owner-portal/villa-hero";
 import { PhotoGrid } from "@/components/owner-portal/photo-grid";
 import { OccupancyBars } from "@/components/owner-portal/occupancy-bars";
 import { MaintenanceLog } from "@/components/owner-portal/maintenance-log";
+import { listOwnerCleaningPhotos } from "@/features/operations/owner-photos";
+import { safeQuery } from "@/lib/development/safe-query";
 
 /**
  * Sprint OWNER-PORTAL · redesign owner-03 — Villa detail.
@@ -45,6 +47,7 @@ export default async function OwnerVillaDetailPage({
   if (!data) notFound();
 
   const { villa, photos, ytdStats, monthlyStats, recentMaintenance } = data;
+  const cleanings = await safeQuery("owner.cleaning-photos", listOwnerCleaningPhotos(owner.ownerId, id), []);
 
   const kpis: VillaKpi[] = [
     { label: "YTD occupancy", value: `${ytdStats.occupancyPct}%`, tone: "ok" },
@@ -94,6 +97,23 @@ export default async function OwnerVillaDetailPage({
           <PhotoGrid
             photos={photos.map((p) => ({ id: p.id, url: p.url, alt: p.alt, caption: p.caption }))}
           />
+        </section>
+      )}
+
+      {cleanings.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div className="villa-gallery-head">
+            <h2 className="vg-title">After cleaning</h2>
+          </div>
+          {cleanings.map((day) => {
+            const date = new Date(`${day.date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+            return (
+              <div key={day.date} className="flex flex-col gap-2">
+                <h3 className="text-sm text-ink-secondary">{date}</h3>
+                <PhotoGrid photos={day.ids.map((pid, i) => ({ id: pid, url: `/api/owner/cleaning-photos/${pid}`, alt: `Photo ${i + 1} after cleaning on ${date}` }))} />
+              </div>
+            );
+          })}
         </section>
       )}
 

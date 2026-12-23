@@ -11,6 +11,7 @@ import { ownershipShares } from "@/lib/db/schema/ownership";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { aggregateReviewRating } from "./health-pure";
 import { reviewOwnedByOrg } from "@/features/owner-intelligence/review-scope";
+import { lastMonths, ratingsByVilla, type VillaRatings } from "./review-reply-pure";
 
 /**
  * Reviews services — owner-safe projections.
@@ -130,18 +131,28 @@ export interface AdminReviewView extends OwnerReviewView {
   responseText: string | null;
   bookingId: string | null;
   createdAt: string;
+  platformHidden: boolean;
+  transportAccountId: string | null;
+  externalReviewId: string | null;
+  scores: Array<{ category: string; score: number }>;
+  replyStatus: "none" | "sending" | "sent" | "failed";
+  replyDraft: string | null;
+  replyError: string | null;
 }
 
 export async function listAdminReviews(opts?: {
   villaId?: string;
   status?: "draft" | "published" | "hidden" | "flagged";
   source?: string;
+  /** Platform reviews that still have no answer. */
+  unanswered?: boolean;
   limit?: number;
 }): Promise<AdminReviewView[]> {
   const db = getDb();
   if (!db) return [];
   const organizationId = await requireOrgId();
   const filters = [eq(guestReviews.organizationId, organizationId)];
+  if (opts?.unanswered) filters.push(sql`${guestReviews.transportAccountId} is not null and ${guestReviews.responseText} is null and ${guestReviews.replyStatus} <> 'sent'`);
   if (opts?.villaId) filters.push(eq(guestReviews.villaId, opts.villaId));
   if (opts?.status) filters.push(eq(guestReviews.status, opts.status));
   if (opts?.source) filters.push(eq(guestReviews.source, opts.source));
@@ -176,6 +187,13 @@ export async function listAdminReviews(opts?: {
     responseText: r.responseText ?? null,
     bookingId: r.bookingId ?? null,
     createdAt: r.createdAt.toISOString(),
+    platformHidden: r.platformHidden,
+    transportAccountId: r.transportAccountId,
+    externalReviewId: r.externalReviewId,
+    scores: r.scores ?? [],
+    replyStatus: r.replyStatus,
+    replyDraft: r.replyDraft,
+    replyError: r.replyError,
   }));
 }
 
@@ -217,6 +235,25 @@ export async function getReviewStatsForVilla(
     count: agg.sampleSize,
     negative: rows.filter((r) => r.sentiment === "negative").length,
   };
+}
+
+/** Published ratings per villa and month, for the last `months` months. */
+export async function getRatingsByVilla(today: string, months = 6): Promise<{ months: string[]; villas: VillaRatings[] }> {
+  const span = lastMonths(today, months);
+  const db = getDb();
+  if (!db) return { months: span, villas: [] };
+  const organizationId = await requireOrgId();
+  const rows = await db
+    .select({ villaId: villas.id, villaCode: villas.unitCode, month: sql<string>`to_char(${guestReviews.reviewDate}, 'YYYY-MM')`, rating: guestReviews.rating })
+    .from(guestReviews)
+    .innerJoin(villas, eq(villas.id, guestReviews.villaId))
+    .where(
+      and(
+        eq(guestReviews.organizationId, organizationId),
+        sql`${guestReviews.rating} is not null and ${guestReviews.status} <> 'draft' and ${guestReviews.reviewDate} >= ${span[0] + "-01"}`,
+      ),
+    );
+  return { months: span, villas: ratingsByVilla(rows.map((r) => ({ ...r, rating: Number(r.rating) })), span) };
 }
 
 // Admin reads.

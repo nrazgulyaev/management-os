@@ -294,6 +294,20 @@ export const DEFAULT_JOB_DEFINITIONS: JobDefinitionSeed[] = [
     maxRetries: 1,
     config: null,
   },
+  {
+    // Route: /api/cron/owner-weekly-summaries. Only companies with the switch on.
+    // The job type list is a database check, so this reuses "notification_digest".
+    key: "owner_weekly_summaries",
+    name: "Weekly summary for owners",
+    description:
+      "Monday morning: sends each owner last week's income, occupancy, arrivals and works by email and WhatsApp, once per week. Only for companies that switched it on.",
+    jobType: "notification_digest",
+    scheduleCron: "0 8 * * 1",
+    enabled: true,
+    timeoutSeconds: 240,
+    maxRetries: 0,
+    config: null,
+  },
 ];
 
 export function findJobDefinition(key: string): JobDefinitionSeed | undefined {

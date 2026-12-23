@@ -9,6 +9,8 @@ import { SectionHeading } from "@/components/dashboard/primitives";
 import { SettingsSection } from "@/components/owner-portal/settings-section";
 import { SettingsRow } from "@/components/owner-portal/settings-row";
 import { OwnerNotificationToggles } from "@/components/owner-portal/owner-notification-toggles";
+import { OwnerWeeklyPrefs } from "@/components/owner-portal/owner-weekly-prefs";
+import { getOwnerWeeklyPrefs } from "@/features/owner-portal/weekly-prefs";
 
 /**
  * Sprint OWNER-PORTAL · redesign owner-07 — Settings.
@@ -35,9 +37,10 @@ export default async function OwnerSettingsPage() {
   const owner = await getCurrentOwnerContext();
   if (!owner) redirect("/dashboard");
 
-  const [settings, prefs] = await Promise.all([
+  const [settings, prefs, weekly] = await Promise.all([
     getOwnerSettings(owner.ownerId),
     getOwnerNotificationPrefs(owner.ownerId).catch(() => DEFAULT_NOTIFICATION_PREFS),
+    getOwnerWeeklyPrefs().catch(() => null),
   ]);
   const readOnly = owner.isImpersonating;
 
@@ -152,6 +155,12 @@ export default async function OwnerSettingsPage() {
       >
         <OwnerNotificationToggles initial={prefs} disabled={readOnly} />
       </SettingsSection>
+
+      {weekly && (
+        <SettingsSection title="Weekly summary" helper="Last week's income, occupancy, next arrivals and works, by email and WhatsApp.">
+          <OwnerWeeklyPrefs on={weekly.on} language={weekly.language} disabled={readOnly} />
+        </SettingsSection>
+      )}
 
       <SettingsSection
         title="Portal access"
