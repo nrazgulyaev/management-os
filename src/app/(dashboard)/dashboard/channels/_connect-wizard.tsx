@@ -3,13 +3,24 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Modal, ModalHeader, ModalBody } from "@/components/ui/modal";
+import Link from "next/link";
 import { createCalendarFeedAction } from "@/features/integrations/calendar-sync/actions";
+import type { ConnectOptions } from "@/features/channels/delivery-queries";
+import { ListingPicker } from "./_listing-picker";
+import { SETTINGS_HREF } from "./_format";
 
 export interface WizardVilla {
   id: string;
   unitCode: string;
   projectName: string;
   projectId: string;
+}
+export interface DirectWizard {
+  platforms: ConnectOptions["platforms"];
+  connected: boolean;
+  /** "villaId:channel" already live: nothing to connect. */
+  live: string[];
+  isAdmin: boolean;
 }
 export interface WizardChannel {
   id: string;
@@ -38,11 +49,17 @@ function defaultFeedType(key: string): string {
 export function ConnectVillaWizardButton({
   villas,
   channels,
+  direct,
+  preset,
   triggerClassName,
   triggerLabel,
 }: {
   villas: WizardVilla[];
   channels: WizardChannel[];
+  /** Without it the wizard only makes calendar links. */
+  direct?: DirectWizard;
+  /** Open straight at the last step of a direct connection. */
+  preset?: { villaId: string; channel: string };
   triggerClassName?: string;
   triggerLabel: React.ReactNode;
 }) {
@@ -50,6 +67,7 @@ export function ConnectVillaWizardButton({
   const [open, setOpen] = React.useState(false);
   const [step, setStep] = React.useState<1 | 2 | 3>(1);
   const [channelId, setChannelId] = React.useState<string | null>(null);
+  const [platformKey, setPlatformKey] = React.useState<string | null>(null);
   const [villaId, setVillaId] = React.useState<string | null>(null);
   const [feedUrl, setFeedUrl] = React.useState("");
   const [feedType, setFeedType] = React.useState("ical");
@@ -61,10 +79,13 @@ export function ConnectVillaWizardButton({
 
   const channel = channels.find((c) => c.id === channelId) ?? null;
   const villa = villas.find((v) => v.id === villaId) ?? null;
+  const platform = direct?.platforms.find((p) => p.channel === platformKey) ?? null;
+  const platformName = platform?.name ?? channel?.name;
 
   function reset() {
     setStep(1);
     setChannelId(null);
+    setPlatformKey(null);
     setVillaId(null);
     setFeedUrl("");
     setFeedType("ical");
@@ -77,10 +98,16 @@ export function ConnectVillaWizardButton({
 
   function openWizard() {
     reset();
+    if (preset) {
+      setPlatformKey(preset.channel);
+      setVillaId(preset.villaId);
+      setStep(3);
+    }
     setOpen(true);
   }
 
   function pickChannel(c: WizardChannel) {
+    setPlatformKey(null);
     setChannelId(c.id);
     setFeedType(defaultFeedType(c.key));
   }
@@ -130,15 +157,19 @@ export function ConnectVillaWizardButton({
       <Modal open={open} onOpenChange={setOpen} size="lg">
         <ModalHeader
           title="Connect a villa to a channel"
-          description="Links one villa to a channel via an iCal/ICS calendar feed."
+          description={
+            platform
+              ? "Direct connection: dates, prices and bookings. Nothing changes on the platform until you press Go live."
+              : "A calendar link only copies taken dates, every few hours. It sends no prices."
+          }
           onClose={() => setOpen(false)}
         />
         <ModalBody>
           <div className="connect-wizard">
             <ol className="cw-steps mono">
-              <li className={step >= 1 ? "is-on" : ""}>1 · Channel</li>
+              <li className={step >= 1 ? "is-on" : ""}>1 · Platform</li>
               <li className={step >= 2 ? "is-on" : ""}>2 · Villa</li>
-              <li className={step >= 3 ? "is-on" : ""}>3 · Feed</li>
+              <li className={step >= 3 ? "is-on" : ""}>3 · {platform ? "Listing" : "Feed"}</li>
             </ol>
 
             {error && (
@@ -149,7 +180,37 @@ export function ConnectVillaWizardButton({
 
             {step === 1 && (
               <section className="cw-step">
-                <h3 className="cw-step-title">Pick a channel</h3>
+                <h3 className="cw-step-title">Pick a platform</h3>
+                {direct && !direct.connected && (
+                  <p className="cw-help">
+                    Direct connection to platforms is not connected yet.{" "}
+                    {direct.isAdmin ? <Link href={SETTINGS_HREF} className="underline">Add it in Connection settings.</Link> : "Ask your administrator."}{" "}
+                    Until then you can use a calendar link.
+                  </p>
+                )}
+                {direct && direct.platforms.length > 0 && (
+                  <>
+                    <h4 className="field-label">Direct connection</h4>
+                    <div className="cw-channels">
+                      {direct.platforms.map((p) => (
+                        <button
+                          key={p.channel}
+                          type="button"
+                          aria-pressed={platformKey === p.channel}
+                          className={`cw-channel-btn${platformKey === p.channel ? " is-on" : ""}`}
+                          onClick={() => {
+                            setChannelId(null);
+                            setPlatformKey(p.channel);
+                          }}
+                        >
+                          <span className="cw-channel-name">{p.name}</span>
+                          <span className="cw-channel-auth mono">{p.connect === "sign_in" ? "sign in" : "property number"}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <h4 className="field-label">Or a calendar link (backup)</h4>
+                  </>
+                )}
                 {channels.length === 0 ? (
                   <p className="cw-help">
                     No channels configured yet. Create one with “+ New channel”
@@ -186,7 +247,7 @@ export function ConnectVillaWizardButton({
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    disabled={!channelId}
+                    disabled={!channelId && !platform}
                     onClick={() => setStep(2)}
                   >
                     Continue
@@ -198,23 +259,29 @@ export function ConnectVillaWizardButton({
             {step === 2 && (
               <section className="cw-step">
                 <h3 className="cw-step-title">
-                  Which villa connects to {channel?.name}?
+                  Which villa connects to {platformName}?
                 </h3>
                 {villas.length === 0 ? (
                   <p className="cw-help">No active villas to connect.</p>
                 ) : (
                   <div className="cw-channels">
-                    {villas.map((v) => (
-                      <button
-                        key={v.id}
-                        type="button"
-                        className={`cw-channel-btn${villaId === v.id ? " is-on" : ""}`}
-                        onClick={() => setVillaId(v.id)}
-                      >
-                        <span className="cw-channel-name">{v.unitCode}</span>
-                        <span className="cw-channel-auth mono">{v.projectName}</span>
-                      </button>
-                    ))}
+                    {villas.map((v) => {
+                      const done = !!platform && !!direct?.live.includes(`${v.id}:${platform.channel}`);
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          disabled={done}
+                          aria-pressed={villaId === v.id}
+                          className={`cw-channel-btn${villaId === v.id ? " is-on" : ""}${done ? " is-disabled" : ""}`}
+                          onClick={() => setVillaId(v.id)}
+                        >
+                          <span className="cw-channel-name">{v.unitCode}</span>
+                          <span className="cw-channel-auth mono">{v.projectName}</span>
+                          {done && <span className="cw-channel-tag mono">already live</span>}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
                 <footer className="cw-foot">
@@ -232,6 +299,25 @@ export function ConnectVillaWizardButton({
                     onClick={toStep3}
                   >
                     Continue
+                  </button>
+                </footer>
+              </section>
+            )}
+
+            {step === 3 && platform && villa && (
+              <section className="cw-step">
+                <h3 className="cw-step-title">{villa.unitCode} on {platform.name}</h3>
+                <ListingPicker
+                  key={`${villa.id}:${platform.channel}`}
+                  villaId={villa.id}
+                  villaName={villa.unitCode}
+                  channel={platform.channel}
+                  channelName={platform.name}
+                  connect={platform.connect}
+                />
+                <footer className="cw-foot">
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setStep(2)}>
+                    Back
                   </button>
                 </footer>
               </section>

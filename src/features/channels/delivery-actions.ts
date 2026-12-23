@@ -76,7 +76,7 @@ export async function startChannelConnectionAction(input: {
   return startConnection(me, { ...p.data, publicUrl: publicUrl() });
 }
 
-export async function finishChannelSignInAction(input: { state: string; channelId: string }): Promise<Result<{ connectionId: string; villaId: string }>> {
+export async function finishChannelSignInAction(input: { state: string; channelId: string }): Promise<Result<{ connectionId: string; villaId: string; villaName: string }>> {
   const me = await actor();
   if (!me) return DENIED;
   const p = z.object({ state: z.string().max(300), channelId: id }).safeParse(input);

@@ -4,12 +4,15 @@ import { Table, THead, TBody, TR, TH, TD, TDNum } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { listBookingChannels } from "@/features/channels/services";
-import { listVillas } from "@/features/villas/services";
 import { getChannelVillaCoverage } from "@/features/channels/queries";
 import { ChannelRowActions } from "./_channel-row-actions";
 import { ChannelModalButton } from "./_channel-modal";
 import { ConnectVillaWizardButton } from "./_connect-wizard";
+import { loadChannelScreen } from "./_data";
+import { DeliveryBanner } from "./_delivery-banner";
+import { ChannelSectionNav } from "./_section-nav";
+import { ChannelStateBadge, VillaStateBadge } from "./_state-badge";
+import { SETTINGS_HREF } from "./_format";
 
 export const metadata = { title: "Booking channels" };
 export const dynamic = "force-dynamic";
@@ -23,10 +26,9 @@ const typeTone: Record<string, "accent" | "gold" | "info" | "neutral"> = {
 };
 
 export default async function ChannelsPage() {
-  const [channels, coverage, villas] = await Promise.all([
-    listBookingChannels(),
+  const [{ status, channels, canWrite, wizardVillas, wizardChannels: baseChannels, direct }, coverage] = await Promise.all([
+    loadChannelScreen(),
     getChannelVillaCoverage().catch(() => ({ villaCount: 0, channels: [] })),
-    listVillas().catch(() => []),
   ]);
   const source = channels[0]?.source ?? "mock";
 
@@ -39,23 +41,8 @@ export default async function ChannelsPage() {
 
   const { villaCount, channels: cov } = coverage;
 
-  const wizardChannels = channels
-    .filter((c) => c.status !== "archived")
-    .map((c) => ({
-      id: c.id,
-      key: c.key,
-      name: c.name,
-      type: c.type,
-      connectedCount: cov.find((x) => x.id === c.id)?.connectedCount ?? 0,
-    }));
-  const wizardVillas = villas
-    .filter((v) => v.status !== "archived")
-    .map((v) => ({
-      id: v.id,
-      unitCode: v.unitCode,
-      projectName: v.projectName,
-      projectId: v.projectId,
-    }));
+  const wizardChannels = baseChannels.map((c) => ({ ...c, connectedCount: cov.find((x) => x.id === c.id)?.connectedCount ?? 0 }));
+  const prepared = status?.villas.filter((v) => v.state !== "not_prepared") ?? [];
 
   const buckets = [
     {
@@ -84,32 +71,87 @@ export default async function ChannelsPage() {
           </div>
           <h1>Booking channels</h1>
           <p className="text-[13.5px] text-ink-3 mt-2 max-w-[540px]">
-            Live availability, rates, and sync state across your OTAs and direct.
-            Channels are workspace-wide commission defaults; each villa connects to a
-            channel via a calendar feed.
+            Connect villas to booking platforms. A direct connection sends dates and prices
+            and receives bookings; a calendar link only copies taken dates.
           </p>
         </div>
         <div className="actions">
           <SourceBadge source={source} />
-          <Link href="/dashboard/channels/manager" className="btn btn-secondary btn-sm">
-            Channel manager →
-          </Link>
-          <Link href="/dashboard/integrations/calendar-feeds" className="btn btn-secondary btn-sm">
-            Calendar feeds →
-          </Link>
-          <ConnectVillaWizardButton
-            villas={wizardVillas}
-            channels={wizardChannels}
-            triggerClassName="btn btn-secondary btn-sm"
-            triggerLabel="Connect villa"
-          />
+          {canWrite && (
+            <ConnectVillaWizardButton
+              villas={wizardVillas}
+              channels={wizardChannels}
+              direct={direct}
+              triggerClassName="btn btn-accent btn-sm"
+              triggerLabel="Connect villa"
+            />
+          )}
           <ChannelModalButton
             mode="create"
-            triggerClassName="btn btn-accent btn-sm"
+            triggerClassName="btn btn-secondary btn-sm"
             triggerLabel="+ New channel"
           />
         </div>
       </div>
+
+      <ChannelSectionNav current="channels" />
+
+      {status && <DeliveryBanner status={status} canWrite={canWrite} />}
+
+      <section className="ch-screen mt-[18px]" aria-labelledby="direct-heading">
+        <h2 id="direct-heading" className="display text-[22px] font-normal mb-2">Direct connections</h2>
+        {!status ? (
+          <div className="ch-banner is-warn" role="alert">
+            <span>The connection status could not be read. Reload the page.</span>
+          </div>
+        ) : !status.connected ? (
+          <div className="card card-pad">
+            <p className="text-[13.5px] text-ink-2">
+              <strong>Not connected yet.</strong>{" "}
+              {direct.isAdmin ? (
+                <>
+                  Add your company&apos;s key in <Link href={SETTINGS_HREF} className="underline">Connection settings</Link>.
+                </>
+              ) : (
+                "Ask your administrator."
+              )}{" "}
+              Until then, only calendar links work, and prices have to be kept by hand on each platform.
+            </p>
+          </div>
+        ) : prepared.length === 0 ? (
+          <div className="card card-pad">
+            <p className="text-[13.5px] text-ink-2">
+              No villa is connected yet. Press <strong>Connect villa</strong>. A new villa starts in observation: nothing is sent
+              until you press Go live.
+            </p>
+          </div>
+        ) : (
+          <ul className="ch-list">
+            {prepared.map((v) => (
+              <li key={v.villaId} className="card card-pad">
+                <div className="ch-row">
+                  <div className="ch-name">
+                    <strong>{v.name}</strong>
+                    <span className="ch-sub">{v.project}</span>
+                  </div>
+                  <VillaStateBadge state={v.state} companyStopped={status.companyStopped} />
+                  <Link href={`/dashboard/channels/connect/${v.villaId}`} className="btn btn-secondary btn-sm">
+                    Compare and go live
+                  </Link>
+                </div>
+                <div className="ch-chips">
+                  {v.channels.length === 0 && <span className="ch-sub">No platform added yet.</span>}
+                  {v.channels.map((c) => (
+                    <span key={c.connectionId} className="ch-chip">
+                      {c.name} <ChannelStateBadge channel={c} />
+                    </span>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {channels.length > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mt-[18px] mb-[18px]">
@@ -131,7 +173,8 @@ export default async function ChannelsPage() {
 
       <DbStatusNotice />
 
-      <div className="mt-[18px]">
+      <h2 className="display text-[22px] font-normal mt-6 mb-1">Commission by channel</h2>
+      <div className="mt-[10px] overflow-x-auto">
         <Table>
           <THead>
             <TR>
@@ -193,7 +236,7 @@ export default async function ChannelsPage() {
       {/* Per-villa connection coverage (listing matcher) */}
       {channels.length > 0 && (
         <>
-          <h2 className="display text-[22px] font-normal mt-8 mb-1">Per-villa connections</h2>
+          <h2 className="display text-[22px] font-normal mt-8 mb-1">Calendar links by villa</h2>
           <p className="text-[13px] text-ink-3 mb-3.5 max-w-[760px]">
             Coverage across {villaCount} active villa{villaCount === 1 ? "" : "s"} — which
             channels have a calendar feed wired per villa.{" "}

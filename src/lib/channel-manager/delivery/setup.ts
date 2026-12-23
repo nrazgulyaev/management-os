@@ -272,7 +272,7 @@ export async function finishSignIn(
   actor: Actor,
   input: { state: string; channelId: string },
   transportFor: TransportFor = openTransport,
-): Promise<Result<{ connectionId: string; villaId: string }>> {
+): Promise<Result<{ connectionId: string; villaId: string; villaName: string }>> {
   const [id, expires, signature] = input.state.split(".");
   const expected = signState(id ?? "", Number(expires));
   if (!signature || signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected)) || Number(expires) < Date.now()) {
@@ -293,7 +293,8 @@ export async function finishSignIn(
   }
   await db.update(channelConnections).set({ externalChannelId: input.channelId, updatedAt: new Date() }).where(eq(channelConnections.id, id));
   await audit(actor, "channels.connection.sign_in", "channel_connection", id, { channel: conn.channel });
-  return { ok: true, connectionId: id, villaId: conn.villaId };
+  const villa = await villaOf(actor, conn.villaId);
+  return { ok: true, connectionId: id, villaId: conn.villaId, villaName: villa?.name ?? villa?.unitCode ?? "the villa" };
 }
 
 export async function listPlatformListings(

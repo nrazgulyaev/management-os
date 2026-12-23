@@ -4,7 +4,11 @@ import { Kpi } from "@/components/dashboard/primitives";
 import { Forbidden } from "@/components/ui/state";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { getDb } from "@/lib/db/client";
-import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { canManageEntity, getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { getDeliveryStatus } from "@/features/channels/delivery-queries";
+import { safeQuery } from "@/lib/development/safe-query";
+import { DeliveryBanner } from "../_delivery-banner";
+import { ChannelSectionNav } from "../_section-nav";
 import {
   getAriPushGrid,
   detectDoubleBookings,
@@ -29,7 +33,9 @@ export default async function ChannelManagerPage() {
   }
 
   const db = getDb();
-  const [grid, conflicts, health] = await Promise.all([
+  const [delivery, canWrite, grid, conflicts, health] = await Promise.all([
+    safeQuery("channels.status", getDeliveryStatus(), null, 8000),
+    canManageEntity("channel"),
     getAriPushGrid({ days: 14 }).catch(() => ({
       dates: [],
       villas: [],
@@ -56,12 +62,10 @@ export default async function ChannelManagerPage() {
             overlap, and see how each connection is doing.
           </p>
         </div>
-        <div className="actions">
-          <Link href="/dashboard/channels" className="btn btn-secondary btn-sm">
-            ← Channels
-          </Link>
-        </div>
       </div>
+
+      <ChannelSectionNav current="manager" />
+      {delivery && <DeliveryBanner status={delivery} canWrite={canWrite} />}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mt-[18px] mb-[18px]">
         <Kpi label="villas in grid" value={String(grid.villas.length)} sub="active" />
@@ -116,6 +120,9 @@ export default async function ChannelManagerPage() {
         <div className="section-heading mb-[18px]">
           <div className="label mb-1.5">(c) Sync health</div>
           <h2 className="text-[28px]">Per-connection health &amp; retry</h2>
+          <p className="text-[12.5px] text-ink-3 mt-1">
+            Direct connections are on the <Link href="/dashboard/channels/status" className="underline">status page</Link>.
+          </p>
         </div>
         <SyncHealth rows={health} />
       </section>
