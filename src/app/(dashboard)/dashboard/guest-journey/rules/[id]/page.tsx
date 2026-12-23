@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { AutomationBuilderPage, AutomationDetail } from "@/components/guest-journey/automation-pages";
+import { getWorkTools, NO_TOOLS } from "@/features/workspace/tools";
+import { safeQuery } from "@/lib/development/safe-query";
 import { Badge } from "@/components/ui/badge";
 import { getGuestJourneyRule } from "@/features/guest-journey/services";
 import {
@@ -15,13 +18,21 @@ export const dynamic = "force-dynamic";
 
 export default async function JourneyRuleDetail({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ edit?: string }>;
 }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
   const rule = await getGuestJourneyRule(id);
   if (!rule) notFound();
+  if (rule.actionType !== "suggestion") {
+    const tools = await safeQuery("guest-journey.tools", getWorkTools(rule.organizationId), NO_TOOLS);
+    if (!tools.automations) redirect("/dashboard/guest-journey/rules");
+    if ((await searchParams).edit && rule.status !== "archived") return <AutomationBuilderPage organizationId={rule.organizationId} rule={rule} />;
+    return <AutomationDetail rule={rule} />;
+  }
   return (
     <>
       <div className="page-header">

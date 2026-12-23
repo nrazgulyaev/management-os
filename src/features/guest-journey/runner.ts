@@ -1,13 +1,26 @@
 import "server-only";
 
-import { and, eq, isNull, lte, sql } from "drizzle-orm";
-import { getDb } from "@/lib/db/client";
+import { and, eq, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { getDb, requireDb, rowsOf } from "@/lib/db/client";
+import { messageTemplates } from "@/lib/db/schema/messaging";
+import { operationTasks } from "@/lib/db/schema/operations";
+import { recordAuditEvent } from "@/features/audit/services";
+import { baliDate } from "@/features/availability/villa-availability";
+import { listJobOrganizationIds } from "@/features/jobs/per-org";
+import { buildTaskCode } from "@/features/operations/codes";
+import { nextDailyCounter } from "@/features/operations/services";
+import { googleMapsUrl, readCoordinates } from "@/features/villas/geo";
+import { getWorkTools } from "@/features/workspace/tools";
+import { isUniqueViolation } from "@/lib/db/errors";
+import { queueMessage, whyNotOutgoing } from "@/lib/messaging/outgoing";
+import { logger } from "@/lib/observability/logger";
 import {
   guestJourneyEvents,
   guestJourneyRules,
   guestJourneyRuns,
   guestJourneySuggestions,
   guestReviewRequests,
+  type GuestJourneyRule,
 } from "@/lib/db/schema/guest-journey";
 import { bookings } from "@/lib/db/schema/bookings";
 import { guestServices } from "@/lib/db/schema/guest-services";
@@ -15,6 +28,20 @@ import { queueNotification } from "@/features/notifications/services";
 import {
   buildNotificationDedupeKey,
   calculateScheduledFor,
+  dueAt,
+  eventAt,
+  givesAccess,
+  GRACE_HOURS,
+  isTooLate,
+  matchesConditions,
+  placeholderValues,
+  renderText,
+  type ActionConfig,
+  type ActionType,
+  type AutomationEvent,
+  type BookingFacts,
+  type Conditions,
+  type Delay,
   resolveAnchorDate,
   ruleAppliesToBooking,
   shouldSkipRule,
@@ -37,6 +64,7 @@ import {
 import {
   getActiveStayTokenForBooking,
   getBookingForJourney,
+  loadBookingFacts,
   ruleToShape,
 } from "./services";
 
@@ -92,6 +120,7 @@ export async function ensureJourneyRunsForBooking(
     .where(
       and(
         eq(guestJourneyRules.status, "active"),
+        eq(guestJourneyRules.actionType, "suggestion"),
         eq(guestJourneyRules.organizationId, booking.organizationId),
       ),
     );
@@ -168,8 +197,10 @@ export async function listDueJourneyRuns(
       scheduledFor: guestJourneyRuns.scheduledFor,
     })
     .from(guestJourneyRuns)
+    .innerJoin(guestJourneyRules, eq(guestJourneyRules.id, guestJourneyRuns.ruleId))
     .where(
       and(
+        eq(guestJourneyRules.actionType, "suggestion"),
         eq(guestJourneyRuns.status, "pending"),
         lte(guestJourneyRuns.scheduledFor, now),
       ),
@@ -209,6 +240,8 @@ export async function runGuestJourneyRuleForBooking(
     )
     .limit(1);
   if (!run) return null;
+  const [kind] = await db.select({ actionType: guestJourneyRules.actionType }).from(guestJourneyRules).where(eq(guestJourneyRules.id, ruleId));
+  if (kind && kind.actionType !== "suggestion") return null;
   if (run.status !== "pending") {
     return {
       status: run.status as DispatchOutcome["status"],
@@ -410,7 +443,8 @@ export async function runDueGuestJourneyRules(
       }
     }
   }
-  return { executed, skipped, failed };
+  const automations = await runAutomations(now);
+  return { executed: executed + automations.executed, skipped: skipped + automations.skipped, failed: failed + automations.failed };
 }
 
 export async function generateJourneySuggestionsForBooking(
@@ -701,4 +735,415 @@ function computeExpiry(
   }
   // post-stay (review request) expires 30 days after.
   return new Date(scheduledFor.getTime() + 30 * 24 * 60 * 60 * 1000);
+}
+
+// ---------------------------------------------------------------------------
+// Automations: rules that send a message, create a task or tell the team.
+// Nothing is planned ahead: a run is written when its time has come, so a
+// paused rule or a cancelled booking has nothing waiting that could still fire.
+// ---------------------------------------------------------------------------
+
+/** How long a message waits before it leaves, so that a pause can still stop it. */
+const SEND_DELAY_MS = 60_000;
+/** A claim this old means the process that took it is gone. */
+const STALE_CLAIM_MS = 10 * 60_000;
+const NOTIFY_ROLES = ["operations_manager", "property_manager"] as const;
+
+export interface AutomationRule {
+  id: string;
+  organizationId: string;
+  event: AutomationEvent;
+  action: ActionType;
+  config: ActionConfig;
+  conditions: Conditions;
+  delay: Delay;
+}
+
+export function toAutomationRule(r: GuestJourneyRule): AutomationRule {
+  const payload = (r.payloadJson ?? {}) as { delay?: Delay };
+  return {
+    id: r.id,
+    organizationId: r.organizationId,
+    event: r.triggerAnchor as AutomationEvent,
+    action: r.actionType as ActionType,
+    config: (r.actionJson ?? {}) as ActionConfig,
+    conditions: (r.conditionsJson ?? {}) as Conditions,
+    delay: payload.delay ?? { kind: "offset", minutes: r.offsetMinutes },
+  };
+}
+
+type Plan =
+  | { ok: true; kind: "send_message"; threadId: string; text: string }
+  | { ok: true; kind: "create_task"; title: string; date: string }
+  | { ok: true; kind: "notify_team"; title: string; body: string }
+  /** `retry`: what stands in the way can still go away while the time allows. */
+  | { ok: false; reason: string; retry?: boolean; text?: string };
+
+/** What the rule would do for this booking right now. Reads only: the preview calls it too. */
+async function planAction(rule: AutomationRule, b: BookingFacts, due: Date): Promise<Plan> {
+  const at = readCoordinates(b.villaCoordinates);
+  const values = placeholderValues(b, at ? googleMapsUrl(at) : null);
+  const c = rule.config;
+  if (rule.action === "send_message") {
+    let template = c.text ?? "";
+    if (c.templateId) {
+      const [t] = await requireDb()
+        .select({ content: messageTemplates.contentPerChannel, status: messageTemplates.status })
+        .from(messageTemplates)
+        .where(and(eq(messageTemplates.id, c.templateId), eq(messageTemplates.organizationId, rule.organizationId)));
+      if (!t || t.status === "archived") return { ok: false, reason: "The template of this rule is no longer there." };
+      const content = (t.content ?? {}) as Record<string, string>;
+      template = content.whatsapp ?? content.email ?? Object.values(content)[0] ?? "";
+    }
+    const rendered = renderText(template, values);
+    if (!rendered.ok) return rendered;
+    if (givesAccess(rendered.text)) return { ok: false, reason: "The text holds a code or password. These are never sent automatically." };
+    if (!b.threadId) return { ok: false, retry: true, text: rendered.text, reason: "There is no conversation with this guest, so there is no way to write to them." };
+    const blocked = await whyNotOutgoing(rule.organizationId, b.threadId);
+    if (blocked) return { ok: false, retry: true, text: rendered.text, reason: blocked };
+    return { ok: true, kind: "send_message", threadId: b.threadId, text: rendered.text };
+  }
+  if (rule.action === "create_task") {
+    const rendered = renderText(c.title ?? "", values);
+    if (!rendered.ok) return rendered;
+    const date = baliDate(due);
+    const open = await openTaskFor(requireDb(), rule, b.villaId, date);
+    if (open) return { ok: false, text: rendered.text, reason: `A task like this already exists for that day: ${open}.` };
+    return { ok: true, kind: "create_task", title: rendered.text, date };
+  }
+  const title = renderText(c.title ?? "", values);
+  if (!title.ok) return title;
+  const body = renderText(c.body || c.title || "", values);
+  if (!body.ok) return body;
+  return { ok: true, kind: "notify_team", title: title.text, body: body.text };
+}
+
+type Executor = Pick<ReturnType<typeof requireDb>, "execute">;
+
+async function openTaskFor(db: Executor, rule: AutomationRule, villaId: string, date: string): Promise<string | null> {
+  const [t] = rowsOf<{ task_code: string }>(
+    await db.execute(sql`
+      select task_code from operation_tasks
+       where organization_id = ${rule.organizationId} and villa_id = ${villaId} and category = ${rule.config.category ?? "housekeeping"}
+         and scheduled_for = ${date} and status not in ('cancelled', 'archived')
+       limit 1`),
+  );
+  return t?.task_code ?? null;
+}
+
+export interface PreviewRow {
+  bookingId: string;
+  bookingCode: string;
+  guestName: string | null;
+  villaName: string;
+  due: Date;
+  /** will = acts after switching on; past = its time is gone, nothing is sent for it. */
+  when: "past" | "will";
+  result: "act" | "skip";
+  text: string | null;
+  reason: string | null;
+}
+
+/** The past 90 and next 30 days of the company's bookings. Writes nothing. */
+export async function previewAutomation(rule: AutomationRule, now: Date = new Date()): Promise<PreviewRow[]> {
+  const from = now.getTime() - 90 * 86_400_000;
+  const to = now.getTime() + 30 * 86_400_000;
+  const hits: Array<{ b: BookingFacts; due: Date }> = [];
+  for (const b of await loadBookingFacts(rule.organizationId, now)) {
+    const at = eventAt(rule.event, b);
+    if (!at || !matchesConditions(rule.conditions, b)) continue;
+    const due = dueAt(rule.event, rule.delay, at, b);
+    if (due.getTime() >= from && due.getTime() <= to) hits.push({ b, due });
+  }
+  // Upcoming first (soonest first), then the past (latest first).
+  hits.sort((x, y) => {
+    const [a, c] = [x.due >= now, y.due >= now];
+    return a !== c ? (a ? -1 : 1) : a ? +x.due - +y.due : +y.due - +x.due;
+  });
+  const rows: PreviewRow[] = [];
+  for (const { b, due } of hits.slice(0, 200)) {
+    const plan = await planAction(rule, b, due);
+    rows.push({
+      bookingId: b.id,
+      bookingCode: b.code,
+      guestName: b.guestName,
+      villaName: b.villaName,
+      due,
+      when: due >= now ? "will" : "past",
+      result: plan.ok ? "act" : "skip",
+      text: plan.ok ? (plan.kind === "send_message" ? plan.text : plan.kind === "create_task" ? plan.title : plan.body) : (plan.text ?? null),
+      reason: plan.ok ? null : plan.reason,
+    });
+  }
+  return rows;
+}
+
+/**
+ * Stop what a rule prepared and has not left yet. A message the platform
+ * connection is sending this very second cannot be taken back.
+ */
+export async function stopUnsent(organizationId: string, only: { ruleId?: string; cancelledBookings?: boolean }, reason: string): Promise<void> {
+  const db = requireDb();
+  const mine = sql`
+    from guest_journey_runs r join guest_journey_rules u on u.id = r.rule_id join bookings b on b.id = r.booking_id
+   where u.organization_id = ${organizationId} and b.organization_id = ${organizationId} and u.action_type <> 'suggestion'
+     ${only.ruleId ? sql`and u.id = ${only.ruleId}` : sql``}
+     ${only.cancelledBookings ? sql`and b.status in ('cancelled', 'no_show') and u.trigger_anchor <> 'booking_cancelled'` : sql``}`;
+  await db.transaction(async (tx) => {
+    const stopped = rowsOf<{ id: string }>(
+      await tx.execute(sql`
+        with waiting as (select r.message_id as id ${mine} and r.message_id is not null),
+        -- Queued for a platform and not picked up by the sender yet.
+        dropped as (
+          update channel_outbox o set status = 'dropped', finished_at = now()
+           where o.organization_id = ${organizationId} and o.status = 'pending' and (o.lease_until is null or o.lease_until < now()) and o.attempts = 0
+             and o.message_id in (select id from waiting)
+          returning o.message_id)
+        update conversation_messages m set status = 'cancelled', updated_at = now()
+         where m.organization_id = ${organizationId} and m.id in (select id from waiting)
+           and (m.status = 'scheduled' or m.id in (select message_id from dropped))
+        returning m.id`),
+    ).map((x) => x.id);
+    for (const id of stopped) {
+      await tx.execute(sql`update guest_journey_runs set status = 'skipped', skip_reason = ${reason}, updated_at = now() where message_id = ${id}`);
+    }
+    await tx.execute(sql`
+      update guest_journey_runs set status = 'skipped', skip_reason = ${reason}, updated_at = now()
+       where status = 'pending' and id in (select r.id ${mine})`);
+  });
+}
+
+type Outcome = "executed" | "skipped" | "failed" | null;
+
+async function finishRun(runId: string, set: Partial<typeof guestJourneyRuns.$inferInsert>): Promise<void> {
+  await requireDb().update(guestJourneyRuns).set({ ...set, updatedAt: new Date() }).where(eq(guestJourneyRuns.id, runId));
+}
+
+/** Write the run without claiming it: waiting for something, or never to happen. */
+async function noteRun(rule: AutomationRule, bookingId: string, due: Date, status: "pending" | "skipped", reason: string): Promise<boolean> {
+  const rows = rowsOf(
+    await requireDb().execute(sql`
+      insert into guest_journey_runs as r (booking_id, rule_id, scheduled_for, status, skip_reason)
+      values (${bookingId}, ${rule.id}, ${due.toISOString()}::timestamptz, ${status}, ${reason})
+      on conflict (booking_id, rule_id) do update set status = excluded.status, skip_reason = excluded.skip_reason, updated_at = now()
+        where r.status = 'pending' and r.executed_at is null
+      returning id`),
+  );
+  return rows.length > 0;
+}
+
+/** Take the run for this process. Only one can; a rule switched off meanwhile gives nothing. */
+async function claimRun(tx: Executor, rule: AutomationRule, bookingId: string, due: Date): Promise<string | null> {
+  const [r] = rowsOf<{ id: string }>(
+    await tx.execute(sql`
+      insert into guest_journey_runs as r (booking_id, rule_id, scheduled_for, status, executed_at)
+      select ${bookingId}::uuid, u.id, ${due.toISOString()}::timestamptz, 'pending', now() from guest_journey_rules u where u.id = ${rule.id} and u.status = 'active'
+      on conflict (booking_id, rule_id) do update set executed_at = now(), skip_reason = null, scheduled_for = excluded.scheduled_for, updated_at = now()
+        where r.status = 'pending' and r.executed_at is null
+      returning id`),
+  );
+  return r?.id ?? null;
+}
+
+/**
+ * A process stopped between taking a run and writing down the result. The
+ * message and the notification are stored before anything leaves, so their
+ * absence means nothing was sent and the run is free again.
+ */
+async function recover(rule: AutomationRule, b: BookingFacts, due: Date, runId: string, claimedAt: Date, now: Date): Promise<Outcome> {
+  const db = requireDb();
+  const since = new Date(claimedAt.getTime() - 60_000).toISOString();
+  if (rule.action === "send_message") {
+    const [m] = rowsOf<{ id: string }>(
+      await db.execute(sql`
+        select m.id from conversation_messages m
+         where m.organization_id = ${rule.organizationId} and m.thread_id = ${b.threadId} and m.origin = 'automation' and m.created_at >= ${since}::timestamptz
+           and not exists (select 1 from guest_journey_runs r where r.message_id = m.id)
+         order by m.created_at limit 1`),
+    );
+    if (m) {
+      await finishRun(runId, { status: "executed", messageId: m.id });
+      return "executed";
+    }
+  }
+  if (rule.action === "notify_team") {
+    const [n] = rowsOf<{ id: string }>(
+      await db.execute(sql`select id from notification_queue where organization_id = ${rule.organizationId} and dedupe_key like ${`automation:${b.id}:${rule.id}:%`} limit 1`),
+    );
+    if (n) {
+      await finishRun(runId, { status: "executed", notificationQueueId: n.id });
+      return "executed";
+    }
+  }
+  await db.execute(sql`update guest_journey_runs set executed_at = null where id = ${runId} and status = 'pending' and executed_at = ${claimedAt.toISOString()}::timestamptz`);
+  if (isTooLate(rule.action, due, now)) {
+    return (await noteRun(rule, b.id, due, "skipped", `Its time passed more than ${GRACE_HOURS[rule.action]} hours ago.`)) ? "skipped" : null;
+  }
+  return act(rule, b, due);
+}
+
+async function act(rule: AutomationRule, b: BookingFacts, due: Date): Promise<Outcome> {
+  const db = requireDb();
+  const plan = await planAction(rule, b, due);
+  if (!plan.ok) {
+    const noted = await noteRun(rule, b.id, due, plan.retry ? "pending" : "skipped", plan.reason);
+    return noted && !plan.retry ? "skipped" : null;
+  }
+
+  if (plan.kind === "create_task") {
+    // The task and the run are written together. The code counter is shared, so try again when two took the same number.
+    for (let attempt = 0; ; attempt++) {
+      const taskCode = buildTaskCode((await nextDailyCounter("OPS")) + attempt);
+      try {
+        return await db.transaction(async (tx) => {
+          const runId = await claimRun(tx, rule, b.id, due);
+          if (!runId) return null;
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`automation-task:${b.villaId}:${plan.date}`}))`);
+          const open = await openTaskFor(tx, rule, b.villaId, plan.date);
+          if (open) {
+            await tx.update(guestJourneyRuns).set({ status: "skipped", skipReason: `A task like this already exists for that day: ${open}.` }).where(eq(guestJourneyRuns.id, runId));
+            return "skipped" as const;
+          }
+          // An assignee who has left the company gets nothing; the task stays open.
+          const [who] = rule.config.assigneeId
+            ? rowsOf<{ id: string }>(await tx.execute(sql`select id from app_users where id = ${rule.config.assigneeId} and organization_id = ${rule.organizationId}`))
+            : [];
+          const [task] = await tx
+            .insert(operationTasks)
+            .values({
+              organizationId: rule.organizationId,
+              taskCode,
+              title: plan.title.slice(0, 200),
+              category: rule.config.category ?? "housekeeping",
+              priority: rule.config.priority ?? "normal",
+              source: "system",
+              villaId: b.villaId,
+              bookingId: b.id,
+              guestId: b.guestId,
+              scheduledFor: plan.date,
+              dueAt: due,
+              assignedTo: who?.id ?? null,
+              status: who ? "scheduled" : "open",
+            })
+            .returning({ id: operationTasks.id });
+          await tx.update(guestJourneyRuns).set({ status: "executed", taskId: task.id }).where(eq(guestJourneyRuns.id, runId));
+          return "executed" as const;
+        });
+      } catch (err) {
+        if (!isUniqueViolation(err) || attempt >= 4) throw err;
+      }
+    }
+  }
+
+  const runId = await claimRun(db, rule, b.id, due);
+  if (!runId) return null;
+  if (plan.kind === "notify_team") {
+    let first: string | null = null;
+    for (const role of NOTIFY_ROLES) {
+      const sent = await queueNotification({
+        organizationId: rule.organizationId,
+        channel: "in_app",
+        templateKey: "automation_notice",
+        title: plan.title,
+        body: plan.body,
+        priority: "normal",
+        recipientType: "role",
+        payload: { recipientRole: role, villaId: b.villaId, href: `/dashboard/bookings/${b.id}` },
+        dedupeKey: `automation:${b.id}:${rule.id}:${role}`,
+      });
+      first ??= sent?.notificationId ?? null;
+    }
+    await finishRun(runId, { status: "executed", notificationQueueId: first });
+    return "executed";
+  }
+  const queued = await queueMessage({
+    organizationId: rule.organizationId,
+    threadId: plan.threadId,
+    text: plan.text,
+    origin: "automation",
+    sendAfter: new Date(Date.now() + SEND_DELAY_MS),
+  });
+  if (!queued.ok) {
+    await finishRun(runId, { status: "skipped", skipReason: queued.error });
+    return "skipped";
+  }
+  await finishRun(runId, { status: "executed", messageId: queued.messageId });
+  // Paused while we were writing: take it back.
+  const [now] = await db.select({ status: guestJourneyRules.status }).from(guestJourneyRules).where(eq(guestJourneyRules.id, rule.id));
+  if (now?.status !== "active") await stopUnsent(rule.organizationId, { ruleId: rule.id }, "The rule was paused.");
+  return "executed";
+}
+
+async function runOrgAutomations(organizationId: string, now: Date) {
+  const out = { executed: 0, skipped: 0, failed: 0 };
+  const db = requireDb();
+  if (!(await getWorkTools(organizationId)).automations) {
+    await stopUnsent(organizationId, {}, "Automations were switched off.");
+    return out;
+  }
+  await stopUnsent(organizationId, { cancelledBookings: true }, "The booking was cancelled.");
+  const rows = await db
+    .select()
+    .from(guestJourneyRules)
+    .where(and(eq(guestJourneyRules.organizationId, organizationId), eq(guestJourneyRules.status, "active"), ne(guestJourneyRules.actionType, "suggestion")));
+  if (rows.length === 0) return out;
+  const facts = await loadBookingFacts(organizationId, now);
+  const runs = await db
+    .select({ id: guestJourneyRuns.id, ruleId: guestJourneyRuns.ruleId, bookingId: guestJourneyRuns.bookingId, status: guestJourneyRuns.status, executedAt: guestJourneyRuns.executedAt })
+    .from(guestJourneyRuns)
+    .where(inArray(guestJourneyRuns.ruleId, rows.map((r) => r.id)));
+  const done = new Map(runs.map((r) => [`${r.bookingId}:${r.ruleId}`, r]));
+
+  for (const row of rows) {
+    const rule = toAutomationRule(row);
+    const activated = row.activatedAt;
+    if (!activated) continue;
+    for (const b of facts) {
+      const run = done.get(`${b.id}:${rule.id}`);
+      if (run && run.status !== "pending") continue;
+      const at = eventAt(rule.event, b);
+      if (!at || !matchesConditions(rule.conditions, b)) continue;
+      const due = dueAt(rule.event, rule.delay, at, b);
+      // Only what happens, and falls due, after the rule was switched on.
+      if (at <= activated || due <= activated || due > now) continue;
+      try {
+        let outcome: Outcome = null;
+        if (run?.executedAt) {
+          if (Date.now() - run.executedAt.getTime() > STALE_CLAIM_MS) outcome = await recover(rule, b, due, run.id, run.executedAt, now);
+        } else if (isTooLate(rule.action, due, now)) {
+          const plan = run ? await planAction(rule, b, due) : null;
+          const why = plan && !plan.ok ? plan.reason : `Its time passed more than ${GRACE_HOURS[rule.action]} hours ago.`;
+          if (await noteRun(rule, b.id, due, "skipped", why)) outcome = "skipped";
+        } else {
+          outcome = await act(rule, b, due);
+        }
+        if (outcome) out[outcome]++;
+        if (outcome === "executed") {
+          await recordAuditEvent({ organizationId, actorUserId: null, action: "automation.rule.acted", entityType: "guest_journey_rule", entityId: rule.id, after: { bookingId: b.id, action: rule.action } });
+        }
+      } catch (err) {
+        out.failed++;
+        logger.error("automation not carried out", { area: "guest-journey.automation", ruleId: rule.id, bookingId: b.id, error: err instanceof Error ? err.name : "unknown" });
+        await noteRun(rule, b.id, due, "pending", "Something went wrong on our side. It will be tried again.");
+      }
+    }
+  }
+  return out;
+}
+
+export async function runAutomations(now: Date = new Date()): Promise<{ executed: number; skipped: number; failed: number }> {
+  const total = { executed: 0, skipped: 0, failed: 0 };
+  if (!getDb()) return total;
+  for (const organizationId of await listJobOrganizationIds()) {
+    try {
+      const r = await runOrgAutomations(organizationId, now);
+      total.executed += r.executed;
+      total.skipped += r.skipped;
+      total.failed += r.failed;
+    } catch (err) {
+      total.failed++;
+      logger.error("automations not run for a company", { area: "guest-journey.automation", organizationId, error: err instanceof Error ? err.name : "unknown" });
+    }
+  }
+  return total;
 }

@@ -4,12 +4,24 @@ import { Kpi } from "@/components/dashboard/primitives";
 import { Badge } from "@/components/ui/badge";
 import { listGuestJourneyRules } from "@/features/guest-journey/services";
 import { GuestJourneyRuleAddButton } from "@/components/guest-journey/rule-add-button";
+import { AutomationList } from "@/components/guest-journey/automation-pages";
+import { ToolSwitch } from "@/components/calendar/tool-switch";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getWorkTools, NO_TOOLS } from "@/features/workspace/tools";
+import { safeQuery } from "@/lib/development/safe-query";
 
 export const metadata = { title: "Journey rules" };
 export const dynamic = "force-dynamic";
 
 export default async function JourneyRulesList() {
-  const rules = await listGuestJourneyRules();
+  const organizationId = await requireOrgId();
+  const [tools, ctx] = await Promise.all([
+    safeQuery("guest-journey.tools", getWorkTools(organizationId), NO_TOOLS),
+    getCurrentUserContext(),
+  ]);
+  if (tools.automations) return <AutomationList />;
+  const rules = (await listGuestJourneyRules()).filter((r) => r.actionType === "suggestion");
   const activeCount = rules.filter((r) => r.status === "active").length;
   const pausedCount = rules.filter((r) => r.status === "paused").length;
   return (
@@ -27,6 +39,7 @@ export default async function JourneyRulesList() {
           </p>
         </div>
         <div className="actions">
+          {hasPermission(ctx, "channels.write") && <ToolSwitch tool="automations" on label="Try automations" />}
           <GuestJourneyRuleAddButton />
         </div>
       </div>
