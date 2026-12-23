@@ -1,6 +1,6 @@
 import "server-only";
 
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { getTurnoverPolicy } from "./turnover-policy";
 import { inspectBufferMinutes } from "./inspection-pure";
@@ -26,6 +26,12 @@ export async function collectTurnoverSlaFlags(
   if (!db) return [];
   const policy = await getTurnoverPolicy(organizationId);
   const today = localDate(now);
+  // A cleaning finished as a task counts, even if nobody moved the board card.
+  const cleanedByTask = (day: SQL) => sql`(
+        EXISTS (SELECT 1 FROM operation_tasks d WHERE d.villa_id = v.id AND d.organization_id = ${organizationId}::uuid
+                 AND d.category = 'housekeeping' AND d.status IN ('completed', 'approved') AND d.scheduled_for = ${day})
+        AND NOT EXISTS (SELECT 1 FROM operation_tasks o WHERE o.villa_id = v.id AND o.organization_id = ${organizationId}::uuid
+                 AND o.category = 'housekeeping' AND o.status NOT IN ('completed', 'approved', 'cancelled') AND o.scheduled_for = ${day}))`;
   const rows = rowsOf<{
     turnover_id: string | null;
     villa_id: string;
@@ -39,7 +45,8 @@ export async function collectTurnoverSlaFlags(
   }>(
     await db.execute(sql`
       SELECT t.id::text AS turnover_id, v.id::text AS villa_id, v.unit_code AS villa_code,
-             ${today}::text AS turnover_date, t.status, t.started_at::text AS started_at,
+             ${today}::text AS turnover_date,
+             CASE WHEN coalesce(t.status, 'todo') IN ('todo', 'in-progress') AND ${cleanedByTask(sql`${today}::date`)} THEN 'done' ELSE t.status END AS status, t.started_at::text AS started_at,
              t.inspected_at::text AS inspected_at, t.inspection_result,
              EXISTS (SELECT 1 FROM bookings nb
                       WHERE nb.villa_id = v.id AND nb.organization_id = ${organizationId}::uuid
@@ -60,6 +67,7 @@ export async function collectTurnoverSlaFlags(
        WHERE t.turnover_date < ${today}::date
          AND t.turnover_date >= (${today}::date - 3)
          AND t.status <> 'done'
+         AND NOT (t.status IN ('todo', 'in-progress') AND ${cleanedByTask(sql`t.turnover_date`)})
        LIMIT 500`),
   );
   const inputs: TurnoverSlaInput[] = rows.map((r) => ({

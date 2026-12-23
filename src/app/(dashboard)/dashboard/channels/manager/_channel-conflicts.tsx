@@ -27,7 +27,7 @@ function ConflictCard({ c, canWrite, canCancel }: { c: ChannelConflict; canWrite
     return r.ok ? { ok: true, text: done } : { ok: false, text: r.error };
   };
   return (
-    <li className="card card-pad ch-villa is-stopped">
+    <li id={`conflict-${c.id}`} className="card card-pad ch-villa is-stopped scroll-mt-20">
       <div className="ch-row">
         <AlertTriangle aria-hidden className="w-5 h-5 text-danger" />
         <strong className="ch-name">{c.villaName}: two bookings for the same nights</strong>

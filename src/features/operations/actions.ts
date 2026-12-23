@@ -19,6 +19,7 @@ import {
 } from "@/lib/db/schema/operations";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { bookings } from "@/lib/db/schema/bookings";
+import { appUsers } from "@/lib/db/schema/identity";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
@@ -243,6 +244,14 @@ export async function assignOperationTaskAction(
     )
     .limit(1);
   if (!before) return { ok: false, error: "Task not found." };
+
+  // TENANCY: the assignee id comes from the form.
+  const [assignee] = await db
+    .select({ id: appUsers.id })
+    .from(appUsers)
+    .where(and(eq(appUsers.id, parsed.data.assignedTo), eq(appUsers.organizationId, organizationId)))
+    .limit(1);
+  if (!assignee) return { ok: false, error: "Assignee not found." };
 
   await db
     .update(operationTasks)

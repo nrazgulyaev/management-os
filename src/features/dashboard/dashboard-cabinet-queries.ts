@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { getOperationsKpis } from "@/features/operations/operations-cabinet-queries";
+import { baliDate } from "@/features/availability/villa-availability";
 import { requireOrgId } from "@/features/auth/require-org";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
@@ -94,10 +95,10 @@ export async function getPortfolioMetrics(): Promise<PortfolioMetrics> {
         revenue_mtd_usd: string;
       }>(sql`
     WITH yr AS (
-      SELECT date_trunc('year', CURRENT_DATE)::date AS year_start
+      SELECT date_trunc('year', (now() AT TIME ZONE 'Asia/Makassar')::date)::date AS year_start
     ),
     mt AS (
-      SELECT date_trunc('month', CURRENT_DATE)::date AS month_start
+      SELECT date_trunc('month', (now() AT TIME ZONE 'Asia/Makassar')::date)::date AS month_start
     )
     SELECT
       (SELECT COUNT(*)::text FROM villas
@@ -184,7 +185,7 @@ export async function getRevenueByChannel(monthsBack = 1): Promise<ChannelMixRow
           LEFT JOIN booking_channels bc ON bc.id = b.channel_id
          WHERE b.status IN ('confirmed','checked_in','checked_out')
            AND b.organization_id = ${orgId}
-           AND b.check_in >= (date_trunc('month', CURRENT_DATE) - (${monthsBack - 1} || ' months')::interval)::date
+           AND b.check_in >= (date_trunc('month', (now() AT TIME ZONE 'Asia/Makassar')::date) - (${monthsBack - 1} || ' months')::interval)::date
          GROUP BY 1
          ORDER BY SUM(${GROSS_USD_B}) DESC NULLS LAST
          LIMIT 6
@@ -224,7 +225,7 @@ export async function getMonthlyRevenueStrip(months = 6): Promise<MonthlyRevenue
           FROM bookings b
          WHERE b.status IN ('confirmed','checked_in','checked_out')
            AND b.organization_id = ${orgId}
-           AND b.check_in >= (date_trunc('month', CURRENT_DATE) - (${months - 1} || ' months')::interval)::date
+           AND b.check_in >= (date_trunc('month', (now() AT TIME ZONE 'Asia/Makassar')::date) - (${months - 1} || ' months')::interval)::date
          GROUP BY 1
          ORDER BY 1 ASC
       `);
@@ -285,7 +286,7 @@ export async function getOwnersYtdPayouts(top = 3): Promise<OwnerPayoutRow[]> {
         FROM bookings b
        WHERE b.status IN ('confirmed','checked_in','checked_out')
          AND b.organization_id = ${orgId}
-         AND b.check_in >= date_trunc('year', CURRENT_DATE)::date
+         AND b.check_in >= date_trunc('year', (now() AT TIME ZONE 'Asia/Makassar')::date)::date
        GROUP BY b.villa_id
     ),
     owner_payout AS (
@@ -389,14 +390,14 @@ export async function getPortfolioProjects(): Promise<PortfolioProjectRow[]> {
                 FROM bookings b
                WHERE b.villa_id = v.id
                  AND b.status IN ('confirmed','checked_in','checked_out')
-                 AND b.check_in >= date_trunc('year', CURRENT_DATE)::date)
+                 AND b.check_in >= date_trunc('year', (now() AT TIME ZONE 'Asia/Makassar')::date)::date)
            ), 0)::text AS booked_nights_ytd,
            COALESCE(SUM(
              (SELECT COALESCE(SUM(${GROSS_USD_B}), 0)
                 FROM bookings b
                WHERE b.villa_id = v.id
                  AND b.status IN ('confirmed','checked_in','checked_out')
-                 AND b.check_in >= date_trunc('year', CURRENT_DATE)::date)
+                 AND b.check_in >= date_trunc('year', (now() AT TIME ZONE 'Asia/Makassar')::date)::date)
            ), 0)::text AS revenue_ytd_usd
       FROM projects p
       LEFT JOIN villas v ON v.project_id = p.id
@@ -456,7 +457,7 @@ export async function getTodaySchedule(date?: string): Promise<TodayScheduleRow[
   if (!db) return [];
   const orgId = await requireOrgId().catch(() => null);
   if (!orgId) return [];
-  const today = date ?? new Date().toISOString().slice(0, 10);
+  const today = date ?? baliDate();
   const rows = await db.execute<{
     kind: string;
     villa_code: string;

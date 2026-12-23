@@ -1,8 +1,10 @@
 import "server-only";
 
 import { and, asc, eq, gte, inArray, lte, isNull, sql } from "drizzle-orm";
-import { getDb } from "@/lib/db/client";
+import { getDb, rowsOf } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { baliDate } from "@/features/availability/villa-availability";
+import { cleaningState, type CleaningState } from "./desk-pure";
 import { bookings, guests } from "@/lib/db/schema/bookings";
 import { villas, projects as projectsTable } from "@/lib/db/schema/projects";
 import { villaReadinessStates } from "@/lib/db/schema/availability";
@@ -58,10 +60,6 @@ export interface ReadinessSummary {
   totalOpenBlockers: number;
 }
 
-function ymd(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
 function safeGuestDisplayName(
   fullName: string | null,
   email: string | null,
@@ -94,7 +92,7 @@ export async function listArrivalReadiness(
   // this every org's arrivals would leak into the readiness board.
   const organizationId = await requireOrgId();
 
-  const day = ymd(date);
+  const day = baliDate(date);
 
   const arrivalRows = await db
     .select({
@@ -288,4 +286,96 @@ export function summarizeReadiness(rows: ReadinessRow[]): ReadinessSummary {
     villasBlocked,
     totalOpenBlockers,
   };
+}
+
+/** A villa's cleaning on one Bali day, from the tasks, the turnover board and the readiness flag. */
+export interface VillaCleaning {
+  villaId: string;
+  villaCode: string;
+  state: CleaningState;
+  arrivalToday: boolean;
+  departureToday: boolean;
+  /** The open housekeeping task, when there is one. */
+  taskId: string | null;
+  turnoverId: string | null;
+  /** Status of that task, else of the turnover card. */
+  status: string | null;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  openTasks: number;
+}
+
+export async function listVillaCleaning(date: Date): Promise<VillaCleaning[]> {
+  const db = getDb();
+  if (!db) return [];
+  const organizationId = await requireOrgId();
+  const day = baliDate(date);
+  const rows = rowsOf<{
+    villa_id: string;
+    villa_code: string;
+    arrival: boolean;
+    departure: boolean;
+    task_id: string | null;
+    task_status: string | null;
+    task_assignee: string | null;
+    open_tasks: number | null;
+    task_done: boolean;
+    turnover_id: string | null;
+    turnover_status: string | null;
+    turnover_assignee: string | null;
+    assignee_name: string | null;
+    readiness: string | null;
+  }>(
+    await db.execute(sql`
+      SELECT v.id::text AS villa_id, v.unit_code AS villa_code,
+             EXISTS (SELECT 1 FROM bookings b WHERE b.villa_id = v.id AND b.organization_id = ${organizationId}
+                      AND b.check_in = ${day}::date AND b.status IN ('confirmed', 'tentative', 'checked_in')) AS arrival,
+             EXISTS (SELECT 1 FROM bookings b WHERE b.villa_id = v.id AND b.organization_id = ${organizationId}
+                      AND b.check_out = ${day}::date AND b.status IN ('confirmed', 'checked_in', 'checked_out')) AS departure,
+             task.id::text AS task_id, task.status AS task_status, task.assigned_to::text AS task_assignee,
+             task.open_tasks,
+             EXISTS (SELECT 1 FROM operation_tasks d WHERE d.villa_id = v.id AND d.organization_id = ${organizationId}
+                      AND d.category = 'housekeeping' AND d.status IN ('completed', 'approved')
+                      AND coalesce(d.scheduled_for, (d.due_at AT TIME ZONE 'Asia/Makassar')::date) = ${day}::date) AS task_done,
+             t.id::text AS turnover_id, t.status AS turnover_status, t.assignee_user_id::text AS turnover_assignee,
+             u.full_name AS assignee_name,
+             r.readiness_status AS readiness
+        FROM villas v
+        JOIN projects p ON p.id = v.project_id AND p.organization_id = ${organizationId}
+        LEFT JOIN LATERAL (
+          SELECT o.id, o.status, o.assigned_to, (count(*) OVER ())::int AS open_tasks
+            FROM operation_tasks o
+            LEFT JOIN bookings ob ON ob.id = o.booking_id
+           WHERE o.villa_id = v.id AND o.organization_id = ${organizationId}
+             AND o.category = 'housekeeping' AND o.status NOT IN ('completed', 'approved', 'cancelled')
+             AND coalesce(o.scheduled_for, (o.due_at AT TIME ZONE 'Asia/Makassar')::date)
+                 BETWEEN ${day}::date - 7 AND ${day}::date
+             AND coalesce(ob.status, '') <> 'cancelled'
+           ORDER BY coalesce(o.scheduled_for, (o.due_at AT TIME ZONE 'Asia/Makassar')::date), o.due_at
+           LIMIT 1) task ON true
+        LEFT JOIN turnovers t ON t.villa_id = v.id AND t.turnover_date = ${day}::date
+        LEFT JOIN app_users u ON u.id = coalesce(task.assigned_to, t.assignee_user_id) AND u.organization_id = ${organizationId}
+        LEFT JOIN villa_readiness_states r ON r.villa_id = v.id AND r.effective_to IS NULL
+       WHERE v.status <> 'archived'
+       ORDER BY v.unit_code`),
+  );
+  return rows.map((r) => ({
+    villaId: r.villa_id,
+    villaCode: r.villa_code,
+    state: cleaningState({
+      readiness: r.readiness,
+      turnoverStatus: r.turnover_status,
+      openTask: r.task_id !== null,
+      taskDone: r.task_done,
+      departureToday: r.departure,
+    }),
+    arrivalToday: r.arrival,
+    departureToday: r.departure,
+    taskId: r.task_id,
+    turnoverId: r.turnover_id,
+    status: r.task_id ? r.task_status : r.turnover_status,
+    assigneeId: r.task_id ? r.task_assignee : r.turnover_assignee,
+    assigneeName: r.assignee_name,
+    openTasks: r.open_tasks ?? 0,
+  }));
 }

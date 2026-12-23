@@ -65,6 +65,9 @@ export interface AttentionItem {
   /** Money at stake in minor units (2 implied decimals), or null. */
   moneyMinor: number | null;
   currency: string | null;
+  /** Villa code and guest, for the sources the manager's desk lists. */
+  villa?: string | null;
+  guest?: string | null;
   /** State snapshot; changes when the issue materially changes. */
   fingerprint: string;
 }

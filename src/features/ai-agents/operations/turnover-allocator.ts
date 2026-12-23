@@ -1,4 +1,5 @@
 import "server-only";
+import { baliDate } from "@/features/availability/villa-availability";
 
 /**
  * W4 mgmt-04 — turnover-allocator agent.
@@ -64,7 +65,7 @@ export async function run(input: TurnoverAllocatorInput): Promise<TurnoverAlloca
     .innerJoin(projects, eq(projects.id, villas.projectId))
     .where(
       and(
-        eq(turnovers.turnoverDate, sql`CURRENT_DATE`),
+        eq(turnovers.turnoverDate, baliDate()),
         isNull(turnovers.assigneeUserId),
         eq(projects.organizationId, input.organizationId),
       ),
