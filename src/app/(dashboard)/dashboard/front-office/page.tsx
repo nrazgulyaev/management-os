@@ -13,6 +13,7 @@ import { loadFrontOfficeCopilotOutputs } from "@/lib/development/server/ai/front
 import { isAgentEnabledForCurrentOrg } from "@/features/ai-agents/is-agent-enabled-for-org";
 import { mapPoolAll } from "@/lib/db/map-pool";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { baliDate } from "@/features/availability/villa-availability";
 
 /**
  * Phase 2.4 mgmt-03 — Front-office "today board" wiring.
@@ -30,9 +31,6 @@ export const dynamic = "force-dynamic";
 
 const TZ = "Asia/Makassar"; // WITA — front desk local time
 
-function ymd(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
 function isoDaysBetween(aIso: string, bIso: string): number {
   const a = new Date(aIso + "T00:00:00Z").getTime();
   const b = new Date(bIso + "T00:00:00Z").getTime();
@@ -210,7 +208,7 @@ function EmptyCol({ label }: { label: string }) {
 
 export default async function FrontOfficeTodayPage() {
   const today = new Date();
-  const todayIso = ymd(today);
+  const todayIso = baliDate(today);
 
   const [arrivals, departures, inHouse, openRequests, copilotOutputs, copilotEnabled] =
     await mapPoolAll([

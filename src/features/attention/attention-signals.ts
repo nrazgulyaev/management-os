@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
+import { baliDate } from "@/features/availability/villa-availability";
 import {
   itemKey,
   type AttentionItem,
@@ -29,6 +30,8 @@ interface Row {
   currency: string | null;
   fingerprint: string | null;
   sev?: string | null;
+  villa?: string | null;
+  guest?: string | null;
 }
 
 function toItems(
@@ -52,6 +55,8 @@ function toItems(
       moneyMinor: money !== null && Number.isFinite(money) && money > 0 ? money : null,
       currency: r.currency,
       fingerprint: r.fingerprint ?? "",
+      villa: r.villa ?? null,
+      guest: r.guest ?? null,
     };
   });
 }
@@ -114,14 +119,15 @@ async function stuckStatements(db: Db, org: string) {
 }
 
 /** Payout lines failed, or pending/approved and past their date / a week old. */
-async function stuckPayouts(db: Db, org: string) {
+async function stuckPayouts(db: Db, org: string, now: Date) {
+  const today = baliDate(now);
   const rows = rowsOf<Row>(
     await db.execute(sql`
       SELECT pl.id::text AS id,
              o.display_name || ' · payout ' || pl.status AS title,
              CASE
                WHEN pl.status = 'failed' THEN 'Payout failed'
-               WHEN pl.scheduled_for IS NOT NULL AND pl.scheduled_for < current_date THEN 'Past its scheduled date'
+               WHEN pl.scheduled_for IS NOT NULL AND pl.scheduled_for < ${today}::date THEN 'Past its scheduled date'
                ELSE 'Not paid after a week' END AS detail,
              floor(extract(epoch FROM (now() - coalesce(pl.scheduled_for::timestamptz, pl.updated_at))) / 86400)::int AS age_days,
              pl.amount_minor::text AS money_minor,
@@ -133,7 +139,7 @@ async function stuckPayouts(db: Db, org: string) {
        WHERE pl.organization_id = ${org}
          AND (pl.status = 'failed'
               OR (pl.status IN ('pending', 'approved')
-                  AND ((pl.scheduled_for IS NOT NULL AND pl.scheduled_for < current_date)
+                  AND ((pl.scheduled_for IS NOT NULL AND pl.scheduled_for < ${today}::date)
                        OR pl.created_at < now() - interval '7 days')))
        LIMIT 100`),
   );
@@ -149,18 +155,23 @@ async function stuckPayouts(db: Db, org: string) {
 }
 
 /** Confirmed non-OTA bookings checking in within a week (or already in) with money still owed. */
-async function unpaidBookings(db: Db, org: string) {
+async function unpaidBookings(db: Db, org: string, now: Date) {
+  const today = baliDate(now);
   const rows = rowsOf<Row>(
     await db.execute(sql`
       SELECT b.id::text AS id,
              b.booking_code || ' · check-in ' || to_char(b.check_in, 'DD Mon') AS title,
              'Confirmed, balance not received' AS detail,
-             greatest(0, (current_date - b.created_at::date))::int AS age_days,
+             greatest(0, (${today}::date - (b.created_at AT TIME ZONE 'Asia/Makassar')::date))::int AS age_days,
              round((b.gross_amount - coalesce(paid.total, 0)) * 100)::text AS money_minor,
              b.currency,
              b.status || '|' || to_char(b.check_in, 'YYYY-MM-DD') AS fingerprint,
-             (b.check_in - current_date)::text AS sev
+             (b.check_in - ${today}::date)::text AS sev,
+             v.unit_code AS villa,
+             g.full_name AS guest
         FROM bookings b
+        LEFT JOIN villas v ON v.id = b.villa_id
+        LEFT JOIN guests g ON g.id = b.guest_id
         LEFT JOIN booking_channels c ON c.id = b.channel_id
         LEFT JOIN LATERAL (
           SELECT sum(bp.amount) AS total FROM booking_payments bp
@@ -169,10 +180,11 @@ async function unpaidBookings(db: Db, org: string) {
        WHERE b.organization_id = ${org}
          AND b.status = 'confirmed'
          AND coalesce(c.type, 'direct') <> 'ota'
-         AND b.check_in <= current_date + 7
-         AND b.check_out >= current_date
+         AND b.check_in <= ${today}::date + 7
+         AND b.check_out >= ${today}::date
          AND b.gross_amount > 0
          AND b.gross_amount - coalesce(paid.total, 0) > 0.5
+       ORDER BY b.check_in
        LIMIT 100`),
   );
   const untilCheckIn = new Map(rows.map((r) => [r.id, Number(r.sev)]));
@@ -400,8 +412,8 @@ async function commitmentsDue(db: Db, org: string) {
 }
 
 /** Same-day turnovers not started / not inspected / not ready by the org turnover policy. */
-async function turnoversAtRisk(_db: Db, org: string): Promise<AttentionItem[]> {
-  const flags = await collectTurnoverSlaFlags(org);
+async function turnoversAtRisk(_db: Db, org: string, now: Date): Promise<AttentionItem[]> {
+  const flags = await collectTurnoverSlaFlags(org, now);
   // Snooze/dismiss actions require a uuid entity id; a villa-day has none when the
   // board row was never created, so derive a stable uuid from (villa, date).
   const uuidOf = (villaId: string, date: string) => {
@@ -452,10 +464,14 @@ export interface SignalResult {
   failedSources: string[];
 }
 
-export async function collectAttentionItems(organizationId: string): Promise<SignalResult> {
+export async function collectAttentionItems(
+  organizationId: string,
+  opts: { only?: AttentionKind[]; now?: Date } = {},
+): Promise<SignalResult> {
   const db = getDb();
   if (!db) return { items: [], failedSources: ["database"] };
-  const sources: [string, (db: Db, org: string) => Promise<AttentionItem[]>][] = [
+  const now = opts.now ?? new Date();
+  const all: [AttentionKind, (db: Db, org: string, now: Date) => Promise<AttentionItem[]>][] = [
     ["statement_disputed", disputedStatements],
     ["statement_stuck", stuckStatements],
     ["payout_stuck", stuckPayouts],
@@ -471,7 +487,8 @@ export async function collectAttentionItems(organizationId: string): Promise<Sig
     ["turnover_at_risk", turnoversAtRisk],
     ["channel_alert", channelProblems],
   ];
-  const settled = await Promise.allSettled(sources.map(([, fn]) => fn(db, organizationId)));
+  const sources = all.filter(([kind]) => !opts.only || opts.only.includes(kind));
+  const settled = await Promise.allSettled(sources.map(([, fn]) => fn(db, organizationId, now)));
   const items: AttentionItem[] = [];
   const failedSources: string[] = [];
   settled.forEach((r, i) => {

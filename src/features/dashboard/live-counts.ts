@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, sql, gte } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
+import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
 import { requireOrgId } from "@/features/auth/require-org";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { owners } from "@/lib/db/schema/ownership";
@@ -28,10 +29,8 @@ export async function getLiveDashboardCounts(): Promise<LiveCounts | null> {
   // their project; owners via owners.organization_id (mig 0173).
   const organizationId = await requireOrgId();
 
-  const today = new Date().toISOString().slice(0, 10);
-  const fourteenDays = new Date();
-  fourteenDays.setDate(fourteenDays.getDate() + 14);
-  const horizon = fourteenDays.toISOString().slice(0, 10);
+  const today = baliDate();
+  const horizon = addDaysIso(today, 14);
 
   const [p] = await db
     .select({ c: sql<number>`count(*)` })
