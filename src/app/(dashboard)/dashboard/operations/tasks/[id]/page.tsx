@@ -26,6 +26,11 @@ import { getCurrentUserContext, hasPermission } from "@/features/auth/permission
 import { listAppUsers } from "@/features/auth/users-service";
 import { TaskAssignControl } from "@/components/operations/task-assign-control";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { requireOrgId } from "@/features/auth/require-org";
+import { listSharablePhotos } from "@/features/operations/owner-photos";
+import { createSignedDownloadUrl } from "@/features/attachments/storage";
+import { OwnerPhotoShare } from "@/components/operations/owner-photo-share";
+import { safeQuery } from "@/lib/development/safe-query";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Operations · Task" };
@@ -58,6 +63,14 @@ export default async function OperationTaskDetail({
       () => (canLogMaterial ? listInventoryLocations() : Promise.resolve([])),
       () => (canManage ? listAppUsers() : Promise.resolve([])),
     ] as const, 4);
+
+  const sharable = canApprove ? await safeQuery("task.owner-photos", listSharablePhotos(await requireOrgId(), id), null) : null;
+  const ownerPhotos =
+    sharable &&
+    (await mapPoolAll(
+      sharable.map((p) => async () => ({ id: p.id, name: p.name, shared: p.shared, url: (await createSignedDownloadUrl(p.path))?.url ?? null })),
+      4,
+    ));
 
   return (
     <div className="flex flex-col gap-8">
@@ -164,6 +177,13 @@ export default async function OperationTaskDetail({
         </div>
         <AttachmentGallery attachments={attachments} />
       </div>
+
+      {ownerPhotos && ownerPhotos.length > 0 && (
+        <div>
+          <div className="label mb-2.5">Photos for the owner</div>
+          <OwnerPhotoShare taskId={task.id} photos={ownerPhotos} />
+        </div>
+      )}
 
       {canLogMaterial && (
         <div>
