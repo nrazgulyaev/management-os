@@ -47,7 +47,7 @@ import {
 } from "@/features/operations/actions";
 import { addBookingChargeAction } from "@/features/bookings/detail-actions";
 import { appendMessage } from "./services";
-import { handBack, isTakenOver, markTakenOver, TAKEOVER_SUMMARY } from "./takeover";
+import { handBack, takeOver } from "./takeover";
 
 const idSchema = z.string().uuid();
 
@@ -298,41 +298,9 @@ export async function takeOverConciergeSessionAction(
   if (!guard.ok) return guard;
   const { ctx } = guard;
 
-  const db = getDb();
-  if (!db) return { ok: false, error: "Database is not configured." };
-  const me = await getCurrentAppUser();
-
-  if (await isTakenOver(sessionId)) {
+  if (!(await takeOver(sessionId, ctx.organizationId!, await getCurrentAppUser()))) {
     return { ok: true, message: "This session is already with your team." };
   }
-  // Sessions are only active or archived: taking over is an acknowledged handoff.
-  if (!(await markTakenOver(sessionId))) {
-    await db.insert(guestAiHandoffs).values({
-      organizationId: ctx.organizationId,
-      guestAiConciergeSessionId: sessionId,
-      guestStayTokenId: ctx.guestStayTokenId,
-      bookingId: ctx.bookingId,
-      handoffType: "ask_human",
-      status: "acknowledged",
-      guestSummary: TAKEOVER_SUMMARY,
-      safetyFlags: { takeover: true } as never,
-      priority: "normal",
-    });
-  }
-
-  await noteOnThread(
-    sessionId,
-    `${me?.fullName ?? "A staff member"} has taken over this conversation.`,
-  );
-
-  await recordAuditEvent({
-    actorUserId: me?.id ?? null,
-    action: "concierge.session.takeover",
-    entityType: "concierge_session",
-    entityId: sessionId,
-    before: { status: ctx.status },
-    after: { takenOver: true },
-  });
 
   revalidatePath("/dashboard/concierge");
   return { ok: true, message: "You are now handling this session. The AI stays silent until you hand it back." };
