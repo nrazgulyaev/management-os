@@ -36,6 +36,7 @@ import {
   runDueGuestJourneyRules,
   runGuestJourneyRuleForBooking,
   runPostStayReviewRequests,
+  stopUnsent,
 } from "./runner";
 import {
   rebuildOwnerVisibleEventsForOwner,
@@ -138,7 +139,7 @@ export async function updateGuestJourneyRuleAction(
 
   // Tenancy guard: confirm the rule belongs to the caller's org before editing.
   const [owned] = await db
-    .select({ id: guestJourneyRules.id })
+    .select({ id: guestJourneyRules.id, actionType: guestJourneyRules.actionType })
     .from(guestJourneyRules)
     .where(
       and(
@@ -148,6 +149,7 @@ export async function updateGuestJourneyRuleAction(
     )
     .limit(1);
   if (!owned) return { ok: false, error: "Rule not found." };
+  if (owned.actionType !== "suggestion") return { ok: false, error: "Edit this automation in its builder." };
 
   // Build a PARTIAL set: only keys the user submitted. For nullable text
   // columns, a submitted-then-blanked value (which `cleaned` drops above) means
@@ -211,7 +213,7 @@ async function setRuleStatus(
   // Confirm the rule belongs to the caller's org before flipping its status; a
   // cross-org id reads as not-found.
   const [owned] = await db
-    .select({ id: guestJourneyRules.id })
+    .select({ id: guestJourneyRules.id, actionType: guestJourneyRules.actionType })
     .from(guestJourneyRules)
     .where(
       and(
@@ -221,6 +223,8 @@ async function setRuleStatus(
     )
     .limit(1);
   if (!owned) return { ok: false, error: "Rule not found." };
+  const automation = owned.actionType !== "suggestion";
+  if (automation && status === "active") return { ok: false, error: "Switch this automation on from its preview." };
   await db
     .update(guestJourneyRules)
     .set({ status, updatedAt: new Date() })
@@ -230,6 +234,7 @@ async function setRuleStatus(
         eq(guestJourneyRules.organizationId, organizationId),
       ),
     );
+  if (automation) await stopUnsent(organizationId, { ruleId: id }, status === "paused" ? "The rule was paused." : "The rule was removed.");
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: `guest_journey.rule.${status}`,

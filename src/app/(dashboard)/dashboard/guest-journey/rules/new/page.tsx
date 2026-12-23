@@ -1,10 +1,17 @@
 import Link from "next/link";
 import { CreateGuestJourneyRuleForm } from "@/components/guest-journey/create-rule-form";
+import { AutomationBuilderPage } from "@/components/guest-journey/automation-pages";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getWorkTools, NO_TOOLS } from "@/features/workspace/tools";
+import { safeQuery } from "@/lib/development/safe-query";
 
 export const metadata = { title: "New journey rule" };
 export const dynamic = "force-dynamic";
 
-export default function NewJourneyRulePage() {
+export default async function NewJourneyRulePage() {
+  const organizationId = await requireOrgId();
+  const tools = await safeQuery("guest-journey.tools", getWorkTools(organizationId), NO_TOOLS);
+  if (tools.automations) return <AutomationBuilderPage organizationId={organizationId} />;
   return (
     <>
       <div className="page-header">

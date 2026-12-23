@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
+import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { bookings } from "@/lib/db/schema/bookings";
 import {
@@ -205,5 +206,38 @@ export async function seedDefaultBookingAutomationRulesAction(
   const { createDefaultBookingAutomationRulesIfMissing } = await import("./services");
   await createDefaultBookingAutomationRulesIfMissing(organizationId);
   revalidatePath("/dashboard/integrations/automation");
+  return { ok: true };
+}
+
+const statusSchema = automationRuleIdSchema.extend({ on: z.enum(["true", "false"]) });
+
+/** Pause or resume a company's own task rule. Platform default rules are read-only. */
+export async function setBookingAutomationRuleStatusAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requirePermission("automation.write");
+  const parsed = statusSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { ok: false, error: "Invalid input." };
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database is not configured." };
+  const organizationId = await requireOrgId();
+  const me = await getCurrentAppUser();
+  const status = parsed.data.on === "true" ? "active" : "paused";
+  const rows = await db
+    .update(bookingAutomationRules)
+    .set({ status, updatedAt: new Date() })
+    .where(and(eq(bookingAutomationRules.id, parsed.data.id), ne(bookingAutomationRules.status, "archived"), automationRuleOwnedByOrg(organizationId)))
+    .returning({ id: bookingAutomationRules.id });
+  if (rows.length === 0) return { ok: false, error: "Rule not found, or it is a standard rule that cannot be changed." };
+  await recordAuditEvent({
+    organizationId,
+    actorUserId: me?.id ?? null,
+    action: `automation.rule.${status}`,
+    entityType: "booking_automation_rule",
+    entityId: parsed.data.id,
+  });
+  revalidatePath("/dashboard/integrations/automation");
+  revalidatePath("/dashboard/guest-journey/rules");
   return { ok: true };
 }

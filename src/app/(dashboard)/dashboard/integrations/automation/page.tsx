@@ -10,11 +10,15 @@ import {
   listBookingAutomationRules,
   listBookingAutomationRuns,
 } from "@/features/booking-automation/services";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getWorkTools, NO_TOOLS } from "@/features/workspace/tools";
+import { safeQuery } from "@/lib/development/safe-query";
 
 export const metadata = { title: "Booking automation" };
 export const dynamic = "force-dynamic";
 
 export default async function AutomationPage() {
+  const tools = await safeQuery("integrations.automation.tools", getWorkTools(await requireOrgId()), NO_TOOLS);
   const [rules, runs] = await Promise.all([
     listBookingAutomationRules(),
     listBookingAutomationRuns(),
@@ -34,7 +38,12 @@ export default async function AutomationPage() {
           </p>
         </div>
         <div className="actions">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {tools.automations && (
+              <Link href="/dashboard/guest-journey/rules" className="btn btn-secondary btn-sm min-h-11">
+                All automations
+              </Link>
+            )}
             <SeedDefaultRulesButton />
             <RunAutomationForRecentButton />
           </div>

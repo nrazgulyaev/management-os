@@ -1,4 +1,15 @@
 import { z } from "zod";
+import {
+  AUTOMATION_EVENTS,
+  givesAccess,
+  isDatedEvent,
+  unknownPlaceholders,
+  type ActionConfig,
+  type ActionType,
+  type AutomationEvent,
+  type Conditions,
+  type Delay,
+} from "./rules-pure";
 
 const journeyStageEnum = z.enum([
   "pre_arrival",
@@ -128,3 +139,130 @@ export const ownerCalendarPreferencesUpdateSchema = z.object({
 export type CreateGuestJourneyRuleInput = z.infer<
   typeof createGuestJourneyRuleSchema
 >;
+
+// ---------------------------------------------------------------------------
+// Automations
+// ---------------------------------------------------------------------------
+
+const count = (max: number) => z.coerce.number().int().min(0).max(max);
+const optionalCount = z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().int().min(1).max(365).optional());
+
+export const automationFormSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    name: z.string().trim().min(2, "Give the automation a name.").max(120),
+    event: z.enum(AUTOMATION_EVENTS),
+    delayMode: z.enum(["offset", "clock"]),
+    direction: z.enum(["before", "after"]),
+    value: count(60 * 24 * 60).default(0),
+    unit: z.enum(["minutes", "hours", "days"]).default("hours"),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 10:00.").default("10:00"),
+    villaIds: z.array(z.string().uuid()).max(500),
+    channels: z.array(z.string().max(60)).max(40),
+    languages: z.array(z.string().max(40)).max(40),
+    minNights: optionalCount,
+    maxNights: optionalCount,
+    guest: z.enum(["any", "new", "returning", "vip"]).default("any"),
+    action: z.enum(["send_message", "create_task", "notify_team"]),
+    templateId: z.string().uuid().optional(),
+    text: z.string().trim().max(2000).default(""),
+    title: z.string().trim().max(200).default(""),
+    body: z.string().trim().max(1000).default(""),
+    category: z.enum(["housekeeping", "maintenance", "inspection", "guest_request", "admin"]).default("housekeeping"),
+    priority: z.enum(["low", "normal", "high", "urgent"]).default("normal"),
+    assigneeId: z.string().uuid().optional(),
+  })
+  .superRefine((v, ctx) => {
+    const fail = (message: string) => ctx.addIssue({ code: "custom", message });
+    if (v.direction === "before" && !isDatedEvent(v.event) && v.value > 0)
+      fail("Only check-in and check-out are known in advance. Choose “after” for this event.");
+    const days = v.delayMode === "clock" ? v.value : (v.value * { minutes: 1, hours: 60, days: 1440 }[v.unit]) / 1440;
+    if (days > 60) fail("Choose at most 60 days.");
+    if (v.action === "send_message" && !v.templateId && !v.text) fail("Write the message or choose a template.");
+    if (v.action !== "send_message" && !v.title) fail("Give it a title.");
+    if (v.minNights && v.maxNights && v.minNights > v.maxNights) fail("The fewest nights is larger than the most.");
+    const texts = [v.text, v.title, v.body].join("\n");
+    const unknown = unknownPlaceholders(texts);
+    if (unknown.length) fail(`We cannot fill in ${unknown.map((u) => `{${u}}`).join(", ")}. Use the words listed under the text.`);
+    if (v.action === "send_message" && givesAccess(texts)) fail("Codes and passwords are never sent automatically. Remove them from the text.");
+  });
+
+export type AutomationForm = z.infer<typeof automationFormSchema>;
+
+export interface Recipe {
+  key: string;
+  name: string;
+  hint: string;
+  event: AutomationEvent;
+  delay: Delay;
+  action: ActionType;
+  config: ActionConfig;
+  conditions?: Conditions;
+}
+
+export const RECIPES: readonly Recipe[] = [
+  {
+    key: "welcome",
+    name: "Welcome after booking",
+    hint: "A thank-you as soon as a booking arrives.",
+    event: "booking_created",
+    delay: { kind: "offset", minutes: 10 },
+    action: "send_message",
+    config: { text: "Hello {guest_first_name}, thank you for booking {villa_name} from {check_in_date} to {check_out_date}. Write to us here if you have any questions." },
+  },
+  {
+    key: "arrival_info",
+    name: "Arrival information",
+    hint: "The day before check-in at 10:00.",
+    event: "check_in",
+    delay: { kind: "clock", days: -1, time: "10:00" },
+    action: "send_message",
+    config: { text: "Hello {guest_first_name}, we look forward to seeing you tomorrow. Check-in at {villa_name} is from {check_in_time}. Map: {map_link}\nWhat time do you expect to arrive?" },
+  },
+  {
+    key: "first_day",
+    name: "How is everything",
+    hint: "The day after check-in at 11:00, for stays of two nights or more.",
+    event: "check_in",
+    delay: { kind: "clock", days: 1, time: "11:00" },
+    action: "send_message",
+    config: { text: "Good morning {guest_first_name}. Is everything comfortable at {villa_name}? Tell us if anything is missing." },
+    conditions: { minNights: 2 },
+  },
+  {
+    key: "checkout_reminder",
+    name: "Check-out reminder",
+    hint: "The evening before check-out at 18:00.",
+    event: "check_out",
+    delay: { kind: "clock", days: -1, time: "18:00" },
+    action: "send_message",
+    config: { text: "Hello {guest_first_name}, a reminder that check-out tomorrow is by {check_out_time}. Do you need a driver or a later check-out?" },
+  },
+  {
+    key: "thank_you",
+    name: "Thank you and review request",
+    hint: "Three hours after check-out time.",
+    event: "check_out",
+    delay: { kind: "offset", minutes: 180 },
+    action: "send_message",
+    config: { text: "Thank you for staying at {villa_name}, {guest_first_name}. If you enjoyed it, a short review would help us very much." },
+  },
+  {
+    key: "checkout_cleaning",
+    name: "Cleaning task at check-out",
+    hint: "A cleaning task at check-out time, unless one is already planned.",
+    event: "check_out",
+    delay: { kind: "offset", minutes: 0 },
+    action: "create_task",
+    config: { title: "Check-out cleaning · {villa_name}", category: "housekeeping", priority: "normal" },
+  },
+];
+
+export const journeyStageFor = (event: AutomationEvent, delay: Delay) => {
+  const before = delay.kind === "offset" ? delay.minutes < 0 : delay.days < 0;
+  if (event === "check_in") return before ? "pre_arrival" : "arrival_day";
+  if (event === "check_out") return before ? "pre_checkout" : "checkout_day";
+  if (event === "guest_arrived") return "in_stay";
+  if (event === "booking_created" || event === "booking_cancelled") return "pre_arrival";
+  return "post_stay";
+};
