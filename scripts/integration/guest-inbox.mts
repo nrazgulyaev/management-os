@@ -99,7 +99,7 @@ loginAs(cleaner);
 check("2 a cleaner cannot open it", !(await inbox.loadConversationAction({ kind: "thread", id: tid })).ok);
 loginAs(concierge);
 opened = await inbox.loadConversationAction({ kind: "thread", id: tid });
-check("2 a concierge sees dates and guests but no money", opened.ok && opened.detail.guest?.booking?.adults === 2 && opened.detail.guest.booking.payment === null && !JSON.stringify(opened.detail).includes("$"), JSON.stringify(opened.ok && opened.detail.guest?.booking));
+check("2 a concierge sees the dates, the guests and what is left to pay", opened.ok && opened.detail.guest?.booking?.adults === 2 && opened.detail.guest.booking.payment?.state === "due");
 loginAs(A);
 opened = await inbox.loadConversationAction({ kind: "thread", id: tid });
 check("2 a director sees the payment state", opened.ok && opened.detail.guest?.booking?.payment?.state === "due", JSON.stringify(opened.ok && opened.detail.guest?.booking?.payment));
