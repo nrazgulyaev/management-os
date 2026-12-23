@@ -17,9 +17,10 @@
  * check against the per-org stored token. Fail-closed when either side
  * is missing.
  *
- * Refunds: NOT implemented yet — `refund()` throws an honest
- * not-supported error instead of pretending (Xendit refund coverage is
- * per-channel and needs its own design pass).
+ * Refunds: /v3/refunds by payment id. Cards, QRIS and most e-wallets can be
+ * refunded; virtual accounts and retail outlets cannot (see refund-channels.ts)
+ * and are returned by hand. A refund can stay PENDING: the result then comes
+ * as a `refund.succeeded` / `refund.failed` webhook.
  *
  * Money: this codebase stores ALL currencies as bigint minor units with
  * a fixed 2-digit storage exponent (see src/lib/money.ts). Xendit's
@@ -41,6 +42,7 @@ import type {
   RefundResult,
   XenditCredentials,
 } from "../../types";
+import { RefundRefusedError } from "../../types";
 import { XenditClient, type XenditClientOptions } from "./client";
 
 const PROVIDER: PaymentProviderName = "xendit";
@@ -88,6 +90,7 @@ export class XenditProvider implements PaymentProviderInterface {
       payer_email: input.customerEmail,
       success_redirect_url: input.successUrl,
       failure_redirect_url: input.cancelUrl,
+      invoice_duration: input.expiresInSeconds,
       metadata,
     });
     if (result.status < 200 || result.status >= 300) {
@@ -131,11 +134,32 @@ export class XenditProvider implements PaymentProviderInterface {
     };
   }
 
-  /** Honest not-supported-yet stub — never pretends a refund happened. */
-  async refund(_input: RefundInput): Promise<RefundResult> {
-    throw new Error(
-      "Xendit refunds are not implemented yet. Issue the refund from the Xendit dashboard and reconcile it here manually.",
-    );
+  async refund(input: RefundInput): Promise<RefundResult> {
+    if (!input.externalPaymentId || !input.referenceId) {
+      throw new RefundRefusedError("NO_PAYMENT_ID", "The payment id is missing, so the provider cannot return this money.");
+    }
+    const result = await this.client.createRefund({
+      reference_id: input.referenceId,
+      payment_id: input.externalPaymentId,
+      reason: "REQUESTED_BY_CUSTOMER",
+      ...(input.amountMinor === undefined ? {} : { amount: minorToMajor(input.amountMinor) }),
+    });
+    let body: Record<string, unknown> = {};
+    try {
+      body = JSON.parse(result.body) as Record<string, unknown>;
+    } catch {
+      // A body we cannot read is "we do not know", handled below.
+    }
+    const code = typeof body["error_code"] === "string" ? body["error_code"] : "";
+    if (result.status >= 200 && result.status < 300 && typeof body["id"] === "string") {
+      return { externalRefundId: body["id"], status: String(body["status"] ?? "PENDING").toUpperCase() };
+    }
+    // This reference was already accepted: the first request did arrive.
+    if (result.status === 409 || code === "DUPLICATE_ERROR") return { externalRefundId: "", status: "PENDING" };
+    if (result.status >= 400 && result.status < 500 && result.status !== 429 && result.status !== 408) {
+      throw new RefundRefusedError(code || `HTTP_${result.status}`, truncate(String(body["message"] ?? "The provider refused the refund."), 240));
+    }
+    throw new Error(`Xendit refund: no clear answer (HTTP ${result.status}).`);
   }
 
   /**

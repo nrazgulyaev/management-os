@@ -12,14 +12,20 @@ export interface WorkTools {
   guestInbox: boolean;
   automations: boolean;
   ownerWeekly: boolean;
+  /** Guests pay for direct bookings by a link; the paid booking confirms itself. */
+  onlinePayments: boolean;
+  bookingSite: boolean;
+  payoutMatching: boolean;
+  /** Local tax and guest registration. Stays off until a lawyer answered. */
+  stayTax: boolean;
 }
 
-export const NO_TOOLS: WorkTools = { liveCalendar: false, managerDesk: false, guestInbox: false, automations: false, ownerWeekly: false };
+export const NO_TOOLS: WorkTools = { liveCalendar: false, managerDesk: false, guestInbox: false, automations: false, ownerWeekly: false, onlinePayments: false, bookingSite: false, payoutMatching: false, stayTax: false };
 
 export async function getWorkTools(organizationId: string): Promise<WorkTools> {
   const [row] =
     (await getDb()
-      ?.select({ liveCalendar: orgWorkTools.liveCalendar, managerDesk: orgWorkTools.managerDesk, guestInbox: orgWorkTools.guestInbox, automations: orgWorkTools.automations, ownerWeekly: orgWorkTools.ownerWeekly })
+      ?.select({ liveCalendar: orgWorkTools.liveCalendar, managerDesk: orgWorkTools.managerDesk, guestInbox: orgWorkTools.guestInbox, automations: orgWorkTools.automations, ownerWeekly: orgWorkTools.ownerWeekly, onlinePayments: orgWorkTools.onlinePayments, bookingSite: orgWorkTools.bookingSite, payoutMatching: orgWorkTools.payoutMatching, stayTax: orgWorkTools.stayTax })
       .from(orgWorkTools)
       .where(eq(orgWorkTools.organizationId, organizationId))
       .limit(1)) ?? [];

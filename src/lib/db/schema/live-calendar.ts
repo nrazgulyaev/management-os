@@ -33,6 +33,10 @@ export const orgWorkTools = pgTable("org_work_tools", {
   guestInbox: boolean("guest_inbox").notNull().default(false),
   automations: boolean("automations").notNull().default(false),
   ownerWeekly: boolean("owner_weekly").notNull().default(false),
+  onlinePayments: boolean("online_payments").notNull().default(false),
+  bookingSite: boolean("booking_site").notNull().default(false),
+  payoutMatching: boolean("payout_matching").notNull().default(false),
+  stayTax: boolean("stay_tax").notNull().default(false),
   updatedBy: person("updated_by"),
   updatedAt: at("updated_at").notNull().defaultNow(),
 });

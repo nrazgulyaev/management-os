@@ -2,10 +2,11 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import type { WorkTools } from "@/features/workspace/tools";
 import { setWorkToolAction } from "@/features/workspace/tool-actions";
 
 /** Switches a new screen on or off for the whole company. */
-export function ToolSwitch({ tool, on, label }: { tool: "liveCalendar" | "managerDesk" | "automations" | "guestInbox" | "ownerWeekly"; on: boolean; label: string }) {
+export function ToolSwitch({ tool, on, label }: { tool: keyof WorkTools; on: boolean; label: string }) {
   const router = useRouter();
   const [error, setError] = React.useState<string | null>(null);
   const [busy, start] = React.useTransition();

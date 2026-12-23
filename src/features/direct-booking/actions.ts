@@ -3,12 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import {
-  bookingChannels,
-  bookings,
-} from "@/lib/db/schema/bookings";
 import { directBookingRequests } from "@/lib/db/schema/direct-booking";
-import { unavailableMessage, withVillaLock } from "@/features/availability/occupancy";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
@@ -18,20 +13,16 @@ import {
   getHoldById,
   updateHoldStatus,
   updateRequestStatus,
-  upsertGuestByEmail,
 } from "./services";
 import { getDepositForRequest } from "./deposits";
 import { depositAllowsBookingConversion } from "./deposits-pure";
-import { queueNotification } from "@/features/notifications/services";
 import {
   releaseInternalHoldBlockForDirectHold,
   syncHoldStatusToCalendarBlock,
-  assertHoldDatesStillAvailable,
 } from "./availability";
 import { holdIsActive } from "./hold-pure";
 import {
   notifyRequestApproved,
-  notifyRequestConverted,
   notifyRequestRejected,
   notifyRequestUnderReview,
 } from "./notifications";
@@ -42,9 +33,8 @@ import {
   holdIdSchema,
   requestIdSchema,
 } from "./schema";
-import { runBookingAutomationForBooking } from "@/features/booking-automation/services";
-import { syncBookingCalendarBlock } from "@/features/availability/services";
-import { recordConversion } from "@/lib/marketing/service";
+import { convertRequestToBooking } from "./convert";
+import { closeOpenInvoices } from "./stay-payments";
 import type { ActionResult } from "@/features/projects/actions";
 
 // =============================================================================
@@ -149,6 +139,7 @@ export async function rejectDirectBookingRequestAction(
   // by updateRequestStatus above, so its hold shares the same org — thread it
   // through so the hold UPDATE is org-gated too.
   await updateHoldStatus(updated.holdId, "rejected", undefined, updated.organizationId);
+  await closeOpenInvoices(updated.organizationId, { holdId: updated.holdId });
   await releaseInternalHoldBlockForDirectHold(updated.holdId);
   await appendRequestEvent({
     requestId: parsed.data.id,
@@ -245,177 +236,25 @@ export async function convertDirectBookingRequestToBookingAction(
     effectiveFinalStatus = "tentative";
   }
 
-  // Channel: prefer the explicitly-passed `channelId`, else look up
-  // the `direct` channel by key.
-  let channelId = parsed.data.channelId ?? null;
-  if (!channelId) {
-    const [direct] = await db
-      .select({ id: bookingChannels.id })
-      .from(bookingChannels)
-      .where(eq(bookingChannels.key, "direct"))
-      .limit(1);
-    channelId = direct?.id ?? null;
-  }
-
-  // Guest record (org resolved above).
-  const guestId =
-    request.guestId ??
-    (await upsertGuestByEmail({
-      email: request.guestEmail,
-      fullName: [request.guestFirstName, request.guestLastName ?? ""]
-        .filter(Boolean)
-        .join(" ")
-        .trim(),
-      phone: request.guestPhone ?? null,
-      nationality: request.guestCountry ?? null,
-      organizationId,
-    }));
-
-  // Booking code.
-  const bookingCode = await pickUniqueBookingCode(db, request.requestCode);
-
-  // Money: total stays in the hold's currency / minor units. Persist
-  // a major-unit numeric to bookings (legacy schema).
-  const totalMinor = hold.totalMinor;
-  const grossMajor = (totalMinor / 100n).toString() + "." +
-    String(totalMinor % 100n).padStart(2, "0");
-
-  const bookingRow = await withVillaLock(request.villaId, async (tx) => {
-    const avail = await assertHoldDatesStillAvailable(
-      request.villaId, hold.checkIn, hold.checkOut, hold.id, undefined, tx,
-    );
-    if (!avail.available) return { refused: unavailableMessage(avail.reason) };
-    const [row] = await tx
-    .insert(bookings)
-    .values({
-      organizationId,
-      villaId: request.villaId,
-      guestId,
-      channelId,
-      bookingCode,
-      sourceReference: request.requestCode,
-      status: effectiveFinalStatus,
-      checkIn: hold.checkIn,
-      checkOut: hold.checkOut,
-      nights: hold.nights,
-      adults: request.guestCount,
-      children: 0,
-      currency: hold.currency,
-      grossAmount: grossMajor,
-      cleaningFeeAmount: "0",
-      channelFeeAmount: "0",
-      paymentFeeAmount: "0",
-      netExpectedAmount: grossMajor,
-      notes: request.specialRequests ?? null,
-    })
-    .returning({ id: bookings.id, bookingCode: bookings.bookingCode });
-    return row;
-  });
-  if (bookingRow && "refused" in bookingRow) return { ok: false, error: bookingRow.refused! };
-  if (!bookingRow) {
-    return { ok: false, error: "Booking insert failed." };
-  }
-
-  // Mark request + hold as converted.
-  await updateRequestStatus(parsed.data.id, "converted", {
-    bookingId: bookingRow.id,
-    guestId,
-    reviewedBy: me?.id ?? null,
-    reviewedAt: new Date(),
-  });
-  await updateHoldStatus(hold.id, "converted", {
-    convertedBookingId: bookingRow.id,
-  }, organizationId);
-
-  await appendRequestEvent({
-    requestId: parsed.data.id,
-    eventType: "converted_to_booking",
-    actorType: "internal",
-    actorUserId: me?.id ?? null,
-    message: `Converted to booking ${bookingRow.bookingCode}`,
-    metadataJson: { bookingId: bookingRow.id },
-  });
-
-  // Calendar: release the hold block; create the canonical booking
-  // block via the existing helper.
-  await releaseInternalHoldBlockForDirectHold(hold.id);
-  await syncBookingCalendarBlock(bookingRow.id, me?.id ?? null);
-
-  // Booking automation (best-effort).
-  try {
-    await runBookingAutomationForBooking(bookingRow.id);
-  } catch (e) {
-    console.warn("[direct-booking] booking automation failed", e);
-  }
-
-  await notifyRequestConverted({
-    requestId: parsed.data.id,
-    bookingCode: bookingRow.bookingCode,
+  const done = await convertRequestToBooking({
     organizationId,
-  });
-  // Notify booking_manager + concierge that the booking is confirmed.
-  await queueNotification({
-    recipientType: "role",
-    organizationId,
-    channel: "in_app",
-    templateKey: "direct_booking.booking_confirmed",
-    title: `Direct booking confirmed — ${bookingRow.bookingCode}`,
-    body: `${effectiveFinalStatus === "confirmed" ? "Confirmed" : "Tentative"} booking issued from ${request.requestCode}.`,
-    dedupeKey: `direct-booking-confirmed:${bookingRow.id}`,
-    payload: {
-      bookingId: bookingRow.id,
-      bookingCode: bookingRow.bookingCode,
-      role: "booking_manager",
-    },
-    priority: "normal",
-  });
-  await syncGuestStatusForChain({ bookingId: bookingRow.id });
-  await recordAuditEvent({
+    requestId: request.id,
+    finalStatus: effectiveFinalStatus,
     actorUserId: me?.id ?? null,
-    action: "direct_booking.request.convert",
-    entityType: "direct_booking_request",
-    entityId: parsed.data.id,
-    after: {
-      bookingId: bookingRow.id,
-      bookingCode: bookingRow.bookingCode,
-      finalStatus: effectiveFinalStatus,
+    channelId: parsed.data.channelId ?? null,
+    audit: {
       depositPaid,
       convertWithoutDeposit: parsed.data.convertWithoutDeposit ?? false,
       overrideReason: parsed.data.overrideReason ?? null,
     },
   });
-
-  // ATTRIBUTION (Stage 6.P4) — booking confirmation is the definitive
-  // reservation_booked conversion. Org-scoped to the caller's org (resolved &
-  // enforced above on the request load); value = the hold total. Guest lives
-  // in `guests`, not `contacts`, so contactId is intentionally omitted (it FKs
-  // contacts.id). Best-effort: never roll back a confirmed booking on failure.
-  try {
-    await recordConversion({
-      organizationId,
-      conversionType: "reservation_booked",
-      conversionValueMinor: totalMinor,
-      conversionCurrency: hold.currency,
-      convertedAt: new Date(),
-      metadata: {
-        via: "direct_booking.convert",
-        bookingId: bookingRow.id,
-        bookingCode: bookingRow.bookingCode,
-        requestId: parsed.data.id,
-        finalStatus: effectiveFinalStatus,
-      },
-    });
-  } catch (err) {
-    console.warn("[direct-booking] recordConversion(reservation_booked) failed", err);
-  }
+  if (!done.ok) return { ok: false, error: done.error };
+  // Booked by hand: an open payment page must not take the money a second time.
+  if (depositPaid) await closeOpenInvoices(organizationId, { holdId: hold.id });
 
   revalidatePath(`/dashboard/direct-bookings/requests/${parsed.data.id}`);
-  revalidatePath(`/dashboard/bookings/${bookingRow.id}`);
-  return {
-    ok: true,
-    bookingId: bookingRow.id,
-    bookingCode: bookingRow.bookingCode,
-  };
+  revalidatePath(`/dashboard/bookings/${done.bookingId}`);
+  return { ok: true, bookingId: done.bookingId, bookingCode: done.bookingCode };
 }
 
 export async function cancelDirectBookingHoldAction(
@@ -444,6 +283,7 @@ export async function cancelDirectBookingHoldAction(
     return { ok: false, error: "Hold has expired." };
   }
   await updateHoldStatus(hold.id, "cancelled", undefined, organizationId);
+  await closeOpenInvoices(organizationId, { holdId: hold.id });
   await releaseInternalHoldBlockForDirectHold(hold.id);
   await syncHoldStatusToCalendarBlock(hold.id);
   await recordAuditEvent({
@@ -456,23 +296,3 @@ export async function cancelDirectBookingHoldAction(
   revalidatePath(`/dashboard/direct-bookings/holds/${hold.id}`);
   return { ok: true };
 }
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-async function pickUniqueBookingCode(
-  db: NonNullable<ReturnType<typeof getDb>>,
-  requestCode: string,
-): Promise<string> {
-  const candidate = `ARC-D-${requestCode.slice(-8).toUpperCase()}`;
-  const [existing] = await db
-    .select({ id: bookings.id })
-    .from(bookings)
-    .where(eq(bookings.bookingCode, candidate))
-    .limit(1);
-  if (!existing) return candidate;
-  // Fallback: append a random suffix.
-  return `${candidate}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
-}
-

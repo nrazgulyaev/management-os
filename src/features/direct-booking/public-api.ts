@@ -48,6 +48,7 @@ import {
   getDepositForHold,
   getDepositForRequest,
 } from "./deposits";
+import { closeOpenInvoices, onlineCharge } from "./stay-payments";
 import { publicDepositStatusLabel } from "./deposits-pure";
 import { queueNotification } from "@/features/notifications/services";
 import {
@@ -523,7 +524,9 @@ export async function handleSubmitHold(args: {
   });
 
   // Prompt 106 — create the deposit + provider session.
+  const online = resolvedOrgId ? await onlineCharge(resolvedOrgId, hold.totalMinor, hold.currency) : null;
   const depositOutcome = await ensureDepositForRequest({
+    ...(online ? { policy: { kind: "fixed" as const, fixedMinor: online.dueNowMinor } } : {}),
     holdId: hold.id,
     requestId: request.id,
     totalMinor: hold.totalMinor,
@@ -628,6 +631,7 @@ export async function handleCancelHold(token: string): Promise<{
     };
   }
   await updateHoldStatus(hold.id, "cancelled");
+  await closeOpenInvoices(hold.organizationId, { holdId: hold.id });
   await releaseInternalHoldBlockForDirectHold(hold.id);
   // Append cancellation events for any submitted-state requests.
   if (db()) {

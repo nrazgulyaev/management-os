@@ -16,7 +16,6 @@ import {
   CreateOrRecreateSessionButton,
   MarkDepositFailedForm,
   MarkDepositPaidButton,
-  RefundDepositPlaceholderButton,
 } from "@/components/direct-booking/deposit-buttons";
 import { PostRevenueButton } from "@/components/direct-booking/reconcile-buttons";
 import {
@@ -306,9 +305,6 @@ export default async function DirectBookingRequestDetailPage({
                     <MarkDepositFailedForm id={deposit.id} />
                     <CancelDepositButton id={deposit.id} />
                   </>
-                )}
-                {depositIsPaid && (
-                  <RefundDepositPlaceholderButton id={deposit.id} />
                 )}
               </div>
             ) : (

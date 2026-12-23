@@ -4,6 +4,7 @@ import {
   text,
   timestamp,
   bigint,
+  numeric,
   jsonb,
   index,
   uniqueIndex,
@@ -103,6 +104,14 @@ export const directBookingDeposits = pgTable(
     balanceDueMinor: bigint("balance_due_minor", { mode: "bigint" })
       .notNull()
       .default(0n),
+    /** 0254: soft here (circular import), the foreign key is in the migration. */
+    paymentIntentId: uuid("payment_intent_id"),
+    /** What the guest is really charged; amount_minor stays in the booking's currency. */
+    chargeCurrency: text("charge_currency"),
+    chargeAmountMinor: bigint("charge_amount_minor", { mode: "bigint" }),
+    chargeFxRate: numeric("charge_fx_rate", { precision: 18, scale: 6 }),
+    /** Money arrived but no booking could be made: dates_taken | not_bookable. */
+    attention: text("attention"),
     /** Reason captured when the expiry job flipped the deposit. */
     expiresReason: text("expires_reason"),
     createdBy: uuid("created_by").references(() => appUsers.id, {

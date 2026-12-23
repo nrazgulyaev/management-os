@@ -112,6 +112,8 @@ export interface CreatePaymentIntentInput {
   /** For checkout-redirect flows (Stripe Checkout, PayPal). */
   successUrl?: string;
   cancelUrl?: string;
+  /** How long the payment page stays open. Provider default when omitted. */
+  expiresInSeconds?: number;
   /** Optional internal linkage. Stored on the resulting
    *  `payment_intents` row so downstream reconciliation can join. */
   linkedReservationId?: string;
@@ -137,6 +139,10 @@ export interface PaymentIntent {
 
 export interface RefundInput {
   externalIntentId: string;
+  /** The payment itself, where the provider tells it apart from the intent. */
+  externalPaymentId?: string;
+  /** Ours. The same value sent twice must never return the money twice. */
+  referenceId?: string;
   /** Partial refunds: omit to refund the full amount. */
   amountMinor?: bigint;
   reason?: string;
@@ -145,6 +151,17 @@ export interface RefundInput {
 export interface RefundResult {
   externalRefundId: string;
   status: string;
+}
+
+/** The provider answered and said no. Any other error means "we do not know". */
+export class RefundRefusedError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "RefundRefusedError";
+  }
 }
 
 export interface PaymentWebhookEvent {

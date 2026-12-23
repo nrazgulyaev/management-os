@@ -11,7 +11,6 @@ import {
   CancelDepositButton,
   MarkDepositFailedForm,
   MarkDepositPaidButton,
-  RefundDepositPlaceholderButton,
 } from "@/components/direct-booking/deposit-buttons";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 
@@ -117,7 +116,6 @@ export default async function DepositDetailPage({
               {isPayable && <MarkDepositPaidButton id={deposit.id} />}
               {isPayable && <MarkDepositFailedForm id={deposit.id} />}
               {isPayable && <CancelDepositButton id={deposit.id} />}
-              {isPaid && <RefundDepositPlaceholderButton id={deposit.id} />}
             </div>
           </Card>
         </div>
