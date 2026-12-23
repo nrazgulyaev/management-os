@@ -15,11 +15,17 @@ export class FakeXendit {
   refundStatus = "PENDING";
   refuseRefund = "";
   calls: Array<{ method: string; path: string }> = [];
+  /** Letters asked to be sent (needs RESEND_API_KEY in the test). */
+  letters: Json[] = [];
 
   install() {
     globalThis.fetch = ((u: string, i: RequestInit) => this.handle(String(u), i)) as typeof fetch;
   }
   async handle(url: string, init: RequestInit = {}): Promise<Response> {
+    if (url.startsWith("https://api.resend.com/emails")) {
+      this.letters.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ id: "mail" }), { status: 200, headers: { "content-type": "application/json" } });
+    }
     if (!url.startsWith("https://api.xendit.co")) throw new Error("network is not allowed in this test: " + url);
     const path = new URL(url).pathname;
     const body = init.body ? JSON.parse(String(init.body)) : null;

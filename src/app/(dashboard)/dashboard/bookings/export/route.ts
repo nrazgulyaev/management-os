@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { listBookingsForCabinet } from "@/features/bookings/bookings-cabinet-queries";
 import { toCsv } from "@/lib/export/csv";
 
@@ -39,8 +40,12 @@ export async function GET() {
   // the working set. Bounded so a runaway portfolio can't stream forever.
   const rows = await listBookingsForCabinet(5000).catch(() => []);
 
+  const ctx = await getCurrentUserContext();
+  // Money columns only for those who see money on the screen.
+  const width = hasPermission(ctx, "finance.read") || hasPermission(ctx, "bookings.write") ? HEADERS.length : HEADERS.length - 2;
+
   const csv = toCsv(
-    HEADERS,
+    HEADERS.slice(0, width),
     rows.map((r) => [
       r.bookingCode,
       r.villaCode,
@@ -54,7 +59,7 @@ export async function GET() {
       r.status,
       r.grossUsdMinor.toString(),
       (Number(r.grossUsdMinor) / 100).toFixed(2),
-    ]),
+    ].slice(0, width)),
   );
 
   const stamp = new Date().toISOString().slice(0, 10);

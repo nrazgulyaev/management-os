@@ -3,6 +3,7 @@
 import { sql, tag, check, done, makeOrg, loginAs, act } from "./_harness/world.mts";
 import { FakeXendit } from "./_harness/fake-xendit.mts";
 
+process.env.RESEND_API_KEY = "re_test_key";
 const fx = new FakeXendit();
 fx.install();
 const { sealCredentials } = await import("../../src/lib/secure-connection-credentials");
@@ -49,7 +50,7 @@ const post = async (payload: unknown, token = fx.token) => {
   const r = await hook.POST(new NextRequest("http://x/api/webhooks/xendit", { method: "POST", body: JSON.stringify(payload), headers: { "x-callback-token": token } }));
   return r.status;
 };
-const start = (token: string) => pay.startStayPayment({ token, returnUrl: "https://app.example.test/back" });
+const start = (token: string) => pay.startStayPayment({ token, returnUrl: "https://app.example.test/back", lang: "ru" });
 const lastInvoice = () => [...fx.invoices.values()].at(-1)!;
 const depositOf = async (token: string) => {
   const { hashHoldToken } = await import("../../src/features/direct-booking/token");
@@ -89,6 +90,7 @@ d = await depositOf(one.token);
 const b1 = await bookingOf(d.booking_id);
 check("booking: confirmed without a manager", b1?.status === "confirmed" && d.status === "paid" && d.hold_status === "converted");
 check("booking: one booking, one payment row", (await sql`select count(*)::int as n from bookings where villa_id = ${vIdr}`)[0].n === 1 && (await sql`select count(*)::int as n from booking_payments where booking_id = ${b1.id}`)[0].n === 1);
+check("letter: one, in the guest's language, with the booking number", fx.letters.length === 1 && /подтверждена/.test(fx.letters[0].subject) && fx.letters[0].text.includes(b1.booking_code), JSON.stringify(fx.letters.map((l) => l.subject)));
 const cents = (s: string) => BigInt(s.replace(".", ""));
 check("money: booking = payment = hold to the last unit", cents(b1.gross_amount) === BigInt(d.total_minor) && cents(await received(b1.id)) === BigInt(d.total_minor), `${b1.gross_amount} ${await received(b1.id)} ${d.total_minor}`);
 check("guest sees the booking", (await pay.getStayPayment(one.token))?.state === "confirmed");

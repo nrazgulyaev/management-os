@@ -70,5 +70,5 @@ export async function payStayAction(input: { token: string; lang: string }): Pro
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const lang = asLang(input.lang) ?? "en";
   await remember(lang);
-  return startStayPayment({ token, returnUrl: `${proto}://${host}/book/hold/${token}/payment?lang=${lang}` });
+  return startStayPayment({ token, returnUrl: `${proto}://${host}/book/hold/${token}/payment?lang=${lang}`, lang });
 }

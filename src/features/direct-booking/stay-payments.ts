@@ -27,6 +27,7 @@ import { convertRequestToBooking } from "./convert";
 import { appendDepositEvent, getDepositForRequest } from "./deposits";
 import { syncGuestStatusForChain } from "./guest-status-lifecycle";
 import { getHoldByTokenHash } from "./services";
+import { mailStayConfirmed } from "./stay-confirmation-mail";
 import { chargeInRupiah, dueNow, stayPaymentState } from "./stay-payment-pure";
 import type { StartStayPayment, StayPaymentView } from "./stay-payment-types";
 import { hashHoldToken } from "./token";
@@ -159,7 +160,7 @@ export async function getStayPayment(token: string): Promise<StayPaymentView | n
 
 const refuse = (error: string): StartStayPayment => ({ ok: false, error });
 
-export async function startStayPayment(input: { token: string; returnUrl: string }): Promise<StartStayPayment> {
+export async function startStayPayment(input: { token: string; returnUrl: string; lang?: string }): Promise<StartStayPayment> {
   const db = requireDb();
   const hold = await getHoldByTokenHash(hashHoldToken(input.token));
   if (!hold?.organizationId) return refuse("This booking link does not work.");
@@ -258,7 +259,7 @@ export async function startStayPayment(input: { token: string; returnUrl: string
         updatedAt: new Date(),
       })
       .where(and(mine, inArray(paymentIntents.lifecycleState, OPEN)));
-    await appendDepositEvent({ depositId: deposit.id, organizationId: org, eventType: "session_created", actorType: "guest", message: "Payment page opened", metadataJson: { intentId: claim.intentId } });
+    await appendDepositEvent({ depositId: deposit.id, organizationId: org, eventType: "session_created", actorType: "guest", message: "Payment page opened", metadataJson: { intentId: claim.intentId, lang: input.lang ?? null } });
     await recordAuditEvent({ organizationId: org, actorUserId: null, action: "payments.stay_checkout.created", entityType: "direct_booking_deposit", entityId: deposit.id, after: { intentId: claim.intentId, chargeMinor: online.charge.amountMinor, fxRate: online.charge.fxRate, amountMinor: online.dueNowMinor, currency: hold.currency } });
     await syncGuestStatusForChain({ depositId: deposit.id, token: input.token }).catch(() => undefined);
     return { ok: true, checkoutUrl: page.paymentUrl };
@@ -367,6 +368,8 @@ export async function settleStayPayment(intent: IntentRow): Promise<{ ok: boolea
   });
   if (!done.ok) return needPerson(done.reason === "dates_taken" ? "dates_taken" : "not_bookable");
   if (done.cancelled) return needPerson("not_bookable");
+  // The booking stands with or without the letter.
+  await mailStayConfirmed(deposit, done.bookingCode).catch((e) => console.warn("[stay-payment] confirmation letter failed", { depositId: deposit.id, error: e instanceof Error ? e.name : "error" }));
   return { ok: true, bookingId: done.bookingId };
 }
 
