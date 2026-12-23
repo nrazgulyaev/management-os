@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { Button } from "@/components/ui/button";
 import { ArchiveButton } from "@/components/admin/archive-button";
-import { Pencil, CalendarDays } from "lucide-react";
+import { Pencil, CalendarDays, ListChecks, Images } from "lucide-react";
 import { getVillaById } from "@/features/villas/services";
 import { archiveVillaAction, unarchiveVillaAction } from "@/features/villas/actions";
 import { notFoundUnlessUuid } from "@/lib/route-params";
@@ -73,6 +73,22 @@ export default async function VillaDetailPage({
                 }
                 archived={villa.status === "archived"}
               />
+            )}
+            {villa.source === "db" && (
+              <>
+                <Button asChild variant="accent" className="h-11">
+                  <Link href={`/dashboard/villas/${villa.id}/launch`}>
+                    <ListChecks className="w-4 h-4" strokeWidth={1.75} />
+                    Launch checklist
+                  </Link>
+                </Button>
+                <Button asChild variant="secondary" className="h-11">
+                  <Link href={`/dashboard/villas/${villa.id}/listing`}>
+                    <Images className="w-4 h-4" strokeWidth={1.75} />
+                    Listing card
+                  </Link>
+                </Button>
+              </>
             )}
             <Button asChild variant="secondary">
               <Link href={`/dashboard/villas/${villa.id}/availability`}>
