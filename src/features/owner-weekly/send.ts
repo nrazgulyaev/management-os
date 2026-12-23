@@ -11,6 +11,7 @@ import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { getWhatsAppProviderForOrg, loadOrgWhatsAppCredentials } from "@/lib/whatsapp/org-credentials";
 import { normalisePhone } from "@/lib/whatsapp/providers/types";
 import { logger } from "@/lib/observability/logger";
+import { orgOfOwner, ownedRow } from "@/lib/tenancy/row-owner";
 import { weeklyContent } from "./figures";
 import { languageOf, lastWeekStart, renderWeekly, whatsappTemplateCode, whatsappVariables, type Language, type WeeklyContent } from "./weekly-pure";
 
@@ -64,7 +65,7 @@ export async function weeklyRecipients(organizationId: string, today = baliDate(
       select o.id, o.display_name as name, o.email, o.phone, pr.language, coalesce(pr.weekly_summary, true) as wanted
         from owners o
         left join owner_notification_prefs pr on pr.owner_id = o.id
-       where o.status = 'active' and (o.organization_id is null or o.organization_id = ${organizationId}::uuid)
+       where o.status = 'active' and ${ownedRow(sql`o.organization_id`, organizationId, orgOfOwner(sql`o.id`))}
          and exists (
            select 1 from ownership_shares s
              left join villas v on v.id = s.villa_id

@@ -65,9 +65,9 @@ function visibleTo(ownerId: string) {
   return sql`${WITH_TASK}
     join villas v on v.id = t.villa_id
     join projects p on p.id = v.project_id
-    join owners o on o.id = ${ownerId}::uuid and (o.organization_id is null or o.organization_id = p.organization_id)
+    join owners o on o.id = ${ownerId}::uuid and coalesce(o.organization_id, p.organization_id) = p.organization_id
    where a.owner_shared_at is not null and ${IMAGE} and ${FINISHED_CLEANING}
-     and (t.organization_id is null or t.organization_id = p.organization_id)
+     and coalesce(t.organization_id, p.organization_id) = p.organization_id
      and exists (
        select 1 from ownership_shares s
         where s.owner_id = o.id and s.villa_id = v.id and s.status = 'active'
