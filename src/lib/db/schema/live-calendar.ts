@@ -30,6 +30,9 @@ export const orgWorkTools = pgTable("org_work_tools", {
     .references(() => organizations.id, { onDelete: "cascade" }),
   liveCalendar: boolean("live_calendar").notNull().default(false),
   managerDesk: boolean("manager_desk").notNull().default(false),
+  guestInbox: boolean("guest_inbox").notNull().default(false),
+  automations: boolean("automations").notNull().default(false),
+  ownerWeekly: boolean("owner_weekly").notNull().default(false),
   updatedBy: person("updated_by"),
   updatedAt: at("updated_at").notNull().defaultNow(),
 });

@@ -8,7 +8,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 
-const schema = z.object({ tool: z.enum(["liveCalendar", "managerDesk"]), on: z.boolean() });
+const schema = z.object({ tool: z.enum(["liveCalendar", "managerDesk", "guestInbox", "automations", "ownerWeekly"]), on: z.boolean() });
 
 /** Switch a new screen on or off for the whole company. */
 export async function setWorkToolAction(input: z.infer<typeof schema>): Promise<{ ok: boolean; error?: string }> {

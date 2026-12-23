@@ -56,7 +56,7 @@ export async function dispatchDue(opts: { until: number; transportFor?: Transpor
   // the queue empties by itself once the other side is back. Refusals are not.
   await requireDb().execute(sql`
     update channel_outbox set status = 'pending', finished_at = null
-     where status = 'needs_person' and next_attempt_at <= now()`);
+     where status = 'needs_person' and next_attempt_at <= now() and kind in ('availability', 'rates', 'restrictions')`);
   while (Date.now() < opts.until) {
     const batch = await claimVillas(4);
     if (batch.length === 0) break;
@@ -99,7 +99,7 @@ async function claimVillas(limit: number): Promise<Claimed[]> {
             and exists (select 1 from channel_outbox o
                          where o.villa_id = l.villa_id and o.status = 'pending' and o.next_attempt_at <= now()
                            and o.kind in ('availability', 'rates', 'restrictions'))
-          order by (select min(o.next_attempt_at) from channel_outbox o where o.villa_id = l.villa_id and o.status = 'pending')
+          order by (select min(o.next_attempt_at) from channel_outbox o where o.villa_id = l.villa_id and o.status = 'pending' and o.kind in ('availability', 'rates', 'restrictions'))
           limit ${limit}
           for update of l skip locked)
       returning id`),
@@ -194,7 +194,7 @@ async function holdPrices(villaId: string): Promise<boolean> {
       update channel_outbox o
          set next_attempt_at = greatest(now() + interval '10 seconds', least(dates.next, now() + interval '5 minutes'))
         from dates
-       where dates.next is not null and o.villa_id = ${villaId} and o.kind <> 'availability'
+       where dates.next is not null and o.villa_id = ${villaId} and o.kind in ('rates', 'restrictions')
          and o.status = 'pending' and o.next_attempt_at <= now()
       returning o.id`),
   );
@@ -375,7 +375,7 @@ async function postpone(villaId: string, code: string, message: string): Promise
            next_attempt_at = now() + make_interval(secs => least(3600, 30 * power(2, attempts))),
            status = case when attempts + 1 >= ${MAX_ATTEMPTS} then 'needs_person' else 'pending' end,
            finished_at = case when attempts + 1 >= ${MAX_ATTEMPTS} then now() end
-     where villa_id = ${villaId} and status = 'pending' and next_attempt_at <= now()`);
+     where villa_id = ${villaId} and status = 'pending' and next_attempt_at <= now() and kind in ('availability', 'rates', 'restrictions')`);
 }
 
 /** Everything of a villa again: after going live, after a stop, or because a person asked. */

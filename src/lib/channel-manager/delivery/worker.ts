@@ -10,6 +10,8 @@ import { notifyNewAlerts, raiseAlert, resolveAlert } from "./alerts";
 import { desiredAvailability, desiredRates, HORIZON_NIGHTS, sameLimits } from "./desired";
 import { dispatchDue, enqueueEverything } from "./dispatcher";
 import { pullChanges } from "./intake";
+import { dispatchReplies, pullMessages } from "./messages";
+import { sendScheduled } from "@/lib/messaging/outgoing";
 import { compressNights } from "./ranges";
 import type { SalesChannel } from "./transport";
 import { safeErrorText } from "./transport";
@@ -22,6 +24,7 @@ import { channelConnections } from "@/lib/db/schema/channel-manager";
  */
 
 const FEED_EVERY_MINUTES = 15;
+const MESSAGES_EVERY_MINUTES = 5;
 const STUCK_MINUTES = 15;
 const PAUSE_MS = 8_000;
 const KEEP_PAYLOAD_DAYS = 90;
@@ -34,7 +37,7 @@ export async function hasDeliveryAccounts(): Promise<boolean> {
 
 export async function runDelivery(opts: { budgetMs: number; transportFor?: TransportFor; once?: boolean }) {
   const until = Date.now() + opts.budgetMs;
-  const totals = { sent: 0, observed: 0, failed: 0, needsPerson: 0, bookings: 0, conflicts: 0, compared: 0, alerts: 0 };
+  const totals = { sent: 0, observed: 0, failed: 0, needsPerson: 0, bookings: 0, conflicts: 0, compared: 0, alerts: 0, guestMessages: 0, replies: 0 };
   do {
     const inbox = await readDueFeeds(opts.transportFor);
     totals.bookings += inbox.applied;
@@ -45,6 +48,10 @@ export async function runDelivery(opts: { budgetMs: number; transportFor?: Trans
     totals.observed += out.observed;
     totals.failed += out.failed;
     totals.needsPerson += out.needsPerson;
+    totals.guestMessages += await readDueMessages(opts.transportFor);
+    // Messages whose time has come join the queue, then the queue empties.
+    await sendScheduled();
+    totals.replies += await dispatchReplies({ until, transportFor: opts.transportFor });
     if (opts.once || Date.now() + PAUSE_MS > until) break;
     await new Promise((r) => setTimeout(r, PAUSE_MS));
   } while (Date.now() < until);
@@ -81,6 +88,26 @@ async function readDueFeeds(transportFor?: TransportFor) {
   return sum;
 }
 
+async function readDueMessages(transportFor?: TransportFor): Promise<number> {
+  const due = rowsOf<{ id: string }>(
+    await requireDb().execute(sql`
+      select a.id from channel_transport_accounts a
+       where a.status = 'active'
+         and exists (select 1 from channel_villa_links l where l.account_id = a.id and l.messages_enabled_at is not null)
+         and (a.last_messages_at is null or a.last_messages_at < now() - make_interval(mins => ${MESSAGES_EVERY_MINUTES}) or a.feed_signal_at > a.last_messages_at)
+       order by a.last_messages_at nulls first limit 10`),
+  );
+  let received = 0;
+  for (const a of due) {
+    try {
+      received += (await pullMessages(a.id, { transportFor }))?.messages ?? 0;
+    } catch (err) {
+      logger.error("platform messages not read", { area: "channel.messages", accountId: a.id, error: safeErrorText(err) });
+    }
+  }
+  return received;
+}
+
 /**
  * Compare what a platform has with what it should have and send only the
  * difference. One villa a minute, each at most once a day. It also carries what
@@ -97,7 +124,7 @@ export async function compareNextVilla(transportFor: TransportFor, onlyVillaId?:
            join channel_transport_accounts a on a.id = l.account_id
           where l.mode = 'live' and l.sending_stopped_at is null and a.sending_stopped_at is null and a.status = 'active'
             and ${onlyVillaId ? sql`l.villa_id = ${onlyVillaId}` : sql`(l.last_reconciled_at is null or l.last_reconciled_at < now() - interval '24 hours')`}
-            and not exists (select 1 from channel_outbox o where o.villa_id = l.villa_id and o.status = 'pending')
+            and not exists (select 1 from channel_outbox o where o.villa_id = l.villa_id and o.status = 'pending' and o.kind in ('availability', 'rates', 'restrictions'))
           order by l.last_reconciled_at nulls first limit 1
           for update of l skip locked)
       returning id`),
@@ -192,7 +219,7 @@ export async function watch(): Promise<void> {
         from channel_outbox o
         join channel_villa_links l on l.villa_id = o.villa_id
         join channel_transport_accounts a on a.id = l.account_id
-       where o.status = 'pending' and l.mode = 'live' and l.sending_stopped_at is null and a.sending_stopped_at is null
+       where o.status = 'pending' and o.kind in ('availability', 'rates', 'restrictions') and l.mode = 'live' and l.sending_stopped_at is null and a.sending_stopped_at is null
          and o.created_at < now() - make_interval(mins => ${STUCK_MINUTES})
          and coalesce(l.went_live_at, o.created_at) < now() - make_interval(mins => ${STUCK_MINUTES})
        group by 1, 2`),

@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db/client";
 import { channelTransportAccounts } from "@/lib/db/schema/channel-delivery";
 import { openSecret } from "@/lib/channel-manager/delivery/accounts";
 import { pullChanges } from "@/lib/channel-manager/delivery/intake";
+import { pullMessages } from "@/lib/channel-manager/delivery/messages";
 import { safeErrorText } from "@/lib/channel-manager/delivery/transport";
 import { logger } from "@/lib/observability/logger";
 
@@ -31,6 +32,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   after(async () => {
     try {
       await pullChanges(accountId);
+      await pullMessages(accountId);
     } catch (err) {
       logger.error("channel signal not handled", { area: "channel.webhook", accountId, organizationId: account.organizationId, error: safeErrorText(err) });
     }

@@ -41,6 +41,10 @@ export const channelTransportAccounts = pgTable("channel_transport_accounts", {
   /** A webhook said there is something new. */
   feedSignalAt: at("feed_signal_at"),
   feedLeaseUntil: at("feed_lease_until"),
+  /** Messages and reviews are read apart from bookings: trouble with one must not stop the other. */
+  lastMessagesAt: at("last_messages_at"),
+  messagesLeaseUntil: at("messages_lease_until"),
+  messagesError: text("messages_error"),
   sendingStoppedAt: at("sending_stopped_at"),
   sendingStoppedBy: person("sending_stopped_by"),
   createdBy: person("created_by"),
@@ -73,6 +77,8 @@ export const channelVillaLinks = pgTable("channel_villa_links", {
   lastSentAt: at("last_sent_at"),
   lastReconciledAt: at("last_reconciled_at"),
   lastDriftCount: integer("last_drift_count"),
+  /** Messages and reviews of this villa are read and answered here. */
+  messagesEnabledAt: at("messages_enabled_at"),
   createdAt: at("created_at").notNull().defaultNow(),
   updatedAt: at("updated_at").notNull().defaultNow(),
 });
@@ -103,6 +109,10 @@ export const channelOutbox = pgTable("channel_outbox", {
   correlationId: uuid("correlation_id").notNull().defaultRandom(),
   batchId: uuid("batch_id"),
   result: jsonb("result"),
+  /** For kind message and review_reply. Plain ids: these tables import this file. */
+  messageId: uuid("message_id"),
+  reviewId: uuid("review_id"),
+  leaseUntil: at("lease_until"),
   createdAt: at("created_at").notNull().defaultNow(),
   finishedAt: at("finished_at"),
 });
@@ -142,7 +152,9 @@ export type ChannelAlertKind =
   | "unmapped_booking"
   | "no_prices"
   | "booking_failed"
-  | "drift";
+  | "drift"
+  | "message_failed"
+  | "messages_off";
 
 export const channelAlerts = pgTable("channel_alerts", {
   id: id(),

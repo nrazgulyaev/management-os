@@ -9,7 +9,7 @@ import { ConflictNotice } from "@/components/availability/conflict-notice";
 import { listChannelConflicts } from "@/features/availability/services";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
-import { getWorkTools } from "@/features/workspace/tools";
+import { getWorkTools, NO_TOOLS } from "@/features/workspace/tools";
 import { LiveCalendarPage } from "@/components/calendar/live-calendar-page";
 import { ToolSwitch } from "@/components/calendar/tool-switch";
 import { safeQuery } from "@/lib/development/safe-query";
@@ -63,7 +63,7 @@ export default async function BookingsCalendarPage({
 }) {
   const organizationId = await requireOrgId();
   const [tools, ctx, sp] = await Promise.all([
-    safeQuery("bookings.calendar.tools", getWorkTools(organizationId), { liveCalendar: false, managerDesk: false }),
+    safeQuery("bookings.calendar.tools", getWorkTools(organizationId), NO_TOOLS),
     getCurrentUserContext(),
     searchParams,
   ]);

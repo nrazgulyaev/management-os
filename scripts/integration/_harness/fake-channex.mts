@@ -28,6 +28,13 @@ export class FakeChannex {
   loseActivation = false;
   downAfterActivation = false;
   datesFail = false;
+  /** Properties whose messages application is installed. */
+  messaging = new Set<string>();
+  threads = new Map<string, Json & { messages: Json[] }>();
+  reviews = new Map<string, Json>();
+  /** The next message arrives, but its answer never comes back. */
+  loseMessageAnswer = false;
+  messageRefusal = "";
 
   install() {
     globalThis.fetch = ((u: string, i: RequestInit) => this.handle(String(u), i)) as typeof fetch;
@@ -51,6 +58,30 @@ export class FakeChannex {
     if ((init.headers as Json)["user-api-key"] !== this.key) return err(401, "unauthorized");
     if (this.busySeconds && ["/availability", "/restrictions"].includes(path) && method === "POST") {
       return err(429, "http_too_many_requests", { retry_after: this.busySeconds }, { "retry-after": String(this.busySeconds) });
+    }
+    const page = (rows: Json[], type: string) => {
+      const n = Number(u.searchParams.get("pagination[page]") ?? 1), limit = Number(u.searchParams.get("pagination[limit]") ?? 10);
+      return ok({ data: rows.slice((n - 1) * limit, n * limit).map((r) => ({ type, ...r })), meta: { page: n, limit, total: rows.length } });
+    };
+    if (path === "/applications/installed") return ok({ data: [...this.messaging].map((p) => ({ type: "application_installation", id: p, attributes: { property_id: p, application_code: "channex_messages", is_active: true } })) });
+    if (path === "/applications/install") { this.messaging.add(body.application_installation.property_id); return ok({ data: { type: "application_installation", id: "ai-1", attributes: {} } }, 201); }
+    if (path === "/message_threads" || path === "/reviews" || path.startsWith("/message_threads/") || path.startsWith("/reviews/")) {
+      if (this.messaging.size === 0) return err(403, "forbidden");
+      const newest = (a: Json, b: Json) => (a.attributes.inserted_at < b.attributes.inserted_at ? 1 : -1);
+      if (path === "/message_threads") return page([...this.threads].map(([id, t]) => ({ id, attributes: { title: t.guest, provider: t.provider, is_closed: false, message_count: t.messages.length, last_message_received_at: t.messages.at(-1)?.attributes.inserted_at, inserted_at: t.at, updated_at: t.messages.at(-1)?.attributes.inserted_at }, relationships: { property: { data: { id: t.property } }, ...(t.booking ? { booking: { data: { id: t.booking } } } : {}) } })).sort(newest), "message_thread");
+      const talk = /^\/message_threads\/([^/]+)\/messages$/.exec(path);
+      if (talk) {
+        const t = this.threads.get(talk[1]);
+        if (!t) return err(404, "not_found");
+        if (method === "GET") return page([...t.messages].sort(newest), "message");
+        if (this.messageRefusal) return err(422, "validation_error", { message: [this.messageRefusal] });
+        const id = this.say(talk[1], body.message.message, "property");
+        if (this.loseMessageAnswer) { this.loseMessageAnswer = false; throw new TypeError("fetch failed"); }
+        return ok({ data: { type: "message", id, attributes: { message: body.message.message, sender: "property" } } });
+      }
+      if (path === "/reviews") return page([...this.reviews].map(([id, r]) => ({ id, attributes: r.attributes, relationships: { property: { data: { id: r.property } } } })).sort((a, b) => (a.attributes.received_at < b.attributes.received_at ? 1 : -1)), "review");
+      const reply = /^\/reviews\/([^/]+)\/reply$/.exec(path);
+      if (reply) { const r = this.reviews.get(reply[1]); if (!r) return err(404, "not_found"); Object.assign(r.attributes, { reply: body.reply.reply, is_replied: true }); return ok({ data: { type: "review", id: reply[1], attributes: r.attributes } }); }
     }
     const created = (type: string, attributes: Json) => { const id = randomUUID(); return { id, answer: ok({ data: { type, id, attributes: { id, ...attributes } } }, 201) }; };
 
@@ -116,6 +147,23 @@ export class FakeChannex {
       if (ch[2] === "/execute/load_future_reservations") return ok({ meta: { message: "Success" } });
     }
     return err(404, "not_found", { path });
+  }
+
+  /** A conversation on a platform. */
+  thread(p: { property: string; guest: string; provider?: string; booking?: string }): string {
+    const id = randomUUID();
+    this.threads.set(id, { property: p.property, guest: p.guest, provider: p.provider ?? "Airbnb", booking: p.booking, at: new Date().toISOString().replace("Z", ""), messages: [] });
+    return id;
+  }
+  say(threadId: string, message: string, sender = "guest", at = new Date()): string {
+    const id = randomUUID();
+    this.threads.get(threadId)!.messages.push({ id, attributes: { id, message, sender, attachments: [], inserted_at: at.toISOString().replace("Z", "") } });
+    return id;
+  }
+  review(p: { property: string; code: string; ota?: string; score: number; text: string | null; hidden?: boolean; at?: string }): string {
+    const id = randomUUID();
+    this.reviews.set(id, { property: p.property, attributes: { ota: p.ota ?? "Airbnb", ota_reservation_id: p.code, guest_name: "Ann", overall_score: p.score, content: p.text, is_hidden: p.hidden ?? false, is_replied: false, reply: null, scores: [{ category: "clean", score: 10 }, { category: "communication", score: 8 }], received_at: p.at ?? new Date().toISOString().replace("Z", "") } });
+    return id;
   }
 
   /** A guest books, changes or cancels on a platform. Returns the revision id. */

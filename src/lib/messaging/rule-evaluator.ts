@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import {
   autoResponseRules,
@@ -62,6 +62,8 @@ export async function evaluateAutoResponseRules(
       and(
         eq(autoResponseRules.organizationId, input.organizationId),
         eq(autoResponseRules.isActive, true),
+        // Topic rules belong to the automatic answers of a villa (features/guest-replies).
+        ne(autoResponseRules.triggerType, "topic"),
         sql`${input.channel} = ANY(${autoResponseRules.channels})`,
       ),
     )

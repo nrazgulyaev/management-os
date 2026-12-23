@@ -6,6 +6,7 @@ import {
   integer,
   boolean,
   numeric,
+  jsonb,
   date,
   bigint,
   index,
@@ -76,6 +77,19 @@ export const guestReviews = pgTable(
     publicVisible: boolean("public_visible").notNull().default(false),
     status: text("status").notNull().default("published"),
     sentiment: text("sentiment"),
+    /** Set for reviews that came from a platform (0253). */
+    transportAccountId: uuid("transport_account_id"),
+    externalBookingCode: text("external_booking_code"),
+    /** On the platform's ten-point scale, as it came. `rating` is out of five. */
+    scores: jsonb("scores").$type<Array<{ category: string; score: number }>>(),
+    /** Airbnb hides a review until the host has reviewed the guest too. */
+    platformHidden: boolean("platform_hidden").notNull().default(false),
+    receivedAt: timestamp("received_at", { withTimezone: true }),
+    replyStatus: text("reply_status").$type<"none" | "sending" | "sent" | "failed">().notNull().default("none"),
+    replyDraft: text("reply_draft"),
+    replyError: text("reply_error"),
+    repliedAt: timestamp("replied_at", { withTimezone: true }),
+    repliedBy: uuid("replied_by"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -6,7 +6,11 @@ import {
   type ConnectionState,
   type ListingRef,
   type NightRange,
+  type Page,
   type PlatformListing,
+  type PlatformMessage,
+  type PlatformReview,
+  type PlatformThread,
   type RateRange,
   type RejectedItem,
   type ReservationChange,
@@ -24,7 +28,9 @@ import { addDaysIso } from "@/features/availability/villa-availability";
  * before the first real villa (docs/integrations/channel-delivery.md):
  *   - that `date_to` of an availability or price change is included. We always
  *     send the last night, and the daily check would report a shift by one;
- *   - the exact body of a single-listing mapping for Airbnb.
+ *   - the exact body of a single-listing mapping for Airbnb;
+ *   - whether message lists take the general paging parameters, and the code of
+ *     the messages application (the docs show it in an example only).
  */
 
 const BASE = {
@@ -428,12 +434,92 @@ export class ChannexTransport implements ChannelTransport {
     await this.call("POST", `/booking_revisions/${enc(revisionId)}/ack`);
   }
 
+  async turnOnMessages(l: ListingRef): Promise<void> {
+    const installed = arr((await this.call("GET", "/applications/installed")).data).some((d) => {
+      const a = obj(d.attributes);
+      return a.property_id === l.propertyId && a.application_code === MESSAGES_APP && a.is_active !== false;
+    });
+    if (installed) return;
+    await this.call("POST", "/applications/install", {
+      application_installation: { property_id: l.propertyId, application_code: MESSAGES_APP },
+    });
+  }
+
+  async listThreads(page: number): Promise<Page<PlatformThread>> {
+    const json = await this.call("GET", `/message_threads?${paging(page)}&order[inserted_at]=desc`);
+    return pageOf(json, page, (d) => {
+      const a = obj(d.attributes);
+      const id = str(d.id) ?? str(a.id);
+      if (!id) return null;
+      return {
+        threadId: id,
+        propertyId: related(d, "property"),
+        bookingId: related(d, "booking"),
+        channel: channelFromOtaName(a.provider),
+        guestName: str(a.title),
+        state: `${str(a.message_count) ?? ""}|${str(a.last_message_received_at) ?? ""}|${str(a.updated_at) ?? ""}|${related(d, "booking") ?? ""}`,
+      };
+    });
+  }
+
+  async listMessages(threadId: string): Promise<PlatformMessage[]> {
+    const out: PlatformMessage[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const p = pageOf(await this.call("GET", `/message_threads/${enc(threadId)}/messages?${paging(page)}&order[inserted_at]=desc`), page, (d) => {
+        const a = obj(d.attributes);
+        const id = str(d.id) ?? str(a.id);
+        const at = utc(str(a.inserted_at));
+        if (!id || !at) return null;
+        const from = a.sender === "guest" ? ("guest" as const) : a.sender === "property" ? ("property" as const) : ("platform" as const);
+        return { messageId: id, from, text: str(a.message) ?? "", attachments: Array.isArray(a.attachments) ? a.attachments.length : 0, at };
+      });
+      out.push(...p.items);
+      if (!p.more) break;
+    }
+    return out.sort((x, y) => x.at.getTime() - y.at.getTime());
+  }
+
+  async sendMessage(threadId: string, text: string): Promise<string | null> {
+    const json = await this.call("POST", `/message_threads/${enc(threadId)}/messages`, { message: { message: text } });
+    return str(obj(json.data).id);
+  }
+
+  async listReviews(page: number): Promise<Page<PlatformReview>> {
+    return pageOf(await this.call("GET", `/reviews?${paging(page)}&order[received_at]=desc`), page, (d) => {
+      const a = obj(d.attributes);
+      const id = str(d.id) ?? str(a.id);
+      if (!id) return null;
+      const score = Number(a.overall_score);
+      return {
+        reviewId: id,
+        propertyId: related(d, "property"),
+        channel: channelFromOtaName(a.ota),
+        reservationCode: str(a.ota_reservation_id),
+        guestName: str(a.guest_name),
+        score: a.overall_score !== null && Number.isFinite(score) && score >= 0 && score <= 10 ? score : null,
+        scores: arr(a.scores).flatMap((s) => {
+          const category = str(s.category);
+          const n = Number(s.score);
+          return category && s.score !== null && Number.isFinite(n) ? [{ category, score: n }] : [];
+        }),
+        text: str(a.content),
+        reply: a.is_replied === true ? (str(a.reply) ?? "") : str(a.reply),
+        hidden: a.is_hidden === true,
+        receivedAt: utc(str(a.received_at) ?? str(a.inserted_at)) ?? new Date(),
+      };
+    });
+  }
+
+  async replyToReview(reviewId: string, text: string): Promise<void> {
+    await this.call("POST", `/reviews/${enc(reviewId)}/reply`, { reply: { reply: text } });
+  }
+
   async registerWebhook(i: { url: string; secret: string }): Promise<string> {
     return requireId(
       await this.call("POST", "/webhooks", {
         webhook: {
           callback_url: i.url,
-          event_mask: "booking;booking_unmapped_room;booking_unmapped_rate;non_acked_booking;sync_error;rate_error;disconnect_channel;disconnect_listing",
+          event_mask: "message;review;updated_review;message_thread_booking_assigned;booking;booking_unmapped_room;booking_unmapped_rate;non_acked_booking;sync_error;rate_error;disconnect_channel;disconnect_listing",
           is_global: true,
           is_active: true,
           // A signal only: bookings are read from the feed, so no guest data travels here.
@@ -452,6 +538,18 @@ export class ChannexTransport implements ChannelTransport {
 }
 
 const enc = encodeURIComponent;
+const MESSAGES_APP = "channex_messages";
+const PAGE_SIZE = 100;
+const paging = (page: number) => `pagination[page]=${page}&pagination[limit]=${PAGE_SIZE}`;
+const related = (d: Json, name: string): string | null => str(obj(obj(obj(d.relationships)[name]).data).id);
+
+/** A list answer as a page. An answer without `meta` counts as the last page. */
+function pageOf<T>(json: Json, page: number, read: (d: Json) => T | null): Page<T> {
+  const rows = arr(json.data);
+  const meta = obj(json.meta);
+  const limit = Number(meta.limit) || PAGE_SIZE;
+  return { items: rows.flatMap((d) => read(d) ?? []), more: rows.length > 0 && Number(meta.total) > page * limit };
+}
 /** The last night is included on their side; ours is the first night not included. */
 const dates = (r: NightRange) => ({ date_from: r.from, date_to: addDaysIso(r.to, -1) });
 const span = (l: ListingRef, r: NightRange) =>

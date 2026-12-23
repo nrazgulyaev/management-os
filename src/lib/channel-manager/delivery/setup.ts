@@ -674,9 +674,31 @@ export async function retryVilla(actor: Actor, villaId: string): Promise<Result<
         eq(channelOutbox.organizationId, actor.organizationId),
         eq(channelOutbox.villaId, villaId),
         inArray(channelOutbox.status, ["needs_person", "pending"]),
+        // A message to a guest is sent again from its conversation, never in bulk.
+        inArray(channelOutbox.kind, ["availability", "rates", "restrictions"]),
       ),
     )
     .returning({ id: channelOutbox.id });
   if (rows.length > 0) await audit(actor, "channels.sending.retry", "villa", villaId, { count: rows.length });
   return { ok: true, count: rows.length };
+}
+
+// ---------------------------------------------------------------------------
+// Guest messages and reviews
+// ---------------------------------------------------------------------------
+
+/** Read this villa's messages and reviews here, and answer them once the villa is live. */
+export async function setMessages(actor: Actor, villaId: string, on: boolean, transportFor: TransportFor = openTransport): Promise<Result> {
+  const found = await linkOf(actor, villaId);
+  if (!found) return fail("Prepare the villa for channels first.");
+  if (on) {
+    try {
+      await transportFor(found.account).turnOnMessages(listingOf(found.link));
+    } catch (err) {
+      return fail(errorMessage(err));
+    }
+  }
+  await requireDb().update(channelVillaLinks).set({ messagesEnabledAt: on ? new Date() : null }).where(eq(channelVillaLinks.id, found.link.id));
+  await audit(actor, on ? "channels.messages.on" : "channels.messages.off", "villa", villaId);
+  return { ok: true };
 }

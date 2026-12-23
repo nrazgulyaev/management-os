@@ -25,7 +25,7 @@ import {
   sendInboxReplyAction,
 } from "@/features/ai-agents/inbox-draft-actions";
 import type { AgentMode } from "@/features/ai-agents/agent-config-keys";
-import type { MessagingChannel } from "@/lib/db/schema/messaging";
+import type { MessagingChannel, PlatformChannel } from "@/lib/db/schema/messaging";
 
 interface Props {
   threadId: string;
@@ -86,7 +86,7 @@ export function InboxAiComposer({
     setSending(true);
     const res = await sendInboxReplyAction({
       threadId,
-      channel: channel as Exclude<MessagingChannel, "internal_note">,
+      channel: channel as Exclude<MessagingChannel, "internal_note" | PlatformChannel>,
       recipientExternalId: recipient.trim(),
       text: body.trim(),
       subject: channel === "email" ? subject.trim() || undefined : undefined,
