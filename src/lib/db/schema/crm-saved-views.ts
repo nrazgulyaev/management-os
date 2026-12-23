@@ -23,7 +23,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 /** Which CRM list a saved view targets. */
-export type CrmSavedViewEntity = "owners" | "contacts" | "leads";
+export type CrmSavedViewEntity = "owners" | "contacts" | "leads" | "calendar";
 
 export const crmSavedViews = pgTable(
   "crm_saved_views",
@@ -33,7 +33,7 @@ export const crmSavedViews = pgTable(
     organizationId: uuid("organization_id"),
     /** Owning app user. NULL → legacy / system-seeded. */
     appUserId: uuid("app_user_id"),
-    /** Enum: owners | contacts | leads. */
+    /** Enum: owners | contacts | leads | calendar. */
     entity: text("entity").notNull().default("owners"),
     name: text("name").notNull(),
     /** Serialized advanced filter: [{ field, op, values: string[] }]. */

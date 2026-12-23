@@ -29,7 +29,11 @@ export interface SavedViewResult {
   viewId?: string;
 }
 
-const entitySchema = z.enum(["owners", "contacts", "leads"]);
+const entitySchema = z.enum(["owners", "contacts", "leads", "calendar"]);
+
+type Entity = z.infer<typeof entitySchema>;
+const guardOf = (e: Entity) => (e === "calendar" ? "booking" : "owner");
+const pathOf = (e: Entity) => (e === "calendar" ? "/dashboard/bookings/calendar" : `/dashboard/${e}`);
 
 const conditionSchema = z.object({
   field: z.string().min(1).max(120),
@@ -64,11 +68,11 @@ export type SaveViewInput = z.infer<typeof saveViewSchema>;
 export async function saveCrmViewAction(
   input: SaveViewInput,
 ): Promise<SavedViewResult> {
-  if (!(await canManageEntity("owner"))) {
-    return { ok: false, error: "Not authorised." };
-  }
   const parsed = saveViewSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid view." };
+  if (!(await canManageEntity(guardOf(parsed.data.entity)))) {
+    return { ok: false, error: "Not authorised." };
+  }
   const d = parsed.data;
 
   const db = getDb();
@@ -98,7 +102,7 @@ export async function saveCrmViewAction(
     const [before] = await db
       .select()
       .from(crmSavedViews)
-      .where(eq(crmSavedViews.id, d.id))
+      .where(and(eq(crmSavedViews.id, d.id), eq(crmSavedViews.organizationId, organizationId)))
       .limit(1);
     if (!before) return { ok: false, error: "View not found." };
     if (me?.id && before.appUserId && before.appUserId !== me.id) {
@@ -128,7 +132,7 @@ export async function saveCrmViewAction(
       entityId: d.id,
       after: { entity: d.entity, name: d.name, conditionCount: conditions.length },
     });
-    revalidatePath(`/dashboard/${d.entity}`);
+    revalidatePath(pathOf(d.entity));
     return { ok: true, viewId: d.id };
   }
 
@@ -154,7 +158,7 @@ export async function saveCrmViewAction(
     entityId: row.id,
     after: { entity: d.entity, name: d.name, conditionCount: conditions.length },
   });
-  revalidatePath(`/dashboard/${d.entity}`);
+  revalidatePath(pathOf(d.entity));
   return { ok: true, viewId: row.id };
 }
 
@@ -164,11 +168,11 @@ const deleteViewSchema = z.object({ id: z.string().uuid(), entity: entitySchema 
 export async function deleteCrmViewAction(
   input: z.infer<typeof deleteViewSchema>,
 ): Promise<SavedViewResult> {
-  if (!(await canManageEntity("owner"))) {
-    return { ok: false, error: "Not authorised." };
-  }
   const parsed = deleteViewSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid request." };
+  if (!(await canManageEntity(guardOf(parsed.data.entity)))) {
+    return { ok: false, error: "Not authorised." };
+  }
 
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
@@ -179,7 +183,7 @@ export async function deleteCrmViewAction(
   const [before] = await db
     .select()
     .from(crmSavedViews)
-    .where(eq(crmSavedViews.id, parsed.data.id))
+    .where(and(eq(crmSavedViews.id, parsed.data.id), eq(crmSavedViews.organizationId, organizationId)))
     .limit(1);
   if (!before) return { ok: false, error: "View not found." };
   if (me?.id && before.appUserId && before.appUserId !== me.id) {
@@ -202,6 +206,6 @@ export async function deleteCrmViewAction(
     entityId: parsed.data.id,
     before: { name: before.name, entity: before.entity },
   });
-  revalidatePath(`/dashboard/${parsed.data.entity}`);
+  revalidatePath(pathOf(parsed.data.entity));
   return { ok: true };
 }
