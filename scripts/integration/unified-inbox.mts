@@ -53,12 +53,12 @@ async function seedOrg(w: typeof A, label: string) {
     await tx`insert into guest_ai_concierge_messages (session_id, organization_id, role, content, created_at) values (${sess.id}, ${w.orgId}, 'user', 'The AC is noisy', ${ago(70)})`;
     await tx`insert into guest_ai_concierge_messages (session_id, organization_id, role, content, model, created_at) values (${sess.id}, ${w.orgId}, 'assistant', 'I have notified the team.', 'claude', ${ago(69)})`;
     await tx`insert into guest_ai_handoffs (guest_ai_concierge_session_id, guest_stay_token_id, booking_id, organization_id, handoff_type, status, guest_summary)
-      values (${sess.id}, ${randomUUID()}, ${booking.id}, ${w.orgId}, 'ask_human', 'open', 'AC noisy')`;
+      values (${sess.id}, ${randomUUID()}, ${booking.id}, ${w.orgId}, 'ask_human', 'created', 'AC noisy')`;
     // Direct-booking thread
     const [hold] = await tx`insert into direct_booking_holds (organization_id, hold_code, hold_token_hash, token_prefix, villa_id, check_in, check_out, nights, guest_count, currency, total_minor, average_nightly_minor, quote_snapshot_json, status, expires_at)
       values (${w.orgId}, ${"H" + label + tag}, ${randomUUID()}, 'abc', ${villa.id}, current_date, current_date + 2, 2, 2, 'USD', 10000, 5000, '{}'::jsonb, 'active', now() + interval '1 day') returning id`;
     const [req] = await tx`insert into direct_booking_requests (organization_id, request_code, hold_id, villa_id, guest_first_name, guest_last_name, guest_email, guest_count, status)
-      values (${w.orgId}, ${"R" + label + tag}, ${hold.id}, ${villa.id}, 'Dana', ${"Direct" + label}, 'd@example.test', 2, 'pending') returning id`;
+      values (${w.orgId}, ${"R" + label + tag}, ${hold.id}, ${villa.id}, 'Dana', ${"Direct" + label}, 'd@example.test', 2, 'submitted') returning id`;
     const [dir] = await tx`insert into direct_booking_guest_message_threads (organization_id, hold_id, request_id, status, staff_unread_count, last_guest_message_at, last_message_at)
       values (${w.orgId}, ${hold.id}, ${req.id}, 'open', 1, ${ago(15)}, ${ago(15)}) returning id`;
     await tx`insert into direct_booking_guest_messages (organization_id, thread_id, author_type, body, body_redacted, created_at) values (${w.orgId}, ${dir.id}, 'guest', 'Is early check-in possible?', 'Is early check-in possible?', ${ago(15)})`;

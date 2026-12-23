@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import {
   aiAssistantRuns,
@@ -117,16 +117,14 @@ export async function runAiAggregateDaily(
   // -------------------------------------------------------------------------
   // Stage 7.0 retrofit — populate by_agent / by_provider / by_tier JSONB.
   //
-  // The runs table is global (no org_id today); aggregator buckets by
-  // (assistantKey, model) and writes the breakdowns to every active
-  // org row for the current month. When org_id lands on
-  // ai_assistant_runs (Stage 7+), this loop becomes per-org.
+  // Runs are grouped by organisation: each usage row gets only its own runs.
   // -------------------------------------------------------------------------
   const periodStart = new Date(now.getUTCFullYear(), now.getUTCMonth(), 1);
   periodStart.setUTCHours(0, 0, 0, 0);
 
   const monthRuns = (await db
     .select({
+      organizationId: aiAssistantRuns.organizationId,
       assistantKey: aiAssistantRuns.assistantKey,
       model: aiAssistantRuns.model,
       promptTokens: aiAssistantRuns.promptTokens,
@@ -138,9 +136,10 @@ export async function runAiAggregateDaily(
       and(
         gte(aiAssistantRuns.createdAt, periodStart),
         lt(aiAssistantRuns.createdAt, todayMidnight),
-        eq(aiAssistantRuns.status, "completed"),
+        inArray(aiAssistantRuns.status, ["succeeded", "success"]),
       ),
     )) as Array<{
+    organizationId: string | null;
     assistantKey: string;
     model: string | null;
     promptTokens: number | null;
@@ -148,11 +147,14 @@ export async function runAiAggregateDaily(
     totalCostUsd: string | null;
   }>;
 
-  const byAgent: Record<string, BreakdownBucket> = {};
-  const byProvider: Record<string, BreakdownBucket> = {};
-  const byTier: Record<string, BreakdownBucket> = {};
+  type Breakdown = Record<string, BreakdownBucket>;
+  const byOrg = new Map<string, { byAgent: Breakdown; byProvider: Breakdown; byTier: Breakdown }>();
+  const agents = new Set<string>();
+  const providers = new Set<string>();
+  const tiers = new Set<string>();
 
   for (const r of monthRuns) {
+    if (!r.organizationId) continue;
     const cost = Number(r.totalCostUsd ?? 0);
     const pt = r.promptTokens ?? 0;
     const ct = r.completionTokens ?? 0;
@@ -160,11 +162,16 @@ export async function runAiAggregateDaily(
     const tierKey = String(
       r.model ? modelToTier(r.model) : agentCodeToTier(r.assistantKey),
     );
+    agents.add(r.assistantKey);
+    providers.add(provider);
+    tiers.add(tierKey);
+    const org = byOrg.get(r.organizationId) ?? { byAgent: {}, byProvider: {}, byTier: {} };
+    byOrg.set(r.organizationId, org);
     for (const [bucket, key] of [
-      [byAgent, r.assistantKey],
-      [byProvider, provider],
-      [byTier, tierKey],
-    ] as Array<[Record<string, BreakdownBucket>, string]>) {
+      [org.byAgent, r.assistantKey],
+      [org.byProvider, provider],
+      [org.byTier, tierKey],
+    ] as Array<[Breakdown, string]>) {
       const cur = bucket[key] ?? emptyBucket();
       cur.runs += 1;
       cur.costUsd += cost;
@@ -174,28 +181,30 @@ export async function runAiAggregateDaily(
     }
   }
 
-  // Round costs to 4dp for stable JSON serialization.
-  for (const bucket of [byAgent, byProvider, byTier]) {
-    for (const k of Object.keys(bucket)) {
-      bucket[k].costUsd = Math.round(bucket[k].costUsd * 10000) / 10000;
+  // Apply each organisation's breakdowns to its own row for the current month.
+  for (const [organizationId, { byAgent, byProvider, byTier }] of byOrg) {
+    // Round costs to 4dp for stable JSON serialization.
+    for (const bucket of [byAgent, byProvider, byTier]) {
+      for (const k of Object.keys(bucket)) {
+        bucket[k].costUsd = Math.round(bucket[k].costUsd * 10000) / 10000;
+      }
     }
+    await db
+      .update(aiOrgUsageMonthly)
+      .set({
+        byAgent: byAgent as never,
+        byProvider: byProvider as never,
+        byTier: byTier as never,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(aiOrgUsageMonthly.organizationId, organizationId),
+          eq(aiOrgUsageMonthly.year, year),
+          eq(aiOrgUsageMonthly.month, month),
+        ),
+      );
   }
-
-  // Apply the breakdowns to every active org row for the current month.
-  await db
-    .update(aiOrgUsageMonthly)
-    .set({
-      byAgent: byAgent as never,
-      byProvider: byProvider as never,
-      byTier: byTier as never,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(aiOrgUsageMonthly.year, year),
-        eq(aiOrgUsageMonthly.month, month),
-      ),
-    );
 
   return {
     status: "success",
@@ -205,9 +214,9 @@ export async function runAiAggregateDaily(
       touched: orgs.length,
       priorDayRuns: runs,
       breakdownRunsAggregated: monthRuns.length,
-      uniqueAgents: Object.keys(byAgent).length,
-      uniqueProviders: Object.keys(byProvider).length,
-      uniqueTiers: Object.keys(byTier).length,
+      uniqueAgents: agents.size,
+      uniqueProviders: providers.size,
+      uniqueTiers: tiers.size,
     },
   };
 }

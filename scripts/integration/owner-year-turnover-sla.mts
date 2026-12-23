@@ -38,7 +38,7 @@ async function stmt(orgId: string, ownerId: string, villaId: string, month: stri
   }
   const [s] = await sql`insert into owner_statements (owner_id, villa_id, period_id, period_month, statement_code, management_model, currency, status, owner_state, organization_id,
       gross_revenue_minor, total_fees_minor, management_fee_minor, total_expenses_minor, total_taxes_minor, total_reserves_minor, net_payout_minor)
-    values (${ownerId}, ${villaId}, ${p.id}, ${month}::date, ${"ST" + n++ + tag}, 'revenue_share', ${o.cur ?? "IDR"}, ${o.status ?? "approved"}, ${o.ownerState ?? "acknowledged"}, ${orgId},
+    values (${ownerId}, ${villaId}, ${p.id}, ${month}::date, ${"ST" + n++ + tag}, 'individual', ${o.cur ?? "IDR"}, ${o.status ?? "approved"}, ${o.ownerState ?? "acknowledged"}, ${orgId},
       ${o.gross}, ${o.fees}, ${o.mgmt}, ${o.exp}, ${o.tax}, ${o.res}, ${net}) returning id`;
   return { id: s.id as string, net };
 }

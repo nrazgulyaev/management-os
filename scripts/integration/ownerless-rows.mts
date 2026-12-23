@@ -43,9 +43,11 @@ const S = await sql.begin(async (tx) => {
   const depB = await dep(B.orgId, null, 700, "db");
   const depOrphan = await dep(null, null, 999, "do");
 
-  // Capital commitments: stamped and legacy under an A investor.
+  // Capital commitments: stamped and legacy under an A investor. Production now forbids a
+  // missing organisation here; the NOT NULL is lifted on this throwaway database to seed it.
+  await tx`alter table capital_commitments alter organization_id drop not null`;
   const investor = (org: string, k: string) =>
-    one(tx`insert into investors (organization_id, investor_code, investor_type, legal_name) values (${org}, ${k + tag}, 'individual', ${k}) returning id`);
+    one(tx`insert into investors (organization_id, investor_code, investor_type, legal_name) values (${org}, ${k + tag}, 'lp_private', ${k}) returning id`);
   const ia = await investor(A.orgId, "inva");
   const ib = await investor(B.orgId, "invb");
   const commit = (org: string | null, inv: string, amount: number, k: string) =>
@@ -82,17 +84,17 @@ const S = await sql.begin(async (tx) => {
 
   await tx`insert into villa_rate_overrides (villa_id, stay_date, nightly_rate_minor) values (${va}, '2031-05-01', 12345)`;
 
-  const calendar = await one(tx`insert into working_calendars (calendar_code, name, scope) values (${"SHARED" + tag}, 'Shared', 'company') returning id`);
+  const calendar = await one(tx`insert into working_calendars (calendar_code, name, scope) values (${"SHARED" + tag}, 'Shared', 'company_wide') returning id`);
 
   const doc = await one(tx`insert into documents (title, document_type, entity_type, entity_id) values ('Legacy doc', 'other', 'villa', ${va}) returning id`);
 
   const pr = await one(tx`insert into purchase_requests (request_code, title, villa_id, status) values (${"PR" + tag}, 'Legacy PR', ${va}, 'submitted') returning id`);
 
   const block = await one(tx`insert into villa_calendar_blocks (villa_id, project_id, starts_at, ends_at, title, block_type, source_type, status, owner_visible, guest_visible)
-    values (${va}, ${pa}, '2031-06-01', '2031-06-03', 'Block', 'maintenance', 'manual', 'active', false, false) returning id`);
+    values (${va}, ${pa}, '2031-06-01', '2031-06-03', 'Block', 'maintenance_block', 'manual', 'active', false, false) returning id`);
 
-  await tx`insert into booking_automation_rules (rule_name, trigger_event, task_category, title_template) values (${"platform " + tag}, 'booking_created', 'cleaning', 't')`;
-  await tx`insert into booking_automation_rules (rule_name, trigger_event, task_category, title_template, villa_id) values (${"a-only " + tag}, 'booking_created', 'cleaning', 't', ${va})`;
+  await tx`insert into booking_automation_rules (rule_name, trigger_event, task_category, title_template) values (${"platform " + tag}, 'booking_created', 'housekeeping', 't')`;
+  await tx`insert into booking_automation_rules (rule_name, trigger_event, task_category, title_template, villa_id) values (${"a-only " + tag}, 'booking_created', 'housekeeping', 't', ${va})`;
 
   const bk = await one(tx`insert into bookings (organization_id, booking_code, villa_id, check_in, check_out, nights, gross_amount) values (${A.orgId}, ${"BK" + tag}, ${va}, '2027-01-10', '2027-01-12', 2, 100) returning id`);
   return { bk, pa, va, vb, depA, depLegacy, depB, depOrphan, ia, ib, owner, period, vendor, note, ticket, calendar, doc, pr, block };

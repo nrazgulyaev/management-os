@@ -8,7 +8,7 @@ import { sql, check, done, makeOrg, loginAs, act, tag } from "./_harness/world.m
 const A = await makeOrg("IA", "developer");
 const B = await makeOrg("IB", "developer");
 const [proj] = await sql`insert into projects (organization_id, slug, name, location) values (${A.orgId}, ${"ip" + tag}, ${'Fund ' + tag}, 'Bali') returning id`;
-const mkInv = async (code: string, name: string) => (await sql`insert into investors (organization_id, investor_code, investor_type, legal_name, kyc_status) values (${A.orgId}, ${code + tag}, 'individual', ${name}, 'approved') returning id`)[0].id as string;
+const mkInv = async (code: string, name: string) => (await sql`insert into investors (organization_id, investor_code, investor_type, legal_name, kyc_status) values (${A.orgId}, ${code + tag}, 'lp_private', ${name}, 'approved') returning id`)[0].id as string;
 const inv1 = await mkInv("L1-", "LP One"), inv2 = await mkInv("L2-", "LP Two");
 const mkCommit = async (inv: string, code: string, usdMinor: number) => (await sql`insert into capital_commitments (organization_id, project_id, investor_id, commitment_code, committed_amount_minor, committed_currency, committed_amount_usd_minor, fx_rate_at_commitment, profit_share_percent, status)
   values (${A.orgId}, ${proj.id}, ${inv}, ${code + tag}, ${usdMinor}, 'USD', ${usdMinor}, 1, 10, 'active') returning id`)[0].id as string;
@@ -85,7 +85,7 @@ check("I7 overlapping declared capital returns can't return more than drawn (100
 
 // ---- ref collision: another org's project with the SAME NAME issues its first call ----
 const [projB] = await sql`insert into projects (organization_id, slug, name, location) values (${B.orgId}, ${"ipb" + tag}, ${'Fund ' + tag}, 'Bali') returning id`;
-const [invB] = await sql`insert into investors (organization_id, investor_code, investor_type, legal_name, kyc_status) values (${B.orgId}, ${"LB-" + tag}, 'individual', 'LP B', 'approved') returning id`;
+const [invB] = await sql`insert into investors (organization_id, investor_code, investor_type, legal_name, kyc_status) values (${B.orgId}, ${"LB-" + tag}, 'lp_private', 'LP B', 'approved') returning id`;
 await sql`insert into capital_commitments (organization_id, project_id, investor_id, commitment_code, committed_amount_minor, committed_currency, committed_amount_usd_minor, fx_rate_at_commitment, profit_share_percent, status) values (${B.orgId}, ${projB.id}, ${invB.id}, ${"CMB-" + tag}, 1000000, 'USD', 1000000, 1, 10, 'active')`;
 loginAs(B);
 const rCallB = await act(() => cc.issueCapitalCallAction({ projectId: projB.id, totalUsdMinor: "100000", purpose: "first call", dueAt: "2027-05-01" }));

@@ -15,7 +15,7 @@ const db = getDb()!;
 
 await sql`set session_replication_role = replica`;
 const tag = Math.random().toString(36).slice(2, 8);
-const [org] = await sql`insert into organizations (organization_code, name, organization_type) values (${"D" + tag}, 'Test', 'management_company') returning id`;
+const [org] = await sql`insert into organizations (organization_code, name, organization_type) values (${"D" + tag}, 'Test', 'partner_organization') returning id`;
 const [proj] = await sql`insert into projects (organization_id, slug, name, location) values (${org.id}, ${"p" + tag}, 'P', 'Bali') returning id`;
 const [villa] = await sql`insert into villas (project_id, slug, unit_code, asset_type_id) values (${proj.id}, ${"v" + tag}, ${"V-" + tag}, ${crypto.randomUUID()}) returning id`;
 const [bk] = await sql`insert into bookings (villa_id, organization_id, booking_code, check_in, check_out, nights, gross_amount) values (${villa.id}, ${org.id}, ${"BK-" + tag}, '2026-12-01', '2026-12-05', 4, 1000) returning id`;

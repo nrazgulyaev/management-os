@@ -19,7 +19,7 @@ const B = await makeOrg("CrB", "developer");
 const [proj] = await sql`insert into projects (organization_id, slug, name, location) values (${A.orgId}, ${"cr" + tag}, ${"Fund " + tag}, 'Bali') returning id`;
 const mkInv = async (code: string) => {
   const email = `${code.toLowerCase()}-${tag}@example.test`;
-  const [i] = await sql`insert into investors (organization_id, investor_code, investor_type, legal_name, kyc_status, contact_email) values (${A.orgId}, ${code + tag}, 'individual', ${"LP " + code}, 'approved', ${email}) returning id`;
+  const [i] = await sql`insert into investors (organization_id, investor_code, investor_type, legal_name, kyc_status, contact_email) values (${A.orgId}, ${code + tag}, 'lp_private', ${"LP " + code}, 'approved', ${email}) returning id`;
   const authId = randomUUID();
   await sql`insert into auth.users (id) values (${authId})`;
   const [u] = await sql`insert into app_users (auth_user_id, email, full_name, organization_id, investor_id) values (${authId}, ${email}, ${"LP " + code}, ${A.orgId}, ${i.id}) returning id`;
@@ -135,7 +135,7 @@ check("capital accounts: total contributed across LPs == wired", acctAll === rec
 // ---- 7) bank ledger / GL: a bank row linked to the received drawdown posts Dr 1000 / Cr 3000 ----
 await sql`set session_replication_role = replica`;
 for (const a of STANDARD_COA) await sql`insert into chart_of_accounts (organization_id, code, name, type, normal_balance) values (${A.orgId}, ${a.code}, ${a.name}, ${a.type}, ${a.normalBalance})`;
-const [bank] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${A.orgId}, ${"BK" + tag}, 'Fund USD', 'operating', 'USD', 0, 0) returning id`;
+const [bank] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${A.orgId}, ${"BK" + tag}, 'Fund USD', 'bank', 'USD', 0, 0) returning id`;
 const [ddRow] = await sql`select id, amount_usd_minor::text a from capital_drawdowns where capital_call_allocation_id = ${a2.id}`;
 const [dtx] = await sql`insert into dev_transactions (organization_id, transaction_code, bank_account_id, direction, project_id, amount_minor, currency, amount_usd_minor, fx_rate_at_transaction, transaction_date, description, related_drawdown_id)
   values (${A.orgId}, ${"BT" + tag}, ${bank.id}, 'inflow', ${proj.id}, ${ddRow.a}, 'USD', ${ddRow.a}, 1, '2027-01-10', 'Wire LP2 capital call', ${ddRow.id}) returning id`;
@@ -170,6 +170,8 @@ const reqd = await act(() => dda.requestDrawdown({ commitmentId: c2.id, amountMi
 const [own] = await sql`select organization_id o from capital_drawdowns where id = ${reqd.result?.id ?? null}`;
 check("requested drawdown carries the org", own?.o === A.orgId, reqd.error ?? JSON.stringify(own));
 const listed = (await getCommitment(c2.id))?.drawdowns.some((d) => d.id === reqd.result?.id);
+// The legacy shape the read path still tolerates; production's NOT NULL is lifted on this throwaway database to seed it.
+await sql`alter table capital_drawdowns alter organization_id drop not null`;
 await sql`update capital_drawdowns set organization_id = null where id = ${reqd.result!.id}`;
 const legacy = (await getCommitment(c2.id))?.drawdowns.some((d) => d.id === reqd.result?.id);
 check("commitment page lists it, including a legacy row without an org", !!listed && !!legacy);

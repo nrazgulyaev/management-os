@@ -555,7 +555,7 @@ export async function dismissGuestJourneySuggestionAdminAction(
       bookingId: owned.bookingId,
       stayTokenId: owned.stayTokenId ?? null,
       eventType: "service_clicked",
-      sourceType: "manual",
+      sourceType: "admin_action",
       sourceId: owned.id,
       title: `Dismissed (admin): ${owned.title}`,
       description: null,

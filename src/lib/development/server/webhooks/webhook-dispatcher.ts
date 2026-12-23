@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq, and, lte, inArray } from "drizzle-orm";
+import { eq, and, lte, isNull } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   webhookSubscriptions,
@@ -202,7 +202,7 @@ export async function dispatchWebhookDelivery(args: {
   await db
     .update(webhookDeliveryLog)
     .set({
-      status: retry.shouldRetry ? "retrying" : "failed",
+      status: retry.shouldRetry ? "pending" : "failed",
       httpStatusCode,
       responseBody,
       durationMs,
@@ -237,7 +237,7 @@ export async function dispatchWebhookDelivery(args: {
 }
 
 /**
- * Pull due deliveries (pending or retrying with next_retry_at <= now)
+ * Pull due deliveries (pending with next_retry_at <= now)
  * up to `limit` and dispatch each one. Designed to be called by the
  * `dev_os_webhook_delivery` cron.
  */
@@ -261,7 +261,7 @@ export async function dispatchDueDeliveries(args: {
     .from(webhookDeliveryLog)
     .where(
       and(
-        inArray(webhookDeliveryLog.status, ["pending", "retrying"]),
+        eq(webhookDeliveryLog.status, "pending"),
         lte(webhookDeliveryLog.nextRetryAt, now),
       ),
     )
@@ -272,7 +272,7 @@ export async function dispatchDueDeliveries(args: {
   const firstAttempts = await db
     .select({ id: webhookDeliveryLog.id })
     .from(webhookDeliveryLog)
-    .where(eq(webhookDeliveryLog.status, "pending"))
+    .where(and(eq(webhookDeliveryLog.status, "pending"), isNull(webhookDeliveryLog.nextRetryAt)))
     .limit(limit);
 
   const ids = Array.from(new Set([...due.map((r) => r.id), ...firstAttempts.map((r) => r.id)]));

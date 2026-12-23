@@ -35,6 +35,10 @@ function check(name: string, ok: boolean) {
 
 const SECRET = "s".repeat(48);
 const db = getDb()!;
+// Its own two organisations, so it also runs on an empty database.
+await db.insert(organizations).values(
+  ["A", "B"].map((n) => ({ organizationCode: `IMP-${n}-${Date.now()}`, name: `Impersonation ${n}`, organizationType: "partner_organization" })),
+);
 const [org] = await db.select().from(organizations).limit(1);
 const [other] = await db.select().from(organizations).offset(1).limit(1);
 const [admin] = await db

@@ -93,7 +93,7 @@ const S = await sql.begin(async (tx) => {
   const [tplId] = [randomUUID()];
   const [cg] = await tx`insert into contract_groups (organization_id, contact_id, villa_id, project_id, template_id, group_type, status,
       total_contract_value_usd_minor, total_contract_value_idr_minor, fx_rate_at_signing, market_price_at_signing_usd_minor, contract_date)
-    values (${A.orgId}, ${dealBuyer.contactId}, ${vA1}, ${pA}, ${tplId}, 'standard', 'active', 50000000, 800000000000, 16000, 50000000, ${dayStr(-20)}) returning id`;
+    values (${A.orgId}, ${dealBuyer.contactId}, ${vA1}, ${pA}, ${tplId}, 'completed_leasehold', 'in_payment', 50000000, 800000000000, 16000, 50000000, ${dayStr(-20)}) returning id`;
   await tx`insert into deal_checklist_items (organization_id, contract_group_id, item_key, stage, label, due_date)
     values (${A.orgId}, ${cg.id}, ${"custom:" + tag}, 'payments', 'Collect transfer proof', ${dayStr(-3)})`;
   return { pA, pB, waitMine, waitOld, waitOther, waitFree, answered, bLead, repl, repl2, tOver, tFuture, tDone, tOther, tB, vA1, vA2, vA3, cg: cg.id as string, dealBuyer };

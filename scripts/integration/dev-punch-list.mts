@@ -20,7 +20,7 @@ const s = await sql.begin(async (tx) => {
     (await tx`insert into villas (project_id, slug, unit_code, name, asset_type_id, status) values (${p}, ${"v" + c + tag}, ${c}, ${"Villa " + c}, ${randomUUID()}, 'ready') returning id`)[0].id as string;
   const vA = await villa(pA, "A1"), vA2 = await villa(pA, "A2"), vA2other = await villa(pA2, "X1"), vB = await villa(pB, "B1");
   const vend = async (o: string, n: string) =>
-    (await tx`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${o}, ${n + tag}, ${"Vendor " + n}, 'contractor') returning id`)[0].id as string;
+    (await tx`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${o}, ${n + tag}, ${"Vendor " + n}, 'general_contractor') returning id`)[0].id as string;
   const venA = await vend(A.orgId, "VA"), venB = await vend(B.orgId, "VB");
   const drw = async (o: string, p: string, n: string) =>
     (await tx`insert into drawings (organization_id, drawing_code, drawing_number, title, project_id, drawing_type) values (${o}, ${n + tag}, ${n}, 'Plan', ${p}, 'architectural') returning id`)[0].id as string;

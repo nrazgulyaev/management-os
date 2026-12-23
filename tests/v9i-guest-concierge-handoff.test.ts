@@ -262,7 +262,7 @@ test("buildServiceRequestFromHandoff produces a redacted payload with no secrets
       bookingCode: "ARC-A-00238",
     },
   );
-  assert.equal(payload.requestType, "guest_ai_handoff");
+  assert.equal(payload.requestType, "concierge");
   assert.equal(payload.priority, "high");
   for (const secret of SECRETS) {
     assert.ok(

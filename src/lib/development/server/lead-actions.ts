@@ -332,7 +332,7 @@ async function maybeQueueAIDraft(args: {
     .values({
       organizationId: args.organizationId,
       assistantKey: SALES_ASSISTANT_KEY,
-      runType: "draft",
+      runType: "manual",
       status: "running",
       inputSummary: `Lead welcome draft · contact=${args.contact.id}${args.projectId ? ` · project=${args.projectId}` : ""}`,
     })
@@ -832,7 +832,7 @@ export async function regenerateAIDraft(
     .values({
       organizationId,
       assistantKey: SALES_ASSISTANT_KEY,
-      runType: "draft",
+      runType: "manual",
       status: "running",
       inputSummary: `Regenerate draft ${parsed.data.draftId}`,
     })

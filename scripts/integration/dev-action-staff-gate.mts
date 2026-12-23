@@ -9,7 +9,7 @@ const portal = await makeOrg("SGP", "developer", []);
 await sql`update app_users set organization_id = ${A.orgId} where id = ${portal.userId}`;
 const cabinet = await makeOrg("SGC", "developer", []);
 await sql`update app_users set organization_id = ${A.orgId} where id = ${cabinet.userId}`;
-const [role] = await sql`insert into app_user_roles (user_id, role_key, scope) values (${cabinet.userId}, 'site_supervisor', 'global') returning id`;
+const [role] = await sql`insert into app_user_roles (user_id, role_key, scope) values (${cabinet.userId}, 'site_supervisor', 'company_wide') returning id`;
 check("cabinet role seeded", !!role);
 
 const inv = await import("../../src/lib/development/server/investor-actions");

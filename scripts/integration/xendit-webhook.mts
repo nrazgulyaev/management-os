@@ -21,13 +21,13 @@ const { POST } = await import("../../src/app/api/webhooks/xendit/route");
 const { NextRequest } = await import("next/server");
 
 await sql`set session_replication_role = replica`;
-const [org] = await sql`insert into organizations (organization_code, name, organization_type) values ('T1','Test','management_company') returning id`;
+const [org] = await sql`insert into organizations (organization_code, name, organization_type) values ('T1','Test','partner_organization') returning id`;
 const creds = sealCredentials({ provider: "xendit", secretKey: "xnd_development_x", callbackToken: "tok-123" });
 const [conn] = await sql`insert into payment_processor_connections (organization_id, provider, external_account_id, mode, status, credentials) values (${org.id}, 'xendit', 'acct', 'test', 'active', ${sql.json(creds as never)}) returning id`;
 const rnd = () => crypto.randomUUID();
 async function milestone(seq: number) {
   const [m] = await sql`insert into contract_milestones (organization_id, contract_group_id, sequence, name, trigger_type, collection_percent, expected_amount_usd_minor, expected_amount_idr_minor, fx_rate_expected, status)
-    values (${org.id}, ${rnd()}, ${seq}, ${"M" + seq}, 'date', 10, 100000, 1600000000, 16000, 'due') returning id`;
+    values (${org.id}, ${rnd()}, ${seq}, ${"M" + seq}, 'date', 10, 100000, 1600000000, 16000, 'invoiced') returning id`;
   return m.id as string;
 }
 async function intent(ext: string, mId: string, state = "created") {

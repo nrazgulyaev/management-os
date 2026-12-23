@@ -22,7 +22,7 @@
 
 import { guestStayTokens } from "@/lib/db/schema/guest-stays";
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { eq, and, notInArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDb } from "@/lib/db/client";
@@ -297,18 +297,34 @@ export async function takeOverConciergeSessionAction(
   if (!guard.ok) return guard;
   const { ctx } = guard;
 
-  if (ctx.status === "handoff") {
-    return { ok: true, message: "You are already handling this session." };
-  }
-
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
 
-  await db
-    .update(guestAiConciergeSessions)
-    .set({ status: "handoff", updatedAt: new Date() })
-    .where(eq(guestAiConciergeSessions.id, sessionId));
+  // Sessions are only active or archived: taking over is an acknowledged handoff.
+  const [open] = await db
+    .select({ id: guestAiHandoffs.id })
+    .from(guestAiHandoffs)
+    .where(
+      and(
+        eq(guestAiHandoffs.guestAiConciergeSessionId, sessionId),
+        notInArray(guestAiHandoffs.status, ["resolved", "cancelled"]),
+      ),
+    )
+    .limit(1);
+  if (open) {
+    return { ok: true, message: "This session is already with your team." };
+  }
+  await db.insert(guestAiHandoffs).values({
+    organizationId: ctx.organizationId,
+    guestAiConciergeSessionId: sessionId,
+    guestStayTokenId: ctx.guestStayTokenId,
+    bookingId: ctx.bookingId,
+    handoffType: "ask_human",
+    status: "acknowledged",
+    guestSummary: "Conversation taken over by staff.",
+    priority: "normal",
+  });
 
   await noteOnThread(
     sessionId,
@@ -321,7 +337,7 @@ export async function takeOverConciergeSessionAction(
     entityType: "concierge_session",
     entityId: sessionId,
     before: { status: ctx.status },
-    after: { status: "handoff" },
+    after: { takenOver: true },
   });
 
   revalidatePath("/dashboard/concierge");
@@ -374,17 +390,17 @@ export async function escalateConciergeToOperatorAction(
       guestStayTokenId: ctx.guestStayTokenId,
       bookingId: ctx.bookingId,
       serviceRequestId: srRow?.id ?? null,
-      handoffType: "staff_escalation",
+      handoffType: "ask_human",
       status: "linked_to_request",
       guestSummary: summary,
       priority: "high",
     })
     .returning({ id: guestAiHandoffs.id });
 
-  // Flip the session to handoff so it surfaces in the cabinet filter.
+  // The handoff row above marks the escalation.
   await db
     .update(guestAiConciergeSessions)
-    .set({ status: "handoff", updatedAt: new Date() })
+    .set({ updatedAt: new Date() })
     .where(eq(guestAiConciergeSessions.id, sessionId));
 
   await noteOnThread(

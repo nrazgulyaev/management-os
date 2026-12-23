@@ -153,7 +153,7 @@ export async function handlePaymentWebhook(
   const now = new Date();
   await db
     .update(paymentWebhookEvents)
-    .set({ status: intentUpdated ? "processed" : "stored", processedAt: now })
+    .set({ status: intentUpdated ? "processed" : "ignored", processedAt: now })
     .where(eq(paymentWebhookEvents.id, stored.id));
   await db
     .update(paymentProcessorConnections)

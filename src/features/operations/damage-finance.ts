@@ -83,7 +83,7 @@ export async function postDamageToFinance(
         amountMinor: cost,
         currency,
         expenseDate: ctx.postingDate,
-        allocationScope: report.villaId ? "villa" : "project",
+        allocationScope: report.villaId ? "villa" : "company",
         costBearer: plan.costBearer,
         ownerChargeable: plan.costBearer === "owner",
         status: "posted",

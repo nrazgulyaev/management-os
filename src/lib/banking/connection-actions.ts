@@ -299,10 +299,10 @@ export async function testBankConnectionAction(args: {
   }
 
   // A dry-run provider (Plaid/manual today) is not a live feed — record
-  // it as "dry_run", never "active".
+  // it stays "pending", never "active".
   const isDryRun = result.mode === "dry_run";
   const nextStatus = isDryRun
-    ? "dry_run"
+    ? "pending"
     : result.connected
       ? "active"
       : "error";

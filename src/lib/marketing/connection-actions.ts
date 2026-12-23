@@ -382,11 +382,11 @@ export async function testMarketingConnectionAction(args: {
     return { ok: false, error: msg };
   }
 
-  // A dry-run provider is not a live source — record it as "dry_run",
+  // A dry-run provider is not a live source — it stays "pending",
   // never "active".
   const isDryRun = result.mode === "dry_run";
   const nextStatus = isDryRun
-    ? "dry_run"
+    ? "pending"
     : result.connected
       ? "active"
       : "error";

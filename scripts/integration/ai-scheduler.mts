@@ -39,7 +39,7 @@ globalThis.fetch = (async (_url: unknown, init: { headers: Record<string, string
 
 await sql`set session_replication_role = replica`;
 const mkOrg = async (n: string) =>
-  (await sql`insert into organizations (organization_code, name, organization_type) values (${n + tag}, ${n}, 'developer') returning id`)[0].id as string;
+  (await sql`insert into organizations (organization_code, name, organization_type) values (${n + tag}, ${n}, 'developer_client') returning id`)[0].id as string;
 const A = await mkOrg("A"); // pro, no key  -> dry-run (platform key blocked by AI_DRY_RUN)
 const B = await mkOrg("B"); // basic plan (no ai flag) -> not in plan
 const C = await mkOrg("C"); // pro, agent switched off
@@ -108,7 +108,7 @@ const [uD] = await sql`select total_runs, total_prompt_tokens::text p, total_com
 const [ivD] = await sql`select provider_used, status, cost_minor::text cm from agent_invocation_log where organization_id=${D}`;
 check("D live run completed", rD.ok && rD.status === "completed", `${rD.status} ${rD.error ?? ""}`);
 check("D provider got the ORG key (not platform)", fetchKeys.length === 1 && fetchKeys[0] === ORG_KEY, fetchKeys.join(","));
-check("D exactly ONE ledger row (no double count), run_type scheduled", cD.runs === 1 && lgD.run_type === "scheduled" && lgD.status === "completed" && lgD.prompt_tokens === 100 && lgD.completion_tokens === 50);
+check("D exactly ONE ledger row (no double count), run_type scheduled", cD.runs === 1 && lgD.run_type === "scheduled" && lgD.status === "succeeded" && lgD.prompt_tokens === 100 && lgD.completion_tokens === 50);
 check("D ai_org_usage_monthly bumped once with tokens", uD && uD.total_runs === 1 && uD.p === "100" && uD.c === "50");
 check("D invocation log provider anthropic, status completed", ivD.provider_used === "anthropic" && ivD.status === "completed", `${ivD.provider_used}/${ivD.status}/cost ${ivD.cm}`);
 
