@@ -21,6 +21,9 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { buildTaskCode } from "@/features/operations/codes";
 import { templateItemRequiresPhoto } from "@/features/operations/checklists";
 import { nextDailyCounter } from "@/features/operations/services";
+import { villaListingProfiles } from "@/lib/db/schema/channel-delivery";
+import { getTurnoverPolicy, TURNOVER_POLICY_DEFAULTS } from "@/features/operations/turnover-policy";
+import { automationDue } from "./due";
 import { DEFAULT_RULES } from "./schema";
 import type { WithSource } from "@/features/types";
 
@@ -336,6 +339,20 @@ async function materialiseRule(
     templateId = tpl?.id ?? null;
   }
 
+  // The villa's own times first, then the company's turnover policy.
+  const policy = booking.organizationId ? await getTurnoverPolicy(booking.organizationId) : TURNOVER_POLICY_DEFAULTS;
+  const [listing] = booking.organizationId
+    ? await db
+        .select({ checkIn: villaListingProfiles.checkInFrom, checkOut: villaListingProfiles.checkOutUntil })
+        .from(villaListingProfiles)
+        .where(and(eq(villaListingProfiles.villaId, booking.villaId), eq(villaListingProfiles.organizationId, booking.organizationId)))
+        .limit(1)
+    : [];
+  const { day, dueAt } = automationDue(booking, rule, {
+    checkIn: listing?.checkIn ?? policy.checkinTime,
+    checkOut: listing?.checkOut ?? policy.checkoutTime,
+  });
+
   // Avoid duplicate "obvious" tasks on retried runs by checking
   // (villa, scheduled_for, task_type_id) — covers the case where a rule
   // ran once before the join was made.
@@ -347,7 +364,7 @@ async function materialiseRule(
         and(
           eq(operationTasks.villaId, booking.villaId),
           eq(operationTasks.taskTypeId, taskTypeId),
-          eq(operationTasks.scheduledFor, booking.checkOut),
+          eq(operationTasks.scheduledFor, day),
         ),
       )
       .limit(1);
@@ -368,15 +385,6 @@ async function materialiseRule(
     booking_code: booking.bookingCode,
   });
 
-  // Compute due_at: arrival inspection → checkin - X minutes; everything
-  // else → checkout + X minutes. Anchor follows trigger semantics; for v6
-  // we pin off taskCategory because we only ship the two default rules.
-  const anchor =
-    rule.taskCategory === "inspection" || rule.triggerEvent === "checkin_due"
-      ? new Date(booking.checkIn + "T15:00:00Z")
-      : new Date(booking.checkOut + "T11:00:00Z");
-  const dueAt = new Date(anchor.getTime() + rule.dueOffsetMinutes * 60_000);
-
   const counter = await nextDailyCounter("OPS");
   const taskCode = buildTaskCode(counter);
 
@@ -393,7 +401,7 @@ async function materialiseRule(
       taskTypeId,
       villaId: booking.villaId,
       bookingId: booking.id,
-      scheduledFor: booking.checkOut,
+      scheduledFor: day,
       dueAt,
       status: rule.assignedTo ? "scheduled" : "open",
       assignedTo: rule.assignedTo ?? null,

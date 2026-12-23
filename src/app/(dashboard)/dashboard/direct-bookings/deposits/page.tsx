@@ -2,8 +2,13 @@ import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listDirectBookingDeposits } from "@/features/direct-booking/deposits";
 import { requireOrgId } from "@/features/auth/require-org";
-import { adminDepositStatusLabel } from "@/features/direct-booking/deposits-pure";
+import type { adminDepositStatusLabel } from "@/features/direct-booking/deposits-pure";
 import { ExpireDepositNowButton } from "@/components/direct-booking/reconcile-buttons";
+import { AccessForbidden } from "@/components/auth/access-forbidden";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { formatMinor } from "@/features/direct-booking/detail-pure";
+import { ATTENTION_HELP, moneyState, type AttentionReason } from "@/features/direct-booking/stay-money-pure";
+import { safeQuery } from "@/lib/development/safe-query";
 import { FilterPills, type FilterPillItem } from "@/components/ui/primitives";
 
 const DEPOSIT_STATUSES = [
@@ -21,17 +26,6 @@ const DEPOSIT_STATUSES = [
 export const metadata = { title: "Deposits" };
 export const dynamic = "force-dynamic";
 
-const LAB_TONE: Record<
-  "info" | "success" | "warning" | "neutral" | "danger",
-  "info" | "ok" | "warn" | "soft" | "danger"
-> = {
-  info: "info",
-  success: "ok",
-  warning: "warn",
-  neutral: "soft",
-  danger: "danger",
-};
-
 export default async function DepositsPage({
   searchParams,
 }: {
@@ -40,8 +34,14 @@ export default async function DepositsPage({
   const sp = (await searchParams) ?? {};
   type DepStatus = Parameters<typeof adminDepositStatusLabel>[0];
   const status = (sp.status as DepStatus | undefined) || undefined;
+  const ctx = await getCurrentUserContext();
+  if (!hasPermission(ctx, "direct_booking.deposit.read")) {
+    return <AccessForbidden backHref="/dashboard" backLabel="Back to dashboard" />;
+  }
   const organizationId = await requireOrgId();
-  const rows = await listDirectBookingDeposits({ status, limit: 200, organizationId });
+  const found = await safeQuery("deposits.list", listDirectBookingDeposits({ status, limit: 200, organizationId }), null, 8000);
+  // Payments that wait for a person come first.
+  const rows = [...(found ?? [])].sort((a, b) => Number(!!b.deposit.attention) - Number(!!a.deposit.attention));
   const statusPills: FilterPillItem[] = [
     { value: "", label: "All", href: "/dashboard/direct-bookings/deposits" },
     ...DEPOSIT_STATUSES.map((s) => ({
@@ -60,8 +60,7 @@ export default async function DepositsPage({
           </div>
           <h1>Direct booking deposits</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Each deposit is the gate that lets a confirmed booking issue. Manual
-            stub today; future Stripe / Xendit integrations are additive.
+            What guests paid for direct bookings, online or recorded by the team, and what was returned.
           </p>
         </div>
       </div>
@@ -69,15 +68,16 @@ export default async function DepositsPage({
       <FilterPills items={statusPills} current={status ?? ""} label="Status" />
 
       <div>
-        <div className="label mb-2.5">Catalog · {rows.length} deposits</div>
+        <div className="label mb-2.5">{rows.length} payments{rows.length === 200 ? " (the newest 200)" : ""}</div>
         <Card padding="none" overflowHidden>
+          <div className="overflow-x-auto">
           <table className="data">
             <thead>
               <tr>
                 <th scope="col">Code</th>
                 <th scope="col">Request</th>
                 <th scope="col" className="num">Amount</th>
-                <th scope="col" className="num">Balance due</th>
+                <th scope="col" className="num">Returned</th>
                 <th scope="col">Expires</th>
                 <th scope="col">Status</th>
                 <th scope="col">Actions</th>
@@ -87,12 +87,12 @@ export default async function DepositsPage({
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={7} className="text-center text-ink-tertiary">
-                    {status ? "No deposits match the filter." : "No deposits yet."}
+                    {found === null ? "The list could not be loaded. Reload the page." : status ? "Nothing matches the filter." : "No payments yet."}
                   </td>
                 </tr>
               )}
-              {rows.map(({ deposit, requestCode }) => {
-                const lab = adminDepositStatusLabel(deposit.status as DepStatus);
+              {rows.map(({ deposit, requestCode, returnedMinor }) => {
+                const lab = moneyState({ status: deposit.status, attention: deposit.attention, returnedMinor });
                 const isPending =
                   deposit.status === "pending" ||
                   deposit.status === "draft" ||
@@ -111,15 +111,8 @@ export default async function DepositsPage({
                       </Link>
                     </td>
                     <td className="mono text-[12px]">{requestCode ?? "—"}</td>
-                    <td className="num mono text-[12px]">
-                      {(deposit.amountMinor / 100n).toString()}.
-                      {String(deposit.amountMinor % 100n).padStart(2, "0")}{" "}
-                      {deposit.currency}
-                    </td>
-                    <td className="num mono text-[12px]">
-                      {(deposit.balanceDueMinor / 100n).toString()}.
-                      {String(deposit.balanceDueMinor % 100n).padStart(2, "0")}
-                    </td>
+                    <td className="num mono text-[12px]">{formatMinor(deposit.amountMinor, deposit.currency)}</td>
+                    <td className="num mono text-[12px]">{returnedMinor > 0n ? formatMinor(returnedMinor, deposit.currency) : "—"}</td>
                     <td className="mono text-[11px] text-ink-tertiary">
                       {deposit.expiresAt?.toISOString() ?? "—"}
                       {isPending && isExpired && (
@@ -127,9 +120,10 @@ export default async function DepositsPage({
                       )}
                     </td>
                     <td>
-                      <HandoffBadge tone={LAB_TONE[lab.tone]}>
-                        {lab.label}
-                      </HandoffBadge>
+                      <HandoffBadge tone={lab.tone}>{lab.label}</HandoffBadge>
+                      {deposit.attention && (
+                        <div className="text-[12px] text-ink-2">{ATTENTION_HELP[deposit.attention as AttentionReason]?.title}</div>
+                      )}
                     </td>
                     <td>
                       {isPending && <ExpireDepositNowButton id={deposit.id} />}
@@ -139,6 +133,7 @@ export default async function DepositsPage({
               })}
             </tbody>
           </table>
+          </div>
         </Card>
       </div>
     </>

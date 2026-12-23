@@ -35,6 +35,9 @@ import {
   directBookingGuestMessageThreads,
 } from "@/lib/db/schema/direct-booking-guest";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { StayMoneyPanel } from "@/components/direct-booking/stay-money-panel";
+import { getStayMoney } from "@/features/direct-booking/stay-money";
+import { safeQuery } from "@/lib/development/safe-query";
 
 export const metadata = { title: "Direct booking request" };
 export const dynamic = "force-dynamic";
@@ -82,7 +85,9 @@ export default async function DirectBookingRequestDetailPage({
   const ctx = await getCurrentUserContext();
   const canOverrideConvert = hasPermission(ctx, "direct_booking.manage");
   const { request: r, hold, villaCode, events, booking } = detail;
-  const deposit = await getDepositForRequest(r.id, organizationId);
+  const canSeeMoney = hasPermission(ctx, "direct_booking.deposit.read");
+  const deposit = canSeeMoney ? await getDepositForRequest(r.id, organizationId) : null;
+  const money = canSeeMoney && deposit ? await safeQuery("request.money", getStayMoney(organizationId, { requestId: r.id }), null, 8000) : null;
   const db = getDb();
   let guestSnapshot: typeof directBookingGuestStatusSnapshots.$inferSelect | null =
     null;
@@ -266,8 +271,10 @@ export default async function DirectBookingRequestDetailPage({
             </Card>
           </div>
 
-          <div>
-            <div className="label mb-2.5">Deposit</div>
+          {money && <StayMoneyPanel money={money} canRefund={hasPermission(ctx, "direct_booking.deposit.refund")} showLink />}
+
+          {canSeeMoney && <div>
+            <div className="label mb-2.5">Payment link</div>
             <Card padding="default">
             {deposit && depositLab ? (
               <div className="flex flex-col gap-3">
@@ -315,9 +322,9 @@ export default async function DirectBookingRequestDetailPage({
               />
             )}
             </Card>
-          </div>
+          </div>}
 
-          <div>
+          {canSeeMoney && <div>
             <div className="label mb-2.5">Finance</div>
             <Card padding="default">
               <div className="rounded-md border border-line-soft bg-canvas p-3 flex flex-col gap-1 text-xs">
@@ -375,7 +382,7 @@ export default async function DirectBookingRequestDetailPage({
                 </div>
               )}
             </Card>
-          </div>
+          </div>}
 
           {(guestSnapshot || lastGuestNotification || guestThread) && (
             <div>

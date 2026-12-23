@@ -218,6 +218,12 @@ export function DeskBoard({ desk, access }: { desk: Desk; access: DeskAccess }) 
     );
   });
 
+  const payments = desk.payments.rows.map((i) => (
+    <Row key={i.key} title={[i.villa, i.title].filter(Boolean).join(" · ")} tone="danger" state={i.detail}>
+      {open(i.href, "See what to do")}
+    </Row>
+  ));
+
   const notReadyCount = desk.arrivals.rows.filter((a) => a.notReady).length;
   const sections = orderSections(
     [
@@ -252,6 +258,11 @@ export function DeskBoard({ desk, access }: { desk: Desk; access: DeskAccess }) 
       {
         id: "conflicts", short: "Double", title: "Double bookings", show: access.channels, rows: conflicts, failed: desk.conflicts.failed,
         todo: conflicts.length, urgent: conflicts.length > 0, empty: "No double bookings found in your connected platforms and calendar links.", note: null, more: "/dashboard/channels/manager",
+      },
+      {
+        // Shown only when there is something: most mornings there is not.
+        id: "payments", short: "Payments", title: "Payments to sort out", show: access.payments && (payments.length > 0 || desk.payments.failed), rows: payments,
+        failed: desk.payments.failed, todo: payments.length, urgent: payments.length > 0, empty: "", note: null, more: "/dashboard/direct-bookings/deposits",
       },
       {
         id: "unpaid", short: "Unpaid", title: "Unpaid bookings", show: access.bookings, rows: unpaid, failed: desk.unpaid.failed,

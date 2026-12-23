@@ -481,7 +481,9 @@ export function ConciergeWorkspace({ sessions }: { sessions: SessionRow[] }) {
               onChange={(e) => setDraft(e.target.value)}
               placeholder={
                 active
-                  ? "Reply as concierge — the guest sees this…"
+                  ? active.takenOver
+                    ? "Reply as concierge, the guest sees this"
+                    : "Reply as concierge. The AI then stops answering here"
                   : "Select a session to reply"
               }
               disabled={!active || sending}

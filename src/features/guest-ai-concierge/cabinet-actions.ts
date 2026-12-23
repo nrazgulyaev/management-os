@@ -13,6 +13,7 @@ import {
   listMessagesForSession,
 } from "./services";
 import { callGuestConcierge } from "./provider";
+import { takeOver } from "./takeover";
 import type { GuestAiConciergeMessage } from "@/lib/db/schema/guest-ai-concierge";
 
 const idSchema = z.string().uuid();
@@ -156,7 +157,8 @@ const replySchema = z.string().trim().min(1, "Type a reply.").max(2000);
  * Human takeover: a staff member replies inside the guest's concierge
  * conversation. Stored as an assistant message tagged model="staff" so
  * the guest sees it as a concierge reply and the cabinet renders it as
- * a staff bubble. Returns the refreshed transcript.
+ * a staff bubble. The AI stays silent from then on, until the chat is
+ * handed back. Returns the refreshed transcript.
  */
 export async function postConciergeStaffReplyAction(
   sessionId: string,
@@ -172,6 +174,9 @@ export async function postConciergeStaffReplyAction(
   }
   const me = await getCurrentAppUser();
   try {
+    // A person who answers has the chat, the same as pressing "Take over":
+    // first, so the AI does not answer over them.
+    await takeOver(sessionId, guard.organizationId, me);
     await appendMessage({
       sessionId,
       role: "assistant",

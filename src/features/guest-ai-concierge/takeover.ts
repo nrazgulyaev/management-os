@@ -2,6 +2,8 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 import { requireDb, rowsOf } from "@/lib/db/client";
+import { recordAuditEvent } from "@/features/audit/services";
+import { appendMessage } from "./services";
 
 /**
  * A person who took a concierge chat over has it until they hand it back: the AI
@@ -44,4 +46,36 @@ export async function handBack(sessionId: string): Promise<boolean> {
       returning id`),
   );
   return rows.length > 0;
+}
+
+/**
+ * What "Take over" does, for the button and for a reply typed into the chat.
+ * The caller has checked that the session is this company's. False = a person already had it.
+ */
+export async function takeOver(sessionId: string, organizationId: string, me: { id: string; fullName: string | null } | null): Promise<boolean> {
+  if (await isTakenOver(sessionId)) return false;
+  // Sessions are only active or archived: taking over is an acknowledged handoff.
+  if (!(await markTakenOver(sessionId))) {
+    await requireDb().execute(sql`
+      insert into guest_ai_handoffs (organization_id, guest_ai_concierge_session_id, guest_stay_token_id, booking_id, handoff_type, status, guest_summary, safety_flags, priority)
+      select ${organizationId}, id, guest_stay_token_id, booking_id, 'ask_human', 'acknowledged', ${TAKEOVER_SUMMARY}, '{"takeover": true}'::jsonb, 'normal'
+        from guest_ai_concierge_sessions where id = ${sessionId}`);
+  }
+  await appendMessage({
+    sessionId,
+    role: "system",
+    content: `${me?.fullName ?? "A staff member"} has taken over this conversation.`,
+    safetyStatus: "ok",
+    model: "staff",
+    toolContextJson: { author: "staff", staffUserId: me?.id ?? null },
+  });
+  await recordAuditEvent({
+    organizationId,
+    actorUserId: me?.id ?? null,
+    action: "concierge.session.takeover",
+    entityType: "concierge_session",
+    entityId: sessionId,
+    after: { takenOver: true },
+  });
+  return true;
 }

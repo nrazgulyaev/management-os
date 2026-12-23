@@ -35,18 +35,38 @@ export interface AttentionInbox {
   failedSources: string[];
 }
 
+/** What the reader's role may see. Nothing extra unless the page says so. */
+export interface AttentionSight {
+  /** Online payments that need a person (`direct_booking.deposit.read`). */
+  payments?: boolean;
+  /** Amounts at stake (`finance.read`). */
+  money?: boolean;
+  /** Amounts guests still owe: whoever takes bookings collects them. */
+  balances?: boolean;
+}
+
+/** Ranked first, on the true amounts; then the amounts this reader may not see are not sent. */
+const veil = <T extends AttentionItem>(items: T[], sight: AttentionSight): T[] =>
+  items.map((i) =>
+    sight.money || (sight.balances && i.kind === "booking_unpaid") || i.kind === "payment_needs_person" ? i : { ...i, moneyMinor: null, currency: null },
+  );
+
+const allowed = (items: AttentionItem[], sight: AttentionSight) =>
+  items.filter((i) => sight.payments || i.kind !== "payment_needs_person");
+
 export async function loadAttentionInbox(
   organizationId: string,
   userId: string | null,
+  sight: AttentionSight = {},
   now = new Date(),
 ): Promise<AttentionInbox> {
   const [{ items, failedSources }, states] = await Promise.all([
     collectAttentionItems(organizationId),
     userId ? listItemStates(organizationId, userId) : Promise.resolve([] as ItemState[]),
   ]);
-  const { visible, hidden } = applyStates(items, states, now);
+  const { visible, hidden } = applyStates(allowed(items, sight), states, now);
   return {
-    visible: rankItems(visible),
+    visible: veil(rankItems(visible), sight),
     hiddenCount: hidden.length,
     counts: countByKind(visible),
     failedSources,
@@ -54,14 +74,14 @@ export async function loadAttentionInbox(
 }
 
 /** Hidden (snoozed / dismissed, state unchanged) items, for the "Show hidden" view. */
-export async function loadHiddenItems(organizationId: string, userId: string, now = new Date()) {
+export async function loadHiddenItems(organizationId: string, userId: string, sight: AttentionSight = {}, now = new Date()) {
   const [{ items }, states] = await Promise.all([
     collectAttentionItems(organizationId),
     listItemStates(organizationId, userId),
   ]);
-  const { hidden } = applyStates(items, states, now);
+  const { hidden } = applyStates(allowed(items, sight), states, now);
   const byKey = new Map(states.map((s) => [s.itemKey, s]));
-  return rankItems(hidden).map((i) => ({ ...i, state: byKey.get(i.key)! }));
+  return veil(rankItems(hidden), sight).map((i) => ({ ...i, state: byKey.get(i.key)! }));
 }
 
 export async function upsertItemState(args: {

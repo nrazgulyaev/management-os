@@ -104,8 +104,8 @@ export default async function PaymentsHub() {
         />
         <Kpi
           label="Collected"
-          value={money(m.totalCollectedMinor, m.currency)}
-          sub="total deposits"
+          value={m.collected.map((c) => money(c.minor, c.currency)).join(" + ") || money(0n, null)}
+          sub="paid, less money returned"
           tone="gold"
         />
         <Kpi

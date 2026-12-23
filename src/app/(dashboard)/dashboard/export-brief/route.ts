@@ -6,6 +6,7 @@ import {
 } from "@/features/dashboard/dashboard-cabinet-queries";
 import { getLiveDashboardCounts } from "@/features/dashboard/live-counts";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
  * A shareable daily brief built from the same live reads that back the
  * overview cabinet. Markdown is the honest, lossless format — it renders
  * in Slack / Notion / email and prints cleanly — without pulling in a PDF
- * engine. Lives under (dashboard) so enforceProductAccess("mgmt") gates it.
+ * engine. For the team only; revenue lines only for roles with finance access.
  */
 
 const IDR_MILLION_MINOR = 1_000_000_00;
@@ -27,6 +28,9 @@ function idrM(minor: bigint): string {
 }
 
 export async function GET() {
+  const ctx = await getCurrentUserContext();
+  if (ctx.mode !== "demo" && !ctx.isInternal) return new NextResponse("Forbidden", { status: 403 });
+  const money = hasPermission(ctx, "finance.read");
   const [live, metrics, schedule, opsHealth] = await Promise.all([
     getLiveDashboardCounts().catch(() => null),
     getPortfolioMetrics().catch(() => null),
@@ -54,8 +58,10 @@ export async function GET() {
   lines.push(`- Upcoming check-ins (14d): ${live?.upcomingCheckIns ?? 0}`);
   if (metrics) {
     lines.push(`- Occupancy YTD: ${metrics.occupancyYtd}%`);
-    lines.push(`- ADR: ${idrM(metrics.adrIdrMinor)}`);
-    lines.push(`- Net to owners (MTD): ${idrM(metrics.netToOwnersMtdIdrMinor)}`);
+    if (money) {
+      lines.push(`- ADR: ${idrM(metrics.adrIdrMinor)}`);
+      lines.push(`- Net to owners (MTD): ${idrM(metrics.netToOwnersMtdIdrMinor)}`);
+    }
   }
   lines.push(``);
   lines.push(`## Today's schedule`);

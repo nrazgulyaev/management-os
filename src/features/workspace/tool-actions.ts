@@ -18,6 +18,7 @@ export async function setWorkToolAction(input: z.infer<typeof schema>): Promise<
   const ctx = await requirePermission("channels.write");
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Unknown screen." };
+  if (parsed.data.tool === "stayTax" && parsed.data.on) return { ok: false, error: "Switch this on from Finance, Taxes, Stay taxes, after your adviser confirmed the rules." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const organizationId = await requireOrgId();

@@ -34,6 +34,8 @@ export interface DeskAccess {
   /** See amounts owed. */
   money: boolean;
   channels: boolean;
+  /** Online payments that wait for a person. */
+  payments: boolean;
   inbox: InboxKind[];
 }
 
@@ -55,7 +57,7 @@ export async function loadDesk(organizationId: string, access: DeskAccess, now =
       access.bookings ? q("departures", () => listDepartures(now, { desk: true })) : none,
       q("cleaning", () => listVillaCleaning(now)),
       q("inbox", () => listInbox(organizationId, access.inbox.filter((k) => k !== "owner"), now)),
-      q("signals", () => collectAttentionItems(organizationId, { only: ["booking_unpaid", "channel_alert"], now })),
+      q("signals", () => collectAttentionItems(organizationId, { only: ["booking_unpaid", "channel_alert", ...(access.payments ? ["payment_needs_person" as const] : [])], now })),
       access.channels ? q("conflicts", () => listChannelConflicts()) : none,
       access.channels ? q("calendarConflicts", () => listBookingConflicts({ status: "open" })) : none,
       access.assign ? q("staff", () => getCleanerWorkloads(organizationId)) : none,
@@ -116,6 +118,10 @@ export async function loadDesk(organizationId: string, access: DeskAccess, now =
       platform: conflicts ?? [],
       calendar: (calendarConflicts ?? []).filter((c) => c.resolvedAt === null),
       failed: access.channels && (conflicts === null || calendarConflicts === null),
+    },
+    payments: {
+      rows: items.filter((i) => i.kind === "payment_needs_person"),
+      failed: access.payments && signalFailed("payment_needs_person"),
     },
     unpaid: {
       rows: items.filter((i) => i.kind === "booking_unpaid").sort((a, b) => a.fingerprint.localeCompare(b.fingerprint)),

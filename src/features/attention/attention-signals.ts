@@ -10,6 +10,7 @@ import {
   type AttentionKind,
   type Severity,
 } from "./attention-pure";
+import { ATTENTION_HELP, type AttentionReason } from "@/features/direct-booking/stay-money-pure";
 import { collectTurnoverSlaFlags } from "@/features/operations/turnover-sla-queries";
 
 /**
@@ -464,6 +465,28 @@ export interface SignalResult {
   failedSources: string[];
 }
 
+/** Money came in online and no booking could be made of it, or it came twice. */
+async function paymentsForPerson(db: Db, org: string) {
+  const rows = rowsOf<Row>(
+    await db.execute(sql`
+      SELECT d.id::text AS id,
+             d.deposit_code || coalesce(' · ' || h.check_in::text, '') AS title,
+             d.attention AS detail,
+             floor(extract(epoch FROM (now() - d.updated_at)) / 86400)::int AS age_days,
+             d.amount_minor::text AS money_minor,
+             d.currency,
+             d.attention AS fingerprint,
+             v.unit_code AS villa
+        FROM direct_booking_deposits d
+        LEFT JOIN direct_booking_holds h ON h.id = d.hold_id
+        LEFT JOIN villas v ON v.id = h.villa_id
+       WHERE d.organization_id = ${org} AND d.attention IS NOT NULL
+       LIMIT 100`),
+  );
+  const items = toItems(rows, "payment_needs_person", (id) => `/dashboard/direct-bookings/deposits/${id}`, () => "critical");
+  return items.map((i) => ({ ...i, detail: ATTENTION_HELP[i.detail as AttentionReason]?.title ?? "Payment needs a person" }));
+}
+
 export async function collectAttentionItems(
   organizationId: string,
   opts: { only?: AttentionKind[]; now?: Date } = {},
@@ -486,6 +509,7 @@ export async function collectAttentionItems(
     ["commitment_due", commitmentsDue],
     ["turnover_at_risk", turnoversAtRisk],
     ["channel_alert", channelProblems],
+    ["payment_needs_person", paymentsForPerson],
   ];
   const sources = all.filter(([kind]) => !opts.only || opts.only.includes(kind));
   const settled = await Promise.allSettled(sources.map(([, fn]) => fn(db, organizationId, now)));

@@ -243,4 +243,20 @@ await sql`update guest_ai_handoffs set status = 'resolved' where guest_ai_concie
 await quick.takeOverConciergeSessionAction(session.id);
 await quick.handBackConciergeSessionAction(session.id);
 check("9 a takeover's own handoff is finished by handing back", (await sql`select 1 from guest_ai_handoffs where guest_ai_concierge_session_id = ${session.id} and status <> 'resolved'`).length === 0);
+// ---- 10. answering in the chat counts as taking it over ----
+const taken = async () => (await sql`select 1 from guest_ai_handoffs where guest_ai_concierge_session_id = ${session.id} and status not in ('resolved','cancelled') and safety_flags ->> 'takeover' = 'true'`).length;
+const notes = async () => Number((await sql`select count(*) from guest_ai_concierge_messages where session_id = ${session.id} and role = 'system' and content like '%has taken over%'`)[0].count);
+const notesBefore = await notes();
+// the guest's messages above are aged so the per-minute limit does not answer instead
+await sql`update guest_ai_concierge_messages set created_at = created_at - interval '2 hours' where session_id = ${session.id}`;
+loginAs(B);
+check("10 another company cannot reply into it or take it", !(await inbox.replyToConversationAction({ kind: "concierge", id: session.id, text: "Hi" })).ok && (await taken()) === 0);
+loginAs(concierge);
+check("10 a reply from the inbox takes the chat over", (await inbox.replyToConversationAction({ kind: "concierge", id: session.id, text: "I will bring them" })).ok && (await taken()) === 1 && (await notes()) === notesBefore + 1);
+const held = await answers();
+const quiet = await ask("Great, thank you");
+check("10 and the AI says nothing after it", !!quiet?.ok && /with our team/.test(quiet.reply) && (await answers()) === held, JSON.stringify(quiet));
+check("10 a second reply takes it over once", (await inbox.replyToConversationAction({ kind: "concierge", id: session.id, text: "On my way" })).ok && (await taken()) === 1 && (await notes()) === notesBefore + 1);
+loginAs(A);
+check("10 handed back, the AI answers again", (await quick.handBackConciergeSessionAction(session.id)).ok && !!(await ask("One more question"))?.ok && (await answers()) === held + 1);
 await done();

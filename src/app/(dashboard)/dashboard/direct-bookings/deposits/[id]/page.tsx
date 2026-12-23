@@ -1,32 +1,25 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
+import { Card } from "@/components/dashboard/primitives";
 import {
   getDepositById,
   listDepositEvents,
 } from "@/features/direct-booking/deposits";
 import { requireOrgId } from "@/features/auth/require-org";
-import { adminDepositStatusLabel } from "@/features/direct-booking/deposits-pure";
 import {
   CancelDepositButton,
   MarkDepositFailedForm,
   MarkDepositPaidButton,
 } from "@/components/direct-booking/deposit-buttons";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { AccessForbidden } from "@/components/auth/access-forbidden";
+import { StayMoneyPanel } from "@/components/direct-booking/stay-money-panel";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { getStayMoney } from "@/features/direct-booking/stay-money";
+import { safeQuery } from "@/lib/development/safe-query";
 
 export const metadata = { title: "Deposit detail" };
 export const dynamic = "force-dynamic";
-
-const LAB_TONE: Record<
-  "info" | "success" | "warning" | "neutral" | "danger",
-  "info" | "ok" | "warn" | "soft" | "danger"
-> = {
-  info: "info",
-  success: "ok",
-  warning: "warn",
-  neutral: "soft",
-  danger: "danger",
-};
 
 export default async function DepositDetailPage({
   params,
@@ -35,18 +28,19 @@ export default async function DepositDetailPage({
 }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
+  const ctx = await getCurrentUserContext();
+  if (!hasPermission(ctx, "direct_booking.deposit.read")) {
+    return <AccessForbidden backHref="/dashboard" backLabel="Back to dashboard" />;
+  }
   const organizationId = await requireOrgId();
   const deposit = await getDepositById(id, organizationId);
   if (!deposit) notFound();
   const events = await listDepositEvents(id, 100, organizationId);
-  type DepStatus = Parameters<typeof adminDepositStatusLabel>[0];
-  const lab = adminDepositStatusLabel(deposit.status as DepStatus);
+  const money = await safeQuery("deposit.money", getStayMoney(organizationId, { depositId: id }), null, 8000);
   const isPayable =
     deposit.status === "draft" ||
     deposit.status === "pending" ||
     deposit.status === "requires_action";
-  const isPaid =
-    deposit.status === "paid" || deposit.status === "manually_marked_paid";
   return (
     <>
       <div className="page-header">
@@ -58,58 +52,31 @@ export default async function DepositDetailPage({
           </div>
           <h1>{deposit.depositCode}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {deposit.providerKey} · {deposit.currency}
+            {deposit.requestId ? "Payment of a direct booking" : "Payment"} · {deposit.currency}
           </p>
         </div>
-        <div className="actions">
-          <HandoffBadge tone={LAB_TONE[lab.tone]}>{lab.label}</HandoffBadge>
-        </div>
-      </div>
+              </div>
 
       <div className="flex flex-col gap-10">
-        <div>
-          <div className="label mb-2.5">Summary</div>
-          <Card padding="default">
-            <dl className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-              <Pair
-                label="Amount"
-                value={`${(deposit.amountMinor / 100n).toString()}.${String(deposit.amountMinor % 100n).padStart(2, "0")} ${deposit.currency}`}
-                mono
-              />
-              <Pair label="Provider" value={deposit.providerKey} mono />
-              <Pair
-                label="Session ID"
-                value={deposit.providerSessionId ?? "—"}
-                mono
-              />
-              <Pair
-                label="Payment URL"
-                value={deposit.paymentUrl ?? "—"}
-                mono
-              />
-              <Pair
-                label="Expires"
-                value={deposit.expiresAt?.toISOString() ?? "—"}
-                mono
-              />
-              <Pair
-                label="Paid at"
-                value={deposit.paidAt?.toISOString() ?? "—"}
-                mono
-              />
-            </dl>
-            {deposit.requestId && (
-              <Link
-                href={`/dashboard/direct-bookings/requests/${deposit.requestId}`}
-                className="mt-3 inline-block text-xs text-ink underline underline-offset-4"
-              >
-                Open linked request →
-              </Link>
-            )}
-          </Card>
+        {money ? (
+          <StayMoneyPanel money={money} canRefund={hasPermission(ctx, "direct_booking.deposit.refund")} />
+        ) : (
+          <p role="alert" className="text-[13px] text-danger m-0">The payment details could not be loaded. Reload the page before you act on it.</p>
+        )}
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+          {deposit.requestId && (
+            <Link href={`/dashboard/direct-bookings/requests/${deposit.requestId}`} className="inline-flex items-center min-h-[44px] text-accent underline">
+              Open the request
+            </Link>
+          )}
+          {money?.bookingId && (
+            <Link href={`/dashboard/bookings/${money.bookingId}`} className="inline-flex items-center min-h-[44px] text-accent underline">
+              Open the booking
+            </Link>
+          )}
         </div>
 
-        <div>
+        {isPayable && <div>
           <div className="label mb-2.5">Actions</div>
           <Card padding="default">
             <div className="flex flex-col gap-3">
@@ -118,7 +85,7 @@ export default async function DepositDetailPage({
               {isPayable && <CancelDepositButton id={deposit.id} />}
             </div>
           </Card>
-        </div>
+        </div>}
 
         <div>
           <div className="label mb-2.5">Timeline</div>
@@ -149,26 +116,5 @@ export default async function DepositDetailPage({
         </div>
       </div>
     </>
-  );
-}
-
-function Pair({
-  label,
-  value,
-  mono,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  return (
-    <div className="rounded-md border border-line-soft bg-surface p-4">
-      <dt className="text-[10px] uppercase tracking-widest text-ink-tertiary">
-        {label}
-      </dt>
-      <dd className={`mt-1 text-ink ${mono ? "font-mono text-xs break-all" : "text-sm"}`}>
-        {value}
-      </dd>
-    </div>
   );
 }
