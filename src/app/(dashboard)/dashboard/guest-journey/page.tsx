@@ -26,7 +26,8 @@ const STAGE_TONE: Record<string, "info" | "gold" | "success" | "neutral"> = {
 export default async function GuestJourneyHub() {
   const [stats, rules] = await Promise.all([
     getJourneyHubStats(),
-    listGuestJourneyRules({ limit: 50 }),
+    // Automations have their own list on the Rules page.
+    listGuestJourneyRules({ limit: 50 }).then((all) => all.filter((r) => r.actionType === "suggestion")),
   ]);
 
   return (

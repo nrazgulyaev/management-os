@@ -975,7 +975,7 @@ async function recover(rule: AutomationRule, b: BookingFacts, due: Date, runId: 
       return "executed";
     }
   }
-  await db.execute(sql`update guest_journey_runs set executed_at = null where id = ${runId} and status = 'pending' and executed_at = ${claimedAt.toISOString()}::timestamptz`);
+  await db.execute(sql`update guest_journey_runs set executed_at = null where id = ${runId} and status = 'pending' and date_trunc('milliseconds', executed_at) = ${claimedAt.toISOString()}::timestamptz`);
   if (isTooLate(rule.action, due, now)) {
     return (await noteRun(rule, b.id, due, "skipped", `Its time passed more than ${GRACE_HOURS[rule.action]} hours ago.`)) ? "skipped" : null;
   }

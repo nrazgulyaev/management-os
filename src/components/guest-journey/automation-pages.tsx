@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { Forbidden } from "@/components/ui/state";
 import { ToolSwitch } from "@/components/calendar/tool-switch";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { listStaff } from "@/features/inbox/inbox-queries";
@@ -197,6 +198,7 @@ function outcome(h: AutomationHistoryRow, action: ActionType): { label: string; 
 export async function AutomationDetail({ rule: row }: { rule: GuestJourneyRule }) {
   const rule = toAutomationRule(row);
   const ctx = await getCurrentUserContext();
+  if (!hasPermission(ctx, "guest_journey.read")) return <Forbidden title="No access" reason="Your role does not include guest automations." homeHref="/dashboard" homeLabel="Back to dashboard" />;
   const canWrite = hasPermission(ctx, "guest_journey.write");
   const archived = row.status === "archived";
   const [preview, history] = await Promise.all([
@@ -275,7 +277,7 @@ export async function AutomationDetail({ rule: row }: { rule: GuestJourneyRule }
                     </Link>
                   )}
                   {h.threadId && (
-                    <Link href={`/dashboard/inbox?thread=${h.threadId}`} className="text-xs underline inline-flex items-center min-h-11">
+                    <Link href={`/dashboard/inbox?status=all&c=thread:${h.threadId}`} className="text-xs underline inline-flex items-center min-h-11">
                       Conversation
                     </Link>
                   )}
