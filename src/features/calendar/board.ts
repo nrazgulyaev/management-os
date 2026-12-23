@@ -1,11 +1,12 @@
 import "server-only";
 
-import { and, eq, inArray, ne, notInArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 import { getDb, type DB } from "@/lib/db/client";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { bookingChannels, bookings, guests } from "@/lib/db/schema/bookings";
 import { channelVillaLinks } from "@/lib/db/schema/channel-delivery";
 import { channelConnections, channelReservations } from "@/lib/db/schema/channel-manager";
+import { channelCalendarEvents, channelCalendarFeeds } from "@/lib/db/schema/integrations";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { loadOccupancyFacts } from "@/features/availability/occupancy";
 import { baliDate, occupiedRanges, villaNights } from "@/features/availability/villa-availability";
@@ -216,6 +217,19 @@ export async function platformBookings(
   bookingIds: string[],
 ): Promise<Map<string, string>> {
   if (bookingIds.length === 0) return new Map();
+  // Calendar links (iCal) make bookings too, without a reservation row.
+  const linked = await db
+    .select({ bookingId: channelCalendarEvents.bookingId, channel: bookingChannels.name, feed: channelCalendarFeeds.feedName })
+    .from(channelCalendarEvents)
+    .innerJoin(channelCalendarFeeds, eq(channelCalendarFeeds.id, channelCalendarEvents.feedId))
+    .leftJoin(bookingChannels, eq(bookingChannels.id, channelCalendarFeeds.bookingChannelId))
+    .where(
+      and(
+        inArray(channelCalendarEvents.bookingId, bookingIds),
+        eq(channelCalendarEvents.status, "active"),
+        or(isNull(channelCalendarEvents.organizationId), eq(channelCalendarEvents.organizationId, organizationId)),
+      ),
+    );
   const rows = await db
     .select({ bookingId: channelReservations.internalBookingId, channel: channelConnections.channel })
     .from(channelReservations)
@@ -227,7 +241,10 @@ export async function platformBookings(
         ne(channelConnections.channel, "direct"),
       ),
     );
-  return new Map(rows.map((r) => [r.bookingId!, PLATFORM_NAMES[r.channel] ?? r.channel]));
+  return new Map([
+    ...linked.map((r) => [r.bookingId!, r.channel ?? r.feed] as const),
+    ...rows.map((r) => [r.bookingId!, PLATFORM_NAMES[r.channel] ?? r.channel] as const),
+  ]);
 }
 
 /** Why the dates of a booking cannot be changed here, or null. */

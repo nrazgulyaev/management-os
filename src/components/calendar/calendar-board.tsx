@@ -267,6 +267,7 @@ export function CalendarBoard({
               canBook={can.book}
               onChangeSelection={setSelection}
               onSaved={saved}
+              onStale={() => void reload()}
               onClose={closePanel}
             />
           )}

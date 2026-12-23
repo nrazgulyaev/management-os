@@ -65,14 +65,18 @@ async function refusal(db: DbExecutor, organizationId: string, b: BookingRow, to
 
 /** Only nights the booking does not hold yet are checked, so a stay can always be shortened. */
 async function conflictOf(db: DbExecutor, b: BookingRow, to: MoveTarget): Promise<string | null> {
-  if (to.villaId === b.villaId && to.checkIn >= b.checkIn && to.checkOut <= b.checkOut) return null;
-  const [conflict] = await findVillaConflicts(db, {
-    villaId: to.villaId,
-    from: to.checkIn,
-    to: to.checkOut,
-    exclude: { bookingId: b.id },
-  });
-  return conflict ? unavailableMessage(unavailableReason(conflict)) : null;
+  const overlaps = to.villaId === b.villaId && to.checkIn < b.checkOut && b.checkIn < to.checkOut;
+  const added = overlaps
+    ? [
+        { from: to.checkIn, to: b.checkIn },
+        { from: b.checkOut, to: to.checkOut },
+      ].filter((r) => r.from < r.to)
+    : [{ from: to.checkIn, to: to.checkOut }];
+  for (const range of added) {
+    const [conflict] = await findVillaConflicts(db, { villaId: to.villaId, ...range, exclude: { bookingId: b.id } });
+    if (conflict) return unavailableMessage(unavailableReason(conflict));
+  }
+  return null;
 }
 
 export async function planMove(organizationId: string, bookingId: string, to: MoveTarget): Promise<Outcome<{ plan: MovePlan }>> {
@@ -224,14 +228,19 @@ async function moveTasks(tx: DbExecutor, organizationId: string, b: BookingRow, 
     );
   const outDays = nightsBetween(b.checkOut, to.checkOut);
   const inDays = nightsBetween(b.checkIn, to.checkIn);
+  // The due time hangs on the arrival or on the departure (booking automation); the nearer one tells which.
+  const arrival = Date.parse(`${b.checkIn}T15:00:00Z`);
+  const departure = Date.parse(`${b.checkOut}T11:00:00Z`);
   for (const t of tasks) {
-    const days = t.category === "inspection" ? inDays : outDays;
+    const due = t.dueAt?.getTime();
+    const forArrival = t.category === "inspection" || (due !== undefined && Math.abs(due - arrival) < Math.abs(due - departure));
+    const dueDays = forArrival ? inDays : outDays;
     await tx
       .update(operationTasks)
       .set({
         villaId: to.villaId,
-        scheduledFor: t.scheduledFor && addDaysIso(t.scheduledFor, days),
-        dueAt: t.dueAt && new Date(t.dueAt.getTime() + days * 86_400_000),
+        scheduledFor: t.scheduledFor && addDaysIso(t.scheduledFor, t.scheduledFor === b.checkOut ? outDays : dueDays),
+        dueAt: t.dueAt && new Date(t.dueAt.getTime() + dueDays * 86_400_000),
         updatedAt: new Date(),
       })
       .where(eq(operationTasks.id, t.id));

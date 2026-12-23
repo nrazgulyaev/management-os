@@ -27,6 +27,7 @@ export function NightsPanel({
   canBook,
   onChangeSelection,
   onSaved,
+  onStale,
   onClose,
 }: {
   selection: Selection;
@@ -40,8 +41,12 @@ export function NightsPanel({
   canBook: boolean;
   onChangeSelection: (s: Selection) => void;
   onSaved: (undo: UndoOffer, text: string) => void;
+  /** Saving was refused: what is on screen may be out of date. */
+  onStale: () => void;
   onClose: () => void;
 }) {
+  const [attempt, setAttempt] = React.useState(0);
+  const [refused, setRefused] = React.useState<string | null>(null);
   const [mode, setMode] = React.useState<PriceMode>("set");
   const [amount, setAmount] = React.useState("");
   const [minStay, setMinStay] = React.useState("");
@@ -97,7 +102,8 @@ export function NightsPanel({
       stale = true;
       clearTimeout(timer);
     };
-  }, [key, empty]);
+  }, [key, empty, attempt]);
+  React.useEffect(() => setRefused(null), [key]);
 
   const ready = preview?.key === key ? preview.data : null;
   const save = () =>
@@ -106,8 +112,10 @@ export function NightsPanel({
       const res = await applyNightsAction({ ...input, fingerprint: ready.fingerprint }).catch(() => ({ ok: false as const, error: OFFLINE }));
       if (res.ok) onSaved(res.undo, `Saved: ${plural(res.changed, "night")} changed.`);
       else {
-        setError(res.error);
+        setRefused(res.error);
         setPreview(null);
+        setAttempt((n) => n + 1); // count again, so that Save works again
+        onStale();
       }
     });
 
@@ -234,6 +242,7 @@ export function NightsPanel({
 
           <div className="lc-result" aria-live="polite">
             {badAmount && <p className="text-danger">Type a number.</p>}
+            {refused && <p className="text-danger">{refused}</p>}
             {error && <p className="text-danger">{error}</p>}
             {!empty && !ready && !error && !badAmount && <p>Counting…</p>}
             {ready && <PreviewText p={ready} />}

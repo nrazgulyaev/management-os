@@ -175,6 +175,26 @@ loginAs(H);
 const denied = await A.previewNightsAction({ selection: sel([v1], 70, 71), change: { closed: true } });
 check("a housekeeper is told no, politely", !denied.ok && /role/.test(denied.error));
 
+// --- review findings
+loginAs(M);
+{
+  const v = await villa(p1, "S9");
+  const [feed] = await sql`insert into channel_calendar_feeds (organization_id, villa_id, booking_channel_id, feed_name, feed_url) values (${M.orgId}, ${v}, ${airbnb}, 'Feed', 'https://x.test/a.ics') returning id`;
+  const ical = await booking(v, 200, 205, { channel: airbnb });
+  await sql`insert into channel_calendar_events (organization_id, feed_id, external_uid, check_in, check_out, booking_id) values (${M.orgId}, ${feed.id}, ${"u" + tag}, ${day(200)}, ${day(205)}, ${ical})`;
+  const r = await A.moveBookingAction({ bookingId: ical, to: { villaId: v, checkIn: day(210), checkOut: day(215) }, expected: { villaId: v, checkIn: day(200), checkOut: day(205) }, totalMinor: null });
+  check("a booking from a calendar link does not move either", !r.ok && /Airbnb/.test(r.error));
+
+  const long = await booking(v, 220, 225);
+  await sql`insert into villa_calendar_blocks (organization_id, villa_id, block_type, status, starts_at, ends_at, title, source_type) values (${M.orgId}, ${v}, 'maintenance_block', 'active', ${day(220) + "T00:00:00+08:00"}, ${day(221) + "T00:00:00+08:00"}, 'Leak', 'manual')`;
+  const [arrival] = await sql`insert into operation_tasks (organization_id, task_code, title, category, source, villa_id, booking_id, scheduled_for, due_at, status) values (${M.orgId}, ${"A" + tag}, 'Flowers', 'guest_request', 'booking', ${v}, ${long}, ${day(225)}, ${day(220) + "T12:00:00Z"}, 'open') returning id`;
+  const e = await A.moveBookingAction({ bookingId: long, to: { villaId: v, checkIn: day(220), checkOut: day(227) }, expected: { villaId: v, checkIn: day(220), checkOut: day(225) }, totalMinor: null });
+  check("a longer stay looks only at the added nights", e.ok, JSON.stringify(e));
+  check("an arrival task keeps its time when only the check-out moves", (await sql`select due_at from operation_tasks where id = ${arrival.id}`)[0].due_at.toISOString().slice(0, 10) === day(220));
+  await booking(v, 228, 230);
+  check("but not into another booking", !(await A.moveBookingAction({ bookingId: long, to: { villaId: v, checkIn: day(220), checkOut: day(229) }, expected: { villaId: v, checkIn: day(220), checkOut: day(227) }, totalMinor: null })).ok);
+}
+
 // --- 9. speed
 if (process.env.PERF) {
   const pp = await project(O.orgId, "Big");
