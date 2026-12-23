@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { TAKEOVER_SUMMARY } from "./takeover";
 
 /**
  * Sprint TASK-6-DATA-PART-2 — Mgmt OS Concierge cabinet reads.
@@ -74,6 +75,8 @@ export interface ConciergeSessionRow {
   messageCount: number;
   lastMessageAt: string | null;
   language: string | null;
+  /** A person has the chat and the AI is silent. */
+  takenOver: boolean;
 }
 
 export async function listConciergeSessionsForCabinet(limit = 6): Promise<ConciergeSessionRow[]> {
@@ -89,6 +92,7 @@ export async function listConciergeSessionsForCabinet(limit = 6): Promise<Concie
     villa_code: string | null;
     guest_name: string | null;
     message_count: string;
+    taken_over: boolean;
   }>(sql`
     SELECT s.id::text                                                   AS id,
            -- "handoff" is not a stored session status: it is an open handoff.
@@ -101,7 +105,10 @@ export async function listConciergeSessionsForCabinet(limit = 6): Promise<Concie
            v.unit_code                                                    AS villa_code,
            b.notes                                                        AS guest_name,
            COALESCE((SELECT COUNT(*) FROM guest_ai_concierge_messages m
-                      WHERE m.session_id = s.id), 0)::text                AS message_count
+                      WHERE m.session_id = s.id), 0)::text                AS message_count,
+           EXISTS (SELECT 1 FROM guest_ai_handoffs h
+                    WHERE h.guest_ai_concierge_session_id = s.id AND h.status NOT IN ('resolved','cancelled')
+                      AND (h.safety_flags ->> 'takeover' = 'true' OR h.guest_summary = ${TAKEOVER_SUMMARY})) AS taken_over
       FROM guest_ai_concierge_sessions s
       LEFT JOIN bookings b ON b.id = s.booking_id
       LEFT JOIN villas v ON v.id = b.villa_id
@@ -118,6 +125,7 @@ export async function listConciergeSessionsForCabinet(limit = 6): Promise<Concie
     villa_code: string | null;
     guest_name: string | null;
     message_count: string;
+    taken_over: boolean;
   }>(rows).map((r) => ({
     id: r.id,
     guestName: r.guest_name?.replace(/^\[DEMO2\] /, "").trim() || null,
@@ -127,6 +135,7 @@ export async function listConciergeSessionsForCabinet(limit = 6): Promise<Concie
     messageCount: Number(r.message_count || 0),
     lastMessageAt: r.last_message_at,
     language: r.language,
+    takenOver: Boolean(r.taken_over),
   }));
 }
 

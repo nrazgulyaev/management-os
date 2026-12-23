@@ -13,6 +13,7 @@ import {
   createConciergeTechnicianRequestAction,
   escalateConciergeToOperatorAction,
   takeOverConciergeSessionAction,
+  handBackConciergeSessionAction,
   type QuickActionResult,
 } from "@/features/guest-ai-concierge/quickactions-actions";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
@@ -27,6 +28,7 @@ export interface SessionRow {
   bookingCode: string | null;
   language: string | null;
   status: string;
+  takenOver: boolean;
   lastMessageAt: string | null;
   messageCount: number;
 }
@@ -386,23 +388,27 @@ export function ConciergeWorkspace({ sessions }: { sessions: SessionRow[] }) {
           >
             Add extra service
           </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={
-              !active || active.status === "handoff" || actionBusy !== null
-            }
-            onClick={() =>
-              void runQuickAction("takeover", takeOverConciergeSessionAction)
-            }
-            title="Take this conversation over from the AI"
-          >
-            {actionBusy === "takeover"
-              ? "Taking over…"
-              : active && active.status === "handoff"
-                ? "Handling"
-                : "Take over"}
-          </button>
+          {active?.takenOver ? (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={actionBusy !== null}
+              onClick={() => void runQuickAction("handback", handBackConciergeSessionAction)}
+              title="Let the AI answer this guest again"
+            >
+              {actionBusy === "handback" ? "Handing back…" : "Hand back to AI"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={!active || actionBusy !== null}
+              onClick={() => void runQuickAction("takeover", takeOverConciergeSessionAction)}
+              title="Take this conversation over: the AI stays silent until you hand it back"
+            >
+              {actionBusy === "takeover" ? "Taking over…" : "Take over"}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-secondary btn-sm"
