@@ -86,7 +86,7 @@ export async function AutomationList() {
             New automation
           </Link>
         )}
-        {canWrite && <GuestJourneyRuleAddButton />}
+        {canWrite && <GuestJourneyRuleAddButton label="New stay-page suggestion" />}
         {hasPermission(ctx, "channels.write") && <ToolSwitch tool="automations" on={false} label="Switch automations off" />}
       </Header>
       <p className="text-[13px] text-ink-3 mb-4 max-w-[760px]">
@@ -245,11 +245,24 @@ export async function AutomationDetail({ rule: row }: { rule: GuestJourneyRule }
                   No booking in this window matches. {rule.event === "check_in" || rule.event === "check_out" ? "Check the conditions." : "This event is only known once it has happened."}
                 </p>
               ) : (
-                <ul className="flex flex-col gap-2">
-                  {preview.map((p) => (
-                    <PreviewItem key={p.bookingId} p={p} />
-                  ))}
-                </ul>
+                <>
+                  <p className="text-xs text-ink-3 mb-2">{preview.length === 1 ? "1 booking" : `${preview.length} bookings`}</p>
+                  <ul className="flex flex-col gap-2">
+                    {preview.slice(0, 20).map((p) => (
+                      <PreviewItem key={p.bookingId} p={p} />
+                    ))}
+                  </ul>
+                  {preview.length > 20 && (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-sm underline min-h-11 flex items-center">Show the other {preview.length - 20}</summary>
+                      <ul className="flex flex-col gap-2">
+                        {preview.slice(20).map((p) => (
+                          <PreviewItem key={p.bookingId} p={p} />
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </>
               )}
             </>
           )}

@@ -59,7 +59,7 @@ function Checks({ legend, name, items, chosen }: { legend: string; name: string;
   return (
     <fieldset className="min-w-0">
       <legend className="text-xs text-ink-3 mb-1">{legend}</legend>
-      <div className="flex flex-wrap gap-x-4">
+      <div className="flex flex-wrap gap-x-4 max-h-64 overflow-y-auto">
         {items.map((i) => (
           <label key={i.value} className="flex items-center gap-2 min-h-11 text-sm">
             <input type="checkbox" name={name} value={i.value} defaultChecked={chosen?.includes(i.value)} />

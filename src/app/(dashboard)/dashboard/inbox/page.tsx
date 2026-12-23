@@ -87,7 +87,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       className={`rounded-full border px-3 py-1 text-xs ${tap} ${active ? "border-ink bg-ink text-white" : "border-line-soft text-ink-2"}`}
     >
       {label}
-      {n !== undefined && <> <span className="num">{n}</span></>}
+      {n !== undefined && <> <span className="num ml-1">{n}</span></>}
     </Link>
   );
 
@@ -144,7 +144,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         </div>
       </div>
       <InboxAutoRefresh />
-      {behind && <Link href={href(sp, { c: undefined })} className="btn btn-secondary btn-sm min-h-11 lg:hidden">← All conversations</Link>}
+      {behind && <div className="lg:hidden mb-3"><Link href={href(sp, { c: undefined })} className="btn btn-secondary btn-sm min-h-11">← All conversations</Link></div>}
 
       <div className={`flex flex-wrap gap-2 ${behind}`}>
         {STATUS_TABS.map((t) => chip(t.label, href(sp, { status: t.key === "open" ? undefined : t.key, c: undefined }), status === t.key))}

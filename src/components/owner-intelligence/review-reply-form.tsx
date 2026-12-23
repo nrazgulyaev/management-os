@@ -74,7 +74,7 @@ export function ReviewReplyForm({
     <div className="flex flex-col gap-2">
       {status === "failed" && (
         <p className="text-[13px] text-danger" role="alert">
-          ✕ The reply was not published: {error ?? "no reason given"}. Check on {platform} before trying again.
+          ✕ The reply was not published: {(error ?? "no reason given").replace(/\.+$/, "")}. Check on {platform} before trying again.
         </p>
       )}
       {blocked ? (

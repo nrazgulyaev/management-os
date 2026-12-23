@@ -125,7 +125,7 @@ export function ConversationPane({
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {guest && (
-              <button type="button" data-testid="inbox-context-edit-trigger" className={`${SMALL} xl:hidden`} onClick={() => setSheet(true)}>Booking &amp; tasks</button>
+              <span className="xl:hidden"><button type="button" data-testid="inbox-context-edit-trigger" className={SMALL} onClick={() => setSheet(true)}>Booking &amp; tasks</button></span>
             )}
             <label className="text-xs text-ink-3" htmlFor="assignee">Assignee</label>
             <select

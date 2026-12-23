@@ -489,7 +489,7 @@ export function ContextPanel({ extras, onLink }: { extras: ConversationExtras; o
           <dl className="m-0 mt-1 flex flex-col gap-0.5">
             <div><Link href={`/dashboard/bookings/${b.id}`} className={`underline ${TAP} inline-flex items-center`}>{b.code}</Link> · {b.status.replace("_", " ")}</div>
             <div>{day(b.checkIn)} to {day(b.checkOut)} · {b.nights} night{b.nights === 1 ? "" : "s"}</div>
-            <div>{b.adults ?? "?"} adults{b.children ? `, ${b.children} children` : ""}</div>
+            {b.adults !== null && <div>{b.adults} adult{b.adults === 1 ? "" : "s"}{b.children ? `, ${b.children} child${b.children === 1 ? "" : "ren"}` : ""}</div>}
             {b.payment && (
               <div>
                 <HandoffBadge tone={b.payment.state === "paid" ? "ok" : b.payment.state === "due" || b.payment.state === "part" ? "warn" : "soft"}>{PAYMENT[b.payment.state]}</HandoffBadge>

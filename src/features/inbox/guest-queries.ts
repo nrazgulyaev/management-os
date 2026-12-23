@@ -224,7 +224,7 @@ export async function automaticAnswerVillas(org: string): Promise<VillaTopics[]>
       select v.id::text as id, v.project_id::text as "projectId", coalesce(v.name, v.unit_code) as name, v.unit_code as code, v.coordinates,
              exists (select 1 from channel_villa_links l where l.villa_id = v.id and l.organization_id = ${org} and l.messages_enabled_at is not null) as "messagesOn"
         from villas v join projects p on p.id = v.project_id
-       where p.organization_id = ${org} order by 3 limit 100`),
+       where p.organization_id = ${org} order by 6 desc, 3 limit 100`),
     db.execute(sql`
       select villa_id::text as "villaId", topic from auto_response_rules
        where organization_id = ${org} and trigger_type = 'topic' and is_active`),

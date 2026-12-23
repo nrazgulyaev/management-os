@@ -17,6 +17,35 @@ export const dynamic = "force-dynamic";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: APP_TIME_ZONE, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
+function VillaTopics({ villas }: { villas: Awaited<ReturnType<typeof automaticAnswerVillas>> }) {
+  return (
+    <ul className="m-0 p-0 list-none flex flex-col gap-4">
+      {villas.map((v) => (
+        <li key={v.villaId} className="border-t border-line-soft pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <strong>{v.name}</strong>
+            {!v.messagesOn && (
+              <span className="text-xs text-ink-3">
+                Platform messages are off, so nothing is answered. <Link href={`/dashboard/channels/connect/${v.villaId}`} className="underline">Channel screen</Link>
+              </span>
+            )}
+          </div>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {TOPICS.map((t) => (
+              <div key={t} className="min-w-0">
+                <TopicSwitch villaId={v.villaId} villaName={v.name} topic={t} label={TOPIC_LABEL[t]} on={v.topics[t].on} />
+                <div className="text-xs break-words">
+                  {v.topics[t].fact ? <span className="text-ink-2">{v.topics[t].fact}</span> : <span className="text-ink-3">Missing: {missingFact(t)}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default async function AutomaticAnswersPage() {
   const ctx = await getCurrentUserContext();
   if (!hasPermission(ctx, "channels.write") || (ctx.mode !== "demo" && !ctx.isInternal)) {
@@ -30,6 +59,8 @@ export default async function AutomaticAnswersPage() {
     safeQuery("inbox.auto.villas", automaticAnswerVillas(org), null, 8000),
     safeQuery("inbox.auto.journal", autoReplyJournal(org), null),
   ]);
+  const ready = (villas ?? []).filter((v) => v.messagesOn);
+  const waiting = (villas ?? []).filter((v) => !v.messagesOn);
   const failed = (what: string) => <p role="alert" className="m-0 text-sm text-danger">{what} could not be read. Reload the page to try again.</p>;
 
   return (
@@ -43,6 +74,7 @@ export default async function AutomaticAnswersPage() {
         </div>
       </div>
 
+      <div className="flex flex-col gap-4">
       <Card padding="default">
         {on === null ? failed("The switch") : <MasterSwitch on={on} />}
         <p className="mt-2 mb-0 text-sm text-ink-2">
@@ -59,30 +91,16 @@ export default async function AutomaticAnswersPage() {
         ) : villas.length === 0 ? (
           <p className="m-0 text-sm text-ink-3">No villas yet. Add a villa first.</p>
         ) : (
-          <ul className="m-0 p-0 list-none flex flex-col gap-4">
-            {villas.map((v) => (
-              <li key={v.villaId} className="border-t border-line-soft pt-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <strong>{v.name}</strong>
-                  {!v.messagesOn && (
-                    <span className="text-xs text-ink-3">
-                      Platform messages are off, so nothing is answered. <Link href={`/dashboard/channels/connect/${v.villaId}`} className="underline">Channel screen</Link>
-                    </span>
-                  )}
-                </div>
-                <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  {TOPICS.map((t) => (
-                    <div key={t} className="min-w-0">
-                      <TopicSwitch villaId={v.villaId} villaName={v.name} topic={t} label={TOPIC_LABEL[t]} on={v.topics[t].on} />
-                      <div className="text-xs break-words">
-                        {v.topics[t].fact ? <span className="text-ink-2">{v.topics[t].fact}</span> : <span className="text-ink-3">Missing: {missingFact(t)}</span>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <>
+            {ready.length === 0 && <p className="m-0 text-sm text-ink-3">No villa has platform messages on yet. Switch them on from a villa&apos;s channel screen.</p>}
+            <VillaTopics villas={ready} />
+            {waiting.length > 0 && (
+              <details className="mt-4 border-t border-line-soft pt-3" open={ready.length === 0 && waiting.length <= 10}>
+                <summary className="cursor-pointer text-sm min-h-11 flex items-center">Villas without platform messages ({waiting.length})</summary>
+                <VillaTopics villas={waiting} />
+              </details>
+            )}
+          </>
         )}
       </Card>
 
@@ -110,6 +128,7 @@ export default async function AutomaticAnswersPage() {
           </ul>
         )}
       </Card>
+      </div>
     </>
   );
 }
