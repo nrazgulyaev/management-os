@@ -9,6 +9,11 @@ import {
 import { ManualReviewAddButton } from "@/components/owner-intelligence/manual-review-add-button";
 import { requireCabinetAccess } from "@/features/keystone/access";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getWorkTools } from "@/features/workspace/tools";
+import { ToolSwitch } from "@/components/calendar/tool-switch";
+import { ReviewsBoard } from "@/components/owner-intelligence/reviews-board";
 
 export const metadata = { title: "Guest reviews" };
 export const dynamic = "force-dynamic";
@@ -36,11 +41,15 @@ const SENTIMENT_TONES: Record<
 export default async function ReviewsAdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; source?: string }>;
+  searchParams: Promise<{ status?: string; source?: string; villa?: string; unanswered?: string }>;
 }) {
   const { allowed } = await requireCabinetAccess("owners");
   if (!allowed) return <CabinetGate cabinet="Owner intelligence" />;
   const sp = await searchParams;
+  const organizationId = await requireOrgId();
+  const tools = await getWorkTools(organizationId);
+  const ctx = await getCurrentUserContext();
+  if (tools.guestInbox) return <ReviewsBoard organizationId={organizationId} ctx={ctx} filters={sp} />;
   const status =
     sp.status === "draft" ||
     sp.status === "published" ||
@@ -80,6 +89,13 @@ export default async function ReviewsAdminPage({
           <ManualReviewAddButton villas={villaOptions} />
         </div>
       </div>
+
+      {hasPermission(ctx, "channels.write") && (
+        <p className="-my-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-tertiary">
+          <span>Platform reviews with replies and ratings by villa. Switching this on also opens the new guest inbox for your team.</span>
+          <ToolSwitch tool="guestInbox" on label="Switch on guest inbox and reviews" />
+        </p>
+      )}
 
       <div>
         <div className="label mb-2.5">Filter · {reviews.length} reviews</div>

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { setWorkToolAction } from "@/features/workspace/tool-actions";
 
 /** Switches a new screen on or off for the whole company. */
-export function ToolSwitch({ tool, on, label }: { tool: "liveCalendar" | "managerDesk"; on: boolean; label: string }) {
+export function ToolSwitch({ tool, on, label }: { tool: "liveCalendar" | "managerDesk" | "guestInbox" | "ownerWeekly"; on: boolean; label: string }) {
   const router = useRouter();
   const [error, setError] = React.useState<string | null>(null);
   const [busy, start] = React.useTransition();
