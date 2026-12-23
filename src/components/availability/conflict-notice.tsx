@@ -1,9 +1,7 @@
 import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
+import { CONFLICT_HREF } from "@/features/availability/calendar";
 import type { ChannelConflictRow } from "@/features/availability/services";
-
-/** Where a person decides which of two colliding bookings stays. */
-export const CONFLICT_HREF = "/dashboard/channels/manager";
 
 /** Channel bookings that collide with ours, each with the way to resolve it. */
 export function ConflictNotice({

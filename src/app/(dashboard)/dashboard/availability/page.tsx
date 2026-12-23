@@ -16,7 +16,8 @@ import {
 } from "@/features/availability/services";
 import { listVillas } from "@/features/villas/services";
 import { CalendarBlockAddButton } from "@/components/availability/block-add-button";
-import { ConflictNotice, CONFLICT_HREF } from "@/components/availability/conflict-notice";
+import { ConflictNotice } from "@/components/availability/conflict-notice";
+import { CONFLICT_HREF } from "@/features/availability/calendar";
 import { requireOrgId } from "@/features/auth/require-org";
 import { safeQuery } from "@/lib/development/safe-query";
 

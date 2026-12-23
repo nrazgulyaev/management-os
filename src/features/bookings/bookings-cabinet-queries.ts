@@ -1,5 +1,5 @@
 import { listChannelConflicts } from "@/features/availability/services";
-import { CONFLICT_HREF } from "@/components/availability/conflict-notice";
+import { CONFLICT_HREF } from "@/features/availability/calendar";
 import "server-only";
 
 import { and, asc, eq, gt, gte, inArray, lt, lte, notInArray, sql } from "drizzle-orm";
