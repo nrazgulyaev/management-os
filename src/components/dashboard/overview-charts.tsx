@@ -291,6 +291,7 @@ const CELL: Record<NightCellKind, string> = {
   confirmed: "var(--accent)",
   hold: "var(--accent-soft)",
   owner: "var(--gold)",
+  conflict: "var(--danger)",
   free: "var(--inset)",
 };
 
@@ -316,7 +317,7 @@ export function NightsGrid({
   const cells = rows.map((v) =>
     days.map((d) => {
       const k = nightCellKind(v.blocks, d.iso);
-      if (k === "confirmed" || k === "owner") booked += 1;
+      if (k === "confirmed" || k === "owner" || k === "conflict") booked += 1;
       return k;
     }),
   );
@@ -338,7 +339,14 @@ export function NightsGrid({
         <React.Fragment key={v.villaId}>
           <div className="text-[12px] text-ink-secondary flex items-center truncate">{v.villaCode}</div>
           {cells[ri].map((k, ci) => (
-            <div key={days[ci].iso} className="h-[26px] rounded-[6px]" style={{ background: CELL[k] }} />
+            <div
+              key={days[ci].iso}
+              className="h-[26px] rounded-[6px] flex items-center justify-center font-bold text-ink-inverse"
+              style={{ background: CELL[k] }}
+              title={k === "conflict" ? "Double booking" : undefined}
+            >
+              {k === "conflict" ? "!" : null}
+            </div>
           ))}
         </React.Fragment>
       ))}
@@ -350,6 +358,7 @@ export const NIGHT_LEGEND: { kind: NightCellKind; label: string }[] = [
   { kind: "confirmed", label: "Booked" },
   { kind: "hold", label: "Hold" },
   { kind: "owner", label: "Owner stay" },
+  { kind: "conflict", label: "! Double booking" },
   { kind: "free", label: "Free" },
 ];
 

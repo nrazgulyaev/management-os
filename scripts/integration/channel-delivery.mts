@@ -28,6 +28,13 @@ const mkVilla = async (orgId: string, code: string, price = 20000) => {
 };
 const book = async (orgId: string, villaId: string, from: string, to: string) =>
   (await sql`insert into bookings (organization_id, villa_id, booking_code, status, check_in, check_out, nights, gross_amount, currency) values (${orgId}, ${villaId}, ${"M" + Math.random().toString(36).slice(2, 10)}, 'confirmed', ${from}, ${to}, 2, 100, 'USD') returning id`)[0].id as string;
+/** What a villa needs before it may be sold: owner, commission, listing card, photo. */
+const readyToSell = async (orgId: string, villaId: string) => {
+  const [o] = await sql`insert into owners (organization_id, display_name, commission_pct) values (${orgId}, 'Owner', 0.2) returning id`;
+  await sql`insert into ownership_shares (organization_id, owner_id, villa_id, share_percent, starts_on) values (${orgId}, ${o.id}, ${villaId}, 100, ${day(-1)})`;
+  await sql`insert into villa_listing_profiles (organization_id, villa_id, title, description, max_guests) values (${orgId}, ${villaId}, 'Villa by the sea', 'Two bedrooms and a pool.', 4)`;
+  await sql`insert into villa_photos (organization_id, villa_id, url) values (${orgId}, ${villaId}, 'https://x.test/p.jpg')`;
+};
 const run = () => worker.runDelivery({ budgetMs: 20_000, once: true });
 const outbox = (villaId: string) => sql`select * from channel_outbox where villa_id = ${villaId} order by version`;
 const link = async (villaId: string) => (await sql`select * from channel_villa_links where villa_id = ${villaId}`)[0];
@@ -72,6 +79,9 @@ check("2 in observation everything is worked out and nothing is sent", seen.leng
 check("2 what would be sent is recorded", JSON.stringify(seen.find((r) => r.kind === "availability")?.result).includes(day(10)));
 check("2 no platform heard anything", fx.platformSyncs.length === 0 && [...fx.channels.values()].every((c) => c.mappings.length === 0));
 loginAs(A);
+const bare = await setup.goLive(actA, v1);
+check("2 without owner, commission and listing card nothing is switched on", !bare.ok && /Owner and shares/.test(bare.error) && /Listing card/.test(bare.error) && fx.platformSyncs.length === 0 && (await link(v1)).mode === "observe", JSON.stringify(bare));
+await readyToSell(A.orgId, v1);
 const preview = await queries.getGoLivePreview(v1);
 check("2 before and after are shown side by side", preview?.problems.length === 0 && preview.channels[0].now?.priceMinor === "18000" && preview.nights[10].free === false && preview.nights[0].after.airbnb.priceMinor === "20000", JSON.stringify(preview?.channels[0]));
 
@@ -253,6 +263,7 @@ const [ev] = await sql`insert into channel_calendar_events (organization_id, fee
 const engine = await import("../../src/features/integrations/calendar-sync/sync-engine");
 await engine.reconcileEventBlock(ev.id);
 await setup.linkVilla(actA, v2);
+await readyToSell(A.orgId, v2);
 const c2 = await setup.startConnection(actA, { villaId: v2, channel: "airbnb", publicUrl: "" });
 check("11 the same platform account serves the second villa", c2.ok && c2.listings?.length === 2);
 const c2id = c2.ok ? c2.connectionId : "";

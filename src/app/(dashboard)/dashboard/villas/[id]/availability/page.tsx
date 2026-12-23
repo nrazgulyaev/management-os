@@ -5,7 +5,10 @@ import { Badge } from "@/components/ui/badge";
 import { getDb } from "@/lib/db/client";
 import { villas, projects as projectsTable } from "@/lib/db/schema/projects";
 import { requireOrgId } from "@/features/auth/require-org";
-import { listVillaCalendarBlocks } from "@/features/availability/services";
+import { listChannelConflicts, listVillaCalendarBlocks } from "@/features/availability/services";
+import { ConflictNotice, CONFLICT_HREF } from "@/components/availability/conflict-notice";
+import { safeQuery } from "@/lib/development/safe-query";
+import Link from "next/link";
 import { getCurrentVillaReadiness } from "@/features/readiness/services";
 import { quoteForRange } from "@/features/pricing/services";
 import { quoteDynamicCalendar } from "@/features/dynamic-pricing/services";
@@ -72,7 +75,7 @@ export default async function VillaAvailabilityPage({
   const todayStr = today.toISOString().slice(0, 10);
   const horizonStr = horizon.toISOString().slice(0, 10);
 
-  const [blocks, readiness, quote, dynamicCal] = await Promise.all([
+  const [blocks, readiness, quote, dynamicCal, conflicts] = await Promise.all([
     listVillaCalendarBlocks({
       villaId: id,
       rangeStart: today,
@@ -89,6 +92,7 @@ export default async function VillaAvailabilityPage({
       channelKey: "direct",
       organizationId,
     }),
+    safeQuery("villa.availability.conflicts", listChannelConflicts(organizationId, todayStr, horizonStr, id), []),
   ]);
 
   return (
@@ -98,6 +102,8 @@ export default async function VillaAvailabilityPage({
         title={`${villa.unitCode} · availability`}
         subtitle="Combined calendar — bookings, owner stays, maintenance, OOO, internal holds, plus current readiness and a 30-day rate-card preview."
       />
+
+      <ConflictNotice conflicts={conflicts} />
 
       <section>
         <div className="label">Now</div>
@@ -140,8 +146,18 @@ export default async function VillaAvailabilityPage({
             No dynamic-pricing rule set applies to this villa yet.
           </p>
         ) : (
-          <div className="grid grid-cols-7 gap-2">
-            {dynamicCal.cells.map((c) => (
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+            {dynamicCal.cells.map((c) => conflicts.some((x) => x.checkIn <= c.date && x.checkOut > c.date) ? (
+              <Link
+                key={c.date}
+                href={CONFLICT_HREF}
+                className="rounded-md border-2 border-danger bg-danger-weak p-3 text-xs min-h-11"
+                aria-label={`${c.date}: double booking. Resolve.`}
+              >
+                <div className="font-mono text-[10px] text-ink">{c.date}</div>
+                <div className="mt-1 font-medium text-danger">! Double booking</div>
+              </Link>
+            ) : (
               <div
                 key={c.date}
                 className="rounded-md border border-line-soft bg-surface p-3 text-xs"

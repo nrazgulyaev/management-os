@@ -1,3 +1,5 @@
+import { listChannelConflicts } from "@/features/availability/services";
+import { CONFLICT_HREF } from "@/components/availability/conflict-notice";
 import "server-only";
 
 import { and, asc, eq, gt, gte, inArray, lt, lte, notInArray, sql } from "drizzle-orm";
@@ -239,7 +241,7 @@ export async function getBookingsKpis(): Promise<BookingsKpis> {
   };
 }
 
-export type CalendarBlockKind = "confirmed" | "hold" | "owner";
+export type CalendarBlockKind = "confirmed" | "hold" | "owner" | "conflict";
 export interface CalendarBlock {
   id: string;
   kind: CalendarBlockKind;
@@ -301,7 +303,8 @@ export async function getNext14NightsTimeline(
   if (villaRows.length === 0) return [];
   const villaIds = villaRows.map((v) => v.id);
 
-  const [bookingRows, ownerRows, holdRows] = await Promise.all([
+  const [conflictRows, bookingRows, ownerRows, holdRows] = await Promise.all([
+    listChannelConflicts(organizationId, start, endIso),
     db
       .select({
         id: bookings.id,
@@ -427,6 +430,17 @@ export async function getNext14NightsTimeline(
       checkIn: h.startsAt.toISOString().slice(0, 10),
       checkOut: h.endsAt.toISOString().slice(0, 10),
       status: "hold",
+    });
+  }
+  for (const c of conflictRows) {
+    byVilla.get(c.villaId)?.blocks.push({
+      id: `c-${c.id}`,
+      kind: "conflict",
+      label: `! Double booking · ${c.channelName}`,
+      checkIn: c.checkIn,
+      checkOut: c.checkOut,
+      href: CONFLICT_HREF,
+      status: "conflict",
     });
   }
   return Array.from(byVilla.values());

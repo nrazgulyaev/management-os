@@ -38,20 +38,20 @@ function round(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-export type NightCellKind = "confirmed" | "hold" | "owner" | "free";
+export type NightCellKind = "confirmed" | "hold" | "owner" | "conflict" | "free";
 
 /**
  * What occupies the night that starts on `dayIso` (YYYY-MM-DD)?
  * A block covers nights [checkIn, checkOut) — the check-out day itself is
- * free. If blocks overlap, a confirmed booking wins over an owner stay,
- * which wins over a hold.
+ * free. If blocks overlap, a double booking wins over a confirmed booking,
+ * which wins over an owner stay, which wins over a hold.
  */
 export function nightCellKind(
-  blocks: { kind: "confirmed" | "hold" | "owner"; checkIn: string; checkOut: string }[],
+  blocks: { kind: Exclude<NightCellKind, "free">; checkIn: string; checkOut: string }[],
   dayIso: string,
 ): NightCellKind {
   let best: NightCellKind = "free";
-  const rank: Record<NightCellKind, number> = { free: 0, hold: 1, owner: 2, confirmed: 3 };
+  const rank: Record<NightCellKind, number> = { free: 0, hold: 1, owner: 2, confirmed: 3, conflict: 4 };
   for (const b of blocks) {
     if (b.checkIn <= dayIso && dayIso < b.checkOut && rank[b.kind] > rank[best]) {
       best = b.kind;

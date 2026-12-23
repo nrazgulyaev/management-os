@@ -41,7 +41,7 @@ async function ensureOrg(name: string) {
   const found = await orgNamed(name);
   if (found) return { id: found, created: false };
   const [o] = await sql`insert into organizations (organization_code, name, organization_type, products_enabled)
-    values (${"PW" + name.split(" ")[0]}, ${name}, 'developer', '{mgmt,dev}') returning id`;
+    values (${"PW" + name.split(" ")[0]}, ${name}, 'developer_client', '{mgmt,dev}') returning id`;
   return { id: o.id as string, created: true };
 }
 

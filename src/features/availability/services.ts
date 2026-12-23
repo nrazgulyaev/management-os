@@ -21,6 +21,8 @@ import {
 } from "@/lib/db/schema/availability";
 import { villas, projects as projectsTable } from "@/lib/db/schema/projects";
 import { bookings } from "@/lib/db/schema/bookings";
+import { channelConnections, channelReservations } from "@/lib/db/schema/channel-manager";
+import { channelName } from "@/lib/channel-manager/delivery/setup";
 import { requireOrgId } from "@/features/auth/require-org";
 import { bookingDatesToBlockRange } from "./calendar";
 import { freeVillaIds } from "./occupancy";
@@ -365,3 +367,43 @@ export async function listOwnerSafeCalendarBlocks(opts: {
 // re-export so future call sites can use them without pulling drizzle-orm
 // directly.
 export const _drizzleHelpers = { notInArray, lte, gte, or, sql };
+
+export interface ChannelConflictRow {
+  id: string;
+  villaId: string;
+  checkIn: string;
+  checkOut: string;
+  channelName: string;
+}
+
+/** Channel bookings that collide with ours and wait for a person, on nights [from, to). */
+export async function listChannelConflicts(
+  organizationId: string,
+  from: string,
+  to: string,
+  villaId?: string,
+): Promise<ChannelConflictRow[]> {
+  const db = getDb();
+  if (!db) return [];
+  const rows = await db
+    .select({
+      id: channelReservations.id,
+      villaId: channelConnections.villaId,
+      checkIn: channelReservations.checkIn,
+      checkOut: channelReservations.checkOut,
+      channel: channelConnections.channel,
+    })
+    .from(channelReservations)
+    .innerJoin(channelConnections, eq(channelConnections.id, channelReservations.channelConnectionId))
+    .where(
+      and(
+        eq(channelReservations.organizationId, organizationId),
+        eq(channelReservations.conflictPending, true),
+        lt(channelReservations.checkIn, to),
+        gt(channelReservations.checkOut, from),
+        villaId ? eq(channelConnections.villaId, villaId) : undefined,
+      ),
+    )
+    .orderBy(asc(channelReservations.checkIn));
+  return rows.map(({ channel, ...r }) => ({ ...r, channelName: channelName(channel) }));
+}
