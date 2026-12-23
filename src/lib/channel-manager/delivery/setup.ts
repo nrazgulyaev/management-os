@@ -16,6 +16,7 @@ import { projects, villas } from "@/lib/db/schema/projects";
 import { recordAuditEvent } from "@/features/audit/services";
 import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
 import { getApplicablePricingRuleSet } from "@/features/dynamic-pricing/services";
+import { villaLaunchReadiness } from "@/features/villas/launch-readiness";
 import { channelCredentialsSecret } from "../credentials";
 import { openTransport, sealSecret, type TransportFor } from "./accounts";
 import { ChannexTransport, errorMessage } from "./channex";
@@ -394,6 +395,10 @@ export async function goLiveProblems(actor: Actor, villaId: string): Promise<str
     .from(channelConnections)
     .where(and(eq(channelConnections.villaId, villaId), eq(channelConnections.transportAccountId, found.account.id)));
   if (!conns.some((c) => c.listing && c.plan)) out.push("Choose the villa's listing on at least one platform.");
+  // Prices and channels are checked here in more detail (currency, a listing ready to map).
+  for (const step of (await villaLaunchReadiness(actor.organizationId, villaId))?.steps ?? []) {
+    if (step.mandatory && !step.done && step.key !== "prices" && step.key !== "channels") out.push(`${step.title}: ${step.detail}`);
+  }
   const rates = await desiredRates(
     { villaId, organizationId: actor.organizationId, currency: found.link.currency, channels: ["airbnb"] },
     { from: baliDate(), to: addDaysIso(baliDate(), 30) },

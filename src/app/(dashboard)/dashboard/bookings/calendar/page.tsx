@@ -5,6 +5,10 @@ import { BookingAddButton } from "@/components/bookings/booking-add-button";
 import { listVillas } from "@/features/villas/services";
 import { listBookingChannels } from "@/features/channels/services";
 import { listGuests } from "@/features/guests/services";
+import { ConflictNotice } from "@/components/availability/conflict-notice";
+import { listChannelConflicts } from "@/features/availability/services";
+import { requireOrgId } from "@/features/auth/require-org";
+import { safeQuery } from "@/lib/development/safe-query";
 
 /**
  * Bookings · Calendar — the redesigned occupancy grid (villa × night) on the
@@ -96,7 +100,9 @@ export default async function BookingsCalendarPage({
   // "Today" drops the anchor → defaults back to today / the current month.
   const todayHref = calendarHref(range);
 
-  const [timeline, villaList, channelList, guestList] = await Promise.all([
+  const organizationId = await requireOrgId();
+  const [conflicts, timeline, villaList, channelList, guestList] = await Promise.all([
+    safeQuery("bookings.calendar.conflicts", listChannelConflicts(organizationId, windowStart, addDays(windowStart, nights)), []),
     getNext14NightsTimeline(windowStart, nights).catch(() => []),
     listVillas().catch(() => []),
     listBookingChannels().catch(() => []),
@@ -187,6 +193,7 @@ export default async function BookingsCalendarPage({
       </div>
 
       <div className="mt-[14px]">
+        <ConflictNotice conflicts={conflicts} villaLabels={new Map(villaList.map((v) => [v.id, v.unitCode]))} />
         <OccupancyCalendar
           timeline={timeline}
           nights={nights}
