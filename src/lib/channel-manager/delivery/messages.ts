@@ -25,6 +25,8 @@ const THREAD_PAGES = 10;
 const REVIEW_PAGES = 3;
 /** An answer by itself is only for a guest who is waiting now, not for history being read in. */
 const FRESH_MS = 60 * 60_000;
+/** Words written yesterday can be wrong today: after a long stop a person decides. */
+const STALE_HOURS = 12;
 const NEVER = new Date("9999-01-01T00:00:00Z");
 
 export interface MessageTotals {
@@ -321,6 +323,7 @@ interface Job {
 /** Send what waits. Messages of one conversation go one after another, in order. */
 export async function dispatchReplies(opts: { until: number; transportFor?: TransportFor }): Promise<number> {
   const db = requireDb();
+  await giveUpStale();
   let sent = 0;
   while (Date.now() < opts.until) {
     const ids = rowsOf<{ id: string }>(
@@ -338,17 +341,7 @@ export async function dispatchReplies(opts: { until: number; transportFor?: Tran
         returning id`),
     ).map((r) => r.id);
     if (ids.length === 0) break;
-    const jobs = rowsOf<Job>(
-      await db.execute(sql`
-        select o.id, o.kind, o.organization_id, o.villa_id, o.channel, o.attempts, l.account_id, o.message_id, t.external_thread_id, r.external_review_id,
-               coalesce(m.content_text, r.reply_draft) as text, o.created_at
-          from channel_outbox o
-          join channel_villa_links l on l.villa_id = o.villa_id
-          left join conversation_messages m on m.id = o.message_id
-          left join conversation_threads t on t.id = m.thread_id
-          left join guest_reviews r on r.id = o.review_id
-         where o.id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})`),
-    );
+    const jobs = await jobsOf(ids);
     for (const j of jobs) {
       const [account] = await db.select().from(channelTransportAccounts).where(eq(channelTransportAccounts.id, j.account_id));
       try {
@@ -360,6 +353,31 @@ export async function dispatchReplies(opts: { until: number; transportFor?: Tran
     }
   }
   return sent;
+}
+
+async function jobsOf(ids: string[]): Promise<Job[]> {
+  return rowsOf<Job>(
+    await requireDb().execute(sql`
+        select o.id, o.kind, o.organization_id, o.villa_id, o.channel, o.attempts, l.account_id, o.message_id, t.external_thread_id, r.external_review_id,
+               coalesce(m.content_text, r.reply_draft) as text, coalesce(m.created_at, o.created_at) as created_at
+          from channel_outbox o
+          left join channel_villa_links l on l.villa_id = o.villa_id
+          left join conversation_messages m on m.id = o.message_id
+          left join conversation_threads t on t.id = m.thread_id
+          left join guest_reviews r on r.id = o.review_id
+         where o.id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})`),
+  );
+}
+
+async function giveUpStale(): Promise<void> {
+  const stale = rowsOf<{ id: string }>(
+    await requireDb().execute(sql`
+      select id from channel_outbox
+       where kind in ('message', 'review_reply') and status = 'pending' and created_at < now() - make_interval(hours => ${STALE_HOURS})
+         and (lease_until is null or lease_until < now()) limit 50`),
+  ).map((r) => r.id);
+  if (stale.length === 0) return;
+  for (const j of await jobsOf(stale)) await postponeReply(j, new TransportError("stale", "It waited too long, so it was held back.", "rejected"));
 }
 
 async function sendOne(transport: ChannelTransport, j: Job): Promise<void> {

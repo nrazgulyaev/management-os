@@ -114,6 +114,15 @@ check("2 a person sends it again", (await outgoing.retryMessage(A.orgId, refused
 await send();
 check("2 now it arrives and the alert closes", property_said(t1).some((m) => m.attributes.message === "Call me") && (await sql`select 1 from channel_alerts where kind = 'message_failed' and organization_id = ${A.orgId} and resolved_at is null`).length === 0);
 
+fx.loseMessageAnswer = true;
+const q5 = await outgoing.queueMessage({ organizationId: A.orgId, threadId: c1.id, text: "Taxi at noon" });
+await send();
+await sql`update channel_outbox set status = 'needs_person' where message_id = ${q5.ok ? q5.messageId : null}`;
+await sql`update conversation_messages set status = 'failed', created_at = now() - interval '3 hours' where id = ${q5.ok ? q5.messageId : null}`;
+fx.threads.get(t1)!.messages.at(-1)!.attributes.inserted_at = new Date(Date.now() - 2.9 * 3600_000).toISOString().replace("Z", "");
+await outgoing.retryMessage(A.orgId, q5.ok ? q5.messageId : ""); await send();
+check("2 sending again finds a message that had arrived long ago", property_said(t1).filter((m) => m.attributes.message === "Taxi at noon").length === 1);
+
 // ---- 3. later ----
 const later = await outgoing.queueMessage({ organizationId: A.orgId, threadId: c1.id, text: "Good night", sendAfter: new Date(Date.now() + 3600_000) });
 const never = await outgoing.queueMessage({ organizationId: A.orgId, threadId: c1.id, text: "Not needed", sendAfter: new Date(Date.now() + 3600_000) });
@@ -207,6 +216,12 @@ check("7 and the warning closes by itself", (await sql`select 1 from channel_ale
 await sql`update channel_villa_links set sending_stopped_at = now() where villa_id = ${v1}`;
 check("7 with sending stopped nothing is accepted", !(await outgoing.queueMessage({ organizationId: A.orgId, threadId: c1.id, text: "Hi" })).ok);
 await sql`update channel_villa_links set sending_stopped_at = null where villa_id = ${v1}`;
+const old = await outgoing.queueMessage({ organizationId: A.orgId, threadId: c1.id, text: "See you tonight" });
+await sql`update channel_outbox set created_at = now() - interval '13 hours' where message_id = ${old.ok ? old.messageId : null}`;
+await send();
+check("7 a message that waited half a day is not sent by itself", !property_said(t1).some((m) => m.attributes.message === "See you tonight") && (await sql`select status from conversation_messages where id = ${old.ok ? old.messageId : null}`)[0].status === "failed");
+await outgoing.retryMessage(A.orgId, old.ok ? old.messageId : ""); await send();
+check("7 but a person can still send it", property_said(t1).filter((m) => m.attributes.message === "See you tonight").length === 1);
 fx.say(t1, "One more question");
 await sql`update channel_transport_accounts set last_messages_at = now() - interval '10 minutes' where id = ${acc.id}`;
 const total = await worker.runDelivery({ budgetMs: 15_000, once: true });

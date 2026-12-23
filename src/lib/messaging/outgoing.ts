@@ -142,7 +142,7 @@ export async function retryMessage(organizationId: string, messageId: string): P
     // The old row keeps its place, so an attempt that did arrive is still recognised.
     if (c && platform) {
       await tx.execute(sql`
-        update channel_outbox set status = 'pending', next_attempt_at = now(), finished_at = null, attempts = 1
+        update channel_outbox set status = 'pending', next_attempt_at = now(), finished_at = null, attempts = 1, created_at = now()
          where message_id = ${messageId} and organization_id = ${organizationId} and status = 'needs_person'`);
     }
     return c;
