@@ -12,6 +12,7 @@
     "src/app/(investor-portal)/investor-portal/wallet/withdraw/page.tsx",
     "src/app/(owner)/owner/preferences/calendar/page.tsx",
     "src/app/(vendor)/vendor/service/[token]/page.tsx",
+    "src/app/api/webhooks/channel-delivery/[accountId]/route.ts",
     "src/features/attachments/services.ts",
     "src/features/auth/account-security-services.ts",
     "src/features/channels/services.ts",
