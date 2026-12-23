@@ -9,7 +9,7 @@ import { loadChannelScreen } from "../_data";
 import { DeliveryBanner } from "../_delivery-banner";
 import { baliTime, SETTINGS_HREF } from "../_format";
 import { ChannelSectionNav } from "../_section-nav";
-import { RetryButton, SendingSwitch } from "../_send-controls";
+import { OpenNightsButton, RetryButton, SendingSwitch } from "../_send-controls";
 import { ChannelStateBadge, VillaStateBadge } from "../_state-badge";
 
 export const metadata: Metadata = { title: "Channel status" };
@@ -168,6 +168,20 @@ function VillaCard({ v, companyStopped, canWrite }: { v: VillaStatusRow; company
             <li key={p}>{p}</li>
           ))}
         </ul>
+      )}
+
+      {v.leftovers.length > 0 && (
+        <>
+          <p className="ch-sub">Closed by the old calendar link, with no booking received for them. If nobody has booked them on the platform, open them.</p>
+          <ul className="ch-channels">
+            {v.leftovers.map((b) => (
+              <li key={b.blockId} className="ch-row">
+                <span className="ch-name">{b.from} to {b.to}</span>
+                {canWrite && <OpenNightsButton blockId={b.blockId} dates={`${b.from} to ${b.to}`} villaName={v.name} />}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       <ul className="ch-channels">

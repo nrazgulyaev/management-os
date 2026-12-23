@@ -278,9 +278,9 @@ export class ChannexTransport implements ChannelTransport {
   async activate(channelId: string): Promise<ConnectionState> {
     const ready = await this.call("POST", `/channels/${enc(channelId)}/check_readiness`);
     const issues = (Array.isArray(ready.data) ? ready.data : []).map((i) => (typeof i === "string" ? i : (explain(i) ?? "Not ready.")));
-    if (issues.length > 0) return { channelId, active: false, issues };
+    if (issues.length > 0) return { channelId, active: false, issues, ratePlanIds: [] };
     await this.call("POST", `/channels/${enc(channelId)}/activate`);
-    return { channelId, active: true, issues: [] };
+    return { channelId, active: true, issues: [], ratePlanIds: [] };
   }
 
   async deactivate(channelId: string): Promise<void> {
@@ -307,8 +307,8 @@ export class ChannexTransport implements ChannelTransport {
   }
 
   async connectionState(channelId: string): Promise<ConnectionState> {
-    const json = await this.call("GET", `/channels/${enc(channelId)}`);
-    return { channelId, active: obj(obj(json.data).attributes).is_active === true, issues: [] };
+    const a = obj(obj((await this.call("GET", `/channels/${enc(channelId)}`)).data).attributes);
+    return { channelId, active: a.is_active === true, issues: [], ratePlanIds: arr(a.rate_plans).flatMap((r) => str(r.rate_plan_id) ?? []) };
   }
 
   pushAvailability(l: ListingRef, ranges: AvailabilityRange[]): Promise<SendResult> {

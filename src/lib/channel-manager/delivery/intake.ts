@@ -15,6 +15,7 @@ import { handleIncomingReservation } from "../service";
 import { openTransport, type TransportFor } from "./accounts";
 import { raiseAlert, resolveAlert } from "./alerts";
 import type { ChannelTransport } from "./transport";
+import { safeErrorText } from "./transport";
 
 /**
  * Bookings in. The change feed is the truth; a webhook only says "look now".
@@ -57,7 +58,7 @@ export async function pullChanges(accountId: string, opts: { transportFor?: Tran
       totals.received = await receive(account, transport);
     } catch (err) {
       // What is already stored can still be applied.
-      feedError = err instanceof Error ? err.message : String(err);
+      feedError = safeErrorText(err);
     }
     await applyStored(account, transport, totals);
     await db
@@ -77,6 +78,7 @@ export async function pullChanges(accountId: string, opts: { transportFor?: Tran
 async function receive(account: ChannelTransportAccount, transport: ChannelTransport): Promise<number> {
   const db = requireDb();
   const seen = new Set<string>();
+  let unanswered: unknown = null;
   for (let page = 0; page < MAX_PAGES; page++) {
     const fresh = (await transport.fetchReservationChanges()).filter((c) => !seen.has(c.revisionId));
     if (fresh.length === 0) break;
@@ -96,13 +98,20 @@ async function receive(account: ChannelTransportAccount, transport: ChannelTrans
           payload: c.payload,
         })
         .onConflictDoNothing();
-      await transport.acknowledge(c.revisionId);
+      try {
+        await transport.acknowledge(c.revisionId);
+      } catch (err) {
+        // Stored already; it comes again and is answered then. The others must not wait for it.
+        unanswered = err;
+        continue;
+      }
       await db
         .update(channelRevisions)
         .set({ acknowledgedAt: new Date() })
         .where(and(eq(channelRevisions.accountId, account.id), eq(channelRevisions.externalRevisionId, c.revisionId)));
     }
   }
+  if (unanswered) throw unanswered;
   return seen.size;
 }
 
@@ -193,7 +202,7 @@ async function applyOne(
     }
   } catch (err) {
     totals.failed++;
-    const message = err instanceof Error ? err.message : String(err);
+    const message = safeErrorText(err);
     await mark({ state: "failed", attempts: r.attempts + 1, lastError: message.slice(0, 500) });
     logger.error("channel booking not applied", {
       area: "channel.intake",
@@ -222,9 +231,8 @@ async function connectionFor(account: ChannelTransportAccount, villaId: string, 
       villaId,
       channel,
       externalPropertyId: propertyId,
-      status: "active",
+      status: "connecting",
       transportAccountId: account.id,
-      connectedAt: new Date(),
     })
     .onConflictDoUpdate({
       target: [channelConnections.organizationId, channelConnections.villaId, channelConnections.channel],

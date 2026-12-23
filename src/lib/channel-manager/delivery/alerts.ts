@@ -6,6 +6,7 @@ import { channelAlerts, type ChannelAlertKind } from "@/lib/db/schema/channel-de
 import { queueNotification } from "@/features/notifications/services";
 import { getWhatsAppProviderForOrg, loadOrgWhatsAppCredentials } from "@/lib/whatsapp/org-credentials";
 import { logger } from "@/lib/observability/logger";
+import { safeErrorText } from "./transport";
 
 /** One open alert per problem: raising it again only refreshes it. */
 export interface AlertInput {
@@ -100,7 +101,7 @@ export async function notifyNewAlerts(): Promise<number> {
       logger.error("channel alert not delivered", {
         area: "channel.alerts",
         alertId: a.id,
-        error: err instanceof Error ? err.message : String(err),
+        error: safeErrorText(err),
       });
     }
   }

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ConfirmModal } from "@/components/ui/modal";
-import { goLiveAction, retryVillaSendingAction, setChannelSendingAction } from "@/features/channels/delivery-actions";
+import { goLiveAction, openLeftoverNightsAction, retryVillaSendingAction, setChannelSendingAction } from "@/features/channels/delivery-actions";
 
 type Outcome = { ok: boolean; text: string } | null;
 
@@ -129,6 +129,23 @@ export function GoLiveButton({ villaId, villaName, platforms, disabled }: { vill
         if (!r.ok) return { ok: false, text: r.error };
         const failed = r.failed.map((f) => `${f.channel} was NOT switched on: ${f.reason}`).join(" ");
         return { ok: r.failed.length === 0, text: `Live on ${r.live.join(", ")}. ${failed}`.trim() };
+      }}
+    />
+  );
+}
+
+export function OpenNightsButton({ blockId, dates, villaName }: { blockId: string; dates: string; villaName: string }) {
+  return (
+    <Confirmed
+      label="Open these nights"
+      className="btn btn-secondary btn-sm"
+      title={`Open ${dates} at ${villaName}?`}
+      body="They become bookable on every connected platform within a minute. First make sure on the platform that nobody has booked them."
+      confirmLabel="Open nights"
+      destructive
+      run={async () => {
+        const r = await openLeftoverNightsAction(blockId);
+        return r.ok ? { ok: true, text: "Opened." } : { ok: false, text: r.error };
       }}
     />
   );

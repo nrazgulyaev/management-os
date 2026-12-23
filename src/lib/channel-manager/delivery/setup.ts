@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { requireDb, rowsOf } from "@/lib/db/client";
 import { channelConnections, type PlatformListingChoice } from "@/lib/db/schema/channel-manager";
 import {
@@ -13,6 +13,7 @@ import {
   type ChannelVillaLink,
 } from "@/lib/db/schema/channel-delivery";
 import { projects, villas } from "@/lib/db/schema/projects";
+import { logger } from "@/lib/observability/logger";
 import { recordAuditEvent } from "@/features/audit/services";
 import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
 import { getApplicablePricingRuleSet } from "@/features/dynamic-pricing/services";
@@ -21,9 +22,9 @@ import { channelCredentialsSecret } from "../credentials";
 import { openTransport, sealSecret, type TransportFor } from "./accounts";
 import { ChannexTransport, errorMessage } from "./channex";
 import { availabilityRanges, desiredAvailability, desiredRates, HORIZON_NIGHTS, rateRanges } from "./desired";
-import { enqueueEverything } from "./dispatcher";
+import { enqueueEverything, leaseVilla, releaseVilla } from "./dispatcher";
 import { reopenUnmapped } from "./intake";
-import type { ChannelTransport, ListingRef, PlatformListing, SalesChannel } from "./transport";
+import { safeErrorText, TransportError, type ChannelTransport, type ListingRef, type PlatformListing, type SalesChannel } from "./transport";
 
 /**
  * Connecting a villa and switching it on, off and on again.
@@ -75,12 +76,21 @@ export async function saveAccount(
   const check = await transport.checkConnection();
   if (!check.ok) return fail(check.message);
 
+  const keyFingerprint = createHmac("sha256", channelCredentialsSecret()).update(`channel-key:${input.apiKey}`).digest("hex");
+  // Two companies on one key would read each other's bookings.
+  const [other] = await db
+    .select({ id: channelTransportAccounts.id })
+    .from(channelTransportAccounts)
+    .where(and(eq(channelTransportAccounts.keyFingerprint, keyFingerprint), ne(channelTransportAccounts.organizationId, actor.organizationId)));
+  if (other) return fail("This key is already used by another company. Every company needs its own.");
+
   const secret = randomBytes(32).toString("base64url");
   const values = {
     provider: "channex" as const,
     environment: input.environment,
     credentials: sealSecret(JSON.stringify({ apiKey: input.apiKey })),
     externalGroupId: check.groupId,
+    keyFingerprint,
     status: "active" as const,
     lastError: null,
     lastCheckedAt: new Date(),
@@ -171,6 +181,13 @@ export async function linkVilla(actor: Actor, villaId: string, transportFor: Tra
 /** The villa's place on one channel, with its own price list there. */
 async function ensureConnection(actor: Actor, villaId: string, channel: SalesChannel, transport: ChannelTransport, link: ChannelVillaLink) {
   const db = requireDb();
+  const [own] = await db
+    .select({ credentials: channelConnections.credentials, status: channelConnections.status, account: channelConnections.transportAccountId })
+    .from(channelConnections)
+    .where(and(eq(channelConnections.organizationId, actor.organizationId), eq(channelConnections.villaId, villaId), eq(channelConnections.channel, channel)));
+  if (own && !own.account && own.status !== "archived" && (own.credentials || own.status === "active")) {
+    throw new TransportError("connected_otherwise", `${channelName(channel)} already works for this villa through another connection. Archive that one first.`, "rejected");
+  }
   const [conn] = await db
     .insert(channelConnections)
     .values({
@@ -184,7 +201,13 @@ async function ensureConnection(actor: Actor, villaId: string, channel: SalesCha
     })
     .onConflictDoUpdate({
       target: [channelConnections.organizationId, channelConnections.villaId, channelConnections.channel],
-      set: { transportAccountId: link.accountId, externalPropertyId: link.externalPropertyId, updatedAt: new Date() },
+      set: {
+        transportAccountId: link.accountId,
+        externalPropertyId: link.externalPropertyId,
+        status: sql`case when ${channelConnections.status} = 'archived' then 'connecting' else ${channelConnections.status} end`,
+        archivedAt: null,
+        updatedAt: new Date(),
+      },
     })
     .returning();
   if (conn.externalRatePlanId) return conn;
@@ -414,9 +437,26 @@ export async function goLiveProblems(actor: Actor, villaId: string): Promise<str
 export async function goLive(actor: Actor, villaId: string, transportFor: TransportFor = openTransport): Promise<Result<{ live: string[]; failed: Array<{ channel: string; reason: string }> }>> {
   const problems = await goLiveProblems(actor, villaId);
   if (problems.length > 0) return fail(problems.join(" "));
+  // The queue worker holds the same lease, so an older calendar can never land after a newer one.
+  const link = await leaseVilla((await linkOf(actor, villaId))!.link.id);
+  if (!link) return fail("Changes of this villa are being sent right now. Try again in a minute.");
+  try {
+    return await switchOn(actor, link, transportFor);
+  } finally {
+    await releaseVilla(link);
+  }
+}
+
+async function switchOn(actor: Actor, link: ChannelVillaLink, transportFor: TransportFor): Promise<Result<{ live: string[]; failed: Array<{ channel: string; reason: string }> }>> {
   const db = requireDb();
-  const { link, account } = (await linkOf(actor, villaId))!;
-  const transport = transportFor(account);
+  const { villaId } = link;
+  const account = (await accountOf(actor.organizationId))!;
+  let transport: ChannelTransport;
+  try {
+    transport = transportFor(account);
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
   const listing = listingOf(link);
   const conns = (
     await db
@@ -455,35 +495,58 @@ export async function goLive(actor: Actor, villaId: string, transportFor: Transp
   // 2. Only now link and activate, channel by channel.
   const live: string[] = [];
   const failed: Array<{ channel: string; reason: string }> = [];
+  let unsure = false;
   for (const c of conns) {
     const channel = c.channel as SalesChannel;
     const choice = c.platformListing!;
+    let channelId = c.externalChannelId;
+    /** Does the platform take this villa's calendar from us? Null = it cannot be asked now. */
+    const listens = async () => {
+      if (!channelId) return false;
+      const state = await transport.connectionState(channelId).catch(() => null);
+      return state && state.active && state.ratePlanIds.includes(c.externalRatePlanId!);
+    };
     try {
-      const channelId = await transport.mapListing({
-        channel,
-        channelId: c.externalChannelId,
-        listing,
-        ratePlanId: c.externalRatePlanId!,
-        platformPropertyId: choice.propertyNumber,
-        platformListing: choice.listing,
-        platformRateId: choice.rateId,
-        title: `${channelName(channel)} ${choice.propertyNumber}`.trim(),
-      });
-      await db.update(channelConnections).set({ externalChannelId: channelId }).where(eq(channelConnections.id, c.id));
-      const state = await transport.activate(channelId);
-      if (!state.active) throw new Error(state.issues.join("; ") || "The platform is not ready.");
+      // After an unsure attempt it may be linked already, and linking twice is refused.
+      if (c.status !== "error" || !(await listens())) {
+        channelId = await transport.mapListing({
+          channel,
+          channelId,
+          listing,
+          ratePlanId: c.externalRatePlanId!,
+          platformPropertyId: choice.propertyNumber,
+          platformListing: choice.listing,
+          platformRateId: choice.rateId,
+          title: `${channelName(channel)} ${choice.propertyNumber}`.trim(),
+        });
+        await db.update(channelConnections).set({ externalChannelId: channelId }).where(eq(channelConnections.id, c.id));
+        const state = await transport.activate(channelId).catch(async (err) => {
+          // The answer can get lost after the platform was switched on.
+          if (await listens()) return { active: true, issues: [] };
+          throw err;
+        });
+        if (!state.active && !(await listens())) throw new TransportError("not_ready", state.issues.join("; ") || "The platform is not ready.", "rejected");
+      }
       await db
         .update(channelConnections)
         .set({ status: "active", connectedAt: new Date(), updatedAt: new Date() })
         .where(eq(channelConnections.id, c.id));
       live.push(channelName(channel));
       await pauseCalendarImport(actor, villaId, channel);
-      await transport.importFutureReservations(channel, channelId).catch(() => false);
+      await transport.importFutureReservations(channel, channelId!).catch(() => false);
     } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
+      let reason = errorMessage(err);
+      if ((await listens()) !== false) {
+        // It may be selling already, so it must keep hearing about taken nights.
+        unsure = true;
+        reason = `The platform did not confirm. Dates and prices are sent to be safe; press Go live again to finish. ${reason}`;
+        await db.update(channelConnections).set({ status: "error", updatedAt: new Date() }).where(eq(channelConnections.id, c.id));
+      }
+      logger.error("channel not switched on", { area: "channel.go_live", villaId, channel, unsure, error: safeErrorText(err) });
       failed.push({ channel: channelName(channel), reason });
     }
   }
+  if (live.length === 0 && unsure) return fail(failed.map((f) => `${f.channel}: ${f.reason}`).join(" "));
   if (live.length === 0) return giveBack(failed.map((f) => `${f.channel}: ${f.reason}`).join(" "));
   await db.update(channelTransportAccounts).set({ feedSignalAt: new Date() }).where(eq(channelTransportAccounts.id, account.id));
   await audit(actor, "channels.villa.go_live", "villa", villaId, { live, failed });
@@ -520,6 +583,44 @@ export async function isConnectedDirectly(organizationId: string, villaId: strin
          and cc.channel = case c.key when 'booking' then 'booking_com' else c.key end`),
   );
   return rows.length > 0;
+}
+
+export interface LeftoverNights {
+  blockId: string;
+  villaId: string;
+  from: string;
+  to: string;
+  title: string;
+}
+
+/**
+ * Nights a switched-off calendar link closed and no booking has claimed since.
+ * Nobody refreshes them any more, so a person decides: still taken, or free.
+ */
+export async function leftoverNights(organizationId: string): Promise<LeftoverNights[]> {
+  return rowsOf<LeftoverNights>(
+    await requireDb().execute(sql`
+      select b.id as "blockId", b.villa_id as "villaId", b.starts_at::date::text as "from", b.ends_at::date::text as "to", b.title
+        from villa_calendar_blocks b
+        join channel_villa_links l on l.villa_id = b.villa_id and l.organization_id = ${organizationId}
+        left join channel_calendar_events e on e.id = b.source_id
+        left join channel_calendar_feeds f on f.id = e.feed_id
+        left join booking_channels c on c.id = f.booking_channel_id
+       where b.status = 'active' and b.block_type = 'channel_hold' and b.source_type = 'channel_calendar_event' and b.ends_at > now()
+         and (b.source_id is null or (f.status = 'paused' and exists (
+               select 1 from channel_connections cc
+                where cc.villa_id = b.villa_id and cc.status = 'active' and cc.transport_account_id is not null
+                  and cc.channel = case c.key when 'booking' then 'booking_com' else c.key end)))
+       order by b.starts_at`),
+  );
+}
+
+export async function openLeftoverNights(actor: Actor, blockId: string): Promise<Result> {
+  const block = (await leftoverNights(actor.organizationId)).find((b) => b.blockId === blockId);
+  if (!block) return fail("These nights are open already.");
+  await requireDb().execute(sql`update villa_calendar_blocks set status = 'cancelled', updated_at = now() where id = ${blockId} and villa_id = ${block.villaId}`);
+  await audit(actor, "channels.leftover_nights.open", "villa", block.villaId, { from: block.from, to: block.to });
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------------------

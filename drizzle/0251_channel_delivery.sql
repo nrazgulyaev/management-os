@@ -1,6 +1,9 @@
 -- 0251 Live channels: delivery account, villa listing, outbox, incoming changes, alerts, listing card.
 -- Additive. Nothing is sent anywhere until a company has a delivery account and a villa is switched to live.
 
+-- Give up quickly instead of queueing behind live bookings; the whole file is one transaction, run it again then.
+SET LOCAL lock_timeout = '5s';
+
 -- 1. The company's account at the delivery service. Its name is shown to administrators only.
 CREATE TABLE IF NOT EXISTS channel_transport_accounts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -8,6 +11,7 @@ CREATE TABLE IF NOT EXISTS channel_transport_accounts (
   provider text NOT NULL CHECK (provider IN ('channex')),
   environment text NOT NULL CHECK (environment IN ('staging', 'production')),
   credentials jsonb NOT NULL,
+  key_fingerprint text UNIQUE, -- two companies may not share one key
   external_group_id text,
   webhook_secret jsonb,
   external_webhook_id text,
@@ -162,7 +166,7 @@ BEGIN
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS org_isolation ON %I', t);
-    EXECUTE format('CREATE POLICY org_isolation ON %I FOR ALL USING (public.is_in_user_organization(organization_id)) WITH CHECK (public.is_in_user_organization(organization_id))', t);
+    EXECUTE format('CREATE POLICY org_isolation ON %I FOR SELECT USING (public.is_in_user_organization(organization_id))', t);
   END LOOP;
 END $$;
 -- Keys and the raw booking changes are read by the server only, never through the public data API.

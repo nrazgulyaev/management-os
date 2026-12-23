@@ -68,6 +68,7 @@ export async function pushRatesForConnection(
   if (!row) {
     return { ok: false, error: "connection not found" };
   }
+  if (row.transportAccountId) return { ok: false, error: "This channel is connected directly. Its prices are sent by themselves; see Management OS, Channels." };
 
   const creds = await openConnectionCredentials(connectionId, organizationId);
   const provider = selectChannelProvider(row.channel as ChannelName, creds);

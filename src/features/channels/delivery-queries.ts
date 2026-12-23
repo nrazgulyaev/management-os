@@ -9,7 +9,7 @@ import { projects, villas } from "@/lib/db/schema/projects";
 import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
 import { openTransport, type TransportFor } from "@/lib/channel-manager/delivery/accounts";
 import { desiredAvailability, desiredRates } from "@/lib/channel-manager/delivery/desired";
-import { accountOf, channelName, goLiveProblems, SALES_CHANNELS } from "@/lib/channel-manager/delivery/setup";
+import { accountOf, channelName, goLiveProblems, leftoverNights, type LeftoverNights, SALES_CHANNELS } from "@/lib/channel-manager/delivery/setup";
 import type { SalesChannel } from "@/lib/channel-manager/delivery/transport";
 
 /**
@@ -83,6 +83,8 @@ export interface VillaStatusRow {
   lastCheckedAt: string | null;
   /** Nights that differed at the last daily check. */
   lastDriftCount: number | null;
+  /** Nights a switched-off calendar link still keeps closed. */
+  leftovers: LeftoverNights[];
 }
 
 export interface OpenAlert {
@@ -118,6 +120,7 @@ export async function getDeliveryStatus(): Promise<DeliveryStatus> {
   const account = await accountOf(organizationId);
   if (!account) return empty;
 
+  const leftovers = await leftoverNights(organizationId);
   const [villaRows, connRows, counts, problems, alerts, speedRows] = await Promise.all([
     db
       .select({ villaId: villas.id, name: villas.name, unitCode: villas.unitCode, project: projects.name, link: channelVillaLinks })
@@ -220,6 +223,7 @@ export async function getDeliveryStatus(): Promise<DeliveryStatus> {
         lastSentAt: iso(v.link?.lastSentAt),
         lastCheckedAt: iso(v.link?.lastReconciledAt),
         lastDriftCount: v.link?.lastDriftCount ?? null,
+        leftovers: leftovers.filter((b) => b.villaId === v.villaId),
       };
     }),
   };

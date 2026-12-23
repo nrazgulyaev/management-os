@@ -14,6 +14,7 @@ import {
   isSalesChannel,
   linkVilla,
   listPlatformListings,
+  openLeftoverNights,
   retryVilla,
   saveAccount,
   setStopped,
@@ -161,4 +162,13 @@ export async function resolveChannelConflictAction(input: { reservationId: strin
   await resolveAlert(me.organizationId, "double_booking", p.data.reservationId);
   refresh();
   return { ok: true };
+}
+
+export async function openLeftoverNightsAction(blockId: string): Promise<Result> {
+  const me = await actor();
+  if (!me) return DENIED;
+  if (!id.safeParse(blockId).success) return INVALID;
+  const r = await openLeftoverNights(me, blockId);
+  refresh();
+  return r;
 }

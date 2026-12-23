@@ -19,6 +19,7 @@ import { raiseAlert, resolveAlert } from "./alerts";
 import { availabilityRanges, desiredAvailability, desiredRates, HORIZON_NIGHTS, rateRanges } from "./desired";
 import { MAX_ATTEMPTS, covers, mergeRanges, overlaps, retryDelayMs } from "./ranges";
 import type { NightRange, RateRange, RejectedItem, SalesChannel, SendResult } from "./transport";
+import { safeErrorText } from "./transport";
 
 /**
  * Empties the outbox, villa by villa.
@@ -70,7 +71,7 @@ export async function dispatchDue(opts: { until: number; transportFor?: Transpor
           logger.error("channel sending failed", {
             area: "channel.outbox",
             villaId: c.link.villaId,
-            error: err instanceof Error ? err.message : String(err),
+            error: safeErrorText(err),
           });
           await postpone(c.link.villaId, "internal", "Something went wrong on our side. Trying again.");
         } finally {
@@ -111,7 +112,21 @@ async function claimVillas(limit: number): Promise<Claimed[]> {
     .where(inArray(channelVillaLinks.id, ids));
 }
 
-async function releaseVilla(link: ChannelVillaLink): Promise<void> {
+/** The same lease for a person's action. Null when the villa stays busy. */
+export async function leaseVilla(linkId: string): Promise<ChannelVillaLink | null> {
+  for (let i = 0; i < 10; i++) {
+    const [link] = await requireDb()
+      .update(channelVillaLinks)
+      .set({ leaseToken: randomUUID(), leaseUntil: sql`now() + interval '5 minutes'` })
+      .where(and(eq(channelVillaLinks.id, linkId), sql`(${channelVillaLinks.leaseUntil} is null or ${channelVillaLinks.leaseUntil} < now())`))
+      .returning();
+    if (link) return link;
+    await new Promise((r) => setTimeout(r, 1_500));
+  }
+  return null;
+}
+
+export async function releaseVilla(link: ChannelVillaLink): Promise<void> {
   await requireDb()
     .update(channelVillaLinks)
     .set({ leaseToken: null, leaseUntil: null })
@@ -163,9 +178,27 @@ async function sendVilla(c: Claimed, transportFor: TransportFor, totals: Dispatc
     };
     const arrived = await settle(c, availability, result, summary, totals);
     // A price on a night that may still look free is worse than a late price.
-    if (!arrived) return;
-  }
+    if (!arrived) return void (await holdPrices(c.link.villaId));
+  } else if (rates.length > 0 && (await holdPrices(c.link.villaId))) return;
   if (rates.length > 0) await sendRates(c, rates, transport, totals);
+}
+
+/** While free dates of the villa have not arrived, its due prices wait as long as they do. True = they wait. */
+async function holdPrices(villaId: string): Promise<boolean> {
+  const held = rowsOf(
+    await requireDb().execute(sql`
+      with dates as (
+        select min(next_attempt_at) as next from channel_outbox
+         where villa_id = ${villaId} and kind = 'availability'
+           and (status = 'pending' or (status = 'needs_person' and last_error_code is distinct from 'refused')))
+      update channel_outbox o
+         set next_attempt_at = greatest(now() + interval '10 seconds', least(dates.next, now() + interval '5 minutes'))
+        from dates
+       where dates.next is not null and o.villa_id = ${villaId} and o.kind <> 'availability'
+         and o.status = 'pending' and o.next_attempt_at <= now()
+      returning o.id`),
+  );
+  return held.length > 0;
 }
 
 async function sendRates(

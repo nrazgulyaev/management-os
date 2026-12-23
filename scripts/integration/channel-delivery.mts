@@ -329,6 +329,89 @@ await Promise.all([dispatcher.dispatchDue({ until: Date.now() + 10_000 }), dispa
 check("12 two workers do not send a villa twice", fx.count("/availability") === 2, String(fx.count("/availability")));
 check("12 leases are released", (await sql`select count(*)::int as n from channel_villa_links where lease_until is not null`)[0].n === 0);
 
+// ---- 12b. what an independent review found ----
+const v4 = await mkVilla(A.orgId, "LAVA4");
+await readyToSell(A.orgId, v4);
+const legacy = (await sql`insert into channel_connections (organization_id, villa_id, channel, external_property_id, status, credentials) values (${A.orgId}, ${v4}, 'agoda', 'old-1', 'active', '{}'::jsonb) returning id`)[0].id as string;
+await setup.linkVilla(actA, v4);
+const over = await setup.startConnection(actA, { villaId: v4, channel: "agoda", platformPropertyId: "6519420", publicUrl: "" });
+const [untouched] = await sql`select transport_account_id, external_property_id from channel_connections where id = ${legacy}`;
+check("12b an older working connection is not taken over", !over.ok && untouched.transport_account_id === null && untouched.external_property_id === "old-1", JSON.stringify(over));
+await sql`delete from channel_connections where id = ${legacy}`;
+const c4 = await setup.startConnection(actA, { villaId: v4, channel: "booking_com", platformPropertyId: "6519420", publicUrl: "" });
+await sql`update channel_connections set platform_listing = ${sql.json({ propertyNumber: "777", listing: { id: "1002", title: "Lava", rates: [{ id: "501", title: "Std", settings: {} }] }, rateId: "501" })} where id = ${c4.ok ? c4.connectionId : ""}`;
+const l3 = () => link(v4);
+fx.loseActivation = true;
+const lostAnswer = await setup.goLive(actA, v4);
+check("12b switched on but the answer was lost: we ask, and count it as live", lostAnswer.ok && (await l3()).mode === "live", JSON.stringify(lostAnswer));
+await sql`update channel_connections set status = 'connecting', external_channel_id = null where id = ${c4.ok ? c4.connectionId : ""}`;
+await sql`update channel_villa_links set mode = 'observe' where villa_id = ${v4}`;
+fx.loseActivation = true; fx.downAfterActivation = true;
+const unsure = await setup.goLive(actA, v4);
+fx.down = false; fx.downAfterActivation = false;
+check("12b nobody can say whether it is on: the villa keeps sending", !unsure.ok && (await l3()).mode === "live" && (await l3()).lease_until === null, JSON.stringify(unsure));
+await book(A.orgId, v4, day(50), day(52));
+await run();
+check("12b so a taken night still closes there", fx.availability.get((await l3()).external_room_type_id)!.get(day(50)) === 0);
+const again = await setup.goLive(actA, v4);
+check("12b pressing again finishes it without linking twice", again.ok && (await sql`select status from channel_connections where id = ${c4.ok ? c4.connectionId : ""}`)[0].status === "active", JSON.stringify(again));
+await sql`update channel_villa_links set lease_token = gen_random_uuid(), lease_until = now() + interval '2 seconds' where villa_id = ${v4}`;
+const held = Date.now();
+await setup.goLive(actA, v4);
+check("12b going live waits for the worker", Date.now() - held > 1_400);
+
+fx.datesFail = true; fx.calls = [];
+await book(A.orgId, v4, day(56), day(58));
+await sql`insert into villa_rate_overrides (organization_id, villa_id, stay_date, nightly_rate_minor, currency) values (${A.orgId}, ${v4}, ${day(56)}, 9900, 'USD')`;
+await run(); await run();
+check("12b while dates do not arrive, prices wait too", fx.count("/restrictions") === 0 && fx.count("/availability") === 1, `${fx.count("/restrictions")} ${fx.count("/availability")}`);
+fx.datesFail = false; await makeDue(); await run(); await makeDue(); await run();
+check("12b then both arrive", fx.availability.get((await l3()).external_room_type_id)!.get(day(56)) === 0 && (await sql`select count(*)::int as n from channel_outbox where villa_id = ${v4} and status = 'pending'`)[0].n === 0);
+
+check("12b one key cannot serve two companies", (await setup.saveAccount(actB, { apiKey: fx.key, environment: "staging", publicUrl: null })).ok === false);
+const [broken] = await sql`insert into channel_transport_accounts (organization_id, provider, environment, credentials) values (${B.orgId}, 'channex', 'staging', '{"broken":true}'::jsonb) returning id`;
+const p3 = (await l3()).external_property_id as string;
+fx.revision({ property: p3, code: "OTH" + tag, from: day(64), to: day(66) });
+await sql`update channel_transport_accounts set feed_signal_at = now() + interval '1 second' where id = ${acc.id}`;
+await run();
+check("12b one company's unreadable key does not stop the others", (await sql`select status from channel_transport_accounts where id = ${broken.id}`)[0].status === "error" && (await sql`select count(*)::int as n from bookings where source_reference = ${"OTH" + tag}`)[0].n === 1);
+await sql`delete from channel_transport_accounts where id = ${broken.id}`;
+
+const { DrizzleQueryError } = await import("drizzle-orm/errors");
+const { safeErrorText } = await import("../../src/lib/channel-manager/delivery/transport");
+check("12b a failed query does not put guest details into logs", !safeErrorText(new DrizzleQueryError("insert", ["ann@guest.test"], new Error("duplicate key"))).includes("ann@"));
+
+// keep ours on a change of dates, then the hourly sweep
+await book(A.orgId, v4, day(70), day(73));
+fx.revision({ property: p3, code: "OTH" + tag, status: "modified", from: day(69), to: day(71), at: at(60) });
+await pull();
+const [shifted] = await sql`select id from channel_reservations where external_reservation_id = ${"OTH" + tag}`;
+await svc.resolveConflictByRejectingNew(shifted.id);
+await svc.detectAndFlagConflicts();
+const [after] = await sql`select conflict_pending, check_in::text as f from channel_reservations where id = ${shifted.id}`;
+check("12b a decision is not undone by the hourly check", after.conflict_pending === false && after.f.startsWith(day(64)), JSON.stringify(after));
+
+// two neighbouring stays that the calendar link had joined
+const [bk] = await sql`insert into booking_channels (key, name, type) values ('booking', 'Booking.com', 'ota') on conflict (key) do update set name = excluded.name returning id`;
+const [f3] = await sql`insert into channel_calendar_feeds (organization_id, villa_id, booking_channel_id, feed_name, feed_url, status) values (${A.orgId}, ${v4}, ${bk.id}, 'Booking', 'https://x.test/b.ics', 'active') returning id`;
+const [e3] = await sql`insert into channel_calendar_events (organization_id, feed_id, external_uid, check_in, check_out, status) values (${A.orgId}, ${f3.id}, 'j1', ${day(80)}, ${day(90)}, 'active') returning id`;
+await engine.reconcileEventBlock(e3.id);
+await sql`update channel_calendar_feeds set status = 'paused' where id = ${f3.id}`;
+fx.revision({ property: p3, code: "MID" + tag, from: day(83), to: day(86) });
+await pull(); await run();
+const spans = (await setup.leftoverNights(A.orgId)).filter((b) => b.villaId === v4);
+check("12b a real booking takes only its nights out of a joined period", (await sql`select count(*)::int as n from bookings where source_reference = ${"MID" + tag} and status = 'confirmed'`)[0].n === 1 && spans.map((b) => `${b.from}/${b.to}`).join() === `${day(80)}/${day(83)},${day(86)}/${day(90)}`, JSON.stringify(spans));
+const roomOf3 = fx.availability.get((await l3()).external_room_type_id)!;
+check("12b the rest stays closed", roomOf3.get(day(81)) === 0 && roomOf3.get(day(88)) === 0);
+check("12b another company cannot open them", (await setup.openLeftoverNights(actB, spans[1].blockId)).ok === false);
+await setup.openLeftoverNights(actA, spans[1].blockId); await run();
+check("12b a person can open what nobody booked", roomOf3.get(day(88)) === 1 && roomOf3.get(day(81)) === 0);
+
+const old = await import("../../src/lib/channel-manager/actions");
+loginAs(A);
+const oldPause = await old.updateChannelConnectionStatus({ connectionId: c4.ok ? c4.connectionId : "", status: "paused" }).catch((e) => ({ ok: false, error: String(e) }));
+check("12b the older controls leave direct connections alone", oldPause.ok === false && (await sql`select status from channel_connections where id = ${c4.ok ? c4.connectionId : ""}`)[0].status === "active", JSON.stringify(oldPause));
+
 // ---- 13. webhook ----
 const route = await import("../../src/app/api/webhooks/channel-delivery/[accountId]/route");
 const { NextRequest } = await import("next/server");

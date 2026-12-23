@@ -28,6 +28,8 @@ export const channelTransportAccounts = pgTable("channel_transport_accounts", {
   environment: text("environment").$type<"staging" | "production">().notNull(),
   /** Encrypted envelope, see credentials-crypto.ts. */
   credentials: jsonb("credentials").notNull(),
+  /** Keyed hash of the API key: two companies may not share one. */
+  keyFingerprint: text("key_fingerprint").unique(),
   externalGroupId: text("external_group_id"),
   /** Encrypted envelope. */
   webhookSecret: jsonb("webhook_secret"),

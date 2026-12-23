@@ -11,6 +11,7 @@ import {
   type ChannelReservationState,
 } from "@/lib/db/schema/channel-manager";
 import { bookingChannels, bookings, guests } from "@/lib/db/schema/bookings";
+import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { recordAuditEvent } from "@/features/audit/services";
@@ -23,6 +24,7 @@ import {
   withVillaLock,
   type DbExecutor,
 } from "@/features/availability/occupancy";
+import { bookingDatesToBlockRange } from "@/features/availability/calendar";
 import { syncBookingCalendarBlock } from "@/features/availability/services";
 import { runBookingAutomationForBooking } from "@/features/booking-automation/services";
 import { listClosedDates, quoteDynamicCalendar } from "@/features/dynamic-pricing/services";
@@ -227,10 +229,10 @@ async function applyReservation(
       : recordCancelledOnArrival(tx, { connectionId, orgId, reservation });
   }
 
-  const imported = input.replacesCalendarImport && !existing
+  const imported = input.replacesCalendarImport
     ? await takeOverCalendarImport(tx, { orgId, villaId, channel, reservation })
     : null;
-  const ourBookingId = existing?.internalBookingId ?? imported;
+  const ourBookingId = existing ? existing.internalBookingId : imported;
   const conflicts = await findVillaConflicts(tx, {
     villaId,
     from: isoDate(reservation.checkIn),
@@ -367,24 +369,51 @@ async function takeOverCalendarImport(
   const from = isoDate(input.reservation.checkIn);
   const to = isoDate(input.reservation.checkOut);
   const listKey = input.channel === "booking_com" ? "booking" : input.channel;
-  const events = rowsOf<{ id: string; booking_id: string | null }>(
+  const feeds = sql`
+    channel_calendar_events e
+    join channel_calendar_feeds f on f.id = e.feed_id and f.villa_id = ${input.villaId} and f.organization_id = ${input.orgId}
+    left join booking_channels c on c.id = f.booking_channel_id`;
+  const mine = sql`(c.key is null or c.key in (${listKey}, ${input.channel}))`;
+  // A platform may join neighbouring stays into one closed period: take only this
+  // booking's nights out of it, the rest stays closed until its own booking comes.
+  const blocks = rowsOf<{ id: string; from: string; to: string }>(
     await tx.execute(sql`
-      select e.id, b.id as booking_id
-        from channel_calendar_events e
-        join channel_calendar_feeds f on f.id = e.feed_id
-        left join booking_channels c on c.id = f.booking_channel_id
-        left join bookings b on b.id = e.booking_id and b.status not in ('cancelled', 'no_show')
-             and not exists (select 1 from channel_reservations r where r.internal_booking_id = b.id)
-       where f.villa_id = ${input.villaId} and f.organization_id = ${input.orgId}
-         and (c.key is null or c.key in (${listKey}, ${input.channel}))
-         and e.check_in = ${from} and e.check_out = ${to}`),
+      select b.id, b.starts_at::date::text as from, b.ends_at::date::text as to
+        from villa_calendar_blocks b
+       where b.villa_id = ${input.villaId} and b.status = 'active' and b.block_type = 'channel_hold'
+         and b.source_type = 'channel_calendar_event' and b.starts_at::date < ${to} and b.ends_at::date > ${from}
+         and (b.source_id is null or b.source_id in (select e.id from ${feeds} where ${mine}))
+       for update of b`),
   );
-  if (events.length === 0) return null;
-  await tx.execute(sql`
-    update villa_calendar_blocks set status = 'cancelled', updated_at = now()
-     where villa_id = ${input.villaId} and status = 'active' and block_type = 'channel_hold'
-       and source_id in (${sql.join(events.map((e) => sql`${e.id}::uuid`), sql`, `)})`);
-  return events.find((e) => e.booking_id)?.booking_id ?? null;
+  for (const b of blocks) {
+    const rest = [
+      { from: b.from, to: from },
+      { from: to, to: b.to },
+    ].filter((r) => r.from < r.to);
+    if (rest.length === 0) {
+      await tx.update(villaCalendarBlocks).set({ status: "cancelled", updatedAt: new Date() }).where(eq(villaCalendarBlocks.id, b.id));
+      continue;
+    }
+    const [kept] = await tx
+      .update(villaCalendarBlocks)
+      .set({ ...bookingDatesToBlockRange(rest[0].from, rest[0].to), updatedAt: new Date() })
+      .where(eq(villaCalendarBlocks.id, b.id))
+      .returning();
+    // One active block per calendar event: the second part stands without its source.
+    if (rest[1]) {
+      const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = kept;
+      await tx.insert(villaCalendarBlocks).values({ ...copy, sourceId: null, ...bookingDatesToBlockRange(rest[1].from, rest[1].to) });
+    }
+  }
+  const [made] = rowsOf<{ booking_id: string }>(
+    await tx.execute(sql`
+      select b.id as booking_id from ${feeds}
+        join bookings b on b.id = e.booking_id and b.status not in ('cancelled', 'no_show')
+       where ${mine} and e.check_in = ${from} and e.check_out = ${to}
+         and not exists (select 1 from channel_reservations r where r.internal_booking_id = b.id)
+       limit 1`),
+  );
+  return made?.booking_id ?? null;
 }
 
 /** A cancellation of a booking we never had: record it, take no nights. */
@@ -586,13 +615,16 @@ export async function resolveConflictByRejectingNew(
   if (!row.conflictPending) {
     return { ok: false, error: "reservation is not in conflict_pending state" };
   }
+  // A rejected change of dates leaves our booking standing, with the dates it had.
+  const [kept] = row.internalBookingId
+    ? await db.select({ checkIn: bookings.checkIn, checkOut: bookings.checkOut }).from(bookings).where(eq(bookings.id, row.internalBookingId))
+    : [];
   await db
     .update(channelReservations)
     .set({
       conflictPending: false,
-      // A rejected change of dates leaves our booking standing: the reservation is not cancelled.
       ...(row.internalBookingId
-        ? { conflictWithBookingId: null }
+        ? { conflictWithBookingId: null, ...kept }
         : { reservationState: "cancelled", cancellationDate: new Date(), cancellationReason: "Operator rejected during conflict resolution" }),
       updatedAt: new Date(),
     })

@@ -98,6 +98,8 @@ export interface ConnectionState {
   active: boolean;
   /** What still stops it from working, in the platform's words. */
   issues: string[];
+  /** Price lists of ours that the platform account is linked to. */
+  ratePlanIds: string[];
 }
 
 export interface ChannelTransport {
@@ -169,4 +171,11 @@ export class TransportError extends Error {
     super(message);
     this.name = "TransportError";
   }
+}
+
+/** For logs and stored errors. A failed query's own message repeats its values, guest details included. */
+export function safeErrorText(err: unknown): string {
+  if (!(err instanceof Error)) return "Unknown error";
+  if ("query" in err || "params" in err) return err.cause instanceof Error ? err.cause.message : "A database query failed.";
+  return err.message;
 }

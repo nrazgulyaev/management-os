@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db/client";
 import { channelTransportAccounts } from "@/lib/db/schema/channel-delivery";
 import { openSecret } from "@/lib/channel-manager/delivery/accounts";
 import { pullChanges } from "@/lib/channel-manager/delivery/intake";
+import { safeErrorText } from "@/lib/channel-manager/delivery/transport";
 import { logger } from "@/lib/observability/logger";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     try {
       await pullChanges(accountId);
     } catch (err) {
-      logger.error("channel signal not handled", { area: "channel.webhook", accountId, organizationId: account.organizationId, error: err instanceof Error ? err.message : String(err) });
+      logger.error("channel signal not handled", { area: "channel.webhook", accountId, organizationId: account.organizationId, error: safeErrorText(err) });
     }
   });
   return NextResponse.json({ ok: true });

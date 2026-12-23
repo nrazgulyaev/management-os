@@ -12,6 +12,7 @@ import { dispatchDue, enqueueEverything } from "./dispatcher";
 import { pullChanges } from "./intake";
 import { compressNights } from "./ranges";
 import type { SalesChannel } from "./transport";
+import { safeErrorText } from "./transport";
 import { channelConnections } from "@/lib/db/schema/channel-manager";
 
 /**
@@ -59,13 +60,23 @@ async function readDueFeeds(transportFor?: TransportFor) {
       select id from channel_transport_accounts
        where status <> 'disabled'
          and (last_feed_at is null or last_feed_at < now() - make_interval(mins => ${FEED_EVERY_MINUTES}) or feed_signal_at > last_feed_at)
-       order by last_feed_at nulls first limit 10`),
+       order by (status = 'error'), last_feed_at nulls first limit 10`),
   );
   const sum = { applied: 0, conflicts: 0 };
   for (const a of due) {
-    const r = await pullChanges(a.id, { transportFor });
-    sum.applied += r?.applied ?? 0;
-    sum.conflicts += r?.conflicts ?? 0;
+    try {
+      const r = await pullChanges(a.id, { transportFor });
+      sum.applied += r?.applied ?? 0;
+      sum.conflicts += r?.conflicts ?? 0;
+    } catch (err) {
+      // One company's trouble, such as an unreadable key, must not stop the others.
+      const error = safeErrorText(err);
+      logger.error("channel bookings not read", { area: "channel.intake", accountId: a.id, error });
+      await requireDb()
+        .update(channelTransportAccounts)
+        .set({ status: "error", lastError: error.slice(0, 500), updatedAt: new Date() })
+        .where(eq(channelTransportAccounts.id, a.id));
+    }
   }
   return sum;
 }
@@ -152,7 +163,7 @@ export async function compareNextVilla(transportFor: TransportFor, onlyVillaId?:
     logger.error("daily channel check failed", {
       area: "channel.check",
       villaId: link.villaId,
-      error: err instanceof Error ? err.message : String(err),
+      error: safeErrorText(err),
     });
     // Again in an hour, not tomorrow.
     await db.execute(sql`update channel_villa_links set last_reconciled_at = now() - interval '23 hours' where id = ${link.id}`);

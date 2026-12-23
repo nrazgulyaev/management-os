@@ -24,6 +24,10 @@ export class FakeChannex {
   minRate = 1;
   dropWrites = false;
   loseAcks = 0;
+  /** The next activation works, but its answer never comes back. */
+  loseActivation = false;
+  downAfterActivation = false;
+  datesFail = false;
 
   install() {
     globalThis.fetch = ((u: string, i: RequestInit) => this.handle(String(u), i)) as typeof fetch;
@@ -57,6 +61,7 @@ export class FakeChannex {
     if (path === "/rate_plans" && method === "POST") { const c = created("rate_plan", body.rate_plan); this.restrictions.set(c.id, new Map()); return c.answer; }
 
     if (path === "/availability" && method === "POST") {
+      if (this.datesFail) return err(500, "internal");
       if (!this.dropWrites) for (const v of body.values) for (let d = v.date_from; d <= v.date_to; d = addDay(d, 1)) this.availability.get(v.room_type_id)!.set(d, v.availability);
       for (const [id, c] of this.channels) if (c.is_active) this.platformSyncs.push({ channelId: id, availability: body.values, at: Date.now() });
       return ok({ data: [{ id: randomUUID(), type: "task" }], meta: { message: "Success", warnings: [] } });
@@ -97,13 +102,14 @@ export class FakeChannex {
     if (ch) {
       const c = this.channels.get(ch[1]);
       if (!c) return err(404, "not_found");
-      if (!ch[2]) return ok({ data: { type: "channel", id: ch[1], attributes: { ...c } } });
+      if (!ch[2]) return ok({ data: { type: "channel", id: ch[1], attributes: { ...c, rate_plans: c.mappings } } });
       if (ch[2] === "/action/listings") return ok({ data: { listing_id_dictionary: { values: this.listings } } });
       if (ch[2] === "/action/listing_details") return ok({ data: { pricing_settings: { default_daily_price: 180, currency: "USD" }, availability_rules: { default_min_nights: 2 } } });
       if (ch[2] === "/mappings") { c.mappings.push(body.mapping); return created("channel_rate_plan", body.mapping).answer; }
       if (ch[2] === "/check_readiness") return ok({ data: c.mappings.length ? [] : ["Map at least one rate"] });
       if (ch[2] === "/activate") {
         c.is_active = true;
+        if (this.loseActivation) { this.loseActivation = false; this.down = this.downAfterActivation; throw new TypeError("fetch failed"); }
         this.platformSyncs.push({ channelId: ch[1], availability: Object.fromEntries([...this.availability].map(([k, m]) => [k, Object.fromEntries(m)])), at: Date.now() });
         return ok({ meta: { message: "Success" } });
       }
