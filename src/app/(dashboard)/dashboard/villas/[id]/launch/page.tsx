@@ -51,8 +51,8 @@ export default async function VillaLaunchPage({ params }: { params: Promise<{ id
           </span>
         </div>
         <svg className="mt-3 block h-2 w-full overflow-hidden rounded-full" role="img" aria-label={`${data.percent}% ready`}>
-          <rect width="100%" height="100%" className="fill-muted" />
-          <rect width={`${data.percent}%`} height="100%" className="fill-accent" />
+          <rect width="100%" height="100%" className="fill-line" />
+          <rect width={`${data.percent}%`} height="100%" className="fill-terra" />
         </svg>
       </Card>
       <ol className="m-0 flex list-none flex-col gap-3 p-0">
