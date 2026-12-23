@@ -423,6 +423,29 @@ async function turnoversAtRisk(_db: Db, org: string): Promise<AttentionItem[]> {
   }));
 }
 
+/** Open alerts of the channel watcher. */
+async function channelProblems(db: Db, org: string) {
+  const rows = rowsOf<Row>(
+    await db.execute(sql`
+      SELECT a.id::text AS id,
+             a.title || coalesce(' · ' || coalesce(v.name, v.unit_code), '') AS title,
+             coalesce(left(a.detail, 200), '') AS detail,
+             floor(extract(epoch FROM (now() - a.opened_at)) / 86400)::int AS age_days,
+             NULL::text AS money_minor,
+             NULL::text AS currency,
+             a.kind || '|' || a.opened_at::text AS fingerprint,
+             a.kind AS sev
+        FROM channel_alerts a
+        LEFT JOIN villas v ON v.id = a.villa_id
+       WHERE a.organization_id = ${org}
+         AND a.resolved_at IS NULL
+       LIMIT 100`),
+  );
+  return toItems(rows, "channel_alert", () => "/dashboard/channels/status", (r) =>
+    r.sev === "double_booking" || r.sev === "disconnected" ? "critical" : r.sev === "drift" ? "medium" : "high",
+  );
+}
+
 export interface SignalResult {
   items: AttentionItem[];
   /** Sources whose query failed — surfaced honestly in the UI. */
@@ -446,6 +469,7 @@ export async function collectAttentionItems(organizationId: string): Promise<Sig
     ["job_failed", failedJobs],
     ["commitment_due", commitmentsDue],
     ["turnover_at_risk", turnoversAtRisk],
+    ["channel_alert", channelProblems],
   ];
   const settled = await Promise.allSettled(sources.map(([, fn]) => fn(db, organizationId)));
   const items: AttentionItem[] = [];

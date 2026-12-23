@@ -9,7 +9,7 @@ import { projects, villas } from "@/lib/db/schema/projects";
 import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
 import { openTransport, type TransportFor } from "@/lib/channel-manager/delivery/accounts";
 import { desiredAvailability, desiredRates } from "@/lib/channel-manager/delivery/desired";
-import { accountOf, channelName, goLiveProblems } from "@/lib/channel-manager/delivery/setup";
+import { accountOf, channelName, goLiveProblems, SALES_CHANNELS } from "@/lib/channel-manager/delivery/setup";
 import type { SalesChannel } from "@/lib/channel-manager/delivery/transport";
 
 /**
@@ -56,6 +56,13 @@ export interface VillaChannelRow {
   pricesStopped: boolean;
 }
 
+/** Changes of the last 24 hours that went out, and what is still open. */
+export interface SendCounts {
+  sent: number;
+  waiting: number;
+  needsPerson: number;
+}
+
 export interface VillaStatusRow {
   villaId: string;
   name: string;
@@ -65,6 +72,11 @@ export interface VillaStatusRow {
   sent24h: number;
   waiting: number;
   needsPerson: number;
+  /** Free dates are one list for all platforms of the villa; prices are apart. */
+  dates: SendCounts;
+  prices: SendCounts;
+  /** Changes worked out in observation in the last 24 hours, not sent. */
+  observed24h: number;
   /** Plain words, newest first. */
   problems: string[];
   lastSentAt: string | null;
@@ -120,13 +132,14 @@ export async function getDeliveryStatus(): Promise<DeliveryStatus> {
       .where(and(eq(channelConnections.organizationId, organizationId), eq(channelConnections.transportAccountId, account.id)))
       .orderBy(asc(channelConnections.channel)),
     db.execute(sql`
-      select villa_id,
+      select villa_id, kind = 'availability' as is_dates,
+             count(*) filter (where status = 'observed' and finished_at > now() - interval '24 hours') as observed,
              count(*) filter (where status = 'sent' and finished_at > now() - interval '24 hours') as sent,
              count(*) filter (where status = 'pending') as waiting,
              count(*) filter (where status = 'needs_person') as needs
-        from channel_outbox where organization_id = ${organizationId} group by 1`),
+        from channel_outbox where organization_id = ${organizationId} group by 1, 2`),
     db.execute(sql`
-      select distinct on (villa_id, kind, last_error) villa_id, last_error, created_at
+      select distinct on (villa_id, kind, last_error) villa_id, kind, last_error, created_at
         from channel_outbox
        where organization_id = ${organizationId} and status in ('needs_person', 'pending') and last_error is not null
        order by villa_id, kind, last_error, created_at desc limit 500`),
@@ -145,9 +158,19 @@ export async function getDeliveryStatus(): Promise<DeliveryStatus> {
         from channel_outbox
        where organization_id = ${organizationId} and created_at > now() - interval '24 hours'`),
   ]);
-  const byVilla = new Map(rowsOf<{ villa_id: string; sent: string; waiting: string; needs: string }>(counts).map((r) => [r.villa_id, r]));
+  const byVilla = new Map<string, { dates: SendCounts; prices: SendCounts; observed: number }>();
+  const none = (): SendCounts => ({ sent: 0, waiting: 0, needsPerson: 0 });
+  for (const r of rowsOf<{ villa_id: string; is_dates: boolean; observed: string; sent: string; waiting: string; needs: string }>(counts)) {
+    const v = byVilla.get(r.villa_id) ?? { dates: none(), prices: none(), observed: 0 };
+    v[r.is_dates ? "dates" : "prices"] = { sent: Number(r.sent), waiting: Number(r.waiting), needsPerson: Number(r.needs) };
+    v.observed += Number(r.observed);
+    byVilla.set(r.villa_id, v);
+  }
   const reasons = new Map<string, string[]>();
-  for (const p of rowsOf<{ villa_id: string; last_error: string }>(problems)) reasons.set(p.villa_id, [...(reasons.get(p.villa_id) ?? []), p.last_error]);
+  for (const p of rowsOf<{ villa_id: string; kind: string; last_error: string }>(problems)) {
+    const line = `${p.kind === "availability" ? "Free dates" : "Prices"}: ${p.last_error}`;
+    reasons.set(p.villa_id, [...new Set([...(reasons.get(p.villa_id) ?? []), line])]);
+  }
   const [s] = rowsOf<{ sent: string; failed: string; fast: string; median: string | null }>(speedRows);
   const sent = Number(s?.sent ?? 0);
   const failed = Number(s?.failed ?? 0);
@@ -158,7 +181,7 @@ export async function getDeliveryStatus(): Promise<DeliveryStatus> {
     isTest: account.environment === "staging",
     companyStopped: account.sendingStoppedAt !== null,
     lastBookingsReadAt: iso(account.lastFeedAt),
-    queue: [...byVilla.values()].reduce((n, r) => n + Number(r.waiting), 0),
+    queue: [...byVilla.values()].reduce((n, r) => n + r.dates.waiting + r.prices.waiting, 0),
     speed: sent > 0 ? { withinMinutePct: Math.round((Number(s.fast) / sent) * 100), medianSeconds: Math.round(Number(s.median ?? 0)), sent, failedPct: Math.round((failed / (sent + failed)) * 100) } : null,
     alerts: alerts.map(({ a, villaName, unitCode }) => ({
       id: a.id,
@@ -187,15 +210,35 @@ export async function getDeliveryStatus(): Promise<DeliveryStatus> {
             listingTitle: x.platformListing?.listing.title ?? null,
             pricesStopped: x.pricesStoppedAt !== null,
           })),
-        sent24h: Number(c?.sent ?? 0),
-        waiting: Number(c?.waiting ?? 0),
-        needsPerson: Number(c?.needs ?? 0),
+        dates: c?.dates ?? none(),
+        prices: c?.prices ?? none(),
+        observed24h: c?.observed ?? 0,
+        sent24h: c ? c.dates.sent + c.prices.sent : 0,
+        waiting: c ? c.dates.waiting + c.prices.waiting : 0,
+        needsPerson: c ? c.dates.needsPerson + c.prices.needsPerson : 0,
         problems: (reasons.get(v.villaId) ?? []).slice(0, 3),
         lastSentAt: iso(v.link?.lastSentAt),
         lastCheckedAt: iso(v.link?.lastReconciledAt),
         lastDriftCount: v.link?.lastDriftCount ?? null,
       };
     }),
+  };
+}
+
+export interface ConnectOptions {
+  /** False: the company has no account for direct connections yet. */
+  connected: boolean;
+  platforms: Array<{ channel: SalesChannel; name: string; connect: "sign_in" | "property_id" }>;
+}
+
+/** What a person can connect a villa to, and how each platform is connected. */
+export async function getConnectOptions(transportFor: TransportFor = openTransport): Promise<ConnectOptions> {
+  const account = getDb() ? await accountOf(await requireOrgId()) : null;
+  if (!account) return { connected: false, platforms: [] };
+  const transport = transportFor(account);
+  return {
+    connected: true,
+    platforms: SALES_CHANNELS.map((channel) => ({ channel, name: channelName(channel), connect: transport.capabilities(channel).connect })),
   };
 }
 

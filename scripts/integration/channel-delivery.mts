@@ -219,6 +219,18 @@ check("9 stop for a channel: its prices stand still, the others move, dates stil
 await setup.setStopped(actA, { kind: "channel", connectionId: connA }, false);
 await run();
 check("9 resumed, the channel catches up", (await rate("airbnb", day(90)))?.rate === "210.00");
+const v3 = await mkVilla(A.orgId, "STOPPED");
+await setup.linkVilla(actA, v3);
+const c3 = await setup.startConnection(actA, { villaId: v3, channel: "booking_com", platformPropertyId: "6519420", publicUrl: "" });
+await setup.setStopped(actA, { kind: "villa", villaId: v3 }, true);
+check("9 a stopped villa cannot be switched on", c3.ok && (await setup.goLiveProblems(actA, v3)).includes("Sending is stopped for this villa.") && !(await setup.goLive(actA, v3)).ok);
+loginAs(A);
+const signals = await import("../../src/features/attention/attention-signals");
+const inbox = await signals.collectAttentionItems(A.orgId);
+const openNow = (await sql`select count(*)::int as n from channel_alerts where organization_id = ${A.orgId} and resolved_at is null`)[0].n;
+await setup.setStopped(actA, { kind: "villa", villaId: v3 }, false);
+await run();
+check("9 open channel alerts are in the attention inbox, for their company only", !inbox.failedSources.includes("channel_alert") && inbox.items.filter((i) => i.kind === "channel_alert").length === openNow && (await signals.collectAttentionItems(B.orgId)).items.every((i) => i.kind !== "channel_alert"), String(openNow));
 check("9 another company cannot stop this villa", (await setup.setStopped(actB, { kind: "villa", villaId: v1 }, true)).ok === false && (await setup.setStopped(actB, { kind: "channel", connectionId: connA }, true)).ok === false);
 
 // ---- 10. daily check ----

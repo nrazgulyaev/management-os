@@ -41,7 +41,7 @@ export interface Actor {
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
-const SALES_CHANNELS: SalesChannel[] = ["airbnb", "booking_com", "agoda", "expedia", "trip_com", "vrbo", "hotels_com"];
+export const SALES_CHANNELS: SalesChannel[] = ["airbnb", "booking_com", "agoda", "expedia", "trip_com", "vrbo", "hotels_com"];
 export const isSalesChannel = (v: string): v is SalesChannel => (SALES_CHANNELS as string[]).includes(v);
 
 const audit = (a: Actor, action: string, entityType: string, entityId: string, after: Record<string, unknown> = {}) =>
@@ -389,6 +389,7 @@ export async function goLiveProblems(actor: Actor, villaId: string): Promise<str
   const out: string[] = [];
   if (found.account.status !== "active") out.push("The company's channel connection does not work. An administrator has to check it.");
   if (found.account.sendingStoppedAt) out.push("Sending is stopped for the whole company.");
+  if (found.link.sendingStoppedAt) out.push("Sending is stopped for this villa.");
   const conns = await requireDb()
     .select({ channel: channelConnections.channel, listing: channelConnections.platformListing, plan: channelConnections.externalRatePlanId })
     .from(channelConnections)
