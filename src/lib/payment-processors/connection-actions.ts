@@ -303,11 +303,11 @@ export async function testPaymentConnectionAction(args: {
   }
 
   // A dry-run provider (Wise/PayPal/Manual today) is NOT a live, verified
-  // connection — record it as "dry_run", never "active". Only a real
+  // connection — it stays "pending", never "active". Only a real
   // provider returning connected:true earns "active".
   const nextStatus =
     result.mode === "dry_run"
-      ? "dry_run"
+      ? "pending"
       : result.connected
         ? "active"
         : "error";

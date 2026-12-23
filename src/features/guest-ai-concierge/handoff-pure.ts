@@ -210,7 +210,7 @@ export interface HandoffForSrPayload {
 export interface ServiceRequestPayload {
   villaId: string | null;
   bookingId: string | null;
-  requestType: "guest_ai_handoff";
+  requestType: "concierge";
   title: string;
   message: string;
   priority: HandoffPriority;
@@ -254,7 +254,7 @@ export function buildServiceRequestFromHandoff(
   return {
     villaId: stay.villaId,
     bookingId: stay.bookingId,
-    requestType: "guest_ai_handoff",
+    requestType: "concierge",
     title: titleFor(handoff.handoffType, summary),
     message,
     priority: handoff.priority,

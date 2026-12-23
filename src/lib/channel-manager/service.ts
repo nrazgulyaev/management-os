@@ -99,7 +99,7 @@ export interface HandleIncomingReservationResult {
   outcome: IngestionOutcome;
   channelReservationId?: string;
   internalBookingId?: string;
-  conflictWithReservationIds?: string[];
+  conflictWithIds?: string[];
   changes?: Array<{ field: string; oldValue: unknown; newValue: unknown }>;
   error?: string;
 }
@@ -230,7 +230,7 @@ async function applyReservation(
       reservation,
       internalBookingId: existing?.internalBookingId ?? null,
       conflictPending: conflicts.length > 0,
-      conflictWithReservationId: conflicts[0]?.sourceId ?? null,
+      conflictWithBookingId: ourBooking(conflicts),
       state: projectReservationState(reservation.externalStatus),
     }),
     lastModifiedAt: existing ? new Date() : null,
@@ -245,7 +245,7 @@ async function applyReservation(
           .update(channelReservations)
           .set({
             conflictPending: true,
-            conflictWithReservationId: row.conflictWithReservationId,
+            conflictWithBookingId: row.conflictWithBookingId,
             rawPayload: row.rawPayload,
             externalStatus: row.externalStatus,
             lastModifiedAt: new Date(),
@@ -257,7 +257,7 @@ async function applyReservation(
     return {
       outcome: "conflict_pending",
       channelReservationId: id,
-      conflictWithReservationIds: conflicts.flatMap((c) => (c.sourceId ? [c.sourceId] : [])),
+      conflictWithIds: conflicts.flatMap((c) => (c.sourceId ? [c.sourceId] : [])),
     };
   }
 
@@ -351,7 +351,7 @@ async function recordCancelledOnArrival(
         ...input,
         internalBookingId: null,
         conflictPending: false,
-        conflictWithReservationId: null,
+        conflictWithBookingId: null,
         state: "cancelled",
       }),
       cancellationDate: new Date(),
@@ -489,7 +489,7 @@ export async function resolveConflictByConfirmingNew(
     }
     await tx
       .update(channelReservations)
-      .set({ conflictPending: false, conflictWithReservationId: null, updatedAt: new Date() })
+      .set({ conflictPending: false, conflictWithBookingId: null, updatedAt: new Date() })
       .where(and(eq(channelReservations.id, row.id), eq(channelReservations.organizationId, orgId)));
     // The nights are free now, so this writes our booking the normal way.
     const applied = await applyReservation(tx, {
@@ -720,7 +720,7 @@ function buildChannelReservationInsert(args: {
   reservation: ChannelReservationData;
   internalBookingId: string | null;
   conflictPending: boolean;
-  conflictWithReservationId: string | null;
+  conflictWithBookingId: string | null;
   state: ChannelReservationState;
 }): typeof channelReservations.$inferInsert {
   const r = args.reservation;
@@ -750,10 +750,15 @@ function buildChannelReservationInsert(args: {
     paymentStatus: r.paymentStatus ?? null,
     reservationState: args.state,
     conflictPending: args.conflictPending,
-    conflictWithReservationId: args.conflictWithReservationId,
+    conflictWithBookingId: args.conflictWithBookingId,
     specialRequests: r.specialRequests ?? null,
     reservationCreatedAt: r.reservationCreatedAt,
   };
+}
+
+/** Our booking among what holds the nights; a hold or a block has no booking. */
+function ourBooking(conflicts: ReadonlyArray<{ source: string; sourceId: string | null }>): string | null {
+  return conflicts.find((c) => c.source === "booking")?.sourceId ?? null;
 }
 
 function projectReservationState(
@@ -816,7 +821,7 @@ export async function listConflictPendingReservations(): Promise<
     guestLastName: string | null;
     checkIn: string;
     checkOut: string;
-    conflictWithReservationId: string | null;
+    conflictWithBookingId: string | null;
     receivedAt: Date;
   }>
 > {
@@ -835,7 +840,7 @@ export async function listConflictPendingReservations(): Promise<
       guestLastName: channelReservations.guestLastName,
       checkIn: channelReservations.checkIn,
       checkOut: channelReservations.checkOut,
-      conflictWithReservationId: channelReservations.conflictWithReservationId,
+      conflictWithBookingId: channelReservations.conflictWithBookingId,
       receivedAt: channelReservations.receivedAt,
     })
     .from(channelReservations)
@@ -860,7 +865,7 @@ export async function listConflictPendingReservations(): Promise<
     guestLastName: string | null;
     checkIn: string;
     checkOut: string;
-    conflictWithReservationId: string | null;
+    conflictWithBookingId: string | null;
     receivedAt: Date;
   }>;
 }
@@ -1634,7 +1639,7 @@ export async function detectAndFlagConflicts(opts: {
         .update(channelReservations)
         .set({
           conflictPending: true,
-          conflictWithReservationId: conflicts[0].sourceId,
+          conflictWithBookingId: ourBooking(conflicts),
           updatedAt: new Date(),
         })
         .where(eq(channelReservations.id, r.id));

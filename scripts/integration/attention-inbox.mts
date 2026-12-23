@@ -32,7 +32,7 @@ async function seed(w: typeof A, bag: Record<string, string>, label: string) {
     const [period] = await tx`insert into statement_periods (organization_id, period_start, period_end, label, status) values (${w.orgId}, ${pStart}::date, ${pStart}::date + 30, ${"Oct " + label + tag}, 'open') returning id`;
     const mkStmt = async (code: string, status: string, ownerState: string, extra = "") => {
       const [s] = await tx`insert into owner_statements (owner_id, period_id, statement_code, management_model, currency, status, owner_state, organization_id, net_payout_minor, approved_at, issued_at, owner_disputed_at, created_at)
-        values (${owner.id}, ${period.id}, ${code + label + tag}, 'revenue_share', 'USD', ${status}, ${ownerState}, ${w.orgId}, 250000, now() - interval '20 days', now() - interval '20 days', now() - interval '10 days', now() - interval '20 days') returning id`;
+        values (${owner.id}, ${period.id}, ${code + label + tag}, 'individual', 'USD', ${status}, ${ownerState}, ${w.orgId}, 250000, now() - interval '20 days', now() - interval '20 days', now() - interval '10 days', now() - interval '20 days') returning id`;
       return s.id as string;
     };
     bag.disputed = await mkStmt("D", "approved", "disputed");
@@ -51,10 +51,11 @@ async function seed(w: typeof A, bag: Record<string, string>, label: string) {
     const [bk] = await tx`insert into bookings (villa_id, organization_id, booking_code, check_in, check_out, nights, gross_amount, currency, status, channel_id)
       values (${villa.id}, ${w.orgId}, ${"BK" + label + tag}, current_date + 2, current_date + 5, 3, 1500, 'USD', 'confirmed', ${ch.id}) returning id`;
     bag.booking = bk.id;
-    // an OTA booking must NOT appear
+    // an OTA booking must NOT appear (second villa: one villa cannot hold two bookings for the same nights)
+    const [villa2] = await tx`insert into villas (project_id, slug, unit_code, asset_type_id) values (${proj.id}, ${"w" + label + tag}, ${"W" + label}, ${randomUUID()}) returning id`;
     const [och] = await tx`insert into booking_channels (key, name, type) values (${"o" + label + tag}, 'OTA', 'ota') returning id`;
     await tx`insert into bookings (villa_id, organization_id, booking_code, check_in, check_out, nights, gross_amount, currency, status, channel_id)
-      values (${villa.id}, ${w.orgId}, ${"OT" + label + tag}, current_date + 2, current_date + 5, 3, 900, 'USD', 'confirmed', ${och.id})`;
+      values (${villa2.id}, ${w.orgId}, ${"OT" + label + tag}, current_date + 2, current_date + 5, 3, 900, 'USD', 'confirmed', ${och.id})`;
     // maintenance P1 open, via villa
     const [mt] = await tx`insert into maintenance_tickets (ticket_code, villa_id, title, issue_category, severity, status, estimated_cost_minor, currency, reported_at)
       values (${"MT" + label + tag}, ${villa.id}, 'Pool pump dead', 'pool', 'p1', 'open', 800000, 'USD', now() - interval '5 days') returning id`;
@@ -63,7 +64,7 @@ async function seed(w: typeof A, bag: Record<string, string>, label: string) {
       values (${villa.id}, 'Broken sofa', 'p2', 'open', 120000, 'USD', now() - interval '6 days') returning id`;
     bag.damage = dm.id;
     const [ot] = await tx`insert into operation_tasks (task_code, villa_id, organization_id, title, category, priority, status, due_at)
-      values (${"OT" + label + tag}, ${villa.id}, ${w.orgId}, 'Deep clean', 'cleaning', 'urgent', 'open', now() - interval '3 days') returning id`;
+      values (${"OT" + label + tag}, ${villa.id}, ${w.orgId}, 'Deep clean', 'housekeeping', 'urgent', 'open', now() - interval '3 days') returning id`;
     bag.opTask = ot.id;
     const [ct] = await tx`insert into crm_tasks (organization_id, subject_type, subject_id, title, status, priority, due_at)
       values (${w.orgId}, 'owner', ${owner.id}, 'Call owner', 'open', 'normal', now() - interval '2 days') returning id`;
@@ -91,7 +92,7 @@ await sql.begin(async (tx) => {
   // B-org payout line attached to A's statement
   await tx`insert into payout_lines (owner_id, amount_minor, currency, status, statement_id, organization_id) values (${ids.A.owner}, 777, 'USD', 'pending', ${ids.A.paidStmt}, ${B.orgId})`;
   // B-org overdue task using A's villa
-  await tx`insert into operation_tasks (task_code, villa_id, organization_id, title, category, status, due_at) values (${"TRAP" + tag}, ${ids.A.villa}, ${B.orgId}, 'trap task', 'cleaning', 'open', now() - interval '9 days')`;
+  await tx`insert into operation_tasks (task_code, villa_id, organization_id, title, category, status, due_at) values (${"TRAP" + tag}, ${ids.A.villa}, ${B.orgId}, 'trap task', 'housekeeping', 'open', now() - interval '9 days')`;
   // a payout method on B's owner must not appear for A... (owner-scoped; just ensure A's loader ignores)
 });
 

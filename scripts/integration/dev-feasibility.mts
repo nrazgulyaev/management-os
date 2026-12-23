@@ -35,8 +35,8 @@ const seeded = await sql.begin(async (tx) => {
   // p1: land USD 600k + 18k transaction costs; budget 2.0M USD; 4 villas, 3 priced.
   const [lp] = await tx`insert into land_profiles (organization_id, project_id, acquisition_mode) values (${A.orgId}, ${p1}, 'leasehold') returning id`;
   await tx`insert into land_payment_schedules (land_profile_id, total_purchase_price_minor, currency) values (${lp.id}, ${60_000_000}, 'USD')`;
-  await tx`insert into land_transaction_costs (land_profile_id, cost_type, cost_label, planned_amount_minor, currency) values (${lp.id}, 'notary', 'Notary', ${1_800_000}, 'USD')`;
-  const [cat] = await tx`insert into dev_cost_categories (organization_id, category_code, category_type, display_name) values (${A.orgId}, ${"C" + tag}, 'construction', 'Build') returning id`;
+  await tx`insert into land_transaction_costs (land_profile_id, cost_type, cost_label, planned_amount_minor, currency) values (${lp.id}, 'notary_fee', 'Notary', ${1_800_000}, 'USD')`;
+  const [cat] = await tx`insert into dev_cost_categories (organization_id, category_code, category_type, display_name) values (${A.orgId}, ${"C" + tag}, 'capex', 'Build') returning id`;
   await tx`insert into dev_budget_lines (organization_id, project_id, category_id, budgeted_amount_usd_minor, effective_from) values (${A.orgId}, ${p1}, ${cat.id}, ${150_000_000}, '2026-01-01')`;
   await tx`insert into dev_budget_lines (organization_id, project_id, category_id, budgeted_amount_usd_minor, effective_from) values (${A.orgId}, ${p1}, ${cat.id}, ${50_000_000}, '2026-01-01')`;
   // a superseded line must be ignored
@@ -53,7 +53,7 @@ const seeded = await sql.begin(async (tx) => {
 
   // Investors: inv1 committed to p1 (org A); inv2 committed to p2 only; invB in org B.
   const mkInv = async (org: string, code: string) =>
-    (await tx`insert into investors (organization_id, investor_code, investor_type, legal_name) values (${org}, ${code + tag}, 'individual', ${"LP " + code}) returning id`)[0].id as string;
+    (await tx`insert into investors (organization_id, investor_code, investor_type, legal_name) values (${org}, ${code + tag}, 'lp_private', ${"LP " + code}) returning id`)[0].id as string;
   const inv1 = await mkInv(A.orgId, "I1");
   const inv2 = await mkInv(A.orgId, "I2");
   const invB = await mkInv(B.orgId, "IB");

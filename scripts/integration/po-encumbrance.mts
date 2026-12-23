@@ -31,7 +31,7 @@ const [cat] = await sql`insert into dev_cost_categories (organization_id, catego
 await sql`insert into dev_budget_lines (organization_id, project_id, category_id, budgeted_amount_usd_minor, effective_from) values (${org.id}, ${proj.id}, ${cat.id}, 100000, '2026-01-01')`;
 // FX: 16,000 IDR per USD
 await sql`insert into dev_fx_snapshots (organization_id, snapshot_date, rate_idr) values (${org.id}, '2026-12-01', 16000) on conflict do nothing`;
-const [bank] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency) values (${org.id}, ${"B" + tag}, 'Ops', 'operating', 'IDR') returning id`;
+const [bank] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency) values (${org.id}, ${"B" + tag}, 'Ops', 'bank', 'IDR') returning id`;
 await sql`set session_replication_role = origin`;
 
 // A — FX: IDR 8,800,000.00 quote (880000000 minor) for 14 units → USD 550.00,
@@ -87,7 +87,7 @@ const s2 = st.find((r) => r.id === commit2)!.status, s1 = st.find((r) => r.id ==
 check("E cancel releases unpaid reservation, keeps partially-paid", s2 === "cancelled" && s1 === "partially_paid", `${s2}/${s1}`);
 
 // F — another org cannot see / release this org's commitment.
-const [org2] = await sql`insert into organizations (organization_code, name, organization_type) values (${"F" + tag}, 'Other', 'developer') returning id`;
+const [org2] = await sql`insert into organizations (organization_code, name, organization_type) values (${"F" + tag}, 'Other', 'developer_client') returning id`;
 const foreign = await enc.getCategoryBudgetPositions(db, org2.id, proj.id, [cat.id]);
 check("F foreign org sees zero position", foreign.get(cat.id)!.committedRemainingUsdMinor === BigInt(0) && foreign.get(cat.id)!.budgetedUsdMinor === BigInt(0));
 

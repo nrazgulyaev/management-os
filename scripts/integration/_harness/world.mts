@@ -39,7 +39,7 @@ export interface World { orgId: string; userId: string; authId: string; email: s
 /** Org + one app user holding `roleKeys` (default super_admin = org admin). */
 export async function makeOrg(label: string, type: "management" | "developer" = "developer", roleKeys = ["super_admin"]): Promise<World> {
   await ensureRoles();
-  const [org] = await sql`insert into organizations (organization_code, name, organization_type) values (${label + tag}, ${label}, ${type}) returning id`;
+  const [org] = await sql`insert into organizations (organization_code, name, organization_type) values (${label + tag}, ${label}, ${type === "management" ? "partner_organization" : "developer_client"}) returning id`;
   const authId = randomUUID();
   const email = `${label.toLowerCase()}-${tag}@example.test`;
   await sql`insert into auth.users (id) values (${authId})`;

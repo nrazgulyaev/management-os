@@ -499,7 +499,7 @@ export async function aiExecute(
       organizationId: input.organizationId,
       assistantKey: input.assistantKey,
       runType: input.runType ?? "manual",
-      status: "completed",
+      status: "succeeded",
       model: response.model,
       promptTokens: response.usage.promptTokens,
       completionTokens: response.usage.completionTokens,

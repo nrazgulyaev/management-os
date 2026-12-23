@@ -242,10 +242,10 @@ async function claimStripeEvent(
       externalEventId: eventId,
       eventType,
       payloadJson: (payload ?? {}) as Record<string, unknown>,
-      // Claim as 'processing' — promoted to 'processed' only AFTER the side
+      // Claim as 'received' — promoted to 'processed' only AFTER the side
       // effects succeed (see applyStripeWebhook), so a crash mid-apply leaves a
       // reclaimable row instead of a terminal 'processed' that loses the event.
-      status: "processing",
+      status: "received",
     })
     .onConflictDoNothing({
       target: [
@@ -261,7 +261,7 @@ async function claimStripeEvent(
   return inserted.length === 1;
 }
 
-/** Promote a claimed event from 'processing' → 'processed' after the side
+/** Promote a claimed event from 'received' → 'processed' after the side
  *  effects committed. Only now is the event terminally deduped. */
 async function markStripeEventProcessed(eventId: string): Promise<void> {
   const db = getDb();
@@ -277,9 +277,9 @@ async function markStripeEventProcessed(eventId: string): Promise<void> {
     );
 }
 
-/** Drop a 'processing' claim when the apply failed / was not terminal, so
+/** Drop a 'received' claim when the apply failed / was not terminal, so
  *  Stripe's redelivery of the same event.id can re-process it (no durable
- *  event loss). Only deletes a row still in 'processing'. */
+ *  event loss). Only deletes a row still in 'received'. */
 async function releaseStripeEventClaim(eventId: string): Promise<void> {
   const db = getDb();
   if (!db) return;
@@ -289,7 +289,7 @@ async function releaseStripeEventClaim(eventId: string): Promise<void> {
       and(
         eq(paymentWebhookEvents.providerKey, STRIPE_BILLING_PROVIDER_KEY),
         eq(paymentWebhookEvents.externalEventId, eventId),
-        eq(paymentWebhookEvents.status, "processing"),
+        eq(paymentWebhookEvents.status, "received"),
       ),
     );
 }
@@ -576,7 +576,7 @@ export async function applyStripeWebhook(
   }
 
   // Run the side effects, then finalize the claim: promote to 'processed' only
-  // if it succeeded; release the 'processing' claim on failure / non-terminal
+  // if it succeeded; release the 'received' claim on failure / non-terminal
   // result so a Stripe redelivery can re-process it (no durable event loss).
   let result: BridgeResult;
   try {

@@ -158,7 +158,7 @@ export async function listArrivals(date: Date): Promise<ArrivalRow[]> {
       .where(
         and(
           inArray(serviceRequests.bookingId, bookingIds),
-          inArray(serviceRequests.status, ["new", "open", "in_progress"]),
+          inArray(serviceRequests.status, ["new", "accepted", "scheduled", "in_progress"]),
         ),
       );
     for (const r of srRows) {
@@ -368,7 +368,7 @@ export async function listInHouseGuests(date: Date): Promise<InHouseRow[]> {
       .where(
         and(
           inArray(serviceRequests.bookingId, bookingIds),
-          inArray(serviceRequests.status, ["new", "open", "in_progress"]),
+          inArray(serviceRequests.status, ["new", "accepted", "scheduled", "in_progress"]),
         ),
       );
     openSrCount = sr.reduce<Record<string, number>>((acc, x) => {

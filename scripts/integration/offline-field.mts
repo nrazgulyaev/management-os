@@ -47,11 +47,12 @@ const res = (r: { result?: unknown; error?: string }) => (r.error ? { ok: false,
 const n = async (q: Promise<Array<{ n: number | string }>>) => Number((await q)[0].n);
 
 // ------------------------------------------------------------------ seeds
+await sql`insert into asset_types (type_key, display_name, asset_category, is_rentable) values ('villa', 'Villa', 'hospitality', true) on conflict do nothing`;
 const seed = await sql.begin(async (tx) => {
   await tx`set local session_replication_role = replica`;
   const mkVilla = async (org: string, label: string) => {
     const [proj] = await tx`insert into projects (organization_id, slug, name, location) values (${org}, ${"p" + label + tag}, ${"P" + label}, 'Uluwatu') returning id`;
-    const [v] = await tx`insert into villas (project_id, slug, unit_code, asset_type_id) values (${proj.id}, ${"v" + label + tag}, ${"V" + label}, ${randomUUID()}) returning id`;
+    const [v] = await tx`insert into villas (project_id, slug, unit_code, asset_type_id) values (${proj.id}, ${"v" + label + tag}, ${"V" + label}, (select id from asset_types limit 1)) returning id`;
     return { project: proj.id as string, villa: v.id as string };
   };
   return { a: await mkVilla(A.orgId, "A"), b: await mkVilla(B.orgId, "B"), p1: await mkVilla(P1.orgId, "P1"), p2: await mkVilla(P2.orgId, "P2") };
@@ -113,7 +114,7 @@ const tplRes = res(await act(() => insp.saveInspectionTemplateAction({
 const tplA = tplRes.id as string;
 let vn = 0;
 async function newVilla(project: string) {
-  const [v] = await sql`insert into villas (project_id, slug, unit_code, asset_type_id) values (${project}, ${"vx" + tag + vn}, ${"VX" + vn++}, ${randomUUID()}) returning id`;
+  const [v] = await sql`insert into villas (project_id, slug, unit_code, asset_type_id) values (${project}, ${"vx" + tag + vn}, ${"VX" + vn++}, (select id from asset_types limit 1)) returning id`;
   return v.id as string;
 }
 async function startInsp(villa: string) {

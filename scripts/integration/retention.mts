@@ -26,10 +26,10 @@ const release = (invoiceId: string, amount: number | null, note = "works accepte
   })));
 
 await sql`set session_replication_role = replica`;
-const [org] = await sql`insert into organizations (organization_code, name, organization_type) values (${"R" + tag}, 'Dev', 'developer') returning id`;
+const [org] = await sql`insert into organizations (organization_code, name, organization_type) values (${"R" + tag}, 'Dev', 'developer_client') returning id`;
 const [proj] = await sql`insert into projects (organization_id, slug, name, location) values (${org.id}, ${"p" + tag}, 'P', 'Bali') returning id`;
-const [vendor] = await sql`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${org.id}, ${"V" + tag}, 'CV Kontraktor', 'contractor') returning id`;
-const [bank] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${org.id}, ${"B" + tag}, 'Ops USD', 'operating', 'USD', 100000000, 100000000) returning id`;
+const [vendor] = await sql`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${org.id}, ${"V" + tag}, 'CV Kontraktor', 'general_contractor') returning id`;
+const [bank] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${org.id}, ${"B" + tag}, 'Ops USD', 'bank', 'USD', 100000000, 100000000) returning id`;
 // Bill: USD 10,000.00 subtotal + 1,100.00 tax; 5% retention of subtotal = 500.00
 const [b] = await sql`insert into dev_invoices (organization_id, invoice_number, invoice_type, vendor_id, project_id, issue_date, due_date, subtotal_minor, tax_total_minor, total_minor, currency, status, retention_percent, retention_minor, retention_due_date)
   values (${org.id}, ${"RB-" + tag}, 'payable', ${vendor.id}, ${proj.id}, '2026-10-01', '2026-10-31', 1000000, 110000, 1110000, 'USD', 'issued', 5, 50000, '2027-06-30') returning id`;
@@ -61,7 +61,7 @@ const rE1 = await release(b.id, null, "ok");
 check("E release needs a reason", !rE1.ok);
 const rE2 = await release(b.id, 60000);
 check("E cannot release more than held", !rE2.ok && /Only/.test(rE2.ok ? "" : rE2.error));
-const [org2] = await sql`insert into organizations (organization_code, name, organization_type) values (${"S" + tag}, 'Other', 'developer') returning id`;
+const [org2] = await sql`insert into organizations (organization_code, name, organization_type) values (${"S" + tag}, 'Other', 'developer_client') returning id`;
 const rE3 = await release(b.id, null, "works accepted", { org: org2.id });
 check("E foreign org cannot release", !rE3.ok && /not found/i.test(rE3.ok ? "" : rE3.error));
 

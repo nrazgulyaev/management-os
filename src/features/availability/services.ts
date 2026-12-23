@@ -266,8 +266,11 @@ export async function syncBookingCalendarBlock(
       guestVisible: false,
       createdBy: actorUserId,
     })
+    .onConflictDoNothing()
     .returning({ id: villaCalendarBlocks.id });
-  return { blockId: inserted!.id, action: "created" };
+  // Two calls at the same moment: the other one has just written this block.
+  if (!inserted) return { blockId: null, action: "skipped", reason: "already written" };
+  return { blockId: inserted.id, action: "created" };
 }
 
 /**

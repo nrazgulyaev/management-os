@@ -19,7 +19,7 @@ const check = (name: string, ok: boolean, extra = "") => { console.log(ok ? "PAS
 const tag = Math.random().toString(36).slice(2, 8);
 
 async function mkOrg(code: string, withCoa: boolean) {
-  const [org] = await sql`insert into organizations (organization_code, name, organization_type) values (${code + tag}, 'Dev', 'developer') returning id`;
+  const [org] = await sql`insert into organizations (organization_code, name, organization_type) values (${code + tag}, 'Dev', 'developer_client') returning id`;
   if (withCoa) {
     for (const a of STANDARD_COA) {
       await sql`insert into chart_of_accounts (organization_id, code, name, type, normal_balance) values (${org.id}, ${a.code}, ${a.name}, ${a.type}, ${a.normalBalance})`;
@@ -33,13 +33,13 @@ const org = await mkOrg("GL", true);
 const [proj] = await sql`insert into projects (organization_id, slug, name, location) values (${org}, ${"p" + tag}, 'P', 'Bali') returning id`;
 const [capex] = await sql`insert into dev_cost_categories (organization_id, category_code, display_name, category_type) values (${org}, ${"CX-" + tag}, 'Structure', 'capex') returning id`;
 const [opex] = await sql`insert into dev_cost_categories (organization_id, category_code, display_name, category_type) values (${org}, ${"OX-" + tag}, 'Site office', 'opex') returning id`;
-const [vendor] = await sql`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${org}, ${"V" + tag}, 'PT Beton', 'supplier') returning id`;
+const [vendor] = await sql`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${org}, ${"V" + tag}, 'PT Beton', 'material_supplier') returning id`;
 // FX snapshots are one per date DB-wide: use dates no other script touches, upsert the rate.
 await sql`insert into dev_fx_snapshots (organization_id, snapshot_date, rate_idr) values (${org}, '2030-11-01', 16000) on conflict (snapshot_date) do update set rate_idr = 16000`;
 await sql`insert into dev_fx_snapshots (organization_id, snapshot_date, rate_idr) values (${org}, '2030-12-01', 16500) on conflict (snapshot_date) do update set rate_idr = 16500`;
 await sql`insert into dev_fx_snapshots (organization_id, snapshot_date, rate_idr) values (${org}, '2031-01-01', 16500) on conflict (snapshot_date) do update set rate_idr = 16500`;
-const [bank] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${org}, ${"BI" + tag}, 'Ops IDR', 'operating', 'IDR', 100000000000, 6250000) returning id`;
-const [bankUsd] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${org}, ${"BU" + tag}, 'Ops USD', 'operating', 'USD', 10000000, 10000000) returning id`;
+const [bank] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${org}, ${"BI" + tag}, 'Ops IDR', 'bank', 'IDR', 100000000000, 6250000) returning id`;
+const [bankUsd] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${org}, ${"BU" + tag}, 'Ops USD', 'bank', 'USD', 10000000, 10000000) returning id`;
 // Bill 1: Rp 10,000,000 (7m capex + 3m opex) + Rp 1,100,000 VAT, issued 2026-11-05
 const [b1] = await sql`insert into dev_invoices (organization_id, invoice_number, invoice_type, vendor_id, project_id, issue_date, due_date, subtotal_minor, tax_total_minor, total_minor, currency, status)
   values (${org}, ${"B1-" + tag}, 'payable', ${vendor.id}, ${proj.id}, '2030-11-05', '2030-12-05', 1000000000, 110000000, 1110000000, 'IDR', 'issued') returning id`;
@@ -106,7 +106,7 @@ check("E AP = remaining half of bill 1 only", (await acct("2000")) === BigInt(-3
 
 // F — org without a chart of accounts: payment still works, nothing posted.
 await sql`set session_replication_role = replica`;
-const [bk2] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${other}, ${"BO" + tag}, 'Ops', 'operating', 'USD', 1000, 1000) returning id`;
+const [bk2] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${other}, ${"BO" + tag}, 'Ops', 'bank', 'USD', 1000, 1000) returning id`;
 await sql`set session_replication_role = origin`;
 const rF = await db.transaction((tx) => vb.payInvoiceInTx(tx, other, { invoiceId: ob.id, amountMinor: BigInt(1), bankAccountId: bk2.id, paymentDate: "2026-12-05" }))
   .then(() => "ok", (e: Error) => e.message);

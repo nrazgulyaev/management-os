@@ -84,7 +84,7 @@ const issue = async (w: typeof A, code: string) => {
     const [p] = await tx`insert into projects (organization_id, slug, name, location) values (${w.orgId}, ${`ip-${code}-${tag}`}, ${"Project " + code}, 'Canggu') returning id`;
     const [v] = await tx`insert into villas (project_id, slug, unit_code, asset_type_id) values (${p.id}, ${`iv-${code}-${tag}`}, ${"V-" + code}, gen_random_uuid()) returning id`;
     const [g] = await tx`insert into contract_groups (organization_id, contact_id, villa_id, project_id, template_id, group_type, total_contract_value_usd_minor, total_contract_value_idr_minor, fx_rate_at_signing, market_price_at_signing_usd_minor, contract_date)
-      values (${w.orgId}, ${c.id}, ${v.id}, ${p.id}, gen_random_uuid(), 'off_plan', 10000000, 160000000000, 16000, 10000000, '2026-01-01') returning id`;
+      values (${w.orgId}, ${c.id}, ${v.id}, ${p.id}, gen_random_uuid(), 'off_plan_three_part', 10000000, 160000000000, 16000, 10000000, '2026-01-01') returning id`;
     const [m] = await tx`insert into contract_milestones (organization_id, contract_group_id, sequence, name, trigger_type, collection_percent, expected_amount_usd_minor, expected_amount_idr_minor, fx_rate_expected)
       values (${w.orgId}, ${g.id}, 1, 'Foundation', 'date', 10, 1000000, 16000000000, 16000) returning id`;
     return { milestoneId: m.id as string };

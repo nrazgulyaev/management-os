@@ -35,6 +35,17 @@ import {
   revokeStubSmartLockCode,
 } from "./smart-lock-stub";
 import type { ActionResult } from "@/features/projects/actions";
+import type { CreateGuestServiceRequestInput } from "./schema";
+
+// The guest form's categories, in the request types the database accepts.
+const REQUEST_TYPE_BY_CATEGORY: Record<CreateGuestServiceRequestInput["category"], string> = {
+  amenity: "concierge",
+  maintenance: "maintenance",
+  concierge: "concierge",
+  housekeeping: "cleaning",
+  transport: "transfer",
+  other: "other",
+};
 
 // -----------------------------------------------------------------------------
 // Token issue + revoke
@@ -375,7 +386,7 @@ export async function createGuestServiceRequestAction(
       villaId: stay.villaId,
       bookingId: stay.bookingId,
       taskId: null,
-      requestType: "guest_portal",
+      requestType: REQUEST_TYPE_BY_CATEGORY[parsed.data.category],
       title: parsed.data.title,
       message: parsed.data.description ?? null,
       status: "new",

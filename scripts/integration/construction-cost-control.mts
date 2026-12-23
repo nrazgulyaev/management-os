@@ -36,9 +36,9 @@ const seeded = await sql.begin(async (tx) => {
   const cB = await cat(B.orgId, "B1", "B Structure");
   await tx`insert into dev_budget_lines (organization_id, project_id, category_id, budgeted_amount_usd_minor, effective_from) values (${A.orgId}, ${p.id}, ${c1}, 15000000, '2026-01-01')`;
   await tx`insert into dev_budget_lines (organization_id, project_id, category_id, budgeted_amount_usd_minor, effective_from) values (${A.orgId}, ${p.id}, ${c2}, 5000000, '2026-01-01')`;
-  const [vend] = await tx`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${A.orgId}, ${"V" + tag}, 'CV Kontraktor', 'contractor') returning id`;
-  const [vendB] = await tx`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${B.orgId}, ${"VB" + tag}, 'B Vendor', 'contractor') returning id`;
-  const [bank] = await tx`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${A.orgId}, ${"BK" + tag}, 'Ops USD', 'operating', 'USD', 1000000000, 1000000000) returning id`;
+  const [vend] = await tx`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${A.orgId}, ${"V" + tag}, 'CV Kontraktor', 'general_contractor') returning id`;
+  const [vendB] = await tx`insert into vendors (organization_id, vendor_code, legal_name, vendor_type) values (${B.orgId}, ${"VB" + tag}, 'B Vendor', 'general_contractor') returning id`;
+  const [bank] = await tx`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${A.orgId}, ${"BK" + tag}, 'Ops USD', 'bank', 'USD', 1000000000, 1000000000) returning id`;
   // Commitment USD 100,000.00, default retention 10%.
   const [com] = await tx`insert into dev_commitments_ledger (organization_id, project_id, category_id, commitment_code, amount_usd_minor, amount_currency, amount_original_minor, fx_rate_at_commit, description, committed_date, status, retention_percent)
     values (${A.orgId}, ${p.id}, ${c1}, ${"CM-" + tag}, 10000000, 'USD', 10000000, 1, 'Structure subcontract', '2026-02-01', 'open', 10) returning id`;
@@ -306,7 +306,7 @@ const snap = async () => JSON.stringify({
 const before = await snap();
 const bankB = (await sql`select id from dev_bank_accounts limit 0`);
 void bankB;
-const [bankOfB] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${B.orgId}, ${"BKB" + tag}, 'B Ops', 'operating', 'USD', 1000000000, 1000000000) returning id`;
+const [bankOfB] = await sql`insert into dev_bank_accounts (organization_id, account_code, account_name, account_type, currency, current_balance_minor, current_balance_usd_minor) values (${B.orgId}, ${"BKB" + tag}, 'B Ops', 'bank', 'USD', 1000000000, 1000000000) returning id`;
 const [extraClaim] = await sql`select id from dev_subcontract_claims where organization_id = ${A.orgId} and status = 'approved' limit 1`;
 const [subClaim] = await sql`select id from dev_subcontract_claims where organization_id = ${A.orgId} and status = 'draft' limit 1`;
 void subClaim;
