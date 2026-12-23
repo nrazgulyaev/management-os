@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { formatAge } from "@/features/inbox/inbox-pure";
-import { orderSections, notReady } from "@/features/front-office/desk-pure";
+import { orderSections } from "@/features/front-office/desk-pure";
 import type { Desk, DeskAccess } from "@/features/front-office/desk";
 import type { VillaCleaning } from "@/features/front-office/readiness-services";
 import { formatMoneyMinor } from "@/lib/money";
@@ -9,7 +9,7 @@ import { CleaningButtons, StayButton } from "./desk-actions";
 
 /** The manager's morning round: one card per question, most urgent first. */
 
-const SHOWN = 8;
+const SHOWN = 5;
 const day = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 
@@ -93,7 +93,7 @@ export function DeskBoard({ desk, access }: { desk: Desk; access: DeskAccess }) 
         tone={a.inHouse ? "ok" : a.notReady ? "danger" : c ? "ok" : "warn"}
         state={a.inHouse ? "Checked in" : c ? cleaningWords(c) : "Cleaning status unknown"}
         detail={[
-          `${a.guestsCount} ${a.guestsCount === 1 ? "guest" : "guests"}`,
+          a.guestsCount > 0 ? `${a.guestsCount} ${a.guestsCount === 1 ? "guest" : "guests"}` : null,
           !a.inHouse && desk.checkinTime ? `from ${desk.checkinTime}` : null,
           a.bookingStatus === "tentative" ? "booking not confirmed yet" : null,
           a.notReady && c ? cleaner(c) : null,
@@ -222,40 +222,41 @@ export function DeskBoard({ desk, access }: { desk: Desk; access: DeskAccess }) 
   const sections = orderSections(
     [
       {
-        id: "arrivals", title: "Arrivals today", show: access.bookings, rows: arrivals,
+        id: "arrivals", short: "Arrivals", title: "Arrivals today", show: access.bookings, rows: arrivals,
         failed: desk.arrivals.failed || (arrivals.length > 0 && desk.arrivals.cleaningFailed),
         todo: desk.arrivals.rows.filter((a) => !a.inHouse).length, urgent: notReadyCount > 0,
         empty: "No arrivals today.", note: notReadyCount > 0 ? `${notReadyCount} not ready` : null,
         more: "/dashboard/front-office/arrivals",
       },
       {
-        id: "departures", title: "Departures today", show: access.bookings, rows: departures, failed: desk.departures.failed,
+        id: "departures", short: "Departures", title: "Departures today", show: access.bookings, rows: departures, failed: desk.departures.failed,
         todo: desk.departures.rows.filter((d) => d.bookingStatus !== "checked_out").length, urgent: false,
         empty: "No departures today.", note: null, more: "/dashboard/front-office/departures",
       },
       {
-        id: "cleaning", title: "Cleaning not done", show: access.cleaning, rows: cleaning, failed: desk.cleaning.failed,
+        id: "cleaning", short: "Cleaning", title: "Cleaning not done", show: access.cleaning, rows: cleaning, failed: desk.cleaning.failed,
         todo: cleaning.length, urgent: desk.cleaning.rows.some((c) => c.arrivalToday),
         empty: desk.cleaning.underArrivals > 0 ? "Only the villas under Arrivals today still need cleaning." : "No cleaning left to do.",
         note: cleaning.length > 0 && desk.cleaning.underArrivals > 0 ? `${desk.cleaning.underArrivals} more under Arrivals` : null,
         more: "/dashboard/operations/turnovers",
       },
       {
-        id: "guests", title: "Guests waiting for an answer", show: true, rows: guests, failed: desk.guests.failed,
+        id: "guests", short: "Guests", title: "Guests waiting for an answer", show: true, rows: guests, failed: desk.guests.failed,
         todo: guests.length, urgent: false, empty: "No guest is waiting for an answer.", note: null, more: "/dashboard/inbox",
       },
       {
-        id: "channels", title: "Channel problems", show: access.channels, rows: channels, failed: desk.channels.failed,
+        id: "channels", short: "Channels", title: "Channel problems", show: access.channels, rows: channels, failed: desk.channels.failed,
         todo: channels.length, urgent: desk.channels.rows.some((i) => i.severity === "critical"),
-        empty: "No channel problems reported.", note: null, more: "/dashboard/channels/status",
+        empty: "No problems reported. This covers only the platforms you have connected.", note: null, more: "/dashboard/channels/status",
       },
       {
-        id: "conflicts", title: "Double bookings", show: access.channels, rows: conflicts, failed: desk.conflicts.failed,
-        todo: conflicts.length, urgent: conflicts.length > 0, empty: "No double bookings.", note: null, more: "/dashboard/channels/manager",
+        id: "conflicts", short: "Double", title: "Double bookings", show: access.channels, rows: conflicts, failed: desk.conflicts.failed,
+        todo: conflicts.length, urgent: conflicts.length > 0, empty: "No double bookings found in your connected platforms and calendar links.", note: null, more: "/dashboard/channels/manager",
       },
       {
-        id: "unpaid", title: "Unpaid bookings", show: access.bookings, rows: unpaid, failed: desk.unpaid.failed,
-        todo: unpaid.length, urgent: false, empty: "No unpaid direct bookings arriving in the next 7 days.", note: null,
+        id: "unpaid", short: "Unpaid", title: "Unpaid bookings", show: access.bookings, rows: unpaid, failed: desk.unpaid.failed,
+        todo: unpaid.length, urgent: false, empty: "No unpaid direct bookings arriving in the next 7 days.",
+        note: unpaid.length >= 100 ? "Only the first 100 are shown" : null,
         more: "/dashboard/bookings",
       },
     ].filter((s) => s.show),
@@ -269,7 +270,7 @@ export function DeskBoard({ desk, access }: { desk: Desk; access: DeskAccess }) 
       <nav aria-label="Jump to" className="flex flex-wrap gap-2 mb-3">
         {sections.map((s) => (
           <a key={s.id} href={`#desk-${s.id}`} className="btn btn-secondary btn-sm min-h-[44px] inline-flex items-center gap-2">
-            {s.title}
+            {s.short}
             <strong>{s.failed && s.rows.length === 0 ? "?" : s.rows.length}</strong>
           </a>
         ))}
@@ -288,6 +289,12 @@ export function DeskBoard({ desk, access }: { desk: Desk; access: DeskAccess }) 
               {s.failed && (
                 <p role="alert" className="px-4 py-3 m-0 border-t border-line-soft text-[13px] text-danger">
                   {s.rows.length > 0 ? "Part of this list could not be loaded." : "This could not be loaded."} Reload the page before you rely on it.
+                </p>
+              )}
+              {s.id === "cleaning" && access.assign && !desk.staffFailed && desk.staff.length === 0 && (
+                <p className="px-4 pb-3 m-0 text-[13px] text-ink-2">
+                  No cleaners to assign yet.{" "}
+                  <Link href="/dashboard/settings/team" className="inline-flex items-center min-h-[44px] text-accent underline">Add a housekeeper to the team</Link>
                 </p>
               )}
               {s.rows.length === 0 ? (

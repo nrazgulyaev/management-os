@@ -12,6 +12,7 @@ import type { InboxKind } from "@/features/inbox/inbox-pure";
 import { getCleanerWorkloads } from "@/features/operations/turnover-queries";
 import { getTurnoverPolicy } from "@/features/operations/turnover-policy";
 import { collectTurnoverSlaFlags } from "@/features/operations/turnover-sla-queries";
+import type { TurnoverSlaState } from "@/features/operations/turnover-sla-pure";
 import { listArrivals, listDepartures } from "./services";
 import { listVillaCleaning, type VillaCleaning } from "./readiness-services";
 import { notReady } from "./desk-pure";
@@ -36,6 +37,15 @@ export interface DeskAccess {
   inbox: InboxKind[];
 }
 
+const LATE_WORDS: Record<TurnoverSlaState, string> = {
+  past_checkin: "arrival time has passed",
+  not_started: "should have started by now",
+  inspection_pending: "inspection is due",
+  failed_inspection: "failed inspection, clean again",
+  at_risk: "running late",
+  stale_unfinished: "left unfinished",
+};
+
 export async function loadDesk(organizationId: string, access: DeskAccess, now = new Date()) {
   const q = <T>(label: string, run: () => Promise<T>) => () => safeQuery<T | null>(`desk.${label}`, run(), null, 8000);
   const none = async () => null;
@@ -57,7 +67,7 @@ export async function loadDesk(organizationId: string, access: DeskAccess, now =
 
   const cleaningByVilla = new Map((cleaning ?? []).map((c) => [c.villaId, c]));
   const today = baliDate(now);
-  const lateNote = new Map((flags ?? []).filter((f) => f.turnoverDate === today).map((f) => [f.villaId, f.detail]));
+  const lateNote = new Map((flags ?? []).filter((f) => f.turnoverDate === today).map((f) => [f.villaId, LATE_WORDS[f.state]]));
 
   const arrivalRows = (arrivals ?? [])
     .map((a) => {

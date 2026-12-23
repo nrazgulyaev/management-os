@@ -184,6 +184,7 @@ async function unpaidBookings(db: Db, org: string, now: Date) {
          AND b.check_out >= ${today}::date
          AND b.gross_amount > 0
          AND b.gross_amount - coalesce(paid.total, 0) > 0.5
+       ORDER BY b.check_in
        LIMIT 100`),
   );
   const untilCheckIn = new Map(rows.map((r) => [r.id, Number(r.sev)]));
