@@ -118,7 +118,8 @@ export function NightsPanel({
         <div>
           <h2>{plural(nights * chosen.length, "night")}</h2>
           <p>
-            {chosen.length === 1 ? chosen[0].name : plural(chosen.length, "villa")}, {dayMonth(selection.from)} to {dayMonth(addDaysIso(selection.to, -1))}
+            {chosen.length === 1 ? chosen[0].name : plural(chosen.length, "villa")}, {dayMonth(selection.from)}
+            {nights > 1 && ` to ${dayMonth(addDaysIso(selection.to, -1))}`}
           </p>
         </div>
         <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>

@@ -56,6 +56,7 @@ export function CalendarBoard({
   const [filters, setFilters] = React.useState<Filters>(NO_FILTERS);
   const [free, setFree] = React.useState<Free>({ from: "", to: "" });
   const [freeIds, setFreeIds] = React.useState<ReadonlySet<string> | null>(null);
+  const [showFilters, setShowFilters] = React.useState(false);
   const [view, setView] = React.useState(ALL_VIEW_ID);
   const board = useBoard(initial, filters.channel);
   const { store, start, end, totalDays, need, reload } = board;
@@ -151,9 +152,11 @@ export function CalendarBoard({
     <div className="lc">
       <div className="lc-tools">
         <input className="input lc-search" type="search" placeholder="Find a villa" aria-label="Find a villa" value={filters.text} onChange={(e) => set({ text: e.target.value })} />
-        <details className="lc-filters" open={!phone}>
-          <summary className="btn btn-secondary btn-sm">Filters{filtered ? ` (${conditions.length})` : ""}</summary>
-          <div>
+        <button type="button" className="btn btn-secondary btn-sm" aria-expanded={showFilters} aria-controls="lc-filters" onClick={() => setShowFilters(!showFilters)}>
+          Filters{filtered ? ` (${conditions.length})` : ""}
+        </button>
+        {showFilters && (
+          <div id="lc-filters" className="lc-filters">
             <Pick label="Complex" value={filters.project} onChange={(project) => set({ project })} options={projects} />
             <Pick label="Bedrooms" value={filters.bedrooms} onChange={(bedrooms) => set({ bedrooms })} options={[["1", "1"], ["2", "2"], ["3", "3"], ["4", "4 and more"]]} />
             <Pick label="Channel" value={filters.channel} onChange={(channel) => set({ channel })} options={channels.map((c) => [c.key, c.name])} />
@@ -172,14 +175,14 @@ export function CalendarBoard({
               </button>
             )}
           </div>
-        </details>
+        )}
         <SavedViewsBar entity="calendar" views={views} activeViewId={view} conditions={conditions} canManage={can.book} onSelectView={selectView} />
         {!phone && (
           <div className="lc-jump">
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => grid.current?.goTo(initial.today)}>
               Today
             </button>
-            <label className="lc-field">
+            <label className="lc-goto">
               <span>Go to date</span>
               <input type="date" className="input" min={start} max={addDaysIso(end, -1)} onChange={(e) => e.target.value && grid.current?.goTo(e.target.value)} />
             </label>
@@ -201,7 +204,7 @@ export function CalendarBoard({
         )}
       </div>
       {board.error && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="text-danger text-[13px]">
           {board.error}{" "}
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => void reload()}>
             Try again

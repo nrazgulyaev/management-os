@@ -252,6 +252,7 @@ export const BoardGrid = React.forwardRef<
     if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
+    setFocus({ row: villas.findIndex((v) => v.id === stay.villaId), date: stay.from < firstDate ? firstDate : stay.from });
     if (stay.kind !== "booking" || !p.canMove) return p.onOpenStay(stay);
     if (stay.locked || (how === "move" && stay.onlyCheckout)) {
       if (stay.locked) p.onRefuse(stay.locked);
@@ -312,7 +313,7 @@ export const BoardGrid = React.forwardRef<
                 const isSelected = !!selected?.has(v.id) && selection!.from <= d && d < selection!.to;
                 const active = r === row && d === focus.date;
                 const flags = n?.flags ?? 0;
-                const shut = (flags & (FLAG.closed | FLAG.closedByRule | FLAG.cleaning)) !== 0;
+                const shut = !stay && (flags & (FLAG.closed | FLAG.closedByRule | FLAG.cleaning)) !== 0;
                 return (
                   <div
                     key={d}
@@ -345,7 +346,7 @@ export const BoardGrid = React.forwardRef<
                 .map((s) => {
                   const held = drag?.kind === "stay" && drag.moved && drag.stay.id === s.id && drag.stay.kind === s.kind ? drag : null;
                   const channel = channelLabel(s);
-                  const left = SIDE + x(s.from) + COL * 0.42 + (held?.how === "move" ? shift.days * COL : 0);
+                  const left = SIDE + x(s.from) + COL * 0.15 + (held?.how === "move" ? shift.days * COL : 0);
                   const width = Math.max(0.4, daysBetween(s.from, s.to) + (held?.how === "checkout" ? shift.days : 0)) * COL - 6;
                   return (
                     <div

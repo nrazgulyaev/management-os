@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, ne, notInArray } from "drizzle-orm";
+import { and, eq, inArray, ne, notInArray } from "drizzle-orm";
 import { getDb, type DB } from "@/lib/db/client";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { bookingChannels, bookings, guests } from "@/lib/db/schema/bookings";
@@ -34,8 +34,7 @@ export async function listBoardVillas(db: DB, organizationId: string): Promise<B
       })
       .from(villas)
       .innerJoin(projects, eq(projects.id, villas.projectId))
-      .where(and(eq(projects.organizationId, organizationId), notInArray(villas.status, NOT_RENTED)))
-      .orderBy(asc(projects.name), asc(villas.unitCode)),
+      .where(and(eq(projects.organizationId, organizationId), notInArray(villas.status, NOT_RENTED))),
     db
       .select({ villaId: channelVillaLinks.villaId, channel: channelConnections.channel })
       .from(channelVillaLinks)
@@ -49,6 +48,8 @@ export async function listBoardVillas(db: DB, organizationId: string): Promise<B
         ),
       ),
   ]);
+  const natural = new Intl.Collator("en", { numeric: true });
+  rows.sort((a, b) => natural.compare(a.project, b.project) || natural.compare(a.code, b.code)); // A2 before A10
   return rows.map((v) => ({
     ...v,
     name: v.name ?? v.code,

@@ -1,17 +1,16 @@
 /* Working calendar: villas down, dates across. Sizes match board-grid.tsx. */
 
 [data-product] .lc { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-[data-product] .lc-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+[data-product] .lc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 [data-product] .lc-search { width: 180px; }
-[data-product] .lc-filters > summary { display: none; list-style: none; }
-[data-product] .lc-filters > summary::-webkit-details-marker { display: none; }
-[data-product] .lc-filters > div { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+[data-product] .lc-filters { order: 9; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 [data-product] .lc-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; color: var(--ink-3); }
 [data-product] .lc-field :is(.input, .select) { width: 100%; min-width: 0; }
 [data-product] .lc-tools .lc-field :is(.input, .select) { min-width: 112px; }
-[data-product] .lc-jump { display: flex; align-items: flex-end; gap: 8px; margin-left: auto; }
+[data-product] .lc-jump { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+[data-product] .lc-goto { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-3); white-space: nowrap; }
 [data-product] .lc-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; font-size: 13px; color: var(--ink-3); }
-[data-product] .lc-bar strong { font-weight: 600; color: var(--ink); }
+[data-product] .lc-bar strong { margin-left: 6px; font-weight: 600; color: var(--ink); }
 [data-product] .lc-bar strong.text-danger { color: var(--danger); }
 [data-product] .lc-bar .btn { max-width: 50%; flex: none; }
 [data-product] .lc-undo-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
@@ -45,7 +44,7 @@
 [data-product] .lc-cell { position: absolute; top: 0; width: 64px; height: 59px; padding: 0 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-right: 1px solid var(--line-soft); cursor: cell; overflow: hidden; }
 [data-product] .lc-cell.is-weekend { background: var(--cream-warm); }
 [data-product] .lc-cell.is-past { color: var(--ink-4); }
-[data-product] .lc-cell.is-today { box-shadow: inset 2px 0 0 var(--terra); }
+[data-product] .lc-cell.is-today { background: var(--cream-warm); box-shadow: inset 2px 0 0 var(--terra); }
 [data-product] :is(.lc-cell, .lc-tap).is-shut { background: var(--cream-deep); color: var(--ink-3); }
 [data-product] .lc-cell.is-selected { background: var(--peach); box-shadow: inset 0 0 0 1px var(--terra); }
 [data-product] .lc-cell:focus-visible { outline: 2px solid var(--terra); outline-offset: -2px; z-index: 3; }
@@ -58,11 +57,11 @@
 /* what takes the nights */
 [data-product] .lc-stay {
   --bar: var(--mint); --edge: var(--forest-fade);
-  position: absolute; z-index: 2; height: 44px; display: flex; align-items: center; overflow: hidden;
+  position: absolute; z-index: 2; height: 44px; display: flex; align-items: center; overflow: clip; /* hidden would catch the sticky name */
   border-radius: 10px; background: var(--bar); border: 1px solid var(--edge); color: var(--ink); cursor: pointer;
   touch-action: none;
 }
-[data-product] .lc-stay-text { position: sticky; left: 208px; display: flex; flex-direction: column; min-width: 0; padding: 0 10px; line-height: 1.25; }
+[data-product] .lc-stay-text { position: sticky; left: 200px; display: flex; flex-direction: column; min-width: 0; max-width: 100%; padding: 0 10px; line-height: 1.25; }
 [data-product] .lc-stay-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-product] .lc-stay strong { font-size: 13px; font-weight: 600; }
 [data-product] .lc-stay small { font-size: 11px; color: var(--ink-2); }
@@ -83,6 +82,8 @@
   display: flex; flex-direction: column; gap: 14px; padding: 18px;
   border: 1px solid var(--line); border-radius: 16px; background: var(--paper); color: var(--ink); font-size: 13px;
 }
+[data-product] .lc-panel .btn { justify-content: center; }
+[data-product] .lc-panel > .btn { align-self: flex-start; }
 [data-product] .lc-panel form { display: flex; flex-direction: column; gap: 12px; }
 [data-product] .lc-panel header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 [data-product] .lc-panel h2 { font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
@@ -133,7 +134,7 @@
 [data-product] .lc-tap:disabled { color: var(--ink-4); }
 [data-product] .lc-tap.is-taken { background: var(--bar); border-top: 3px solid var(--edge); align-items: flex-start; border-right-color: transparent; }
 [data-product] .lc-tap.is-taken:not(.goes-on) { z-index: 1; border-left: 2px solid var(--edge); }
-[data-product] .lc-tap.is-taken > * { padding-left: 4px; white-space: nowrap; pointer-events: none; }
+[data-product] .lc-tap.is-taken > * { max-width: calc(var(--span) * 100% - 4px); padding-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 [data-product] .lc-tap.is-pale { opacity: 0.4; }
 [data-product] .lc-tap.is-selected { background: var(--peach); box-shadow: inset 0 0 0 2px var(--terra); }
 [data-product] .lc-tap:focus-visible { outline: 2px solid var(--terra); outline-offset: -2px; }
@@ -150,12 +151,11 @@
 }
 @media (max-width: 767px) {
   [data-product] .lc-search { flex: 1; width: auto; }
-  [data-product] .lc-filters > summary { display: inline-flex; }
-  [data-product] .lc-filters[open] { flex-basis: 100%; }
-  [data-product] .lc-filters > div { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; }
+  [data-product] .lc-filters { display: grid; grid-template-columns: 1fr 1fr; }
   [data-product] .lc-tools .lc-field :is(.input, .select) { min-width: 0; }
   [data-product] .lc :is(.btn, .input, .select), [data-product] .lc-days span { min-height: 44px; }
   [data-product] .lc-days span { min-width: 42px; }
+  [data-product] .lc-chosen { bottom: 78px; padding-bottom: 10px; } /* above the tab bar */
   [data-product] .lc-undo-what { display: none; }
   [data-product] .lc-panel {
     position: fixed; inset: auto 0 0; z-index: 45; width: auto; max-height: 85dvh; padding-bottom: calc(18px + env(safe-area-inset-bottom));

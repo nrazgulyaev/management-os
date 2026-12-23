@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { BoardStay, BoardVilla } from "@/features/calendar/board-types";
 import { CellFace, cellLabel } from "./board-grid";
-import { addDaysIso, channelLabel, dayMonth, isWeekend, longDay, matches, stayOn, weekday, type BoardStore, type Filters, type Selection } from "./board-math";
+import { addDaysIso, channelLabel, dayMonth, daysBetween, isWeekend, longDay, matches, stayOn, weekday, type BoardStore, type Filters, type Selection } from "./board-math";
 
 const WEEK = 7;
 
@@ -82,7 +82,7 @@ export function BoardPhone({
               {v.name} <small>{v.project}</small>
             </h3>
             <div className="lc-ribbon">
-              {dates.map((d) => {
+              {dates.map((d, i) => {
                 const stay = stayOn(byVilla.get(v.id), d);
                 const n = store.night(v.id, d);
                 const chosen = !!selection?.villaIds.includes(v.id) && selection.from <= d && d < selection.to;
@@ -96,6 +96,7 @@ export function BoardPhone({
                     data-channel={stay?.channelKey ?? undefined}
                     aria-pressed={stay ? undefined : chosen}
                     aria-label={stay ? `${v.name}, ${longDay(d)}: ${stay.label}` : cellLabel(v, d, n, undefined)}
+                    style={opens ? ({ "--span": Math.min(daysBetween(d, stay.to), dates.length - i) } as React.CSSProperties) : undefined}
                     disabled={!stay && d < today}
                     onClick={() => (stay && !selection ? onOpenStay(stay) : tap(v, d))}
                   >
