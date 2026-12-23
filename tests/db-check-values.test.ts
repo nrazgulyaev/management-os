@@ -251,3 +251,10 @@ test("app code writes only values the database accepts", async () => {
   assert.ok(checked > 300, `only ${checked} literals compared`);
   assert.deepEqual(problems, []);
 });
+
+test("every default job has a type the database accepts", async () => {
+  const { DEFAULT_JOB_DEFINITIONS } = await import("../src/features/jobs/definitions");
+  const allowed = allowedValues().get("job_definitions.job_type");
+  assert.ok(allowed && allowed.size > 0);
+  assert.deepEqual(DEFAULT_JOB_DEFINITIONS.map((d) => d.jobType).filter((t) => !allowed.has(t)), []);
+});

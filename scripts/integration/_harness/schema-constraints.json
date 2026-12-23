@@ -5627,7 +5627,7 @@
 ["invoices","invoices_language_check","c","CHECK ((language = ANY (ARRAY['en'::text, 'ru'::text, 'id'::text])))"],
 ["invoices","invoices_status_check","c","CHECK ((status = ANY (ARRAY['draft'::text, 'sent'::text, 'viewed'::text, 'paid'::text, 'overdue'::text, 'void'::text])))"],
 ["invoices","invoices_type_check","c","CHECK ((invoice_type = ANY (ARRAY['pre_invoice'::text, 'standard_invoice'::text, 'final_invoice'::text, 'late_fee_invoice'::text, 'credit_note'::text])))"],
-["job_definitions","job_definitions_job_type_check","c","CHECK ((job_type = ANY (ARRAY['calendar_sync'::text, 'preventive_tasks'::text, 'finance_bridge'::text, 'low_stock_scan'::text, 'cleanup'::text, 'notification_digest'::text, 'notification_delivery'::text, 'ai_summary'::text])))"],
+["job_definitions","job_definitions_job_type_check","c","CHECK ((job_type = ANY (ARRAY['calendar_sync'::text, 'preventive_tasks'::text, 'finance_bridge'::text, 'low_stock_scan'::text, 'cleanup'::text, 'notification_digest'::text, 'notification_delivery'::text, 'ai_summary'::text, 'attachment_cleanup'::text, 'guest_journey'::text, 'owner_intelligence'::text, 'booking_lifecycle'::text, 'statement_preparer'::text, 'sla_scan'::text])))"],
 ["job_locks","job_locks_status_check","c","CHECK ((status = ANY (ARRAY['locked'::text, 'released'::text, 'expired'::text])))"],
 ["job_run_events","job_run_events_level_check","c","CHECK ((level = ANY (ARRAY['debug'::text, 'info'::text, 'warning'::text, 'error'::text])))"],
 ["job_runs","job_runs_status_check","c","CHECK ((status = ANY (ARRAY['running'::text, 'success'::text, 'partial_success'::text, 'failed'::text, 'cancelled'::text, 'skipped'::text])))"],
