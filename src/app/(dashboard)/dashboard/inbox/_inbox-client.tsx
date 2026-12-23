@@ -13,7 +13,9 @@ import {
 } from "@/features/inbox/inbox-actions";
 import { CommitmentsPanel } from "@/components/concierge/commitments-panel";
 import { HandoffBadge } from "@/components/dashboard/primitives";
+import { Modal, ModalBody, ModalHeader } from "@/components/ui/modal";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { ContextPanel, GuestComposer, GuestMessage, LinkBookingModal, SMALL, TaskModal } from "./_guest-ui";
 
 const POLL_MS = 30_000;
 
@@ -61,6 +63,9 @@ export function ConversationPane({
   const [text, setText] = React.useState("");
   const [note, setNote] = React.useState("");
   const [msg, setMsg] = React.useState<string | null>(null);
+  const [sheet, setSheet] = React.useState(false);
+  const [linking, setLinking] = React.useState(false);
+  const [taskFor, setTaskFor] = React.useState<string | null>(null);
   const bottom = React.useRef<HTMLDivElement>(null);
 
   const load = React.useCallback(async () => {
@@ -80,7 +85,7 @@ export function ConversationPane({
 
   async function run(fn: () => Promise<{ ok: true } | { ok: false; error: string }>, done?: string) {
     setBusy(true); setMsg(null);
-    const res = await fn();
+    const res = await fn().catch(() => ({ ok: false as const, error: "That did not work. Check your connection and try again." }));
     if (!res.ok) setError(res.error); else { setError(null); if (done) setMsg(done); }
     await load();
     router.refresh();
@@ -97,8 +102,14 @@ export function ConversationPane({
 
   const commitTarget = detail.bookingId ? { bookingId: detail.bookingId } : detail.kind === "concierge" ? { sessionId: detail.id } : null;
 
+  const guest = detail.guest;
+  const link = () => { setSheet(false); setLinking(true); };
+  // With the guest inbox on, buttons are big enough to tap.
+  const tap = guest ? "max-lg:min-h-11" : "";
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className={guest ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_260px] items-start" : undefined}>
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="rounded-lg border border-line-soft bg-surface overflow-hidden">
         <div className="px-5 py-3.5 border-b border-line-soft flex flex-wrap items-center gap-3">
           <div className="min-w-0">
@@ -113,19 +124,22 @@ export function ConversationPane({
             </div>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
+            {guest && (
+              <button type="button" data-testid="inbox-context-edit-trigger" className={`${SMALL} xl:hidden`} onClick={() => setSheet(true)}>Booking &amp; tasks</button>
+            )}
             <label className="text-xs text-ink-3" htmlFor="assignee">Assignee</label>
             <select
               id="assignee"
               disabled={busy}
               value={detail.assignedToUserId ?? ""}
               onChange={(e) => void run(() => assignConversationAction({ kind, id, userId: e.target.value || null }))}
-              className="h-8 rounded-sm border border-line-soft bg-canvas px-2 text-xs"
+              className={`h-8 rounded-sm border border-line-soft bg-canvas px-2 text-xs ${tap}`}
             >
               <option value="">Unassigned</option>
               {staff.map((s) => <option key={s.id} value={s.id}>{s.name}{s.id === viewerId ? " (me)" : ""}</option>)}
             </select>
             {viewerId && detail.assignedToUserId !== viewerId && (
-              <button type="button" disabled={busy} className="h-8 rounded-sm border border-line-soft px-3 text-xs"
+              <button type="button" disabled={busy} className={`h-8 rounded-sm border border-line-soft px-3 text-xs ${tap}`}
                 onClick={() => void run(() => assignConversationAction({ kind, id, userId: viewerId }))}>Assign to me</button>
             )}
             {detail.status === "open" ? (
@@ -135,7 +149,7 @@ export function ConversationPane({
                   disabled={busy}
                   value=""
                   onChange={(e) => e.target.value && void run(() => setConversationStatusAction({ kind, id, status: "snoozed", snooze: e.target.value }))}
-                  className="h-8 rounded-sm border border-line-soft bg-canvas px-2 text-xs"
+                  className={`h-8 rounded-sm border border-line-soft bg-canvas px-2 text-xs ${tap}`}
                 >
                   <option value="">Snooze…</option>
                   <option value="1h">1 hour</option>
@@ -143,11 +157,11 @@ export function ConversationPane({
                   <option value="tomorrow">Tomorrow 08:00</option>
                   <option value="3d">3 days</option>
                 </select>
-                <button type="button" disabled={busy} className="h-8 rounded-sm border border-line-soft px-3 text-xs"
+                <button type="button" disabled={busy} className={`h-8 rounded-sm border border-line-soft px-3 text-xs ${tap}`}
                   onClick={() => void run(() => setConversationStatusAction({ kind, id, status: "closed" }))}>Close</button>
               </>
             ) : (
-              <button type="button" disabled={busy} className="h-8 rounded-sm border border-line-soft px-3 text-xs"
+              <button type="button" disabled={busy} className={`h-8 rounded-sm border border-line-soft px-3 text-xs ${tap}`}
                 onClick={() => void run(() => setConversationStatusAction({ kind, id, status: "open" }))}>Reopen</button>
             )}
           </div>
@@ -156,6 +170,9 @@ export function ConversationPane({
         <div className="px-5 py-4 flex flex-col gap-2.5 max-h-[50vh] overflow-y-auto" aria-live="polite">
           {detail.timeline.length === 0 && <p className="m-0 text-sm text-ink-3 italic">No messages in this conversation yet.</p>}
           {detail.timeline.map((e) => {
+            if (guest && e.guest) {
+              return <GuestMessage key={e.id} entry={e} fromLabel={FROM_LABEL[e.from]} detail={detail} busy={busy} act={run} onTask={setTaskFor} />;
+            }
             const mine = e.from === "staff" || e.from === "ai";
             return (
               <div key={e.id} className={`max-w-[85%] rounded-md border px-3 py-2 ${FROM_STYLE[e.from] ?? ""} ${mine ? "self-end" : "self-start"}`}>
@@ -174,7 +191,9 @@ export function ConversationPane({
         </div>
 
         <div className="px-5 py-4 border-t border-line-soft flex flex-col gap-2">
-          {detail.reply.canReply ? (
+          {guest?.thread ? (
+            <GuestComposer detail={detail} busy={busy} act={run} />
+          ) : detail.reply.canReply ? (
             <>
               <textarea
                 value={text}
@@ -218,7 +237,7 @@ export function ConversationPane({
           <button
             type="button"
             disabled={busy || note.trim() === ""}
-            className="h-8 rounded-sm border border-line-soft px-3 text-xs disabled:opacity-50"
+            className={`h-8 rounded-sm border border-line-soft px-3 text-xs disabled:opacity-50 ${tap}`}
             onClick={async () => { if (await run(() => addConversationNoteAction({ kind, id, body: note }), "Note saved.")) setNote(""); }}
           >
             Add note
@@ -233,6 +252,20 @@ export function ConversationPane({
           Promises to the guest are tracked per booking; this conversation is not linked to a booking.
         </div>
       )}
+    </div>
+    {guest && (
+      <aside className="hidden xl:block rounded-lg border border-line-soft bg-surface px-4 py-4">
+        <ContextPanel extras={guest} onLink={link} />
+      </aside>
+    )}
+    {guest && sheet && (
+      <Modal open onOpenChange={setSheet} ariaLabel="Booking and tasks">
+        <ModalHeader title="Booking & tasks" onClose={() => setSheet(false)} />
+        <ModalBody><ContextPanel extras={guest} onLink={link} /></ModalBody>
+      </Modal>
+    )}
+    {linking && <LinkBookingModal threadId={detail.id} onClose={() => setLinking(false)} act={run} />}
+    {taskFor && <TaskModal threadId={detail.id} messageId={taskFor} onClose={() => setTaskFor(null)} act={run} />}
     </div>
   );
 }

@@ -32,6 +32,7 @@ import {
 import { rateLimitConciergeMessage } from "./rate-limit";
 import { isAiConfigured, isAiDryRun } from "@/lib/env";
 import { parseAssistantResponse } from "./response-parser";
+import { isTakenOver } from "./takeover";
 
 const submitSchema = z.object({
   token: z.string().min(16),
@@ -39,6 +40,7 @@ const submitSchema = z.object({
 });
 
 const MAX_USER_MESSAGES_PER_SESSION = 12;
+const WITH_TEAM = "Your message is with our team, and a person will answer you here. If it is urgent, use the Emergency page.";
 
 export type ConciergeActionState =
   | null
@@ -116,8 +118,10 @@ export async function submitConciergeMessageAction(
   if (!sessionId) {
     return { ok: false, error: "Concierge is unavailable right now." };
   }
+  // A person has the chat: the message is stored for them and the AI says nothing.
+  const withPerson = await isTakenOver(sessionId);
   const userMsgs = await userMessageCount(sessionId);
-  if (userMsgs >= MAX_USER_MESSAGES_PER_SESSION) {
+  if (!withPerson && userMsgs >= MAX_USER_MESSAGES_PER_SESSION) {
     return {
       ok: false,
       error:
@@ -129,6 +133,52 @@ export async function submitConciergeMessageAction(
 
   // Pre-LLM safety check.
   const decision = shouldRefuseGuestAI(message);
+  const warnStaff = async (intent: NonNullable<typeof decision.intent>, reason: unknown) => {
+    await recordSecurityEvent({
+      eventType: "suspicious_access",
+      severity:
+        intent === "unsafe_activity" ||
+        intent === "owner_finance" ||
+        intent === "camera_access"
+          ? "high"
+          : "medium",
+      guestStayTokenId: stay.tokenId,
+      bookingId: stay.bookingId,
+      ipHash: hashIpForLog(ip) ?? null,
+      userAgent: ua,
+      metadata: { intent: intent, source: "guest_ai" },
+    });
+    if (
+      intent === "unsafe_activity" ||
+      intent === "ai_call_staff"
+    ) {
+      try {
+        await queueNotification({
+          recipientType: "role",
+          organizationId: stay.organizationId,
+          channel: "in_app",
+          templateKey: "guest_ai.safety_attention",
+          title: "Concierge AI flagged a safety-related question",
+          body: `Token ${stay.bookingCode} · intent: ${intent}`,
+          payload: {
+            recipientRole: "concierge",
+            sessionId,
+            intent: intent,
+          },
+          priority: "high",
+          dedupeKey: `guest_ai_safety:${sessionId}:${intent}`,
+        });
+      } catch {
+        // best-effort
+      }
+    }
+  };
+  if (withPerson) {
+    await appendMessage({ sessionId, role: "user", content: message, safetyStatus: "ok" });
+    // Staff are still warned about an unsafe question; only the answer is left to the person.
+    if (decision.refuse && decision.intent) await warnStaff(decision.intent, decision.reason);
+    return { ok: true, reply: WITH_TEAM, safetyStatus: "ok" };
+  }
   if (decision.refuse && decision.intent) {
     await appendMessage({
       sessionId,
@@ -155,44 +205,7 @@ export async function submitConciergeMessageAction(
       startedAt,
       finishedAt: new Date(),
     });
-    await recordSecurityEvent({
-      eventType: "suspicious_access",
-      severity:
-        decision.intent === "unsafe_activity" ||
-        decision.intent === "owner_finance" ||
-        decision.intent === "camera_access"
-          ? "high"
-          : "medium",
-      guestStayTokenId: stay.tokenId,
-      bookingId: stay.bookingId,
-      ipHash: hashIpForLog(ip) ?? null,
-      userAgent: ua,
-      metadata: { intent: decision.intent, source: "guest_ai" },
-    });
-    if (
-      decision.intent === "unsafe_activity" ||
-      decision.intent === "ai_call_staff"
-    ) {
-      try {
-        await queueNotification({
-          recipientType: "role",
-          organizationId: stay.organizationId,
-          channel: "in_app",
-          templateKey: "guest_ai.safety_attention",
-          title: "Concierge AI flagged a safety-related question",
-          body: `Token ${stay.bookingCode} · intent: ${decision.intent}`,
-          payload: {
-            recipientRole: "concierge",
-            sessionId,
-            intent: decision.intent,
-          },
-          priority: "high",
-          dedupeKey: `guest_ai_safety:${sessionId}:${decision.intent}`,
-        });
-      } catch {
-        // best-effort
-      }
-    }
+    await warnStaff(decision.intent, decision.reason);
     return {
       ok: true,
       reply: decision.message,
@@ -253,6 +266,9 @@ export async function submitConciergeMessageAction(
     rawText = fb.text;
     modelLabel = "deterministic-fallback";
   }
+
+  // Somebody may have taken the chat over while the answer was being written.
+  if (await isTakenOver(sessionId)) return { ok: true, reply: WITH_TEAM, safetyStatus: "ok" };
 
   const parsed2 = parseAssistantResponse(rawText ?? "");
   const sanitized = sanitizeGuestAIResponse(parsed2.text);

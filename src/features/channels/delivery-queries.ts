@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
+import { getWorkTools } from "@/features/workspace/tools";
 import { requireOrgId } from "@/features/auth/require-org";
 import { channelConnections } from "@/lib/db/schema/channel-manager";
 import { channelAlerts, channelVillaLinks } from "@/lib/db/schema/channel-delivery";
@@ -405,4 +406,17 @@ export async function getGoLivePreview(villaId: string, opts: { nights?: number;
       ),
     })),
   };
+}
+
+/** Null = the company has not switched the guest inbox on, or the villa is not connected. */
+export async function getVillaMessages(villaId: string): Promise<{ on: boolean } | null> {
+  const db = getDb();
+  if (!db) return null;
+  const organizationId = await requireOrgId();
+  if (!(await getWorkTools(organizationId)).guestInbox) return null;
+  const [link] = await db
+    .select({ at: channelVillaLinks.messagesEnabledAt })
+    .from(channelVillaLinks)
+    .where(and(eq(channelVillaLinks.villaId, villaId), eq(channelVillaLinks.organizationId, organizationId)));
+  return link ? { on: link.at !== null } : null;
 }

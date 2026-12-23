@@ -177,6 +177,17 @@ export interface TimelineEntry {
   /** delivery state when the source tracks it (sent / failed / pending ...). */
   deliveryStatus?: string | null;
   channel?: string | null;
+  /** Kept by messaging threads only. */
+  guest?: {
+    contentType: string;
+    origin: string | null;
+    error: string | null;
+    /** ISO time of a message waiting to leave. */
+    sendAfter: string | null;
+    translatedText: string | null;
+    translatedLanguage: string | null;
+    language: string | null;
+  };
 }
 
 /** Merge message + note streams into one chronological timeline. */
