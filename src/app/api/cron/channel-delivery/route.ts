@@ -8,11 +8,11 @@ export const runtime = "nodejs";
 export const maxDuration = 120;
 
 /** Runs every minute, so it leaves no trace while no company sells through channels. */
-async function run(request: NextRequest) {
+export async function GET(request: NextRequest) {
   if (verifyCronAuthFromRequest(request).ok && !(await hasDeliveryAccounts())) {
     return NextResponse.json({ ok: true, summary: "No company sells through channels yet." });
   }
   return handleCronJobRequest(request, "channel_delivery");
 }
 
-export { run as GET, run as POST };
+export const POST = GET;

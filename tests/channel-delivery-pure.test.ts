@@ -79,10 +79,10 @@ test("requests carry the last night, not the day after, and errors say whether t
 
 test("nights for a platform: own markup, closed dates per platform, typed price wins", () => {
   const bundle = {
-    base: { baseRateMinor: 10_000n, currency: "USD", minRateMinor: null, maxRateMinor: null },
-    seasons: [], weekdays: [], leadTime: [], occupancy: [], los: [], gap: [], events: [], minStay: [], closeOut: [],
+    ruleSet: { name: "Base", baseRateMinor: 10_000n, currency: "USD", minRateMinor: null, maxRateMinor: null },
+    dayOfWeek: [], occupancy: [], minStay: [], closeOut: [],
     channels: [],
-    stopSell: [{ id: "s", name: "s", startsOn: "2027-05-02", endsOn: "2027-05-02", channelKey: "airbnb", reason: "manual" }],
+    stopSell: [{ id: "s", name: "s", startsOn: "2027-05-02", endsOn: "2027-05-02", channelKey: "airbnb", reason: "manual", status: "active" }],
   };
   const run = (channelKey: string, overrides: Record<string, bigint> = {}) =>
     channelNights({ from: "2027-05-01", to: "2027-05-04", today: "2027-01-01", channelKey, bundle: bundle as never, overrides });

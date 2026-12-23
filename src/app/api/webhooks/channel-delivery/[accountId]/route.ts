@@ -31,7 +31,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     try {
       await pullChanges(accountId);
     } catch (err) {
-      logger.error("channel signal not handled", { area: "channel.webhook", accountId, error: err instanceof Error ? err.message : String(err) });
+      logger.error("channel signal not handled", { area: "channel.webhook", accountId, organizationId: account.organizationId, error: err instanceof Error ? err.message : String(err) });
     }
   });
   return NextResponse.json({ ok: true });
