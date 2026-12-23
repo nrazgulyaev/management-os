@@ -77,6 +77,12 @@ export type GenerateInput = {
    * the monthly job must not bring back a statement somebody voided on purpose.
    */
   replaceVoided?: boolean;
+  /**
+   * The same computation for the rows dated up to `through`, written nowhere. Figures
+   * for part of a month are differences of two such runs, so the parts add up to the
+   * statement to the last minor unit. `fxUsdToIdr` keeps both runs on one rate.
+   */
+  preview?: { periodStart: string; periodEnd: string; through: string; fxUsdToIdr: number };
 };
 
 /** What the voided version left behind: nobody has issued, sent or acknowledged the new one. */
@@ -97,7 +103,14 @@ const REGENERATED_AFTER_VOID = {
 } as const;
 
 export type GenerateOutput =
-  | { ok: true; statementId: string; statementCode: string; created: boolean }
+  | {
+      ok: true;
+      statementId: string;
+      statementCode: string;
+      created: boolean;
+      /** Only of a preview. */
+      totals?: { grossRevenueMinor: bigint; netPayoutMinor: bigint; currency: string };
+    }
   | { ok: false; reason: string };
 
 /**
@@ -170,11 +183,13 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
   const db = getDb();
   if (!db) return { ok: false, reason: "db_missing" };
 
-  const [period] = await db
-    .select()
-    .from(statementPeriods)
-    .where(and(eq(statementPeriods.id, input.periodId), eq(statementPeriods.organizationId, input.organizationId)))
-    .limit(1);
+  const [period] = input.preview
+    ? [{ ...input.preview, label: "" }]
+    : await db
+        .select()
+        .from(statementPeriods)
+        .where(and(eq(statementPeriods.id, input.periodId), eq(statementPeriods.organizationId, input.organizationId)))
+        .limit(1);
   if (!period) return { ok: false, reason: "period_not_found" };
 
   // TENANCY (write-flow IDOR): the owner is the tenant boundary for a
@@ -196,6 +211,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
   // -----------------------------------------------------------------
   const periodStart = period.periodStart;
   const periodEnd = period.periodEnd;
+  /** The last date whose rows count. */
+  const upTo = input.preview?.through ?? periodEnd;
 
   // TENANCY/VISIBILITY: the owner-portal statements list filters
   // `period_month IS NOT NULL` (and orders by it), so a statement created
@@ -315,7 +332,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
   // fallback. The net-to-owner-USD conversion in section 3b reuses this value.
   const { getUsdToIdr } = await import("@/features/integrations/fx-service");
   const fxUsdToIdr =
-    (await getUsdToIdr().catch(() => FX_USD_TO_IDR_FALLBACK)) || FX_USD_TO_IDR_FALLBACK;
+    input.preview?.fxUsdToIdr ??
+    ((await getUsdToIdr().catch(() => FX_USD_TO_IDR_FALLBACK)) || FX_USD_TO_IDR_FALLBACK);
 
   // -----------------------------------------------------------------
   // 2) Pull source rows for the period
@@ -346,7 +364,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             eq(revenueLines.currency, currency),
             inArray(revenueLines.villaId, villaIds),
             gte(revenueLines.serviceDate, periodStart),
-            lte(revenueLines.serviceDate, periodEnd),
+            lte(revenueLines.serviceDate, upTo),
           ),
         )
     : [];
@@ -361,7 +379,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             eq(revenueLines.currency, currency),
             inArray(revenueLines.projectId, projectIds),
             gte(revenueLines.serviceDate, periodStart),
-            lte(revenueLines.serviceDate, periodEnd),
+            lte(revenueLines.serviceDate, upTo),
           ),
         )
     : [];
@@ -379,7 +397,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             eq(feeLines.currency, currency),
             inArray(feeLines.villaId, villaIds),
             gte(feeLines.feeDate, periodStart),
-            lte(feeLines.feeDate, periodEnd),
+            lte(feeLines.feeDate, upTo),
           ),
         )
     : [];
@@ -394,7 +412,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             eq(feeLines.currency, currency),
             inArray(feeLines.projectId, projectIds),
             gte(feeLines.feeDate, periodStart),
-            lte(feeLines.feeDate, periodEnd),
+            lte(feeLines.feeDate, upTo),
           ),
         )
     : [];
@@ -415,7 +433,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             eq(expenseLines.currency, currency),
             inArray(expenseLines.villaId, villaIds),
             gte(expenseLines.expenseDate, periodStart),
-            lte(expenseLines.expenseDate, periodEnd),
+            lte(expenseLines.expenseDate, upTo),
             eq(expenseLines.ownerChargeable, true),
           ),
         )
@@ -431,7 +449,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             eq(expenseLines.currency, currency),
             inArray(expenseLines.projectId, projectIds),
             gte(expenseLines.expenseDate, periodStart),
-            lte(expenseLines.expenseDate, periodEnd),
+            lte(expenseLines.expenseDate, upTo),
             eq(expenseLines.allocationScope, "project_pool"),
             eq(expenseLines.ownerChargeable, true),
           ),
@@ -450,7 +468,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             eq(taxLines.currency, currency),
             inArray(taxLines.villaId, villaIds),
             gte(taxLines.taxDate, periodStart),
-            lte(taxLines.taxDate, periodEnd),
+            lte(taxLines.taxDate, upTo),
           ),
         )
     : [];
@@ -466,7 +484,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             eq(reserveMovements.currency, currency),
             inArray(reserveMovements.villaId, villaIds),
             gte(reserveMovements.movementDate, periodStart),
-            lte(reserveMovements.movementDate, periodEnd),
+            lte(reserveMovements.movementDate, upTo),
           ),
         )
     : [];
@@ -487,7 +505,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             eq(managementFeeLines.currency, currency),
             inArray(managementFeeLines.villaId, villaIds),
             gte(managementFeeLines.feeDate, periodStart),
-            lte(managementFeeLines.feeDate, periodEnd),
+            lte(managementFeeLines.feeDate, upTo),
           ),
         )
     : [];
@@ -618,6 +636,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
          WHERE b.villa_id = ${villaId}::uuid
            AND b.status IN ('confirmed','checked_in','checked_out')
            AND date_trunc('month', b.check_in)::date = ${periodMonth}::date
+           AND b.check_in <= ${upTo}::date
          ORDER BY b.check_in ASC
       `);
 
@@ -692,6 +711,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
            WHERE t.organization_id = ${input.organizationId}::uuid
              AND t.project_id = ${projectId}::uuid
              AND date_trunc('month', t.transaction_date)::date = ${periodMonth}::date
+             AND t.transaction_date <= ${upTo}::date
              AND c.category_type IN ('opex','capex','cogs')
              AND c.category_type <> 'corporate_event'
              AND t.direction = 'outflow'
@@ -779,6 +799,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
              AND el.owner_chargeable = true
              AND el.cost_bearer IN ('owner','shared_pool')
              AND date_trunc('month', el.expense_date)::date = ${periodMonth}::date
+             AND el.expense_date <= ${upTo}::date
            ORDER BY el.expense_date ASC
            LIMIT 200
         `);
@@ -850,6 +871,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
                AND el.allocation_scope = 'project_pool'
                AND el.cost_bearer = 'shared_pool'
                AND date_trunc('month', el.expense_date)::date = ${periodMonth}::date
+               AND el.expense_date <= ${upTo}::date
              ORDER BY el.expense_date ASC
              LIMIT 200
           `);
@@ -1284,6 +1306,10 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
     0n,
   );
   assertStatementLinesMatchNet(linesSignedTotalMinor, netPayoutMinor);
+
+  if (input.preview) {
+    return { ok: true, statementId: "", statementCode: "", created: false, totals: { grossRevenueMinor, netPayoutMinor, currency } };
+  }
 
   // -----------------------------------------------------------------
   // 3b) FX snapshot + net-to-owner in USD (MISSING-USD fix).

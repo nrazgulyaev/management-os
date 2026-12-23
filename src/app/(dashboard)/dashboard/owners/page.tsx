@@ -219,6 +219,9 @@ export default async function OwnersPage() {
         </div>
         <div className="actions">
           <SourceBadge source={source} />
+          <Link href="/dashboard/owners/weekly" className="btn btn-ghost btn-sm min-h-11">
+            Weekly summary
+          </Link>
           <OnboardOwnerLauncher availableVillas={availableVillas} />
         </div>
       </div>

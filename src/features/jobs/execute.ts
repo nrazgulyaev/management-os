@@ -130,6 +130,7 @@ import { runConciergeCommitmentsJob } from "./concierge-commitments-job";
 import { runTurnoverSlaJob } from "@/features/operations/turnover-sla-job";
 import { runTrialExpiryReminderJob } from "./trial-expiry-reminder-job";
 import { runComplianceExpiryAlertsJob } from "@/features/compliance/job";
+import { runOwnerWeeklySummariesJob } from "./owner-weekly-summaries-job";
 import { runIdentityDocsRetentionJob } from "./identity-docs-retention-job";
 import { ensureDefaultJobDefinitions } from "./services";
 import { acquireJobLock, releaseJobLock } from "./locks";
@@ -290,6 +291,7 @@ export const KNOWN_JOBS = new Set([
   "compliance_expiry_alerts",
   // Identity-document retention purge (Wave 11)
   "identity_docs_retention",
+  "owner_weekly_summaries",
 ]);
 
 export type JobKey =
@@ -406,7 +408,8 @@ export type JobKey =
   | "trial_status"
   | "trial_expiry_reminder"
   | "compliance_expiry_alerts"
-  | "identity_docs_retention";
+  | "identity_docs_retention"
+  | "owner_weekly_summaries";
 
 /**
  * Dispatch table — maps job key to runner. Cron routes call into this
@@ -698,6 +701,8 @@ export async function executeJob(
         return runTrialExpiryReminderJob(handle);
       case "compliance_expiry_alerts":
         return runComplianceExpiryAlertsJob(handle);
+      case "owner_weekly_summaries":
+        return runOwnerWeeklySummariesJob(handle);
       case "identity_docs_retention":
         return runIdentityDocsRetentionJob(handle);
       default:

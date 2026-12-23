@@ -638,6 +638,12 @@
       "path": "/api/cron/dev-os-daily-construction-digest",
       "requestMethod": "GET"
     },
+    "owner-weekly-summaries": {
+      "schedule": "0 8 * * 1",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/owner-weekly-summaries",
+      "requestMethod": "GET"
+    },
     "dev-os-manager-performance-recompute": {
       "schedule": "0 4 * * 1",
       "timezone": "Asia/Makassar",
