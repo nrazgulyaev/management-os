@@ -164,6 +164,21 @@ function toCredentials(input: CreatePaymentConnectionInput): PaymentCredentials 
   }
 }
 
+const FIELD_LABELS: Record<string, string> = {
+  accountName: "Account label",
+  secretKey: "Secret key",
+  callbackToken: "Callback verification token",
+  publishableKey: "Publishable key",
+  webhookSecret: "Webhook signing secret",
+  accountId: "Connect account ID",
+  apiToken: "API token",
+  profileId: "Profile ID",
+  clientId: "Client ID",
+  clientSecret: "Client secret",
+  label: "Description",
+  mode: "Mode",
+};
+
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
@@ -181,9 +196,20 @@ export async function createPaymentConnectionAction(input: {
   }
   const parsed = createConnectionSchema.safeParse(input.data);
   if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const field = FIELD_LABELS[String(issue?.path[0])];
     return {
       ok: false,
-      error: parsed.error.issues[0]?.message ?? "Invalid form input",
+      error: field ? `${field}: ${issue.message}` : (issue?.message ?? "Invalid form input"),
+    };
+  }
+  if (
+    parsed.data.provider === "xendit" &&
+    parsed.data.secretKey.startsWith("xnd_development_") !== (parsed.data.mode === "test")
+  ) {
+    return {
+      ok: false,
+      error: "Mode does not match the key: xnd_development_ keys are Test, xnd_production_ keys are Live.",
     };
   }
   const db = requireDb();
@@ -193,7 +219,7 @@ export async function createPaymentConnectionAction(input: {
   const externalAccountId = externalAccountIdFor(parsed.data);
 
   const [existing] = await db
-    .select({ id: paymentProcessorConnections.id })
+    .select({ id: paymentProcessorConnections.id, status: paymentProcessorConnections.status })
     .from(paymentProcessorConnections)
     .where(
       and(
@@ -203,31 +229,48 @@ export async function createPaymentConnectionAction(input: {
       ),
     )
     .limit(1);
-  if (existing) {
+  if (existing?.status === "active") {
     return {
       ok: false,
-      error: `A ${parsed.data.provider} connection for ${externalAccountId} already exists.`,
+      error: `A ${parsed.data.provider} connection for ${externalAccountId} already exists and works. Disconnect it first, or use another account label.`,
     };
   }
 
-  const [row] = await db
-    .insert(paymentProcessorConnections)
-    .values({
-      organizationId: input.organizationId,
-      provider: parsed.data.provider,
-      externalAccountId,
-      accountName: parsed.data.accountName,
-      mode: parsed.data.mode,
-      // Encrypted at rest (AES-256-GCM via STAY_LINK_KMS_SECRET). Read
-      // back through openCredentials() which also handles legacy rows.
-      credentials: sealCredentials(credentials) as never,
-      status: "pending",
-      connectedBy: me?.id ?? null,
-      connectedAt: new Date(),
-    })
-    .returning({ id: paymentProcessorConnections.id });
+  const values = {
+    accountName: parsed.data.accountName,
+    mode: parsed.data.mode,
+    // Encrypted at rest (AES-256-GCM via STAY_LINK_KMS_SECRET). Read
+    // back through openCredentials() which also handles legacy rows.
+    credentials: sealCredentials(credentials) as never,
+    status: "pending" as const,
+    connectedBy: me?.id ?? null,
+    connectedAt: new Date(),
+  };
+  // A connection that never passed its test, or was disconnected, takes the
+  // newly typed keys; otherwise one typo would block the label for good.
+  const [row] = existing
+    ? await db
+        .update(paymentProcessorConnections)
+        .set({ ...values, archivedAt: null, archiveReason: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(paymentProcessorConnections.id, existing.id),
+            eq(paymentProcessorConnections.organizationId, orgId),
+          ),
+        )
+        .returning({ id: paymentProcessorConnections.id })
+    : await db
+        .insert(paymentProcessorConnections)
+        .values({
+          ...values,
+          organizationId: orgId,
+          provider: parsed.data.provider,
+          externalAccountId,
+        })
+        .returning({ id: paymentProcessorConnections.id });
 
   await recordAuditEvent({
+    organizationId: orgId,
     actorUserId: me?.id ?? null,
     action: "payments.connection.create",
     entityType: "payment_processor_connection",
@@ -292,6 +335,7 @@ export async function testPaymentConnectionAction(args: {
         ),
       );
     await recordAuditEvent({
+      organizationId: orgId,
       actorUserId: me?.id ?? null,
       action: "payments.connection.test_failed",
       entityType: "payment_processor_connection",
@@ -326,6 +370,7 @@ export async function testPaymentConnectionAction(args: {
     );
 
   await recordAuditEvent({
+    organizationId: orgId,
     actorUserId: me?.id ?? null,
     action: "payments.connection.test",
     entityType: "payment_processor_connection",
@@ -386,6 +431,7 @@ export async function disconnectPaymentConnectionAction(args: {
     );
 
   await recordAuditEvent({
+    organizationId: orgId,
     actorUserId: me?.id ?? null,
     action: "payments.connection.disconnect",
     entityType: "payment_processor_connection",
