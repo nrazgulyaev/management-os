@@ -197,6 +197,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: "/dashboard/finance/statement-settings", label: "Statement settings" },
       { href: "/dashboard/finance/expenses", label: "Expenses" },
       { href: "/dashboard/finance/payouts", label: "Owner payouts" },
+      { href: "/dashboard/finance/payout-matching", label: "Platform payouts" },
       { href: "/dashboard/finance/disputes", label: "Owner disputes" },
       { href: "/dashboard/finance/transparency", label: "Statement transparency" },
       { href: "/dashboard/finance/material-usage", label: "Material usage bridge" },

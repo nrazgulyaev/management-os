@@ -132,6 +132,7 @@ import { runTrialExpiryReminderJob } from "./trial-expiry-reminder-job";
 import { runComplianceExpiryAlertsJob } from "@/features/compliance/job";
 import { runOwnerWeeklySummariesJob } from "./owner-weekly-summaries-job";
 import { runIdentityDocsRetentionJob } from "./identity-docs-retention-job";
+import { forgetPayoutRows } from "@/features/payout-matching/service";
 import { ensureDefaultJobDefinitions } from "./services";
 import { acquireJobLock, releaseJobLock } from "./locks";
 import { recordSecurityEvent } from "@/features/security-baseline/security-events";
@@ -640,6 +641,8 @@ export async function executeJob(
       case "channel_conflict_detector":
         return runChannelConflictDetector(handle);
       case "channel_commission_reconciliation":
+        // Uploaded payout rows are kept for a limited time only.
+        await forgetPayoutRows();
         return runChannelCommissionReconciliation(handle);
       case "messaging_inbound_poll":
         return runMessagingInboundPoll(handle);
