@@ -53,6 +53,9 @@ export default async function DirectBookingsHub() {
         subtitle="Inbound enquiries become holds, deposits, and confirmed stays — every step reconciled against the channel calendar."
         actions={
           <>
+            <Link href="/dashboard/direct-bookings/site" className="btn btn-secondary btn-sm">
+              Booking site →
+            </Link>
             <Link
               href="/dashboard/direct-bookings/reconciliation"
               className="btn btn-secondary btn-sm"

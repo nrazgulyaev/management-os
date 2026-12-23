@@ -24,6 +24,7 @@ export default function robots(): MetadataRoute.Robots {
         "/no-product-access",
       ],
     },
-    sitemap: `https://${host}/sitemap.xml`,
+    // The second lists company booking sites that asked to be shown.
+    sitemap: [`https://${host}/sitemap.xml`, `https://${host}/book/sitemap.xml`],
   };
 }

@@ -1,3 +1,4 @@
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import Link from "next/link";
 import { Kpi, Card } from "@/components/dashboard/primitives";
 import {
@@ -97,6 +98,10 @@ export default async function BookingsPage({
     listGuests().catch(() => []),
   ]);
 
+  const ctx = await getCurrentUserContext();
+  // The same rule as on the booking itself: cleaners and technicians see stays, not what they cost.
+  const seesMoney = hasPermission(ctx, "finance.read") || hasPermission(ctx, "bookings.write");
+
   const NIGHTS = 14;
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
@@ -183,11 +188,13 @@ export default async function BookingsPage({
           sub="across your villas"
           tone="success"
         />
-        <Kpi
-          label="7d gross"
-          value={kpis && kpis.gross7dUsdMinor > 0n ? fmtIdrFromUsd(kpis.gross7dUsdMinor) : "—"}
-          sub="last 7 days"
-        />
+        {seesMoney && (
+          <Kpi
+            label="7d gross"
+            value={kpis && kpis.gross7dUsdMinor > 0n ? fmtIdrFromUsd(kpis.gross7dUsdMinor) : "—"}
+            sub="last 7 days"
+          />
+        )}
         <Kpi
           label="Auto-reply rate"
           value="—"
@@ -209,7 +216,7 @@ export default async function BookingsPage({
             checkIn: b.checkIn,
             checkOut: b.checkOut,
             nights: b.nights,
-            grossUsdFormatted: fmtUsdMinor(b.grossUsdMinor),
+            grossUsdFormatted: seesMoney ? fmtUsdMinor(b.grossUsdMinor) : null,
             status: b.status,
           }))}
           initialActive={initialActive}

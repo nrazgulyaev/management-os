@@ -213,6 +213,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: "/dashboard/owner-intelligence", label: "Owner intelligence" },
       { href: "/dashboard/pricing", label: "Dynamic pricing" },
       { href: "/dashboard/direct-bookings", label: "Direct bookings" },
+      { href: "/dashboard/direct-bookings/site", label: "Booking site" },
       { href: "/dashboard/guest-journey", label: "Guest journey" },
       { href: "/dashboard/service-fulfilment", label: "Service fulfilment" },
     ],

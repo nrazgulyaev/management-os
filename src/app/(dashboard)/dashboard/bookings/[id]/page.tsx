@@ -603,6 +603,8 @@ export default async function BookingDetailPage({
   const stayMoney = hasPermission(ctx, "direct_booking.deposit.read")
     ? await safeQuery("booking.stayMoney", requireOrgId().then((org) => getStayMoney(org, { bookingId: id })), null, 8000)
     : null;
+  // Cleaners, technicians and security read bookings; what they cost is not theirs to see.
+  const seesMoney = hasPermission(ctx, "finance.read") || hasPermission(ctx, "bookings.write");
   const m = makeMoney(b.currency);
   const pax = (b.adults ?? 0) + (b.children ?? 0);
   const hasPax = b.adults !== null || b.children !== null;
@@ -795,7 +797,7 @@ export default async function BookingDetailPage({
 
       <CommitmentsPanel bookingId={b.id} />
 
-      {chargesPanel(b, chargeLines)}
+      {seesMoney && chargesPanel(b, chargeLines)}
 
       <DetailRelated eyebrow="Also see" items={related} />
     </div>
@@ -1082,7 +1084,7 @@ export default async function BookingDetailPage({
                 · {b.adults ?? 0} adults + {b.children ?? 0} children
               </span>
             )}
-            <span>· {m.compact(b.grossAmount)} gross</span>
+            {seesMoney && <span>· {m.compact(b.grossAmount)} gross</span>}
           </>
         }
         actions={
@@ -1103,7 +1105,7 @@ export default async function BookingDetailPage({
               </button>
             )}
             <ExtendStayButton bookingId={b.id} checkIn={b.checkIn} checkOut={b.checkOut} />
-            <AddChargeButton bookingId={b.id} currency={b.currency} />
+            {seesMoney && <AddChargeButton bookingId={b.id} currency={b.currency} />}
             <Link className="btn btn-secondary btn-sm" href={`/dashboard/bookings/${b.id}/guest-stay`}>
               Guest stay →
             </Link>
@@ -1115,18 +1117,16 @@ export default async function BookingDetailPage({
         <BookingDetailTabs
           tabs={[
             { id: "overview", label: "Overview" },
-            {
-              id: "charges",
-              label: "Charges",
-              count: chargeLines.length > 0 ? chargeLines.length : chargeLineCount(b),
-            },
+            ...(seesMoney
+              ? [{ id: "charges", label: "Charges", count: chargeLines.length > 0 ? chargeLines.length : chargeLineCount(b) }]
+              : []),
             { id: "guests", label: "Guests", count: namedCount },
             { id: "activity", label: "Activity", count: timeline.length },
             { id: "docs", label: "Documents", count: docs.length },
           ]}
           panels={{
             overview: overviewPanel,
-            charges: chargesTabPanel,
+            ...(seesMoney ? { charges: chargesTabPanel } : {}),
             guests: guestsPanel,
             activity: activityPanel,
             docs: documentsPanel,
