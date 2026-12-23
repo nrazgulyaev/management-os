@@ -65,7 +65,8 @@ async function readThreads(org: string, onlyId?: string): Promise<RawConversatio
         FROM conversation_threads t
         LEFT JOIN contacts c ON c.id = t.contact_id AND coalesce(c.organization_id, ${orgOfContact(sql`c.id`)}) = ${org}
         LEFT JOIN LATERAL (
-          SELECT m.content_text, m.direction, m.sender_user_id, m.channel
+          -- What was written on the platform itself was written by our side.
+          SELECT m.content_text, m.direction, coalesce(m.sender_user_id::text, nullif(m.origin, 'auto_reply')) AS sender_user_id, m.channel
             FROM conversation_messages m
            WHERE m.thread_id = t.id AND m.organization_id = ${org}
              AND m.status NOT IN ('scheduled','cancelled') AND m.content_type <> 'system'

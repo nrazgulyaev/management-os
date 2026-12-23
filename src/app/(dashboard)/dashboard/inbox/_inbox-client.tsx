@@ -85,7 +85,7 @@ export function ConversationPane({
 
   async function run(fn: () => Promise<{ ok: true } | { ok: false; error: string }>, done?: string) {
     setBusy(true); setMsg(null);
-    const res = await fn();
+    const res = await fn().catch(() => ({ ok: false as const, error: "That did not work. Check your connection and try again." }));
     if (!res.ok) setError(res.error); else { setError(null); if (done) setMsg(done); }
     await load();
     router.refresh();
