@@ -1,3 +1,4 @@
+import { stayMoment } from "@/lib/stay-dates";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -104,15 +105,12 @@ export default async function RequestsPage({
         <div className="flex items-center justify-between text-[10px] text-ink-tertiary tabular-nums">
           <span>
             Sent{" "}
-            {new Date(r.createdAt).toISOString().slice(0, 16).replace("T", " ")}
+            {stayMoment(r.createdAt)}
           </span>
           {r.lastUpdateAt && r.lastUpdateAt !== r.createdAt && (
             <span>
               Updated{" "}
-              {new Date(r.lastUpdateAt)
-                .toISOString()
-                .slice(0, 16)
-                .replace("T", " ")}
+              {stayMoment(r.lastUpdateAt)}
             </span>
           )}
         </div>

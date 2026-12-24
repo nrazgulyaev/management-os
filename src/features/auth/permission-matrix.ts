@@ -79,6 +79,7 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
     "director",
     "operations_manager",
     "property_manager",
+    "booking_manager",
     "concierge",
   ],
   "channels.read": INTERNAL_ROLES,

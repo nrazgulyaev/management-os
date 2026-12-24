@@ -1,8 +1,10 @@
+import { stayMoment } from "@/lib/stay-dates";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { GuestShell } from "@/components/layout/guest-shell";
+import { StayShell } from "@/components/layout/stay-shell";
+import { StayHeader } from "@/components/stay/stay-ui";
 import { Badge } from "@/components/ui/badge";
 import { getGuestStaySummaryByToken } from "@/features/guest-stays/services";
 import { rateLimitStayTokenAccess } from "@/features/guest-stays/rate-limit";
@@ -63,26 +65,17 @@ export default async function GuestServiceOrderDetailPage({
   );
 
   return (
-    <GuestShell
+    <StayShell
+      basePath={`/stay/${token}`}
       villaName={villaLabel}
       dates={`${stay.checkIn} → ${stay.checkOut}`}
     >
       <div className="flex flex-col gap-8">
-        <Link
-          href={`/stay/${token}/services/orders`}
-          className="inline-flex items-center gap-1.5 text-xs text-ink-tertiary hover:text-ink"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Your requests
-        </Link>
-        <header className="flex flex-col gap-2">
-          <span className="text-[11px] uppercase tracking-widest text-ink-tertiary">
-            Service request
-          </span>
-          <h1 className="text-display text-2xl md:text-3xl font-medium text-ink">
-            {detail.service?.name ?? "Service"}
-          </h1>
-          <Badge tone={guest.tone}>{guest.label}</Badge>
-        </header>
+        <StayHeader
+          title={detail.service?.name ?? "Service"}
+          backHref={`/stay/${token}/services/orders`}
+          badge={<Badge tone={guest.tone}>{guest.label}</Badge>}
+        />
 
         <section className="flex flex-col gap-3">
           <SectionHead eyebrow="Details" title="What you asked for" />
@@ -109,14 +102,14 @@ export default async function GuestServiceOrderDetailPage({
             />
             {f.scheduledFor && (
               <Pair
-                label="Scheduled (UTC)"
-                value={f.scheduledFor.toISOString().slice(0, 16).replace("T", " ")}
+                label="Scheduled"
+                value={stayMoment(f.scheduledFor)}
               />
             )}
             {f.etaAt && (
               <Pair
-                label="ETA (UTC)"
-                value={f.etaAt.toISOString().slice(0, 16).replace("T", " ")}
+                label="Arrives"
+                value={stayMoment(f.etaAt)}
               />
             )}
           </dl>
@@ -168,7 +161,7 @@ export default async function GuestServiceOrderDetailPage({
           </section>
         )}
       </div>
-    </GuestShell>
+    </StayShell>
   );
 }
 

@@ -12,7 +12,7 @@ export function investorSections(strings: PortalStrings): PortalSection[] {
     {
       label: strings.navDashboard,
       items: [
-        { href: p, label: "Overview", exact: true },
+        { href: "/investor-portal", label: "Overview", exact: true },
         { href: "/investor-portal/dashboard", label: "Your position" },
         { href: "/investor-portal/requests", label: "My requests" },
         { href: "/investor-portal/wallet", label: strings.navWallet, hidden: true },

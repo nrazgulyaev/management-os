@@ -1,8 +1,10 @@
+import { stayMoment } from "@/lib/stay-dates";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { GuestShell } from "@/components/layout/guest-shell";
+import { StayShell } from "@/components/layout/stay-shell";
+import { StayHeader } from "@/components/stay/stay-ui";
 import { Badge } from "@/components/ui/badge";
 import { getStayByToken } from "@/features/guest-stays/services";
 import { canAccessStayWithoutVerification } from "@/features/guest-stays/verification";
@@ -141,17 +143,13 @@ export default async function RequestDetailPage({
   const villaLabel = stay.villaName ?? stay.villaCode ?? "your villa";
 
   return (
-    <GuestShell
+    <StayShell
+      basePath={`/stay/${token}`}
       villaName={villaLabel}
       dates={`${stay.checkIn} → ${stay.checkOut}`}
     >
       <div className="flex flex-col gap-6">
-        <Link
-          href={`/stay/${token}/requests`}
-          className="inline-flex items-center gap-1.5 text-xs text-ink-tertiary hover:text-ink"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Your requests
-        </Link>
+        <StayHeader title={detail.title} backHref={`/stay/${token}/requests`} />
 
         <header className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-3">
@@ -167,9 +165,6 @@ export default async function RequestDetailPage({
               </Badge>
             </span>
           </div>
-          <h1 className="text-display text-2xl md:text-3xl font-medium text-ink">
-            {detail.title}
-          </h1>
           {detail.handoff && (
             <RealtimeRequestClient
               token={token}
@@ -179,10 +174,7 @@ export default async function RequestDetailPage({
           )}
           <p className="text-[11px] text-ink-tertiary tabular-nums">
             Sent{" "}
-            {new Date(detail.createdAt)
-              .toISOString()
-              .slice(0, 16)
-              .replace("T", " ")}
+            {stayMoment(detail.createdAt)}
           </p>
         </header>
 
@@ -330,10 +322,7 @@ export default async function RequestDetailPage({
           <div className="rounded-xl border border-success/40 bg-success-weak/30 p-5 text-sm text-ink-secondary">
             This request was resolved on{" "}
             <span className="font-mono">
-              {new Date(detail.handoff.resolvedAt)
-                .toISOString()
-                .slice(0, 16)
-                .replace("T", " ")}
+              {stayMoment(detail.handoff.resolvedAt)}
             </span>
             . If anything else comes up, head back to the{" "}
             <Link
@@ -353,6 +342,6 @@ export default async function RequestDetailPage({
           Back to Concierge AI →
         </Link>
       </div>
-    </GuestShell>
+    </StayShell>
   );
 }

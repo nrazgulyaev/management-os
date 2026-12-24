@@ -36,7 +36,7 @@ export default async function EmergencyPage({
       <div className="flex flex-col gap-6">
         <StayHeader title="Help & contacts" backHref={`/stay/${token}`} />
         {summary.emergencyContacts.length === 0 ? (
-          <p className="rounded-[var(--r-md)] border border-dashed border-line-soft bg-muted/40 px-5 py-6 text-sm text-ink-tertiary">
+          <p className="stay-empty">
             Emergency contacts are being configured.
           </p>
         ) : (

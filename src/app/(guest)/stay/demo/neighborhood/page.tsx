@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { StayShell } from "@/components/layout/stay-shell";
+import { StayHeader } from "@/components/stay/stay-ui";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Map } from "lucide-react";
 import {
@@ -13,37 +14,11 @@ export default function StayDemoNeighborhoodPage() {
   return (
     <StayShell
       villaName={DEMO_STAY.villaName}
-      dates="25 Apr → 29 Apr · 4 nights"
+      dates="25 Apr → 29 Apr"
       basePath="/stay/demo"
     >
       <div className="flex flex-col gap-8">
-        <Link
-          href="/stay/demo"
-          className="inline-flex items-center gap-1.5 text-xs text-ink-tertiary hover:text-ink"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to your stay
-        </Link>
-
-        <header className="flex flex-col gap-2">
-          <Badge tone="gold">Demo only</Badge>
-          <div className="flex items-center gap-3">
-            <Map className="w-5 h-5 text-ink-secondary" />
-            <h1 className="text-display text-[28px] md:text-[36px] font-medium text-ink">
-              Neighborhood
-            </h1>
-          </div>
-          <p className="text-sm text-ink-secondary leading-relaxed max-w-prose">
-            Curated picks within walking distance. In production this opens
-            an interactive map; the demo shows the static list.
-          </p>
-        </header>
-
-        <section
-          aria-hidden
-          className="rounded-md border border-line-soft bg-canvas h-48 md:h-64 grid place-items-center text-xs text-ink-tertiary"
-        >
-          Map placeholder · production renders an interactive map
-        </section>
+        <StayHeader title="Nearby" backHref="/stay/demo" lead="Places our team likes, all within walking distance." />
 
         <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft">
           {DEMO_NEIGHBORHOOD.map((p) => (

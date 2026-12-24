@@ -29,7 +29,6 @@ export const DEMO_STAY = {
   wifi: {
     network: "Enso-Villa-S5",
     password: "demo-bali-2026",
-    note: "In production, Wi-Fi passwords are encrypted at rest and decrypted only inside this page.",
   },
   driverPhrase: {
     en: "Please take me to Enso Villa S5, Jalan Pantai Berawa, Canggu.",
@@ -164,7 +163,7 @@ export const DEMO_SERVICES: DemoServiceItem[] = [
     id: "private-chef",
     name: "Private chef",
     description: "4-course set menu or à la carte; book 24h ahead.",
-    priceLabel: "from Rp 1.2M / pax",
+    priceLabel: "Rp 1.2M / pax",
     category: "food",
   },
   {
@@ -178,7 +177,7 @@ export const DEMO_SERVICES: DemoServiceItem[] = [
     id: "in-villa-massage",
     name: "In-villa massage",
     description: "Two practitioners; book 3 hours ahead.",
-    priceLabel: "from Rp 450k / hr",
+    priceLabel: "Rp 450k / hr",
     category: "wellness",
   },
   {
@@ -252,7 +251,7 @@ export const DEMO_CONCIERGE_PROMPTS = [
 
 export const DEMO_CONCIERGE_REPLIES: Record<string, string> = {
   default:
-    "Demo concierge response. In production this is answered by Claude with retrieval over the villa guide, neighborhood, services catalog, and your stay context.",
+    "Happy to help. The concierge team will answer here in the chat.",
   dinner:
     "Mason Berawa is 8 minutes by foot — wood-fired Mediterranean, great chef's counter. Crate is closer (10 min) and better for casual / cash. Want me to book?",
   breakfast:

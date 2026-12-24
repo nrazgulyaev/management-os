@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { StayShell } from "@/components/layout/stay-shell";
+import { StayHeader } from "@/components/stay/stay-ui";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Sparkles } from "lucide-react";
 import {
@@ -21,30 +22,11 @@ export default function StayDemoServicesPage() {
   return (
     <StayShell
       villaName={DEMO_STAY.villaName}
-      dates="25 Apr → 29 Apr · 4 nights"
+      dates="25 Apr → 29 Apr"
       basePath="/stay/demo"
     >
       <div className="flex flex-col gap-8">
-        <Link
-          href="/stay/demo"
-          className="inline-flex items-center gap-1.5 text-xs text-ink-tertiary hover:text-ink"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to your stay
-        </Link>
-
-        <header className="flex flex-col gap-2">
-          <Badge tone="gold">Demo only</Badge>
-          <div className="flex items-center gap-3">
-            <Sparkles className="w-5 h-5 text-ink-secondary" />
-            <h1 className="text-display text-[28px] md:text-[36px] font-medium text-ink">
-              Services & experiences
-            </h1>
-          </div>
-          <p className="text-sm text-ink-secondary leading-relaxed max-w-prose">
-            Tap any service to open a demo order form. In production this
-            creates a real order and notifies the concierge team.
-          </p>
-        </header>
+        <StayHeader title="Services and experiences" backHref="/stay/demo" lead="Tap a service, choose a time, and the concierge confirms it." />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {DEMO_SERVICES.map((s) => (

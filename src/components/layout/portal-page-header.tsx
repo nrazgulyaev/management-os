@@ -6,6 +6,7 @@ export function PortalHeading({
   lead,
   actions,
   photo,
+  photoUrl,
   children,
 }: {
   title: React.ReactNode;
@@ -13,13 +14,15 @@ export function PortalHeading({
   actions?: React.ReactNode;
   /** File name in /public/os/bands, without the extension. */
   photo?: string;
+  /** A real picture that replaces the stock band. */
+  photoUrl?: string | null;
   /** Figures shown on glass at the bottom of the photo. */
   children?: React.ReactNode;
 }) {
   return (
     <header
       className={photo ? "portal-head photo" : "portal-head"}
-      style={photo ? ({ "--band": `url(/os/bands/${photo}.webp)` } as React.CSSProperties) : undefined}
+      style={photo ? ({ "--band": photoUrl ? `url(${JSON.stringify(photoUrl)})` : `url(/os/bands/${photo}.webp)` } as React.CSSProperties) : undefined}
     >
       <div className="txt">
         <h1>{title}</h1>

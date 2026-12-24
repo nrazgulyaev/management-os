@@ -41,7 +41,7 @@ export default async function HouseRulesPage({
             <MarkdownBlock source={section.bodyMd} />
           </section>
         ) : (
-          <p className="rounded-[var(--r-md)] border border-dashed border-line-soft bg-muted/40 px-5 py-6 text-sm text-ink-tertiary">
+          <p className="stay-empty">
             Your host hasn&apos;t published house rules for this villa yet.
           </p>
         )}

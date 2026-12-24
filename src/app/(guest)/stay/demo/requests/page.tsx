@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { StayShell } from "@/components/layout/stay-shell";
+import { StayHeader } from "@/components/stay/stay-ui";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, ListChecks } from "lucide-react";
 import {
@@ -13,30 +14,11 @@ export default function StayDemoRequestsPage() {
   return (
     <StayShell
       villaName={DEMO_STAY.villaName}
-      dates="25 Apr → 29 Apr · 4 nights"
+      dates="25 Apr → 29 Apr"
       basePath="/stay/demo"
     >
       <div className="flex flex-col gap-8">
-        <Link
-          href="/stay/demo"
-          className="inline-flex items-center gap-1.5 text-xs text-ink-tertiary hover:text-ink"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to your stay
-        </Link>
-
-        <header className="flex flex-col gap-2">
-          <Badge tone="gold">Demo only</Badge>
-          <div className="flex items-center gap-3">
-            <ListChecks className="w-5 h-5 text-ink-secondary" />
-            <h1 className="text-display text-[28px] md:text-[36px] font-medium text-ink">
-              Your requests
-            </h1>
-          </div>
-          <p className="text-sm text-ink-secondary leading-relaxed max-w-prose">
-            Three demo requests with timeline + replies. In production this
-            mirrors `guest_service_requests`.
-          </p>
-        </header>
+        <StayHeader title="Your requests" backHref="/stay/demo" lead="What you asked us for and where it stands." />
 
         <div className="flex flex-col gap-4">
           {DEMO_REQUESTS.map((r) => {

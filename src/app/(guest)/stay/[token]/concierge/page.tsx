@@ -91,7 +91,7 @@ export default async function ConciergePage({
           </div>
           {offline && (
             <Badge tone="warning">
-              Offline mode · using configured villa info only
+              Answers come from the villa guide
             </Badge>
           )}
         </header>

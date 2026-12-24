@@ -1,28 +1,19 @@
 import * as React from "react";
+import Link from "next/link";
+import { LifeBuoy } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { BrandFooter, BrandLogo } from "@/components/branding/org-branding";
 import { accentCssVars, type OrgBrand } from "@/lib/branding/branding-pure";
 import { StayTabBar } from "@/components/stay/stay-tabbar";
+import { stayDay } from "@/lib/stay-dates";
 
 /**
- * StayShellFrame — the guest stay portal chrome (mockup: lightened-hospitality
- * theme). Mobile-first public surface a guest opens via a magic link.
+ * The guest cabinet a guest opens from a personal link: header with the villa
+ * and a Help button, the page, five tabs at the bottom. `basePath` is
+ * `/stay/<token>` or `/stay/demo`.
  *
- * - data-product="guest" + data-surface="guest-stay" activate the airy
- *   hospitality token scope (sand canvas, lighter cream, terra accent,
- *   generous radii) without polluting the dashboard Layer-B palette.
- * - Sticky top app bar with the villa name + dates.
- * - Bottom tab bar (Stay · Services · Concierge · Explore · Guide) + a
- *   floating SOS button, both rendered by <StayTabBar> which tracks the
- *   active route and hides itself on the full-flow / concierge screens.
- *
- * `basePath` is `/stay/<token>` (or `/stay/demo`) — the tab bar links and
- * SOS target route under it. Generic public wrappers (e.g. the booking
- * hold flow) keep using <GuestShell>; this shell is stay-portal only.
- *
- * Pure + client-safe: the brand is passed in. Server pages use <StayShell>,
- * which resolves the brand from the stay token; client pages (the demo) pass
- * defaultBrand().
+ * Client-safe: the brand is passed in. Server pages use <StayShell>, which
+ * resolves it from the stay token.
  */
 export function StayShellFrame({
   children,
@@ -37,35 +28,27 @@ export function StayShellFrame({
   basePath: string;
   brand: OrgBrand;
 }) {
+  const when = dates?.replace(/\d{4}-\d{2}-\d{2}/g, stayDay).replace("→", "to").split(" · ")[0];
+  const line = [villaName, when].filter(Boolean).join(", ") || "Guest stay";
   return (
     <div
-      data-product="guest"
-      data-surface="guest-stay"
-      className="min-h-screen bg-canvas text-ink"
+      data-product="management"
+      data-surface="stay"
+      className="stay"
       style={brand.isCustom ? (accentCssVars(brand.accentHex) as React.CSSProperties) : undefined}
     >
-      <header className="sticky top-0 z-30 border-b border-line-soft bg-canvas/90 backdrop-blur">
-        <div className="max-w-[620px] mx-auto flex items-center justify-between px-6 h-14">
-          <BrandLogo
-            brand={brand}
-            href="/"
-            subtitle="Guest stay"
-            title="Arconique"
-            fallback={<Logo />}
-          />
-          {villaName && (
-            <div className="flex flex-col text-right leading-tight">
-              <span className="text-display text-[17px] text-ink">
-                {villaName}
-              </span>
-              {dates && (
-                <span className="text-[11px] text-ink-tertiary">{dates}</span>
-              )}
-            </div>
-          )}
+      <header className="stay-top">
+        <div>
+          <BrandLogo brand={brand} href={basePath} subtitle={line} title="Arconique" fallback={<Logo href={basePath} subtitle={line} title="Your stay" />} />
+          <Link href={`${basePath}/emergency`} className="btn stay-help">
+            <LifeBuoy size={18} aria-hidden="true" /> Help
+          </Link>
         </div>
       </header>
-      <main className="max-w-[620px] mx-auto px-6 py-7 pb-32">{children}</main>
+      <main>
+        {basePath === "/stay/demo" && <p className="stay-demo">Example stay with sample data. Nothing you do here is sent.</p>}
+        {children}
+      </main>
       <BrandFooter brand={brand} />
       <StayTabBar basePath={basePath} />
     </div>

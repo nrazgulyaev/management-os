@@ -43,7 +43,7 @@ export default async function NeighborhoodPage({
       <div className="flex flex-col gap-6">
         <StayHeader title="Nearby" backHref={`/stay/${token}`} />
         {byCategory.size === 0 ? (
-          <p className="rounded-[var(--r-md)] border border-dashed border-line-soft bg-muted/40 px-5 py-6 text-sm text-ink-tertiary">
+          <p className="stay-empty">
             Recommendations are being prepared.
           </p>
         ) : (

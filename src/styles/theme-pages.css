@@ -604,3 +604,57 @@ h2.field-group { cursor: default; }
 }
 .field-tab.on { background: var(--t-paper); color: var(--t-accent-deep); font-weight: 600; }
 .field-tab:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+
+/* ---------- 18. Guest cabinet --------------------------------- */
+
+.stay { min-height: 100dvh; background: var(--t-canvas); color: var(--t-ink); }
+.stay[style*="--accent"] { --t-accent: var(--accent); --t-accent-deep: var(--accent-deep); --t-accent-weak: var(--accent-weak); }
+.stay-top { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--t-canvas) 90%, transparent); backdrop-filter: blur(12px); }
+.stay-top > div, .stay > main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+.stay-top > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 68px; }
+.stay-top a:first-child { min-width: 0; }
+.stay-top a:first-child span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stay > main { padding-top: 8px; padding-bottom: 28px; min-height: calc(100dvh - 200px); }
+.stay > footer { max-width: 760px; padding: 0 16px 16px; }
+.stay::after { content: ""; display: block; height: 96px; }
+.stay .phone-tabs {
+  position: fixed; z-index: 40; inset: auto 12px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 2px;
+  max-width: 480px; margin: 0 auto; padding: 6px; border-radius: 24px; background: var(--t-hero);
+  box-shadow: 0 14px 34px -14px rgba(12, 32, 22, 0.6);
+}
+.stay .phone-tabs .rail-item { flex: 1 1 0; min-width: 0; min-height: 54px; }
+.stay .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border-radius: 999px; font-size: 15px; }
+.stay .stay-help { flex: none; background: var(--t-paper); color: var(--danger); border: 1px solid var(--t-line); }
+.stay-demo { margin: 0 0 12px; font-size: 14px; color: var(--t-ink-3); }
+.stay .portal-head.photo { min-height: 400px; padding: 22px; align-content: flex-end; }
+.stay .portal-head.photo .txt { flex-basis: 100%; }
+.stay .portal-head .txt p { font-size: 16px; }
+.stay .glass-row { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stay .glass { min-width: 0; }
+.stay-next, .stay-ask { padding: 24px 22px; border-radius: 24px; background: var(--t-paper); }
+:is(.stay-next, .stay-ask) h2 { margin: 0; font-family: var(--t-display); font-size: 27px; font-weight: 400; line-height: 1.12; }
+:is(.stay-next, .stay-ask) p { margin: 8px 0 18px; font-size: 16px; line-height: 1.5; color: var(--t-ink-3); max-width: 52ch; }
+.stay-next .btn { width: 100%; min-height: 52px; font-size: 16px; }
+.stay-ask { background: var(--t-second-weak); }
+.stay-ask > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.stay-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.stay-tiles a { display: flex; flex-direction: column; gap: 3px; padding: 18px; border-radius: 22px; background: var(--t-paper); }
+.stay-tiles svg { margin-bottom: 18px; color: var(--t-accent); }
+.stay-tiles b { font-size: 16px; font-weight: 600; }
+.stay-tiles span { font-size: 14px; line-height: 1.35; color: var(--t-ink-3); }
+.stay-tiles a:hover { background: var(--t-raised); }
+.stay :is(.stay-tiles a, .btn, .stay-head a):focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2px; }
+.stay-head { display: flex; align-items: flex-start; gap: 14px; padding-top: 8px; }
+.stay-head > a { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--t-paper); }
+.stay-head > div { min-width: 0; }
+.stay-head h1 { margin: 0; font-family: var(--t-display); font-size: clamp(30px, 6vw, 40px); font-weight: 400; line-height: 1.15; }
+.stay-head p { margin: 6px 0 0; font-size: 16px; line-height: 1.5; color: var(--t-ink-3); }
+.stay-empty { margin: 0; padding: 24px 22px; border-radius: 22px; background: var(--t-paper); font-size: 16px; line-height: 1.5; color: var(--t-ink-3); }
+.stay main :is(section, article, ul, li, a, div).bg-surface { border-radius: 22px; border-color: transparent; box-shadow: none; }
+.stay main :is(.text-xs, .text-sm, .text-\[11px\], .text-\[12px\]) { font-size: 14.5px; line-height: 1.5; }
+.stay main :is(input:not([type="checkbox"], [type="radio"]), select) { min-height: 48px; }
+.stay main :is(input, select, textarea) { font-size: 16px; }
+@media (min-width: 700px) {
+  .stay-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stay-next .btn { width: auto; }
+}
