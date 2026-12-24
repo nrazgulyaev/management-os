@@ -44,9 +44,8 @@ export async function StaffHero({
           {extraActions}
         </>
       }
-    >
-      {children}
-    </PortalHeading>
+    />
+    {children && <div className="day-cards">{children}</div>}
     </div>
   );
 }

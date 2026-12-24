@@ -5,14 +5,26 @@ import { CompanySwitcher } from "@/components/layout/company-switcher";
 import { DashboardMobileNav, DashboardSectionTabs, DashboardSidebar } from "@/components/dashboard/sidebar";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { countUnreadForCurrentUser } from "@/features/notifications/services";
-import { getCurrentUserContext } from "@/features/auth/permissions";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { canUseAppSwitcher } from "@/features/auth/products-access";
 import { getCurrentOrgTrial } from "@/features/billing/trial-services";
 import { TrialBanner } from "@/components/billing/trial-banner";
 import { PastDueBanner } from "@/components/billing/past-due-banner";
+import { QuickAdd } from "@/components/dashboard/quick-add";
 import { AppSwitcher } from "./app-switcher";
 import { AppMain } from "@/components/layout/app-main";
 import { humaniseRole } from "@/lib/role-display";
+
+/** What the Add button offers, with the permission each form asks for. */
+const QUICK_ADD = [
+  { href: "/dashboard/bookings/new", label: "Booking", permission: "bookings.write" },
+  { href: "/dashboard/operations/tasks/new", label: "Task", permission: "operations.write" },
+  { href: "/dashboard/guests/new", label: "Guest", permission: "guests.write" },
+  { href: "/dashboard/finance/expenses/new", label: "Expense", permission: "finance.write" },
+  { href: "/dashboard/procurement/requests/new", label: "Purchase request", permission: "procurement.write" },
+  { href: "/dashboard/villas/new", label: "Villa", permission: "villas.write" },
+  { href: "/dashboard/owners/new", label: "Owner", permission: "owners.write" },
+];
 
 /**
  * Sprint _handoff/ Task 5 — Mgmt OS dashboard shell.
@@ -64,8 +76,10 @@ export async function DashboardShell({
   let userName = "Operator";
   let userRole = "Manager";
   let userInitials = "AR";
+  let quickAdd: { href: string; label: string }[] = [];
   if (ctxRes.status === "fulfilled") {
     const ctx = ctxRes.value;
+    quickAdd = QUICK_ADD.filter((i) => hasPermission(ctx, i.permission)).map(({ href, label }) => ({ href, label }));
     if (ctx.appUser?.fullName) {
       userName = ctx.appUser.fullName;
       userInitials = computeInitials(ctx.appUser.fullName);
@@ -93,6 +107,7 @@ export async function DashboardShell({
           userInitials={userInitials}
           actions={
             <>
+              <QuickAdd items={quickAdd} />
               <CompanySwitcher />
               {canSwitch ? <AppSwitcher /> : null}
             </>

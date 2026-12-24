@@ -174,7 +174,7 @@ export default async function CfoAccountantPage() {
                 {cashStrip.map((p) => {
                   const heightPx = Math.max(
                     4,
-                    Math.round((Math.abs(p.netMinor) / cashScale) * 120),
+                    Math.round((Math.abs(p.netMinor) / cashScale) * 98),
                   );
                   const negative = p.netMinor < 0;
                   return (

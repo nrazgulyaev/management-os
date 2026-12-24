@@ -102,7 +102,7 @@ export function MarketingConnectionActions({ connectionId, status }: Props) {
   if (isArchived) {
     return (
       <div className="flex items-center gap-2">
-        <span className="text-xs text-stone-500">
+        <span className="text-xs text-ink-3">
           Connection archived — create a fresh one to reconnect.
         </span>
       </div>
@@ -115,7 +115,7 @@ export function MarketingConnectionActions({ connectionId, status }: Props) {
         type="button"
         onClick={runTest}
         disabled={pending}
-        className="text-sm px-3 py-1.5 rounded border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-50"
+        className="text-sm px-3 py-1.5 rounded-xl border border-line bg-surface hover:bg-surface-warm disabled:opacity-50"
       >
         {pending ? "…" : "Test connection"}
       </button>
@@ -128,7 +128,7 @@ export function MarketingConnectionActions({ connectionId, status }: Props) {
             ? "Connection must be active before syncing"
             : undefined
         }
-        className="text-sm px-3 py-1.5 rounded border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-50"
+        className="text-sm px-3 py-1.5 rounded-xl border border-line bg-surface hover:bg-surface-warm disabled:opacity-50"
       >
         Sync now
       </button>
@@ -136,7 +136,7 @@ export function MarketingConnectionActions({ connectionId, status }: Props) {
         type="button"
         onClick={runDisconnect}
         disabled={pending}
-        className="text-sm px-3 py-1.5 rounded border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:opacity-50"
+        className="text-sm px-3 py-1.5 rounded-xl border border-danger/40 bg-surface text-danger hover:bg-danger/10 disabled:opacity-50"
       >
         Disconnect
       </button>
@@ -144,10 +144,10 @@ export function MarketingConnectionActions({ connectionId, status }: Props) {
         <span
           className={`text-xs ${
             message.kind === "err"
-              ? "text-red-600"
+              ? "text-danger"
               : message.kind === "warn"
-                ? "text-amber-600"
-                : "text-emerald-700"
+                ? "text-warning"
+                : "text-success"
           }`}
         >
           {message.text}

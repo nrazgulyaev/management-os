@@ -91,7 +91,7 @@ export default async function MarketingConnectionsPage() {
                   <TD>
                     <Link
                       href={`/development-os/marketing/connections/${c.id}`}
-                      className="text-stone-700 hover:text-stone-900 hover:underline"
+                      className="text-ink-2 hover:text-ink hover:underline"
                     >
                       <HandoffBadge tone="soft">{humanize(c.provider)}</HandoffBadge>
                     </Link>

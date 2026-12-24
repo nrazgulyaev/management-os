@@ -64,7 +64,7 @@ export default async function AcceptInvitationPage({
   const { invitation, brand } = await loadInvitation(token);
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-2 bg-canvas">
+    <div data-product="management" className="invite min-h-screen grid lg:grid-cols-2 bg-canvas">
       <div className="flex flex-col px-6 md:px-12 lg:px-16 py-10">
         <BrandLogo brand={brand} href="/" subtitle="Owner" title="Arconique" fallback={<Logo />} />
         <div className="flex-1 flex items-center">
@@ -72,7 +72,7 @@ export default async function AcceptInvitationPage({
             <span className="text-label">Invitation</span>
             {!invitation ? (
               <>
-                <h1 className="text-display text-[40px] leading-[1.05] font-medium mt-4 text-ink">
+                <h1 className="portal-title mt-4">
                   This link is no longer valid
                 </h1>
                 <p className="mt-3 text-ink-secondary">
@@ -87,7 +87,7 @@ export default async function AcceptInvitationPage({
               </>
             ) : (
               <>
-                <h1 className="text-display text-[40px] leading-[1.05] font-medium mt-4 text-ink">
+                <h1 className="portal-title mt-4">
                   Welcome to {brand.displayName}
                 </h1>
                 <p className="mt-3 text-ink-secondary">
@@ -99,7 +99,7 @@ export default async function AcceptInvitationPage({
                   token={token}
                   email={invitation.email}
                 />
-                <p className="mt-6 text-xs text-stone-500">
+                <p className="mt-6 text-[13px] text-ink-3">
                   By accepting you agree to our{" "}
                   <Link href="/legal/terms" className="underline">
                     Terms
@@ -115,12 +115,10 @@ export default async function AcceptInvitationPage({
           </div>
         </div>
       </div>
-      <div className="hidden lg:flex bg-stone-50 items-center justify-center">
-        <div className="max-w-md text-center px-8">
-          <h2 className="font-display text-3xl text-stone-900 mb-3">
-            {brand.isCustom ? "Your owner portal" : "Operate together"}
-          </h2>
-          <p className="text-stone-600 leading-relaxed">
+      <div className="invite-photo hidden lg:flex">
+        <div>
+          <h2>{brand.isCustom ? "Your owner portal" : "Operate together"}</h2>
+          <p>
             {brand.isCustom ? (
               `Your villas, bookings and statements with ${brand.displayName}, in one place.`
             ) : (

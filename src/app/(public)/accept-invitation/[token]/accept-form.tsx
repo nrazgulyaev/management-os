@@ -38,44 +38,47 @@ export function AcceptForm({ token, email }: { token: string; email: string }) {
   return (
     <form action={submit} className="mt-8 space-y-4">
       <div>
-        <label className="text-sm text-ink-secondary block mb-1">Email</label>
+        <label htmlFor="invite-email" className="field-label">Email</label>
         <input
+          id="invite-email"
           type="email"
           value={email}
           readOnly
-          className="w-full rounded border border-stone-300 bg-stone-50 px-3 py-2 text-sm"
+          className="input"
         />
       </div>
       <div>
-        <label className="text-sm text-ink-secondary block mb-1">Your name</label>
+        <label htmlFor="invite-name" className="field-label">Your name</label>
         <input
           type="text"
+          id="invite-name"
           name="fullName"
           required
-          className="w-full rounded border border-stone-300 px-3 py-2"
+          className="input"
           placeholder="Jane Operator"
         />
       </div>
       <div>
-        <label className="text-sm text-ink-secondary block mb-1">Password</label>
+        <label htmlFor="invite-password" className="field-label">Password</label>
         <input
           type="password"
+          id="invite-password"
           name="password"
           required
           minLength={8}
-          className="w-full rounded border border-stone-300 px-3 py-2"
+          className="input"
           placeholder="At least 8 characters"
         />
       </div>
       {error && (
-        <p className="text-xs text-danger" role="alert">
+        <p className="text-sm text-danger" role="alert">
           {error}
         </p>
       )}
       <button
         type="submit"
         disabled={pending}
-        className="w-full bg-stone-900 text-white py-3 rounded hover:bg-stone-700 disabled:opacity-60"
+        className="btn btn-primary w-full min-h-[48px]"
       >
         {pending ? "Activating…" : "Accept invitation"}
       </button>

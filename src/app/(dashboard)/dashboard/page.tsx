@@ -44,9 +44,8 @@ import { getWorkTools } from "@/features/workspace/tools";
 import { redirect } from "next/navigation";
 import { baliGreeting } from "@/lib/greeting";
 import { roleHomeFor } from "@/features/workspace/role-home";
-import { DeskSection, deskAccess, RoleHomePage } from "@/components/dashboard/role-home";
+import { deskAccess, RoleHomePage, TodayBoard } from "@/components/dashboard/role-home";
 import { loadDesk } from "@/features/front-office/desk";
-import { DeskSkeleton } from "@/components/front-office/desk";
 import { DeskSwitch } from "@/components/front-office/desk-switch";
 import { getNext14NightsTimeline } from "@/features/bookings/bookings-cabinet-queries";
 import {
@@ -194,9 +193,7 @@ export default async function DashboardOverviewPage() {
           </>
         }
       />
-      <Suspense fallback={<DeskSkeleton />}>
-        <DeskSection desk={desk} access={access} />
-      </Suspense>
+      <TodayBoard desk={desk} access={access} cards={["arrivals", "departures", "cleaning", "guests"]} />
       <Suspense fallback={<p className="text-[13px] text-ink-tertiary">Loading the portfolio overview…</p>}>
         <Overview withDesk={{ after: desk }} />
       </Suspense>

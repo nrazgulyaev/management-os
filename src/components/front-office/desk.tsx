@@ -284,14 +284,6 @@ export function DeskBoard({ desk, access, only }: { desk: Desk; access: DeskAcce
       {desk.staffFailed && (
         <p role="alert" className="text-[13px] text-danger">The cleaner list could not be loaded. Reload the page to assign.</p>
       )}
-      {!only && <nav aria-label="Jump to" className="flex flex-wrap gap-2 mb-3">
-        {sections.map((s) => (
-          <a key={s.id} href={`#desk-${s.id}`} className="btn btn-secondary btn-sm min-h-[44px] inline-flex items-center gap-2">
-            {s.short}
-            <strong>{s.failed && s.rows.length === 0 ? "?" : s.rows.length}</strong>
-          </a>
-        ))}
-      </nav>}
       <div className="desk-grid grid gap-4 items-start xl:grid-cols-2">
         {sections.map((s) => (
           <div key={s.id} id={`desk-${s.id}`} className="scroll-mt-20 min-w-0">

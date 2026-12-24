@@ -3,10 +3,13 @@ import "server-only";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
+import { DayCards, DayCardsSkeleton } from "@/components/front-office/day-cards";
+import { WeekBoard } from "@/components/front-office/week-board";
 import { DeskBoard, DeskSkeleton } from "@/components/front-office/desk";
 import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
 import { hasPermission, type CurrentUserContext } from "@/features/auth/permissions";
 import { loadDesk, type Desk, type DeskAccess } from "@/features/front-office/desk";
+import { loadWeek } from "@/features/front-office/week";
 import { inboxAccess } from "@/features/inbox/inbox-access";
 import { listLowStockItems } from "@/features/inventory/services";
 import { listPurchaseRequests } from "@/features/procurement/services";
@@ -43,27 +46,38 @@ export async function DeskSection({ desk, access, only }: { desk: Promise<Desk>;
   return <DeskBoard desk={data} access={access} only={only} />;
 }
 
-const FIGURES: Record<DeskSectionId, { label: string; of: (d: Desk) => { n: number; failed: boolean } }> = {
-  arrivals: { label: "Arrivals", of: (d) => ({ n: d.arrivals.rows.length, failed: d.arrivals.failed }) },
-  departures: { label: "Departures", of: (d) => ({ n: d.departures.rows.length, failed: d.departures.failed }) },
-  cleaning: { label: "To clean", of: (d) => ({ n: d.cleaning.rows.length + d.cleaning.underArrivals, failed: d.cleaning.failed }) },
-  guests: { label: "Waiting for an answer", of: (d) => ({ n: d.guests.rows.length, failed: d.guests.failed }) },
-  channels: { label: "Channel problems", of: (d) => ({ n: d.channels.rows.length, failed: d.channels.failed }) },
-  conflicts: { label: "Double bookings", of: (d) => ({ n: d.conflicts.platform.length + d.conflicts.calendar.length, failed: d.conflicts.failed }) },
-  payments: { label: "Payments", of: (d) => ({ n: d.payments.rows.length, failed: d.payments.failed }) },
-  unpaid: { label: "Unpaid", of: (d) => ({ n: d.unpaid.rows.length, failed: d.unpaid.failed }) },
-};
-
-async function DeskFigures({ desk, ids }: { desk: Promise<Desk>; ids: DeskSectionId[] }) {
+async function TodayCards({ desk, ids }: { desk: Promise<Desk>; ids: DeskSectionId[] }) {
   const data = await desk.catch(() => null);
-  return ids.map((id) => {
-    const f = data && FIGURES[id].of(data);
-    return (
-      <a key={id} href={`#desk-${id}`}>
-        <GlassStat label={FIGURES[id].label} value={!f || f.failed ? "?" : f.n} />
-      </a>
-    );
+  return data && <DayCards desk={data} ids={ids} />;
+}
+
+/** The days ahead load after today's lists: today comes first. */
+export async function WeekSection({ after }: { after: Promise<unknown> }) {
+  await after.catch(() => null);
+  const week = await loadWeek().catch((e) => {
+    console.error("[dashboard] week failed", e);
+    return null;
   });
+  return week ? <WeekBoard week={week} /> : <p role="alert" className="mb-6 text-[14px] text-danger">The next 7 days could not be loaded.</p>;
+}
+
+/** Today in figures, then the lists, then the week. */
+export function TodayBoard({ desk, access, cards, only }: { desk: Promise<Desk>; access: DeskAccess; cards: DeskSectionId[]; only?: DeskSectionId[] }) {
+  return (
+    <>
+      <Suspense fallback={<DayCardsSkeleton n={cards.length} />}>
+        <TodayCards desk={desk} ids={cards} />
+      </Suspense>
+      <Suspense fallback={<DeskSkeleton />}>
+        <DeskSection desk={desk} access={access} only={only} />
+      </Suspense>
+      {access.bookings && (
+        <Suspense fallback={null}>
+          <WeekSection after={desk} />
+        </Suspense>
+      )}
+    </>
+  );
 }
 
 /** The first screen of one staff role: greeting, today's figures, today's work. */
@@ -95,7 +109,7 @@ export function RoleHomePage({
   const firstName = ctx.appUser?.fullName?.split(/\s+/)[0];
 
   return (
-    <>
+    <div className="role-home">
       <PortalHeading
         photo={home.photo}
         title={firstName ? `${baliGreeting()}, ${firstName}` : baliGreeting()}
@@ -106,17 +120,14 @@ export function RoleHomePage({
           </Link>
         ))}
       >
-        <Suspense fallback={null}>
-          {desk && <DeskFigures desk={desk} ids={visible.slice(0, 4)} />}
-          {stock && <StockFigures stock={stock} />}
-        </Suspense>
-      </PortalHeading>
-      <div className="mt-5">
-        {desk && (
-          <Suspense fallback={<DeskSkeleton />}>
-            <DeskSection desk={desk} access={narrow} only={visible} />
+        {stock && (
+          <Suspense fallback={null}>
+            <StockFigures stock={stock} />
           </Suspense>
         )}
+      </PortalHeading>
+      <div className="mt-5">
+        {desk && <TodayBoard desk={desk} access={narrow} cards={visible.slice(0, 4)} only={visible} />}
         {stock && (
           <Suspense fallback={<p className="text-[14px] text-ink-tertiary">Loading stock…</p>}>
             <StockLists stock={stock} />
@@ -124,7 +135,7 @@ export function RoleHomePage({
         )}
       </div>
       {children?.(desk ?? Promise.resolve())}
-    </>
+    </div>
   );
 }
 

@@ -81,7 +81,7 @@ export default async function OwnerDashboardPage() {
     <div className="flex flex-col gap-8 md:gap-10">
       <StaffHero photo="villa-pool" title={greetingLine} lead={subline} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <DashboardKpi
           variant="hero"
           tone="emerald-soft"
