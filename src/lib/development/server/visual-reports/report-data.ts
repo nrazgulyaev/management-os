@@ -16,6 +16,7 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
+import { mapPool } from "@/lib/db/map-pool";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getProjectFinancialSummary } from "../budget";
 import type { SCurvePoint } from "./s-curve-helpers";
@@ -144,11 +145,8 @@ export async function getBudgetBurnData(): Promise<BudgetBurnData> {
   const projectIds = projectRows.map((r) => String(r.id));
 
   // Total budget = sum over projects (reuses the org-scoped budget summary).
-  let budgetMinor = 0n;
-  for (const pid of projectIds) {
-    const summary = await getProjectFinancialSummary(pid);
-    budgetMinor += BigInt(summary.totalBudgetUsdMinor);
-  }
+  const summaries = await mapPool(projectIds, 4, getProjectFinancialSummary);
+  const budgetMinor = summaries.reduce((sum, s) => sum + BigInt(s.totalBudgetUsdMinor), 0n);
 
   // Monthly committed deltas (org-scoped via organization_id).
   const committedRows = (await db.execute(sql`

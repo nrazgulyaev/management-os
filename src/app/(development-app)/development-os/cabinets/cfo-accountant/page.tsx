@@ -1,7 +1,7 @@
+import { GlassStat } from "@/components/layout/portal-page-header";
+import { StaffHero } from "@/components/dashboard/staff-hero";
 import Link from "next/link";
 import {
-  Kpi,
-  SectionHeading,
   Card,
   HandoffBadge,
 } from "@/components/dashboard/primitives";
@@ -91,87 +91,26 @@ export default async function CfoAccountantPage() {
 
   return (
     <>
-      <SectionHeading
-        eyebrow="CFO · books, cash, taxes"
-        title={
-          <>
-            P&L · cash · AR/AP.{" "}
-            <span className="text-amber">One source of truth.</span>
-          </>
-        }
-        subtitle="Tax assistant categorises every transaction, splits VAT, drafts journal entries. Closed periods locked. Per-project + roll-up views."
-        actions={
-          <>
-            {/* Daily-flow CTAs — preserved bookkeeper widgets live on
-                dedicated routes (HF-7/HF-8/AI-ACTIVATION-1). */}
-            <Link
-              href="/development-os/finance/transactions/quick-entry"
-              className="btn btn-amber btn-sm"
-            >
-              📸 Snap receipt
-            </Link>
-            <Link
-              href="/development-os/finance/transactions/quick-entry"
-              className="btn btn-dark btn-sm"
-            >
-              Quick entry
-            </Link>
-            <Link
-              href="/development-os/finance/transactions"
-              className="btn btn-dark btn-sm"
-            >
-              All transactions
-            </Link>
-            <Link
-              href="/development-os/finance/tax-reports"
-              className="btn btn-dark btn-sm"
-            >
-              Tax pack ↓
-            </Link>
-            <Link
-              href="/development-os/finance/general-ledger"
-              className="btn btn-amber btn-sm"
-            >
-              + Journal entry
-            </Link>
-          </>
-        }
-      />
-
-      <div className="grid grid-cols-5 gap-3 mb-[18px]">
-        <Kpi
-          label="Cash on hand"
-          value={usdCompact(kpis?.cashOnHandMinor)}
-          sub={kpis ? "across all bank accounts" : "no snapshot yet"}
-          tone={kpis && kpis.cashOnHandMinor > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="AR · open"
-          value={usdCompact(kpis?.receivablesMinor)}
-          sub={kpis ? "from buyer + investor invoices" : "—"}
-          tone="accent"
-        />
-        <Kpi
-          label="AP · open"
-          value={usdCompact(kpis?.payablesNext30Minor)}
-          sub={kpis ? "due in next 30 days" : "—"}
-        />
-        <Kpi
-          label="MTD spend"
-          value={usdCompact(kpis?.spendMtdMinor)}
-          sub={kpis ? "month-to-date outflow" : "—"}
-        />
-        <Kpi
-          label="Trailing 30d burn"
-          value={usdCompact(kpis?.forecastBurn30dMinor)}
-          sub={kpis ? "outflow last 30 days" : "—"}
-          tone={kpis && kpis.forecastBurn30dMinor > 0 ? "success" : undefined}
-        />
-      </div>
+      <StaffHero
+        photo="project-aerial"
+        lead={"Cash, invoices and taxes across all projects."}
+        actions={[
+          { href: "/development-os/finance/transactions/quick-entry", label: "Add a receipt" },
+          { href: "/development-os/finance/transactions", label: "All transactions" },
+          { href: "/development-os/finance/general-ledger", label: "New journal entry" },
+          { href: "/development-os/finance/tax-reports", label: "Tax reports" },
+        ]}
+      >
+        <GlassStat label="Cash on hand" value={usdCompact(kpis?.cashOnHandMinor)} sub={kpis ? "all bank accounts" : "no figures yet"} />
+        <GlassStat label="To receive" value={usdCompact(kpis?.receivablesMinor)} sub={"buyers and investors"} />
+        <GlassStat label="To pay" value={usdCompact(kpis?.payablesNext30Minor)} sub={"next 30 days"} />
+        <GlassStat label="Spent this month" value={usdCompact(kpis?.spendMtdMinor)} sub={undefined} />
+        <GlassStat label="Spent in 30 days" value={usdCompact(kpis?.forecastBurn30dMinor)} sub={undefined} />
+      </StaffHero>
 
       <div className="grid grid-cols-[1.4fr_1fr] gap-3.5 mb-[18px]">
         <Card className="p-5">
-          <h3 className="display text-[18px] font-medium m-0">
+          <h3 className="card-h">
             P&L · YTD by project
           </h3>
           <div className="label mt-1">USD · cost basis</div>
@@ -221,7 +160,7 @@ export default async function CfoAccountantPage() {
         </Card>
 
         <Card className="p-5">
-          <h3 className="display text-[18px] font-medium m-0">
+          <h3 className="card-h">
             Cash position · 8 weeks
           </h3>
           {cashStrip.length === 0 ? (

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { mapPool } from "@/lib/db/map-pool";
 import { eq, sql } from "drizzle-orm";
 import { getDb, requireDb, rowsOf } from "@/lib/db/client";
 import { isPlatformChannel, orgMessagingSettings } from "@/lib/db/schema/messaging";
@@ -233,9 +234,8 @@ export async function automaticAnswerVillas(org: string): Promise<VillaTopics[]>
   const today = baliDate();
   // A guest who is staying today, so that every stored fact is looked up.
   const staying: ThreadBooking = { id: "", code: "", status: "confirmed", checkIn: today, checkOut: today, nights: 0, adults: null, children: null };
-  const out: VillaTopics[] = [];
-  // ponytail: a villa at a time, to spare the connection pool; batch the reads if a company has hundreds.
-  for (const v of rowsOf<{ id: string; projectId: string; name: string; code: string; coordinates: unknown; messagesOn: boolean }>(villas)) {
+  // Four villas at a time, to spare the connection pool.
+  return mapPool(rowsOf<{ id: string; projectId: string; name: string; code: string; coordinates: unknown; messagesOn: boolean }>(villas), 4, async (v) => {
     const facts = await topicFacts(
       { organizationId: org, threadId: "", fromPlatform: true, guestName: null, booking: staying, villa: { ...v, bedrooms: null, place: null } },
       today,
@@ -246,14 +246,13 @@ export async function automaticAnswerVillas(org: string): Promise<VillaTopics[]>
       times: facts.times ? `In from ${facts.times.checkIn}, out by ${facts.times.checkOut}` : null,
       parking: facts.parking,
     };
-    out.push({
+    return {
       villaId: v.id,
       name: v.name,
       messagesOn: v.messagesOn,
       topics: Object.fromEntries(TOPICS.map((t) => [t, { on: allowed.has(`${v.id}:${t}`), fact: fact[t] ?? null }])) as VillaTopics["topics"],
-    });
-  }
-  return out;
+    };
+  });
 }
 
 export const missingFact = (topic: Topic): string => MISSING[topic];

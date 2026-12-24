@@ -1,10 +1,8 @@
+import { GlassStat } from "@/components/layout/portal-page-header";
+import { StaffHero } from "@/components/dashboard/staff-hero";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  ArrowUpRight,
-  MessageSquare,
-  Sparkles,
-  UserPlus,
 } from "lucide-react";
 import {
   DashboardKpi,
@@ -12,8 +10,6 @@ import {
 } from "@/components/ui/primitives";
 import {
   HatchedBarChart,
-  HeroGreetingAI,
-  KpiRowMixed,
   LeadFunnelChart,
   type FunnelStage,
   type HatchedBarDatum,
@@ -59,13 +55,6 @@ const FUNNEL_ORDER: Array<{ status: string; label: string }> = [
   { status: "contract", label: "Contract" },
 ];
 
-function todayLabel(now: Date): string {
-  const day = now.getDate();
-  const weekday = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, weekday: "short" });
-  const month = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, month: "long" });
-  return `${day} · ${weekday}, ${month}`;
-}
-
 function conversationsLast7Days(
   rows: Array<{ isoDate: string; count: number }>,
   today: Date,
@@ -106,17 +95,12 @@ export default async function SalesManagerCabinetPage() {
   if (__gateRedirect) redirect(__gateRedirect);
 
   const me = await getCurrentAppUser();
-  const firstName = me?.fullName?.trim().split(/\s+/)[0] ?? null;
 
   if (!me) {
     return (
       <DevelopmentShell>
         <div className="flex flex-col gap-8">
-          <HeroGreetingAI
-            firstName={null}
-            role="Sales Manager · Cabinet"
-            aiPromptPlaceholder="Sign in to load your pipeline."
-          />
+          <StaffHero lead="Sign in to see your work." />
         </div>
       </DevelopmentShell>
     );
@@ -224,82 +208,33 @@ export default async function SalesManagerCabinetPage() {
   return (
     <DevelopmentShell>
       <div className="flex flex-col gap-8 md:gap-10">
-        <HeroGreetingAI
-          firstName={firstName}
-          role="Sales Manager · Cabinet"
-          dateLabel={todayLabel(now)}
-          aiPromptPlaceholder="Ask the marketing-assistant to draft a follow-up."
-          showMyTasksHref="/development-os/marketing/conversations"
-        />
-
-        {showingOrgWide && (
-          <div
-            className="rounded-md border border-amber/30 bg-amber/5 px-4 py-3 text-xs text-ink-secondary"
-            style={{ borderColor: "var(--amber)", background: "rgba(217, 165, 109, 0.08)" }}
-          >
-            <strong className="text-ink">You have no leads assigned yet.</strong>{" "}
-            Showing the full org pipeline. To see only your assignments, ask a
-            director to set you as <code>assigned_manager</code> on the lead
-            (or open <Link href="/development-os/sales/new" className="underline">Capture new lead</Link>).
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
-          {[
-            {
-              href: "/development-os/sales/new",
-              icon: UserPlus,
-              label: "Capture new lead",
-              caption: "Manual entry · imports",
-            },
-            {
-              href: "/development-os/marketing/conversations?stale=true",
-              icon: MessageSquare,
-              label: "Reply to overdue threads",
-              caption:
-                data.followupsOverdueCount > 0
-                  ? `${data.followupsOverdueCount} waiting`
-                  : "All caught up",
-            },
-            {
-              href: "/development-os/ai-agents/marketing-assistant",
-              icon: Sparkles,
-              label: "AI follow-up drafter",
-              caption: "Marketing assistant",
-            },
-          ].map(({ href, icon: Icon, label, caption }) => (
-            <Link
-              key={href}
-              href={href}
-              className="rounded-3xl border border-line-soft bg-surface shadow-soft-card px-5 py-4 flex items-center gap-4 hover:bg-muted/40 transition-colors"
-            >
-              <span className="shrink-0 w-10 h-10 rounded-full bg-gradient-emerald-soft border border-line-soft inline-flex items-center justify-center">
-                <Icon className="w-4 h-4 text-ink" strokeWidth={1.75} />
-              </span>
-              <span className="flex flex-col min-w-0 flex-1">
-                <span className="text-sm font-medium text-ink truncate">
-                  {label}
-                </span>
-                <span className="text-xs text-ink-tertiary truncate">
-                  {caption}
-                </span>
-              </span>
-              <ArrowUpRight
-                className="w-4 h-4 text-ink-tertiary shrink-0"
-                strokeWidth={1.75}
-              />
+        <StaffHero
+          photo="villa-hillside"
+          lead="Leads, conversations and reservations."
+          actions={[
+            { href: "/development-os/sales/new", label: "Add a lead" },
+            { href: "/development-os/marketing/conversations?stale=true", label: "Answer waiting buyers" },
+            { href: "/development-os/ai-agents/marketing-assistant", label: "Draft a follow-up" },
+          ]}
+        >
+          {kpis.map((k) => (
+            <Link key={k.label} href={k.href ?? "#"}>
+              <GlassStat label={k.label} value={k.value} sub={k.delta} />
             </Link>
           ))}
-        </div>
+        </StaffHero>
 
-        <KpiRowMixed kpis={kpis} heroTone="emerald-solid" />
+        {showingOrgWide && (
+          <p className="m-0 text-[15px] text-ink-secondary">
+            No leads are assigned to you yet, so you see the whole sales pipeline. A director can
+            assign leads to you.
+          </p>
+        )}
 
         <SalesPortfolioHero data={portfolio} currentMonthIso={currentMonthIso} />
 
         <div>
-          <div className="label mb-2.5">
-            Today&rsquo;s pulse — Conversation cadence
-          </div>
+          <h2 className="card-h">Conversation cadence</h2>
           <p className="text-[13px] text-ink-3 mt-2">
             Reply activity across your assigned threads over the last 7 days,
             alongside this week&rsquo;s manager-performance snapshot.
@@ -307,7 +242,7 @@ export default async function SalesManagerCabinetPage() {
           <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-4 md:gap-5">
             <div className="rounded-3xl border border-line-soft bg-surface shadow-soft-card p-5 md:p-6 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] uppercase tracking-[0.16em] text-ink-tertiary font-medium">
+                <span className="text-[11px] text-ink-tertiary font-medium">
                   Last 7 days
                 </span>
                 <span className="text-xs text-ink-tertiary tabular-nums">
@@ -322,7 +257,7 @@ export default async function SalesManagerCabinetPage() {
             </div>
             <div className="rounded-3xl border border-line-soft bg-surface shadow-soft-card p-5 md:p-6 flex flex-col gap-4">
               <div>
-                <span className="text-[11px] uppercase tracking-[0.16em] text-ink-tertiary font-medium">
+                <span className="text-[11px] text-ink-tertiary font-medium">
                   Weekly snapshot
                 </span>
                 <h3 className="text-display text-[18px] md:text-[20px] leading-tight font-medium text-ink mt-1">
@@ -359,8 +294,7 @@ export default async function SalesManagerCabinetPage() {
                 </div>
               ) : (
                 <p className="text-sm text-ink-secondary">
-                  No weekly snapshot yet. Snapshots populate from the
-                  manager-performance cron.
+                  The first weekly summary comes out on Monday.
                 </p>
               )}
             </div>
@@ -369,13 +303,12 @@ export default async function SalesManagerCabinetPage() {
 
         <div>
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <div className="label">Pipeline — Lead funnel</div>
+            <h2 className="card-h">Lead funnel</h2>
             <Link
               href="/development-os/sales?assigned=me"
               className="text-xs text-ink-tertiary hover:underline"
             >
-              All my leads →
-            </Link>
+              All my leads</Link>
           </div>
           <p className="text-[13px] text-ink-3 mt-2">
             Counts by lifecycle stage across leads assigned to you. Conversion-%
@@ -387,7 +320,7 @@ export default async function SalesManagerCabinetPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
             <div>
-              <div className="label mb-2.5">Pipeline — Top hot leads</div>
+              <h2 className="card-h">Top hot leads</h2>
               <p className="text-[13px] text-ink-3 mt-2">
                 Your five most-recent hot or qualified leads.
               </p>
@@ -426,7 +359,7 @@ export default async function SalesManagerCabinetPage() {
 
           <aside>
             <div>
-              <div className="label mb-2.5">Overdue — Follow-up status</div>
+              <h2 className="card-h">Follow-up status</h2>
               <p className="text-[13px] text-ink-3 mt-2">
                 Threads with no reply for 5+ days.
               </p>
@@ -445,13 +378,12 @@ export default async function SalesManagerCabinetPage() {
 
         <div>
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <div className="label">AI — Marketing assistant</div>
+            <h2 className="card-h">Marketing assistant</h2>
             <Link
               href="/development-os/ai-agents/marketing-assistant"
               className="text-xs text-ink-tertiary hover:underline"
             >
-              Open agent →
-            </Link>
+              Open agent</Link>
           </div>
           <p className="text-[13px] text-ink-3 mt-2">
             Draft polite follow-ups, qualify replies, and prep contract
@@ -462,7 +394,7 @@ export default async function SalesManagerCabinetPage() {
               href="/development-os/ai-agents/marketing-assistant"
               className="rounded-3xl border border-line-soft bg-gradient-ink-deep text-ink-inverse shadow-soft-card p-6 md:p-7 flex flex-col gap-3 hover:opacity-95 transition-opacity"
             >
-              <span className="text-[10px] font-mono uppercase tracking-[0.16em] opacity-70">
+              <span className="text-[10px]  opacity-70">
                 No drafts yet
               </span>
               <p className="text-sm leading-relaxed opacity-90">
@@ -483,7 +415,7 @@ export default async function SalesManagerCabinetPage() {
                   className="rounded-3xl border border-line-soft bg-gradient-ink-deep text-ink-inverse shadow-soft-card p-6 md:p-7 flex flex-col gap-3 hover:opacity-95 transition-opacity"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono uppercase tracking-[0.16em] opacity-70">
+                    <span className="text-[10px]  opacity-70">
                       {d.channel}
                       {" · "}
                       {new Date(d.createdAt).toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE,

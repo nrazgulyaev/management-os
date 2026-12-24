@@ -1,7 +1,7 @@
+import { GlassStat } from "@/components/layout/portal-page-header";
+import { StaffHero } from "@/components/dashboard/staff-hero";
 import * as React from "react";
 import {
-  Kpi,
-  SectionHeading,
   Card,
   HandoffBadge,
 } from "@/components/dashboard/primitives";
@@ -68,20 +68,18 @@ export default async function SiteSupervisorPage() {
 
   return (
     <>
-      <SectionHeading
-        eyebrow="Site supervisor · daily report"
-        title={
-          <>
-            Today&apos;s <span className="text-amber">jobsite log.</span>
-          </>
-        }
-        subtitle="Mobile field-capture: crew counter, active-zone chips, Photo / Incident / Voice capture, and an AI daily summary to the director. Read-only diary, QA and safety panels follow below."
-        actions={
-          <a href="#field-capture" className="btn btn-amber btn-sm">
-            Open field capture
-          </a>
-        }
-      />
+      <StaffHero
+        photo="project-aerial"
+        lead={"Write today's report, add photos and report problems from the site."}
+        actions={[
+          { href: "#field-capture", label: "Write today's report" },
+        ]}
+      >
+        <GlassStat label="Reports today" value={todaysReportCount} sub={undefined} />
+        <GlassStat label="Photos today" value={todaysPhotoCount} sub={undefined} />
+        <GlassStat label="Quality checks" value={inspections.length} sub={inspections.length === 0 ? undefined : `${inspections.filter((q) => q.result === "passed").length} passed`} />
+        <GlassStat label="Safety incidents" value={incidents.length} sub={incidents.length === 0 ? undefined : `${incidents.filter((s) => s.status !== "closed" && s.status !== "resolved").length} open`} />
+      </StaffHero>
 
       {/* Field-capture WRITE workflow (migration 0127). Mobile-first. */}
       <div id="field-capture" className="mb-[22px]">
@@ -92,49 +90,10 @@ export default async function SiteSupervisorPage() {
         />
       </div>
 
-      <div className="grid grid-cols-5 gap-3 mb-[18px]">
-        <Kpi
-          label="Reports · today"
-          value={todaysReportCount === 0 ? "—" : String(todaysReportCount)}
-          sub={todaysReportCount === 0 ? "none filed yet" : "filed for today"}
-        />
-        <Kpi
-          label="Reports · recent"
-          value={reports.length === 0 ? "—" : String(reports.length)}
-          sub="across all projects"
-        />
-        <Kpi
-          label="Photos · today"
-          value={todaysPhotoCount === 0 ? "—" : String(todaysPhotoCount)}
-          sub={todaysPhotoCount === 0 ? "none captured yet" : "all geo-tagged"}
-          tone={todaysPhotoCount > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="QA checks · recent"
-          value={inspections.length === 0 ? "—" : String(inspections.length)}
-          sub={
-            inspections.length === 0
-              ? "none logged yet"
-              : `${inspections.filter((q) => q.result === "passed").length} passed`
-          }
-          tone={inspections.length > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Safety incidents"
-          value={incidents.length === 0 ? "0" : String(incidents.length)}
-          sub={
-            incidents.length === 0
-              ? "none recorded"
-              : `${incidents.filter((s) => s.status !== "closed" && s.status !== "resolved").length} open`
-          }
-          tone={incidents.length === 0 ? "success" : "danger"}
-        />
-      </div>
-
       {/* Daily report timeline — live site_reports */}
       <Card className="p-6 mb-[18px]">
         <div className="flex items-baseline">
-          <h2 className="display text-[22px] font-medium m-0">
+          <h2 className="card-h">
             Daily reports · {reports.length === 0 ? "none yet" : `last ${reports.length}`}
           </h2>
           <span className="mono ml-auto text-[11px] text-ink-3">
@@ -180,7 +139,7 @@ export default async function SiteSupervisorPage() {
 
       {/* Photo evidence — live site_report_photos */}
       <Card className="p-5 mb-[18px]">
-        <h3 className="display text-[18px] font-medium m-0">
+        <h3 className="card-h">
           Photo evidence · recent
         </h3>
         <div className="label mt-1">
@@ -213,7 +172,7 @@ export default async function SiteSupervisorPage() {
       {/* Voice notes — live from voice_notes (DEMO-3) */}
       <Card padding="none" overflowHidden className="mb-[18px]">
         <div className="px-[22px] py-3.5 border-b border-line">
-          <h2 className="display text-[20px] font-medium m-0">
+          <h2 className="card-h">
             Voice notes · transcribed
           </h2>
           <div className="label label-amber mt-1">

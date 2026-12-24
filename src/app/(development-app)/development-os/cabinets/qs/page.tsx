@@ -1,6 +1,6 @@
+import { StaffHero } from "@/components/dashboard/staff-hero";
 import Link from "next/link";
 import {
-  SectionHeading,
   Card,
   HandoffBadge,
 } from "@/components/dashboard/primitives";
@@ -79,26 +79,15 @@ export default async function QsPage() {
 
   return (
     <>
-      <SectionHeading
-        eyebrow="QS · variance review queue"
-        title={
-          <>
-            Variance review ·{" "}
-            <span className="text-amber">QS sign-off queue.</span>
-          </>
-        }
-        subtitle="Lines crossing 5% drift surface here for QS approval. Per-project BOQ tables live under /development-os/projects/<slug>/boq; import a new revision via the wizard."
-        actions={
-          <>
-            <Link href="/development-os/cabinets/qs/import" className="btn btn-amber btn-sm">
-              + Import BOQ
-            </Link>
-            <Link href="/development-os/boq" className="btn btn-dark btn-sm">
-              Open full BOQ
-            </Link>
-            <Link href="/development-os/boq/quick-entry" className="btn btn-dark btn-sm">
-              Quick entry
-            </Link>
+      <StaffHero
+        photo="project-aerial"
+        lead={"Cost lines that moved more than 5% wait for your approval here."}
+        actions={[
+          { href: "/development-os/cabinets/qs/import", label: "Import a cost plan" },
+          { href: "/development-os/boq", label: "Full cost plan" },
+          { href: "/development-os/boq/quick-entry", label: "Quick entry" },
+        ]}
+        extraActions={
             <QsToolbar
               revisions={revisions.map((r) => ({
                 documentId: r.documentId,
@@ -109,7 +98,6 @@ export default async function QsPage() {
                 currency: r.currency,
               }))}
             />
-          </>
         }
       />
 

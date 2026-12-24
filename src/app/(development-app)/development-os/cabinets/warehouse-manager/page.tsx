@@ -1,17 +1,13 @@
+import { GlassStat } from "@/components/layout/portal-page-header";
+import { StaffHero } from "@/components/dashboard/staff-hero";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  ArrowUpRight,
-  PackagePlus,
-  ScanBarcode,
-  Truck,
 } from "lucide-react";
 import { DashboardKpi } from "@/components/ui/primitives";
 import {
   HalfDonutGauge,
   HatchedBarChart,
-  HeroGreetingAI,
-  KpiRowMixed,
   PatrolTimeline,
   type HatchedBarDatum,
   type KpiItem,
@@ -41,13 +37,6 @@ import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Warehouse manager · Cabinet" };
 export const dynamic = "force-dynamic";
-
-function todayLabel(now: Date): string {
-  const day = now.getDate();
-  const weekday = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, weekday: "short" });
-  const month = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, month: "long" });
-  return `${day} · ${weekday}, ${month}`;
-}
 
 function bucketLast7Days(
   rows: Array<{ isoDate: string; count: number }>,
@@ -98,7 +87,6 @@ export default async function WarehouseCabinetPage() {
   if (__gateRedirect) redirect(__gateRedirect);
 
   const me = await getCurrentAppUser();
-  const firstName = me?.fullName?.trim().split(/\s+/)[0] ?? null;
 
   const data = await safeQuery("warehouseCabinet", loadWarehouseCabinet(), {
     totalSkuCount: 0,
@@ -174,68 +162,24 @@ export default async function WarehouseCabinetPage() {
   return (
     <DevelopmentShell>
       <div className="flex flex-col gap-8 md:gap-10">
-        <HeroGreetingAI
-          firstName={firstName}
-          role="Warehouse Manager · Cabinet"
-          dateLabel={todayLabel(now)}
-          aiPromptPlaceholder="What's low this week? Show open deliveries."
-          showMyTasksHref="/development-os/inventory/movements"
-        />
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
-          {[
-            {
-              href: "/development-os/inventory/movements/quick-entry",
-              icon: PackagePlus,
-              label: "Log stock movement",
-              caption: "Inflow · outflow · transfer",
-            },
-            {
-              href: "/development-os/inventory/receiving",
-              icon: Truck,
-              label: "Receive delivery",
-              caption:
-                data.pendingDeliveriesCount > 0
-                  ? `${data.pendingDeliveriesCount} POs in flight`
-                  : "Nothing in transit",
-            },
-            {
-              href: "/development-os/inventory?filter=low-stock",
-              icon: ScanBarcode,
-              label: "Low-stock watchlist",
-              caption: `${data.lowStockItemsCount} below reorder`,
-            },
-          ].map(({ href, icon: Icon, label, caption }) => (
-            <Link
-              key={href}
-              href={href}
-              className="rounded-3xl border border-line-soft bg-surface shadow-soft-card px-5 py-4 flex items-center gap-4 hover:bg-muted/40 transition-colors"
-            >
-              <span className="shrink-0 w-10 h-10 rounded-full bg-gradient-gold-soft border border-line-soft inline-flex items-center justify-center">
-                <Icon className="w-4 h-4 text-ink" strokeWidth={1.75} />
-              </span>
-              <span className="flex flex-col min-w-0 flex-1">
-                <span className="text-sm font-medium text-ink truncate">
-                  {label}
-                </span>
-                <span className="text-xs text-ink-tertiary truncate">
-                  {caption}
-                </span>
-              </span>
-              <ArrowUpRight
-                className="w-4 h-4 text-ink-tertiary shrink-0"
-                strokeWidth={1.75}
-              />
+        <StaffHero
+          photo="project-aerial"
+          lead="Stock, deliveries and materials issued to the site."
+          actions={[
+            { href: "/development-os/inventory/movements/quick-entry", label: "Record a movement" },
+            { href: "/development-os/inventory/receiving", label: "Receive a delivery" },
+            { href: "/development-os/inventory?filter=low-stock", label: "Running out" },
+          ]}
+        >
+          {kpis.map((k) => (
+            <Link key={k.label} href={k.href ?? "#"}>
+              <GlassStat label={k.label} value={k.value} sub={k.delta} />
             </Link>
           ))}
-        </div>
-
-        <KpiRowMixed kpis={kpis} heroTone="gold-solid" />
+        </StaffHero>
 
         <div>
-          <div className="label mb-2.5">
-            Today&rsquo;s pulse — Movement cadence + stock health
-          </div>
+          <h2 className="card-h">Movement cadence + stock health</h2>
           <p className="text-[13px] text-ink-3 mt-2">
             Daily inventory movement volume over the last 7 days, alongside the
             share of active SKUs above their reorder point.
@@ -243,7 +187,7 @@ export default async function WarehouseCabinetPage() {
           <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-4 md:gap-5">
             <div className="rounded-3xl border border-line-soft bg-surface shadow-soft-card p-5 md:p-6 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] uppercase tracking-[0.16em] text-ink-tertiary font-medium">
+                <span className="text-[11px] text-ink-tertiary font-medium">
                   Last 7 days
                 </span>
                 <span className="text-xs text-ink-tertiary tabular-nums">
@@ -283,13 +227,12 @@ export default async function WarehouseCabinetPage() {
 
         <div>
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <div className="label">Activity — Recent inventory movements</div>
+            <h2 className="card-h">Recent inventory movements</h2>
             <Link
               href="/development-os/inventory/movements"
               className="text-xs text-ink-tertiary hover:underline"
             >
-              All movements →
-            </Link>
+              All movements</Link>
           </div>
           <p className="text-[13px] text-ink-3 mt-2">
             Last 8 inflows, outflows, and transfers across all locations.
@@ -311,7 +254,7 @@ export default async function WarehouseCabinetPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
             <div>
-              <div className="label mb-2.5">Inventory — Material quality</div>
+              <h2 className="card-h">Material quality</h2>
               <Card padding="default">
                 <DashboardKpi
                   label="QA on materials"
@@ -328,7 +271,7 @@ export default async function WarehouseCabinetPage() {
 
           <aside>
             <div>
-              <div className="label mb-2.5">Surfaces — Jump to</div>
+              <h2 className="card-h">Jump to</h2>
               <ul className="grid grid-cols-1 gap-2">
                 {[
                   {
@@ -357,7 +300,7 @@ export default async function WarehouseCabinetPage() {
                       href={l.href}
                       className="block rounded-md border border-line-soft bg-surface px-4 py-3 text-sm text-ink hover:border-line-strong transition-colors"
                     >
-                      {l.label} <span aria-hidden>→</span>
+                      {l.label}
                     </Link>
                   </li>
                 ))}

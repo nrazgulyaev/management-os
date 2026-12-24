@@ -9,13 +9,6 @@
  * easy to find when composing a polished cabinet apex.
  */
 
-export { HeroGreetingAI } from "./hero-greeting-ai";
-export type { HeroGreetingAIProps } from "./hero-greeting-ai";
-export { HeroAskInput } from "./hero-greeting-ai-input";
-export type {
-  HeroAskAction,
-  HeroAskResult,
-} from "./hero-greeting-ai-input";
 
 export { HalfDonutGauge } from "./half-donut-gauge";
 export type {
@@ -65,8 +58,6 @@ export type {
 } from "./lead-funnel-chart";
 
 // Phase 12 — Investor Portal primitives.
-export { InvestorHeroGreetingAI } from "./investor-hero-greeting-ai";
-export type { InvestorHeroGreetingAIProps } from "./investor-hero-greeting-ai";
 
 export { DistributionWaterfall } from "./distribution-waterfall";
 export type {
