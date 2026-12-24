@@ -1,14 +1,16 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { FieldQuickActions } from "@/components/field/field-quick-actions";
-import { CheckCircle2, Clock, Wrench } from "lucide-react";
 import { MobileTaskCard } from "@/components/ui/primitives";
 import type { MobileTaskStatus } from "@/components/ui/primitives";
 import { listTasksForCurrentStaff, type OperationTaskRow } from "@/features/operations/services";
 import { listCurrentReadiness } from "@/features/readiness/services";
 import { isDbConfigured } from "@/lib/env";
 import type { WithSource } from "@/features/types";
-import { APP_TIME_ZONE } from "@/lib/timezone";
+import { baliDate } from "@/features/availability/villa-availability";
+import { getCurrentAppUser } from "@/features/auth/current-user";
+import { sentenceCase } from "@/lib/utils";
+import { baliGreeting, baliToday } from "@/lib/greeting";
+import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
 
 export const metadata = { title: "Today — Field" };
 export const dynamic = "force-dynamic";
@@ -219,12 +221,12 @@ function buildDemoTasks(): WithSource<OperationTaskRow>[] {
 
 const demoTasks: WithSource<OperationTaskRow>[] = buildDemoTasks();
 
-function todayYmd() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function isOpenStatus(s: string) {
   return s !== "completed" && s !== "approved" && s !== "cancelled";
+}
+
+function shortDay(iso: string) {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso));
 }
 
 function toMobileStatus(s: string): MobileTaskStatus {
@@ -232,12 +234,6 @@ function toMobileStatus(s: string): MobileTaskStatus {
   if (s === "in_progress") return "in_progress";
   if (s === "cancelled") return "blocked";
   return "pending";
-}
-
-function actionLabelFor(status: string): string {
-  if (status === "in_progress") return "Continue";
-  if (status === "completed" || status === "approved") return "Review";
-  return "Open";
 }
 
 export default async function FieldHome() {
@@ -252,7 +248,7 @@ export default async function FieldHome() {
   const readinessByVilla: Record<string, string> = {};
   for (const r of readinessRows) readinessByVilla[r.villaId] = r.readinessStatus;
 
-  const today = todayYmd();
+  const today = baliDate();
   const overdue = tasks.filter(
     (t) =>
       isOpenStatus(t.status) &&
@@ -275,59 +271,28 @@ export default async function FieldHome() {
     today: todayTasks.length,
     upcoming: upcoming.length,
     inProgress: tasks.filter((t) => t.status === "in_progress").length,
-    doneToday: closed.filter((t) => t.completedAt).length,
+    doneToday: closed.filter((t) => t.completedAt && baliDate(new Date(t.completedAt)) === today).length,
   };
 
-  const dateLabel = new Date().toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  const firstName = live ? (await getCurrentAppUser())?.fullName?.split(/\s+/)[0] : null;
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <span className="text-label">{dateLabel}</span>
-        <h1 className="text-display text-[28px] leading-tight font-medium text-ink mt-2">
-          Today's tasks
-        </h1>
-        <p className="text-sm text-ink-secondary mt-1">
-          {!live
+      <PortalHeading
+        photo="villa-courtyard"
+        title={firstName ? `${baliGreeting()}, ${firstName}` : "Today's tasks"}
+        lead={
+          !live
             ? "Demo mode: sample tasks are shown because no database is connected."
             : tasks.length > 0
-              ? `${tasks.length} task${tasks.length === 1 ? "" : "s"} assigned. ${counts.overdue} overdue, ${counts.today} due today.`
-              : "No tasks assigned to you yet. New work from your supervisor will appear here."}
-        </p>
-        <p className="text-[11px] text-ink-tertiary mt-2 leading-relaxed">
-          Tap a task to open it. Each task shows the assigned villa,
-          priority, and whether a checklist or photo is required before
-          you can mark it done.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-3 gap-2">
-        {[
-          { l: "Overdue", v: String(counts.overdue), icon: Clock, accent: counts.overdue > 0 },
-          { l: "In progress", v: String(counts.inProgress), icon: Wrench },
-          { l: "Done today", v: String(counts.doneToday), icon: CheckCircle2 },
-        ].map((k) => {
-          const Icon = k.icon;
-          return (
-            <div
-              key={k.l}
-              className={`rounded-md border bg-surface p-3 flex flex-col items-start gap-2 ${
-                k.accent ? "border-warning/60" : "border-line-soft"
-              }`}
-            >
-              <Icon className="w-4 h-4 text-ink-tertiary" strokeWidth={1.75} />
-              <div className="font-mono tabular-nums text-lg text-ink">{k.v}</div>
-              <div className="text-[10px] uppercase tracking-widest text-ink-tertiary">
-                {k.l}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+              ? baliToday()
+              : "No tasks assigned to you yet. New work from your supervisor will appear here."
+        }
+      >
+        <GlassStat label="Overdue" value={counts.overdue} />
+        <GlassStat label="Today" value={counts.today} />
+        <GlassStat label="Done today" value={counts.doneToday} />
+      </PortalHeading>
 
       <TaskGroup
         title="Overdue"
@@ -353,7 +318,7 @@ export default async function FieldHome() {
       />
 
       <div>
-        <span className="text-label mb-3 inline-block">Quick actions</span>
+        <h2 className="field-group mb-3">Report</h2>
         <FieldQuickActions />
       </div>
 
@@ -388,26 +353,15 @@ function TaskGroup({
   emptyHint: string;
   collapsedByDefault?: boolean;
 }) {
-  if (tasks.length === 0) {
-    return (
-      <details open={!collapsedByDefault} className="group">
-        <summary className="text-label cursor-pointer flex items-center gap-2">
-          <span>{title}</span>
-          <span className="text-ink-tertiary">·</span>
-          <span className="text-ink-tertiary">0</span>
-        </summary>
-        <p className="text-xs text-ink-tertiary mt-2">{emptyHint}</p>
-      </details>
-    );
-  }
+  // An empty group says nothing on a phone, except today.
+  if (tasks.length === 0 && title !== "Today") return null;
 
   return (
     <details open={!collapsedByDefault} className="group">
-      <summary className="text-label cursor-pointer flex items-center gap-2">
-        <Badge tone={tone}>{title}</Badge>
-        <span className="text-ink-tertiary">·</span>
-        <span className="text-ink-tertiary">{tasks.length}</span>
+      <summary className="field-group" data-tone={tone}>
+        {title} <span>{tasks.length}</span>
       </summary>
+      {tasks.length === 0 && <p className="text-[14px] text-ink-tertiary mt-2">{emptyHint}</p>}
       <div className="flex flex-col gap-2 mt-3">
         {tasks.map((t) => {
           const href =
@@ -421,11 +375,10 @@ function TaskGroup({
             <MobileTaskCard
               key={t.id}
               title={t.title}
-              subtitle={`${t.taskCode} · ${t.category.replace(/_/g, " ")}${t.priority !== "normal" ? ` · ${t.priority}` : ""}`}
+              subtitle={sentenceCase([t.category.replace(/_/g, " "), t.priority !== "normal" && `${t.priority} priority`].filter(Boolean).join(", "))}
               status={toMobileStatus(t.status)}
-              when={t.scheduledFor ?? undefined}
+              when={t.scheduledFor ? shortDay(t.scheduledFor) : undefined}
               meta={metaParts.length > 0 ? metaParts.join(" · ") : undefined}
-              actionLabel={actionLabelFor(t.status)}
               href={href}
             />
           );

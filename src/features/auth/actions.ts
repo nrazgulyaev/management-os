@@ -8,6 +8,8 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { passwordRecoveryRedirectUrl } from "@/lib/auth/email-link-origin";
+import { getCurrentAppUser } from "./current-user";
+import { resolveLandingPageForUserId } from "@/lib/development/server/roles/landing-resolver";
 import {
   getProductsEnabledForCurrentUser,
   landingPathFor,
@@ -246,6 +248,16 @@ export async function signInAction(
     } catch {
       // Lookup failure shouldn't block sign-in — fall back to /dashboard
       // and let the layout-level enforceProductAccess() guard sort it out.
+    }
+  }
+
+  if (landingPath === "/development-os") {
+    // Development OS staff start in the cabinet of their role.
+    try {
+      const me = await getCurrentAppUser();
+      if (me) landingPath = await resolveLandingPageForUserId(me.id, landingPath);
+    } catch {
+      // Keep the command center.
     }
   }
 

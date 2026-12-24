@@ -1,13 +1,35 @@
-import { DEV_DASHBOARD_NAV } from "@/config/development-nav";
-import { SidebarBrand } from "./sidebar-brand";
-import { SidebarNav } from "./sidebar-nav";
+import "server-only";
+import { cache } from "react";
+import { DEV_DASHBOARD_NAV } from "@/config/navigation/development";
+import { devNavFor } from "@/config/navigation/dev-role-nav";
+import { getCurrentUserContext } from "@/features/auth/permissions";
+import { listUserRoles } from "@/lib/development/server/roles/role-queries";
+import { MobileNav } from "./mobile-nav";
+import { NavRail } from "./nav-rail";
+import { SectionTabs } from "./section-tabs";
 
-/** Development OS sidebar: same tree component as Management OS, own nav. */
-export function DevelopmentSidebar({ workspaceSubtitle }: { workspaceSubtitle?: string } = {}) {
-  return (
-    <aside className="sidebar">
-      <SidebarBrand href="/development-os" product="Development OS" workspaceSubtitle={workspaceSubtitle} />
-      <SidebarNav groups={DEV_DASHBOARD_NAV} homeHref="/development-os" storageKey="dev-nav" />
-    </aside>
-  );
+const HOME = "/development-os";
+
+/** Development OS navigation: same rail and tabs as Management OS, own tree. */
+const devNav = cache(async () => {
+  try {
+    const ctx = await getCurrentUserContext();
+    if (ctx.mode === "demo" || !ctx.appUser || ctx.isOrgAdmin || ctx.isSuperAdmin) return devNavFor(DEV_DASHBOARD_NAV, [], null);
+    const roles = await listUserRoles(ctx.appUser.id);
+    return devNavFor(DEV_DASHBOARD_NAV, roles.map((r) => r.roleKey), roles.find((r) => r.isPrimary)?.roleKey ?? null);
+  } catch {
+    return devNavFor(DEV_DASHBOARD_NAV, [], null);
+  }
+});
+
+export async function DevelopmentSidebar() {
+  return <NavRail {...await devNav()} homeHref={HOME} product="Development OS" />;
+}
+
+export async function DevelopmentSectionTabs() {
+  return <SectionTabs groups={(await devNav()).groups} homeHref={HOME} />;
+}
+
+export async function DevelopmentMobileNav() {
+  return <MobileNav {...await devNav()} homeHref={HOME} />;
 }

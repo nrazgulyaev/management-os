@@ -1,7 +1,7 @@
 import type { DashboardNavGroup } from "@/config/navigation/management";
 
-/** The one row to light up: the most specific href the path lives under, so
- *  /dashboard/bookings/sync marks "Sync" and not "Bookings" as well. */
+/** The one page to light up: the most specific href the path lives under, so
+ *  /dashboard/bookings/sync marks "Channel sync" and not "Bookings" as well. */
 export function activeNavHref(
   groups: Pick<DashboardNavGroup, "items">[],
   pathname: string,
@@ -17,11 +17,14 @@ export function activeNavHref(
   return best;
 }
 
-const ACRONYMS = new Set(["AI", "QA", "QC", "BOQ", "CFO", "HR", "KPI"]);
-
-/** "INVENTORY · PROCUREMENT" (config style) -> "Inventory · procurement". */
-export function navGroupTitle(title: string): string {
-  const words = title.split(" ").map((w) => (ACRONYMS.has(w) ? w : w.toLowerCase()));
-  const text = words.join(" ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+/** Rail sections in view and the ones behind "More". The open section is
+ *  always in view, whatever the role usually works with. */
+export function splitRail(
+  groups: DashboardNavGroup[],
+  focus: readonly string[] | null,
+  activeTitle: string | null,
+): { shown: DashboardNavGroup[]; rest: DashboardNavGroup[] } {
+  if (!focus) return { shown: groups, rest: [] };
+  const inView = (g: DashboardNavGroup) => focus.includes(g.title) || g.title === activeTitle;
+  return { shown: groups.filter(inView), rest: groups.filter((g) => !inView(g)) };
 }

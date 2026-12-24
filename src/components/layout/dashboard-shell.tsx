@@ -2,7 +2,7 @@ import * as React from "react";
 import { BillingGraceBanner } from "@/components/layout/billing-grace-banner";
 import { DemoReadOnlyBanner } from "@/components/layout/demo-read-only-banner";
 import { CompanySwitcher } from "@/components/layout/company-switcher";
-import { DashboardSidebar } from "@/components/dashboard/sidebar";
+import { DashboardMobileNav, DashboardSectionTabs, DashboardSidebar } from "@/components/dashboard/sidebar";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { countUnreadForCurrentUser } from "@/features/notifications/services";
 import { getCurrentUserContext } from "@/features/auth/permissions";
@@ -10,7 +10,6 @@ import { canUseAppSwitcher } from "@/features/auth/products-access";
 import { getCurrentOrgTrial } from "@/features/billing/trial-services";
 import { TrialBanner } from "@/components/billing/trial-banner";
 import { PastDueBanner } from "@/components/billing/past-due-banner";
-import { MobileTabbar } from "@/components/dashboard/mobile-tabbar";
 import { AppSwitcher } from "./app-switcher";
 import { AppMain } from "@/components/layout/app-main";
 import { humaniseRole } from "@/lib/role-display";
@@ -30,8 +29,7 @@ import { humaniseRole } from "@/lib/role-display";
  * mounted in the topbar's `actions` slot. Product gating is enforced
  * upstream by `enforceProductAccess("mgmt")` in the layout.
  *
- * HF-12 MobileTabbar stays mounted unchanged — desktop sidebar hides
- * at ≤ 900px (CSS in globals.css) and MobileTabbar takes over.
+ * Below 900px the rail hides and `DashboardMobileNav` takes over.
  *
  * The wrapper element sets `data-product="management"` so the new
  * product-scoped CSS variables + classes (`.sidebar`, `.sb-item`,
@@ -100,15 +98,10 @@ export async function DashboardShell({
             </>
           }
         />
+        <DashboardSectionTabs />
         <AppMain>{children}</AppMain>
       </div>
-      {/* HF-12 — desktop sidebar hides ≤ 900px, MobileTabbar takes
-          over. Phase 2.1 PR 1 swapped the floating-pill primitive for
-          the template-01 bottom-bar component (5 slots + More sheet).
-          Tabs + sheet read from `MGMT_PRIMARY_MOBILE_TABS` +
-          `MGMT_DASHBOARD_NAV` so config stays the single source of
-          truth. */}
-      <MobileTabbar />
+      <DashboardMobileNav />
     </div>
   );
 }

@@ -1,50 +1,48 @@
-import { MGMT_DASHBOARD_NAV } from "@/config/dashboard-nav";
+import "server-only";
+import { cache } from "react";
+import { MGMT_DASHBOARD_NAV, type DashboardNavGroup } from "@/config/navigation/management";
+import { focusSections } from "@/config/navigation/role-sections";
+import { getCurrentUserContext } from "@/features/auth/permissions";
 import { getCabinetAccess } from "@/features/keystone/access";
 import { cabinetForNavHref } from "@/features/keystone/matrix";
-import { SidebarBrand } from "./sidebar-brand";
-import { SidebarNav } from "./sidebar-nav";
+import { MobileNav } from "./mobile-nav";
+import { NavRail } from "./nav-rail";
+import { SectionTabs } from "./section-tabs";
 
 /**
- * Sprint _handoff/ Task 5 — Management OS sidebar.
+ * Management OS navigation: the section rail and the tabs of the open section.
  *
- * Server component: decides which groups the viewer may see, then hands the
- * tree to `<SidebarNav>` (client: folding + active row). Styles: `.sbn-*` in
- * `src/styles/theme-pages.css`. Hidden at 900px and below, where
- * `MobileTabbar` takes over.
+ * Both read one tree, filtered by the keystone "who sees what" matrix: a role
+ * an admin un-ticked for a cabinet does not see its pages. If the matrix
+ * cannot be read, everything is listed (the pages still check access).
  */
-
-interface SidebarProps {
-  workspaceSubtitle?: string;
-}
-
-export async function DashboardSidebar({
-  workspaceSubtitle,
-}: SidebarProps = {}) {
-  // Block 08 — the override-aware "who-sees-what" matrix now actually
-  // filters the nav. A role that an admin un-ticked for a cabinet no
-  // longer sees that nav row. Demo mode / super-admin see everything.
-  // A resolve failure must never blank the whole sidebar, so we fall
-  // back to showing every group/item.
+const visibleNav = cache(async (): Promise<{ groups: DashboardNavGroup[]; focus: string[] | null }> => {
   let canSee: (cabinetKey: string) => boolean = () => true;
-  try {
-    const access = await getCabinetAccess();
-    canSee = access.canSee;
-  } catch {
-    canSee = () => true;
-  }
-
-  const visibleGroups = MGMT_DASHBOARD_NAV.map((g) => ({
+  let focus: Set<string> | null = null;
+  const [access, ctx] = await Promise.allSettled([getCabinetAccess(), getCurrentUserContext()]);
+  if (access.status === "fulfilled") canSee = access.value.canSee;
+  if (ctx.status === "fulfilled" && ctx.value.mode !== "demo") focus = focusSections(ctx.value.roles);
+  const groups = MGMT_DASHBOARD_NAV.map((g) => ({
     ...g,
     items: g.items.filter((item) => {
       const cabinet = cabinetForNavHref(item.href);
       return cabinet === null || canSee(cabinet);
     }),
   })).filter((g) => g.items.length > 0);
+  return { groups, focus: focus && [...focus] };
+});
 
-  return (
-    <aside className="sidebar">
-      <SidebarBrand href="/dashboard" product="Management OS" workspaceSubtitle={workspaceSubtitle} />
-      <SidebarNav groups={visibleGroups} homeHref="/dashboard" storageKey="mgmt-nav" />
-    </aside>
-  );
+export async function DashboardSidebar() {
+  const { groups, focus } = await visibleNav();
+  return <NavRail groups={groups} focus={focus} homeHref="/dashboard" product="Management OS" />;
+}
+
+export async function DashboardSectionTabs() {
+  const { groups } = await visibleNav();
+  return <SectionTabs groups={groups} homeHref="/dashboard" />;
+}
+
+export async function DashboardMobileNav() {
+  const { groups, focus } = await visibleNav();
+  return <MobileNav groups={groups} focus={focus} homeHref="/dashboard" />;
 }

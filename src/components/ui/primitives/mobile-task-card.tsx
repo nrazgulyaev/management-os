@@ -138,7 +138,7 @@ export function MobileTaskCard({
   );
 
   const baseCls = cn(
-    "block bg-surface border border-line-soft border-l-4 rounded-md p-4",
+    "mobile-task-card block bg-surface border border-line-soft border-l-4 rounded-md p-4",
     STATUS_BORDER[status],
     interactive &&
       "active:bg-muted active:translate-y-[1px] transition-all min-h-[88px]",

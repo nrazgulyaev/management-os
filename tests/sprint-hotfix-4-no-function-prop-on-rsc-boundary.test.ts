@@ -472,7 +472,7 @@ test("HF-4 + HF-12: client component registry populated (sanity)", () => {
     "BankAccountModalForm",
     "EntityModal",
     "AreaChartCard",
-    "MobileTabbar",
+    "MobileNav",
   ]) {
     assert.ok(
       clientRegistry.has(name),

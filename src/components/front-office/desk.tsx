@@ -5,6 +5,7 @@ import { orderSections } from "@/features/front-office/desk-pure";
 import type { Desk, DeskAccess } from "@/features/front-office/desk";
 import type { VillaCleaning } from "@/features/front-office/readiness-services";
 import { formatMoneyMinor } from "@/lib/money";
+import type { DeskSectionId } from "@/features/workspace/role-home";
 import { CleaningButtons, StayButton } from "./desk-actions";
 
 /** The manager's morning round: one card per question, most urgent first. */
@@ -46,18 +47,21 @@ function Row({ title, tone, state, detail, children }: {
   children: React.ReactNode;
 }) {
   return (
-    <li className="px-4 py-3 border-t border-line-soft">
-      <div className="text-[14px] font-medium break-words">{title}</div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-2">
-        <HandoffBadge tone={tone}>{state}</HandoffBadge>
-        {detail && <span className="min-w-0 break-words">{detail}</span>}
+    <li className="desk-row">
+      <div>
+        <div className="desk-title">{title}</div>
+        <div className="desk-note">
+          <HandoffBadge tone={tone}>{state}</HandoffBadge>
+          {detail && <span className="min-w-0 break-words">{detail}</span>}
+        </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">{children}</div>
+      <div className="desk-acts">{children}</div>
     </li>
   );
 }
 
-export function DeskBoard({ desk, access }: { desk: Desk; access: DeskAccess }) {
+/** `only`: the sections of one role. The page heading then carries the figures. */
+export function DeskBoard({ desk, access, only }: { desk: Desk; access: DeskAccess; only?: DeskSectionId[] }) {
   const { today } = desk;
 
   const cleaningButtons = (c: VillaCleaning) => {
@@ -270,7 +274,9 @@ export function DeskBoard({ desk, access }: { desk: Desk; access: DeskAccess }) 
         note: unpaid.length >= 100 ? "Only the first 100 are shown" : null,
         more: "/dashboard/bookings",
       },
-    ].filter((s) => s.show),
+    ]
+      .filter((s) => s.show && (!only || only.includes(s.id as DeskSectionId)))
+      .sort((a, b) => (only ? only.indexOf(a.id as DeskSectionId) - only.indexOf(b.id as DeskSectionId) : 0)),
   );
 
   return (
@@ -278,23 +284,23 @@ export function DeskBoard({ desk, access }: { desk: Desk; access: DeskAccess }) 
       {desk.staffFailed && (
         <p role="alert" className="text-[13px] text-danger">The cleaner list could not be loaded. Reload the page to assign.</p>
       )}
-      <nav aria-label="Jump to" className="flex flex-wrap gap-2 mb-3">
+      {!only && <nav aria-label="Jump to" className="flex flex-wrap gap-2 mb-3">
         {sections.map((s) => (
           <a key={s.id} href={`#desk-${s.id}`} className="btn btn-secondary btn-sm min-h-[44px] inline-flex items-center gap-2">
             {s.short}
             <strong>{s.failed && s.rows.length === 0 ? "?" : s.rows.length}</strong>
           </a>
         ))}
-      </nav>
-      <div className="grid gap-3.5 items-start xl:grid-cols-2">
+      </nav>}
+      <div className="desk-grid grid gap-4 items-start xl:grid-cols-2">
         {sections.map((s) => (
           <div key={s.id} id={`desk-${s.id}`} className="scroll-mt-20 min-w-0">
-            <Card padding="none" overflowHidden>
-              <div className="px-4 py-3 flex flex-wrap items-center gap-2">
-                <h2 className="text-[16px] font-medium m-0">{s.title}</h2>
+            <Card padding="none" overflowHidden className="desk-card">
+              <div className="desk-head">
+                <h2>{s.title}</h2>
                 {s.note && <HandoffBadge tone={s.id === "arrivals" ? "danger" : undefined}>{s.note}</HandoffBadge>}
-                <Link href={s.more} className="ml-auto inline-flex items-center min-h-[44px] text-[13px] text-accent hover:underline">
-                  All →
+                <Link href={s.more}>
+                  View all
                 </Link>
               </div>
               {s.failed && (
@@ -309,16 +315,16 @@ export function DeskBoard({ desk, access }: { desk: Desk; access: DeskAccess }) 
                 </p>
               )}
               {s.rows.length === 0 ? (
-                !s.failed && <p className="px-4 pb-4 m-0 text-[13px] text-ink-2">{s.empty}</p>
+                !s.failed && <p className="desk-empty">{s.empty}</p>
               ) : (
                 <>
-                  <ul className="m-0 p-0 list-none">{s.rows.slice(0, SHOWN)}</ul>
+                  <ul>{s.rows.slice(0, SHOWN)}</ul>
                   {s.rows.length > SHOWN && (
                     <details className="border-t border-line-soft">
-                      <summary className="px-4 min-h-[44px] flex items-center cursor-pointer text-[13px] text-accent">
+                      <summary className="px-6 min-h-[44px] flex items-center cursor-pointer text-[13px] text-accent">
                         Show {s.rows.length - SHOWN} more
                       </summary>
-                      <ul className="m-0 p-0 list-none">{s.rows.slice(SHOWN)}</ul>
+                      <ul>{s.rows.slice(SHOWN)}</ul>
                     </details>
                   )}
                 </>

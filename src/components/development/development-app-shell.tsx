@@ -2,7 +2,7 @@ import * as React from "react";
 import { BillingGraceBanner } from "@/components/layout/billing-grace-banner";
 import { DemoReadOnlyBanner } from "@/components/layout/demo-read-only-banner";
 import { CompanySwitcher } from "@/components/layout/company-switcher";
-import { DevelopmentSidebar } from "@/components/dashboard/dev-sidebar";
+import { DevelopmentMobileNav, DevelopmentSectionTabs, DevelopmentSidebar } from "@/components/dashboard/dev-sidebar";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { OfflineIndicator } from "./pwa/offline-indicator";
 import { InstallPrompt } from "./pwa/install-prompt";
@@ -12,7 +12,6 @@ import { countUnreadForCurrentUser } from "@/features/notifications/services";
 import { getCurrentOrgTrial } from "@/features/billing/trial-services";
 import { TrialBanner } from "@/components/billing/trial-banner";
 import { PastDueBanner } from "@/components/billing/past-due-banner";
-import { DevelopmentMobileTabbar } from "@/components/development/mobile-tabbar";
 import { AppSwitcher } from "@/components/layout/app-switcher";
 import { AppMain } from "@/components/layout/app-main";
 import { humaniseRole } from "@/lib/role-display";
@@ -32,7 +31,6 @@ import { humaniseRole } from "@/lib/role-display";
  * palette + dev-shell CSS classes resolve correctly even for direct
  * apex traffic (apex /development-os/* without an x-product header).
  *
- * HF-12 MobileTabbar unchanged.
  */
 export async function DevelopmentAppShell({
   children,
@@ -104,10 +102,11 @@ export async function DevelopmentAppShell({
         <div className="px-7 flex justify-end">
           <OfflineIndicator />
         </div>
+        <DevelopmentSectionTabs />
         <AppMain>{children}</AppMain>
       </div>
       <InstallPrompt />
-      <DevelopmentMobileTabbar />
+      <DevelopmentMobileNav />
     </div>
   );
 }
