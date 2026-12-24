@@ -708,7 +708,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
       {/* Statement nudge — empty state until STATEMENT-1 ships the schema */}
       {nudge && money ? (
         <div className="mt-6 px-5 py-3.5 border border-dashed border-line rounded-xl flex items-center gap-3.5 text-[13px] text-ink-3">
-          <span className="badge badge-gold text-[9px]">NEXT</span>
+          <span className="badge badge-gold ">Next</span>
           <span>
             Owner statement for{" "}
             <strong className="text-ink">

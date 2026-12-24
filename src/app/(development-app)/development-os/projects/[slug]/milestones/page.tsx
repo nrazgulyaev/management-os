@@ -218,7 +218,7 @@ export default async function MilestonesPage({
           <div className="page-header-meta">
             <span>{initial.length} MILESTONES</span>
             <span>·</span>
-            <span>GANTT-LITE EDITOR</span>
+            <span>Timeline editor</span>
           </div>
         </div>
         <div className="actions">

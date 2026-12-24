@@ -1,4 +1,5 @@
 "use client";
+import { sentenceCase } from "@/lib/utils";
 
 import * as React from "react";
 import { Sparkles } from "lucide-react";
@@ -76,7 +77,7 @@ export function InsightCard({ insight, onSchedule, onDismiss, className }: Insig
       <p className="ic-body">{insight.message}</p>
       <div className="ic-meta">
         SIGNAL <span className="mono">{insight.kind.replace(/_/g, " ")}</span> ·{" "}
-        {insight.level.toUpperCase()}
+        {sentenceCase(insight.level)}
       </div>
       {(onSchedule || onDismiss) && (
         <div className="ic-actions">

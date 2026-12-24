@@ -259,7 +259,7 @@ export default async function IntegrationsHubPage() {
           </span>
           <div className="flex flex-col">
             <span className="text-[14px] font-semibold text-ink">
-              Credential encryption {kmsReady ? "active" : "MISSING"}
+              Credential encryption {kmsReady ? "active" : "missing"}
             </span>
             <span className="text-[12.5px] text-ink-3">
               {kmsReady

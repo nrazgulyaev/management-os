@@ -29,8 +29,8 @@ export interface AgentRunsListProps {
 }
 
 const RESULT_LABEL: Record<AgentRunResult, { label: string; cls: string }> = {
-  auto: { label: "AUTO", cls: "badge-ok" },
-  routed: { label: "ROUTED", cls: "badge-warn" },
+  auto: { label: "Auto", cls: "badge-ok" },
+  routed: { label: "Routed", cls: "badge-warn" },
   error: { label: "ERR", cls: "badge-danger" },
 };
 

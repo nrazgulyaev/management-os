@@ -142,11 +142,11 @@ test("7.F.D.4: notifications settings page renders provider status", () => {
   assert.match(src, /isNotificationsDryRun/);
 });
 
-test("7.F.D.4: status card shows DRY RUN vs LIVE", () => {
+test("7.F.D.4: status card shows dry run vs live", () => {
   const src = readFile(
     "src/app/(development-app)/development-os/settings/notifications/page.tsx",
   );
-  assert.match(src, /"DRY RUN"|"LIVE"/);
+  assert.match(src, /"Dry run" : "Live"/);
   assert.match(src, /NOTIFICATIONS_DRY_RUN/);
 });
 

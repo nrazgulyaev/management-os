@@ -75,7 +75,7 @@ export function QuickPhotoClient({
           <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
           Back
         </Link>
-        <span className="ml-auto mono text-[10.5px] tracking-[0.14em] text-amber">QUICK PHOTO</span>
+        <span className="ml-auto mono text-[10.5px] tracking-[0.14em] text-amber">Quick photo</span>
       </div>
 
       <h1 className="display text-[26px] font-medium mb-1">Capture site photo</h1>

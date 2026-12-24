@@ -131,7 +131,7 @@ export default async function ReadinessPage() {
       <Card padding="default" className="mb-[18px]">
         <div className="av-card-h">
           <h3>Current state · {tracked} villas</h3>
-          <span className="meta">APPEND-ONLY</span>
+          <span className="meta">Append-only</span>
         </div>
         {current.length === 0 ? (
           <p className="empty-note">

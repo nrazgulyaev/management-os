@@ -178,7 +178,7 @@ export default async function InvestorRequestDetailPage({
       )}
 
       <div>
-        <div className="label mb-2.5">HITL</div>
+        <div className="label mb-2.5">Approval</div>
         <Card padding="default">
           <HandoffBadge tone={STATUS_TONE[req.status] ?? "soft"}>
             {req.status}

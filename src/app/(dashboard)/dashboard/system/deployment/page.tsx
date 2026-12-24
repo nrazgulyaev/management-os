@@ -157,7 +157,7 @@ export default async function DeploymentReadinessPage() {
       <div>
         <div className="label mb-2.5">
           Production gates — {gates.results.length} gate(s) —{" "}
-          {gates.ok ? "OK" : "FAILED"}
+          {gates.ok ? "OK" : "Failed"}
         </div>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           Gates only fire in staging / production. In development they always

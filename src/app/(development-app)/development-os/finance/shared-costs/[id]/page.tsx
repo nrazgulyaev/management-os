@@ -140,7 +140,7 @@ export default async function SharedCostDetailPage({
 
       {allocation.status === "draft" && (
         <div>
-          <div className="label mb-2.5">HITL</div>
+          <div className="label mb-2.5">Approval</div>
           <Card padding="default">
             <SharedCostApproveButton allocationId={allocation.id} />
             <p className="text-[11px] text-ink-tertiary mt-2">
@@ -154,7 +154,7 @@ export default async function SharedCostDetailPage({
 
       {allocation.status === "applied" && (
         <div>
-          <div className="label mb-2.5">HITL</div>
+          <div className="label mb-2.5">Approval</div>
           <Card padding="default">
             <SharedCostReverseButton allocationId={allocation.id} />
             <p className="text-[11px] text-ink-tertiary mt-2">

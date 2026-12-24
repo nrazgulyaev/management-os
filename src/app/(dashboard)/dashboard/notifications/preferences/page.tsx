@@ -59,7 +59,7 @@ export default async function NotificationPreferencesPage() {
       <div className="card card-pad mb-[18px]">
         <div className="gs-card-h">
           <h3>Your preference</h3>
-          <span className="meta">CHANNEL + QUIET HOURS</span>
+          <span className="meta">Channel and quiet hours</span>
         </div>
         <SelfPreferenceForm />
       </div>

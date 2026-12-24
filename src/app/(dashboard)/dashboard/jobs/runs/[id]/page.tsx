@@ -79,7 +79,7 @@ export default async function JobRunDetail({
         <div className="card card-pad mb-[18px]">
           <div className="gs-card-h">
             <h3>Result</h3>
-            <span className="meta">SUMMARY</span>
+            <span className="meta">Summary</span>
           </div>
           <p className="text-[13px] text-ink whitespace-pre-line m-0">
             {run.resultSummary}
@@ -91,7 +91,7 @@ export default async function JobRunDetail({
         <div className="card card-pad mb-[18px]">
           <div className="gs-card-h">
             <h3>Counters / breakdown</h3>
-            <span className="meta">METRICS</span>
+            <span className="meta">Metrics</span>
           </div>
           <pre className="rounded-md border border-line-soft bg-muted/30 p-4 text-xs text-ink-secondary overflow-auto m-0">
             {JSON.stringify(run.metrics, null, 2)}
@@ -103,7 +103,7 @@ export default async function JobRunDetail({
         <div className="card card-pad mb-[18px]">
           <div className="gs-card-h">
             <h3>Failure detail</h3>
-            <span className="meta">ERROR</span>
+            <span className="meta">Error</span>
           </div>
           <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-3 text-sm text-ink whitespace-pre-line">
             {run.errorMessage}

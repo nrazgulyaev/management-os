@@ -241,7 +241,7 @@ export function MilestonesEditor({
         onSubmit={handleAdd}
       />
       <p className="mono mt-4 text-[10px] text-ink-3 tracking-[0.12em]">
-        PROJECT: {projectSlug.toUpperCase()}
+        Project: {projectSlug}
       </p>
     </>
   );

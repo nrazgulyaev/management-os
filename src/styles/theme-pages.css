@@ -479,3 +479,32 @@
 .portal-link:hover { color: var(--t-accent-deep); text-decoration: underline; text-underline-offset: 4px; }
 :is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.badge-steel, .badge-ink, .badge-outline) { background: var(--t-line-soft); color: var(--t-ink-2); }
 #inv-hero-h em { color: rgba(255, 255, 255, 0.86); }
+
+/* Owner headings follow the shared portal heading */
+[data-product="owner"] .inbox-head { padding: 0 0 8px; background: none; border: 0; }
+[data-product="owner"] :is(.owner-h1, .inbox-head .ih-title) {
+  font-family: var(--t-display); font-weight: var(--t-display-wt);
+  font-size: clamp(32px, 4vw, 48px); line-height: 1.05; letter-spacing: -0.02em;
+}
+[data-product="owner"] .owner-narr { font-family: var(--font-sans); font-size: 15px; line-height: 1.55; margin-top: 10px; color: var(--t-ink-3); }
+[data-product="owner"] :is(.owner-eyebrow, .inbox-head .ih-eyebrow) { display: none; }
+
+/* Pills, chips and row buttons keep their own width */
+[data-product] .mq-row > :is(.priority-badge, .sla-pill) { justify-self: start; }
+[data-product] .mq-row > .btn { justify-self: end; }
+[data-product] .mq-row .mono { font-family: var(--font-sans); font-size: 13px; letter-spacing: 0; }
+[data-product] .channel-pill {
+  border: 0; padding: 3px 10px; font-family: var(--font-sans); font-size: 13px; font-weight: 500; letter-spacing: 0;
+  background: var(--t-line-soft); color: var(--t-ink-2);
+}
+[data-product] .channel-pill.direct .dot { background: var(--t-accent); }
+
+/* ---------- 15. Type floor ------------------------------------
+   Pages carry hundreds of 9 to 11px monospace captions. Nothing the
+   reader needs is set below 12px, and figures keep tabular digits
+   instead of a typewriter face. Real code stays monospace. */
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\]) { font-size: 12px; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\]) { font-size: 12.5px; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.font-mono, .mono):not(code, pre, kbd, textarea, input) {
+  font-family: var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: 0;
+}

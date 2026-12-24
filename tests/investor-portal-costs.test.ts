@@ -21,7 +21,7 @@ test("costs page uses the signed-in investor's context (no ids from the URL)", (
   assert.doesNotMatch(page, /searchParams|params/);
 });
 
-test("Project costs is in both investor menus", () => {
-  assert.match(read("src/components/layout/investor-shell.tsx"), /\/investor-portal\/costs/);
+test("Project costs is in the investor menu, and there is only one menu", () => {
+  assert.match(read("src/components/layout/investor-shell.tsx"), /investorSections\(/);
   assert.match(read("src/components/investor-portal/portal-shell.tsx"), /\/investor-portal\/costs/);
 });

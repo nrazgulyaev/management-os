@@ -75,7 +75,7 @@ export default async function ExtractionDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">HITL</div>
+        <div className="label mb-2.5">Approval</div>
         <ExtractionReviewPanel
           extraction={{
             id: extraction.id,

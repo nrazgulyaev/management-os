@@ -90,7 +90,7 @@ export default async function TaskDetailPage({
             <HandoffBadge tone={task.status === "completed" ? "ok" : "info"}>
               {task.status}
             </HandoffBadge>
-            {task.isOnCriticalPath && <HandoffBadge tone="danger">CRITICAL PATH</HandoffBadge>}
+            {task.isOnCriticalPath && <HandoffBadge tone="danger">Critical path</HandoffBadge>}
             <span className="text-xs text-ink-tertiary">
               {Number(task.progressPercentage).toFixed(0)}% complete
             </span>

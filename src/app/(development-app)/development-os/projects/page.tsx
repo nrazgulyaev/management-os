@@ -189,7 +189,7 @@ export default async function ProjectsPage() {
               href={`/development-os/projects/${p.slug}`}
               code={p.slug.toUpperCase().slice(0, 8)}
               name={p.name}
-              phaseLabel={`${p.location} · ${p.units} villas · ${(PHASE_LABEL[p.phase] ?? p.phase).toUpperCase()}`}
+              phaseLabel={`${p.location} · ${p.units} villas · ${PHASE_LABEL[p.phase] ?? p.phase}`}
               schedulePct={p.constructionProgressPct}
               scheduleLabel={`est. ${handover}`}
               health={health}

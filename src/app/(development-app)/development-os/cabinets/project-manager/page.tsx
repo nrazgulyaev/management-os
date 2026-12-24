@@ -290,7 +290,7 @@ export default async function ProjectManagerPage() {
             </>
           ) : (
             <>
-              <div className="label mt-1">NO DIGEST YET</div>
+              <div className="label mt-1">No digest yet</div>
               <p className="mt-3.5 text-[13px] text-ink-3 leading-[1.6]">
                 The daily-construction-digest agent files yesterday&apos;s exceptions and
                 today&apos;s plan at 06:00 once configured. Surface it here automatically

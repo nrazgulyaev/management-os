@@ -1,3 +1,4 @@
+import { sentenceCase } from "@/lib/utils";
 import Link from "next/link";
 import {
   Card,
@@ -358,7 +359,7 @@ export default async function OperationsPage() {
             return (
               <div key={t.id} className={`mq-row ${sla.rowClass}`.trim()}>
                 <span className={`priority-badge ${t.severity}`}>
-                  {t.severity.toUpperCase()}
+                  {sentenceCase(t.severity)}
                 </span>
                 <div className="min-w-0">
                   <div className="text-[14px] text-ink font-medium truncate">{t.title}</div>

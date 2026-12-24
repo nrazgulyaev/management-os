@@ -62,7 +62,7 @@ export function AgentCard({
       <div className="runs-row">
         {runs24h !== undefined && (
           <span>
-            <b>{runs24h}</b> RUNS · 24H
+            <b>{runs24h}</b> runs in 24 hours
           </span>
         )}
         {autoResolvedPct !== undefined && (

@@ -91,7 +91,7 @@ export default async function NotificationsAdminPage() {
             </div>
             <div className="mt-1">
               <HandoffBadge tone={isNotificationsDryRun() ? "warn" : "ok"}>
-                {isNotificationsDryRun() ? "DRY RUN" : "LIVE"}
+                {isNotificationsDryRun() ? "Dry run" : "Live"}
               </HandoffBadge>
             </div>
             <p className="text-xs text-ink-tertiary mt-2">

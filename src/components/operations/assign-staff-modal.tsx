@@ -102,7 +102,7 @@ export function AssignStaffModal({
                   {c.role && <span style={{ marginLeft: 6, color: "var(--ink-3)" }}>· {c.role}</span>}
                 </span>
                 {c.available === false && (
-                  <span style={{ fontSize: 10, color: "var(--warn)" }}>BUSY</span>
+                  <span style={{ fontSize: 10, color: "var(--warn)" }}>Busy</span>
                 )}
               </label>
             ))

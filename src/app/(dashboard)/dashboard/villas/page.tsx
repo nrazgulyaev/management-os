@@ -98,7 +98,6 @@ export default async function VillasPage({
         <Card padding="lg">
           <div className="pf-card-h">
             <h3>All villas · {villas.length}</h3>
-            <span className="meta">SOURCE · LIVE</span>
             {/* GET filter — server-side status/project narrowing via the URL,
                 deep-linkable like the other list pages. Submit with Apply;
                 Clear resets to the unfiltered list. */}

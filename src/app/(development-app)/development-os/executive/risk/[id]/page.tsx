@@ -1,3 +1,4 @@
+import { sentenceCase } from "@/lib/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -81,7 +82,7 @@ export default async function ExecutiveRiskDetailPage({
           <h1>
             {alert.title}{" "}
             <span className="text-[var(--danger)]">
-              · {alert.severity.toUpperCase()}
+              · {sentenceCase(alert.severity)}
             </span>
           </h1>
           <p className="mt-2 mb-0 mono text-[11px] text-[var(--ink-3)] uppercase tracking-[0.08em]">

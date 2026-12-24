@@ -134,7 +134,7 @@ export default async function GeneralLedgerPage() {
             <Card padding="default">
               <div className="flex flex-wrap items-center gap-4">
                 <HandoffBadge tone={tb.balanced ? "ok" : "danger"}>
-                  {tb.balanced ? "Balanced ✓" : "OUT OF BALANCE"}
+                  {tb.balanced ? "Balanced ✓" : "Out of balance"}
                 </HandoffBadge>
                 <span className="text-sm text-ink-secondary font-mono">
                   Σ debits {fmt(tb.totalDebitMinor)} · Σ credits {fmt(tb.totalCreditMinor)}

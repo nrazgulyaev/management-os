@@ -1381,7 +1381,7 @@ export default async function ProjectDetailPage({
           <div className="page-header-meta">
             <Layers className="w-3.5 h-3.5" strokeWidth={2} aria-hidden />
             <span>
-              {(acquisitionLabel[meta.acquisitionMode] ?? meta.acquisitionMode).toUpperCase()}
+              {acquisitionLabel[meta.acquisitionMode] ?? meta.acquisitionMode}
             </span>
             {meta.acquisitionDate && (
               <>

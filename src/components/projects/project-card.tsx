@@ -59,7 +59,7 @@ export function ProjectCard({
 }: ProjectCardProps) {
   return (
     <Link className="project-card" href={href}>
-      <span className="proj-thumb">{code}</span>
+      <span className="proj-thumb" title={code}>{name.trim().slice(0, 1).toUpperCase()}</span>
       <div className="proj-meta">
         <h3 className="proj-name">{name}</h3>
         <div className="proj-sub">{phaseLabel}</div>

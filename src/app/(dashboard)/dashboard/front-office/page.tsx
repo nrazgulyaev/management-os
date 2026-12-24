@@ -129,18 +129,18 @@ function arrivalCard(a: ArrivalRow) {
           : "";
   const badge =
     r === "ready"
-      ? "READY"
+      ? "Ready"
       : r === "blocked"
-        ? "BLOCKED"
+        ? "Blocked"
         : r === "in_progress"
-          ? "PREP"
+          ? "Prep"
           : undefined;
   return (
     <FoCard
       key={a.bookingId}
       href={`/dashboard/bookings/${a.bookingId}`}
       villa={a.villaCode ?? "—"}
-      window={(a.channelName ?? "Direct").toUpperCase()}
+      window={a.channelName ?? "Direct"}
       name={a.guestDisplay}
       meta={`${a.guestsCount} guest${a.guestsCount === 1 ? "" : "s"}${a.projectName ? ` · ${a.projectName}` : ""}`}
       flavour={flavour}
@@ -155,9 +155,9 @@ function inHouseCard(r: InHouseRow, todayIso: string) {
     r.openMaintenanceTickets > 0 ? "problem" : r.openServiceRequests > 0 ? "flag" : "";
   const badge =
     r.openMaintenanceTickets > 0
-      ? "ISSUE"
+      ? "Issue"
       : r.openServiceRequests > 0
-        ? "REQUEST"
+        ? "Request"
         : undefined;
   const next =
     r.openMaintenanceTickets > 0
@@ -196,7 +196,7 @@ function departureCard(d: DepartureRow) {
       name={d.guestDisplay}
       meta={`out ${d.checkOutDate}${d.nextArrivalBookingId ? " · same-day turn" : ""}`}
       flavour={flavour}
-      badge={done ? "DONE" : latePending ? "LATE?" : undefined}
+      badge={done ? "Done" : latePending ? "Late?" : undefined}
       next={d.nextArrivalBookingId ? "Turnover ↗" : undefined}
     />
   );

@@ -1,3 +1,4 @@
+import { sentenceCase } from "@/lib/utils";
 import { StatusPill, statusLabel } from "@/components/ui/status-pill";
 import {
   statusBoardSummary,
@@ -168,7 +169,7 @@ export function OperationsBoard() {
                               : "neutral"
                         }
                       >
-                        {t.priority.toUpperCase()}
+                        {sentenceCase(t.priority)}
                       </Badge>
                       <Badge tone="outline">{t.category}</Badge>
                     </div>

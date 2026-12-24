@@ -140,7 +140,7 @@ export default async function AgentDetailPage({
         meta={
           <>
             <span className="pulse-dot ok" aria-hidden />
-            <span>{agent?.isLive ? "LIVE" : "PLANNED"}</span>
+            <span>{agent?.isLive ? "Live" : "Planned"}</span>
             <span>·</span>
             <span>
               MODEL:{" "}

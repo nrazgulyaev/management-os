@@ -81,7 +81,7 @@ export default async function JobsHomePage() {
       <div className="card card-pad">
         <div className="gs-card-h">
           <h3>Job definitions</h3>
-          <span className="meta">{defs.length} · CRON</span>
+          <span className="meta">{defs.length} scheduled</span>
         </div>
         {defs.length === 0 ? (
           <p className="text-[13px] text-ink-3 leading-relaxed">

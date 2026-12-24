@@ -98,7 +98,7 @@ export default async function SharesPage() {
         <Card padding="lg">
           <div className="pf-card-h">
             <h3>All allocations</h3>
-            <span className="meta">ACTIVE + SCHEDULED</span>
+            <span className="meta">Active and scheduled</span>
           </div>
 
           {shares.length === 0 ? (

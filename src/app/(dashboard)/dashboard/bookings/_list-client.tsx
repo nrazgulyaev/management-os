@@ -51,12 +51,12 @@ interface BookingsListClientProps {
 // ---- channel pill ---------------------------------------------------------
 function channelPill(key: string | null, name: string | null): { cls: string; label: string } {
   const k = (key ?? "").toLowerCase();
-  if (k.includes("airbnb")) return { cls: "airbnb", label: "AIRBNB" };
-  if (k.includes("booking")) return { cls: "bcom", label: "BOOKING.COM" };
-  if (k.includes("agoda")) return { cls: "agoda", label: "AGODA" };
-  if (k.includes("travel") || k === "ta") return { cls: "ta", label: "TRAVEL AGENT" };
-  if (k.includes("direct") || !k) return { cls: "direct", label: "DIRECT" };
-  return { cls: "direct", label: (name ?? "DIRECT").toUpperCase() };
+  if (k.includes("airbnb")) return { cls: "airbnb", label: "Airbnb" };
+  if (k.includes("booking")) return { cls: "bcom", label: "Booking.com" };
+  if (k.includes("agoda")) return { cls: "agoda", label: "Agoda" };
+  if (k.includes("travel") || k === "ta") return { cls: "ta", label: "Travel agent" };
+  if (k.includes("direct") || !k) return { cls: "direct", label: "Direct" };
+  return { cls: "direct", label: name ?? "Direct" };
 }
 
 // ---- arrival-centric state -----------------------------------------------
@@ -86,10 +86,9 @@ function initials(name: string | null): string {
 function fmtCheckIn(iso: string, today: string): string {
   const d = new Date(iso + "T00:00:00Z");
   if (Number.isNaN(d.getTime())) return iso;
-  if (iso === today) return "TODAY";
+  if (iso === today) return "Today";
   return d
-    .toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
-    .toUpperCase();
+    .toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
 const FILTER_DEFS: FilterDef[] = [

@@ -32,8 +32,8 @@ const BAND_TONE: Record<"ok" | "watch" | "flag", string> = {
 
 const BAND_WORD: Record<"ok" | "watch" | "flag", string> = {
   ok: "LOW",
-  watch: "RISING",
-  flag: "HIGH",
+  watch: "Rising",
+  flag: "High",
 };
 
 const MS_PER_YEAR = 365.25 * 24 * 60 * 60 * 1000;

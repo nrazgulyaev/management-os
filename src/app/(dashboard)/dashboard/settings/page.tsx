@@ -230,7 +230,7 @@ export default async function SettingsPage() {
 
       <div className="gs-card-h">
         <h3 className="!text-[16px]">Configuration &amp; health</h3>
-        <span className="meta">ENV · {live ? "LIVE" : "DEMO"}</span>
+        <span className="meta">{live ? "Live environment" : "Demo environment"}</span>
       </div>
       <div className="gs-cfg mb-5">
         {cfg.map((c) => (
@@ -249,7 +249,7 @@ export default async function SettingsPage() {
 
       <div className="gs-card-h mt-[18px]">
         <h3 className="!text-[16px]">Workspace administration</h3>
-        <span className="meta">PEOPLE · ACCESS · AUTOMATION</span>
+        <span className="meta">People, access and automation</span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
         {adminLinks.map((l) => (

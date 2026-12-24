@@ -40,8 +40,7 @@ function fmtUsd(minor: bigint): string {
 function fmtDay(iso: string | null | undefined): string | null {
   if (!iso) return null;
   return new Date(iso)
-    .toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, day: "2-digit", month: "short" })
-    .toUpperCase();
+    .toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, day: "2-digit", month: "short" });
 }
 
 function daysUntil(iso: string | null | undefined): number | null {
@@ -62,28 +61,28 @@ interface Row {
 /** Owner-perspective meta line, mirroring the mockup's per-state copy. */
 function metaLine(s: Row): string {
   const n = s.lineCount ?? 0;
-  const lines = `${n} LINE${n === 1 ? "" : "S"}`;
-  if (s.status === "draft") return `${lines} · DRAFT`;
+  const lines = `${n} ${n === 1 ? "line" : "lines"}`;
+  if (s.status === "draft") return `${lines} · draft`;
   switch (s.ownerState) {
     case "acknowledged": {
       const ack = fmtDay(s.ownerAckedAt);
       const wired = fmtDay(s.sentAt);
-      return [lines, ack && `ACK'D ${ack}`, wired && `WIRED ${wired}`].filter(Boolean).join(" · ");
+      return [lines, ack && `acknowledged ${ack}`, wired && `wired ${wired}`].filter(Boolean).join(" · ");
     }
     case "auto_acknowledged": {
       const wired = fmtDay(s.sentAt);
-      return [lines, "AUTO-ACK", wired && `WIRED ${wired}`].filter(Boolean).join(" · ");
+      return [lines, "auto-acknowledged", wired && `wired ${wired}`].filter(Boolean).join(" · ");
     }
     case "disputed":
-      return `${lines} · DISPUTED`;
+      return `${lines} · disputed`;
     case "superseded":
-      return `${lines} · REVISED & ACK'D`;
+      return `${lines} · revised and acknowledged`;
     case "viewed":
     case "pending":
     default: {
       const appr = fmtDay(s.approvedAt);
       const d = daysUntil(s.autoAckAt);
-      return [lines, appr && `APPROVED ${appr}`, d != null && d > 0 && `AUTO-ACK IN ${d}D`]
+      return [lines, appr && `approved ${appr}`, d != null && d > 0 && `auto-acknowledged in ${d} days`]
         .filter(Boolean)
         .join(" · ");
     }
@@ -114,13 +113,10 @@ export default async function OwnerStatementsPage() {
 
   return (
     <div data-density="narrative" className="flex flex-col">
-      <div className="px-7 md:px-9 pt-7 pb-5 border-b border-line-soft bg-cream-warm">
-        <div className="font-mono text-[11px] text-ink-tertiary tracking-[0.12em] uppercase mb-2">
-          Your portal{owner.ownerName ? ` · ${owner.ownerName}` : ""}
-        </div>
+      <div className="pb-7">
         <h1 className="owner-h1">Your statements</h1>
         <p className="text-[13px] mb-2">
-          <Link href="/owner/statements/annual" className="underline">Annual summary of monthly statements</Link>
+          <Link href="/owner/statements/annual" className="portal-link">Annual summary of monthly statements</Link>
         </p>
         <p className="owner-narr">
           {list.length === 0
@@ -130,7 +126,7 @@ export default async function OwnerStatementsPage() {
       </div>
 
       {list.length > 0 && (
-        <div className="px-7 md:px-9 py-6">
+        <div className="">
           <div className="stmt-list">
             {list.map((s) => {
               const state = (s.ownerState ?? "pending") as OwnerStatementState;

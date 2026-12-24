@@ -105,7 +105,7 @@ export default async function DevAgentDetailPage({
         title={agentName}
         meta={
           <>
-            <span>{agent?.isEnabled ? "LIVE" : "PAUSED"}</span>
+            <span>{agent?.isEnabled ? "Live" : "Paused"}</span>
             <span>·</span>
             <span>
               MODEL:{" "}

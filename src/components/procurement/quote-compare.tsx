@@ -43,7 +43,7 @@ export function QuoteCompare({ columns, className }: QuoteCompareProps) {
     <div className={`quote-compare cols-${columns.length}${className ? ` ${className}` : ""}`}>
       {columns.map((c) => (
         <div className={`qc-col${c.isWinner ? " winner" : ""}`} key={c.vendorId}>
-          {c.isWinner && <span className="qc-winner-tag mono">RECOMMENDED</span>}
+          {c.isWinner && <span className="qc-winner-tag mono">Recommended</span>}
           <div className="qc-head">
             <span className="qc-vendor">{c.vendorName}</span>
             {c.vendorScore !== undefined && <VendorScore score={c.vendorScore} compact />}

@@ -1,4 +1,5 @@
 "use client";
+import { sentenceCase } from "@/lib/utils";
 
 /**
  * Phase 2.4 dev-01 — IncidentDetail.
@@ -57,7 +58,7 @@ export function IncidentDetail({
   return (
     <article className="incident-detail">
       <header className="id-head">
-        <span className={`id-severity id-sev-${severity}`}>{severity.toUpperCase()}</span>
+        <span className={`id-severity id-sev-${severity}`}>{sentenceCase(severity)}</span>
         <span className={`id-status id-status-${status}`}>{status.replace("_", " ")}</span>
         <span className="id-meta mono">{reporterName} · {takenAt}</span>
       </header>

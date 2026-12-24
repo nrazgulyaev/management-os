@@ -281,7 +281,7 @@ export default async function AccountingDeskPage({
               </div>
               <div className="flex items-center gap-3">
                 <HandoffBadge tone={bs.balanced ? "ok" : "danger"}>
-                  {bs.balanced ? "Identity balances ✓" : "OUT OF BALANCE"}
+                  {bs.balanced ? "Identity balances ✓" : "Out of balance"}
                 </HandoffBadge>
                 <span className="text-xs text-ink-secondary font-mono">
                   Assets = Liabilities + Equity + Net income

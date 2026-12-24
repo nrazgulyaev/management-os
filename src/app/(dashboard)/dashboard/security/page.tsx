@@ -389,7 +389,7 @@ export default async function SecurityCabinetPage() {
           <h3>Security copilot</h3>
           <span className="meta inline-flex items-center gap-2">
             <span className="pulse-dot accent" aria-hidden />
-            {copilotEnabled ? "ENABLED" : "DRY-RUN"}
+            {copilotEnabled ? "Enabled" : "Dry run"}
           </span>
         </div>
         {!copilotEnabled ? (
