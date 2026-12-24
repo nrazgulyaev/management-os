@@ -580,7 +580,7 @@ export default async function DevelopmentOverviewPage({
               <ul className="clean mt-3.5">
                 {siteActivity.map((a, i) => (
                   <li key={`${a.occurredAt}-${i}`}>
-                    <span className="mono text-[10px] text-ink-3 w-16">
+                    <span className="mono text-[10px] text-ink-3 w-20 shrink-0 whitespace-nowrap">
                       {showDate(a.occurredAt)}
                     </span>
                     <div className="flex-1">
@@ -605,9 +605,6 @@ export default async function DevelopmentOverviewPage({
           <Card className="corner-marks p-4 border-amber">
             <h3 className="display text-[18px] font-normal text-ink m-0 mb-2.5 flex items-baseline">
               <em>AI agents</em>
-              <span className="ml-auto mono text-[10px] text-ink-3">
-                qs-cost-analyst
-              </span>
             </h3>
             {latestAnomaly ? (
               <>
@@ -630,7 +627,7 @@ export default async function DevelopmentOverviewPage({
             ) : (
               <>
                 <p className="mt-2 mb-3.5 text-[14px] leading-[1.55] text-ink">
-                  No anomaly runs yet — the qs-cost-analyst agent surfaces here
+                  No checks yet. The cost assistant writes here
                   the first time it catches a BOQ line outside its baseline.
                 </p>
                 <Link

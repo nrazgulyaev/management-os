@@ -717,3 +717,8 @@ h2.field-group { cursor: default; }
 
 /* Anything filled with the accent colour has white text. */
 :is([data-product="management"], [data-product="owner"], [data-product="development"], [data-product="guest"], .stay) .bg-accent:is(a, button, label, .text-ink-inverse, .text-inverted-fg, .text-surface, .text-paper) { color: #fff; }
+
+/* Fields inside a photo header keep dark text on white. */
+[data-product] .app-main[data-band] :is(.page-header, .section-heading) :is(input, select, textarea) { color: var(--t-ink); }
+/* Old corner dots sat on top of the card title. */
+[data-product] .corner-marks::before, [data-product] .corner-marks::after { content: none; }
