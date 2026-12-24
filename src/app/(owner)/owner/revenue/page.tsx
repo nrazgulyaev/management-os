@@ -9,11 +9,12 @@ import { listOwnerIdsForCurrentUser } from "@/features/notifications/services";
 import {
   summarizeOwnerRevenueSourceMix,
   totalNetOwnerEffectMinor,
+  revenueSourceBucketLabel,
   type RevenueSourceMonthlyRow,
 } from "@/features/owner-bookings/revenue-pure";
 import { formatMoneyMinor, calculateAdrMinor } from "@/lib/money";
 
-export const metadata = { title: "Revenue transparency" };
+export const metadata = { title: "Revenue" };
 export const dynamic = "force-dynamic";
 
 export default async function OwnerRevenuePage() {
@@ -21,8 +22,7 @@ export default async function OwnerRevenuePage() {
   if (ownerIds.length === 0) {
     return (
       <SectionHeading
-        eyebrow="Portfolio · revenue"
-        title="Revenue transparency"
+        title="Revenue"
         subtitle="No villas linked to your account yet."
       />
     );
@@ -51,43 +51,33 @@ export default async function OwnerRevenuePage() {
   return (
     <>
       <SectionHeading
-        eyebrow="Portfolio · revenue"
-        title="Revenue transparency"
-        subtitle="Where your villa revenue came from across direct bookings, OTAs, owner stays, and guest services. Owner statements remain the canonical record; this page makes the source mix legible at a glance."
+        title="Revenue"
+        subtitle="Where the money from your villas comes from: direct bookings, booking sites and guest services."
       />
 
-      <Card style={{ padding: "14px 20px", marginBottom: 18 }}>
-        <p style={{ fontSize: 12, color: "var(--ink-3)", lineHeight: 1.5, margin: 0 }}>
-          <strong style={{ color: "var(--ink)" }}>Read this view as:</strong> a
-          revenue-source breakdown, not a ledger. Money is shown in IDR (Rupiah)
-          only — currency conversion is not applied yet. The owner statement
-          remains the legal / accounting record once issued and approved.
-        </p>
-      </Card>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 18 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 18 }}>
         <Kpi label="Gross revenue" value={formatMoneyMinor(totalGross, currency)} />
-        <Kpi label="Net owner effect" value={formatMoneyMinor(totalNet, currency)} tone="success" />
+        <Kpi label="Net to you" value={formatMoneyMinor(totalNet, currency)} tone="success" />
         <Kpi label="Bookings" value={String(bookingCount)} />
         <Kpi label="Occupied nights" value={String(occupiedNights)} />
       </div>
 
-      <h2 className="display" style={{ fontSize: 22, marginBottom: 6, fontWeight: 500 }}>
-        Source mix · direct vs OTA vs other
+      <h2 className="section-title">
+        By source
       </h2>
       <p style={{ color: "var(--ink-3)", fontSize: 13, marginBottom: 14, marginTop: 0 }}>
-        Direct bookings carry no OTA commission but still include payment, admin,
-        or management fees that may appear on your statement.
+        Direct bookings carry no booking site commission. Payment and management fees
+        may still appear on your statement.
       </p>
       {sourceMix.length === 0 ? (
         <Card style={{ padding: 24, marginBottom: 24 }}>
           <NoItemsYet
-            entityLabel="revenue rows"
-            description="No revenue recorded for this period yet. Once bookings settle and statements close, source-mix breakdown lands here."
+            entityLabel="revenue"
+            description="The split between direct bookings and booking sites appears after the first settled stay."
           />
         </Card>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginBottom: 24 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginBottom: 24 }}>
           {sourceMix.map((s) => (
             <Card key={s.bucket} style={{ padding: 20 }}>
               <div className="label">{s.label}</div>
@@ -109,17 +99,17 @@ export default async function OwnerRevenuePage() {
         </div>
       )}
 
-      <h2 className="display" style={{ fontSize: 22, marginBottom: 6, fontWeight: 500 }}>
-        Monthly buckets · by month and source
+      <h2 className="section-title">
+        By month
       </h2>
       <p style={{ color: "var(--ink-3)", fontSize: 13, marginBottom: 14, marginTop: 0 }}>
-        One row per month / source. Check-in date determines the bucket.
+        A stay counts in the month of its check-in.
       </p>
       {monthly.length === 0 ? (
         <Card style={{ padding: 24 }}>
           <NoItemsYet
-            entityLabel="monthly buckets"
-            description="No bucket rows yet. Bucket rows are computed by the owner-revenue projection rebuild — your portfolio admin can trigger one from the admin panel."
+            entityLabel="monthly figures"
+            description="Figures appear here after the first stay at your villa is settled."
           />
         </Card>
       ) : (
@@ -137,10 +127,10 @@ export default async function OwnerRevenuePage() {
             <tbody>
               {monthly.map((r, i) => (
                 <tr key={`${r.periodMonth}-${r.sourceType}-${i}`}>
-                  <td style={{ fontFamily: "ui-monospace, monospace", fontSize: 12 }}>
+                  <td>
                     {r.periodMonth.slice(0, 7)}
                   </td>
-                  <td style={{ fontSize: 12 }}>{r.sourceType}</td>
+                  <td>{revenueSourceBucketLabel(r.sourceType)}</td>
                   <td className="num">{formatMoneyMinor(r.grossRevenueMinor, r.currency)}</td>
                   <td className="num">{formatMoneyMinor(r.netOwnerEffectMinor, r.currency)}</td>
                   <td className="num">{r.occupiedNights}</td>
@@ -151,19 +141,17 @@ export default async function OwnerRevenuePage() {
         </Card>
       )}
       <p style={{ fontSize: 11, color: "var(--ink-3)", marginTop: 12 }}>
-        Total monthly net owner effect:{" "}
+        Net to you in total:{" "}
         {formatMoneyMinor(totalNetOwnerEffectMinor(monthly, currency), currency)}.
-        ADR (gross / occupied nights):{" "}
+        Average nightly rate:{" "}
         {occupiedNights > 0 ? formatMoneyMinor(adr, currency) : "—"}.
       </p>
-      <p style={{ fontSize: 12, color: "var(--ink-3)", marginTop: 16 }}>
-        Statements are the canonical financial record; revenue projections on
-        this page are for operational transparency. Currency conversion is not
-        applied in this view yet — original currencies are shown as posted. Use{" "}
+      <p style={{ fontSize: 14, color: "var(--ink-3)", marginTop: 16 }}>
+        These figures show where the money came from. What you are paid is always in{" "}
         <Link href="/owner/statements" style={{ textDecoration: "underline" }}>
           your statements
-        </Link>{" "}
-        for the canonical net payout.
+        </Link>
+        . Amounts stay in the currency of the booking.
       </p>
     </>
   );

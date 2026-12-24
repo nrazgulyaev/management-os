@@ -50,10 +50,10 @@ export default async function InvestorCostsPage() {
       {projects.length === 0 ? (
         <Card><p className="empty-note">No projects yet. Costs appear here once your capital commitment is linked to a project.</p></Card>
       ) : (
-        projects.map((p) => {
+        projects.map((p, i) => {
           const remaining = p.totals.budgeted - p.totals.actual - p.totals.committed;
           return (
-            <section key={p.projectId} className="flex flex-col gap-4">
+            <section key={`${p.projectId}-${i}`} className="flex flex-col gap-4">
               <h2 className="portal-h2 !mb-0">
                 {p.projectName}
               </h2>

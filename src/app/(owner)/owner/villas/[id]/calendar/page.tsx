@@ -136,7 +136,6 @@ export default async function OwnerVillaCalendarPage({
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow={`Portfolio · villas · ${villa.villaName ?? villa.villaCode ?? id} · calendar`}
         title={`${villa.villaName ?? villa.villaCode ?? "Villa"} calendar`}
         subtitle={`${villa.projectName ?? ""} · ${from} → ${to}`}
         actions={
@@ -160,7 +159,7 @@ export default async function OwnerVillaCalendarPage({
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
           <div>
             <div className="label">Calendar</div>
-            <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 4, fontWeight: 500 }}>Month view</h2>
+            <h2 className="section-title">Month view</h2>
             <p style={{ fontSize: 13, color: "var(--ink-3)", margin: 0 }}>
               Visual grid of every booking, owner stay, maintenance window, and internal hold for this villa.
             </p>
@@ -187,7 +186,7 @@ export default async function OwnerVillaCalendarPage({
       {directBookings.length > 0 && (
         <section>
           <div className="label">Direct bookings</div>
-          <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+          <h2 className="section-title">
             {directBookings.length} direct booking{directBookings.length === 1 ? "" : "s"}
           </h2>
           <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft">
@@ -224,7 +223,7 @@ export default async function OwnerVillaCalendarPage({
       )}
       <section>
         <div className="label">Schedule</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="section-title">
           {events.length} events
         </h2>
         {events.length === 0 ? (

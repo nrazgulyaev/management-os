@@ -1,3 +1,4 @@
+import { stayDay } from "@/lib/stay-dates";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -85,9 +86,6 @@ export default async function OwnerStaysPage() {
       {/* Header — owner-portal display headline + terra link, not SectionHeading */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-[200px]">
-          <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-tertiary mb-2">
-            Portfolio · stays
-          </div>
           <h1
             className="display"
             style={{ fontSize: 42, fontWeight: 400, margin: 0, lineHeight: 1.05, letterSpacing: "-0.02em", color: "var(--ink)" }}
@@ -111,7 +109,7 @@ export default async function OwnerStaysPage() {
 
       {/* Free nights / pool status split */}
       <section className="flex flex-col gap-4">
-        <h2 className="display" style={{ fontSize: 22, fontWeight: 400, margin: 0, color: "var(--ink)" }}>
+        <h2 className="section-title">
           Free nights
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -149,7 +147,7 @@ export default async function OwnerStaysPage() {
               {quota?.peakSeasonStart && quota?.peakSeasonEnd && (
                 <span className="font-mono">
                   {" "}
-                  · Peak {quota.peakSeasonStart} → {quota.peakSeasonEnd}
+                  · Peak {quota.peakSeasonStart} to {quota.peakSeasonEnd}
                 </span>
               )}
             </div>
@@ -166,7 +164,7 @@ export default async function OwnerStaysPage() {
       {/* My stays list */}
       <section className="flex flex-col gap-4">
         <div className="flex items-baseline gap-3">
-          <h2 className="display" style={{ fontSize: 22, fontWeight: 400, margin: 0, color: "var(--ink)" }}>
+          <h2 className="section-title">
             My stays
           </h2>
           <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-tertiary">
@@ -195,7 +193,7 @@ export default async function OwnerStaysPage() {
                       {PUBLIC_STATUS[r.status] ?? r.status.replace(/_/g, " ")}
                     </Badge>
                     <span className="text-[11px] text-ink-tertiary tabular-nums">
-                      {r.requestedStart} → {r.requestedEnd}
+                      {stayDay(r.requestedStart)} to {stayDay(r.requestedEnd)}
                     </span>
                   </div>
                   <div className="text-sm text-ink font-medium mt-2">
@@ -218,7 +216,7 @@ export default async function OwnerStaysPage() {
                   href={`/owner/stays/${r.id}`}
                   className="text-xs text-terra no-underline hover:opacity-70 shrink-0 mt-1"
                 >
-                  Detail →
+                  Open
                 </Link>
               </li>
             ))}

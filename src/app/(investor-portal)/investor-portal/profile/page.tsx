@@ -148,7 +148,7 @@ export default async function PortalProfilePage({
             )}
             <Field
               label="Onboarded"
-              value={new Date(profile.onboardedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+              value={new Date(profile.onboardedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
             />
           </dl>
         </section>

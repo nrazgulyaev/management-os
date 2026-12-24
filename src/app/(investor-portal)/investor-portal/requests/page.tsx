@@ -162,7 +162,7 @@ export default async function PortalRequestsPage() {
                         </span>
                       </div>
                       <div className="mt-0.5 text-xs text-ink-tertiary">
-                        Submitted {new Date(r.submittedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                        Submitted {new Date(r.submittedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
                         {r.preferredExecutionDate
                           ? ` · preferred ${r.preferredExecutionDate}`
                           : ""}

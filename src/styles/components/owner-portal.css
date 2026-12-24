@@ -1950,26 +1950,20 @@
   color: var(--ink-3);
 }
 [data-product="owner"] .doc-row .dr-kind {
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  letter-spacing: 0;
-  text-transform: none;
-  padding: 3px 10px;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: var(--cream-deep);
-  color: var(--ink-3);
+  background: var(--t-canvas-2);
+  color: var(--t-ink-2);
+  font-size: 13px;
   text-align: center;
 }
+
 [data-product="owner"] .doc-row .dr-when {
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--ink-3);
+  color: var(--t-ink-3);
+  font-size: 13px;
   text-align: right;
 }
-/* Status pill — owner-scoped (the .badge-* color variants in
-   primitives.css are management/development scoped, so the owner
-   cabinet gets its own pill family with the same 12%/35% semantics). */
+
 [data-product="owner"] .doc-row .dr-status {
   display: inline-flex;
   align-items: center;

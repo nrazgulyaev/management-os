@@ -29,7 +29,6 @@ export default async function OwnerVillaTimelinePage({
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow={`Portfolio · villas · ${villa.villaName ?? villa.villaCode ?? id} · timeline`}
         title={`${villa.villaName ?? villa.villaCode ?? "Villa"} timeline`}
         subtitle={`Operational events between ${from} and ${to}.`}
       />
@@ -41,7 +40,7 @@ export default async function OwnerVillaTimelinePage({
       </Link>
       <section>
         <div className="label">Activity</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="section-title">
           {events.length} events
         </h2>
         {events.length === 0 ? (

@@ -237,7 +237,7 @@ export default async function CommitmentDetailPage({
                   <td className="px-4 py-3.5">{d.dueDate}</td>
                   <td className="px-4 py-3.5">
                     {d.receivedAt
-                      ? new Date(d.receivedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
+                      ? new Date(d.receivedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })
                       : "—"}
                   </td>
                   <td className="px-4 py-3.5">

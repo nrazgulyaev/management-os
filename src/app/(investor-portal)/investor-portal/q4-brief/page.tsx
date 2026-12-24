@@ -83,8 +83,8 @@ export default async function QuarterBriefPage() {
           <p className="empty-note">No distributions yet.</p>
         ) : (
           <ul className="divide-y divide-line-soft rounded-md border border-line-soft bg-surface">
-            {dists.map((d) => (
-              <li key={d.distributionId} className="p-4 flex items-center gap-4">
+            {dists.map((d, i) => (
+              <li key={`${d.distributionId}-${i}`} className="p-4 flex items-center gap-4">
                 <div className="flex-1 min-w-0">
                   <div className="text-sm text-ink font-medium">{d.projectName ?? "—"}</div>
                   <div className="text-[11px] text-ink-tertiary">

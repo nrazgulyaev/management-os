@@ -36,7 +36,6 @@ export default async function OwnerVillasPage() {
   return (
     <div className="flex flex-col gap-6">
       <SectionHeading
-        eyebrow="Your villas"
         title="Your portfolio"
         subtitle={
           villas.length === 0

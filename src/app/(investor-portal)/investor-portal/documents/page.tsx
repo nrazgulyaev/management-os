@@ -148,7 +148,7 @@ export default async function PortalDocumentsPage() {
                         </div>
                         <div className="mt-0.5 truncate text-xs text-ink-tertiary">
                           {d.documentType} · {d.sourceLabel} ·{" "}
-                          {new Date(d.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                          {new Date(d.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
                         </div>
                       </div>
                       <a

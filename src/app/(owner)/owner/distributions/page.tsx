@@ -6,7 +6,7 @@ import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { listMyDistributions } from "@/features/owner-portal/owner-portal-queries";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
-export const metadata = { title: "Distributions" };
+export const metadata = { title: "Payouts" };
 export const dynamic = "force-dynamic";
 
 const IDR_BILLION_MINOR = 1_000_000_000_00;
@@ -33,23 +33,22 @@ export default async function OwnerDistributionsPage() {
   return (
     <>
       <SectionHeading
-        eyebrow="Portfolio · distributions"
-        title="Distributions"
+        title="Payouts"
         subtitle={
           data.statementsCount === 0
-            ? "No distributions yet. Distributions appear once your operator marks a statement as sent."
-            : `YTD ${fmtUsd(data.ytdDistributedUsdMinor)} · ${data.statementsCount} ${data.statementsCount === 1 ? "statement" : "statements"} delivered.`
+            ? "A payout appears here when your management team sends the statement for the month."
+            : `${fmtUsd(data.ytdDistributedUsdMinor)} this year, ${data.statementsCount} ${data.statementsCount === 1 ? "statement" : "statements"} sent.`
         }
       />
 
-      <h2 className="display" style={{ fontSize: 22, marginBottom: 14, fontWeight: 500 }}>
-        Sent statements · {data.rows.length} delivered
+      <h2 className="section-title">
+        Sent statements
       </h2>
       {data.rows.length === 0 ? (
         <Card style={{ padding: 24 }}>
           <p className="empty-note">
-            Once your operator approves and sends a statement, it shows here as a
-            distribution. Bank-rail payout integration coming soon.
+            Nothing has been sent yet. You can follow the current month in{" "}
+            <Link href="/owner/statements" className="underline">your statements</Link>.
           </p>
         </Card>
       ) : (
@@ -69,14 +68,14 @@ export default async function OwnerDistributionsPage() {
               {data.rows.map((s) => (
                 <TR key={s.statementId}>
                   <TD className="font-medium">{s.monthLabel}</TD>
-                  <TD className="font-mono text-sm">{s.villaCode ?? "—"}</TD>
-                  <TD className="text-right font-mono tabular-nums text-terra">
+                  <TD className="text-sm">{s.villaCode ?? "—"}</TD>
+                  <TD className="text-right tabular-nums text-terra">
                     {fmtIdr(s.netToOwnerIdrMinor)}
                   </TD>
-                  <TD className="text-right font-mono tabular-nums text-ink-secondary text-sm">
+                  <TD className="text-right tabular-nums text-ink-secondary text-sm">
                     {fmtUsd(s.netToOwnerUsdMinor)}
                   </TD>
-                  <TD className="font-mono text-xs text-ink-tertiary">
+                  <TD className="text-xs text-ink-tertiary">
                     {s.sentAt ? new Date(s.sentAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE }) : "—"}
                   </TD>
                   <TD className="text-xs text-ink-secondary">
@@ -88,20 +87,13 @@ export default async function OwnerDistributionsPage() {
                       target="_blank"
                       className="text-xs text-ink-secondary hover:text-terra"
                     >
-                      PDF →
+                      PDF
                     </Link>
                   </TD>
                 </TR>
               ))}
             </TBody>
         </Table>
-      )}
-
-      {data.rows.length > 0 && (
-        <p className="text-[13px] text-ink-tertiary mt-3.5">
-          Bank-rail payout integration with status tracking and proof-of-payment
-          attachments coming soon.
-        </p>
       )}
 
     </>

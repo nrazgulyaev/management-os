@@ -21,9 +21,6 @@ export default async function NewOwnerStayPage() {
     <div className="flex flex-col gap-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-[200px]">
-          <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-tertiary mb-2">
-            Portfolio · stays · new
-          </div>
           <h1
             className="display"
             style={{ fontSize: 42, fontWeight: 400, margin: 0, lineHeight: 1.05, letterSpacing: "-0.02em", color: "var(--ink)" }}

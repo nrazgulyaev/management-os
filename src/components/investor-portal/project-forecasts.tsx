@@ -21,8 +21,8 @@ export function ProjectForecasts({ forecasts }: { forecasts: InvestorProjectFore
         investor fees — not your personal return, and not a guarantee.
       </p>
       <div className="flex flex-col gap-6">
-        {forecasts.map((f) => (
-          <div key={f.projectId}>
+        {forecasts.map((f, i) => (
+          <div key={`${f.projectId}-${i}`}>
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-sm font-semibold text-ink">{f.projectName}</span>
               <span className="font-mono text-[11px] text-ink-tertiary">

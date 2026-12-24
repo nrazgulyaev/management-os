@@ -79,13 +79,13 @@ export default async function InvestorVerificationPage() {
         {kyc.kycStatus === "approved" ? (
           <p className="text-sm text-ink-2">
             Your documents were approved
-            {kyc.reviewedAt ? ` on ${kyc.reviewedAt.toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}` : ""}. You can now
+            {kyc.reviewedAt ? ` on ${kyc.reviewedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}` : ""}. You can now
             sign your commitment agreements.
           </p>
         ) : kyc.kycStatus === "submitted" ? (
           <p className="text-sm text-ink-2">
             Submitted
-            {kyc.submittedAt ? ` on ${kyc.submittedAt.toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}` : ""}. A member of the
+            {kyc.submittedAt ? ` on ${kyc.submittedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}` : ""}. A member of the
             team will review your documents and you will see the result here.
           </p>
         ) : kyc.kycStatus === "rejected" ? (

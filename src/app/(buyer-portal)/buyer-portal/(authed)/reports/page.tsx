@@ -1,3 +1,4 @@
+import { stayDay } from "@/lib/stay-dates";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
@@ -42,7 +43,7 @@ export default async function BuyerReportsPage() {
                     {r.nextMilestone ?? "Construction update"}
                   </div>
                   <div className="text-xs text-ink-tertiary mt-0.5">
-                    Period {r.reportingPeriodStart} → {r.reportingPeriodEnd}
+                    {stayDay(r.reportingPeriodStart)} to {stayDay(r.reportingPeriodEnd)}
                     {r.currentProgressPercentage != null && (
                       <>
                         {" · "}

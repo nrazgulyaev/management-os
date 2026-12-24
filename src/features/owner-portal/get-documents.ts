@@ -130,7 +130,7 @@ const DATE_LABEL_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZON
 /** "14 Apr 2024" → "14 APR 2024" (uppercase, matching the cabinet). */
 function whenLabel(date: Date | null): string | undefined {
   if (!date) return undefined;
-  return DATE_LABEL_FMT.format(date).toUpperCase();
+  return DATE_LABEL_FMT.format(date);
 }
 
 export async function getOwnerDocuments(ownerId: string): Promise<OwnerDocumentsResult> {

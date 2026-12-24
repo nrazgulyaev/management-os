@@ -187,7 +187,7 @@ export default async function PortalDistributionDetailPage({
           {myAllocation?.executedAt ? (
             <PortalBreakdownRow
               label="Credited to wallet"
-              value={new Date(myAllocation.executedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+              value={new Date(myAllocation.executedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
             />
           ) : null}
           {myAllocation && myAllocation.status === "executed" ? (

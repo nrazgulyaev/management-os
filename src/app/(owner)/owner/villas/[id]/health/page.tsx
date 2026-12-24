@@ -63,7 +63,6 @@ export default async function OwnerVillaHealthPage({
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow={`Portfolio · villas · ${villa.villaName ?? villa.villaCode ?? id} · health`}
         title={`${villa.villaName ?? villa.villaCode ?? "Villa"} — health`}
         subtitle={`Reporting period ${periodStart} → ${periodEnd}.`}
         actions={<Badge tone={STATUS_TONES[status]}>{status}</Badge>}
@@ -142,7 +141,7 @@ export default async function OwnerVillaHealthPage({
       </div>
       <section>
         <div className="label">What changed this month</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 4, fontWeight: 500 }}>Period summary</h2>
+        <h2 className="section-title">Period summary</h2>
         <p style={{ fontSize: 13, color: "var(--ink-3)", margin: "0 0 14px" }}>
           Deterministic narrative built from the same numbers above. No model output.
         </p>
@@ -160,7 +159,7 @@ export default async function OwnerVillaHealthPage({
       </section>
       <section>
         <div className="label">Upcoming</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 4, fontWeight: 500 }}>Preventive maintenance</h2>
+        <h2 className="section-title">Preventive maintenance</h2>
         <p style={{ fontSize: 13, color: "var(--ink-3)", margin: "0 0 14px" }}>
           Scheduled within the next 60 days.
         </p>
@@ -189,7 +188,7 @@ export default async function OwnerVillaHealthPage({
       </section>
       <section>
         <div className="label">Recent guest reviews</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="section-title">
           {reviews.length} reviews
         </h2>
         {reviews.length === 0 ? (

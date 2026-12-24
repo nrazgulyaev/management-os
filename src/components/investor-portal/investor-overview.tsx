@@ -237,12 +237,12 @@ export function InvestorOverview({
           <p className="text-[13px] text-ink-tertiary m-0">No project commitments yet.</p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {interest.map((p) => {
+            {interest.map((p, i) => {
               const c = costs.find((x) => x.projectId === p.projectId);
               const bar = c ? costBar(c.totals) : null;
               const own = Math.max(0, Math.min(100, p.ownershipPct));
               return (
-                <div key={p.projectId} className="rounded-[16px] border border-line-soft p-5 flex flex-col gap-4">
+                <div key={`${p.projectId}-${i}`} className="rounded-[16px] border border-line-soft p-5 flex flex-col gap-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="text-[18px] font-medium leading-tight m-0 truncate">{p.projectName}</h3>
@@ -329,8 +329,8 @@ export function InvestorOverview({
             <p className="text-[13px] text-ink-tertiary m-0">No capital events recorded yet.</p>
           ) : (
             <ul className="divide-y divide-line-soft m-0 p-0 list-none">
-              {ledger.map((e) => (
-                <li key={`${e.eventType}-${e.id}`} className="py-3 flex items-center gap-3.5">
+              {ledger.map((e, i) => (
+                <li key={`${e.eventType}-${e.id}-${i}`} className="py-3 flex items-center gap-3.5">
                   <PortalBadge tone={EVENT_TONE[e.eventType]}>{e.eventType}</PortalBadge>
                   <div className="flex-1 min-w-0">
                     <div className="text-[13.5px] truncate">{e.narrative}</div>
@@ -365,8 +365,8 @@ export function InvestorOverview({
             <p className="text-[13px] text-ink-tertiary m-0">No construction activity yet.</p>
           ) : (
             <div className="flex flex-col gap-2.5">
-              {construction.map((c) => (
-                <div key={c.projectId} className="rounded-[14px] bg-inset px-4 py-3">
+              {construction.map((c, i) => (
+                <div key={`${c.projectId}-${i}`} className="rounded-[14px] bg-inset px-4 py-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-[13.5px] font-medium truncate">{c.projectName}</span>
                     <span className="text-[11.5px] text-ink-tertiary whitespace-nowrap">

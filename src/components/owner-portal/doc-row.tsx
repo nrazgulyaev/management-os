@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Download, FileText } from "lucide-react";
 
 /**
  * Phase 2.3 owner-06 — DocRow.
@@ -40,7 +41,7 @@ const KIND_LABEL: Record<DocKind, string> = {
   annex: "Annex",
   legal: "Legal",
   tax_summary: "Summary",
-  tax_cert: "Cert",
+  tax_cert: "Certificate",
   statement_pdf: "Statement",
   policy: "Policy",
 };
@@ -50,17 +51,6 @@ const STATUS_LABEL: Record<DocStatus, string> = {
   pending: "Pending",
   expired: "Expired",
   current: "Current",
-};
-
-/** Document glyph per kind family — keyed to the 4 cabinet groups. */
-const KIND_GLYPH: Record<DocKind, string> = {
-  msa: "\u{1F4C4}",
-  annex: "\u{1F4C4}",
-  legal: "\u{1F4C4}",
-  tax_summary: "\u{1F4CA}",
-  tax_cert: "\u{1F4CA}",
-  statement_pdf: "\u{1F4D1}",
-  policy: "\u{1F3DB}\u{FE0F}",
 };
 
 export function DocRow({ name, sub, kind, status, when, fileUrl, bundle, onGenerate, className }: DocRowProps) {
@@ -79,15 +69,15 @@ export function DocRow({ name, sub, kind, status, when, fileUrl, bundle, onGener
   const body = (
     <>
       <span className={`dr-icon${bundle ? " dr-icon-bundle" : ""}`} aria-hidden>
-        {bundle ? "↓" : KIND_GLYPH[kind]}
+        {bundle ? <Download size={18} strokeWidth={1.6} /> : <FileText size={18} strokeWidth={1.6} />}
       </span>
       <div className="dr-main">
         <div className="dr-name">{name}</div>
-        {sub && <div className="dr-sub mono">{sub}</div>}
+        {sub && <div className="dr-sub">{sub}</div>}
       </div>
-      <span className="dr-kind mono">{KIND_LABEL[kind]}</span>
-      {when ? <span className="dr-when mono">{when}</span> : <span className="dr-when" aria-hidden />}
-      {status && <span className={`dr-status dr-status-${status} mono`}>{STATUS_LABEL[status]}</span>}
+      <span className="dr-kind">{KIND_LABEL[kind]}</span>
+      {when ? <span className="dr-when">{when}</span> : <span className="dr-when" aria-hidden />}
+      {status && <span className={`dr-status dr-status-${status}`}>{STATUS_LABEL[status]}</span>}
     </>
   );
 
@@ -102,7 +92,7 @@ export function DocRow({ name, sub, kind, status, when, fileUrl, bundle, onGener
     return (
       <button type="button" className={`doc-row${className ? ` ${className}` : ""}`} onClick={generate} disabled={busy}>
         {body}
-        <span className="dr-cta mono">{busy ? "Generating…" : "Generate"}</span>
+        <span className="dr-cta">{busy ? "Generating…" : "Generate"}</span>
       </button>
     );
   }

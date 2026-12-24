@@ -82,8 +82,8 @@ export function CostsTable({ costs }: { costs: InvestorProjectCosts[] }) {
               </tr>
             </thead>
             <tbody>
-              {costs.map((c) => (
-                <ProjectRows key={c.projectId} c={c} showName={costs.length > 1} />
+              {costs.map((c, i) => (
+                <ProjectRows key={`${c.projectId}-${i}`} c={c} showName={costs.length > 1} />
               ))}
             </tbody>
           </table>

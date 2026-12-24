@@ -1,3 +1,4 @@
+import { stayDay } from "@/lib/stay-dates";
 import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -42,7 +43,7 @@ export default async function BuyerReportDetailPage({
 
       <PortalHeading
         title={<>{report.nextMilestone ?? "Construction update"}</>}
-        lead={<>Period {report.reportingPeriodStart} → {report.reportingPeriodEnd}
+        lead={<>{stayDay(report.reportingPeriodStart)} to {stayDay(report.reportingPeriodEnd)}
           {report.currentProgressPercentage != null && (
             <>
               {" · "}
@@ -106,12 +107,11 @@ export default async function BuyerReportDetailPage({
         </section>
       )}
 
-      <p className="text-[11px] text-ink-tertiary text-center pt-4">
-        Published{" "}
-        {report.publishedAt
-          ? new Date(report.publishedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
-          : "—"}
-      </p>
+      {report.publishedAt ? (
+        <p className="text-[14px] text-ink-tertiary pt-4">
+          Published {new Date(report.publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
+        </p>
+      ) : null}
     </BuyerShell>
   );
 }

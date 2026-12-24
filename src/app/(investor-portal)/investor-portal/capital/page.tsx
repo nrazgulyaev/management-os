@@ -54,8 +54,8 @@ export default async function CapitalLedgerPage() {
               </TR>
             </THead>
             <TBody>
-              {ledger.map((e) => (
-                <TR key={`${e.eventType}-${e.id}`}>
+              {ledger.map((e, i) => (
+                <TR key={`${e.eventType}-${e.id}-${i}`}>
                   <TD className="font-mono text-sm">{e.date}</TD>
                   <TD>
                     <PortalBadge tone={EVENT_TONE[e.eventType]}>{e.eventType}</PortalBadge>

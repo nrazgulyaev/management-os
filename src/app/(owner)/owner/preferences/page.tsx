@@ -46,7 +46,7 @@ export default async function OwnerSettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <SectionHeading eyebrow="Your account" title="Settings" />
+      <SectionHeading title="Settings" />
 
       {readOnly && (
         <p className="text-xs text-ink-secondary">
@@ -57,7 +57,7 @@ export default async function OwnerSettingsPage() {
 
       <SettingsSection
         title="Profile"
-        helper="Your contact info. The Mgmt team uses these for statements, alerts, and review scheduling."
+        helper="Your management team uses these contacts for statements and alerts."
       >
         <SettingsRow
           label="Full name"

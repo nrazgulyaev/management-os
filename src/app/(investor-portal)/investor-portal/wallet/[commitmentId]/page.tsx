@@ -208,7 +208,7 @@ export default async function PortalWalletPage({
                           className="border-b border-line-soft transition-colors last:border-b-0 hover:bg-bg-3"
                         >
                           <td className="px-4 py-3.5 text-[13px] font-semibold text-ink">
-                            {new Date(t.occurredAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                            {new Date(t.occurredAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
                           </td>
                           <td className="px-4 py-3.5 text-[13.5px] text-ink-2">
                             {WALLET_TX_TYPE_LABEL[t.transactionType]}
@@ -274,7 +274,7 @@ export default async function PortalWalletPage({
                     <div className="mt-0.5 font-mono text-xs tabular-nums text-ink-tertiary">
                       {formatUsdMinor(BigInt(r.requestedAmountMinor))}{" "}
                       {r.currency} ·{" "}
-                      {new Date(r.submittedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                      {new Date(r.submittedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
                     </div>
                   </div>
                   <RequestStatusBadge status={r.status} />

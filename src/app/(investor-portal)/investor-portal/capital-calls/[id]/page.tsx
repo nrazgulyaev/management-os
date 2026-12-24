@@ -103,7 +103,7 @@ export default async function CapitalCallDetailPage({
         />
         <PortalKpi
           label="Due"
-          value={new Date(call.dueAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+          value={new Date(call.dueAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
           hint={call.isPaid ? "Settled" : overdue ? "Overdue" : "Awaiting wire"}
         />
       </section>
@@ -151,7 +151,7 @@ export default async function CapitalCallDetailPage({
             />
             <PortalBreakdownRow
               label="Issued"
-              value={new Date(call.issuedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+              value={new Date(call.issuedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
             />
             {call.wireRef ? (
               <PortalBreakdownRow

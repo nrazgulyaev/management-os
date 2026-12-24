@@ -54,12 +54,11 @@ export default async function OwnerCalendarPreferencesPage() {
   return (
     <>
       <SectionHeading
-        eyebrow="Preferences · calendar"
         title="Calendar preferences"
-        subtitle="Choose how the owner portal renders your calendar — guest names, country, channel labels, maintenance details, density. Defaults are applied when no row exists."
+        subtitle="Choose what your calendar shows about each stay."
       />
-      <h2 className="display" style={{ fontSize: 22, marginBottom: 14, fontWeight: 500 }}>
-        Display · what you see in your calendar
+      <h2 className="section-title">
+        What you see
       </h2>
       <Card style={{ padding: 20 }}>
         <OwnerPreferencesForm owners={rows} />

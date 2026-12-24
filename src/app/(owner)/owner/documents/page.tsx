@@ -38,13 +38,12 @@ export default async function OwnerDocumentsPage() {
   return (
     <div className="flex flex-col gap-6">
       <SectionHeading
-        eyebrow="Your archive"
         title="Documents"
         subtitle={
           <span className="owner-narr block mt-0 max-w-[640px]">
             {totalDocs === 0
-              ? "Operator-shared documents for your villas appear here — management agreements, tax filings, statement archives, and insurance certificates. All downloadable; all hash-signed where applicable."
-              : `${totalDocs} ${totalDocs === 1 ? "document" : "documents"} across contracts, tax, and statements. All downloadable; all hash-signed where applicable.`}
+              ? "Management agreements, tax filings and insurance certificates for your villas appear here."
+              : `${totalDocs} ${totalDocs === 1 ? "document" : "documents"} ready to download.`}
           </span>
         }
       />
@@ -69,7 +68,7 @@ export default async function OwnerDocumentsPage() {
           {groups.map((g) => (
             <DocGroup key={g.key} title={g.title} helper={g.helper}>
               {g.documents.length === 0 ? (
-                <p className="dr-sub mono px-1 py-2.5">Nothing on file yet.</p>
+                <p className="dr-sub px-1 py-2.5">Nothing on file yet.</p>
               ) : (
                 g.documents.map((d) => (
                   <DocRow
@@ -89,7 +88,7 @@ export default async function OwnerDocumentsPage() {
           <p className="text-[12px] text-ink-tertiary">
             Looking for a monthly statement?{" "}
             <Link href="/owner/statements" className="text-terra hover:underline">
-              Open Statements →
+              Open statements
             </Link>
           </p>
         </>
