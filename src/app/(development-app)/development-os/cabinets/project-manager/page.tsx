@@ -123,7 +123,7 @@ export default async function ProjectManagerPage() {
             No work packages yet. Create your first WP from a project to populate the board.
           </p>
         ) : (
-          <div className="grid grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             {KANBAN_COLUMNS.map(({ key, title }) => {
               const items = kanban[key];
               return (

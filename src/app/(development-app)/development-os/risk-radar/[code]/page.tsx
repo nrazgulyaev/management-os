@@ -14,6 +14,7 @@ import {
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { AlertActions } from "./_alert-actions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { DataView } from "@/components/ui/data-view";
 
 /** Pull a project id out of the alert's affectedEntities JSONB, if present. */
 function firstProjectId(affected: unknown): string | null {
@@ -216,9 +217,7 @@ export default async function RiskAlertDetailPage({
         <div>
           <h2 className="section-title">Affected entities</h2>
           <Card padding="default">
-            <pre className="text-xs whitespace-pre-wrap font-mono bg-muted/30 p-3 rounded">
-              {JSON.stringify(alert.affectedEntities as unknown, null, 2)}
-            </pre>
+            <DataView value={alert.affectedEntities} />
           </Card>
         </div>
       )}
@@ -227,9 +226,7 @@ export default async function RiskAlertDetailPage({
         <div>
           <h2 className="section-title">Supporting data</h2>
           <Card padding="default">
-            <pre className="text-xs whitespace-pre-wrap font-mono bg-muted/30 p-3 rounded">
-              {JSON.stringify(alert.supportingData as unknown, null, 2)}
-            </pre>
+            <DataView value={alert.supportingData} />
           </Card>
         </div>
       )}

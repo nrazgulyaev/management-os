@@ -51,11 +51,11 @@ export function renderFunnelSvg(
 ): string {
   const width = opts.width ?? 600;
   const height = opts.height ?? 360;
-  const fill = opts.fill ?? "#2563eb";
+  const fill = opts.fill ?? "#4F5D2F";
 
   const computed = computeFunnelStages(stages);
   if (computed.length === 0) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#94a3b8">No data</text></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#8B907F">No data</text></svg>`;
   }
   const padT = 20;
   const padB = 20;
@@ -78,7 +78,7 @@ export function renderFunnelSvg(
     );
     if (i > 0) {
       parts.push(
-        `<text x="${cx + w / 2 + 8}" y="${y + stageH / 2}" font-size="10" fill="#64748b">${s.conversionFromPrevPct.toFixed(0)}%</text>`,
+        `<text x="${cx + w / 2 + 8}" y="${y + stageH / 2}" font-size="10" fill="#62675A">${s.conversionFromPrevPct.toFixed(0)}%</text>`,
       );
     }
   });

@@ -385,7 +385,7 @@ function paymentsPanel(
         </div>
       </div>
 
-      <div className="px-5 py-4 grid grid-cols-3 gap-4 border-b border-line-soft">
+      <div className="px-5 py-4 grid grid-cols-1 sm:grid-cols-3 gap-4 border-b border-line-soft">
         <div>
           <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-tertiary">
             Gross due

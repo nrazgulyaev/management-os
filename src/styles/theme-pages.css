@@ -694,3 +694,14 @@ h2.field-group { cursor: default; }
 :is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.page-header, .section-heading, .card-h, .card, section) :is(h1, h2, h3) :is(em, span.italic) { font-style: normal; color: var(--t-ink-3); }
 :is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.page-header, .section-heading) h1 span.text-amber { color: inherit; }
 .app-main[data-band] :is(.page-header, .section-heading) h1 :is(em, span) { color: #fff; }
+
+/* Two-line links in tables (name, then code or e-mail). */
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) table.data td a.flex.flex-col { display: inline-flex; flex-direction: column; align-items: flex-start; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) select.input.h-8 { height: 38px; padding-top: 0; padding-bottom: 0; line-height: 36px; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .chip-active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.platform-main .pf-card-h { margin: 0; padding: 16px 20px; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.health-pill, .health-pill.verbose) { letter-spacing: 0; text-transform: none; font-family: var(--font-sans); border: 0; border-radius: 999px; padding: 4px 12px; font-size: 13px; width: auto; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(h1, h2, h3) :is(em, .italic) { font-style: normal; }
+
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .card svg[role="img"][viewBox] { max-width: 100%; }
+.overflow-x-auto > div > svg[role="img"] { width: 100%; height: auto; }

@@ -6,6 +6,7 @@ import { JobStatusPill } from "@/components/jobs/job-status-pill";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { getJobRunById } from "@/features/jobs/services";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { DataView } from "@/components/ui/data-view";
 
 export const metadata = { title: "Job run" };
 export const dynamic = "force-dynamic";
@@ -94,9 +95,7 @@ export default async function JobRunDetail({
             <h3>Counters / breakdown</h3>
             <span className="meta">Metrics</span>
           </div>
-          <pre className="rounded-md border border-line-soft bg-muted/30 p-4 text-xs text-ink-secondary overflow-auto m-0">
-            {JSON.stringify(run.metrics, null, 2)}
-          </pre>
+          <DataView value={run.metrics} />
         </div>
       )}
 
@@ -129,9 +128,7 @@ export default async function JobRunDetail({
                 <div className="flex-1 min-w-0">
                   <div className="text-[13px] text-ink">{e.message}</div>
                   {e.metadata && (
-                    <pre className="text-[11px] text-ink-4 mt-1 whitespace-pre-wrap font-mono m-0">
-                      {JSON.stringify(e.metadata, null, 2)}
-                    </pre>
+                    <DataView value={e.metadata} />
                   )}
                 </div>
                 <span className="mono text-[11px] text-ink-4 tabular-nums shrink-0">

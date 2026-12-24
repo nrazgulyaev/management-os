@@ -528,7 +528,7 @@ export function InvoiceCreateForm({
         </div>
       </Fieldset>
 
-      <div className="rounded-md border border-line-soft bg-muted/30 p-3 grid grid-cols-3 gap-3 text-sm">
+      <div className="rounded-md border border-line-soft bg-muted/30 p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
         <div>
           <span className="text-[11px] text-ink-tertiary">Subtotal</span>
           <div className="font-medium">

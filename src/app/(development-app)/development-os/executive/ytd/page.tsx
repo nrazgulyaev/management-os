@@ -210,7 +210,7 @@ export default async function ExecutiveYtdPage() {
           <RollupSectionHeading accent={rollup.risk.total}>
             Risk posture · YTD
           </RollupSectionHeading>
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <MiniStat label="high" value={`${rollup.risk.high}`} tone="danger" />
             <MiniStat label="medium" value={`${rollup.risk.medium}`} tone="warn" />
             <MiniStat label="low" value={`${rollup.risk.low}`} />

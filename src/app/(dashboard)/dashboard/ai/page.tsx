@@ -139,7 +139,7 @@ export default async function AiHubPage() {
         actions={<HubHeaderActions agents={chatAgents} />}
       />
 
-      <div className="grid grid-cols-5 gap-3 mb-[18px]">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-[18px]">
         <Kpi
           label="Agents · live"
           value={kpis ? String(liveCount) : "—"}

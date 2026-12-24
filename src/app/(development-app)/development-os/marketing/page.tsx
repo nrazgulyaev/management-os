@@ -352,7 +352,7 @@ export default async function DevMarketingPage() {
             Content pipeline{" "}
             <span className="text-amber italic">· {contentTotal}</span>
           </h2>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {lanes.map((lane) => (
               <div
                 key={lane.label}

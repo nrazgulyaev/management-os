@@ -40,6 +40,7 @@ import { notFoundUnlessUuid } from "@/lib/route-params";
 import { StayMoneyPanel } from "@/components/direct-booking/stay-money-panel";
 import { getStayMoney } from "@/features/direct-booking/stay-money";
 import { safeQuery } from "@/lib/development/safe-query";
+import { DataView } from "@/components/ui/data-view";
 
 export const metadata = { title: "Direct booking request" };
 export const dynamic = "force-dynamic";
@@ -209,9 +210,7 @@ export default async function DirectBookingRequestDetailPage({
             <h2 className="section-title">Quote snapshot</h2>
             <Card padding="default">
               {hold ? (
-                <pre className="rounded-md border border-line-soft bg-canvas p-4 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap m-0">
-                  {JSON.stringify(hold.quoteSnapshotJson, null, 2)}
-                </pre>
+                <DataView value={hold.quoteSnapshotJson} />
               ) : (
                 <p className="text-xs text-ink-tertiary m-0">
                   Hold no longer exists.

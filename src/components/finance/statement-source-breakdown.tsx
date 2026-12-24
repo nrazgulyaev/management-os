@@ -61,7 +61,7 @@ export function StatementSourceBreakdown({
                 ))}
               </ul>
             )}
-            <div className="grid grid-cols-3 gap-3 text-[11px] text-ink-tertiary">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px] text-ink-tertiary">
               <div>
                 Gross{" "}
                 <span className="text-ink font-mono ml-1">

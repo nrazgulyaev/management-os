@@ -62,7 +62,7 @@ export function LocationForm({
             <option value="disposal">Disposal</option>
           </select>
         </Field>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Project">
             <select name="projectId" defaultValue="" className={selectCls}>
               <option value="">— None</option>

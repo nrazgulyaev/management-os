@@ -82,7 +82,7 @@ export default async function DevWarehousePage() {
         </Link>
       </nav>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 18 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: 12, marginBottom: 18 }}>
         <Kpi
           label="SKUs"
           value={data.totalSkuCount === 0 ? "—" : String(data.totalSkuCount)}

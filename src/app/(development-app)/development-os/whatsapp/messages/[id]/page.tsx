@@ -9,6 +9,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { getWhatsappMessage } from "@/lib/development/server/whatsapp-actions";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { DataView } from "@/components/ui/data-view";
 
 export const metadata: Metadata = {
   title: "WhatsApp message · Development OS",
@@ -140,9 +141,7 @@ export default async function WhatsappMessageDetailPage({
           <h2 className="section-title">Template</h2>
           <Card padding="default">
             {msg.templateVariables != null && (
-              <pre className="text-xs bg-muted/30 p-3 rounded overflow-x-auto whitespace-pre-wrap break-all">
-                {JSON.stringify(msg.templateVariables, null, 2)}
-              </pre>
+              <DataView value={msg.templateVariables} />
             )}
           </Card>
         </div>
@@ -186,9 +185,7 @@ export default async function WhatsappMessageDetailPage({
         <div className="mb-[18px]">
           <h2 className="section-title">Audit</h2>
           <Card padding="default">
-            <pre className="text-xs bg-muted/30 p-3 rounded overflow-x-auto whitespace-pre-wrap break-all">
-              {JSON.stringify(msg.webhookRawPayload, null, 2)}
-            </pre>
+            <DataView value={msg.webhookRawPayload} />
             <p className="text-[11px] text-ink-tertiary mt-2">
               Signature verified:{" "}
               {msg.webhookSignatureVerified === true

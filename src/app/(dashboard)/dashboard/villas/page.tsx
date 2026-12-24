@@ -72,7 +72,7 @@ export default async function VillasPage({
       <SectionHeading
         eyebrow="Portfolio · villas"
         title="Villas"
-        subtitle="Status mirrors the operations board. Nightly rate reflects the active dynamic-pricing curve; owner-visible flags gate what each owner sees."
+        subtitle="All villas with their status, nightly rate and what owners can see."
         actions={<SourceBadge source={source} />}
       />
 

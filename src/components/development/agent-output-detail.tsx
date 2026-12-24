@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Section } from "@/components/ui/section";
 import { AgentOutputReviewControls } from "@/components/development/agent-output-review-controls";
 import { JsonExportButtons } from "@/components/development/json-export-buttons";
+import { DataView } from "@/components/ui/data-view";
 
 const STATUS_TONE: Record<
   string,
@@ -97,9 +98,7 @@ export function AgentOutputDetail({
             filename={`${output.outputCode}-detailed-output`}
           />
         </div>
-        <pre className="text-xs whitespace-pre-wrap font-mono bg-muted/30 p-3 rounded">
-          {JSON.stringify(output.detailedOutput, null, 2)}
-        </pre>
+        <DataView value={output.detailedOutput} />
       </Section>
 
       {output.affectedEntities != null && (
@@ -110,9 +109,7 @@ export function AgentOutputDetail({
               filename={`${output.outputCode}-affected-entities`}
             />
           </div>
-          <pre className="text-xs whitespace-pre-wrap font-mono bg-muted/30 p-3 rounded">
-            {JSON.stringify(output.affectedEntities, null, 2)}
-          </pre>
+          <DataView value={output.affectedEntities} />
         </Section>
       )}
 

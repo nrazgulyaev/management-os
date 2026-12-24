@@ -238,7 +238,7 @@ export function SalesPortfolioHero({
           aria-label={`Collections by month: ${collections
             .map((c) => `${monthShort(c.monthIso)} due ${usdCompact(c.dueUsdMinor)}, paid ${usdCompact(c.paidUsdMinor)}`)
             .join("; ")}`}
-          className="grid grid-cols-6 gap-3 items-end mt-4"
+          className="grid grid-cols-2 lg:grid-cols-6 gap-3 items-end mt-4"
           style={{ height: 150 }}
         >
           {collections.map((c) => {

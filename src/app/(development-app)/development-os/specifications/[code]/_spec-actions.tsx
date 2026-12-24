@@ -203,7 +203,7 @@ export function SpecificationLifecycleActions({
                   required
                 />
               </label>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="block text-sm">
                   <span className="text-ink-secondary">Brand</span>
                   <input

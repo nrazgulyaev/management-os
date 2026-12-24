@@ -117,7 +117,7 @@ export function QualityStandardForm() {
         <legend className="text-xs uppercase tracking-wide text-ink-tertiary px-1">
           Tolerance specification (optional)
         </legend>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <label className="block text-sm">
             <span className="text-ink-secondary">Dimension</span>
             <input

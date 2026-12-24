@@ -205,7 +205,7 @@ export default async function ExecutiveQuarterlyPage() {
           </div>
 
           {rollup.snapshotCount > 0 ? (
-            <div className="mt-5 grid grid-cols-3 gap-2.5">
+            <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <MiniStat
                 label="on track"
                 value={`${rollup.projectsOnTrack ?? "—"}`}
@@ -227,7 +227,7 @@ export default async function ExecutiveQuarterlyPage() {
           <RollupSectionHeading accent={rollup.risk.total}>
             Risks raised
           </RollupSectionHeading>
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <MiniStat label="high" value={`${rollup.risk.high}`} tone="danger" />
             <MiniStat label="medium" value={`${rollup.risk.medium}`} tone="warn" />
             <MiniStat label="low" value={`${rollup.risk.low}`} />

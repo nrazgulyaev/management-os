@@ -152,7 +152,7 @@ export default async function SiteSupervisorPage() {
             geo-tagged uploads.
           </p>
         ) : (
-          <div className="mt-3.5 grid grid-cols-5 gap-2.5">
+          <div className="mt-3.5 grid grid-cols-2 lg:grid-cols-5 gap-2.5">
             {photos.map((p) => (
               <div
                 key={p.id}

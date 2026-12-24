@@ -150,7 +150,7 @@ export default async function WorkspaceProjectDrillPage({
 
       {/* KPI strip — budget / milestones / risk / coordination / packages,
           all scoped to this project (mock §03 project drill-in). */}
-      <div className="grid grid-cols-5 gap-3.5 mb-[18px] max-[900px]:grid-cols-3 max-[600px]:grid-cols-2">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5 mb-[18px] max-[900px]:grid-cols-3 max-[600px]:grid-cols-2">
         <Kpi
           label="budget · spent"
           value={budgetMinor > 0 ? usdCompact(spentMinor) : "—"}
@@ -208,7 +208,7 @@ export default async function WorkspaceProjectDrillPage({
         />
       </div>
 
-      <div className="grid grid-cols-[1.5fr_1fr] gap-[18px] mb-[18px] max-[900px]:grid-cols-1">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-[18px] mb-[18px] max-[900px]:grid-cols-1">
         {/* Attention feed — risks scoped to this project. */}
         <div>
           <h2 className="display text-[22px] font-normal text-ink m-0 mb-3">
@@ -327,7 +327,7 @@ export default async function WorkspaceProjectDrillPage({
             Project surfaces
           </h2>
         </div>
-        <div className="grid grid-cols-3 gap-2 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
           {[
             {
               key: "work-packages",

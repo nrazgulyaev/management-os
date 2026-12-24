@@ -57,7 +57,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3 mb-5 max-w-[560px]">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5 max-w-[560px]">
         <div className="card px-4 py-3">
           <div className="label">Live deals</div>
           <div className="font-mono text-[20px] text-ink mt-1 tabular-nums">{deals.length}</div>

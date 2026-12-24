@@ -71,7 +71,7 @@ export function MovementForm({
           </select>
         </Field>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Movement type" required>
             <select name="movementType" defaultValue="receive" className={selectCls}>
               <option value="receive">Receive</option>
@@ -96,7 +96,7 @@ export function MovementForm({
           </Field>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="From location">
             <select name="fromLocationId" defaultValue="" className={selectCls}>
               <option value="">— None</option>

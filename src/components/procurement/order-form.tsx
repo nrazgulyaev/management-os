@@ -61,7 +61,7 @@ export function PurchaseOrderForm({
             {state.error}
           </div>
         )}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Supplier">
             <select name="supplierId" defaultValue="" className={selectCls}>
               <option value="">— None</option>
@@ -70,7 +70,7 @@ export function PurchaseOrderForm({
           </Field>
           <Field label="Expected delivery"><input type="date" name="expectedDelivery" className={inputCls} /></Field>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Project">
             <select name="projectId" defaultValue="" className={selectCls}>
               <option value="">— None</option>

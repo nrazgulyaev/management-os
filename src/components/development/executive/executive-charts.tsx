@@ -204,7 +204,7 @@ export function HealthStack({
               .map((r) => <div key={r.label} style={{ flex: r.n, background: r.color }} />)
           : null}
       </div>
-      <div className="grid grid-cols-3 gap-2 mt-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3">
         {rows.map((r) => (
           <div key={r.label}>
             <div className="inline-flex items-center gap-1.5 text-[12px] text-ink-tertiary">
@@ -265,7 +265,7 @@ export function AgingBars({
     <div
       role="img"
       aria-label={`Receivables aging: ${buckets.map((b) => `${b.label} ${format(b.minor)}`).join(", ")}`}
-      className="grid grid-cols-5 gap-3 items-end"
+      className="grid grid-cols-2 lg:grid-cols-5 gap-3 items-end"
       style={{ height: 150 }}
     >
       {buckets.map((b) => (

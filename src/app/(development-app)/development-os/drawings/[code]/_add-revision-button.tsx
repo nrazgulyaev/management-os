@@ -98,7 +98,7 @@ export function AddRevisionButton({ drawingId }: AddRevisionButtonProps) {
             </Dialog.Close>
           </header>
           <form onSubmit={onSubmit} className="flex flex-col flex-1 min-h-0" noValidate data-testid="drawing-add-revision-form">
-            <div className="flex-1 overflow-y-auto px-5 py-4 grid grid-cols-2 gap-4">
+            <div className="flex-1 overflow-y-auto px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-4">
               <label className="flex flex-col gap-1 text-xs font-medium text-ink-secondary">
                 Revision label *
                 <input name="revisionLabel" required placeholder="A, B, 01, …" className={inputCls} disabled={busy} />

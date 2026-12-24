@@ -7,6 +7,7 @@ import { adminHoldStatusLabel } from "@/features/direct-booking/hold-pure";
 import { CancelHoldButton } from "@/components/direct-booking/admin-buttons";
 import { requireOrgId } from "@/features/auth/require-org";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { DataView } from "@/components/ui/data-view";
 
 export const metadata = { title: "Hold detail" };
 export const dynamic = "force-dynamic";
@@ -60,9 +61,7 @@ export default async function HoldDetailPage({
       <div className="flex flex-col gap-10">
         <div>
           <h2 className="section-title">At a glance</h2>
-          <pre className="rounded-md border border-line-soft bg-canvas p-4 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">
-            {JSON.stringify(hold.quoteSnapshotJson, null, 2)}
-          </pre>
+          <DataView value={hold.quoteSnapshotJson} />
         </div>
 
         <div>

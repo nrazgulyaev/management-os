@@ -223,7 +223,7 @@ export function ClaimsPanel({ view }: { view: CommitmentClaimsView }) {
           {view.bankAccounts.length === 0 ? (
             <p className="text-sm text-danger">No active {cur} bank account. Add one under Finance - Bank accounts.</p>
           ) : (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <select className={selectCls} value={bank} onChange={(e) => setBank(e.target.value)}>
                 {view.bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
               </select>

@@ -219,7 +219,7 @@ export function CaptureConsole({
           <div className="label text-[10px] tracking-[0.14em] text-ink-4 mb-2">
             Capture
           </div>
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <button
               type="button"
               className="group flex flex-col items-center gap-1.5 rounded-[14px] border border-line-2 bg-bg-2 px-2 py-4 text-[13px] font-medium text-ink hover:border-amber disabled:opacity-50"

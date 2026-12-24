@@ -13,6 +13,7 @@ import { getSharedCostAllocation } from "@/lib/development/server/shared-costs/s
 import { SharedCostApproveButton } from "@/components/development/finance/shared-cost-approve-button";
 import { SharedCostReverseButton } from "@/components/development/finance/shared-cost-reverse-button";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { DataView } from "@/components/ui/data-view";
 
 export const metadata: Metadata = {
   title: "Shared cost allocation · Development OS",
@@ -131,9 +132,7 @@ export default async function SharedCostDetailPage({
       {allocation.allocationBasis != null && (
         <div>
           <h2 className="section-title">Audit</h2>
-          <pre className="rounded-md border border-line-soft bg-muted/30 p-3 text-xs overflow-auto whitespace-pre-wrap">
-            {JSON.stringify(allocation.allocationBasis, null, 2)}
-          </pre>
+          <DataView value={allocation.allocationBasis} />
         </div>
       )}
 

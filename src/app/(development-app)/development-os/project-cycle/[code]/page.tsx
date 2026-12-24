@@ -7,6 +7,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { getCycleRecommendationByCode } from "@/lib/development/server/project-cycle/cycle-queries";
 import { CycleReviewActions } from "../_review-actions";
+import { DataView } from "@/components/ui/data-view";
 
 export const metadata: Metadata = {
   title: "Recommendation · Project cycle",
@@ -178,9 +179,7 @@ export default async function CycleRecommendationDetailPage({
       <div>
         <h2 className="section-title">Context snapshot</h2>
         <Card padding="default">
-          <pre className="text-[11.5px] leading-relaxed text-ink-secondary whitespace-pre-wrap break-words font-mono">
-            {JSON.stringify(context, null, 2)}
-          </pre>
+          <DataView value={context} />
         </Card>
       </div>
     </DevelopmentShell>

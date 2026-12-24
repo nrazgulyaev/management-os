@@ -513,7 +513,7 @@ export default async function DevelopmentOverviewPage({
       )}
 
       {/* Main grid — mock `.main-grid` (1.5fr attention feed · 1fr rail). */}
-      <div className="grid grid-cols-[1.5fr_1fr] gap-[18px] mb-[18px] max-[900px]:grid-cols-1">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-[18px] mb-[18px] max-[900px]:grid-cols-1">
         {/* Attention feed — composed from live risks + latest anomaly. */}
         <div>
           <h2 className="display text-[22px] font-normal text-ink m-0 mb-1">
@@ -721,7 +721,7 @@ export default async function DevelopmentOverviewPage({
             No active team members. Invite users to populate the roster.
           </p>
         ) : (
-          <div className="grid grid-cols-4 gap-3.5 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
             {team.map((p) => (
               <div
                 key={p.userId}

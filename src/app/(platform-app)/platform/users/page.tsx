@@ -167,8 +167,8 @@ export default async function PlatformUsersPage({
         <div className="crumb">Platform Admin OS · Users</div>
         <SectionHeading
           eyebrow={`${users.length} user${users.length === 1 ? "" : "s"}`}
-          title="Cross-org user directory"
-          subtitle="Every user across every customer org. Filter by security posture or admin role, search by name / email / org, sort by last sign-in, then drill into a user for auth state and admin actions."
+          title="Users"
+          subtitle="Everyone who can sign in, across all customers. Open a person to see their access and reset it."
         />
       </div>
 

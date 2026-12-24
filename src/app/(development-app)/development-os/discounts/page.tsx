@@ -167,7 +167,7 @@ export default async function DiscountsPage() {
                       {DISCOUNT_STATUS_LABEL[d.status]}
                     </HandoffBadge>
                   </div>
-                  <div className="grid grid-cols-3 gap-3 mt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-1">
                     <div>
                       <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-ink-4">
                         Original

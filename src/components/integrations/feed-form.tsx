@@ -79,7 +79,7 @@ export function CalendarFeedForm({
             ))}
           </select>
         </Field>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Channel">
             <select name="bookingChannelId" defaultValue="" className={selectCls}>
               <option value="">— None</option>

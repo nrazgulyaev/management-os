@@ -307,7 +307,7 @@ export default async function AccountingDeskPage({
             <EmptyState title="Income statement unavailable" description="No posted journal entries in this period, or the query timed out." />
           ) : (
             <div className="flex flex-col gap-4">
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <Kpi label="Revenue" value={fmt(pl.totalRevenueMinor)} />
                 <Kpi label="Expenses" value={fmt(pl.totalExpenseMinor)} />
                 <Kpi

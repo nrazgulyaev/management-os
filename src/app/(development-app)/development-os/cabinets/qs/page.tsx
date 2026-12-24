@@ -113,7 +113,7 @@ export default async function QsPage() {
         <div
           className="grid gap-0 border border-line rounded-[14px] overflow-hidden mb-[18px]"
           style={{
-            gridTemplateColumns: `repeat(${Math.min(wpRollup.length, 6)}, 1fr)`,
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))",
           }}
         >
           {wpRollup.slice(0, 6).map((wp, i, arr) => (

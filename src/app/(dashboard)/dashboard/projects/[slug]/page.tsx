@@ -85,7 +85,7 @@ export default async function ProjectDetailPage({
           <Badge tone="success">{project.status.replace("_", " ")}</Badge>
           <Badge tone="outline">{humanize(project.managementStatus)}</Badge>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: 16 }}>
           <SummaryCell label="Total villas" value={project.totalVillas?.toString() ?? "—"} />
           <SummaryCell label="Active villas" value={villas.length.toString()} />
           <SummaryCell label="Location" value={project.location} />

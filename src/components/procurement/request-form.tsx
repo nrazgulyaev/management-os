@@ -65,7 +65,7 @@ export function PurchaseRequestForm({
         <Field label="Title" required error={errs.title?.[0]}>
           <input name="title" required className={inputCls} placeholder="Bathroom amenities replenishment" />
         </Field>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Priority">
             <select name="priority" defaultValue="normal" className={selectCls}>
               <option value="low">Low</option><option value="normal">Normal</option>
@@ -76,7 +76,7 @@ export function PurchaseRequestForm({
             <input type="date" name="requiredBy" className={inputCls} />
           </Field>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Project">
             <select name="projectId" defaultValue="" className={selectCls}>
               <option value="">— None</option>
@@ -96,7 +96,7 @@ export function PurchaseRequestForm({
             {suppliers.map((s) => (<option key={s.id} value={s.id}>{s.label}</option>))}
           </select>
         </Field>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Estimated total (minor)"><input type="number" min={0} name="totalEstimatedMinor" className={inputCls} /></Field>
           <Field label="Currency"><input name="currency" maxLength={3} className={inputCls + " uppercase"} placeholder="USD" /></Field>
         </div>

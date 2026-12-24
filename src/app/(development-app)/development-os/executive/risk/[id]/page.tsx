@@ -12,6 +12,7 @@ import {
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { ExecutiveRiskActions } from "./_risk-actions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { DataView } from "@/components/ui/data-view";
 
 /**
  * Dev OS Executive cabinet — single-risk investigation.
@@ -243,9 +244,7 @@ export default async function ExecutiveRiskDetailPage({
                 <KvRow
                   k="affects"
                   v={
-                    <pre className="mono text-[10.5px] whitespace-pre-wrap m-0">
-                      {JSON.stringify(alert.affectedEntities, null, 2)}
-                    </pre>
+                    <DataView value={alert.affectedEntities} />
                   }
                 />
               )}
@@ -253,9 +252,7 @@ export default async function ExecutiveRiskDetailPage({
                 <KvRow
                   k="data"
                   v={
-                    <pre className="mono text-[10.5px] whitespace-pre-wrap m-0">
-                      {JSON.stringify(alert.supportingData, null, 2)}
-                    </pre>
+                    <DataView value={alert.supportingData} />
                   }
                 />
               )}

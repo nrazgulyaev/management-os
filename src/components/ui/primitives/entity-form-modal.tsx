@@ -197,7 +197,7 @@ export function EntityFormModal<T extends Record<string, unknown>>({
             noValidate
           >
             <div className="flex-1 overflow-y-auto px-5 py-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {fields.map((f) => (
                   <FieldRow
                     key={f.name}

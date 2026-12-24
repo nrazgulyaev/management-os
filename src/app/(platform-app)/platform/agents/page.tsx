@@ -217,12 +217,7 @@ export default async function PlatformAgentsListPage() {
       )}
 
       <p className="ag-foot">
-        Agent definitions live in <code>platform_agent_configs</code>; per-org
-        enablement in <code>org_agent_subscriptions</code>; knowledge base in{" "}
-        <code>agent_knowledge_documents</code> + <code>agent_knowledge_chunks</code>{" "}
-        (pgvector). All API keys are encrypted at rest via Supabase Vault — the
-        raw key never appears in the application database or in logs. Created by
-        migration <code>0109_agent_foundation.sql</code>.
+        API keys are stored encrypted and never shown again after saving.
       </p>
     </div>
   );

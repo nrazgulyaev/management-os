@@ -178,7 +178,7 @@ export default async function WorkspaceRoleViewPage({
       />
 
       {/* KPI strip — same six portfolio figures, ordered for the role. */}
-      <div className="grid grid-cols-5 gap-3.5 mb-[18px] max-[900px]:grid-cols-3 max-[600px]:grid-cols-2">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5 mb-[18px] max-[900px]:grid-cols-3 max-[600px]:grid-cols-2">
         {framing.kpiOrder.slice(0, 5).map((key) => {
           const v = kpiValue(kpis, key);
           return (
@@ -258,7 +258,7 @@ export default async function WorkspaceRoleViewPage({
             Other role views
           </h2>
         </div>
-        <div className="grid grid-cols-3 gap-2 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
           {otherRoles.map((r) => (
             <Link
               key={r.role}

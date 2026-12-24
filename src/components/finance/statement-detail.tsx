@@ -107,7 +107,7 @@ export function StatementDetail({
       {(statement.occupancyRate !== null ||
         statement.adrMinor !== null ||
         statement.revparMinor !== null) && (
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Stat
             label="Occupancy"
             value={statement.occupancyRate !== null ? `${(statement.occupancyRate * 100).toFixed(1)}%` : "—"}

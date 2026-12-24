@@ -11,6 +11,7 @@ import { getChannelReservationById } from "@/lib/channel-manager/queries";
 import { CHANNEL_LABELS } from "@/components/development/channels/connect-channel-modal";
 import { ConflictResolutionActions } from "@/components/development/channels/conflict-resolution-actions";
 import type { ChannelName } from "@/lib/db/schema/channel-manager";
+import { DataView } from "@/components/ui/data-view";
 
 export const metadata: Metadata = { title: "Reservation · Channel inbox" };
 export const dynamic = "force-dynamic";
@@ -161,7 +162,7 @@ export default async function ReservationDetailPage({
                 <span className="font-mono">{r.internalBookingId}</span>
               ) : (
                 <span className="text-ink-tertiary">
-                  not yet projected (workflow lands in P1.F)
+                  not linked yet
                 </span>
               )}
             </div>
@@ -192,12 +193,7 @@ export default async function ReservationDetailPage({
             Show original data ({Object.keys((r.rawPayload as object) ?? {}).length}{" "}
             top-level fields)
           </summary>
-          <pre
-            className="mt-2 rounded-md border border-line-soft bg-muted/30 p-3 text-[11px] overflow-x-auto"
-            data-testid="raw-payload"
-          >
-            {JSON.stringify(r.rawPayload, null, 2)}
-          </pre>
+          <DataView value={r.rawPayload} />
         </details>
         </Card>
       </div>

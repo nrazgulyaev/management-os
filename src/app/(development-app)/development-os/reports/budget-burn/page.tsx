@@ -30,8 +30,8 @@ export default async function BudgetBurnPage() {
           </div>
           <h1>Budget burn</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Cumulative committed (orange) and actual (red) against the total
-            budget reference line, aggregated across all projects.
+            Money committed (gold) and spent (terracotta) across all projects,
+            against the total budget (dashed line).
           </p>
         </div>
       </div>

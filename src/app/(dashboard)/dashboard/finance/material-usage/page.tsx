@@ -56,7 +56,7 @@ export default async function MaterialUsageBridgePage() {
 
       <LastRunBadge label="Last automatic bridge run" run={lastBridgeRun} />
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Kpi label="Created" value={String(created)} tone="success" />
         <Kpi label="Pending" value={String(pending)} tone="warn" />
         <Kpi label="Failed" value={String(failed)} tone="danger" />

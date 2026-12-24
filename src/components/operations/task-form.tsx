@@ -78,7 +78,7 @@ export function TaskForm({
           <input name="title" required className={inputCls} placeholder="Deep clean villa EV-07" />
         </Field>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Category" required>
             <select name="category" defaultValue={defaultCategory} className={selectCls}>
               <option value="housekeeping">Housekeeping</option>
@@ -99,7 +99,7 @@ export function TaskForm({
           </Field>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Villa">
             <select name="villaId" defaultValue="" className={selectCls}>
               <option value="">— None</option>
@@ -122,7 +122,7 @@ export function TaskForm({
           </Field>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Assign to">
             <select name="assignedTo" defaultValue="" className={selectCls}>
               <option value="">— Unassigned</option>
@@ -145,7 +145,7 @@ export function TaskForm({
           </Field>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Scheduled for">
             <input type="date" name="scheduledFor" className={inputCls} />
           </Field>

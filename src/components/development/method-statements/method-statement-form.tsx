@@ -150,7 +150,7 @@ export function MethodStatementForm({
           {steps.map((s, i) => (
             <li key={s.id} className="flex gap-2 items-start">
               <span className="text-sm font-mono shrink-0 mt-2">{i + 1}.</span>
-              <div className="flex-1 grid grid-cols-3 gap-2">
+              <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input
                   type="text"
                   value={s.instruction}

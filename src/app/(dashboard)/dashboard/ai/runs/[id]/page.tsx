@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { getAssistantRunDetail } from "@/features/ai/operations-copilot/service";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { DataView } from "@/components/ui/data-view";
 
 export const metadata = { title: "AI run detail" };
 export const dynamic = "force-dynamic";
@@ -127,9 +128,7 @@ export default async function AIRunDetailPage({
                     </p>
                   )}
                   {c.inputJson != null && (
-                    <pre className="mt-2 text-[11px] bg-muted/30 rounded-sm p-2 overflow-x-auto text-ink-secondary">
-                      {JSON.stringify(c.inputJson, null, 2)}
-                    </pre>
+                    <DataView value={c.inputJson} />
                   )}
                 </li>
               ))}

@@ -108,7 +108,7 @@ export default async function CfoAccountantPage() {
         <GlassStat label="Spent in 30 days" value={usdCompact(kpis?.forecastBurn30dMinor)} sub={undefined} />
       </StaffHero>
 
-      <div className="grid grid-cols-[1.4fr_1fr] gap-3.5 mb-[18px]">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-3.5 mb-[18px]">
         <Card className="p-5">
           <h3 className="card-h">
             P&L · YTD by project

@@ -450,7 +450,7 @@ export function AddRuleEditor({ ruleSetId }: { ruleSetId: string }) {
                 <span className="field-label">Weekdays · optional, e.g. 6,7</span>
                 <input className="input" name="weekdayMask" placeholder="6,7" />
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div className="field">
                   <span className="field-label">Min LOS</span>
                   <input className="input" name="minLos" type="number" min={1} required defaultValue="2" />

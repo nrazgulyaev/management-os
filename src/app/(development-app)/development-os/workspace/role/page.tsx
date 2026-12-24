@@ -39,7 +39,7 @@ export default function WorkspaceRoleIndexPage() {
             {roles.length} role lenses
           </h2>
         </div>
-        <div className="grid grid-cols-3 gap-2 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
           {roles.map((r) => (
             <Link
               key={r.role}

@@ -82,13 +82,13 @@ export function renderWaterfallSvg(
   const padR = 20;
   const padT = 30;
   const padB = 60;
-  const inColor = opts.inColor ?? "#16a34a";
-  const outColor = opts.outColor ?? "#dc2626";
-  const anchorColor = opts.anchorColor ?? "#475569";
+  const inColor = opts.inColor ?? "#6F8F3F";
+  const outColor = opts.outColor ?? "#B0512F";
+  const anchorColor = opts.anchorColor ?? "#3A3F35";
 
   const steps = computeWaterfallSteps(bars);
   if (steps.length === 0) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#94a3b8">No data</text></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#8B907F">No data</text></svg>`;
   }
 
   // Y range over the whole displayed value space.
@@ -116,10 +116,10 @@ export function renderWaterfallSvg(
   for (const t of yRange.ticks) {
     const y = yScale(t);
     parts.push(
-      `<line x1="${padL}" x2="${width - padR}" y1="${y}" y2="${y}" stroke="#e2e8f0" stroke-width="1" />`,
+      `<line x1="${padL}" x2="${width - padR}" y1="${y}" y2="${y}" stroke="#E0E1D6" stroke-width="1" />`,
     );
     parts.push(
-      `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${formatAxisLabel(t)}</text>`,
+      `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#62675A">${formatAxisLabel(t)}</text>`,
     );
   }
 
@@ -150,10 +150,10 @@ export function renderWaterfallSvg(
       `<rect x="${x}" y="${y}" width="${barWidth}" height="${Math.max(1, h)}" fill="${fill}" rx="2" />`,
     );
     parts.push(
-      `<text x="${x + barWidth / 2}" y="${height - padB + 14}" text-anchor="middle" font-size="11" fill="#475569">${escapeSvg(s.label)}</text>`,
+      `<text x="${x + barWidth / 2}" y="${height - padB + 14}" text-anchor="middle" font-size="11" fill="#3A3F35">${escapeSvg(s.label)}</text>`,
     );
     parts.push(
-      `<text x="${x + barWidth / 2}" y="${y - 4}" text-anchor="middle" font-size="10" fill="#0f172a">${formatAxisLabel(s.amountMinor)}</text>`,
+      `<text x="${x + barWidth / 2}" y="${y - 4}" text-anchor="middle" font-size="10" fill="#1E221B">${formatAxisLabel(s.amountMinor)}</text>`,
     );
   });
 

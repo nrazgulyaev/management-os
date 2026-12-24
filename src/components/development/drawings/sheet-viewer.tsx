@@ -394,7 +394,7 @@ export function SheetViewer(props: {
 
         <div className="card p-3 space-y-2">
           <div className="label">Filters and layers</div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <select className={selectCls} value={fStatus} onChange={(e) => setFStatus(e.target.value as typeof fStatus)} aria-label="Status"><option value="open">Open</option><option value="resolved">Resolved</option><option value="all">All</option></select>
             <select className={selectCls} value={fAuthor} onChange={(e) => setFAuthor(e.target.value)} aria-label="Author"><option value="all">Anyone</option>{authors.map(([id, n]) => (<option key={id} value={id}>{n}</option>))}</select>
             <select className={selectCls} value={fKind} onChange={(e) => setFKind(e.target.value)} aria-label="Type"><option value="all">All types</option>{Object.entries(KIND_LABEL).map(([k, l]) => (<option key={k} value={k}>{l}</option>))}</select>

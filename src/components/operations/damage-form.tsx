@@ -73,7 +73,7 @@ export function DamageReportForm({
           <input name="title" required className={inputCls} placeholder="Bedside lamp shade torn" />
         </Field>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Villa">
             <select name="villaId" defaultValue={defaultVillaId ?? ""} className={selectCls}>
               <option value="">— None</option>
@@ -94,7 +94,7 @@ export function DamageReportForm({
           </Field>
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Field label="Estimated cost (minor)">
             <input type="number" name="estimatedCostMinor" min={0} className={inputCls} />
           </Field>
