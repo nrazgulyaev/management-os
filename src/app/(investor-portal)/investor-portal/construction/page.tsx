@@ -16,21 +16,15 @@ export default async function ConstructionPage() {
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow="Investor portal · construction"
         title="Construction progress"
         subtitle="Live activity from work packages, site reports, and QA inspections across the projects you've committed capital to."
       />
       <section>
-        <div className="label">Your projects</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="portal-h2">
           Progress summary
         </h2>
         {rows.length === 0 ? (
-          <Card style={{ padding: 24 }}>
-            <p style={{ fontSize: 14, color: "var(--ink-3)", fontStyle: "italic", margin: 0 }}>
-              No construction activity yet.
-            </p>
-          </Card>
+          <Card><p className="empty-note">No construction activity yet.</p></Card>
         ) : (
           <Table>
               <THead>
@@ -57,7 +51,7 @@ export default async function ConstructionPage() {
               </TBody>
             </Table>
         )}
-        <p style={{ fontSize: 11, color: "var(--ink-3)", fontStyle: "italic", marginTop: 14 }}>
+        <p className="text-[13px] text-ink-tertiary mt-3.5">
           Site photos and per-milestone narrative will appear here once the
           documents pipeline is configured. Completion percentages and the
           full construction photo gallery are coming soon.

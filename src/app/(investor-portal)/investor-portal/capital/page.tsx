@@ -29,7 +29,6 @@ export default async function CapitalLedgerPage() {
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow="Investor portal · capital ledger"
         title="Capital ledger"
         subtitle={
           ledger.length === 0
@@ -38,14 +37,11 @@ export default async function CapitalLedgerPage() {
         }
       />
       <section>
-        <div className="label">All events</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="portal-h2">
           Chronological
         </h2>
         {ledger.length === 0 ? (
-          <Card style={{ padding: 24 }}>
-            <p style={{ fontSize: 14, color: "var(--ink-3)", fontStyle: "italic", margin: 0 }}>Empty ledger.</p>
-          </Card>
+          <Card><p className="empty-note">Empty ledger.</p></Card>
         ) : (
           <Table>
             <THead>

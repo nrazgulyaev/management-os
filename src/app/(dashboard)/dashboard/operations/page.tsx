@@ -281,7 +281,7 @@ export default async function OperationsPage() {
           NOTE: bg-forest is the Layer A `--forest` alias; we want the dark
           forest tone explicitly (matching original `var(--forest)`), not
           the Card primitive's `tone="dark"` which uses `--forest-deep`. */}
-      <Card className="p-5 mb-[18px] bg-forest text-cream-warm relative overflow-hidden">
+      <Card className="hero-panel p-5 mb-[18px] relative overflow-hidden">
         <div
           className="absolute inset-0 opacity-[0.13] bg-[radial-gradient(60%_60%_at_100%_0%,var(--gold)_0%,transparent_60%)]"
         />
@@ -345,7 +345,7 @@ export default async function OperationsPage() {
       </div>
       {sortedTickets.length === 0 ? (
         <Card className="p-5 mb-[18px]">
-          <p className="text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No open tickets. Maintenance tickets surface here once reported.
           </p>
         </Card>
@@ -410,7 +410,7 @@ export default async function OperationsPage() {
               <div className="tb-col-body">
                 {cards.length === 0 ? (
                   <div className="rounded-[10px] border border-dashed border-line bg-cream-warm py-[18px] text-center mono text-[11px] text-ink-4 tracking-[0.1em]">
-                    EMPTY
+                    Nothing here
                   </div>
                 ) : (
                   cards.map((h) => (
@@ -445,7 +445,7 @@ export default async function OperationsPage() {
           </h3>
           <div className="label mt-1">Live readiness</div>
           {totalVillas === 0 ? (
-            <p className="mt-3.5 text-[13px] text-ink-3 italic">No villas yet.</p>
+            <p className="empty-note mt-3.5">No villas yet.</p>
           ) : (
             <div className="mt-3.5 grid grid-cols-2 gap-2">
               {STATE_TILES.map((s) => (
@@ -470,7 +470,7 @@ export default async function OperationsPage() {
             <div className="label mt-1">Templates · no schedule yet</div>
           </div>
           {preventive.length === 0 ? (
-            <p className="p-5 text-[13px] text-ink-3 italic m-0">
+            <p className="empty-note">
               No preventive maintenance templates configured.
             </p>
           ) : (
@@ -498,7 +498,7 @@ export default async function OperationsPage() {
       </h2>
       <Card padding="none" overflowHidden>
         {serviceRequests.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No service requests yet. Guest-initiated requests surface here once
             the in-stay portal or concierge cabinet routes them through.
           </p>

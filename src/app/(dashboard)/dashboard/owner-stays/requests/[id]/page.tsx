@@ -198,7 +198,7 @@ export default async function OwnerStayRequestDetail({
         </p>
         {candidates.length === 0 ? (
           <Card padding="default">
-            <p className="text-[13px] text-ink-3 italic m-0">
+            <p className="empty-note">
               No candidates discovered yet.
             </p>
           </Card>

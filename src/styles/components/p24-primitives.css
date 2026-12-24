@@ -28,10 +28,10 @@
 [data-product] .cg-head .corner {
   padding: 10px 14px;
   border-right: 1px solid var(--line-soft, var(--line-2));
-  font-family: var(--mono-font);
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
   display: flex; align-items: center; gap: 8px;
 }
@@ -43,7 +43,7 @@
   display: flex; flex-direction: column; align-items: center; gap: 1px;
   color: var(--ink-3);
 }
-[data-product] .cg-head .day .dow { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-4); }
+[data-product] .cg-head .day .dow { font-size: 12.5px; text-transform: none; letter-spacing: 0; color: var(--ink-4); }
 [data-product] .cg-head .day .dn { font-size: 14px; color: var(--ink); font-feature-settings: "tnum"; }
 [data-product] .cg-head .day.weekend { background: color-mix(in srgb, var(--cream-warm, var(--bg-2)) 50%, var(--accent-soft)); }
 [data-product] .cg-head .day.today .dn { color: var(--accent); font-weight: 500; }
@@ -295,8 +295,8 @@
 }
 [data-product="development"] .sb-day .meta .date { font-weight: 500; letter-spacing: -0.025em; }
 [data-product] .sb-day .meta .dow {
-  font-family: var(--mono-font);
-  font-size: 11px; text-transform: uppercase; letter-spacing: 0.18em;
+  font-family: var(--font-sans);
+  font-size: 12.5px; text-transform: none; letter-spacing: 0;
   color: var(--ink-3); margin-top: 6px;
 }
 [data-product] .sb-day .meta .who {
@@ -304,8 +304,8 @@
   font-size: 13px; color: var(--ink-2);
 }
 [data-product] .sb-day .meta .who .role {
-  font-family: var(--mono-font); font-size: 10px;
-  text-transform: uppercase; letter-spacing: 0.14em;
+  font-family: var(--font-sans); font-size: 12.5px;
+  text-transform: none; letter-spacing: 0;
   color: var(--ink-3); margin-top: 2px; display: block;
 }
 [data-product] .sb-day .meta .weather {
@@ -330,19 +330,19 @@
   aspect-ratio: 16 / 9;
   display: flex; align-items: center; justify-content: center;
   color: var(--ink-3);
-  font-family: var(--mono-font);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
 }
 [data-product] .sb-photo.tall { aspect-ratio: 4 / 5; }
 [data-product] .sb-photo.wide { aspect-ratio: 21 / 9; }
 [data-product] .sb-photo .pill {
   position: absolute; left: 16px; top: 16px;
-  font-family: var(--mono-font);
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   padding: 4px 10px;
   background: rgba(15,15,14,0.78);
   color: rgba(255,255,255,0.92);
@@ -394,10 +394,10 @@
   font-size: 12px;
 }
 [data-product] .sb-frame .side .row .k {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-4);
 }
 [data-product] .sb-frame .side .row .v {
@@ -514,8 +514,8 @@
   display: flex; gap: 4px; flex-wrap: wrap;
 }
 [data-product] .pb-card .tags .t {
-  font-family: var(--mono-font); font-size: 9.5px;
-  text-transform: uppercase; letter-spacing: 0.12em;
+  font-family: var(--font-sans); font-size: 12.5px;
+  text-transform: none; letter-spacing: 0;
   padding: 1px 7px;
   border-radius: var(--r-pill);
   background: var(--cream-deep, var(--bg-3));
@@ -532,10 +532,10 @@
   border: 1px dashed var(--line);
   border-radius: var(--r-card);
   background: transparent;
-  font-family: var(--mono-font);
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-4);
   cursor: pointer;
 }
@@ -563,9 +563,9 @@
 }
 [data-product="development"] .wf-head .left h3 { font-weight: 500; letter-spacing: -0.02em; }
 [data-product] .wf-head .left .sub {
-  font-family: var(--mono-font);
-  font-size: 11px; text-transform: uppercase;
-  letter-spacing: 0.16em;
+  font-family: var(--font-sans);
+  font-size: 12.5px; text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3); margin-top: 4px;
 }
 [data-product] .wf-head .meta {
@@ -652,10 +652,10 @@
 [data-product] .wf-bar.start .label .name,
 [data-product] .wf-bar.total .label .name { font-weight: 500; color: var(--ink); }
 [data-product] .wf-bar .label .sub {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-4); margin-top: 2px;
 }
 
@@ -668,10 +668,10 @@
   border-top: 1px solid var(--line-soft, var(--line-2));
 }
 [data-product] .wf-foot-kpi .l {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
 }
 [data-product] .wf-foot-kpi .v {
@@ -698,9 +698,9 @@
 }
 .dse-cover .eyebrow {
   font-family: var(--doc-mono);
-  font-size: 11px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--doc-accent);
   display: flex; align-items: center; gap: 12px;
   margin-bottom: 18px;
@@ -739,9 +739,9 @@
 .dse-cover .meta div { display: flex; flex-direction: column; gap: 4px; }
 .dse-cover .meta .k {
   font-family: var(--doc-mono);
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--doc-fg-3);
 }
 .dse-cover .meta .v {

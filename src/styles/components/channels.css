@@ -19,9 +19,9 @@
   border-radius: var(--r-pill);
   overflow: hidden;
   background: var(--cream-warm, var(--bg-2));
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   align-self: flex-start;
 }
@@ -81,15 +81,15 @@
   color: var(--ink);
 }
 [data-product="management"] .cw-channel-auth {
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  font-size: 12.5px;
+  letter-spacing: 0;
   color: var(--ink-3);
-  text-transform: uppercase;
+  text-transform: none;
 }
 [data-product="management"] .cw-channel-tag {
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   border: 1px solid var(--line);
   padding: 2px 8px;
@@ -146,9 +146,9 @@
   border-bottom: 1px solid var(--line);
 }
 [data-product="management"] .lm-bucket-label {
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-2);
 }
 [data-product="management"] .lm-matched .lm-bucket-label   { color: var(--ok); }

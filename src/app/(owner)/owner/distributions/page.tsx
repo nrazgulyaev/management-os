@@ -47,7 +47,7 @@ export default async function OwnerDistributionsPage() {
       </h2>
       {data.rows.length === 0 ? (
         <Card style={{ padding: 24 }}>
-          <p style={{ color: "var(--ink-3)", fontSize: 14, fontStyle: "italic", margin: 0 }}>
+          <p className="empty-note">
             Once your operator approves and sends a statement, it shows here as a
             distribution. Bank-rail payout integration coming soon.
           </p>
@@ -98,7 +98,7 @@ export default async function OwnerDistributionsPage() {
       )}
 
       {data.rows.length > 0 && (
-        <p style={{ fontSize: 12, color: "var(--ink-3)", fontStyle: "italic", marginTop: 16 }}>
+        <p className="text-[13px] text-ink-tertiary mt-3.5">
           Bank-rail payout integration with status tracking and proof-of-payment
           attachments coming soon.
         </p>

@@ -12,6 +12,7 @@ import { TrialBanner } from "@/components/billing/trial-banner";
 import { PastDueBanner } from "@/components/billing/past-due-banner";
 import { MobileTabbar } from "@/components/dashboard/mobile-tabbar";
 import { AppSwitcher } from "./app-switcher";
+import { AppMain } from "@/components/layout/app-main";
 import { humaniseRole } from "@/lib/role-display";
 
 /**
@@ -99,16 +100,7 @@ export async function DashboardShell({
             </>
           }
         />
-        <main
-          style={{
-            flex: 1,
-            padding: "24px 28px 96px",
-            maxWidth: 1480,
-            width: "100%",
-          }}
-        >
-          {children}
-        </main>
+        <AppMain>{children}</AppMain>
       </div>
       {/* HF-12 — desktop sidebar hides ≤ 900px, MobileTabbar takes
           over. Phase 2.1 PR 1 swapped the floating-pill primitive for

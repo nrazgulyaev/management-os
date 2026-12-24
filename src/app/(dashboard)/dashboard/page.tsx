@@ -656,7 +656,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
           </span>
         </div>
         {portfolio.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No villa-style projects yet. Seed a project + villas to populate.
           </p>
         ) : (

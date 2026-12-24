@@ -121,17 +121,17 @@
 }
 [data-product="management"] .request-inbox .ri-channel {
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 [data-product="management"] .request-inbox .ri-tag {
   background: color-mix(in srgb, var(--accent) 15%, transparent);
   color: var(--accent);
   padding: 1px 7px;
   border-radius: 999px;
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
 }
 [data-product="management"] .request-inbox .ri-tag.is-handoff {
   background: color-mix(in srgb, var(--danger) 15%, transparent);
@@ -224,10 +224,10 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-family: var(--mono-font);
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   opacity: 0.7;
 }
 [data-product="management"] .ct-msg.ct-staff .ct-msg-head { opacity: 0.65; }
@@ -240,10 +240,10 @@
 }
 [data-product="management"] .ct-msg .ct-msg-body { font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
 [data-product="management"] .ct-msg .ct-msg-action {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   margin-top: 4px;
 }
@@ -290,10 +290,10 @@
   background: color-mix(in srgb, var(--cream-warm, var(--bg-2)) 60%, transparent);
 }
 [data-product="management"] .concierge-thread .ct-quick-label {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-4);
   margin-right: 2px;
 }
@@ -316,10 +316,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--mono-font);
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--terra);
   margin-bottom: 8px;
 }
@@ -416,9 +416,9 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="management"] .journey-timeline .jt-status { color: var(--warn); }
@@ -439,7 +439,7 @@
 [data-product="management"] .comp-watch.cw-warn { border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
 [data-product="management"] .comp-watch.cw-danger { border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); }
 [data-product="management"] .comp-watch .cw-head { display: flex; justify-content: space-between; align-items: baseline; }
-[data-product="management"] .comp-watch .cw-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
+[data-product="management"] .comp-watch .cw-label { font-size: 12.5px; text-transform: none; letter-spacing: 0; color: var(--ink-3); }
 [data-product="management"] .comp-watch .cw-total { font-size: 18px; color: var(--ink); }
 [data-product="management"] .comp-watch .cw-unit { font-size: 10px; color: var(--ink-3); margin-left: 4px; }
 [data-product="management"] .comp-watch .cw-track {
@@ -539,8 +539,8 @@
 }
 [data-product="management"] .template-picker .tp-row:hover { background: var(--cream-warm, var(--bg-2)); }
 [data-product="management"] .template-picker .tp-cat-tag {
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }

@@ -44,7 +44,7 @@ export default async function PortalEsignPage({ params }: { params: Promise<{ id
           const usd = (minor: string) => formatMoneyMinor(BigInt(minor), "USD");
           return (
             <>
-              <h2 className="font-display text-2xl tracking-wide text-ink">{v.documentTitle}</h2>
+              <h1 className="portal-title">{v.documentTitle}</h1>
               <section className="rounded-lg border border-line-soft bg-surface p-5 space-y-3">
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
                   <div><dt className="text-xs text-ink-tertiary">Buyer</dt><dd className="text-ink">{s.buyerName}</dd></div>

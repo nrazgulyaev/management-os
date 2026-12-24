@@ -9,10 +9,10 @@
   display: inline-flex; align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   border: 1px solid transparent;
 }
 [data-product] .section-pill.revenue {
@@ -91,11 +91,11 @@
 [data-product] .status-line {
   display: flex; gap: 14px; flex-wrap: wrap; align-items: center;
   margin-top: 8px;
-  font-family: var(--mono-font), monospace;
-  font-size: 11.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   color: var(--ink-3);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 [data-product] .status-line .hash {
   font-family: var(--mono-font), monospace;

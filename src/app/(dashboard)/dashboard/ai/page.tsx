@@ -181,7 +181,7 @@ export default async function AiHubPage() {
       </h2>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {inbox.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No agent suggestions yet. The inbox populates the first time any
             enabled agent files a run requiring operator review.
           </p>
@@ -237,7 +237,7 @@ export default async function AiHubPage() {
       </h2>
       <Card padding="none" overflowHidden>
         {runs.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No agent runs yet. The audit log captures every invocation
             (status, latency, tokens, cost) — first row lands the moment an
             agent fires.

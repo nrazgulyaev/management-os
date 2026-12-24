@@ -23,17 +23,15 @@ export default async function NavPage() {
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow="Investor portal · NAV"
         title="NAV · your share"
         subtitle="Quarter-end snapshots of net asset value, weighted by your commitment in each project."
       />
       <Card style={{ padding: 20 }}>
-        <div className="label">Trend</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="portal-h2">
           Per quarter
         </h2>
         {series.length === 0 ? (
-          <p className="text-sm text-ink-tertiary italic">No NAV snapshots yet.</p>
+          <p className="empty-note">No NAV snapshots yet.</p>
         ) : (
           <>
             <div className="flex items-end gap-2 h-40">

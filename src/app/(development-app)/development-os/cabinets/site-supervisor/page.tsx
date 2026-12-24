@@ -143,7 +143,7 @@ export default async function SiteSupervisorPage() {
         </div>
 
         {reports.length === 0 ? (
-          <p className="mt-[18px] text-[13px] text-ink-3 italic">
+          <p className="empty-note mt-[18px]">
             No site reports filed yet. Reports surface here once supervisors
             submit their first daily log.
           </p>
@@ -187,7 +187,7 @@ export default async function SiteSupervisorPage() {
           Auto-uploaded · geo-tagged · linked to checklist items
         </div>
         {photos.length === 0 ? (
-          <p className="mt-3.5 text-[13px] text-ink-3 italic">
+          <p className="empty-note mt-3.5">
             No photos yet. Captures appear here once site reports include
             geo-tagged uploads.
           </p>
@@ -221,7 +221,7 @@ export default async function SiteSupervisorPage() {
           </div>
         </div>
         {voiceNotes.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No voice notes yet. Supervisors capture audio in the field and the
             AI transcribes — entries appear here.
           </p>
@@ -242,7 +242,7 @@ export default async function SiteSupervisorPage() {
                     {new Date(n.createdAt).toLocaleString("en-GB", { timeZone: APP_TIME_ZONE, dateStyle: "short", timeStyle: "short" })}
                   </span>
                 </div>
-                <p className="display m-0 italic text-[13px] text-ink">
+                <p className="display m-0 text-[13px] text-ink">
                   &quot;{n.transcriptText ?? "—"}&quot;
                 </p>
               </li>
@@ -260,7 +260,7 @@ export default async function SiteSupervisorPage() {
             </h2>
           </div>
           {inspections.length === 0 ? (
-            <p className="p-5 text-[13px] text-ink-3 italic m-0">
+            <p className="empty-note">
               No QA inspections logged yet.
             </p>
           ) : (
@@ -300,7 +300,7 @@ export default async function SiteSupervisorPage() {
             </h2>
           </div>
           {incidents.length === 0 ? (
-            <p className="p-5 text-[13px] text-ink-3 italic m-0">
+            <p className="empty-note">
               No safety incidents recorded.
             </p>
           ) : (

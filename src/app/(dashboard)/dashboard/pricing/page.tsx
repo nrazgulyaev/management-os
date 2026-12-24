@@ -325,7 +325,7 @@ export default async function PricingProductionView({
           </div>
         </div>
         {cells.length === 0 ? (
-          <p className="py-6 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             {ruleSet
               ? "No nightly quotes for this window."
               : "No active rule set for this villa — nothing to chart yet."}
@@ -389,7 +389,7 @@ export default async function PricingProductionView({
           </div>
           <div className="flex flex-col gap-2">
             {ruleRows.length === 0 ? (
-              <p className="text-[13px] text-ink-3 italic m-0 px-1 py-2">
+              <p className="text-[13px] text-ink-3 m-0 px-1 py-2">
                 {ruleSet ? "No rules configured — base rate applies." : "No rule set assigned to this villa."}
               </p>
             ) : (
@@ -419,7 +419,7 @@ export default async function PricingProductionView({
             </span>
           </div>
           {compRows.length <= 1 ? (
-            <div className="text-[13px] text-ink-3 italic leading-relaxed">
+            <div className="empty-note leading-relaxed">
               No comparable villas — peers are sibling villas in the same project or
               with the same bedroom count. (External-channel competitor rates would
               need a comp feed, which isn&rsquo;t integrated.)

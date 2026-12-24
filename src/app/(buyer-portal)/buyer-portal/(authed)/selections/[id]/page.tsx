@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/ui/empty-state";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -51,17 +52,17 @@ export default async function BuyerUnitSelectionsPage({ params }: { params: Prom
         All villas
       </Link>
       <section className="mt-3 mb-6">
-        <h2 className="font-display text-2xl tracking-wide text-ink">
+        <h1 className="portal-title">
           Selections for {data.unitCode}
           {data.unitName ? ` · ${data.unitName}` : ""}
-        </h2>
+        </h1>
         <p className="text-sm text-ink-secondary mt-1 max-w-2xl">
           Choose your finishes before each deadline, then submit. Our team reviews every choice. After a deadline the category is closed.
         </p>
       </section>
       {categories.length === 0 ? (
-        <div className="rounded-lg border border-line-soft bg-surface p-6 text-sm text-ink-secondary">
-          No selections are open for your villa yet. Your sales contact will let you know when choices are available.
+        <div className="card">
+          <EmptyState variant="first-run" title="No selections are open for your villa yet" body="Your sales contact will let you know when choices are available." />
         </div>
       ) : (
         <SelectionPicker unitId={data.villaId} categories={categories} />

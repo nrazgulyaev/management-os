@@ -67,7 +67,7 @@ export function AttentionFeedCard({ feed }: { feed: AttentionFeed }) {
       </div>
 
       {feed.items.length === 0 ? (
-        <p className="card px-5 py-4 text-[13px] text-ink-3 italic m-0">
+        <p className="empty-note card px-5">
           Nothing needs your attention right now — no disputes, SLA breaches,
           pending owner-stay requests, channel conflicts, or unpaid capital
           calls.

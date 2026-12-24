@@ -176,7 +176,7 @@ export default async function CfoAccountantPage() {
           </h3>
           <div className="label mt-1">USD · cost basis</div>
           {pnl.length === 0 ? (
-            <p className="mt-4 text-[13px] text-ink-3 italic">
+            <p className="empty-note mt-4">
               No project transactions yet — categorise expenses against a
               project to see this roll up.
             </p>
@@ -225,7 +225,7 @@ export default async function CfoAccountantPage() {
             Cash position · 8 weeks
           </h3>
           {cashStrip.length === 0 ? (
-            <p className="mt-4 text-[13px] text-ink-3 italic">
+            <p className="empty-note mt-4">
               No transactions in the trailing 8-week window yet — quick-entry
               one to populate this strip.
             </p>
@@ -282,7 +282,7 @@ export default async function CfoAccountantPage() {
       </h2>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {taxTypes.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic">
+          <p className="empty-note">
             No active tax types configured. Seed PPN / PPh 21 / PPh 23 / PBB
             via the tax-types admin route.
           </p>
@@ -322,7 +322,7 @@ export default async function CfoAccountantPage() {
       </h2>
       <Card className="p-5">
         {shared.length === 0 ? (
-          <p className="text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No company-overhead cost categories yet — flag a category with
             type <span className="mono">corporate_event</span> to surface it
             here.

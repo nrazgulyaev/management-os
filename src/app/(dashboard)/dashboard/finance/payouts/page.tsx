@@ -79,7 +79,7 @@ export default async function PayoutsPage() {
       <h2 className="display text-[30px] mt-[18px] mb-3.5 font-normal">Batches</h2>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {batches.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No payout batches yet.
           </p>
         ) : (
@@ -123,7 +123,7 @@ export default async function PayoutsPage() {
       </h2>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {ungrouped.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No unbatched lines.
           </p>
         ) : (

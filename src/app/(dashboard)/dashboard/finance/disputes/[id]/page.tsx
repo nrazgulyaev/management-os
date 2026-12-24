@@ -77,7 +77,7 @@ export default async function DisputeThreadPage({
         <h3 className="text-sm font-medium text-ink mb-3">Conversation</h3>
         <div className="flex flex-col gap-3">
           {t.messages.length === 0 ? (
-            <p className="text-sm text-ink-tertiary italic">No messages yet.</p>
+            <p className="empty-note">No messages yet.</p>
           ) : (
             t.messages.map((m) => {
               const mine = m.actorKind === "mgmt_staff";

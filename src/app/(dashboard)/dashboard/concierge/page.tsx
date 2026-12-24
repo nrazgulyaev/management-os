@@ -112,7 +112,7 @@ export default async function ConciergePage() {
       </h2>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {handoffs.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No handoffs queued. Sessions that the AI cannot resolve surface
             here automatically with priority + assignment context.
           </p>
@@ -171,7 +171,7 @@ export default async function ConciergePage() {
             </div>
           </div>
           {safety.length === 0 ? (
-            <p className="p-5 text-[13px] text-ink-3 italic m-0">
+            <p className="empty-note">
               No safety events. Anomalies (refused requests, sensitive
               disclosures, lock-attempt patterns) surface here in real time.
             </p>

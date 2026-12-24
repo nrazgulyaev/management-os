@@ -275,7 +275,7 @@ export default async function FinancePage({ searchParams }: FinancePageProps) {
         <StatementDetailCard detail={detail} />
       ) : (
         <Card className="p-5 mb-[18px]">
-          <p className="text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No statement selected. Generate statements for a period above to populate this view.
           </p>
         </Card>
@@ -287,7 +287,7 @@ export default async function FinancePage({ searchParams }: FinancePageProps) {
       </h2>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {allStatements.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No statements yet. Use the &quot;Generate all&quot; button above to materialise statements
             for any month with bookings.
           </p>
@@ -349,7 +349,7 @@ export default async function FinancePage({ searchParams }: FinancePageProps) {
       </h2>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {payouts.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No payouts queued. Payouts generate from approved statements; payment-rails
             integration coming soon.
           </p>

@@ -13,10 +13,10 @@
   display: inline-flex; align-items: center; gap: 6px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   border: 1px solid transparent;
 }
 [data-product] .rfq-status .dot {
@@ -109,11 +109,11 @@
   flex: 1;
 }
 [data-product] .vendor-card .vc-cat {
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   color: var(--ink-3);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 [data-product] .vendor-card .vc-stats {
   display: flex; gap: 14px;
@@ -129,20 +129,20 @@
   color: var(--ink);
 }
 [data-product] .vendor-card .vc-stat .label {
-  font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 [data-product] .vendor-card .vc-flag {
   align-self: flex-start;
   padding: 2px 8px;
   border-radius: 999px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
 }
 [data-product] .vendor-card .vc-flag.tone-ok {
   background: color-mix(in oklab, var(--ok) 12%, transparent);
@@ -271,10 +271,10 @@
 }
 [data-product] .arb-body { flex: 1; min-width: 0; }
 [data-product] .arb-title {
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
   margin-bottom: 4px;
 }

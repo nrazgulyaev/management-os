@@ -70,14 +70,11 @@ export default async function PortalWalletPage({
         <header>
           <Link
             href={`/investor-portal/commitments/${commitment.id}`}
-            className="mb-3 inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-tertiary transition-colors hover:text-ink"
+            className="mb-3 inline-flex items-center gap-1 text-[13px] text-ink-tertiary transition-colors hover:text-ink"
           >
             <ArrowLeft className="h-3 w-3" /> {commitment.commitmentCode}
           </Link>
-          <div className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-ink-4">
-            Wallet
-          </div>
-          <h1 className="mt-1.5 font-display text-[29px] font-medium leading-none tracking-[-0.02em] text-ink">
+          <h1 className="portal-title mt-2">
             {strings.navWallet}
           </h1>
           <p className="mt-1.5 text-[13.5px] text-ink-3">

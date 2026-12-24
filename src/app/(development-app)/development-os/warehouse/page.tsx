@@ -126,7 +126,7 @@ export default async function DevWarehousePage() {
           <tbody>
             {inboundQueue.length === 0 ? (
               <tr>
-                <td colSpan={4} style={{ textAlign: "center", color: "var(--ink-3)", padding: "28px 0", fontStyle: "italic" }}>
+                <td colSpan={4} style={{ textAlign: "center", color: "var(--ink-3)", padding: "28px 0" }}>
                   Nothing at the dock. Open POs awaiting receipt appear here, oldest first.
                 </td>
               </tr>
@@ -181,7 +181,7 @@ export default async function DevWarehousePage() {
           <tbody>
             {data.recentMovements.length === 0 ? (
               <tr>
-                <td colSpan={4} style={{ textAlign: "center", color: "var(--ink-3)", padding: "28px 0", fontStyle: "italic" }}>
+                <td colSpan={4} style={{ textAlign: "center", color: "var(--ink-3)", padding: "28px 0" }}>
                   No stock movements yet. Receipts + issues appear here as they happen.
                 </td>
               </tr>

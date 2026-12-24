@@ -64,10 +64,10 @@ export default async function PayoutAccountPage() {
     >
       <div className="flex flex-col gap-5">
         <header>
-          <Link href="/investor-portal/profile" className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-tertiary hover:text-ink">
+          <Link href="/investor-portal/profile" className="text-[13px] text-ink-tertiary hover:text-ink">
             ← Profile
           </Link>
-          <h1 className="mt-1.5 font-display text-[29px] font-medium leading-none tracking-[-0.02em] text-ink">
+          <h1 className="portal-title mt-2">
             Payout account
           </h1>
           <p className="mt-1.5 text-[13.5px] text-ink-3">

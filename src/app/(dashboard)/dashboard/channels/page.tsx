@@ -256,7 +256,7 @@ export default async function ChannelsPage() {
                 </div>
                 {b.rows.length === 0 ? (
                   <div className="lm-row">
-                    <span className="lm-listing-name text-ink-3 italic">None</span>
+                    <span className="lm-listing-name text-ink-3">None</span>
                     <span />
                   </div>
                 ) : (

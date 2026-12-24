@@ -179,7 +179,7 @@ export function AIAssistantGrid() {
                 <div className="text-[10px] uppercase tracking-widest text-ink-tertiary">
                   Example prompt
                 </div>
-                <p className="text-sm text-ink italic mt-1.5 leading-relaxed">
+                <p className="text-sm text-ink mt-1.5 leading-relaxed">
                   "{a.examplePrompt}"
                 </p>
               </div>

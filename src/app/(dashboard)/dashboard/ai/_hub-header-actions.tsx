@@ -117,7 +117,7 @@ export function HubHeaderActions({ agents }: { agents: HubAgentOption[] }) {
 
           <div className="rounded-md border border-line-soft bg-cream-warm/40 p-3 max-h-[340px] overflow-y-auto">
             {messages.length === 0 && !stream.streaming ? (
-              <p className="m-0 text-[13px] text-ink-3 italic">
+              <p className="m-0 text-[13px] text-ink-3">
                 Ask {activeName} anything about its domain. Read-only allowlist,
                 refusal on closed periods — same guardrails as automated runs.
               </p>

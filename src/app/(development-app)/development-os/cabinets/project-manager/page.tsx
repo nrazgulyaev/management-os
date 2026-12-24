@@ -165,7 +165,7 @@ export default async function ProjectManagerPage() {
           </span>
         </div>
         {totalOpen + kanban.completed.length === 0 ? (
-          <p className="text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No work packages yet. Create your first WP from a project to populate the board.
           </p>
         ) : (
@@ -181,7 +181,7 @@ export default async function ProjectManagerPage() {
                     {title} · {items.length}
                   </div>
                   {items.length === 0 ? (
-                    <p className="text-[11px] text-ink-3 italic mt-1 mb-0">
+                    <p className="empty-note mt-1 mb-0">
                       Empty
                     </p>
                   ) : (
@@ -243,7 +243,7 @@ export default async function ProjectManagerPage() {
             Portfolio at-risk · overdue WPs
           </h3>
           {atRisk.length === 0 ? (
-            <p className="mt-3.5 text-[13px] text-ink-3 italic">
+            <p className="empty-note mt-3.5">
               No overdue work packages. Risks surface here once planned_finish slips.
             </p>
           ) : (
@@ -291,7 +291,7 @@ export default async function ProjectManagerPage() {
           ) : (
             <>
               <div className="label mt-1">NO DIGEST YET</div>
-              <p className="mt-3.5 text-[13px] text-ink-3 italic leading-[1.6]">
+              <p className="mt-3.5 text-[13px] text-ink-3 leading-[1.6]">
                 The daily-construction-digest agent files yesterday&apos;s exceptions and
                 today&apos;s plan at 06:00 once configured. Surface it here automatically
                 the first time it runs.
@@ -312,7 +312,7 @@ export default async function ProjectManagerPage() {
           </span>
         </div>
         {schedule.every((d) => d.tasks.length === 0) ? (
-          <p className="text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No tasks scheduled in the next 7 days.
           </p>
         ) : (

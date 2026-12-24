@@ -1,42 +1,23 @@
-import * as React from "react";
-import Link from "next/link";
-import {
-  MGMT_DASHBOARD_NAV,
-  type DashboardNavGroup,
-  type DashboardNavItem,
-} from "@/config/dashboard-nav";
+import { MGMT_DASHBOARD_NAV } from "@/config/dashboard-nav";
 import { getCabinetAccess } from "@/features/keystone/access";
 import { cabinetForNavHref } from "@/features/keystone/matrix";
-import { DashboardIcon } from "./icons";
-import { ActiveSidebarLink } from "./active-sidebar-link";
+import { SidebarBrand } from "./sidebar-brand";
+import { SidebarNav } from "./sidebar-nav";
 
 /**
  * Sprint _handoff/ Task 5 — Management OS sidebar.
  *
- * Server component. Renders the brand block, workspace tile, and
- * the nav tree (14 groups, ~70 items) per the
- * `_handoff/_shared/mgmt-shell.html` prototype. Each leaf row is an
- * `<ActiveSidebarLink>` — a tiny client island that reads
- * `usePathname()` for the active state — so the bulk stays
- * server-rendered.
- *
- * Class names map to `[data-product="management"] .sidebar` /
- * `.sb-group` / `.sb-item` in `src/app/globals.css`. The layout
- * wrapper sets `<html data-product="management">` (via the
- * middleware-stamped `x-product` header), so this component is
- * intentionally palette-agnostic.
- *
- * The mobile breakpoint (≤ 900px) hides this sidebar via globals.css
- * — HF-12 `MobileTabbar` takes over on small screens.
+ * Server component: decides which groups the viewer may see, then hands the
+ * tree to `<SidebarNav>` (client: folding + active row). Styles: `.sbn-*` in
+ * `src/styles/theme-pages.css`. Hidden at 900px and below, where
+ * `MobileTabbar` takes over.
  */
 
 interface SidebarProps {
-  workspaceLabel?: string;
   workspaceSubtitle?: string;
 }
 
 export async function DashboardSidebar({
-  workspaceLabel = "Arconique workspace",
   workspaceSubtitle,
 }: SidebarProps = {}) {
   // Block 08 — the override-aware "who-sees-what" matrix now actually
@@ -62,60 +43,8 @@ export async function DashboardSidebar({
 
   return (
     <aside className="sidebar">
-      <Link
-        href="/dashboard"
-        className="flex items-center gap-2.5 px-[18px] pt-[18px] pb-3.5"
-      >
-        <span className="text-[var(--forest,var(--ink))]">
-          <DashboardIcon name="logo" width={22} height={22} />
-        </span>
-        <span className="font-display text-[20px] text-ink">Arconique</span>
-        <span className="badge text-[9px] px-1.5 py-px">MGMT</span>
-      </Link>
-
-      <div className="pt-1 px-[18px] pb-3">
-        <div className="px-3 py-2.5 bg-[var(--cream-deep,var(--bg-2))] rounded-[10px]">
-          <div className="label text-[9.5px]">Workspace</div>
-          <div className="font-display text-[16px] mt-0.5">{workspaceLabel}</div>
-          {workspaceSubtitle && (
-            <div className="text-[11px] text-ink-3 mt-0.5">
-              {workspaceSubtitle}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {visibleGroups.map((g) => (
-        <DashboardSidebarGroup key={g.title} group={g} />
-      ))}
+      <SidebarBrand href="/dashboard" product="Management OS" workspaceSubtitle={workspaceSubtitle} />
+      <SidebarNav groups={visibleGroups} homeHref="/dashboard" storageKey="mgmt-nav" />
     </aside>
-  );
-}
-
-function DashboardSidebarGroup({ group }: { group: DashboardNavGroup }) {
-  return (
-    <div className="sb-group">
-      <div className="sb-group-title">
-        {group.icon && (
-          <DashboardIcon name={group.icon} width={12} height={12} />
-        )}
-        {group.title}
-      </div>
-      {group.items.map((item) => (
-        <DashboardSidebarItem key={item.href} item={item} />
-      ))}
-    </div>
-  );
-}
-
-function DashboardSidebarItem({ item }: { item: DashboardNavItem }) {
-  return (
-    <ActiveSidebarLink
-      href={item.href}
-      exactOnly={item.href === "/dashboard"}
-    >
-      {item.label}
-      {item.badge && <span className="sb-badge">{item.badge}</span>}
-    </ActiveSidebarLink>
   );
 }

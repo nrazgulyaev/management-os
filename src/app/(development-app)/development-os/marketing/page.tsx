@@ -201,7 +201,7 @@ export default async function DevMarketingPage() {
           </h2>
           <div className="bg-surface border border-line-soft rounded-[14px] px-[18px] py-3.5">
             {funnelRows.length === 0 ? (
-              <p className="text-[13px] italic text-ink-tertiary py-7 text-center m-0">
+              <p className="empty-note">
                 No leads in the funnel yet.
               </p>
             ) : (
@@ -242,7 +242,7 @@ export default async function DevMarketingPage() {
             <span className="text-amber italic">· {activeCampaigns.length}</span>
           </h2>
           {activeCampaigns.length === 0 ? (
-            <div className="bg-surface border border-line-soft rounded-[10px] px-3.5 py-3 text-[13px] text-ink-tertiary italic">
+            <div className="bg-surface border border-line-soft rounded-[10px] px-3.5 py-3 text-[13px] text-ink-tertiary">
               No active campaigns.{" "}
               <Link
                 href="/development-os/marketing/campaigns"
@@ -309,7 +309,7 @@ export default async function DevMarketingPage() {
           </h2>
           <div className="bg-surface border border-line-soft rounded-[14px] px-4 py-3">
             {sourceAttribution.length === 0 ? (
-              <p className="text-[13px] italic text-ink-tertiary py-7 text-center m-0">
+              <p className="empty-note">
                 No attributed leads or booked spend yet.
               </p>
             ) : (
@@ -370,7 +370,7 @@ export default async function DevMarketingPage() {
                   </span>
                 </div>
                 {lane.count === 0 ? (
-                  <div className="text-[11px] text-ink-tertiary italic">
+                  <div className="empty-note">
                     Empty
                   </div>
                 ) : (

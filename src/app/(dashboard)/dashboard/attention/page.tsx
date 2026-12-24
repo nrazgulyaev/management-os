@@ -86,7 +86,7 @@ export default async function AttentionPage({
 
       {shown.length === 0 ? (
         <Card padding="default">
-          <p className="text-sm text-ink-3 italic m-0">
+          <p className="empty-note">
             Nothing needs attention right now{kind ? " in this category" : ""}.
           </p>
         </Card>

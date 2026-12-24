@@ -216,7 +216,7 @@ export default async function DevCfoPage() {
           <h3 className="cfo-card-title">Net cash flow · 6 weeks</h3>
           <div className="label">USD · weekly inflow − outflow</div>
           {cash.length === 0 ? (
-            <p className="mt-[14px] text-[13px] text-[var(--ink-3)] italic">
+            <p className="empty-note mt-[14px] text-[var(--ink-3)]">
               No transactions in the window yet.
             </p>
           ) : (

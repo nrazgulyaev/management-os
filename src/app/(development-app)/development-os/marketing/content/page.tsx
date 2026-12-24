@@ -124,7 +124,7 @@ export default async function ContentPipelinePage() {
                   </div>
                 ))}
                 {byStatus[col.status].length === 0 && (
-                  <div className="text-[11px] text-ink-tertiary italic">
+                  <div className="empty-note">
                     Empty
                   </div>
                 )}

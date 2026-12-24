@@ -1,3 +1,5 @@
+import { EmptyState } from "@/components/ui/empty-state";
+import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import {
@@ -60,24 +62,18 @@ export default async function BuyerDocumentsPage() {
 
   return (
     <BuyerShell buyerName={buyer.displayName} buyerCode={buyer.buyerCode}>
-      <section>
-        <h2 className="font-display text-2xl tracking-wide text-ink mb-1">
-          Documents
-        </h2>
-        <p className="text-sm text-ink-secondary">
-          {totalCount === 0
+      <PortalHeading
+        title="Documents"
+        lead={<>{totalCount === 0
             ? "Documents shared with you appear here — your contract, plans and renders, permits, and payment receipts."
             : `${totalCount} document${totalCount === 1 ? "" : "s"} on file across your villa${
                 totalCount === 1 ? "" : "s"
-              }, grouped by type.`}
-        </p>
-      </section>
+              }, grouped by type.`}</>}
+      />
 
       {groups.length === 0 ? (
-        <div className="rounded-lg border border-line-soft bg-surface p-6 text-sm text-ink-secondary">
-          Nothing shared yet. Your contract, architectural plans, building
-          permits, and payment receipts appear here as soon as our team uploads
-          them.
+        <div className="card">
+          <EmptyState variant="first-run" title="Nothing shared yet" body="Your contract, architectural plans, building permits, and payment receipts appear here as soon as our team uploads them." />
         </div>
       ) : (
         <div className="space-y-6">
@@ -137,7 +133,7 @@ export default async function BuyerDocumentsPage() {
                             Download
                           </a>
                         ) : (
-                          <span className="text-xs italic text-ink-tertiary">
+                          <span className="text-xs text-ink-tertiary">
                             No file attached
                           </span>
                         )}

@@ -38,9 +38,9 @@
   color: var(--on-accent);
   padding: 3px 10px;
   border-radius: 999px;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 [data-product="development"] .buyer-detail .bd-meta {
   display: grid;
@@ -50,10 +50,10 @@
   font-size: 12px;
 }
 [data-product="development"] .buyer-detail .bd-meta dt {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
 }
 [data-product="development"] .buyer-detail .bd-main {
@@ -79,9 +79,9 @@
   padding-bottom: 12px;
 }
 [data-product="development"] .contract-page .cp-code {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="development"] .contract-page .cp-title {
@@ -91,10 +91,10 @@
   margin: 2px 0 0;
 }
 [data-product="development"] .contract-page .cp-status {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--cream-warm, var(--bg-2));
@@ -141,10 +141,10 @@
 [data-product="development"] .payment-ladder .pl-head {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--ink-3);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 [data-product="development"] .payment-ladder .pl-progress { color: var(--ink); }
 [data-product="development"] .payment-ladder .pl-stages {
@@ -170,10 +170,10 @@
 [data-product="development"] .payment-ladder .pl-row.pl-status-due     { background: color-mix(in srgb, var(--accent) 6%, var(--paper)); }
 [data-product="development"] .payment-ladder .pl-row.pl-status-overdue { background: color-mix(in srgb, var(--danger) 6%, var(--paper)); border-color: color-mix(in srgb, var(--danger) 40%, var(--line-2)); }
 [data-product="development"] .payment-ladder .pl-pill {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   padding: 3px 8px;
   border-radius: 999px;
   background: var(--cream-warm, var(--bg-2));

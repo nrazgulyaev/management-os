@@ -306,7 +306,7 @@ export default async function AvailabilityPage() {
 
           {activeVillas.length === 0 && (
             <p
-              className="text-[13px] text-ink-3 italic py-6 text-center"
+              className="empty-note"
               style={{ gridColumn: `1 / span ${DAYS + 1}` }}
             >
               No active villas to show.

@@ -236,7 +236,7 @@ function CompareRevModal({
               </span>
             </div>
             {changed.length === 0 ? (
-              <p className="text-[13px] text-ink-3 italic m-0">
+              <p className="empty-note">
                 No line-level differences between these revisions.
               </p>
             ) : (

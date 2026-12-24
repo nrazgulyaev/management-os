@@ -14,6 +14,7 @@ import { TrialBanner } from "@/components/billing/trial-banner";
 import { PastDueBanner } from "@/components/billing/past-due-banner";
 import { DevelopmentMobileTabbar } from "@/components/development/mobile-tabbar";
 import { AppSwitcher } from "@/components/layout/app-switcher";
+import { AppMain } from "@/components/layout/app-main";
 import { humaniseRole } from "@/lib/role-display";
 
 /**
@@ -92,6 +93,7 @@ export async function DevelopmentAppShell({
           userRole={userRole}
           userInitials={userInitials}
           inboxHref="/development-os/agent-digests"
+          searchLabel="Search projects, units, buyers, vendors"
           actions={
             <>
               <CompanySwitcher />
@@ -99,12 +101,10 @@ export async function DevelopmentAppShell({
             </>
           }
         />
-        <div className="pt-2 px-7 flex justify-end">
+        <div className="px-7 flex justify-end">
           <OfflineIndicator />
         </div>
-        <main className="flex-1 px-7 pt-6 pb-24 max-w-[1480px] w-full">
-          {children}
-        </main>
+        <AppMain>{children}</AppMain>
       </div>
       <InstallPrompt />
       <DevelopmentMobileTabbar />

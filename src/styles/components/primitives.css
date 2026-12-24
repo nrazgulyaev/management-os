@@ -98,10 +98,10 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 11px;
-  font-family: var(--mono-font), monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
   border: 1px solid var(--line);
 }
 [data-product="management"] .badge-ok    { background: rgba(79,122,93,0.10); color: var(--ok); border-color: rgba(79,122,93,0.25); }
@@ -145,9 +145,9 @@
   display: inline-flex; align-items: center; gap: 8px;
   padding: 6px 12px; background: var(--paper-2);
   border: 1px solid var(--line); border-radius: 999px;
-  font-size: 12px; color: var(--ink-2);
-  font-family: var(--mono-font), monospace;
-  letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: 12.5px; color: var(--ink-2);
+  font-family: var(--font-sans);
+  letter-spacing: 0; text-transform: none;
 }
 [data-product="subscription"] .chip-dot::before { content:""; width:6px; height:6px; border-radius:999px; background: var(--terra); display: inline-block; }
 [data-product="subscription"] .chip-ink { background: var(--ink); color: var(--paper); border-color: var(--ink); }
@@ -202,9 +202,9 @@
   border-bottom: 1px solid var(--line); vertical-align: middle;
 }
 [data-product="development"] table.data th {
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px; font-weight: 500;
-  text-transform: uppercase; letter-spacing: 0.12em;
+  font-family: var(--font-sans);
+  font-size: 12.5px; font-weight: 500;
+  text-transform: none; letter-spacing: 0;
   color: var(--ink-3); background: var(--bg-2);
   border-bottom: 1px solid var(--line-2);
 }
@@ -244,7 +244,7 @@
   font-size: 14px; vertical-align: middle;
 }
 [data-product="management"] table.guests th {
-  font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em;
+  font-size: 12.5px; text-transform: none; letter-spacing: 0;
   color: var(--ink-3); font-weight: 500; background: var(--cream);
 }
 [data-product="management"] table.guests tbody tr:hover { background: var(--cream); }
@@ -285,11 +285,11 @@ table.data td {
   vertical-align: middle;
 }
 table.data th {
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
   background: var(--cream-warm, var(--bg-2));
   border-bottom: 1px solid var(--line);

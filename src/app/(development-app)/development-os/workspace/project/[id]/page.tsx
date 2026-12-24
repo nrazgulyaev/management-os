@@ -221,7 +221,7 @@ export default async function WorkspaceProjectDrillPage({
           </h2>
           {attentionItems.length === 0 ? (
             <Card className="p-5">
-              <p className="text-[13px] text-ink-3 italic m-0">
+              <p className="empty-note">
                 No open risks on this project. Items surface here automatically
                 as the risk register populates.
               </p>
@@ -288,7 +288,7 @@ export default async function WorkspaceProjectDrillPage({
               Site activity · recent
             </h3>
             {siteActivity.length === 0 ? (
-              <p className="mt-3 text-[13px] text-ink-3 italic m-0">
+              <p className="empty-note mt-3">
                 No site reports yet for this project. Daily activity surfaces
                 here once supervisors file their first log.
               </p>

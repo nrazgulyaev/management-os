@@ -154,7 +154,7 @@ export default async function OwnerStaysPage() {
               )}
             </div>
             {quota && !quota.hasPolicy && (
-              <p className="text-[11px] text-ink-tertiary italic">
+              <p className="empty-note">
                 No explicit policy configured for your villas — showing the default
                 14 nights/year allowance.
               </p>

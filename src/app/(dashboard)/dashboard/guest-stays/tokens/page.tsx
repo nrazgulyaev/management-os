@@ -61,7 +61,7 @@ export default async function TokensListPage({
         <div className="label mb-2.5">Tokens</div>
         {rows.length === 0 ? (
           <Card padding="default">
-            <p className="text-sm text-ink-3 italic m-0">None.</p>
+            <p className="empty-note">None.</p>
           </Card>
         ) : (
           <div className="card p-0 overflow-hidden">

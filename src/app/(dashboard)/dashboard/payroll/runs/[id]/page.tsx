@@ -124,7 +124,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
         </p>
         {payslips.length === 0 ? (
           <Card>
-            <p className="text-[13px] text-ink-3 italic m-0">
+            <p className="empty-note">
               No statutory payslips for this run. Enable BPJS / PPh21 on salaried staff and turn on
               statutory in{" "}
               <Link href="/dashboard/payroll/settings" className="underline">

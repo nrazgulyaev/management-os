@@ -46,6 +46,7 @@ export default async function InvestorPortalLayout({
         initials,
         investorCode: ctx.investorCode,
         isImpersonating: ctx.isImpersonating,
+        reportingLanguage: ctx.reportingLanguage,
       }}
     >
       {children}

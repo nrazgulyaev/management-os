@@ -101,7 +101,7 @@ export default async function PayrollPage() {
       </div>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {staffRows.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No staff yet. Add a housekeeper, pool technician or other recurring staff member with a
             monthly rate — then run payroll to push the cost into finance.
           </p>
@@ -182,7 +182,7 @@ export default async function PayrollPage() {
       </h2>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {runs.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No payroll posted yet. Use &quot;Run payroll&quot; above to post the current roster&apos;s
             cost for a month into finance.
           </p>

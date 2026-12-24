@@ -262,7 +262,7 @@ export default async function DevKnowledgePage() {
           <tbody>
             {recentRevs.length === 0 ? (
               <tr>
-                <td colSpan={5} className="text-ink-3 italic">
+                <td colSpan={5} className="text-ink-3">
                   No drawing revisions yet. Add a drawing, then upload Rev A on
                   its detail page.
                 </td>
@@ -293,7 +293,7 @@ export default async function DevKnowledgePage() {
         </table>
       </Card>
 
-      <p className="text-[12px] text-ink-3 italic mt-4">
+      <p className="text-[12px] text-ink-3 mt-4">
         Counts and recent revisions are live. Drill into{" "}
         <Link href="/development-os/drawings">Drawings</Link>,{" "}
         <Link href="/development-os/specifications">Specifications</Link>,{" "}

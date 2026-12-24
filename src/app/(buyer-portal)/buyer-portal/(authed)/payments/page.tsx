@@ -1,3 +1,5 @@
+import { EmptyState } from "@/components/ui/empty-state";
+import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -260,25 +262,20 @@ export default async function BuyerPaymentsPage() {
 
   return (
     <BuyerShell buyerName={buyer.displayName} buyerCode={buyer.buyerCode}>
-      <section>
-        <h2 className="font-display text-2xl tracking-wide text-ink mb-1">
-          Payments
-        </h2>
-        <p className="text-sm text-ink-secondary">
-          Your installment schedule for each villa you are purchasing. Confirm a
+      <PortalHeading
+        title="Payments"
+        lead={<>Your installment schedule for each villa you are purchasing. Confirm a
           payment once you have transferred the funds — our team reconciles it
-          against the contract.
-        </p>
-      </section>
+          against the contract.</>}
+      />
 
       {ladders.length === 0 ? (
-        <div className="rounded-lg border border-line-soft bg-surface p-6 text-sm text-ink-secondary">
-          No villas assigned yet.
+        <div className="card">
+          <EmptyState variant="first-run" title="No villas assigned yet" />
         </div>
       ) : !hasAnyMilestones ? (
-        <div className="rounded-lg border border-line-soft bg-surface p-6 text-sm text-ink-secondary">
-          Your payment schedule has not been issued yet. It appears here once
-          your contract milestones are set up.
+        <div className="card">
+          <EmptyState variant="first-run" title="Your payment schedule has not been issued yet" body="It appears here once your contract milestones are set up." />
         </div>
       ) : (
         <div className="space-y-6">

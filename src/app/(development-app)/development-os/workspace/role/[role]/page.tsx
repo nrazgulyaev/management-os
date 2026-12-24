@@ -209,7 +209,7 @@ export default async function WorkspaceRoleViewPage({
         </p>
         {attentionItems.length === 0 ? (
           <Card className="p-5">
-            <p className="text-[13px] text-ink-3 italic m-0">
+            <p className="empty-note">
               No open risks or anomaly runs surfacing for the {framing.label}{" "}
               lens. Items appear here automatically as the risk register and QS
               agents populate.

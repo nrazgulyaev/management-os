@@ -75,7 +75,7 @@ export function AgentActivityCard({
       </p>
 
       {activity.rows.length === 0 ? (
-        <p className="text-[12.5px] text-ink-4 italic m-0 py-2">
+        <p className="empty-note">
           No agent runs in the last 24 hours.
         </p>
       ) : (

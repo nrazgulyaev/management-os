@@ -70,20 +70,20 @@
   letter-spacing: -0.01em;
 }
 [data-product] .auth-logo-sub {
-  font-family: var(--mono-font);
-  text-transform: uppercase;
-  font-size: 9.5px;
-  letter-spacing: 0.18em;
+  font-family: var(--font-sans);
+  text-transform: none;
+  font-size: 12.5px;
+  letter-spacing: 0;
   color: var(--ink-3);
   margin-top: 1px;
 }
 
 /* ---------- Head (eyebrow + display headline) ---------- */
 [data-product] .auth-eyebrow {
-  font-family: var(--mono-font);
-  text-transform: uppercase;
-  font-size: 11px;
-  letter-spacing: 0.16em;
+  font-family: var(--font-sans);
+  text-transform: none;
+  font-size: 12.5px;
+  letter-spacing: 0;
   color: var(--accent);
 }
 [data-product] .auth-title {
@@ -181,10 +181,10 @@
   align-items: center;
   gap: 12px;
   color: var(--ink-4);
-  font-size: 12px;
-  font-family: var(--mono-font);
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-size: 12.5px;
+  font-family: var(--font-sans);
+  text-transform: none;
+  letter-spacing: 0;
 }
 [data-product] .auth-or::before,
 [data-product] .auth-or::after {
@@ -440,19 +440,19 @@
   position: absolute;
   left: 0;
   bottom: -30px;
-  font-family: var(--mono-font);
-  font-size: 9.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: rgba(255, 255, 255, 0.5);
 }
 
 /* Panel content — kicker / quote / attribution, tone-aware */
 [data-product] .auth-panel-kicker {
-  font-family: var(--mono-font);
-  text-transform: uppercase;
-  font-size: 11px;
-  letter-spacing: 0.16em;
+  font-family: var(--font-sans);
+  text-transform: none;
+  font-size: 12.5px;
+  letter-spacing: 0;
   color: var(--ink-3);
 }
 [data-product] .auth-panel-premium .auth-panel-kicker,
@@ -508,10 +508,10 @@
   color: var(--inverted-fg);
 }
 [data-product] .auth-panel-stat-k {
-  font-family: var(--mono-font);
-  text-transform: uppercase;
-  font-size: 11px;
-  letter-spacing: 0.16em;
+  font-family: var(--font-sans);
+  text-transform: none;
+  font-size: 12.5px;
+  letter-spacing: 0;
   margin-top: 6px;
   color: var(--ink-3);
 }

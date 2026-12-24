@@ -1008,7 +1008,7 @@ export default async function BookingDetailPage({
       </div>
 
       {docs.length === 0 ? (
-        <p className="text-sm text-ink-tertiary italic">No documents on this booking yet.</p>
+        <p className="empty-note">No documents on this booking yet.</p>
       ) : (
         <div className="rounded-lg border border-line-soft bg-surface overflow-hidden">
           {docs.map((d) => {

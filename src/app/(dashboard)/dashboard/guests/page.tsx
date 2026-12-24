@@ -50,7 +50,7 @@ export default async function GuestsPage() {
 
       <Card padding="none" overflowHidden>
         {guests.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">No guests yet.</p>
+          <p className="empty-note">No guests yet.</p>
         ) : (
           <table className="data">
             <thead>

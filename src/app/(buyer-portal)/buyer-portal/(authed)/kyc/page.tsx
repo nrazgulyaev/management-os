@@ -1,3 +1,4 @@
+import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import {
@@ -77,16 +78,12 @@ export default async function BuyerKycPage() {
 
   return (
     <BuyerShell buyerName={buyer.displayName} buyerCode={buyer.buyerCode}>
-      <section>
-        <h2 className="font-display text-2xl tracking-wide text-ink mb-1">
-          Identity verification
-        </h2>
-        <p className="text-sm text-ink-secondary">
-          Before handover we verify the identity of every buyer (KYC). Upload
+      <PortalHeading
+        title="Identity verification"
+        lead={<>Before handover we verify the identity of every buyer (KYC). Upload
           your passport or ID, then submit for review — our team checks it by
-          hand and lets you know if anything else is needed.
-        </p>
-      </section>
+          hand and lets you know if anything else is needed.</>}
+      />
 
       <section className="rounded-lg border border-line-soft bg-surface">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-5 py-4">

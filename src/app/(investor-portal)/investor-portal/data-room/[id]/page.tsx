@@ -31,7 +31,7 @@ export default async function PortalDataRoomPage({ params }: { params: Promise<{
       <div className="flex flex-col gap-5">
         <header>
           <div className="label"><Link href="/investor-portal/data-room">Data room</Link></div>
-          <h1 className="display mt-1.5 text-[26px] font-medium text-ink">{res.grant.room.name}</h1>
+          <h1 className="portal-title">{res.grant.room.name}</h1>
           {res.grant.room.projectName ? <p className="mt-1.5 text-[13.5px] text-ink-3">{res.grant.room.projectName}</p> : null}
           {res.grant.room.description ? <p className="mt-1.5 text-[13px] text-ink-2 max-w-[640px]">{res.grant.room.description}</p> : null}
         </header>

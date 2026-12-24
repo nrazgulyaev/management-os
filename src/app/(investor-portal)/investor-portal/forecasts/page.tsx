@@ -160,8 +160,7 @@ export default async function PortalForecastsPage() {
         {/* Page header — eyebrow + display title */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="label">Forecasts</div>
-            <h1 className="display mt-1.5 text-[26px] font-medium tracking-[-0.02em] text-ink sm:text-[29px]">
+            <h1 className="portal-title">
               Return forecast
             </h1>
             <p className="mt-1 text-[13.5px] text-ink-tertiary">

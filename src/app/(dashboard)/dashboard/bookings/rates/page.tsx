@@ -55,7 +55,7 @@ export default async function RatePlansPage() {
         <div className="label mb-2.5">Catalog</div>
         {plans.length === 0 ? (
           <Card padding="default">
-            <p className="text-[13px] text-ink-3 italic m-0">
+            <p className="empty-note">
               No rate plans yet.
             </p>
           </Card>

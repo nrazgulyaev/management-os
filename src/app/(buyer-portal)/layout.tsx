@@ -22,14 +22,9 @@ export async function generateMetadata(): Promise<Metadata> {
  * — buyers get a warm villa-tone background that's neither operator nor
  * investor.
  *
- * The `data-product="management"` attribute is what makes the handoff
- * design-system CSS resolve: without a `[data-product]` ancestor the
- * Layer-B palette tokens (`--canvas`, `--surface`, `--ink`, …) never get
- * a value, so primitives render unstyled. The buyer portal has no
- * dedicated palette block in tokens.css, so it borrows the warm-cream
- * `management`/`owner` palette — the closest existing match. The
- * background then resolves via the `bg-canvas` token instead of a
- * hardcoded hex.
+ * The buyer buys from the developer, so the portal belongs to the
+ * Development family (limestone, olive, architecture photography) and
+ * takes its tokens from `data-product="development"`.
  */
 export default async function BuyerPortalLayout({
   children,
@@ -41,7 +36,8 @@ export default async function BuyerPortalLayout({
   const brand = await getOrgBranding(session?.organizationId);
   return (
     <div
-      data-product="management"
+      data-product="development"
+      data-surface="buyer-portal"
       className="min-h-screen bg-canvas text-ink antialiased"
     >
       <OrgBrandingScope brand={brand}>{children}</OrgBrandingScope>

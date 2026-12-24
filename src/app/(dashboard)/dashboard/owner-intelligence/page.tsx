@@ -289,7 +289,7 @@ export default async function OwnerIntelligenceHub() {
           </div>
           <div className="mt-3.5 flex flex-col gap-2.5">
             {activeInsights === 0 ? (
-              <p className="text-[13px] text-ink-3 italic">
+              <p className="empty-note">
                 No insights yet — generate health snapshots to surface signals.
               </p>
             ) : (
@@ -317,7 +317,7 @@ export default async function OwnerIntelligenceHub() {
           </div>
           <div className="mt-3.5 flex flex-col gap-[7px]">
             {ownersByRisk.length === 0 ? (
-              <p className="text-[13px] text-ink-3 italic">
+              <p className="empty-note">
                 No owners yet — add them in the Owners cabinet.
               </p>
             ) : (
@@ -389,7 +389,7 @@ export default async function OwnerIntelligenceHub() {
           <h3 className="display-sm">Health score · per villa</h3>
           <div className="label mt-1">Top {barVillas.length} by score</div>
           {barVillas.length === 0 ? (
-            <p className="text-[13px] text-ink-3 italic mt-4">No snapshots yet.</p>
+            <p className="empty-note mt-4">No snapshots yet.</p>
           ) : (
             <>
               <div className="mt-3.5 flex items-end gap-1.5 h-[140px]">

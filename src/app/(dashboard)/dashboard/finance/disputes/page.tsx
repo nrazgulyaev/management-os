@@ -36,7 +36,7 @@ export default async function OwnerDisputesPage() {
       <DbStatusNotice />
       {rows.length === 0 ? (
         <Card padding="default">
-          <p className="text-sm text-ink-tertiary italic m-0">
+          <p className="empty-note">
             No open disputes. When an owner disputes a statement it appears here.
           </p>
         </Card>

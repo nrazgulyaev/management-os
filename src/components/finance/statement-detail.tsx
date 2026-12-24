@@ -53,7 +53,7 @@ export function StatementDetail({
           section-pill per line, terra net-to-owner footer row. */}
       <Card padding="none" overflowHidden>
         {ordered.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No allocated lines for this statement. Try regenerating from the
             source ledger.
           </p>

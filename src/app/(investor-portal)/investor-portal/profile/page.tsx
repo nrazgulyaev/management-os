@@ -86,10 +86,7 @@ export default async function PortalProfilePage({
       <div className="flex flex-col gap-5">
         {/* Page header — mono eyebrow + Space Grotesk display title */}
         <header>
-          <div className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-ink-4">
-            Account
-          </div>
-          <h1 className="mt-1.5 font-display text-[29px] font-medium leading-none tracking-[-0.02em] text-ink">
+          <h1 className="portal-title mt-2">
             {strings.navProfile}
           </h1>
           <p className="mt-1.5 text-[13.5px] text-ink-3">

@@ -183,7 +183,7 @@ export default async function AiAgentsPage() {
       </h2>
       <Card padding="none" overflowHidden>
         {inbox.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic">
+          <p className="empty-note">
             No agent outputs yet. The inbox populates the first time any
             dev-side agent files a run — anomalies, digests, weekly plans
             all surface here.

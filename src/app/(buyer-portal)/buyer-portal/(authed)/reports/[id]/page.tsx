@@ -1,3 +1,4 @@
+import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -39,12 +40,9 @@ export default async function BuyerReportDetailPage({
         All reports
       </Link>
 
-      <section>
-        <h2 className="font-display text-2xl tracking-wide text-ink mb-1">
-          {report.nextMilestone ?? "Construction update"}
-        </h2>
-        <p className="text-sm text-ink-secondary">
-          Period {report.reportingPeriodStart} → {report.reportingPeriodEnd}
+      <PortalHeading
+        title={<>{report.nextMilestone ?? "Construction update"}</>}
+        lead={<>Period {report.reportingPeriodStart} → {report.reportingPeriodEnd}
           {report.currentProgressPercentage != null && (
             <>
               {" · "}
@@ -52,9 +50,8 @@ export default async function BuyerReportDetailPage({
                 {Number(report.currentProgressPercentage).toFixed(0)}% complete
               </span>
             </>
-          )}
-        </p>
-      </section>
+          )}</>}
+      />
 
       {report.worksCompletedSummary && (
         <section className="rounded-lg border border-line-soft bg-surface p-5">
@@ -103,7 +100,7 @@ export default async function BuyerReportDetailPage({
           <h3 className="text-sm font-medium text-ink-secondary mb-2">
             From the management team
           </h3>
-          <p className="text-sm text-ink-secondary whitespace-pre-wrap leading-relaxed italic">
+          <p className="text-sm text-ink-secondary whitespace-pre-wrap leading-relaxed">
             {report.managementCommentary}
           </p>
         </section>

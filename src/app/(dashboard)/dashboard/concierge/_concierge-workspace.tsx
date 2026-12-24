@@ -297,7 +297,7 @@ export function ConciergeWorkspace({ sessions }: { sessions: SessionRow[] }) {
 
         <div className="ct-stream" ref={streamRef}>
           {!active ? (
-            <div className="m-auto text-center text-[13px] text-ink-3 italic max-w-[340px]">
+            <div className="m-auto text-center text-[13px] text-ink-3 max-w-[340px]">
               Configure WhatsApp / in-stay portal channels on the AI hub to start
               receiving messages — transcripts render here.
             </div>
@@ -306,7 +306,7 @@ export function ConciergeWorkspace({ sessions }: { sessions: SessionRow[] }) {
           ) : error ? (
             <div className="m-auto text-[12px] text-danger">{error}</div>
           ) : messages.length === 0 ? (
-            <div className="m-auto text-center text-[13px] text-ink-3 italic max-w-[340px]">
+            <div className="empty-note m-auto max-w-[340px]">
               No messages yet in this session.
             </div>
           ) : (

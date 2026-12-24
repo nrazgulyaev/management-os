@@ -174,7 +174,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,420px)_1fr] items-start">
         <Card padding="none" overflowHidden className={behind}>
           {shown.length === 0 ? (
-            <p className="m-0 px-5 py-6 text-sm text-ink-3 italic">
+            <p className="empty-note px-5">
               {all.items.length === 0
                 ? "No conversations yet. They appear here once guests or owners write in through a connected channel, the guest app or the owner portal."
                 : "No conversations match these filters."}
@@ -194,7 +194,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             />
           ) : (
             <Card padding="default">
-              <p className="m-0 text-sm text-ink-3 italic">Select a conversation to read the full timeline and reply.</p>
+              <p className="empty-note">Select a conversation to read the full timeline and reply.</p>
             </Card>
           )}
         </div>

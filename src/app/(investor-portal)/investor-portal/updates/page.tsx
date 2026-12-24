@@ -28,8 +28,7 @@ export default async function PortalUpdatesPage() {
     <PortalShell strings={strings} investorName={session.investorLegalName} investorCode={session.investorCode} pageTitle="Quarterly updates">
       <div className="flex flex-col gap-5">
         <header>
-          <div className="label">Updates</div>
-          <h1 className="display mt-1.5 text-[26px] font-medium tracking-[-0.02em] text-ink sm:text-[29px]">Quarterly updates</h1>
+          <h1 className="portal-title">Quarterly updates</h1>
           <p className="mt-1.5 max-w-2xl text-[13.5px] text-ink-3">
             Written reports from the {brandName} team for the projects you have a commitment in. Each one was reviewed and approved before it was sent.
           </p>

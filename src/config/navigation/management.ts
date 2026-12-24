@@ -164,7 +164,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
     ],
   },
   {
-    title: "INVENTORY · PROCUREMENT",
+    title: "STOCK & PURCHASING",
     icon: "pkg",
     items: [
       { href: "/dashboard/inventory", label: "Stock command" },

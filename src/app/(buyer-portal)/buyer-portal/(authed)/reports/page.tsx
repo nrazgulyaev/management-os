@@ -1,3 +1,5 @@
+import { EmptyState } from "@/components/ui/empty-state";
+import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -18,18 +20,14 @@ export default async function BuyerReportsPage() {
 
   return (
     <BuyerShell buyerName={buyer.displayName} buyerCode={buyer.buyerCode}>
-      <section>
-        <h2 className="font-display text-2xl tracking-wide text-ink mb-1">
-          Progress reports
-        </h2>
-        <p className="text-sm text-ink-secondary">
-          Curated construction updates for the projects where you own a villa.
-        </p>
-      </section>
+      <PortalHeading
+        title="Progress reports"
+        lead={<>Curated construction updates for the projects where you own a villa.</>}
+      />
 
       {reports.length === 0 ? (
-        <div className="rounded-lg border border-line-soft bg-surface p-6 text-sm text-ink-secondary">
-          No published reports yet. Check back after the next site visit.
+        <div className="card">
+          <EmptyState variant="first-run" title="No published reports yet" body="Check back after the next site visit." />
         </div>
       ) : (
         <ul className="space-y-3">
@@ -55,7 +53,7 @@ export default async function BuyerReportsPage() {
                 </div>
                 <Link
                   href={`/buyer-portal/reports/${r.id}`}
-                  className="text-sm text-ink-secondary underline hover:text-ink transition-colors"
+                  className="portal-link"
                 >
                   Read full report
                 </Link>

@@ -43,3 +43,9 @@ export function formatDate(input: string | Date, variant: "long" | "short" = "sh
       : { day: "numeric", month: "short", year: "numeric" };
   return new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, ...opts }).format(d);
 }
+
+/** Capitalises a plain-text child ("active" -> "Active"); anything else passes through. */
+export function sentenceCase<T>(node: T): T | string {
+  if (typeof node !== "string" || node === "") return node;
+  return node.charAt(0).toUpperCase() + node.slice(1);
+}

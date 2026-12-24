@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Wifi, WifiOff, RefreshCw } from "lucide-react";
+import { WifiOff, RefreshCw } from "lucide-react";
 import { getQueueSize } from "@/lib/development/client/offline-queue";
 
 /**
@@ -50,12 +50,7 @@ export function OfflineIndicator() {
   }, [online]);
 
   if (online && pending === 0) {
-    return (
-      <span className="hidden sm:inline-flex items-center gap-1 text-xs text-ink-tertiary">
-        <Wifi className="w-3.5 h-3.5" strokeWidth={1.75} />
-        Online
-      </span>
-    );
+    return null;
   }
 
   if (!online) {

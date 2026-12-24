@@ -160,7 +160,7 @@ export default async function OwnerStaysOverview() {
         <div className="card p-5">
           <h3 className="display-sm">Policies · {policies.length} active</h3>
           {policies.length === 0 ? (
-            <p className="text-[13px] text-ink-3 italic mt-3">No active policies.</p>
+            <p className="empty-note mt-3">No active policies.</p>
           ) : (
             <ul className="clean p-0 mt-3">
               {policies.slice(0, 6).map((p) => (

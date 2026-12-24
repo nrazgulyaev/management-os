@@ -68,3 +68,7 @@
    it re-points product tokens for management / owner / development.
    Delete this line to roll the redesign back. */
 @import "../styles/theme-v2.css";
+
+/* Page system 2026-12-24 — headers, captions, actions, cards, tables and the
+   shell for every signed-in page. After theme-v2: it reads its --t-* tokens. */
+@import "../styles/theme-pages.css";

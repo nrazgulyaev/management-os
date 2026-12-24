@@ -91,10 +91,10 @@
   border-top: 1px solid var(--line-soft);
 }
 [data-product] .pf-proj .st .l {
-  font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-4);
 }
 [data-product] .pf-proj .st .v {

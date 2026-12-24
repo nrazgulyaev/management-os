@@ -51,7 +51,7 @@ export default async function OwnerDocumentsPage() {
 
       {totalDocs === 0 ? (
         <div className="rounded-[14px] border border-dashed border-line-strong p-8 flex flex-col gap-2">
-          <p className="text-sm text-ink-tertiary italic">
+          <p className="empty-note">
             Nothing shared yet. Your operator can upload management agreements,
             financial filings, insurance certificates, and building permits —
             they appear here, grouped by type.

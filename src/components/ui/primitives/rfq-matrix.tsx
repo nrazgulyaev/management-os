@@ -91,7 +91,7 @@ export function RfqMatrix({
   if (lines.length === 0 || vendors.length === 0) {
     return (
       <div
-        className={cn("text-sm text-ink-tertiary italic p-4", className)}
+        className={cn("empty-note p-4", className)}
         data-empty
       >
         No quotes to compare yet.

@@ -1,3 +1,5 @@
+import { EmptyState } from "@/components/ui/empty-state";
+import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -177,22 +179,17 @@ export default async function BuyerContractPage() {
 
   return (
     <BuyerShell buyerName={buyer.displayName} buyerCode={buyer.buyerCode}>
-      <section>
-        <h2 className="font-display text-2xl tracking-wide text-ink mb-1">
-          Contract
-        </h2>
-        <p className="text-sm text-ink-secondary">
-          Your purchase agreement in one place — the build-phase payment
+      <PortalHeading
+        title="Contract"
+        lead={<>Your purchase agreement in one place — the build-phase payment
           schedule, the invoice and receipt for each phase, and your electronic
           signature. Your typed name is captured as your legal e-signature; our
-          team counter-signs to complete the contract.
-        </p>
-      </section>
+          team counter-signs to complete the contract.</>}
+      />
 
       {contracts.length === 0 ? (
-        <div className="rounded-lg border border-line-soft bg-surface p-6 text-sm text-ink-secondary">
-          No contract is ready for you yet. Once your purchase agreement is
-          prepared it appears here for review and signature.
+        <div className="card">
+          <EmptyState variant="first-run" title="No contract is ready for you yet" body="Once your purchase agreement is prepared it appears here for review and signature." />
         </div>
       ) : (
         <div className="space-y-6">

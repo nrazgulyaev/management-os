@@ -64,10 +64,10 @@
 .owner-greeting .owner-narr strong { color: var(--ink); font-weight: 500; }
 [data-density="narrative"] .owner-eyebrow,
 .owner-greeting .owner-eyebrow {
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   margin-bottom: 12px;
 }
@@ -89,10 +89,10 @@
 }
 [data-product] .owner-sec-head .owner-sec-link {
   margin-left: auto;
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--terra);
   text-decoration: none;
 }
@@ -134,10 +134,10 @@
 }
 [data-product] .hero-tile.gold .ht-label { color: #8a6b2d; }
 [data-product] .hero-tile .ht-label {
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product] .hero-tile.dark .ht-label { color: rgba(255,255,255,0.55); }
@@ -236,11 +236,11 @@
 }
 [data-product] .villa-card.col .vc-name { font-size: 22px; margin-top: 4px; }
 [data-product] .villa-card .vc-code {
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
   color: var(--ink-3);
-  text-transform: uppercase;
+  text-transform: none;
 }
 [data-product] .villa-card .vc-loc {
   font-size: 13px;
@@ -259,10 +259,10 @@
   display: flex; flex-direction: column; gap: 2px;
 }
 [data-product] .villa-card .vc-stat .label {
-  font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product] .villa-card .vc-stat .value {
@@ -322,10 +322,10 @@
 [data-product] .upcoming-list .where {
   display: block;
   margin-top: 2px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 /* Upcoming status pill — owner-scoped (the .badge-* variants in
@@ -335,10 +335,10 @@
   display: inline-flex; align-items: center;
   padding: 2px 8px;
   border-radius: var(--r-pill, 999px);
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   border: 1px solid var(--line);
   white-space: nowrap;
 }
@@ -401,10 +401,10 @@
 [data-product] .qa-card .qa-ctx {
   display: block;
   margin-top: 2px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   line-height: 1.4;
 }
@@ -452,10 +452,10 @@
   align-items: center;
 }
 [data-product] .net-hero .lhs .label {
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product] .net-hero .lhs h2 {
@@ -476,10 +476,10 @@
 }
 [data-product] .net-hero .rhs { text-align: right; }
 [data-product] .net-hero .rhs .pay {
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product] .net-hero .rhs .when {
@@ -536,9 +536,9 @@
 }
 [data-product] .stmt-row.is-pending .sr-title { font-size: 22px; }
 [data-product] .stmt-row .sr-meta {
-  font-family: var(--mono-font), monospace;
-  font-size: 11px; color: var(--ink-3);
-  letter-spacing: 0.06em; text-transform: uppercase; margin-top: 4px;
+  font-family: var(--font-sans);
+  font-size: 12.5px; color: var(--ink-3);
+  letter-spacing: 0; text-transform: none; margin-top: 4px;
 }
 [data-product] .stmt-row.is-pending .sr-meta { font-size: 11.5px; margin-top: 6px; }
 [data-product] .stmt-row .sr-right { text-align: right; }
@@ -562,10 +562,10 @@
   display: inline-flex; align-items: center; gap: 5px;
   padding: 2px 9px;
   border-radius: 999px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   white-space: nowrap;
 }
 [data-product] .sec-pill::before { content: ""; width: 6px; height: 6px; border-radius: 999px; }
@@ -653,10 +653,10 @@
   display: inline-flex; align-items: center; gap: 6px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   border: 1px solid transparent;
 }
 [data-product] .owner-status .dot { width: 6px; height: 6px; border-radius: 999px; display: inline-block; }
@@ -832,10 +832,10 @@
   line-height: 1.55;
 }
 .why-drawer .why-drawer-example .ft {
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3, #4A5A55);
   margin-bottom: 4px;
 }
@@ -851,10 +851,10 @@
 
 /* Page header band — "YOUR VILLAS" eyebrow + 42px serif title. */
 [data-product="owner"] .villa-detail-head .vd-eyebrow {
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   margin-bottom: 10px;
 }
@@ -893,10 +893,10 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: rgba(255, 255, 255, 0.6);
 }
 [data-product="owner"] .villa-hero .vh-amenities {
@@ -920,10 +920,10 @@
   padding: 32px 36px;
 }
 [data-product="owner"] .villa-hero .vh-code {
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="owner"] .villa-hero .vh-name {
@@ -941,10 +941,10 @@
 }
 [data-product="owner"] .villa-hero .vh-loc {
   margin-top: 10px;
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="owner"] .villa-hero .vh-feat {
@@ -968,10 +968,10 @@
   gap: 2px;
 }
 [data-product="owner"] .villa-hero .vh-kpi-label {
-  font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="owner"] .villa-hero .vh-kpi-value {
@@ -1005,10 +1005,10 @@
 }
 [data-product="owner"] .villa-gallery-head .vg-link {
   margin-left: auto;
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--terra);
   text-decoration: none;
 }
@@ -1166,10 +1166,10 @@
   left: 0;
   right: 0;
   text-align: center;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="owner"] .occupancy-bars .ob-pct {
@@ -1212,10 +1212,10 @@
 [data-product="owner"] .maintenance-log .ml-meta {
   display: block;
   margin-top: 3px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 
@@ -1267,10 +1267,10 @@
 }
 [data-product="owner"] .month-calendar .mc-weekday {
   padding: 10px 12px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-4);
   text-align: center;
 }
@@ -1364,10 +1364,10 @@
   margin-top: 2px;
 }
 [data-product="owner"] .pipeline-list .pl-state {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   padding: 3px 8px;
   border-radius: 999px;
   border: 1px solid var(--c-border);
@@ -1392,10 +1392,10 @@
 [data-product="owner"] .owner-cal-legend {
   margin: 0;
   text-align: center;
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-4);
   line-height: 1.6;
 }
@@ -1448,10 +1448,10 @@
 }
 [data-product="owner"] .inbox-head .ih-text { flex: 1; min-width: 0; }
 [data-product="owner"] .inbox-head .ih-eyebrow {
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   margin-bottom: 8px;
 }
@@ -1602,10 +1602,10 @@
 }
 [data-product="owner"] .thread-view .tv-counterpart {
   order: -1;
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="owner"] .thread-view .tv-subject {
@@ -1778,10 +1778,10 @@
   border-color: var(--accent-deep);
 }
 [data-product="owner"] .msg-bubble .msg-chip-done {
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="owner"] .msg-bubble .msg-propose {
@@ -1943,17 +1943,17 @@
   line-height: 1.25;
 }
 [data-product="owner"] .doc-row .dr-sub {
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="owner"] .doc-row .dr-kind {
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--cream-deep);
@@ -1975,10 +1975,10 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: var(--r-pill, 999px);
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   border: 1px solid var(--line);
   color: var(--ink-2);
   white-space: nowrap;
@@ -2000,10 +2000,10 @@
   border-color: color-mix(in oklab, var(--danger) 35%, transparent);
 }
 [data-product="owner"] .doc-row .dr-cta {
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-2);
   background: var(--cream-warm);
   padding: 5px 12px;
@@ -2087,10 +2087,10 @@
 }
 [data-product="owner"] .settings-row:last-child { border-bottom: 0; }
 [data-product="owner"] .settings-row .sr-label-text {
-  font-family: var(--mono-font), ui-monospace, monospace;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="owner"] .settings-row .sr-label-helper {

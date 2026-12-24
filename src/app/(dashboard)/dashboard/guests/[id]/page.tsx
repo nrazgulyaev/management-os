@@ -56,7 +56,7 @@ export default async function EditGuestPage({
           cancelHref="/dashboard/guests"
         />
       ) : (
-        <p className="text-[13px] text-ink-3 italic">
+        <p className="text-[13px] text-ink-3">
           You do not have permission to edit guests.
         </p>
       )}

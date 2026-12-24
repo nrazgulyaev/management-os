@@ -76,7 +76,7 @@ export function Timeline({
   if (stages.length === 0) {
     return (
       <div
-        className={cn("text-sm text-ink-tertiary italic", className)}
+        className={cn("empty-note", className)}
         data-empty
       >
         No stages defined

@@ -20,11 +20,11 @@
   font-size: 12.5px;
 }
 [data-product] .wf-label {
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   color: var(--ink-3);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 [data-product] .wf-track {
   height: 14px;
@@ -98,10 +98,10 @@
   flex: 1;
 }
 [data-product] .capital-call-card .status-pill {
-  font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--cream-deep, var(--bg-3));
@@ -241,10 +241,10 @@
 
 /* Type chip on ledger rows — mockup `.cf-typchip`. */
 [data-product] .cfo-typchip {
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   padding: 2px 8px;
   border-radius: 999px;
 }

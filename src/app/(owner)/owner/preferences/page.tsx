@@ -182,7 +182,7 @@ export default async function OwnerSettingsPage() {
         <SettingsRow
           label="Delegates"
           value={
-            <span className="italic text-ink-3">
+            <span className="text-ink-3">
               None · invite delegate available in 2.5
             </span>
           }

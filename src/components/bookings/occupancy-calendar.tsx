@@ -138,7 +138,7 @@ export function OccupancyCalendar({
       </div>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {timeline.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">No villas configured yet.</p>
+          <p className="empty-note">No villas configured yet.</p>
         ) : (
           <div className="overflow-auto">
             <div style={{ minWidth: 150 + nights * 64 }}>

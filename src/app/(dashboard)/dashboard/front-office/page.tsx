@@ -203,7 +203,7 @@ function departureCard(d: DepartureRow) {
 }
 
 function EmptyCol({ label }: { label: string }) {
-  return <p className="m-0 px-1 py-2 text-[12px] italic text-ink-3">{label}</p>;
+  return <p className="m-0 px-1 py-2 text-[12px] text-ink-3">{label}</p>;
 }
 
 export default async function FrontOfficeTodayPage() {

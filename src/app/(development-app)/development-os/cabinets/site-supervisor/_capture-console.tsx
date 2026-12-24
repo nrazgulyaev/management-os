@@ -187,7 +187,7 @@ export function CaptureConsole({
             Active zone
           </div>
           {zones.length === 0 ? (
-            <p className="m-0 text-[12.5px] italic text-ink-3">
+            <p className="empty-note">
               No zones configured — captures file without a zone tag.
             </p>
           ) : (
@@ -416,7 +416,7 @@ export function CaptureConsole({
                       </p>
                     )}
                     {f.frameType === "voice" && f.transcriptText && (
-                      <p className="m-0 mt-0.5 text-[12.5px] italic text-ink-3">
+                      <p className="m-0 mt-0.5 text-[12.5px] text-ink-3">
                         {f.transcriptText}
                       </p>
                     )}

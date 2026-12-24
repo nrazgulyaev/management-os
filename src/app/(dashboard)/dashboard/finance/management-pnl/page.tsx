@@ -113,7 +113,7 @@ export default async function ManagementPnlPage({ searchParams }: PageProps) {
 
       {report == null ? (
         <Card className="p-5 mt-[18px]">
-          <p className="text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No management P&amp;L data yet. Once owner statements are generated
             (operator commission) and a payroll run posts management-borne staff
             lines, this report populates for the month.
@@ -161,7 +161,7 @@ export default async function ManagementPnlPage({ searchParams }: PageProps) {
           </h2>
           <Card padding="none" overflowHidden className="mb-[18px]">
             {report.breakdown.length === 0 ? (
-              <p className="p-5 text-[13px] text-ink-3 italic m-0">
+              <p className="empty-note">
                 No management-borne cost lines for {report.monthLabel}. All staff
                 this month are owner- or shared-pool-borne, or no payroll run has
                 posted yet.

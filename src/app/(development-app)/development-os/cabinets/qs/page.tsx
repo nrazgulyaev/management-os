@@ -116,7 +116,7 @@ export default async function QsPage() {
       {/* WP rollup strip — live boq_sections subtotal_minor */}
       {wpRollup.length === 0 ? (
         <Card className="p-5 mb-[18px]">
-          <p className="text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No work-package sections yet. Create or import a BOQ to see the
             rollup strip here.
           </p>
@@ -243,7 +243,7 @@ export default async function QsPage() {
           </Link>
         </div>
         {varianceLines.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No actuals recorded against BOQ lines yet. As deliveries and
             installs post to boq_actuals, the variance-detector agent rolls
             them up here and flags any line crossing 5% drift for QS sign-off.
@@ -299,7 +299,7 @@ export default async function QsPage() {
       </h2>
       <Card padding="none" overflowHidden>
         {rfqMatrix.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic">
+          <p className="empty-note">
             No active RFQs. Quotations land here when vendors respond to an open
             purchase request.
           </p>

@@ -37,8 +37,7 @@ export default async function PortalUpdateDetailPage({ params }: { params: Promi
           All updates
         </Link>
         <header>
-          <div className="label">{u.projectName} · {u.periodLabel}</div>
-          <h1 className="display mt-1.5 text-[24px] font-medium tracking-[-0.02em] text-ink sm:text-[27px]">{u.title}</h1>
+          <h1 className="portal-title">{u.title}</h1>
           <p className="mt-1 text-[12px] text-ink-3">Sent {formatDate(u.sentAt, "short")}</p>
         </header>
         <article className="rounded-xl border border-line bg-panel p-5">

@@ -134,7 +134,7 @@ export default async function ReadinessPage() {
           <span className="meta">APPEND-ONLY</span>
         </div>
         {current.length === 0 ? (
-          <p className="text-[13px] text-ink-3 italic m-0 py-4">
+          <p className="empty-note">
             No readiness rows yet. Use the form below to set the first state.
           </p>
         ) : (

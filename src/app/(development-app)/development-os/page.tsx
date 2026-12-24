@@ -530,7 +530,7 @@ export default async function DevelopmentOverviewPage({
           </p>
           {attentionItems.length === 0 ? (
             <Card className="p-5">
-              <p className="text-[13px] text-ink-3 italic m-0">
+              <p className="text-[13px] text-ink-3 m-0">
                 {role === "warehouse"
                   ? "No stock alerts, inbound POs or recent movements. Items surface here as inventory activity accumulates."
                   : role === "supervisor"
@@ -579,7 +579,7 @@ export default async function DevelopmentOverviewPage({
               Site activity · recent
             </h3>
             {siteActivity.length === 0 ? (
-              <p className="mt-3.5 text-[13px] text-ink-3 italic">
+              <p className="empty-note mt-3.5">
                 No site reports yet. Daily activity surfaces here once
                 supervisors file their first log.
               </p>
@@ -668,7 +668,7 @@ export default async function DevelopmentOverviewPage({
           )}
         </div>
         {projectCount === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic">
+          <p className="empty-note">
             No active projects. Create one to start the portfolio rollup.
           </p>
         ) : (
@@ -716,7 +716,7 @@ export default async function DevelopmentOverviewPage({
           </h2>
         </div>
         {team.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic">
+          <p className="empty-note">
             No active team members. Invite users to populate the roster.
           </p>
         ) : (

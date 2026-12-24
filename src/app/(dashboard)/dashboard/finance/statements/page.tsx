@@ -103,7 +103,7 @@ export default async function StatementsPage() {
 
       <Card padding="none" overflowHidden className="mb-[18px]">
         {rows.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No statements yet. Generate from the ledger to populate this list.
           </p>
         ) : (

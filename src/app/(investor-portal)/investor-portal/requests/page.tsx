@@ -69,8 +69,7 @@ export default async function PortalRequestsPage() {
         {/* Page header — mono eyebrow + Space Grotesk display title */}
         <header className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-end">
           <div>
-            <div className="label">Requests</div>
-            <h1 className="display mt-1.5 text-[26px] font-medium tracking-[-0.02em] text-ink sm:text-[29px]">
+            <h1 className="portal-title">
               My requests
             </h1>
             <p className="mt-1.5 max-w-2xl text-[13.5px] text-ink-3">

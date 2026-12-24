@@ -76,7 +76,7 @@ export default async function OwnerStayRequestsPage({
         <div className="label mb-2.5">Inbox · {rows.length} requests</div>
         {rows.length === 0 ? (
           <Card padding="default">
-            <p className="text-[13px] text-ink-3 italic m-0">No requests.</p>
+            <p className="empty-note">No requests.</p>
           </Card>
         ) : (
           <Card padding="none" overflowHidden>

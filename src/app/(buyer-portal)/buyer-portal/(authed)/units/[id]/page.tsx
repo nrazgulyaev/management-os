@@ -115,7 +115,7 @@ export default async function BuyerUnitDetailPage({
 
       {/* Identity hero */}
       <section className="overflow-hidden rounded-lg border border-line-soft bg-surface">
-        <div className="relative aspect-[16/7] bg-muted">
+        <div className={heroUrl ? "relative aspect-[16/7] bg-muted" : "relative h-[140px] bg-[image:var(--t-hero)] text-white"}>
           {heroUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <Image
@@ -128,7 +128,7 @@ export default async function BuyerUnitDetailPage({
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center">
-              <span className="font-mono text-sm text-ink-tertiary">
+              <span className="font-display text-2xl">
                 {unit.unitCode}
               </span>
             </div>
@@ -140,9 +140,9 @@ export default async function BuyerUnitDetailPage({
               <div className="font-mono text-xs text-ink-tertiary">
                 {unit.unitCode}
               </div>
-              <h2 className="font-display text-2xl tracking-wide text-ink">
+              <h1 className="portal-title">
                 {unit.label}
-              </h2>
+              </h1>
               <div className="mt-1 inline-flex items-center gap-1.5 text-sm text-ink-secondary">
                 <MapPin className="h-4 w-4" strokeWidth={1.5} />
                 {project.name} · {project.location}

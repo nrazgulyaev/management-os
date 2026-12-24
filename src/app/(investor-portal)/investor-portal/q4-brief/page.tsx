@@ -40,7 +40,6 @@ export default async function QuarterBriefPage() {
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow="Investor portal · quarter brief"
         title="Quarter brief"
         subtitle={
           latestNav
@@ -50,8 +49,7 @@ export default async function QuarterBriefPage() {
       />
 
       <Card style={{ padding: 20 }}>
-        <div className="label">Headline</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="portal-h2">
           Net asset value
         </h2>
         {latestNav ? (
@@ -73,17 +71,16 @@ export default async function QuarterBriefPage() {
             </div>
           </div>
         ) : (
-          <p className="text-sm text-ink-tertiary italic">No NAV snapshots yet.</p>
+          <p className="empty-note">No NAV snapshots yet.</p>
         )}
       </Card>
 
       <section>
-        <div className="label">Distributions</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="portal-h2">
           YTD {fmtUsd(ytdDist)}
         </h2>
         {dists.length === 0 ? (
-          <p className="text-sm text-ink-tertiary italic">No distributions yet.</p>
+          <p className="empty-note">No distributions yet.</p>
         ) : (
           <ul className="divide-y divide-line-soft rounded-md border border-line-soft bg-surface">
             {dists.map((d) => (

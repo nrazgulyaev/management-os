@@ -109,7 +109,7 @@ export default async function OwnerInboxPage({
 
       {threads.length === 0 ? (
         <div className="rounded-[14px] border border-dashed border-line-strong p-8 flex flex-col items-start gap-4">
-          <p className="text-sm text-ink-tertiary italic">
+          <p className="empty-note">
             No conversations yet. When you raise a statement question, request a
             stay, or the team reaches out, the thread appears here.
           </p>

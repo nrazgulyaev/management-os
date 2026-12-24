@@ -1,0 +1,481 @@
+/* =============================================================
+   Page system (2026-12-24) — imported LAST, after theme-v2.css.
+
+   theme-v2 gave the two product families their colours and fonts, but the
+   pages kept the June layout: small uppercase mono captions, near-black
+   buttons, thin bordered header rows, dense tables. This layer moves every
+   signed-in page to the approved concept's own language: sentence-case
+   captions, one accent action, big serif titles, large quiet cards.
+
+   Scope: Management OS, owner portal, Development OS, investor and buyer
+   portals. Selectors repeat [data-product] to win over the component files.
+   Remove the import in globals.css to roll it back.
+   ============================================================= */
+
+/* ---------- 1. Captions: sentence case, readable size --------- */
+
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.label, .text-label) {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t-ink-3);
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .uppercase:not(input) {
+  text-transform: none;
+  letter-spacing: 0;
+}
+/* 9.5–11px captions were only legible because they shouted. */
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .uppercase:is(
+  .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\]) {
+  font-size: 12.5px;
+}
+/* Stored values such as "active" are lower-case; the caption was upper-cased. */
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.uppercase, .label, .badge)::first-letter {
+  text-transform: uppercase;
+}
+
+/* ---------- 2. Page frame ------------------------------------- */
+
+:is([data-product="management"], [data-product="development"]) .app-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1520px;
+  padding: 28px clamp(16px, 3vw, 40px) 96px;
+}
+
+/* ---------- 3. Page header ------------------------------------ */
+
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .page-header {
+  align-items: flex-end;
+  gap: 20px 28px;
+  padding-bottom: 0;
+  border-bottom: 0;
+  margin-bottom: 28px;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .page-header > .left { flex: 1 1 420px; min-width: 0; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .page-header > .actions { flex: 0 1 auto; flex-wrap: wrap; }
+/* Pages that space their blocks with flex gap already add the distance. */
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .flex.flex-col > .page-header {
+  margin-bottom: 0;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .page-header .crumb {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--t-ink-4);
+  margin-bottom: 10px;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .page-header .crumb a {
+  color: var(--t-ink-3);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .page-header .crumb a:hover {
+  color: var(--t-accent);
+  text-decoration-color: currentColor;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.page-header, .section-heading) h1 {
+  font-size: clamp(30px, 3.6vw, 46px);
+  font-weight: var(--t-display-wt);
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .page-header .left > p,
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .section-heading p {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--t-ink-3);
+  margin-top: 10px;
+  max-width: 640px;
+  text-wrap: pretty;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .page-header-meta {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+/* ---------- 4. Actions ---------------------------------------- */
+
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.btn, .ui-btn) {
+  border-radius: 12px;
+  font-weight: 550;
+  letter-spacing: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .ui-btn-primary,
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(a, button).bg-ink {
+  background: var(--t-accent);
+  color: #FFFFFF;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .ui-btn-primary:hover,
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(a, button).bg-ink:hover {
+  background: var(--t-accent-deep);
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .ui-btn-secondary {
+  background: var(--t-paper);
+  border-color: var(--t-line-strong);
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .ui-btn-secondary:hover {
+  background: var(--t-raised);
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.btn, .ui-btn):active {
+  transform: translateY(1px);
+}
+/* One main action per header: when several are marked primary, the last wins. */
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .page-header .actions :is(.ui-btn-primary, .btn-primary):has(~ :is(.ui-btn-primary, .btn-primary)) {
+  background: var(--t-paper);
+  border: 1px solid var(--t-line-strong);
+  color: var(--t-ink);
+}
+
+/* ---------- 5. Cards ------------------------------------------ */
+
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.card, .panel) {
+  border-radius: 24px;
+  box-shadow: none;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.gs-card-h, .card-h, .panel-h) h3 {
+  font-family: var(--t-display);
+  font-size: 20px;
+}
+
+/* ---------- 6. Key figures ------------------------------------ */
+
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .kpi {
+  border-radius: 24px;
+  padding: 20px 22px;
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: none;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .kpi .label { font-size: 13px; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .kpi .v {
+  margin-top: auto;
+  padding-top: 14px;
+  font-size: clamp(28px, 2.6vw, 38px);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .kpi .sub {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+/* ---------- 7. Tables ----------------------------------------- */
+
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) table.data {
+  font-size: 14px;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(table.data, table.guests, main table) th {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--t-ink-4);
+  background: transparent;
+  border-bottom: 1px solid var(--t-line);
+  padding-top: 14px;
+  padding-bottom: 12px;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) table.data td {
+  padding-top: 14px;
+  padding-bottom: 14px;
+  border-bottom-color: var(--t-line-soft);
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) table.data tbody tr:last-child td {
+  border-bottom: 0;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(table.data, table.guests, main table) tr > :first-child { padding-left: 22px; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(table.data, table.guests, main table) tr > :last-child { padding-right: 22px; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) table.data tbody tr {
+  transition: background-color 0.14s ease;
+}
+
+/* ---------- 8. Badges ----------------------------------------- */
+
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .badge {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 2px 10px;
+  border-color: transparent;
+  background: var(--t-line-soft);
+  white-space: nowrap;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .badge-ok { background: var(--success-weak, #E4F1E9); color: var(--ok); }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.badge-warn, .badge-gold, .badge-amber) { background: var(--t-warn-weak, #F8EDD5); color: var(--warn); }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .badge-danger { background: var(--danger-weak, #F8E3DC); color: var(--danger); }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .badge-ink { background: var(--t-second-weak); color: var(--t-ink); }
+
+/* ---------- 9. Empty state ------------------------------------ */
+
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .empty:not(.inline) {
+  padding: clamp(40px, 6vw, 72px) 28px;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .empty:not(.inline) h3 { font-size: 26px; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .empty p { font-size: 15px; max-width: 440px; }
+
+/* ---------- 10. Sidebar --------------------------------------- */
+
+:is([data-product="management"], [data-product="development"]) .sidebar {
+  width: 256px;
+  height: 100vh;
+  min-height: 0;
+  padding: 20px 12px 24px;
+  gap: 2px;
+}
+.sbn-brand { display: flex; align-items: center; gap: 11px; padding: 2px 10px 20px; color: var(--t-ink); }
+.sbn-mark {
+  width: 34px; height: 34px; border-radius: 10px; flex: none;
+  display: grid; place-items: center;
+  background: var(--t-hero); color: #fff;
+}
+.sbn-name { display: block; font-family: var(--t-display); font-size: 19px; line-height: 1.1; }
+.sbn-product { display: block; margin-top: 2px; font-size: 12.5px; color: var(--t-ink-4); }
+.sbn-row {
+  display: flex; align-items: center; gap: 11px; width: 100%;
+  min-height: 38px; padding: 0 10px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--t-ink-2);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.sbn-row:hover { background: rgba(255, 255, 255, 0.55); color: var(--t-ink); }
+.sbn-row:focus-visible, .sbn-link:focus-visible { outline: 2px solid var(--t-accent); outline-offset: -2px; }
+.sbn-row .ic { color: var(--t-ink-4); flex: none; display: inline-flex; }
+.sbn-row .chev { margin-left: auto; color: var(--t-ink-4); transition: transform 0.18s ease; }
+.sbn-row[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.sbn-row.has-active { color: var(--t-ink); font-weight: 600; }
+.sbn-row.has-active .ic { color: var(--t-accent); }
+.sbn-items { display: flex; flex-direction: column; gap: 1px; padding: 2px 0 10px 20px; margin-left: 0; }
+.sbn-items.flat { padding: 0 0 12px; }
+.sbn-link {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 34px; padding: 4px 12px; border-radius: 10px;
+  font-size: 13.5px; color: var(--t-ink-3); text-decoration: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.sbn-items.flat .sbn-link { min-height: 38px; font-size: 14px; color: var(--t-ink-2); }
+.sbn-link:hover { background: rgba(255, 255, 255, 0.55); color: var(--t-ink); }
+.sbn-link::before {
+  content: ""; width: 6px; height: 6px; border-radius: 3px; flex: none;
+  background: var(--t-line-strong);
+}
+.sbn-link.on { background: var(--t-paper); color: var(--t-ink); font-weight: 600; }
+.sbn-link.on::before { background: var(--t-accent-fill); }
+.sbn-badge {
+  margin-left: auto; font-size: 11.5px; font-weight: 600; padding: 0 7px;
+  border-radius: 999px; background: var(--t-accent-weak); color: var(--t-accent-deep);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sbn-row, .sbn-link, .sbn-row .chev { transition: none; }
+}
+
+/* ---------- 11. Top bar --------------------------------------- */
+
+:is([data-product="management"], [data-product="development"]) .topbar {
+  padding: 14px clamp(16px, 3vw, 40px);
+  border-bottom: 0;
+}
+.topbar-find {
+  display: flex; align-items: center; gap: 10px;
+  flex: 0 1 460px; min-width: 0; height: 44px; padding: 0 14px;
+  border: 1px solid var(--t-line); border-radius: 14px;
+  background: var(--t-paper); color: var(--t-ink-4);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.topbar-find:hover { border-color: var(--t-line-strong); }
+.topbar-find:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 1px; }
+.topbar-find .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) {
+  :is([data-product="management"], [data-product="development"]) .topbar { flex-wrap: nowrap; }
+  .topbar-find { flex: 1 1 auto; }
+  .topbar-find .kbd { display: none; }
+}
+
+/* ---------- 12. Photo band on section front pages ------------- */
+
+[data-product] .app-main[data-band] :is(.page-header, .section-heading) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: clamp(210px, 21vw, 290px);
+  padding: clamp(20px, 2.6vw, 34px);
+  border-radius: 28px;
+  align-items: flex-end;
+  background: var(--t-second) var(--band) center / cover no-repeat;
+  color: #fff;
+}
+[data-product] .app-main[data-band] :is(.page-header, .section-heading)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(20, 17, 12, 0.06) 0%, rgba(20, 17, 12, 0.14) 40%, rgba(20, 17, 12, 0.66) 100%),
+    linear-gradient(90deg, rgba(20, 17, 12, 0.34) 0%, rgba(20, 17, 12, 0) 60%);
+}
+[data-product] .app-main[data-band] :is(.page-header, .section-heading) :is(h1, h1 *, p, .crumb, .crumb *, .label, .page-header-meta, .page-header-meta *) {
+  color: #fff;
+}
+[data-product] .app-main[data-band] .page-header .crumb a:hover { color: #fff; }
+[data-product] .app-main[data-band] :is(.page-header, .section-heading) .btn-ghost {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+/* ---------- 13. Quiet notes, hero panel, stat tiles ----------- */
+
+.empty-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 22px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--t-ink-3, var(--ink-3));
+}
+.empty-note::before {
+  content: "";
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background:
+    radial-gradient(circle at center, var(--t-accent-fill, currentColor) 0 3.5px, transparent 4px),
+    var(--t-accent-weak, var(--t-line-soft));
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .hero-panel,
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .ops-tile.ot-dark {
+  background: var(--t-hero);
+  border-color: transparent;
+  color: #fff;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .hero-panel :is(.label, .label *, p, em) { color: rgba(255, 255, 255, 0.86); }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .ops-tile { border-radius: 24px; padding: 20px 22px; gap: 8px; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .ops-tile .ot-value {
+  font-family: var(--t-display);
+  font-weight: var(--t-display-wt);
+  font-size: clamp(30px, 3vw, 42px);
+  letter-spacing: -0.02em;
+}
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .ops-tile :is(.ot-context, .ot-footer) { font-family: var(--font-sans); font-size: 13px; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .ops-tile .ot-footer { margin-top: auto; padding-top: 6px; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .priority-badge { justify-self: start; border-radius: 999px; padding: 3px 10px; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .priority-badge.p0 { background: var(--danger-weak, #F8E3DC); color: var(--danger); }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .priority-badge.p1 { background: var(--t-warn-weak, #F8EDD5); color: var(--warn); }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .priority-badge.p2 { background: var(--t-second-weak); color: var(--t-second); }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) .uppercase:is(.mono, .font-mono) { font-family: var(--font-sans); }
+
+/* ---------- 14. External cabinets (investor, buyer, owner) ---- */
+
+.portal { min-height: 100vh; display: flex; flex-direction: column; background: var(--t-canvas); }
+.portal-top {
+  position: sticky; top: 0; z-index: 40;
+  background: color-mix(in srgb, var(--t-canvas) 90%, transparent);
+  backdrop-filter: blur(12px);
+}
+.portal-bar {
+  max-width: 1320px; margin: 0 auto; padding: 14px clamp(16px, 3vw, 32px);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 20px;
+}
+.portal-brand { flex: 0 1 auto; min-width: 0; }
+.portal-nav {
+  display: flex; gap: 2px; padding: 4px; min-width: 0;
+  background: var(--t-paper); border: 1px solid var(--t-line); border-radius: 999px;
+}
+.portal-nav a {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px;
+  border-radius: 999px; font-size: 14px; white-space: nowrap; color: var(--t-ink-3);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.portal-nav a:hover { color: var(--t-ink); background: var(--t-line-soft); }
+.portal-nav a.on { background: var(--t-accent); color: #fff; font-weight: 550; }
+.portal-person { display: flex; align-items: center; gap: 12px; flex: none; }
+.portal-person .who { display: flex; flex-direction: column; text-align: right; line-height: 1.25; max-width: 190px; }
+.portal-person .name { font-size: 14px; color: var(--t-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.portal-person .meta { font-size: 12px; color: var(--t-ink-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.portal-person .ava {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 13px; font-weight: 600; color: #fff; background: var(--t-hero);
+}
+.portal-main { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 20px clamp(16px, 3vw, 32px) 80px; }
+.portal-tabs { display: flex; gap: 24px; margin: 0 0 28px; border-bottom: 1px solid var(--t-line); overflow-x: auto; scrollbar-width: none; }
+.portal-tabs a {
+  display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -1px;
+  border-bottom: 2px solid transparent; font-size: 14px; white-space: nowrap; color: var(--t-ink-3);
+}
+.portal-tabs a:hover { color: var(--t-ink); }
+.portal-tabs a.on { color: var(--t-ink); font-weight: 600; border-bottom-color: var(--t-accent); }
+.portal :is(a, button):focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2px; }
+.portal-viewing {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 16px;
+  padding: 8px 20px; font-size: 13px; color: #fff; background: var(--t-accent-deep);
+}
+.portal-viewing button {
+  padding: 4px 12px; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.portal-title, .portal-head h1 {
+  margin: 0; font-family: var(--t-display); font-weight: var(--t-display-wt);
+  font-size: clamp(32px, 4vw, 48px); line-height: 1.05; letter-spacing: -0.02em; color: var(--t-ink);
+  text-wrap: balance;
+}
+.portal-title + p { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--t-ink-3); max-width: 640px; }
+.portal-h2 { margin: 0 0 14px; font-family: var(--t-display); font-weight: var(--t-display-wt); font-size: 26px; line-height: 1.15; color: var(--t-ink); }
+.portal-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 28px; }
+.portal-head .txt { flex: 1 1 380px; min-width: 0; }
+.portal-head .txt p { margin: 10px 0 0; font-size: 15px; line-height: 1.55; color: var(--t-ink-3); max-width: 640px; text-wrap: pretty; }
+.portal-head .act { display: flex; flex-wrap: wrap; gap: 8px; }
+.portal-head.photo {
+  position: relative; isolation: isolate; overflow: hidden;
+  min-height: clamp(320px, 34vw, 440px); padding: clamp(20px, 3vw, 38px); border-radius: 28px;
+  background: var(--t-accent-deep) var(--band) center / cover no-repeat;
+}
+.portal-head.photo::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, rgba(20, 17, 12, 0.08) 0%, rgba(20, 17, 12, 0.2) 40%, rgba(20, 17, 12, 0.72) 100%);
+}
+.portal-head.photo :is(h1, .txt p) { color: #fff; }
+.glass-row { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 10px; }
+.glass {
+  display: flex; flex-direction: column; gap: 4px; min-width: 138px; padding: 14px 18px; border-radius: 18px;
+  color: #fff; background: rgba(24, 20, 14, 0.42); border: 1px solid rgba(255, 255, 255, 0.24); backdrop-filter: blur(14px);
+}
+.glass :is(.k, .s) { font-size: 13px; }
+.glass .v { font-family: var(--t-display); font-size: 30px; line-height: 1.05; }
+.portal-tile {
+  display: flex; flex-direction: column; gap: 4px; padding: 22px; border-radius: 24px;
+  background: var(--t-paper); border: 1px solid var(--t-line); color: var(--t-accent);
+  transition: border-color 0.15s ease;
+}
+.portal-tile:hover { border-color: var(--t-accent); }
+.portal-tile .t { margin-top: 18px; font-family: var(--t-display); font-size: 22px; color: var(--t-ink); }
+.portal-tile .d { font-size: 14px; color: var(--t-ink-3); }
+.portal-main :is(section, div, li).bg-surface:is(.rounded-lg, .rounded-md),
+.portal-main .bg-panel:is(.rounded-\[18px\], .rounded-\[14px\]) { border-radius: 24px; box-shadow: none; }
+@media (max-width: 1100px) {
+  .portal-bar { flex-wrap: wrap; }
+  .portal-nav { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
+}
+@media (max-width: 640px) {
+  .portal-person .who { display: none; }
+  .portal-tabs { gap: 20px; }
+}
+.portal-link { display: inline-flex; align-items: center; min-height: 40px; font-size: 14px; font-weight: 550; color: var(--t-accent); white-space: nowrap; }
+.portal-link:hover { color: var(--t-accent-deep); text-decoration: underline; text-underline-offset: 4px; }
+:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.badge-steel, .badge-ink, .badge-outline) { background: var(--t-line-soft); color: var(--t-ink-2); }
+#inv-hero-h em { color: rgba(255, 255, 255, 0.86); }

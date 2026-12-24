@@ -168,7 +168,7 @@ export function ConversationPane({
         </div>
 
         <div className="px-5 py-4 flex flex-col gap-2.5 max-h-[50vh] overflow-y-auto" aria-live="polite">
-          {detail.timeline.length === 0 && <p className="m-0 text-sm text-ink-3 italic">No messages in this conversation yet.</p>}
+          {detail.timeline.length === 0 && <p className="empty-note">No messages in this conversation yet.</p>}
           {detail.timeline.map((e) => {
             if (guest && e.guest) {
               return <GuestMessage key={e.id} entry={e} fromLabel={FROM_LABEL[e.from]} detail={detail} busy={busy} act={run} onTask={setTaskFor} />;
@@ -216,7 +216,7 @@ export function ConversationPane({
               </div>
             </>
           ) : (
-            <p className="m-0 text-sm text-ink-3 italic">{detail.reply.note ?? "Replies are not available for this conversation."}</p>
+            <p className="m-0 text-sm text-ink-3">{detail.reply.note ?? "Replies are not available for this conversation."}</p>
           )}
           {error && <p className="m-0 text-xs text-danger">{error}</p>}
           {msg && <p className="m-0 text-xs text-ok">{msg}</p>}
@@ -248,7 +248,7 @@ export function ConversationPane({
       {commitTarget ? (
         <CommitmentsPanel {...commitTarget} />
       ) : (
-        <div className="rounded-lg border border-line-soft bg-surface px-5 py-4 text-sm text-ink-3 italic">
+        <div className="rounded-lg border border-line-soft bg-surface px-5 py-4 text-sm text-ink-3">
           Promises to the guest are tracked per booking; this conversation is not linked to a booking.
         </div>
       )}

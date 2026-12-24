@@ -40,11 +40,11 @@
 }
 [data-product] .dist-card-h .meta {
   margin-left: auto;
-  font-family: var(--mono-font), ui-monospace, monospace;
-  font-size: 10.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   color: var(--ink-3);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 /* Conversion funnel — mockup `.gs-funnel` / `.gs-step`. */
@@ -70,10 +70,10 @@
   border-left: 0;
 }
 [data-product] .dist-step .l {
-  font-family: var(--mono-font), ui-monospace, monospace;
-  font-size: 9.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
 }
 [data-product] .dist-step .v {
