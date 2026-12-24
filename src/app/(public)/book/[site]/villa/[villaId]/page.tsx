@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { ActionBar, SiteShell } from "@/components/booking-site/site-shell";
 import { Photo } from "@/components/booking-site/photo";
+import { ShareButton } from "@/components/booking-site/share-button";
 import { StayCalendar } from "@/components/booking-site/calendar";
 import { requireDb } from "@/lib/db/client";
 import { baliDate } from "@/features/availability/villa-availability";
@@ -12,6 +13,7 @@ import { siteText } from "@/features/booking-site/i18n";
 import { first, jsonLd, langUrl, siteBrand, siteMetadata } from "@/features/booking-site/page-helpers";
 import { formatDay, formatMoney, isIsoDate, stayProblem, type CouponProblem } from "@/features/booking-site/pure";
 import { applyCoupon, findCoupon, fits, getPublicSite, loadVillas, normalizeCode, payPreview, quoteVillas, siteLang } from "@/features/booking-site/services";
+import { tripText } from "@/features/booking-site/trip-text";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +34,7 @@ export async function generateMetadata(props: Props) {
   const lang = siteLang(site, (await props.searchParams).lang);
   return siteMetadata(site, lang, `/book/${site.slug}/villa/${villa.id}`, {
     title: `${villa.name} · ${site.title}`,
+    cardTitle: villa.name,
     description: villa.summary || villa.description,
     image: villa.photos[0]?.url,
   });
@@ -122,6 +125,8 @@ export default async function SiteVillaPage(props: Props) {
     return `${path}?${q}`;
   };
   const home = `/book/${site.slug}?${checkIn && checkOut ? `in=${checkIn}&out=${checkOut}&guests=${guests}&` : ""}lang=${lang}`;
+  // The dates travel with the link; a discount code stays with the person who has it.
+  const shared = new URLSearchParams({ ...(checkIn && checkOut ? { in: checkIn, out: checkOut } : {}), guests: String(guests), lang });
   const canBook = stay && !couponProblem && !site.preview;
 
   return (
@@ -158,6 +163,12 @@ export default async function SiteVillaPage(props: Props) {
           <p className="text-sm text-ink-tertiary break-words">
             {[villa.bedrooms > 0 ? t.search.bedrooms(villa.bedrooms) : null, villa.maxGuests ? t.search.upTo(villa.maxGuests) : null, villa.location].filter(Boolean).join(" · ")}
           </p>
+          <div className="flex flex-wrap items-start gap-2 pt-2">
+            {!site.preview && <ShareButton path={`${path}?${shared}`} title={villa.name} lang={lang} />}
+            <Link href={`/book/${site.slug}/together?villa=${villa.id}&${shared}`} rel="nofollow" className="btn btn-secondary btn-sm min-h-11">
+              {tripText(lang).together}
+            </Link>
+          </div>
         </header>
 
         {villa.photos.length > 0 ? (

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getDb } from "@/lib/db/client";
+import { purgeEndedTrips } from "@/features/booking-site/trips";
 import { runIdentityRetentionForOrg } from "@/lib/identity-docs/core";
 import { runJobPerOrganization } from "./per-org";
 import type { JobOutcome, JobRunHandle } from "./runner";
@@ -11,7 +12,8 @@ import type { JobOutcome, JobRunHandle } from "./runner";
  * - guests: N days after checkout (default 30); buyers/investors only when the
  * org set a window. Also marks documents past their own expiry date as
  * expired. Idempotent. When secure storage is not configured it is a DRY RUN:
- * it only reports what is due and changes nothing.
+ * it only reports what is due and changes nothing. Group trips of the booking
+ * site that are past their date go in the same nightly pass.
  */
 export async function runIdentityDocsRetentionJob(handle: JobRunHandle): Promise<JobOutcome> {
   const db = getDb();
@@ -24,6 +26,7 @@ export async function runIdentityDocsRetentionJob(handle: JobRunHandle): Promise
     };
   }
   return runJobPerOrganization(handle, async (h, organizationId) => {
+    await purgeEndedTrips(organizationId);
     const r = await runIdentityRetentionForOrg(db, organizationId);
     if (r.dryRun) {
       await h.event("warning", "identity retention is a dry run: secure storage is not configured", {

@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Metadata } from "next";
 import { getOrgBranding } from "@/lib/branding/branding-queries";
-import { SITE_LANGS, type SiteLang } from "./pure";
+import { OUR_PHOTO, SITE_LANGS, type SiteLang } from "./pure";
 import type { PublicSite } from "./services";
 
 /** One public address for search engines, whatever host served the page. */
@@ -20,7 +20,7 @@ export function siteMetadata(
   site: PublicSite,
   lang: SiteLang,
   path: string,
-  page: { title: string; description?: string | null; image?: string | null; neverIndex?: boolean },
+  page: { title: string; /** Title of the card in a chat, without the company's name. */ cardTitle?: string; description?: string | null; image?: string | null; neverIndex?: boolean },
 ): Metadata {
   const index = site.indexing && !site.preview && !page.neverIndex;
   const description = page.description?.replace(/\s+/g, " ").slice(0, 200) || undefined;
@@ -37,10 +37,16 @@ export function siteMetadata(
           },
         }
       : undefined,
-    openGraph: { title: page.title, description, siteName: site.title, images: page.image ? [page.image] : [], type: "website" },
+    openGraph: { title: page.cardTitle ?? page.title, description, siteName: site.title, images: page.image ? [previewImage(page.image)] : [], type: "website" },
+    twitter: { card: page.image ? "summary_large_image" : "summary" },
+    // The name under the icon when a guest puts the site on the Home Screen.
+    appleWebApp: { capable: true, statusBarStyle: "default", title: site.title },
     manifest: null,
   };
 }
+
+/** The size chat apps and social networks ask for; originals can be too heavy for them. */
+const previewImage = (url: string) => (OUR_PHOTO.test(url) ? `${siteOrigin()}/_next/image?url=${encodeURIComponent(url)}&w=1200&q=75` : url);
 
 /** JSON for a script tag: nothing typed by a person can close it. */
 export const jsonLd = (data: unknown) => ({ __html: JSON.stringify(data).replace(/</g, "\\u003c") });
