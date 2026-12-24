@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -45,7 +46,7 @@ export default async function ResourceDetailPage({
           </div>
           <h1>{r.displayName}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`${r.resourceType} · ${r.totalCapacityPerDay ?? "—"} ${r.capacityUnit} / day`}
+            {`${humanize(r.resourceType)} · ${r.totalCapacityPerDay} ${r.capacityUnit} / day`}
           </p>
         </div>
         <div className="actions flex flex-wrap items-center gap-2">
@@ -74,7 +75,7 @@ export default async function ResourceDetailPage({
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Skills</div>
+        <h2 className="section-title">Skills</h2>
         <Card padding="default">
           <div className="flex flex-wrap gap-2">
             {(r.skills ?? []).map((s) => (
@@ -89,7 +90,7 @@ export default async function ResourceDetailPage({
         </Card>
       </div>
       <div>
-        <div className="label mb-2.5">{`Upcoming assignments (60 days)`}</div>
+        <h2 className="section-title">{`Upcoming assignments (60 days)`}</h2>
         {assignments.length === 0 ? (
           <EmptyState title="No upcoming assignments" description="" />
         ) : (
@@ -109,7 +110,7 @@ export default async function ResourceDetailPage({
                       {a.allocationStart} → {a.allocationEnd}
                     </td>
                     <td className="mono num">{a.allocatedCapacityPerDay}</td>
-                    <td className="text-xs">{a.status}</td>
+                    <td className="text-xs">{humanize(a.status)}</td>
                   </tr>
                 ))}
               </tbody>

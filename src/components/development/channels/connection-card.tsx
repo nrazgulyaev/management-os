@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -59,7 +60,7 @@ export function ConnectionCard({
         <span className="text-xs font-medium text-ink">
           {CHANNEL_LABELS[channel]}
         </span>
-        <Badge tone={statusTone(connection.status)}>{connection.status}</Badge>
+        <Badge tone={statusTone(connection.status)}>{humanize(connection.status)}</Badge>
       </div>
       <div className="text-[11px] text-ink-tertiary mt-1 font-mono truncate">
         {connection.externalPropertyId}
@@ -67,7 +68,7 @@ export function ConnectionCard({
       {connection.lastInventorySyncAt && (
         <div className="text-[10px] text-ink-tertiary mt-0.5">
           Last sync:{" "}
-          {connection.lastInventorySyncAt.toISOString().slice(0, 16).replace("T", " ")}
+          {showMoment(connection.lastInventorySyncAt)}
         </div>
       )}
     </Link>

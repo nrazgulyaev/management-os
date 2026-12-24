@@ -15,7 +15,7 @@
   padding: 2px 7px;
   border-radius: 999px;
   font-family: var(--mono-font), monospace;
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   border: 1px solid transparent;
 }
@@ -77,13 +77,13 @@
 }
 [data-product] .wp-node .code {
   font-family: var(--mono-font), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product] .wp-node .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-product] .wp-node .count {
   font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 
@@ -141,7 +141,7 @@
 [data-product] .boq-row .cell.delta { text-align: right; }
 [data-product] .boq-foot {
   padding: 10px 14px;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.06em;
   background: var(--cream-warm, var(--bg-2));
@@ -173,7 +173,7 @@
 }
 [data-product] .vc-wp {
   font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.06em;
 }

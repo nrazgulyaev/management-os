@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -73,11 +74,11 @@ export default async function LeadDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Lifecycle</div>
+        <h2 className="section-title">Next steps</h2>
         <Card padding="default">
           <div className="flex items-center gap-2 mb-3">
             <HandoffBadge tone={LIFECYCLE_TONE[lead.lifecycleStatus] ?? "soft"}>
-              {lead.lifecycleStatus}
+              {humanize(lead.lifecycleStatus)}
             </HandoffBadge>
             <span className="font-mono text-[10px] text-ink-tertiary">
               changed {fmtDate(lead.lifecycleStatusChangedAt)}
@@ -91,7 +92,7 @@ export default async function LeadDetailPage({
       </div>
 
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Attribution</div>
+        <h2 className="section-title">Attribution</h2>
         <Card padding="default">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
             <Row label="Source" value={lead.sourceLabel || lead.leadSourceKey || "—"} />
@@ -105,7 +106,7 @@ export default async function LeadDetailPage({
       </div>
 
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Contact</div>
+        <h2 className="section-title">Contact</h2>
         <Card padding="default">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
             <Row label="Name" value={lead.contactName || "—"} />
@@ -118,7 +119,7 @@ export default async function LeadDetailPage({
 
       {lead.notes && (
         <div className="mt-[18px]">
-          <div className="label mb-2.5">Notes</div>
+          <h2 className="section-title">Notes</h2>
           <Card padding="default">
             <p className="text-sm whitespace-pre-wrap leading-relaxed">
               {lead.notes}

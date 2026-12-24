@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -61,7 +62,7 @@ export default async function SessionDetailPage({
         </div>
         <div className="actions">
           <Badge tone={session.status === "active" ? "success" : "neutral"}>
-            {session.status}
+            {humanize(session.status)}
           </Badge>
           {session.status === "active" && (
             <ArchiveSessionButton id={session.id} />
@@ -76,10 +77,8 @@ export default async function SessionDetailPage({
           label="Started"
           value={
             <span className="mono text-[15px]">
-              {new Date(session.startedAt)
-                .toISOString()
-                .slice(0, 16)
-                .replace("T", " ")}
+              {showMoment(new Date(session.startedAt)
+                )}
             </span>
           }
         />
@@ -88,10 +87,8 @@ export default async function SessionDetailPage({
           value={
             <span className="mono text-[15px]">
               {session.lastMessageAt
-                ? new Date(session.lastMessageAt)
-                    .toISOString()
-                    .slice(0, 16)
-                    .replace("T", " ")
+                ? showMoment(new Date(session.lastMessageAt)
+                    )
                 : "—"}
             </span>
           }
@@ -114,13 +111,11 @@ export default async function SessionDetailPage({
                 <li key={m.id} className="px-4 py-3 flex flex-col gap-1.5">
                   <div className="flex items-center justify-between text-[11px] text-ink-4">
                     <span className="mono uppercase tracking-[0.16em]">
-                      {m.role}
+                      {humanize(m.role)}
                     </span>
                     <span className="mono tabular-nums">
-                      {new Date(m.createdAt)
-                        .toISOString()
-                        .slice(0, 16)
-                        .replace("T", " ")}
+                      {showMoment(new Date(m.createdAt)
+                        )}
                     </span>
                   </div>
                   <div className="text-sm whitespace-pre-wrap">
@@ -130,7 +125,7 @@ export default async function SessionDetailPage({
                     <Badge
                       tone={SAFETY_TONES[m.safetyStatus] ?? "neutral"}
                     >
-                      {m.safetyStatus}
+                      {humanize(m.safetyStatus)}
                     </Badge>
                     {m.model && <span>{m.model}</span>}
                     {m.latencyMs !== null && (
@@ -166,10 +161,8 @@ export default async function SessionDetailPage({
                   >
                     <div className="flex items-center justify-between">
                       <span className="mono text-[10px] text-ink-4">
-                        {new Date(h.createdAt)
-                          .toISOString()
-                          .slice(0, 16)
-                          .replace("T", " ")}
+                        {showMoment(new Date(h.createdAt)
+                          )}
                       </span>
                       <span className="flex items-center gap-1">
                         <Badge
@@ -181,7 +174,7 @@ export default async function SessionDetailPage({
                                 : "info"
                           }
                         >
-                          {h.priority}
+                          {humanize(h.priority)}
                         </Badge>
                         <Badge
                           tone={
@@ -197,13 +190,13 @@ export default async function SessionDetailPage({
                       </span>
                     </div>
                     <span className="text-ink-3">
-                      {h.handoffType} · {h.guestSummary.slice(0, 80)}
+                      {humanize(h.handoffType)} · {h.guestSummary.slice(0, 80)}
                     </span>
                     <Link
                       href={`/dashboard/guest-ai/handoffs/${h.id}`}
                       className="text-xs hover:text-terra underline underline-offset-4 self-start"
                     >
-                      Open →
+                      Open
                     </Link>
                   </li>
                 ))}
@@ -225,13 +218,11 @@ export default async function SessionDetailPage({
                 <li key={r.id} className="px-4 py-3 flex flex-col gap-1.5">
                   <div className="flex items-center justify-between text-[11px] text-ink-4">
                     <span className="mono uppercase tracking-[0.16em]">
-                      {r.status}
+                      {humanize(r.status)}
                     </span>
                     <span className="mono tabular-nums">
-                      {new Date(r.startedAt)
-                        .toISOString()
-                        .slice(0, 16)
-                        .replace("T", " ")}
+                      {showMoment(new Date(r.startedAt)
+                        )}
                     </span>
                   </div>
                   <div className="text-xs text-ink-3">

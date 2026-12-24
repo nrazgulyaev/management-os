@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { inputCls } from "@/components/admin/form-shell";
@@ -34,7 +35,7 @@ export function MappingEditor({ system, rows }: { system: "xero" | "jurnal"; row
           {rows.map((r) => (
             <tr key={r.code}>
               <td><div className="row-title">{r.name}</div><div className="text-[11px] text-ink-3 font-mono">{r.code}</div></td>
-              <td className="text-ink-3">{r.type}</td>
+              <td className="text-ink-3">{humanize(r.type)}</td>
               <td><input className={`${inputCls} w-32`} value={val(r).c} onChange={(e) => setDrafts({ ...drafts, [r.code]: { ...val(r), c: e.target.value } })} /></td>
               <td><input className={`${inputCls} w-56`} value={val(r).n} onChange={(e) => setDrafts({ ...drafts, [r.code]: { ...val(r), n: e.target.value } })} /></td>
               <td><button disabled={pending} className="btn btn-secondary btn-sm" onClick={() => save(r)}>Save</button></td>

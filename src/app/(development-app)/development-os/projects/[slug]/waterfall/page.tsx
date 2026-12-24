@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -34,7 +35,7 @@ export default async function ProjectWaterfallRulesPage({
             <h1>Waterfall rules</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -60,11 +61,7 @@ export default async function ProjectWaterfallRulesPage({
           </div>
           <h1>Waterfall rules</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Custom distribution waterfall rules. Six built-in rule types incl.
-            Arconique 25% credit. Commitment-scoped rules override project-scoped
-            rules. Math is in
-            lib/development/server/waterfall/waterfall-helpers.ts (pure, runtime
-            tested).
+            How profit is shared on this project. Rules for a single commitment override the project rules.
           </p>
         </div>
         <div className="actions">
@@ -92,7 +89,7 @@ export default async function ProjectWaterfallRulesPage({
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Catalog</div>
+          <h2 className="section-title">Full list</h2>
           <Table>
             <THead>
               <TR>
@@ -108,8 +105,8 @@ export default async function ProjectWaterfallRulesPage({
               {rules.map((r) => (
                 <TR key={r.id}>
                   <TD className="text-sm">{r.ruleLabel}</TD>
-                  <TD className="text-xs font-mono">{r.ruleType}</TD>
-                  <TD className="text-xs">{r.scope}</TD>
+                  <TD className="text-xs font-mono">{humanize(r.ruleType)}</TD>
+                  <TD className="text-xs">{humanize(r.scope)}</TD>
                   <TD className="text-xs">{r.effectiveFrom}</TD>
                   <TD>
                     {r.isActive ? (

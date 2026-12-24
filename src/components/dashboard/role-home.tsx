@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import "server-only";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -187,7 +188,7 @@ async function StockLists({ stock }: { stock: ReturnType<typeof loadStock> }) {
                     <Link href={r.href} className="desk-title">{r.name}</Link>
                     {r.note && <div className="desk-note">{r.note}</div>}
                   </div>
-                  {r.state && <HandoffBadge tone={r.state === "approved" ? "ok" : "warn"}>{r.state}</HandoffBadge>}
+                  {r.state && <HandoffBadge tone={r.state === "approved" ? "ok" : "warn"}>{humanize(r.state)}</HandoffBadge>}
                 </li>
               ))}
             </ul>

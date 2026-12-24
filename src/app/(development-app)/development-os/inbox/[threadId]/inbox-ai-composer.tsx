@@ -131,7 +131,7 @@ export function InboxAiComposer({
           <Badge tone={MODE_TONE[mode]}>{MODE_LABEL[mode]}</Badge>
         )}
         <span className="ml-auto text-[11px] text-ink-tertiary">
-          AI drafts; you review before it goes out (HITL).
+          AI writes a draft, you check it before it is sent.
         </span>
       </div>
 

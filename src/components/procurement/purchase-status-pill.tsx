@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { Badge } from "@/components/ui/badge";
 
 const PR_TONES: Record<
@@ -25,7 +26,7 @@ const PO_TONES: Record<
 };
 
 export function PurchaseRequestStatusPill({ status }: { status: string }) {
-  return <Badge tone={PR_TONES[status] ?? "neutral"}>{status}</Badge>;
+  return <Badge tone={PR_TONES[status] ?? "neutral"}>{humanize(status)}</Badge>;
 }
 
 export function PurchaseOrderStatusPill({ status }: { status: string }) {

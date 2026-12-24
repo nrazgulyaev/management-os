@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -99,7 +100,7 @@ export default async function SiteReportsPage({
       </div>
 
       {!db ? (
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       ) : reports.length === 0 ? (
         <EmptyState
           title="No site reports yet"
@@ -124,7 +125,7 @@ export default async function SiteReportsPage({
 
           {view === "calendar" ? (
             <div>
-              <div className="label mb-2.5">Calendar</div>
+              <h2 className="section-title">Calendar</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                 {calendarDates.map((d) => (
                   <div
@@ -185,7 +186,7 @@ export default async function SiteReportsPage({
             </div>
           ) : (
             <div>
-              <div className="label mb-2.5">All reports</div>
+              <h2 className="section-title">All reports</h2>
           <Table>
             <THead>
               <TR>
@@ -207,7 +208,7 @@ export default async function SiteReportsPage({
                       href={`/development-os/site-reports/${r.id}`}
                       className="hover:underline"
                     >
-                      {r.reportDate}
+                      {showDate(r.reportDate)}
                     </Link>
                   </TD>
                   <TD className="text-sm">{r.projectName ?? "—"}</TD>

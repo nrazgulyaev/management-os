@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, Check, EyeOff, Lock, Plus, RotateCcw } from "lucide-react";
@@ -345,7 +346,7 @@ function ItemRow({
             {it.label}
             {!manual ? <span className="ml-2 text-[10px] uppercase tracking-wide text-ink-3 no-underline">auto</span> : null}
           </div>
-          {it.lockedReason && !it.done ? <div className="text-[11px] text-ink-3 mt-0.5">{it.lockedReason}</div> : null}
+          {it.lockedReason && !it.done ? <div className="text-[11px] text-ink-3 mt-0.5">{humanize(it.lockedReason)}</div> : null}
           {it.done && it.doneAt ? (
             <div className="text-[11px] text-ink-3 mt-0.5 font-mono">done {formatDate(it.doneAt, "short")}</div>
           ) : null}

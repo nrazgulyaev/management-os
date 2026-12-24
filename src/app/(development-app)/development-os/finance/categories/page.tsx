@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -89,7 +90,7 @@ export default async function CostCategoriesPage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Hierarchy</div>
+          <h2 className="section-title">Hierarchy</h2>
           <div className="space-y-3">
             {parents.map((p) => {
               const ch = childrenByParent.get(p.id) ?? [];
@@ -106,7 +107,7 @@ export default async function CostCategoriesPage() {
                       <div className="font-medium">{p.displayName}</div>
                     </div>
                     <div className="flex items-center gap-2 text-xs text-ink-tertiary">
-                      <HandoffBadge tone="soft">{p.categoryType}</HandoffBadge>
+                      <HandoffBadge tone="soft">{humanize(p.categoryType)}</HandoffBadge>
                       {!p.isActive && (
                         <HandoffBadge tone="warn">Inactive</HandoffBadge>
                       )}

@@ -37,7 +37,7 @@ export default async function OwnerPayoutEditPage() {
           We couldn&rsquo;t load your payout details right now. Please try again.
         </p>
         <Link href="/owner/preferences" className="btn btn-ghost btn-sm self-start">
-          ← Back to settings
+          Back to settings
         </Link>
       </div>
     );

@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Lock } from "lucide-react";
@@ -36,7 +37,7 @@ export default async function PeriodClosePage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -80,7 +81,7 @@ export default async function PeriodClosePage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Close a period</div>
+        <h2 className="section-title">Close a period</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           Defaults to last calendar month. Counters (transactions / reconciled /
           unmatched) are snapshotted at close-time so the audit trail records
@@ -129,7 +130,7 @@ export default async function PeriodClosePage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Closed periods</div>
+        <h2 className="section-title">Closed periods</h2>
         {periods.length === 0 ? (
           <EmptyState
             title="No periods closed yet"
@@ -155,10 +156,10 @@ export default async function PeriodClosePage() {
                 return (
                   <TR key={p.id}>
                     <TD className="font-mono text-xs">
-                      {p.periodStart} → {p.periodEnd}
+                      {showDate(p.periodStart)} → {showDate(p.periodEnd)}
                     </TD>
                     <TD>
-                      <HandoffBadge tone="soft">{p.scope}</HandoffBadge>
+                      <HandoffBadge tone="soft">{humanize(p.scope)}</HandoffBadge>
                     </TD>
                     <TD className="text-right tabular-nums">
                       {p.transactionsCount}
@@ -175,10 +176,8 @@ export default async function PeriodClosePage() {
                       </HandoffBadge>
                     </TD>
                     <TD className="text-xs text-ink-secondary">
-                      {new Date(p.closedAt)
-                        .toISOString()
-                        .slice(0, 16)
-                        .replace("T", " ")}
+                      {showMoment(new Date(p.closedAt)
+                        )}
                     </TD>
                     <TD className="text-right">
                       {isLocked && (

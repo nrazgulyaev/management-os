@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -80,11 +81,11 @@ export default async function RatePlanDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Plan</div>
+        <h2 className="section-title">Plan</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
             <Field label="Status">
-              <HandoffBadge tone={plan.status === "active" ? "ok" : "soft"}>{plan.status}</HandoffBadge>
+              <HandoffBadge tone={plan.status === "active" ? "ok" : "soft"}>{humanize(plan.status)}</HandoffBadge>
             </Field>
             <Field
               label="Scope"
@@ -100,11 +101,11 @@ export default async function RatePlanDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Seasons — {seasons.length} seasons</div>
+        <h2 className="section-title">Seasons — {seasons.length} seasons</h2>
         {seasons.length === 0 ? (
           <Card padding="default">
             <p className="text-sm text-ink-tertiary m-0">
-              No seasons yet. <Link href={`/dashboard/bookings/rates/${id}/seasons`} className="underline">Add one →</Link>
+              No seasons yet. <Link href={`/dashboard/bookings/rates/${id}/seasons`} className="underline">Add one</Link>
             </p>
           </Card>
         ) : (

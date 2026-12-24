@@ -38,8 +38,7 @@ export default async function PreventiveSchedulesPage() {
           </div>
           <h1>Preventive maintenance</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Recurring inspections and services. The runtime mints tasks when
-            schedules come due.
+            Repeating inspections and services. Tasks are created when they are due.
           </p>
         </div>
         <div className="actions">

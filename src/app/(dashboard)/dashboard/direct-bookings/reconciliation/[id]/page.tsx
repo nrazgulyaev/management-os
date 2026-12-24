@@ -55,7 +55,7 @@ export default async function FinanceLinkDetailPage({
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Summary</div>
+        <h2 className="section-title">Summary</h2>
         <Card padding="default">
           <dl className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
             <Pair
@@ -88,7 +88,7 @@ export default async function FinanceLinkDetailPage({
         </Card>
       </div>
       <div>
-        <div className="label mb-2.5">Joins</div>
+        <h2 className="section-title">Joins</h2>
         <Card padding="none">
           <ul className="divide-y divide-line-soft">
             <Row label="Request" value={link.requestId ?? "—"} />
@@ -124,7 +124,7 @@ export default async function FinanceLinkDetailPage({
       </div>
       {link.error && (
         <div>
-          <div className="label mb-2.5">Error</div>
+          <h2 className="section-title">Error</h2>
           <Card padding="default">
             <p className="text-sm text-danger m-0">{link.error}</p>
           </Card>
@@ -132,7 +132,7 @@ export default async function FinanceLinkDetailPage({
       )}
       {link.status === "posted" && (
         <div>
-          <div className="label mb-2.5">Reverse</div>
+          <h2 className="section-title">Reverse</h2>
           <Card padding="default">
             <ReverseLinkForm id={link.id} />
           </Card>

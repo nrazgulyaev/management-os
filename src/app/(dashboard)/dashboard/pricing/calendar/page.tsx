@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { listVillas } from "@/features/villas/services";
@@ -91,7 +92,7 @@ export default async function PricingCalendarPage({
         <span className="label text-[9.5px]">
           Nightly ·{" "}
           {cal.ruleSet
-            ? `${cal.ruleSet.name} (${cal.ruleSet.scopeType})`
+            ? `${cal.ruleSet.name} (${humanize(cal.ruleSet.scopeType)})`
             : "no applicable rule set"}
         </span>
         {cal.cells.length > 0 && (
@@ -116,7 +117,7 @@ export default async function PricingCalendarPage({
               }`}
               title={`${c.date} · ${c.reason}`}
             >
-              <div className="font-mono text-[10px] text-ink-3">{c.date}</div>
+              <div className="font-mono text-[10px] text-ink-3">{showDate(c.date)}</div>
               <div className="mt-1 text-ink">
                 {c.available ? (
                   <span className="font-mono">

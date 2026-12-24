@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,7 @@ export function AgentOutputDetail({
       <Section title="Status">
         <div className="flex flex-wrap gap-2">
           <Badge tone={STATUS_TONE[output.status] ?? "neutral"}>
-            status: {output.status}
+            status: {humanize(output.status)}
           </Badge>
           {output.confidenceLevel && (
             <Badge tone="neutral">

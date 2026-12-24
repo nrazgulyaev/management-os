@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { stayMoment } from "@/lib/stay-dates";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -94,7 +95,7 @@ export default async function RequestsPage({
             </span>
           )}
           <Badge tone={PRIORITY_TONES[r.priority] ?? "neutral"}>
-            {r.priority}
+            {humanize(r.priority)}
           </Badge>
         </div>
         {r.latestVisibleReply && (

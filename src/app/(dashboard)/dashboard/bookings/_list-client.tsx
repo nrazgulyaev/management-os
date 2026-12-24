@@ -217,7 +217,7 @@ export function BookingsListClient({ rows, initialActive }: BookingsListClientPr
           actions={
             <>
               <Link href="/dashboard/villas" className="btn btn-primary btn-sm">Add a villa</Link>
-              <Link href="/dashboard/channels" className="btn btn-secondary btn-sm">Connect channels →</Link>
+              <Link href="/dashboard/channels" className="btn btn-secondary btn-sm">Connect channels</Link>
             </>
           }
         />

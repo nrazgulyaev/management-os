@@ -109,7 +109,7 @@ export function NewPermit({
         onClick={() => setOpen(true)}
         className="btn btn-dark btn-sm"
       >
-        + New permit
+        New permit
       </button>
     );
   }

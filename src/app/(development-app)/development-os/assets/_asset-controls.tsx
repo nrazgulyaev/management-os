@@ -215,7 +215,7 @@ export function NewAssetForm({
           </div>
           <Field
             label="Attributes"
-            hint="One per line, e.g. view_type: ocean / has_pool: true"
+            hint="One per line, e.g. view: ocean / pool: yes"
           >
             <textarea
               name="attributesText"

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -201,7 +202,7 @@ export default async function StatementDetailPage({
           <div className="rounded-md border border-warning/30 bg-warning-weak/40 px-4 py-3 flex items-center gap-3 text-sm text-ink">
             <Lock className="w-4 h-4 text-warning" strokeWidth={1.75} />
             <span>
-              <strong>{period?.label}</strong> is {period?.status}. Source ledger
+              <strong>{period?.label}</strong> is {humanize(period?.status)}. Source ledger
               mutations are blocked at the database layer; statement regeneration
               is read-only against this period.
             </span>
@@ -220,7 +221,7 @@ export default async function StatementDetailPage({
                   <span
                     className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide ${SEVERITY_CLASS[a.severity] ?? SEVERITY_CLASS.info}`}
                   >
-                    {a.severity}
+                    {humanize(a.severity)}
                   </span>
                   <span className="text-ink-secondary">{describeAnomaly(a)}</span>
                 </li>

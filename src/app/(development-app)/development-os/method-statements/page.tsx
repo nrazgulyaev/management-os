@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, Kpi, HandoffBadge } from "@/components/dashboard/primitives";
@@ -38,7 +39,7 @@ export default async function MethodStatementsListPage() {
   if (!db) {
     return (
       <DevelopmentShell>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -67,12 +68,9 @@ export default async function MethodStatementsListPage() {
           <div className="label text-amber">
             Knowledge · step-by-step procedures
           </div>
-          <h1 className="display text-[42px] mt-1.5 mb-0 font-medium">
-            Method <em>statements</em>.
-          </h1>
+          <h1 className="display text-[42px] mt-1.5 mb-0 font-medium">Method statements</h1>
           <p className="mt-2.5 mb-0 text-[15px] leading-[1.55] text-ink-3 max-w-[680px]">
-            Procedures site staff actually follow. Tools, materials, PPE and
-            hazards declared upfront; structured steps render from JSONB.
+            How each job is done on site: steps, tools, materials, protection and hazards.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -151,7 +149,7 @@ export default async function MethodStatementsListPage() {
                     </td>
                     <td>{m.title}</td>
                     <td>
-                      <HandoffBadge>{m.category}</HandoffBadge>
+                      <HandoffBadge>{humanize(m.category)}</HandoffBadge>
                     </td>
                     <td className="mono">v{m.versionNumber}</td>
                     <td>

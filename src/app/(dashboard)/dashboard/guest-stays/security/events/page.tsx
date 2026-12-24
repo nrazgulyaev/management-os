@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import {
@@ -43,13 +44,12 @@ export default async function SecurityEventsPage({
           </div>
           <h1>Security events</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Append-only log. Filter by severity. Verification, rate limits, lock
-            + Wi-Fi reveals all flow through here.
+            Codes, blocked attempts, and every time a guest opened the lock code or Wi-Fi password. Filter by importance.
           </p>
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Filter</div>
+        <h2 className="section-title">Filter</h2>
         <div className="flex gap-2 mb-4">
           <FilterPill
             href="/dashboard/guest-stays/security/events"
@@ -90,17 +90,15 @@ export default async function SecurityEventsPage({
               {rows.map((e) => (
                 <tr key={e.id}>
                   <td className="mono text-[12px] text-ink-3">
-                    {new Date(e.createdAt)
-                      .toISOString()
-                      .slice(0, 16)
-                      .replace("T", " ")}
+                    {showMoment(new Date(e.createdAt)
+                      )}
                   </td>
-                  <td className="mono text-[12px]">{e.eventType}</td>
+                  <td className="mono text-[12px]">{humanize(e.eventType)}</td>
                   <td>
                     <HandoffBadge
                       tone={SEVERITY_TONES[e.severity as SecurityEventSeverity]}
                     >
-                      {e.severity}
+                      {humanize(e.severity)}
                     </HandoffBadge>
                   </td>
                   <td className="mono text-[12px] text-ink-3">

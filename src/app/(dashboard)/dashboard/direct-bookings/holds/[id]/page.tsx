@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -45,7 +46,7 @@ export default async function HoldDetailPage({
           </div>
           <h1>{hold.holdCode}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {hold.checkIn} → {hold.checkOut} · {hold.nights} nights
+            {showDate(hold.checkIn)} → {showDate(hold.checkOut)} · {hold.nights} nights
           </p>
         </div>
         <div className="actions">
@@ -58,17 +59,17 @@ export default async function HoldDetailPage({
 
       <div className="flex flex-col gap-10">
         <div>
-          <div className="label mb-2.5">Snapshot</div>
+          <h2 className="section-title">At a glance</h2>
           <pre className="rounded-md border border-line-soft bg-canvas p-4 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">
             {JSON.stringify(hold.quoteSnapshotJson, null, 2)}
           </pre>
         </div>
 
         <div>
-          <div className="label mb-2.5">Calendar</div>
+          <h2 className="section-title">Calendar</h2>
           <Card padding="default">
             <p className="text-xs text-ink-tertiary m-0">
-              Internal hold block on `villa_calendar_blocks` is{" "}
+              The hold in the villa calendar is{" "}
               {hold.status === "active" || hold.status === "converted"
                 ? "active"
                 : "released"}

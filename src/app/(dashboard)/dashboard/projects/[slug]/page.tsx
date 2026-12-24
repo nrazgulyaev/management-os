@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
@@ -82,7 +83,7 @@ export default async function ProjectDetailPage({
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <SourceBadge source={project.source} />
           <Badge tone="success">{project.status.replace("_", " ")}</Badge>
-          <Badge tone="outline">{project.managementStatus}</Badge>
+          <Badge tone="outline">{humanize(project.managementStatus)}</Badge>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16 }}>
           <SummaryCell label="Total villas" value={project.totalVillas?.toString() ?? "—"} />
@@ -189,7 +190,7 @@ export default async function ProjectDetailPage({
                             : "neutral"
                       }
                     >
-                      {s.status}
+                      {humanize(s.status)}
                     </Badge>
                   </TD>
                   <TDNum>{s.sharePercent}%</TDNum>
@@ -208,7 +209,7 @@ export default async function ProjectDetailPage({
         <p style={{ fontSize: 13, color: "var(--ink-3)", margin: "0 0 14px" }}>
           Posted reserve movements aggregated for this project and its villas.{" "}
           <Link href="/dashboard/finance/reserves" className="underline">
-            Open the reserve ledger →
+            Open the reserve ledger
           </Link>
         </p>
         <Table>

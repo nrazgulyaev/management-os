@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { GlassStat } from "@/components/layout/portal-page-header";
 import { StaffHero } from "@/components/dashboard/staff-hero";
 import type { Metadata } from "next";
@@ -347,7 +348,7 @@ export default async function SalesManagerCabinetPage() {
                             l.lifecycleStatus === "hot" ? "warn" : "soft"
                           }
                         >
-                          {l.lifecycleStatus}
+                          {humanize(l.lifecycleStatus)}
                         </HandoffBadge>
                       </Link>
                     </li>
@@ -416,7 +417,7 @@ export default async function SalesManagerCabinetPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[10px]  opacity-70">
-                      {d.channel}
+                      {humanize(d.channel)}
                       {" · "}
                       {new Date(d.createdAt).toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE,
                         day: "numeric",
@@ -431,7 +432,7 @@ export default async function SalesManagerCabinetPage() {
                             ? "Approved"
                             : d.status === "executed"
                               ? "Published"
-                              : d.status}
+                              : humanize(d.status)}
                       </HandoffBadge>
                     </span>
                   </div>

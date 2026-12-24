@@ -42,7 +42,7 @@ export default async function MovementsQuickEntryPage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to use inventory movement quick entry."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );

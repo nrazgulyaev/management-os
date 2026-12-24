@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * design-live gap plan · P1 — "+ Campaign" trigger for the marketing
+ * design-live gap plan · P1 — "Campaign" trigger for the marketing
  * summary cabinet. Renders the prototype `btn btn-amber btn-sm` CTA (to
  * match the surrounding SectionHeading actions) and opens the canonical
  * <Modal> (template 06) over the existing `createCampaign` server action.
@@ -71,7 +71,7 @@ export function NewCampaignButton() {
           setOpen(true);
         }}
       >
-        + Campaign
+        Campaign
       </button>
 
       <Modal open={open} onOpenChange={setOpen} size="md" ariaLabel="New campaign">

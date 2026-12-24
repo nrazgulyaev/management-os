@@ -27,7 +27,7 @@ export default async function NewInventoryMovementPage() {
             <h1>New movement</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -49,8 +49,7 @@ export default async function NewInventoryMovementPage() {
           </div>
           <h1>Record inventory movement</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Mobile-friendly form. Stock balances update atomically — refuses to
-            drive on-hand negative.
+            Stock balances update right away and can&apos;t go below zero.
           </p>
         </div>
         <div className="actions">
@@ -64,7 +63,6 @@ export default async function NewInventoryMovementPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Form</div>
         <Card padding="default">
           <InventoryMovementForm
           items={items.map((i) => ({

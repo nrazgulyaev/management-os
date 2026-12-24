@@ -8,6 +8,7 @@
  * upcoming-milestones panel (compact read-only summary).
  */
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 
 export type MilestoneStatus = "planned" | "in_progress" | "done" | "blocked" | "slipping";
@@ -79,7 +80,7 @@ export function MilestoneRow({
       <div className="ms-body">
         <div className="name">{milestone.name}</div>
         <div className="meta">
-          <span className="mono">{milestone.targetDate}</span>
+          <span className="mono">{showDate(milestone.targetDate)}</span>
           {slip > 0 && <span className="slip">+{slip}d slip</span>}
           {slip < 0 && <span className="early">{slip}d</span>}
           {milestone.ownerName && <span>· {milestone.ownerName}</span>}

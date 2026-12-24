@@ -27,9 +27,7 @@ export default async function GenerateStatementPage() {
           </div>
           <h1>Generate owner statement</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Pulls revenue, fees, expenses, taxes, reserves, and management fees
-            for the period and allocates by ownership share. Idempotent for
-            drafts.
+            Collects revenue, fees, expenses, taxes and reserves for the period and splits them by ownership. Drafts can be rebuilt.
           </p>
         </div>
       </div>

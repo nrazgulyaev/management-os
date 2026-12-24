@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -110,11 +111,11 @@ export default async function FeeRulesPage() {
                       : "Org-wide"}
                 </TD>
                 <TD className="text-xs text-ink-tertiary tabular-nums">
-                  {r.startsOn}
-                  {r.endsOn ? ` → ${r.endsOn}` : " → open"}
+                  {showDate(r.startsOn)}
+                  {r.endsOn ? ` → ${showDate(r.endsOn)}` : " → open"}
                 </TD>
                 <TD>
-                  <Badge tone={STATUS_TONE[r.status] ?? "neutral"}>{r.status}</Badge>
+                  <Badge tone={STATUS_TONE[r.status] ?? "neutral"}>{humanize(r.status)}</Badge>
                 </TD>
               </TR>
             ))

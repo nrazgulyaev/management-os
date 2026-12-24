@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,7 +30,7 @@ export default async function QaQcInspectPage({
             <h1>Inspect</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -79,11 +80,10 @@ export default async function QaQcInspectPage({
       {issue.status !== "ready_for_reinspection" ? (
         <EmptyState
           title="Issue not ready for inspection"
-          description={`Current status is '${issue.status}'. Only 'ready_for_reinspection' issues can be inspected.`}
+          description={`Current status is '${humanize(issue.status)}'. Only 'ready_for_reinspection' issues can be inspected.`}
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Form</div>
           <Card padding="default">
             <QaQcInspectionForm
               issueId={issue.id}

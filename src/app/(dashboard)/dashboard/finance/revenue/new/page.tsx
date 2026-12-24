@@ -20,7 +20,7 @@ export default async function NewRevenuePage() {
           </div>
           <h1>New revenue line</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Persisted to revenue_lines. Period-lock guard runs before insert.
+            Saved to revenue. Closed periods can&apos;t be changed.
           </p>
         </div>
       </div>

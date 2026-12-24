@@ -48,7 +48,7 @@ export default async function NewCalendarPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Create calendar</div>
+        <h2 className="section-title">Create calendar</h2>
         <Card padding="default">
           <CalendarForm projects={projects} vendors={vendors} />
         </Card>

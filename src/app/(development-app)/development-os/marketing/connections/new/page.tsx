@@ -23,7 +23,7 @@ export default async function NewMarketingConnectionPage() {
             <h1>Connect provider</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -75,7 +75,7 @@ export default async function NewMarketingConnectionPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Provider + credentials</div>
+        <h2 className="section-title">Provider and sign-in details</h2>
         <Card padding="default">
           <ConnectMarketingForm organizationId={orgId} />
         </Card>

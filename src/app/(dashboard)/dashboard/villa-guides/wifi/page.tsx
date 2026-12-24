@@ -30,9 +30,7 @@ export default async function WifiList() {
           </div>
           <h1>Wi-Fi credentials</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Networks and the encrypted password served at /stay/[token]/wifi.
-            v9G+: passwords are encrypted at rest with AES-256-GCM. The list
-            never reveals plaintext — open a row to rotate.
+            Wi-Fi networks shown to guests. Passwords are stored encrypted; open a row to change one.
           </p>
         </div>
         <div className="actions">
@@ -48,7 +46,7 @@ export default async function WifiList() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Networks</div>
+        <h2 className="section-title">Networks</h2>
         {rows.length === 0 ? (
           <Card padding="default">
             <p className="text-sm text-ink-tertiary m-0">None.</p>

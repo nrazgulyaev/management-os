@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Kpi, HandoffBadge } from "@/components/dashboard/primitives";
 import {
@@ -104,7 +105,7 @@ export default function DemoWalkthroughPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Completeness</div>
+        <h2 className="section-title">Completeness</h2>
         <p className="text-[13px] text-ink-3 mb-4 max-w-[680px]">
           Click any row to open the surface. Every populated row has live or
           static demo data; fallback rows render polished placeholder copy;
@@ -141,7 +142,7 @@ export default function DemoWalkthroughPage() {
                             : "soft"
                       }
                     >
-                      {e.status}
+                      {humanize(e.status)}
                     </HandoffBadge>
                   </li>
                 ))}
@@ -152,7 +153,7 @@ export default function DemoWalkthroughPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Recommended flows</div>
+        <h2 className="section-title">Recommended flows</h2>
         <p className="text-[13px] text-ink-3 mb-4 max-w-[680px]">
           Pick the flow that matches your audience. Each scenario card below
           provides the live links and the supporting QA checklist.
@@ -200,7 +201,7 @@ export default function DemoWalkthroughPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Known limitations</div>
+        <h2 className="section-title">Known limitations</h2>
         <p className="text-[13px] text-ink-3 mb-4 max-w-[680px]">
           These are the documented Management OS v1 trade-offs. Each item links
           back to its ADR. The full list lives in
@@ -215,7 +216,7 @@ export default function DemoWalkthroughPage() {
                 <HandoffBadge
                   tone={i.severity === "important" ? "warn" : "soft"}
                 >
-                  {i.severity}
+                  {humanize(i.severity)}
                 </HandoffBadge>
               </div>
               <p className="text-[11px] text-ink-tertiary">{i.notes}</p>
@@ -258,7 +259,7 @@ function ScenarioCard({ scenario }: { scenario: DemoScenario }) {
         {scenario.expect}
       </p>
       <div>
-        <div className="label mb-2.5">Links</div>
+        <h2 className="section-title">Links</h2>
         <ul className="flex flex-col gap-1 text-xs">
           {scenario.links.map((l) => (
             <li

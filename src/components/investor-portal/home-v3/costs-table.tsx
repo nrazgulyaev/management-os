@@ -56,7 +56,7 @@ export function CostsTable({ costs }: { costs: InvestorProjectCosts[] }) {
           className="inline-flex items-center text-[14px] font-medium"
           style={{ color: "var(--t-accent)", minHeight: 44 }}
         >
-          All costs and transactions →
+          All costs and transactions
         </Link>
       </div>
       <p className="m-0 mb-3 text-[14px]" style={{ color: "var(--t-ink-3)" }}>

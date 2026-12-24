@@ -56,7 +56,7 @@
 [data-product] .page-header-meta {
   display: flex; gap: 12px; margin-top: 8px;
   font-family: var(--mono-font), monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.06em;
   flex-wrap: wrap;
@@ -99,7 +99,7 @@
 }
 [data-product] .dp-tab .count {
   font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-size: 12px;
   padding: 1px 6px;
   background: var(--cream-deep, var(--bg-3));
   border-radius: 999px;
@@ -166,7 +166,7 @@
 }
 [data-product] .dp-actionbar .dirty {
   font-family: var(--mono-font), monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--warn);
   letter-spacing: 0.08em;
 }
@@ -312,7 +312,7 @@
 }
 [data-product] .related .item .meta {
   font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-3);
   margin-top: 2px;
 }

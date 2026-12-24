@@ -26,7 +26,7 @@ export default async function InstallmentsPage() {
             <h1>Installments</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -88,7 +88,7 @@ export default async function InstallmentsPage() {
       ) : (
         <>
           <div>
-            <div className="label mb-2.5">At a glance</div>
+            <h2 className="section-title">At a glance</h2>
             <InstallmentDeskKpis
               contractedUsdMinor={contractedTotal}
               outstandingUsdMinor={outstandingTotal}
@@ -98,7 +98,7 @@ export default async function InstallmentsPage() {
           </div>
 
           <div>
-            <div className="label mb-2.5">Payment desk</div>
+            <h2 className="section-title">Payment desk</h2>
             <InstallmentDesk plans={rows} />
           </div>
         </>

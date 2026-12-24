@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -45,7 +46,7 @@ export default async function DigestDetailPage({
           </div>
           <h1>{d.periodLabel}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`${d.digestType} · ${d.periodStart} → ${d.periodEnd}`}
+            {`${humanize(d.digestType)} · ${showDate(d.periodStart)} → ${showDate(d.periodEnd)}`}
           </p>
         </div>
         <div className="actions">
@@ -60,17 +61,17 @@ export default async function DigestDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <Card padding="default">
           <div className="flex gap-2">
-            <HandoffBadge tone="info">status: {d.status}</HandoffBadge>
+            <HandoffBadge tone="info">status: {humanize(d.status)}</HandoffBadge>
             {d.aiGenerated && <HandoffBadge tone="soft">AI: {d.aiModel}</HandoffBadge>}
           </div>
         </Card>
       </div>
 
       <div>
-        <div className="label mb-2.5">Actions</div>
+        <h2 className="section-title">Actions</h2>
         <Card padding="default">
           <DigestActionBar
             code={d.digestCode}
@@ -81,7 +82,7 @@ export default async function DigestDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Executive summary</div>
+        <h2 className="section-title">Executive summary</h2>
         <Card padding="default">
           <DigestSectionEditor
             code={d.digestCode}
@@ -93,7 +94,7 @@ export default async function DigestDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Cash position</div>
+        <h2 className="section-title">Cash position</h2>
         <Card padding="default">
           <DigestSectionEditor
             code={d.digestCode}
@@ -105,7 +106,7 @@ export default async function DigestDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Project progress</div>
+        <h2 className="section-title">Project progress</h2>
         <Card padding="default">
           <DigestSectionEditor
             code={d.digestCode}
@@ -117,7 +118,7 @@ export default async function DigestDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Sales</div>
+        <h2 className="section-title">Sales</h2>
         <Card padding="default">
           <DigestSectionEditor
             code={d.digestCode}
@@ -129,7 +130,7 @@ export default async function DigestDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Investor</div>
+        <h2 className="section-title">Investor</h2>
         <Card padding="default">
           <DigestSectionEditor
             code={d.digestCode}
@@ -141,7 +142,7 @@ export default async function DigestDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Operations</div>
+        <h2 className="section-title">Operations</h2>
         <Card padding="default">
           <DigestSectionEditor
             code={d.digestCode}
@@ -153,7 +154,7 @@ export default async function DigestDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Risks</div>
+        <h2 className="section-title">Risks</h2>
         <Card padding="default">
           <DigestSectionEditor
             code={d.digestCode}
@@ -166,7 +167,7 @@ export default async function DigestDetailPage({
 
       {d.keyWins.length > 0 && (
         <div>
-          <div className="label mb-2.5">Key wins</div>
+          <h2 className="section-title">Key wins</h2>
           <Card padding="default">
             <ul className="list-disc pl-5 text-sm">
               {d.keyWins.map((k, i) => (
@@ -179,7 +180,7 @@ export default async function DigestDetailPage({
 
       {d.keyConcerns.length > 0 && (
         <div>
-          <div className="label mb-2.5">Key concerns</div>
+          <h2 className="section-title">Key concerns</h2>
           <Card padding="default">
             <ul className="list-disc pl-5 text-sm">
               {d.keyConcerns.map((k, i) => (
@@ -192,7 +193,7 @@ export default async function DigestDetailPage({
 
       {d.recommendedActions.length > 0 && (
         <div>
-          <div className="label mb-2.5">Recommended actions</div>
+          <h2 className="section-title">Recommended actions</h2>
           <Card padding="default">
             <ul className="list-disc pl-5 text-sm">
               {d.recommendedActions.map((k, i) => (

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listAdminReviews, getRatingsByVilla, type AdminReviewView } from "@/features/owner-intelligence/reviews-services";
@@ -76,7 +77,7 @@ export async function ReviewsBoard({ organizationId, ctx, filters }: { organizat
       </div>
 
       <section>
-        <div className="label mb-2.5">Rating by villa, out of 5 (number of reviews)</div>
+        <h2 className="section-title">Rating by villa, out of 5 (number of reviews)</h2>
         <Card padding="none" overflowHidden>
           {!ratings || ratings.villas.length === 0 ? (
             <p className="p-4 text-sm text-ink-3">{ratings ? "No rated reviews in the last six months." : "Ratings could not be loaded. Refresh the page."}</p>
@@ -180,7 +181,7 @@ export async function ReviewsBoard({ organizationId, ctx, filters }: { organizat
                   <span className="font-medium">{r.reviewerDisplayName ?? "Guest"}</span>
                   <span className="text-ink-3">
                     {" "}
-                    · {SOURCE_NAMES[r.source] ?? r.source} · {r.reviewDate ?? "no date"}
+                    · {SOURCE_NAMES[r.source] ?? r.source} · {showDate(r.reviewDate)}
                   </span>
                 </div>
                 <div className="mono text-sm">
@@ -202,7 +203,7 @@ export async function ReviewsBoard({ organizationId, ctx, filters }: { organizat
                   </Link>
                 )}
                 {r.platformHidden && <HandoffBadge tone="warn">Hidden by the platform until you review the guest</HandoffBadge>}
-                {r.status !== "published" && <HandoffBadge tone="soft">{r.status}</HandoffBadge>}
+                {r.status !== "published" && <HandoffBadge tone="soft">{humanize(r.status)}</HandoffBadge>}
                 {!r.ownerVisible && <span className="text-ink-3">Not shown to the owner</span>}
               </div>
               <p className="text-sm whitespace-pre-line break-words">{r.text || <span className="text-ink-3">No text.</span>}</p>

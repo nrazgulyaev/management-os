@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { SectionHeading } from "@/components/dashboard/primitives";
@@ -116,7 +117,7 @@ export default async function VillaAvailabilityPage({
             <div className="text-[11px] uppercase tracking-widest text-ink-tertiary">Readiness</div>
             <div className="mt-1">
               <Badge tone={READINESS_TONES[readiness?.readinessStatus ?? "unknown"] ?? "neutral"}>
-                {readiness?.readinessStatus ?? "unknown"}
+                {humanize(readiness?.readinessStatus) ?? "unknown"}
               </Badge>
             </div>
           </div>
@@ -155,7 +156,7 @@ export default async function VillaAvailabilityPage({
                 className="rounded-md border-2 border-danger bg-danger-weak p-3 text-xs min-h-11"
                 aria-label={`${c.date}: double booking. Resolve.`}
               >
-                <div className="font-mono text-[10px] text-ink">{c.date}</div>
+                <div className="font-mono text-[10px] text-ink">{showDate(c.date)}</div>
                 <div className="mt-1 font-medium text-danger">! Double booking</div>
               </Link>
             ) : (
@@ -164,7 +165,7 @@ export default async function VillaAvailabilityPage({
                 className="rounded-md border border-line-soft bg-surface p-3 text-xs"
                 title={`${c.date} · ${c.reason}`}
               >
-                <div className="font-mono text-[10px] text-ink-tertiary">{c.date}</div>
+                <div className="font-mono text-[10px] text-ink-tertiary">{showDate(c.date)}</div>
                 <div className="mt-1 text-ink">
                   {c.available ? (
                     <span className="font-mono">
@@ -220,7 +221,7 @@ export default async function VillaAvailabilityPage({
                       {b.endsAt.slice(0, 16).replace("T", " ")}
                     </td>
                     <td className="px-3 py-2 text-ink-tertiary text-xs">
-                      {b.sourceType ?? "—"}
+                      {humanize(b.sourceType) ?? "—"}
                     </td>
                   </tr>
                 ))}
@@ -248,11 +249,11 @@ export default async function VillaAvailabilityPage({
               <tbody className="divide-y divide-line-soft">
                 {quote.breakdown.map((n) => (
                   <tr key={n.date}>
-                    <td className="px-3 py-2 text-ink-secondary tabular-nums">{n.date}</td>
+                    <td className="px-3 py-2 text-ink-secondary tabular-nums">{showDate(n.date)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">
                       {formatMoney(n.nightlyRateMinor, quote.currency)}
                     </td>
-                    <td className="px-3 py-2 text-ink-tertiary text-xs">{n.source}</td>
+                    <td className="px-3 py-2 text-ink-tertiary text-xs">{humanize(n.source)}</td>
                   </tr>
                 ))}
               </tbody>

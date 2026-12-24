@@ -42,7 +42,7 @@ export function CreateReminderForm({
           <Field label="Due date" required>
             <input type="date" name="dueDate" required className={inputCls} />
           </Field>
-          <Field label="Amount (minor units)">
+          <Field label="Amount (in cents)">
             <input type="number" name="amountMinor" min={0} className={inputCls} />
           </Field>
         </div>

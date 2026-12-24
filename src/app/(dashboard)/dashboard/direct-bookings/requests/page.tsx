@@ -72,7 +72,7 @@ export default async function DirectBookingRequestsPage({
       </div>
       <FilterPills items={statusPills} current={status ?? ""} label="Status" />
       <div>
-        <div className="label mb-2.5">{`${rows.length} requests`}</div>
+        <h2 className="section-title">{`${rows.length} requests`}</h2>
         <table className="data">
           <thead>
             <tr>

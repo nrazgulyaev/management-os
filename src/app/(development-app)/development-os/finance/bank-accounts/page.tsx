@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -41,9 +42,7 @@ export default async function BankAccountsPage() {
           </div>
           <h1>Bank accounts</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Company bank accounts and crypto wallets that hold capital. Each
-            account has a manual minimum-balance threshold; the balance-alert
-            cron fires when it dips below.
+            Bank accounts and crypto wallets of the company. You get a notice when a balance falls below its limit.
           </p>
         </div>
         <div className="actions">
@@ -60,7 +59,7 @@ export default async function BankAccountsPage() {
       {!db ? (
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to view bank accounts."
+          description="The database is not connected yet."
         />
       ) : accounts.length === 0 ? (
         <EmptyState
@@ -69,7 +68,7 @@ export default async function BankAccountsPage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Accounts</div>
+          <h2 className="section-title">Accounts</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {accounts.map((a) => (
               <Link
@@ -87,7 +86,7 @@ export default async function BankAccountsPage() {
                 </div>
                 <div className="font-medium">{a.accountName}</div>
                 <div className="text-xs text-ink-tertiary mt-1">
-                  {a.accountType} · {a.currency}
+                  {humanize(a.accountType)} · {a.currency}
                 </div>
                 <div className="mt-3">
                   <div className="text-2xl font-medium tabular-nums">

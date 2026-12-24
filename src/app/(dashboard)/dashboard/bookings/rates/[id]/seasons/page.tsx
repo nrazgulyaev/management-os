@@ -42,7 +42,7 @@ export default async function SeasonsPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Existing — {seasons.length} seasons</div>
+        <h2 className="section-title">Existing — {seasons.length} seasons</h2>
         <Card padding="default">
           {seasons.length === 0 ? (
             <p className="text-sm text-ink-tertiary">No seasons yet.</p>
@@ -64,7 +64,7 @@ export default async function SeasonsPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Add</div>
+        <h2 className="section-title">Add</h2>
         <Card padding="default">
           <CreateSeasonForm ratePlanId={id} />
         </Card>

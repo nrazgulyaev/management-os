@@ -137,9 +137,9 @@ export default async function ReservationsPage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">
+          <h2 className="section-title">
             All reservations · {reservations.length} records
-          </div>
+          </h2>
           <Card padding="none" overflowHidden>
             <div className="overflow-x-auto">
               <table className="data">

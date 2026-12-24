@@ -30,7 +30,7 @@ export default async function IntegrationsHubPage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -59,12 +59,12 @@ export default async function IntegrationsHubPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Integration categories</div>
+        <h2 className="section-title">Integration categories</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           <CategoryCard
             title="Communications"
             href="/development-os/whatsapp"
-            description="WhatsApp Business, message templates, and the per-org messaging runtime."
+            description="WhatsApp Business and message templates."
           />
           <CategoryCard
             title="Banking + Payments"

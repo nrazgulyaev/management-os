@@ -12,6 +12,7 @@
  * agent-config-actions pattern). Optimistic local state + inline status.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -248,7 +249,7 @@ export function AgentConfigForm({
           </p>
         ) : status ? (
           <p className="text-xs text-success" role="status">
-            {status}
+            {humanize(status)}
           </p>
         ) : null}
       </div>

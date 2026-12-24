@@ -52,7 +52,7 @@ export function TaskForm({
     <form action={dispatch}>
       <FormShell
         title="New operations task"
-        description="Tasks materialise into the field workflow once assigned."
+        description="Tasks appear in the staff app once assigned."
         footer={
           <>
             {onCancel ? (

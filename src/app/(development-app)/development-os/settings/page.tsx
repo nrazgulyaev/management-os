@@ -94,7 +94,7 @@ export default async function SettingsIndexPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Configuration</div>
+        <h2 className="section-title">Configuration</h2>
         <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {SETTINGS_CARDS.map((c) => (
             <li key={c.href}>

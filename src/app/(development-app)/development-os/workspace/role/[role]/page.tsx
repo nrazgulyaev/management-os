@@ -172,7 +172,7 @@ export default async function WorkspaceRoleViewPage({
             href="/development-os"
             className="btn btn-dark btn-sm"
           >
-            ← Command center
+            Command center
           </Link>
         }
       />

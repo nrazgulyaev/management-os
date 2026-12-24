@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -48,7 +49,7 @@ export default async function RfiDetailPage({
             <h1>RFI</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -74,7 +75,7 @@ export default async function RfiDetailPage({
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">{rfi.question}</p>
         </div>
         <div className="actions">
-          <HandoffBadge tone={STATUS_TONE[rfi.status]}>{rfi.status}</HandoffBadge>
+          <HandoffBadge tone={STATUS_TONE[rfi.status]}>{humanize(rfi.status)}</HandoffBadge>
           <Link
             href={`/development-os/projects/${slug}/rfis`}
             className="btn btn-secondary btn-sm"
@@ -86,16 +87,16 @@ export default async function RfiDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Routing</div>
+        <h2 className="section-title">Routing</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-            <Field label="Discipline" value={rfi.discipline} />
+            <Field label="Discipline" value={humanize(rfi.discipline)} />
             <Field
               label="Priority"
               value={
                 (
                   <HandoffBadge tone={PRIORITY_TONE[rfi.priority] ?? "soft"}>
-                    {rfi.priority}
+                    {humanize(rfi.priority)}
                   </HandoffBadge>
                 )
               }
@@ -113,7 +114,7 @@ export default async function RfiDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Lifecycle</div>
+        <h2 className="section-title">Next steps</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
             <Field label="Opened" value={fmt(rfi.openedAt)} />
@@ -124,7 +125,7 @@ export default async function RfiDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Response</div>
+        <h2 className="section-title">Response</h2>
         <Card padding="default">
           <RfiRespondPanel
             rfiId={rfi.id}

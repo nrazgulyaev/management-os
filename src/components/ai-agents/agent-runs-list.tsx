@@ -23,7 +23,7 @@ export interface AgentRunsListProps {
   runs: AgentRunRow[];
   /** Total run count when known — drives "7 of 142" style header. */
   total?: number;
-  /** "See all runs →" link target. */
+  /** "See all runs" link target. */
   seeAllHref?: string;
   className?: string;
 }
@@ -64,7 +64,7 @@ export function AgentRunsList({ runs, total, seeAllHref, className }: AgentRunsL
       {seeAllHref && (
         <div className="actions">
           <Link href={seeAllHref} className="btn btn-secondary btn-sm" style={{ width: "100%" }}>
-            See all runs →
+            See all runs
           </Link>
         </div>
       )}

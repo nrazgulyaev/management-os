@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { MGMT_AGENT_CODES } from "@/features/ai-agents/registry";
@@ -58,7 +59,7 @@ export default async function AgentOutputPage({
               href={`/dashboard/ai/${agentCode}`}
               className="btn btn-secondary btn-sm"
             >
-              ← Back to agent
+              Back to agent
             </Link>
             {hasRealPayload ? (
               <>
@@ -66,7 +67,7 @@ export default async function AgentOutputPage({
                   href={`/api/ai/output/${outputCode}/json`}
                   className="btn btn-secondary btn-sm"
                 >
-                  ↓ JSON
+                  Download data
                 </a>
                 <a
                   href={`/api/ai/output/${outputCode}/pdf`}
@@ -77,10 +78,10 @@ export default async function AgentOutputPage({
               </>
             ) : (
               <>
-                <button className="btn btn-secondary btn-sm" disabled title="No payload for this run">
-                  ↓ JSON
+                <button className="btn btn-secondary btn-sm" disabled title="Nothing was returned by this run">
+                  Download data
                 </button>
-                <button className="btn btn-primary btn-sm" disabled title="No payload for this run">
+                <button className="btn btn-primary btn-sm" disabled title="Nothing was returned by this run">
                   ↓ PDF
                 </button>
               </>
@@ -92,13 +93,13 @@ export default async function AgentOutputPage({
       <main style={{ padding: "24px 28px", maxWidth: 720 }}>
         <AgentOutputCard
           eyebrow={`OUTPUT · ${outputCode.slice(0, 8)}`}
-          title={hasRealPayload ? "Structured output payload" : "Output not found"}
+          title={hasRealPayload ? "Full result" : "Output not found"}
           rows={
             hasRealPayload && payload
               ? [
                   {
                     key: "Status",
-                    value: <span className="badge badge-ok">{payload.status}</span>,
+                    value: <span className="badge badge-ok">{humanize(payload.status)}</span>,
                   },
                   { key: "Model", value: payload.model ?? "—" },
                   {
@@ -124,7 +125,7 @@ export default async function AgentOutputPage({
             </p>
           ) : (
             <p style={{ marginTop: 12, fontSize: 13, color: "var(--ink-3)", lineHeight: 1.55 }}>
-              No persisted run matched this id. Trigger a{" "}
+              This run was not found. Start a{" "}
               <Link href={`/dashboard/ai/${agentCode}`} className="underline underline-offset-2">
                 test run
               </Link>{" "}

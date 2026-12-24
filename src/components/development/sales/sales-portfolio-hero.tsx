@@ -84,7 +84,7 @@ export function SalesPortfolioHero({
               </div>
               <div>
                 <dt className="opacity-65">Overdue</dt>
-                <dd className="text-[20px] font-medium m-0 mt-1" style={{ color: t.overdueUsdMinor > 0n ? "#FFA8A8" : undefined }}>
+                <dd className="text-[20px] font-medium m-0 mt-1" style={{ color: t.overdueUsdMinor > 0n ? "#D9A58C" : undefined }}>
                   {usdCompact(t.overdueUsdMinor)}
                 </dd>
               </div>
@@ -103,12 +103,12 @@ export function SalesPortfolioHero({
                 >
                   <defs>
                     <linearGradient id="sph-f" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0" stopColor="#748FFC" stopOpacity="0.35" />
-                      <stop offset="1" stopColor="#748FFC" stopOpacity="0" />
+                      <stop offset="0" stopColor="#8FA376" stopOpacity="0.35" />
+                      <stop offset="1" stopColor="#8FA376" stopOpacity="0" />
                     </linearGradient>
                     <linearGradient id="sph-s" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0" stopColor="#748FFC" />
-                      <stop offset="1" stopColor="#B197FC" />
+                      <stop offset="0" stopColor="#8FA376" />
+                      <stop offset="1" stopColor="#B8862B" />
                     </linearGradient>
                   </defs>
                   {[1, 2, 3].map((g) => (
@@ -121,7 +121,7 @@ export function SalesPortfolioHero({
                   <span
                     aria-hidden="true"
                     className="absolute rounded-full"
-                    style={{ right: -5, top: `calc(${(last.y / h) * 100}% - 5px)`, width: 10, height: 10, background: "#B197FC", boxShadow: "0 0 0 6px rgba(177,151,252,0.25)" }}
+                    style={{ right: -5, top: `calc(${(last.y / h) * 100}% - 5px)`, width: 10, height: 10, background: "#B8862B", boxShadow: "0 0 0 6px rgba(177,151,252,0.25)" }}
                   />
                 ) : null}
                 </div>
@@ -160,7 +160,7 @@ export function SalesPortfolioHero({
               <div className="text-[12px] text-ink-tertiary mt-0.5">Every unit, live status</div>
             </div>
             <Link href="/development-os/projects" className="text-[13px] text-accent hover:underline">
-              Projects →
+              Projects
             </Link>
           </div>
           <div className="flex flex-wrap gap-3 text-[12px] text-ink-tertiary mt-3">

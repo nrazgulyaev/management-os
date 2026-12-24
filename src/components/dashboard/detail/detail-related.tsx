@@ -16,7 +16,7 @@ export interface RelatedItem {
   glyph?: React.ReactNode;
   title: React.ReactNode;
   meta?: React.ReactNode;
-  /** Right-side accessory (e.g. small "Open →" button). */
+  /** Right-side accessory (e.g. small "Open" button). */
   accessory?: React.ReactNode;
 }
 

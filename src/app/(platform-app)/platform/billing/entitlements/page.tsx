@@ -4,6 +4,7 @@
  * (platform-app) super-admin layout, re-checked here.
  */
 
+import { showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
@@ -136,7 +137,7 @@ export default async function PlatformEntitlementsPage() {
                     </Badge>
                   </TD>
                   <TD className="tabular-nums">{e.hits}</TD>
-                  <TD className="text-sm">{e.lastAt.toISOString().slice(0, 16).replace("T", " ")}</TD>
+                  <TD className="text-sm">{showMoment(e.lastAt)}</TD>
                 </TR>
               ))
             )}

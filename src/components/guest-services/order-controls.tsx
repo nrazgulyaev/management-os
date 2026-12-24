@@ -51,11 +51,11 @@ export function OrderTransitionForm({
           ))}
         </select>
       </Field>
-      <Field label="Assign to (optional, app_user UUID)">
+      <Field label="Assign to (staff ID, optional)">
         <input
           name="assignedTo"
           className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-sm font-mono"
-          placeholder="user UUID"
+          placeholder="staff ID"
         />
       </Field>
       <Field

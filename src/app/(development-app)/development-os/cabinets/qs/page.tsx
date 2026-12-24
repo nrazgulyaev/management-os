@@ -232,9 +232,7 @@ export default async function QsPage() {
         </div>
         {varianceLines.length === 0 ? (
           <p className="empty-note">
-            No actuals recorded against BOQ lines yet. As deliveries and
-            installs post to boq_actuals, the variance-detector agent rolls
-            them up here and flags any line crossing 5% drift for QS sign-off.
+            No actual costs yet. As deliveries are recorded, lines that differ from the plan by more than 5% appear here for sign-off.
           </p>
         ) : (
           <div className="p-4 flex flex-col gap-2.5">

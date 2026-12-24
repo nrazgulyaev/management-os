@@ -103,7 +103,7 @@ export default async function VillaListingPage({ params }: { params: Promise<{ i
                 </div>
                 {p.cabinetUrl && (
                   <Button asChild variant="secondary" className="h-11">
-                    <a href={p.cabinetUrl} target="_blank" rel="noopener noreferrer">Open {p.name} ↗</a>
+                    <a href={p.cabinetUrl} target="_blank" rel="noopener noreferrer">Open {p.name}</a>
                   </Button>
                 )}
               </div>

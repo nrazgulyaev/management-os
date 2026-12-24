@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import * as React from "react";
 import { Table, THead, TBody, TR, TH, TD, TDNum } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -51,14 +52,14 @@ export function FinanceTable({
         ) : (
           rows.map((r) => (
             <TR key={r.id}>
-              <TD className="text-xs text-ink-tertiary tabular-nums">{r.date ?? "—"}</TD>
-              <TD className="text-ink-secondary text-sm">{r.scope}</TD>
+              <TD className="text-xs text-ink-tertiary tabular-nums">{showDate(r.date)}</TD>
+              <TD className="text-ink-secondary text-sm">{humanize(r.scope)}</TD>
               <TD>
-                <Badge tone="outline">{r.category}</Badge>
+                <Badge tone="outline">{humanize(r.category)}</Badge>
               </TD>
               <TD className="text-ink text-sm truncate max-w-md">{r.description}</TD>
               <TD>
-                <Badge tone={r.status === "posted" ? "success" : "neutral"}>{r.status}</Badge>
+                <Badge tone={r.status === "posted" ? "success" : "neutral"}>{humanize(r.status)}</Badge>
               </TD>
               <TDNum>{formatMoneyMinor(r.amountMinor, r.currency)}</TDNum>
               {voidKind && (

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { listVillas } from "@/features/villas/services";
 import {
@@ -383,7 +384,7 @@ export default async function PricingProductionView({
                 href={`/dashboard/pricing/rule-sets/${ruleSet.id}`}
                 className="font-mono text-[11px] text-ink-3 no-underline hover:text-ink"
               >
-                manage all rules →
+                manage all rules
               </Link>
             )}
           </div>
@@ -399,7 +400,7 @@ export default async function PricingProductionView({
                   className={`rule-row${d.disabled ? " is-disabled" : ""}${d.pinned ? " is-pinned" : ""}`}
                 >
                   <span className="rr-prio">{d.prio}</span>
-                  <span className={`rr-kind${d.kindClass ? ` ${d.kindClass}` : ""}`}>{d.kind}</span>
+                  <span className={`rr-kind${d.kindClass ? ` ${d.kindClass}` : ""}`}>{humanize(d.kind)}</span>
                   <span className="rr-cond">{d.cond}</span>
                   <span className="rr-effect">{d.effect}</span>
                   <span className="rr-delta">{d.delta}</span>

@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { redirect } from "next/navigation";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -66,7 +67,7 @@ export default async function NavPage() {
               <TBody>
                 {[...series].reverse().map((p) => (
                   <TR key={p.quarterEndDate}>
-                    <TD className="font-mono text-sm">{p.quarterEndDate}</TD>
+                    <TD className="font-mono text-sm">{showDate(p.quarterEndDate)}</TD>
                     <TD>{p.quarterLabel}</TD>
                     <TD className="text-right font-mono tabular-nums text-ink">
                       {fmtUsd(p.totalNavUsdMinor)}

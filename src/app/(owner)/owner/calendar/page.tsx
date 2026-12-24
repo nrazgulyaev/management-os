@@ -147,13 +147,13 @@ export default async function OwnerCalendarPage({
           <h2 className="owner-sec-title">{monthName(ym)}</h2>
           <div className="ml-auto flex items-center gap-2 flex-wrap">
             <Link href={`/owner/calendar?month=${prev}`} className="btn btn-ghost btn-sm">
-              ← {monthShort(prev)}
+              {monthShort(prev)}
             </Link>
             <Link href="/owner/calendar" className="btn btn-ghost btn-sm">
               Today
             </Link>
             <Link href={`/owner/calendar?month=${next}`} className="btn btn-ghost btn-sm">
-              {monthShort(next)} →
+              {monthShort(next)}
             </Link>
             <Link href="/owner/stays" className="btn btn-secondary btn-sm">
               All my stays

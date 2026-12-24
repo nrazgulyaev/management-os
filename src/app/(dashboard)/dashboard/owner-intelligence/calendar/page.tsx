@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import {
@@ -48,9 +49,7 @@ export default async function OwnerCalendarAdminPage() {
           </div>
           <h1>Owner calendar (admin)</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Same projection the owner sees, with admin links into bookings /
-            tasks. We never display raw guest contact info even on this page;
-            ops can drill into the source row from here.
+            What the owner sees, with links to bookings and tasks for your team. Guest contacts are hidden here too.
           </p>
         </div>
       </div>
@@ -61,11 +60,11 @@ export default async function OwnerCalendarAdminPage() {
       ) : (
         rows.map((row) => (
           <div key={row.villa.villaId}>
-            <div className="label mb-2.5">
+            <h2 className="section-title">
               {row.villa.projectName ?? "Villa"} ·{" "}
               {row.villa.villaName ?? row.villa.villaCode ?? "Villa"} · Owner{" "}
               {row.villa.ownerId.slice(0, 8)}… · {row.events.length} events
-            </div>
+            </h2>
             {row.events.length === 0 ? (
               <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-xs text-ink-tertiary">
                 Nothing scheduled.
@@ -86,9 +85,9 @@ export default async function OwnerCalendarAdminPage() {
                     {row.events.map((e) => (
                       <tr key={e.id}>
                         <td className="mono text-xs">
-                          {e.startDate}
+                          {showDate(e.startDate)}
                           {e.endDate !== e.startDate
-                            ? ` → ${e.endDate}`
+                            ? ` → ${showDate(e.endDate)}`
                             : ""}
                         </td>
                         <td>

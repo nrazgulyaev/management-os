@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -93,11 +94,7 @@ export default async function ProductivityPage() {
     <>
       <SectionHeading
         eyebrow="operations · time + output"
-        title={
-          <>
-            Per-trade <span className="text-amber italic">productivity</span>.
-          </>
-        }
+        title="Productivity by trade"
         subtitle="Logged hours and quantities aggregate into a rate per trade — the input that calibrates BOQ labour estimates on the next project."
         actions={
           <Link
@@ -105,7 +102,7 @@ export default async function ProductivityPage() {
             prefetch={false}
             className="btn btn-accent btn-sm"
           >
-            + Log entry
+            Log entry
           </Link>
         }
       />
@@ -120,7 +117,7 @@ export default async function ProductivityPage() {
         <Kpi
           label="Best rate"
           value={bestTrade ? bestTrade.averageRate.toFixed(3) : "—"}
-          sub={bestTrade ? `${bestTrade.trade} · ${bestTrade.unit}` : "no trades"}
+          sub={bestTrade ? `${humanize(bestTrade.trade)} · ${bestTrade.unit}` : "no trades"}
           tone={bestTrade ? "success" : undefined}
         />
         <Kpi

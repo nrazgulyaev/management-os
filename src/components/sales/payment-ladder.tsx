@@ -8,6 +8,7 @@
  * change via webhook from the bank reconciler.
  */
 
+import { humanize, showDate } from "@/lib/display";
 import * as React from "react";
 
 export type InstallmentStatus = "pending" | "due" | "paid" | "overdue";
@@ -47,17 +48,17 @@ export function PaymentLadder({ installments, totalIdr, className }: PaymentLadd
       <ol className="pl-stages">
         {installments.map((i) => (
           <li key={i.id} className={`pl-row pl-status-${i.status}`}>
-            <span className="pl-stage mono">{i.stage}</span>
+            <span className="pl-stage mono">{humanize(i.stage)}</span>
             <span className="pl-amount mono">{fmtIdr(i.amountIdr)}</span>
             <span className="pl-when mono">
-              {i.status === "paid" ? `paid ${i.paidAt}` : i.dueAt ? `due ${i.dueAt}` : "—"}
+              {i.status === "paid" ? `paid ${showDate(i.paidAt)}` : i.dueAt ? `due ${showDate(i.dueAt)}` : "—"}
             </span>
-            <span className={`pl-pill pl-pill-${i.status}`}>{i.status}</span>
+            <span className={`pl-pill pl-pill-${i.status}`}>{humanize(i.status)}</span>
           </li>
         ))}
       </ol>
       <footer className="pl-foot mono">
-        Settlement is webhook-only — no manual mark-paid (Critical UX rule 5).
+        The bank confirms the payment by itself; it can&apos;t be marked as paid by hand.
       </footer>
     </div>
   );

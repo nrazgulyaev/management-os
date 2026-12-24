@@ -219,7 +219,7 @@ export function NewBookingCta() {
             onClick={submit}
             disabled={!dirty}
           >
-            Continue →
+            Continue
           </button>
         </ModalFooter>
       </Modal>

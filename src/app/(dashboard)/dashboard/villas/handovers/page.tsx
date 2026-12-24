@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -68,7 +69,7 @@ export default async function IncomingHandoversPage() {
                 <div className="text-ink font-medium">{villaLabel(r.payload.villa)}</div>
                 <div className="text-[12px] text-ink-3">
                   from {r.counterpartyName} ·{" "}
-                  {new Date(r.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                  {showDate(r.createdAt)}
                 </div>
               </div>
               <div className="text-[13px] mt-1">
@@ -120,11 +121,11 @@ export default async function IncomingHandoversPage() {
                     <td className="text-xs">{r.counterpartyName}</td>
                     <td className="text-xs">{ownersSummary(r.payload.owners)}</td>
                     <td>
-                      <Badge tone={TONE[r.status] ?? "neutral"}>{r.status}</Badge>
+                      <Badge tone={TONE[r.status] ?? "neutral"}>{humanize(r.status)}</Badge>
                     </td>
                     <td className="text-xs text-ink-3">
                       {r.decidedAt
-                        ? new Date(r.decidedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
+                        ? showDate(r.decidedAt)
                         : "—"}
                     </td>
                   </tr>

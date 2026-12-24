@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -64,7 +65,7 @@ export default async function DisputeThreadPage({
           <Field label="Reason" value={t.reasonLabel} />
         </div>
         <div className="mt-4 flex items-center gap-2">
-          <HandoffBadge tone={resolved ? "soft" : "gold"}>{t.threadStatus}</HandoffBadge>
+          <HandoffBadge tone={resolved ? "soft" : "gold"}>{humanize(t.threadStatus)}</HandoffBadge>
           <span className="text-xs text-ink-tertiary">
             Owner-state: {t.ownerState}
             {!resolved && " · payout paused"}

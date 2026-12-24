@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Badge } from "@/components/ui/badge";
@@ -26,9 +27,7 @@ export default async function CategoriesPage() {
           </div>
           <h1>Categories</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Top-level groupings shown to guests in the catalog. Use the icon
-            and sort order to control how they render in
-            /stay/[token]/services.
+            Groups of services shown to guests. The sort order sets where they appear.
           </p>
         </div>
       </div>
@@ -80,7 +79,7 @@ export default async function CategoriesPage() {
                   <td className="num mono text-[12px]">{c.sortOrder}</td>
                   <td>
                     <Badge tone={c.status === "active" ? "success" : "neutral"}>
-                      {c.status}
+                      {humanize(c.status)}
                     </Badge>
                   </td>
                   <td className="num">

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { Forbidden } from "@/components/ui/state";
@@ -106,7 +107,7 @@ export default async function AttentionPage({
             <tbody>
               {shown.map((i) => (
                 <tr key={i.key}>
-                  <td><HandoffBadge tone={SEV_TONE[i.severity]}>{i.severity}</HandoffBadge></td>
+                  <td><HandoffBadge tone={SEV_TONE[i.severity]}>{humanize(i.severity)}</HandoffBadge></td>
                   <td>
                     <Link href={i.href} className="row-title">{i.title}</Link>
                     <div className="text-xs text-ink-3">{i.detail}</div>
@@ -145,7 +146,7 @@ export default async function AttentionPage({
                   <td className="text-xs text-ink-3">
                     {i.state.action === "dismissed"
                       ? "Dismissed"
-                      : `Snoozed until ${i.state.snoozedUntil?.toISOString().slice(0, 10)}`}
+                      : `Snoozed until ${showDate(i.state.snoozedUntil)}`}
                   </td>
                   <td><AttentionRowActions kind={i.kind} entityId={i.entityId} hidden /></td>
                 </tr>

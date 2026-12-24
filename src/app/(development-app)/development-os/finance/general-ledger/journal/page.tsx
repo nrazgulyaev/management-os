@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
@@ -45,13 +46,13 @@ export default async function JournalPage({
               </Link>{" "}
               / Journal
             </div>
-            <h1>Journal.</h1>
+            <h1>Journal</h1>
           </div>
         </div>
         <EmptyState
           title="The journal runs against the database"
           description="Database connection not configured. Contact support."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       </DevelopmentShell>
     );
@@ -90,10 +91,7 @@ export default async function JournalPage({
             </Link>{" "}
             / Journal
           </div>
-          <h1>
-            Journal of entries.{" "}
-            <span className="text-[var(--amber-ink,var(--amber))]">Every line balanced.</span>
-          </h1>
+          <h1>Journal</h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
             Every operation is a balanced entry (debits = credits) with its
             per-account lines, provenance, and posted status. The trial
@@ -106,13 +104,13 @@ export default async function JournalPage({
             href="/development-os/finance/general-ledger"
             className="btn btn-secondary btn-sm"
           >
-            ← Trial balance
+            Trial balance
           </Link>
           <Link
             href="/development-os/finance/general-ledger"
             className="btn btn-amber btn-sm"
           >
-            + Journal entry
+            Journal entry
           </Link>
         </div>
       </div>
@@ -186,12 +184,12 @@ export default async function JournalPage({
                   return (
                     <tr key={e.id}>
                       <td className="mono text-[11px] text-[var(--ink-4)]">
-                        {e.entryDate}
+                        {showDate(e.entryDate)}
                       </td>
                       <td>
                         <div className="font-medium">{e.memo ?? "—"}</div>
                         <HandoffBadge tone={statusTone(e.status)}>
-                          {e.status}
+                          {humanize(e.status)}
                         </HandoffBadge>
                       </td>
                       <td
@@ -216,7 +214,7 @@ export default async function JournalPage({
                             rowSpan={span}
                             className="align-top mono text-[11px] text-[var(--ink-4)]"
                           >
-                            {e.entryDate}
+                            {showDate(e.entryDate)}
                           </td>
                         )}
                         {i === 0 && (
@@ -226,7 +224,7 @@ export default async function JournalPage({
                             </div>
                             <div className="mt-[5px]">
                               <HandoffBadge tone={statusTone(e.status)}>
-                                {e.status}
+                                {humanize(e.status)}
                               </HandoffBadge>
                             </div>
                           </td>
@@ -286,7 +284,7 @@ export default async function JournalPage({
                 href={`/development-os/finance/general-ledger/journal?page=${journal.page - 1}`}
                 className="btn btn-secondary btn-sm"
               >
-                ← Newer
+                Newer
               </Link>
             )}
             <span className="label">
@@ -297,7 +295,7 @@ export default async function JournalPage({
                 href={`/development-os/finance/general-ledger/journal?page=${journal.page + 1}`}
                 className="btn btn-secondary btn-sm"
               >
-                Older →
+                Older
               </Link>
             )}
           </div>

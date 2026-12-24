@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge, Kpi } from "@/components/dashboard/primitives";
 import {
@@ -94,14 +95,14 @@ export default async function FrontOfficeWatchPage() {
                       <td className="row-title">{t.villaCode ?? "—"}</td>
                       <td className="text-ink-2">{t.guestDisplay}</td>
                       <td>
-                        <HandoffBadge tone="warn">{t.readinessStatus}</HandoffBadge>
+                        <HandoffBadge tone="warn">{humanize(t.readinessStatus)}</HandoffBadge>
                       </td>
                       <td className="num">
                         <Link
                           href="/dashboard/front-office/arrivals"
                           className="text-xs text-ink-2 hover:text-accent"
                         >
-                          Arrivals →
+                          Arrivals
                         </Link>
                       </td>
                     </tr>
@@ -138,8 +139,8 @@ export default async function FrontOfficeWatchPage() {
                     <tr key={v.bookingId}>
                       <td className="row-title">{v.guestName ?? "—"}</td>
                       <td className="text-ink-2">{v.villaCode ?? "—"}</td>
-                      <td className="num text-ink-2">{v.expiresAt ?? "—"}</td>
-                      <td className="num text-ink-3">{v.checkOut}</td>
+                      <td className="num text-ink-2">{showDate(v.expiresAt)}</td>
+                      <td className="num text-ink-3">{showDate(v.checkOut)}</td>
                       <td>
                         <HandoffBadge tone={v.severity === "expired" ? "danger" : "warn"}>
                           {v.severity === "expired" ? "expired" : "expires during stay"}
@@ -182,14 +183,14 @@ export default async function FrontOfficeWatchPage() {
                         <HandoffBadge tone="gold">VIP</HandoffBadge>
                       </td>
                       <td className="text-ink-2">{v.villaCode ?? "—"}</td>
-                      <td className="num text-ink-3">{v.checkIn}</td>
+                      <td className="num text-ink-3">{showDate(v.checkIn)}</td>
                       <td className="text-ink-2">{v.notes ?? "—"}</td>
                       <td className="num">
                         <Link
                           href="/dashboard/front-office/arrivals"
                           className="text-xs text-ink-2 hover:text-accent"
                         >
-                          Arrivals →
+                          Arrivals
                         </Link>
                       </td>
                     </tr>

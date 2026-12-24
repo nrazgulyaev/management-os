@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -36,10 +37,7 @@ export default async function MaterialDeliveriesPage() {
           </div>
           <h1>Material deliveries</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Receipt events tied to vendor POs. Each delivery captures quality
-            check status and line-by-line received quantities; the
-            recordMaterialDelivery action atomically updates
-            po_lines.quantity_delivered.
+            Deliveries for supplier orders, with quality checks and received quantities line by line.
           </p>
         </div>
         <div className="actions">
@@ -53,15 +51,15 @@ export default async function MaterialDeliveriesPage() {
       </div>
 
       {!db ? (
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       ) : list.length === 0 ? (
         <EmptyState
           title="No deliveries recorded"
-          description="Use the recordMaterialDelivery action to add the first."
+          description="Record the first delivery from an order."
         />
       ) : (
         <div>
-          <div className="label mb-2.5">{`All deliveries · ${list.length} events`}</div>
+          <h2 className="section-title">{`All deliveries · ${list.length} events`}</h2>
           <Table>
             <THead>
               <TR>
@@ -95,7 +93,7 @@ export default async function MaterialDeliveriesPage() {
                   </TD>
                   <TD className="text-sm">{d.vendorLegalName}</TD>
                   <TD className="text-xs">{d.projectName ?? "—"}</TD>
-                  <TD className="text-xs">{d.deliveryDate}</TD>
+                  <TD className="text-xs">{showDate(d.deliveryDate)}</TD>
                   <TDNum>{d.lineCount}</TDNum>
                   <TD>
                     <HandoffBadge

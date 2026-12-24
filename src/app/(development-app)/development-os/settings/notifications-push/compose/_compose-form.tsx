@@ -12,6 +12,7 @@
  * dispatch log.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form-shell";
@@ -180,7 +181,7 @@ export function ComposePushForm({
                 <option key={s.id} value={s.id}>
                   {s.deviceLabel ?? "Unnamed device"}
                   {s.userFullName ? ` — ${s.userFullName}` : ""}
-                  {s.deviceType ? ` (${s.deviceType})` : ""}
+                  {s.deviceType ? ` (${humanize(s.deviceType)})` : ""}
                 </option>
               ))}
           </select>

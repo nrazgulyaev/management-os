@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Ruler } from "lucide-react";
@@ -54,7 +55,7 @@ export default async function BoqListPage() {
             <h1>Bill of Quantities</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -102,9 +103,7 @@ export default async function BoqListPage() {
       </header>
 
       <p className="text-ink-secondary text-sm max-w-3xl -mt-4 leading-relaxed">
-        Hierarchical line-item documents per project/villa with version history.
-        Line totals are DB-computed (GENERATED STORED); section subtotals +
-        document totals recompute atomically when items change.
+        Estimates by project and villa, with every version kept. Totals update as you edit lines.
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -177,7 +176,7 @@ export default async function BoqListPage() {
                       <td className="unit">{d.versionLabel}</td>
                       <td>
                         <HandoffBadge tone={STATUS_TONE[d.status] ?? undefined}>
-                          {d.status}
+                          {humanize(d.status)}
                         </HandoffBadge>
                       </td>
                       <td className="num amount">

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -100,7 +101,7 @@ export default async function JourneyRulesList() {
                     {r.offsetMinutes}m
                   </td>
                   <td className="text-[12px] text-ink-3">
-                    {r.suggestionType ?? "—"}
+                    {humanize(r.suggestionType) ?? "—"}
                   </td>
                   <td>
                     <Badge
@@ -112,7 +113,7 @@ export default async function JourneyRulesList() {
                             : "neutral"
                       }
                     >
-                      {r.status}
+                      {humanize(r.status)}
                     </Badge>
                   </td>
                 </tr>

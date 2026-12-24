@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { brandedPageTitle } from "@/lib/branding/portal-metadata";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
@@ -187,7 +188,7 @@ export default async function PortalDistributionsPage() {
               <p className="text-[13px] leading-relaxed text-ink-3">
                 {list[0].projectName ?? "Company-wide"} ·{" "}
                 {DISTRIBUTION_TYPE_LABEL[list[0].distributionType]} · effective{" "}
-                {list[0].effectiveDate}
+                {showDate(list[0].effectiveDate)}
               </p>
             </div>
             <div className="flex items-center gap-3">

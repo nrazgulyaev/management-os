@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -44,7 +45,7 @@ export default async function MarketingConnectionDetailPage({
             <h1>Connection detail</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -93,14 +94,14 @@ export default async function MarketingConnectionDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
             <Stat
               label="Status"
               value={
                 <HandoffBadge tone={STATUS_TONE[conn.status] ?? "soft"}>
-                  {conn.status}
+                  {humanize(conn.status)}
                 </HandoffBadge>
               }
             />
@@ -115,7 +116,7 @@ export default async function MarketingConnectionDetailPage({
               label="Last sync result"
               value={
                 <span className="text-sm">
-                  {conn.lastSyncStatus ?? "—"}
+                  {humanize(conn.lastSyncStatus) ?? "—"}
                   {conn.lastSyncRecordsPulled != null && (
                     <span className="text-stone-500 ml-1">
                       · {conn.lastSyncRecordsPulled} rows
@@ -138,7 +139,7 @@ export default async function MarketingConnectionDetailPage({
       </div>
 
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Sync configuration</div>
+        <h2 className="section-title">Sync configuration</h2>
         <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Stat
@@ -158,7 +159,7 @@ export default async function MarketingConnectionDetailPage({
               value={
                 <span className="text-sm">
                   {conn.connectedAt
-                    ? conn.connectedAt.toISOString().slice(0, 10)
+                    ? showDate(conn.connectedAt)
                     : "—"}
                 </span>
               }

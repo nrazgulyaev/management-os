@@ -27,7 +27,7 @@ export default async function AccountingExportPage({
     return (
       <DevelopmentShell>
         <div className="page-header"><div className="left"><h1>Accounting export</h1></div></div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }

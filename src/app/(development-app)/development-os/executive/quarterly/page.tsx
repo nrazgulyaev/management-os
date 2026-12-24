@@ -66,7 +66,7 @@ export default async function ExecutiveQuarterlyPage() {
         <RangeHeader title="Executive" emphasis="· quarterly" sub="" />
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -238,7 +238,7 @@ export default async function ExecutiveQuarterlyPage() {
               href="/development-os/risk-radar"
               className="text-accent hover:underline"
             >
-              Open risk radar →
+              Open risk radar
             </Link>
           </p>
 

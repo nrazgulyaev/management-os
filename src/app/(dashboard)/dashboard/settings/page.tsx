@@ -166,7 +166,7 @@ export default async function SettingsPage() {
     },
     {
       icon: <KeyRound className="w-4 h-4" strokeWidth={1.7} />,
-      label: "Supabase Auth",
+      label: "Sign-in",
       value: authOn ? "Connected" : "Not configured",
       badge: authOn ? "badge-ok" : "badge-warn",
       hint: authOn
@@ -211,7 +211,7 @@ export default async function SettingsPage() {
       label: "Demo mode flag",
       value: isDemoMode() ? "Enabled" : "Disabled",
       badge: isDemoMode() ? "badge-gold" : "badge-soft",
-      hint: "NEXT_PUBLIC_ENABLE_DEMO_MODE controls demo banners.",
+      hint: "Demo notices can be switched off by your administrator.",
     },
   ];
 
@@ -219,9 +219,7 @@ export default async function SettingsPage() {
     <>
       <div className="section-heading">
         <div className="eyebrow label">System · configuration + identity</div>
-        <h1>
-          Workspace <em>settings</em>.
-        </h1>
+        <h1>Settings</h1>
         <p>
           System configuration, identity, billing and operational health for the
           workspace — tune the system to your house.
@@ -384,7 +382,7 @@ export default async function SettingsPage() {
           log.
         </p>
         <Link href="/dashboard/audit" className="btn btn-secondary btn-sm">
-          Open audit log →
+          Open audit log
         </Link>
       </div>
 
@@ -397,7 +395,7 @@ export default async function SettingsPage() {
           href="/dashboard/settings/support"
           className="btn btn-secondary btn-sm"
         >
-          Platform support →
+          Platform support
         </Link>
       </div>
     </>

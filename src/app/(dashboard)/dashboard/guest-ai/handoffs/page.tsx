@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -70,9 +71,7 @@ export default async function HandoffsListPage({
           </div>
           <h1>Handoffs</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Every Ask-human / Report-to-staff escalation from
-            /stay/[token]/concierge. Each row links to the underlying
-            service_requests row that ops actually works.
+            Guests who asked for a person or reported a problem. Each row opens the request your team works on.
           </p>
         </div>
         <div className="actions">
@@ -80,7 +79,7 @@ export default async function HandoffsListPage({
             href="/dashboard/guest-ai/handoffs/metrics"
             className="btn btn-secondary btn-sm"
           >
-            SLA metrics →
+            SLA metrics
           </Link>
         </div>
       </div>
@@ -143,12 +142,10 @@ export default async function HandoffsListPage({
               rows.map((h) => (
                 <tr key={h.id}>
                   <td className="mono text-[11px] text-ink-4 tabular-nums whitespace-nowrap">
-                    {new Date(h.createdAt)
-                      .toISOString()
-                      .slice(0, 16)
-                      .replace("T", " ")}
+                    {showMoment(new Date(h.createdAt)
+                      )}
                   </td>
-                  <td className="text-[12px] text-ink-3">{h.handoffType}</td>
+                  <td className="text-[12px] text-ink-3">{humanize(h.handoffType)}</td>
                   <td className="text-[12px] text-ink-3">
                     <span className="mono">{h.villaCode ?? "—"}</span>
                     {h.bookingCode && (
@@ -162,7 +159,7 @@ export default async function HandoffsListPage({
                   </td>
                   <td>
                     <Badge tone={PRIORITY_TONES[h.priority] ?? "neutral"}>
-                      {h.priority}
+                      {humanize(h.priority)}
                     </Badge>
                   </td>
                   <td>

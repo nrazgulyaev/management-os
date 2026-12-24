@@ -218,7 +218,7 @@ export function RuleSetSettingsForm({
         </div>
       </div>
       <div className="field">
-        <span className="field-label">Base rate · minor units</span>
+        <span className="field-label">Base rate, in cents</span>
         <input className="input" name="baseRateMinor" type="number" defaultValue={baseRateMinor} />
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -418,9 +418,9 @@ export function AddRuleEditor({ ruleSetId }: { ruleSetId: string }) {
                 <span className="field-label">Commission model · optional</span>
                 <select className="select" name="commissionModel" defaultValue="">
                   <option value="">—</option>
-                  <option value="channel_collects">channel_collects</option>
-                  <option value="hotel_collects">hotel_collects</option>
-                  <option value="commission_on_gross">commission_on_gross</option>
+                  <option value="channel_collects">The channel collects</option>
+                  <option value="hotel_collects">You collect</option>
+                  <option value="commission_on_gross">Commission on the full price</option>
                   <option value="none">none</option>
                 </select>
               </div>
@@ -533,7 +533,7 @@ export function AddRuleEditor({ ruleSetId }: { ruleSetId: string }) {
               )}
               {modifierType === "fixed" && (
                 <div className="field">
-                  <span className="field-label">Amount · minor units, negative = discount</span>
+                  <span className="field-label">Amount in cents, negative = discount</span>
                   <input
                     className="input"
                     name="modifierAmountMinor"

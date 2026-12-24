@@ -20,6 +20,7 @@
  *     saved (encrypted) WhatsApp creds driving the runtime.
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import {
   Banknote,
@@ -87,7 +88,7 @@ const CATALOG_META: Record<
   twilio_messaging: {
     name: "WhatsApp / Twilio messaging",
     description:
-      "Per-org WhatsApp Business number + Twilio fallback driving the runtime.",
+      "Your WhatsApp Business number, with Twilio as a backup.",
     icon: <MessageSquare className="w-5 h-5" />,
     scope: "per-org",
     configureHref: "/development-os/settings/whatsapp",
@@ -116,7 +117,7 @@ const CATALOG_META: Record<
   },
   document_storage: {
     name: "Document storage",
-    description: "Supabase Storage. R2 / S3 migration planned, not shipped.",
+    description: "File storage for photos and documents.",
     icon: <Package className="w-5 h-5" />,
     scope: "platform",
     configureHref: "/dashboard/system/storage",
@@ -138,7 +139,7 @@ const CATALOG_META: Record<
   credential_kms: {
     name: "Credential KMS",
     description:
-      "AES-256-GCM platform secret encrypting every per-org credential.",
+      "Key that encrypts every connected account.",
     icon: <Banknote className="w-5 h-5" />,
     scope: "platform",
   },
@@ -212,7 +213,7 @@ export default async function IntegrationsHubPage() {
             ) : (
               <>
                 <p className="text-[13px] text-ink-3">
-                  Airbnb, Booking.com and others are reached through {channelAccount.provider ?? "Channex"}, a channel connection
+                  Airbnb, Booking.com and others are reached through {humanize(channelAccount.provider) ?? "Channex"}, a channel connection
                   service. Your company needs its own account there. The key is stored encrypted and is never shown again.
                 </p>
                 <dl className="ch-counts">
@@ -263,8 +264,8 @@ export default async function IntegrationsHubPage() {
             </span>
             <span className="text-[12.5px] text-ink-3">
               {kmsReady
-                ? "All per-org credentials are sealed AES-256-GCM at rest via the platform KMS."
-                : "STAY_LINK_KMS_SECRET is unset — per-org credentials would fall back to plaintext. Set it before connecting integrations."}
+                ? "All connected accounts are stored encrypted."
+                : "The encryption key is not set. Ask your administrator to set it before connecting accounts."}
             </span>
           </div>
         </div>
@@ -273,13 +274,11 @@ export default async function IntegrationsHubPage() {
           {orgMessagingConnected ? (
             <span>
               This org has saved WhatsApp credentials
-              {messagingFromNumber ? ` (${messagingFromNumber})` : ""} — encrypted
-              and driving the runtime.
+              {messagingFromNumber ? ` (${messagingFromNumber})` : ""} — stored encrypted and in use.
             </span>
           ) : (
             <span>
-              No per-org WhatsApp credentials saved — messaging falls back to env
-              or the dry-run provider.
+              WhatsApp is not connected; messages use the platform&apos;s number or test mode.
             </span>
           )}
         </div>
@@ -291,7 +290,7 @@ export default async function IntegrationsHubPage() {
         <SectionHeading
           eyebrow="Catalog"
           title={<>All external services</>}
-          subtitle="Every platform integration with its truthful trust tier and a real test-connection. A present API key is never enough for a green badge — the runtime has to genuinely call the upstream."
+          subtitle="All connected services, their real state and a test for each one."
         />
         <div className="grid grid-cols-1 gap-[14px] md:grid-cols-2 lg:grid-cols-3">
           {trust.map((t) => {

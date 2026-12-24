@@ -173,7 +173,7 @@ export function NewCapitalCallModal({
       <ModalFooter help={step === STEPS.length - 1 ? "⌘ + Enter to issue" : undefined}>
         {step > 0 && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStep(step - 1)}>
-            ← Back
+            Back
           </button>
         )}
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenChange(false)}>
@@ -186,7 +186,7 @@ export function NewCapitalCallModal({
             onClick={() => setStep(step + 1)}
             disabled={step === 0 && (!projectId || totalUsd <= 0)}
           >
-            Next →
+            Next
           </button>
         ) : (
           <button

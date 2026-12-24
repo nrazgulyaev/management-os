@@ -110,7 +110,7 @@ export function OwnerStayPolicyForm({
           <Field label="Compensation %">
             <input type="number" name="compensationPercent" min={0} max={100} step={0.5} className={inputCls} />
           </Field>
-          <Field label="Fixed compensation (minor units)">
+          <Field label="Fixed compensation (in cents)">
             <input type="number" name="fixedCompensationMinor" min={0} className={inputCls} />
           </Field>
         </div>
@@ -124,7 +124,7 @@ export function OwnerStayPolicyForm({
           </select>
         </Field>
 
-        <Field label="Fixed operational cost (minor units)">
+        <Field label="Fixed operating cost (in cents)">
           <input type="number" name="fixedOperationalCostMinor" min={0} className={inputCls} />
         </Field>
       </FormShell>

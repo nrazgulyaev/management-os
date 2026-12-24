@@ -23,7 +23,7 @@ export default async function QsCostAnalystPage() {
             <h1>QS Cost Analyst</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -54,7 +54,7 @@ export default async function QsCostAnalystPage() {
       </div>
       <RunAgentButton agentKey="qs_cost_analyst" />
       <div>
-        <div className="label mb-2.5">{`${rows.length} output(s)`}</div>
+        <h2 className="section-title">Results</h2>
         <AgentOutputsTable
           rows={rows}
           detailHrefBase="/development-os/ai-agents/qs-cost-analyst/outputs"

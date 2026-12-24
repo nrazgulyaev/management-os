@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -42,7 +43,7 @@ export default async function ChangeOrdersPage({
             <h1>Change orders</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -116,7 +117,7 @@ export default async function ChangeOrdersPage({
         />
       ) : (
         <div className="mt-[18px]">
-          <div className="label mb-2.5">Log</div>
+          <h2 className="section-title">Log</h2>
           <Table>
             <THead>
               <TR>
@@ -142,7 +143,7 @@ export default async function ChangeOrdersPage({
                     </Link>
                   </TD>
                   <TD className="text-sm">{c.title}</TD>
-                  <TD className="text-xs">{c.initiatedByType}</TD>
+                  <TD className="text-xs">{humanize(c.initiatedByType)}</TD>
                   <TDNum
                     className={
                       Number(c.costImpactMinor) > 0
@@ -170,7 +171,7 @@ export default async function ChangeOrdersPage({
                   </TDNum>
                   <TD>
                     <HandoffBadge tone={STATUS_TONE[c.status] ?? "soft"}>
-                      {c.status}
+                      {humanize(c.status)}
                     </HandoffBadge>
                   </TD>
                   <TD className="text-xs">
@@ -182,7 +183,7 @@ export default async function ChangeOrdersPage({
                           ? "Not applied"
                           : "-"}
                   </TD>
-                  <TD className="text-xs">{c.requestedAt}</TD>
+                  <TD className="text-xs">{showDate(c.requestedAt)}</TD>
                 </TR>
               ))}
             </TBody>

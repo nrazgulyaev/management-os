@@ -92,10 +92,12 @@ test("every /stay/demo subroute file exists", () => {
 });
 
 test("/stay/demo home links to every subroute", () => {
-  const body = read("src/app/(guest)/stay/demo/page.tsx");
+  // The demo uses the same home and navigation as a real stay.
+  assert.match(read("src/app/(guest)/stay/demo/page.tsx"), /<StayHome\s+basePath="\/stay\/demo"/);
+  const body = read("src/components/stay/stay-home.tsx") + read("src/components/layout/stay-shell-frame.tsx");
   for (const r of STAY_DEMO_SUBROUTES) {
     assert.ok(
-      body.includes(`/stay/demo/${r}`),
+      body.includes(`/${r}`),
       `home page should link to /stay/demo/${r}`,
     );
   }

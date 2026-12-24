@@ -47,10 +47,7 @@ export default async function FinanceBridgePage() {
           </div>
           <h1>Owner stay finance bridge</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Bridge approved/completed owner stays into management_fee_lines
-            (compensation) + expense_lines (operational cost). Idempotent —
-            re-running never duplicates rows. Locked statement periods are
-            skipped automatically.
+            Send approved owner stays to finance: compensation and operating costs. Closed periods are skipped, and nothing is added twice.
           </p>
         </div>
         <div className="actions">
@@ -74,9 +71,9 @@ export default async function FinanceBridgePage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Pending · {pendingBridge.length} approved/completed stays
-        </div>
+        </h2>
         {pendingBridge.length === 0 ? (
           <Card padding="default">
             <p className="empty-note">
@@ -118,7 +115,7 @@ export default async function FinanceBridgePage() {
                         href={`/dashboard/owner-stays/requests/${r.id}`}
                         className="text-xs text-ink hover:underline underline-offset-4"
                       >
-                        Detail →
+                        Detail
                       </Link>
                     </td>
                   </tr>
@@ -130,7 +127,7 @@ export default async function FinanceBridgePage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Bridged · {bridged.length} rows</div>
+        <h2 className="section-title">Bridged · {bridged.length} rows</h2>
         {bridged.length === 0 ? (
           <Card padding="default">
             <p className="empty-note">
@@ -143,13 +140,11 @@ export default async function FinanceBridgePage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Skipped — locked period · {skippedLocked.length} rows
-        </div>
+        </h2>
         <p className="text-[13px] text-ink-3 mt-2 mb-2.5 max-w-[680px]">
-          Waiting for the statement period to reopen, or for an admin to record
-          a finance_adjustment manually. Re-running the bridge will retry once
-          the period is open again.
+          Waiting for the statement period to reopen, or for a manual adjustment. Try again once the period is open.
         </p>
         {skippedLocked.length === 0 ? (
           <p className="text-[13px] text-ink-3">None.</p>
@@ -159,9 +154,9 @@ export default async function FinanceBridgePage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Skipped — no charge · {skippedNoCharge.length} rows
-        </div>
+        </h2>
         {skippedNoCharge.length === 0 ? (
           <p className="text-[13px] text-ink-3">None.</p>
         ) : (
@@ -171,7 +166,7 @@ export default async function FinanceBridgePage() {
 
       {failed.length > 0 && (
         <div>
-          <div className="label mb-2.5">Failed · {failed.length} rows</div>
+          <h2 className="section-title">Failed · {failed.length} rows</h2>
           <BridgeTable rows={failed} statusTones={STATUS_TONES} />
         </div>
       )}
@@ -218,7 +213,7 @@ function BridgeTable({
                   href={`/dashboard/owner-stays/requests/${r.ownerStayRequestId}`}
                   className="text-xs text-ink hover:underline underline-offset-4"
                 >
-                  Request →
+                  Request
                 </Link>
               </td>
             </tr>

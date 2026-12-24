@@ -9,8 +9,8 @@ import { PlatformShell } from "@/components/layout/platform-shell";
 
 export const metadata: Metadata = {
   title: {
-    default: "Arconique Platform Admin OS",
-    template: "%s · Arconique Platform Admin OS",
+    default: "Arconique platform",
+    template: "%s · Arconique platform",
   },
 };
 
@@ -39,12 +39,7 @@ export const metadata: Metadata = {
  * bypass `enforceProductAccess()` entirely and gate purely on
  * super_admin role.
  *
- * The body is wrapped in `PlatformShell`, which stamps
- * `data-product="platform"` + `data-surface="platform-os"` (the dark
- * operator-console palette — pixel-platform-console) so the platform-admin
- * pages resolve the dark DS chrome instead of falling through to bare
- * :root tokens, and mounts the console sidebar over the real /platform/*
- * routes. Pages still carry their own PageHeader.
+ * `PlatformShell` draws the side menu and the page frame.
  */
 export default async function PlatformAppLayout({
   children,
@@ -65,7 +60,7 @@ export default async function PlatformAppLayout({
     if (ctx.mode === "demo") {
       return (
         <PlatformShell>
-          <main className="min-h-screen bg-canvas">
+          <main className="platform-main">
             <ImpersonationBanner />
             {children}
           </main>
@@ -82,7 +77,7 @@ export default async function PlatformAppLayout({
 
     return (
       <PlatformShell>
-        <main className="min-h-screen bg-canvas">
+        <main className="platform-main">
           <ImpersonationBanner />
           {children}
         </main>

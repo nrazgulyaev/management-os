@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -73,7 +74,7 @@ export default async function DocumentExtractionsPage({
             </p>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -119,10 +120,7 @@ export default async function DocumentExtractionsPage({
           <h1>Document extractions</h1>
           <div className="label mt-2">{`${rows.length} extractions · ${pending} awaiting review`}</div>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            The AI agent extracts structured data from uploaded receipts,
-            invoices, and delivery notes. Every extraction lands here for HITL
-            review — nothing creates a transaction or delivery without your
-            explicit approval.
+            AI reads uploaded receipts, invoices and delivery notes. Nothing is recorded until you approve it.
           </p>
         </div>
         <div className="actions">
@@ -164,7 +162,7 @@ export default async function DocumentExtractionsPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Inbox</div>
+        <h2 className="section-title">Inbox</h2>
         {rows.length === 0 ? (
           <EmptyState
             title="No extractions yet"
@@ -191,10 +189,8 @@ export default async function DocumentExtractionsPage({
               {rows.map((r) => (
                 <TR key={r.id}>
                   <TD className="text-xs whitespace-nowrap">
-                    {new Date(r.generatedAt)
-                      .toISOString()
-                      .slice(0, 19)
-                      .replace("T", " ")}
+                    {showMoment(new Date(r.generatedAt)
+                      )}
                   </TD>
                   <TD className="text-sm">
                     <Link
@@ -204,7 +200,7 @@ export default async function DocumentExtractionsPage({
                       {r.documentTitle || "(untitled)"}
                     </Link>
                   </TD>
-                  <TD className="text-xs">{r.documentType}</TD>
+                  <TD className="text-xs">{humanize(r.documentType)}</TD>
                   <TD className="text-xs">{r.detectedLanguage ?? "—"}</TD>
                   <TD>
                     {r.detectedQuality ? (
@@ -222,7 +218,7 @@ export default async function DocumentExtractionsPage({
                   </TD>
                   <TD>
                     <HandoffBadge tone={HANDOFF_TONE[STATUS_TONE[r.status] ?? "neutral"]}>
-                      {r.status}
+                      {humanize(r.status)}
                     </HandoffBadge>
                   </TD>
                 </TR>

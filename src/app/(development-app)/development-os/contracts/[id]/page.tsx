@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -249,7 +250,7 @@ export default async function ContractDetailPage({
             Child contracts · {detail.contracts.length}
           </span>
           <span className="text-[11px] text-ink-3 max-w-md text-right">
-            The group flips to fully_signed only when every child reaches signed.
+            The group counts as signed only when every contract in it is signed.
           </span>
         </div>
         <div className="card overflow-hidden">
@@ -356,7 +357,7 @@ export default async function ContractDetailPage({
                       {m.name}
                     </span>
                     <span className="text-[11px] text-ink-3">
-                      {m.collectionPercent}% · trigger: {m.triggerType}
+                      {m.collectionPercent}% · trigger: {humanize(m.triggerType)}
                       {m.triggerValue != null ? ` (${m.triggerValue})` : ""}
                     </span>
                   </div>

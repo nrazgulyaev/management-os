@@ -8,6 +8,7 @@
  * the (platform-app) layout. No mutations on this page.
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, ShieldAlert, ShieldCheck } from "lucide-react";
@@ -284,7 +285,7 @@ export default async function PlatformUsersPage({
                   </TD>
                   <TD>
                     <Badge tone={STATUS_TONE[u.status] ?? "neutral"}>
-                      {u.status}
+                      {humanize(u.status)}
                     </Badge>
                   </TD>
                   <TD className="text-sm tabular-nums text-ink-secondary">

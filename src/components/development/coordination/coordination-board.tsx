@@ -13,6 +13,7 @@
  * go through the permission-gated server actions in coordination-actions.ts.
  */
 
+import { humanize } from "@/lib/display";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, MapPin, Plus, X, PencilRuler } from "lucide-react";
@@ -352,7 +353,7 @@ export function CoordinationBoard({
                       <span className="font-mono text-[11px] text-ink-tertiary">
                         {item.ref}
                       </span>
-                      <Badge tone={item.statusTone}>{item.status}</Badge>
+                      <Badge tone={item.statusTone}>{humanize(item.status)}</Badge>
                       {item.pinId ? (
                         <Badge tone="neutral">pinned</Badge>
                       ) : placeMode && pendingPin ? (
@@ -368,7 +369,7 @@ export function CoordinationBoard({
                       <div className="mt-1 flex items-center gap-2 flex-wrap font-mono text-[10.5px] text-ink-tertiary">
                         {item.assigneeName && <span>{item.assigneeName}</span>}
                         {item.severity && (
-                          <span className="uppercase">{item.severity}</span>
+                          <span className="uppercase">{humanize(item.severity)}</span>
                         )}
                         {item.dueDate && (
                           <span

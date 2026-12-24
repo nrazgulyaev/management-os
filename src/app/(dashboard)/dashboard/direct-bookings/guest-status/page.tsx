@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listAdminSnapshots } from "@/features/direct-booking/guest-messages";
@@ -75,7 +76,7 @@ export default async function GuestStatusOverviewPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Snapshots · {snapshots.length} total</div>
+        <h2 className="section-title">Snapshots · {snapshots.length} total</h2>
         <Card padding="none" overflowHidden>
           <table className="data">
             <thead>
@@ -99,7 +100,7 @@ export default async function GuestStatusOverviewPage() {
                   </td>
                   <td className="text-xs">{s.headline}</td>
                   <td className="mono tabular-nums text-xs">
-                    {s.checkIn} → {s.checkOut}
+                    {showDate(s.checkIn)} → {showDate(s.checkOut)}
                   </td>
                   <td className="text-[11px] text-ink-tertiary">
                     {s.updatedAt.slice(0, 16).replace("T", " ")}
@@ -109,7 +110,7 @@ export default async function GuestStatusOverviewPage() {
                       href={`/dashboard/direct-bookings/guest-status/${s.id}`}
                       className="text-xs text-ink hover:underline underline-offset-4"
                     >
-                      Open →
+                      Open
                     </Link>
                   </td>
                 </tr>

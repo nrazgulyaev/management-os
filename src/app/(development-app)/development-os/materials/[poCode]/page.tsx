@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -54,7 +55,7 @@ export default async function MaterialPoDetailPage({
             <h1>Material PO</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -78,9 +79,9 @@ export default async function MaterialPoDetailPage({
           <div className="page-header-meta">
             <span>vendor {po.vendorLegalName}</span>
             <span>·</span>
-            <span>ordered {po.orderDate}</span>
+            <span>ordered {showDate(po.orderDate)}</span>
             <span>·</span>
-            <span>expected {po.expectedDeliveryDate ?? "—"}</span>
+            <span>expected {showDate(po.expectedDeliveryDate)}</span>
             <span>·</span>
             <span>total {formatUsdMinor(BigInt(po.totalAmountUsdMinor))}</span>
           </div>
@@ -90,7 +91,7 @@ export default async function MaterialPoDetailPage({
             href={`/development-os/materials/${po.poCode}/deliveries/new`}
             className="btn btn-accent btn-sm"
           >
-            + Record delivery
+            Record delivery
           </Link>
           <Link href="/development-os/materials" className="btn btn-dark btn-sm">
             <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
@@ -151,7 +152,7 @@ export default async function MaterialPoDetailPage({
                             {l.materialName}
                             {l.materialCategory ? (
                               <span className="block text-xs text-ink-tertiary font-normal">
-                                {l.materialCategory}
+                                {humanize(l.materialCategory)}
                               </span>
                             ) : null}
                           </td>
@@ -203,7 +204,7 @@ export default async function MaterialPoDetailPage({
                               {d.deliveryCode}
                             </Link>
                           </td>
-                          <td className="text-xs">{d.deliveryDate}</td>
+                          <td className="text-xs">{showDate(d.deliveryDate)}</td>
                           <td>
                             <HandoffBadge tone={QUALITY_TONE[d.qualityCheckStatus]}>
                               {MATERIAL_QUALITY_LABEL[d.qualityCheckStatus]}
@@ -234,12 +235,12 @@ export default async function MaterialPoDetailPage({
                 </div>
                 <div className="flex justify-between gap-4 py-2 border-b border-line-soft text-sm">
                   <dt className="label">Ordered</dt>
-                  <dd className="font-mono text-xs text-ink">{po.orderDate}</dd>
+                  <dd className="font-mono text-xs text-ink">{showDate(po.orderDate)}</dd>
                 </div>
                 <div className="flex justify-between gap-4 py-2 border-b border-line-soft text-sm">
                   <dt className="label">Expected</dt>
                   <dd className="font-mono text-xs text-ink">
-                    {po.expectedDeliveryDate ?? "—"}
+                    {showDate(po.expectedDeliveryDate)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4 py-2 items-center text-sm">

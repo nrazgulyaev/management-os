@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { listQuoteLogs } from "@/features/dynamic-pricing/services";
@@ -59,7 +60,7 @@ export default async function QuoteLogsPage() {
                   <td className="font-mono text-[11px]">{l.createdAt.toISOString()}</td>
                   <td className="text-[12.5px]">{l.channelKey}</td>
                   <td className="font-mono text-[11px]">
-                    {l.checkIn} → {l.checkOut} · {l.nights}n
+                    {showDate(l.checkIn)} → {showDate(l.checkOut)} · {l.nights}n
                   </td>
                   <td>
                     <HandoffBadge tone={l.available ? "ok" : "warn"}>

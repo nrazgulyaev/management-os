@@ -101,7 +101,7 @@ export function AgentActivityCard({
         href="/dashboard/ai"
         className="text-xs text-ink-tertiary hover:text-ink mt-3.5 inline-block"
       >
-        Open AI assistants →
+        Open AI assistants
       </Link>
     </Card>
   );

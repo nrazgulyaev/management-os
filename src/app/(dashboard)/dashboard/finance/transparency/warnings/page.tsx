@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { listStatementReconciliationWarnings } from "@/features/statement-transparency/services";
@@ -72,7 +73,7 @@ export default async function TransparencyWarningsPage({
         ))}
       </div>
       <div>
-        <div className="label mb-2.5">{`Warnings · ${warnings.length} ${status} warning${warnings.length === 1 ? "" : "s"}`}</div>
+        <h2 className="section-title">{`Warnings · ${warnings.length} ${humanize(status)} warning${warnings.length === 1 ? "" : "s"}`}</h2>
         {warnings.length === 0 ? (
           <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-8 text-sm text-ink-tertiary">
             No warnings match these filters.
@@ -98,7 +99,7 @@ export default async function TransparencyWarningsPage({
                   </td>
                   <td>
                     <HandoffBadge tone={SEVERITY_TONES[w.severity] ?? "soft"}>
-                      {w.severity}
+                      {humanize(w.severity)}
                     </HandoffBadge>
                   </td>
                   <td className="text-[12px]">{w.internalTitle}</td>
@@ -112,7 +113,7 @@ export default async function TransparencyWarningsPage({
                         href={`/dashboard/finance/transparency/statements/${w.ownerStatementId}`}
                         className="text-ink hover:text-terra"
                       >
-                        Open →
+                        Open
                       </Link>
                     ) : (
                       "—"
@@ -120,7 +121,7 @@ export default async function TransparencyWarningsPage({
                   </td>
                   <td className="text-[11px] text-ink-3">
                     {w.detectedAt instanceof Date
-                      ? w.detectedAt.toISOString().slice(0, 16).replace("T", " ")
+                      ? showMoment(w.detectedAt)
                       : "—"}
                   </td>
                   <td className="flex items-center gap-1">

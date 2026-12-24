@@ -71,11 +71,7 @@ export default async function VillasPage({
     <div className="flex flex-col gap-10">
       <SectionHeading
         eyebrow="Portfolio · villas"
-        title={
-          <>
-            Every <em>villa</em> we run.
-          </>
-        }
+        title="Villas"
         subtitle="Status mirrors the operations board. Nightly rate reflects the active dynamic-pricing curve; owner-visible flags gate what each owner sees."
         actions={<SourceBadge source={source} />}
       />

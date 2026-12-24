@@ -25,6 +25,7 @@
  * unchanged so a future polish pass can drop them in.
  */
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 import { useTransition } from "react";
 import Link from "next/link";
@@ -154,7 +155,7 @@ export function QuotationImportWizard({
             </option>
             {prs.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.requestCode} · {p.materialName} · req {p.requiredByDate}
+                {p.requestCode} · {p.materialName} · req {showDate(p.requiredByDate)}
               </option>
             ))}
           </select>
@@ -359,9 +360,7 @@ function UploadTab({
           Drop a CSV, XLSX, XLS, or ODS file
         </p>
         <p className="text-xs text-ink-tertiary max-w-md leading-relaxed">
-          First sheet is read; first row is the header. Auto-detected
-          columns: Vendor, Item, Qty, Unit, Price, Lead, Note (case
-          insensitive, EN + RU header conventions).
+          The first sheet is read and its first row is the header. Columns are recognised in English and Russian: supplier, item, quantity, unit, price, lead time, note.
         </p>
         <input
           type="file"

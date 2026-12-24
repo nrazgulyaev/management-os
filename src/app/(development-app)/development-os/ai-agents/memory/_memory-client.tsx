@@ -12,6 +12,7 @@
  * Both actions are org-scoped "use server" RPCs; we never pass an org.
  */
 
+import { humanize, showDate } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Archive, Loader2, Plus } from "lucide-react";
@@ -376,7 +377,7 @@ export function MemoryManager({
           <tbody>
             {filtered.map((m) => (
               <tr key={m.id}>
-                <td className="text-xs">{m.memoryType}</td>
+                <td className="text-xs">{humanize(m.memoryType)}</td>
                 <td className="row-title truncate max-w-md">{m.title}</td>
                 <td>
                   <HandoffBadge tone="soft">
@@ -387,9 +388,9 @@ export function MemoryManager({
                   {m.observedCount}×
                 </td>
                 <td className="text-xs text-ink-3">
-                  {m.lastObservedAt ?? "—"}
+                  {showDate(m.lastObservedAt)}
                 </td>
-                <td className="text-xs">{m.sourceType}</td>
+                <td className="text-xs">{humanize(m.sourceType)}</td>
                 <td className="text-right">
                   <button
                     type="button"

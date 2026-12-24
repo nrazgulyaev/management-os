@@ -16,6 +16,7 @@
  * except the dynamic progress-bar width.
  */
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -549,7 +550,7 @@ function MilestoneRow({
           </span>
         </div>
         <div className="font-mono text-[11px] text-ink-tertiary">
-          due {milestone.expectedDueDate ?? "—"}
+          due {showDate(milestone.expectedDueDate)}
           {BigInt(milestone.paidAmountUsdMinor) > 0n &&
             ` · paid ${fmtUsdMinor2(milestone.paidAmountUsdMinor)}`}
         </div>

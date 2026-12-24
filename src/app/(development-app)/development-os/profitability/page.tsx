@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -43,12 +44,12 @@ export default async function ProfitabilityPage() {
               <Link href="/development-os">Development OS</Link> / Unit
               profitability
             </div>
-            <h1>Unit profitability.</h1>
+            <h1>Unit profitability</h1>
           </div>
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -85,17 +86,13 @@ export default async function ProfitabilityPage() {
             <Link href="/development-os">Development OS</Link> / Unit
             profitability
           </div>
-          <h1>
-            Unit <em>profitability</em>.
-          </h1>
+          <h1>Unit profitability</h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
-            Per-asset cost basis + expected margin. Cost basis and margin are
-            GENERATED STORED in Postgres — the math is enforced at the storage
-            layer. One current row per asset, guarded by a partial unique index.
+            Cost and expected margin for each unit.
           </p>
         </div>
         <div className="actions">
-          <span className="chip">GENERATED STORED · enforced at DB</span>
+          <span className="chip">Calculated automatically</span>
           <RecomputeButton />
           <Link href="/development-os" className="btn btn-secondary btn-sm">
             Command center
@@ -136,7 +133,7 @@ export default async function ProfitabilityPage() {
       {rows.length === 0 ? (
         <EmptyState
           title="No allocations computed"
-          description="Press Recompute to roll the dev budget + actuals into per-asset cost allocations, or seed via scripts/seed-dev-os.mjs."
+          description="Press Recompute to share the budget and actual costs between the units."
         />
       ) : (
         <Card padding="default">
@@ -190,7 +187,7 @@ export default async function ProfitabilityPage() {
                       )}
                     </td>
                     <td className="text-[var(--ink-3)]">
-                      {new Date(r.computedAt).toISOString().slice(0, 10)}
+                      {showDate(r.computedAt)}
                     </td>
                     <td>
                       <AllocationOverrideButton

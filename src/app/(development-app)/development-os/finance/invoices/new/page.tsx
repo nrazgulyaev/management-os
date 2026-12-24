@@ -26,7 +26,7 @@ export default async function NewInvoicePage() {
             <h1>New invoice</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -55,9 +55,7 @@ export default async function NewInvoicePage() {
           </div>
           <h1>New invoice</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Create a vendor bill, milestone invoice, or capital call. Lines
-            auto-compute the subtotal + total. Atomic — header + all lines insert
-            in one transaction.
+            Create a supplier bill, milestone invoice or capital call. Totals are counted from the lines.
           </p>
         </div>
         <div className="actions">
@@ -71,7 +69,6 @@ export default async function NewInvoicePage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Form</div>
         <Card padding="default">
           <InvoiceCreateForm
             taxTypes={taxTypes.map((t) => ({

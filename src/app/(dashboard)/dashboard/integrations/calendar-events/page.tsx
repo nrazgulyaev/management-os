@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -56,10 +57,10 @@ export default async function CalendarEventsPage() {
                   </div>
                 </TD>
                 <TD className="font-mono tabular-nums text-xs">
-                  {e.checkIn} → {e.checkOut}
+                  {showDate(e.checkIn)} → {showDate(e.checkOut)}
                 </TD>
                 <TD>
-                  <HandoffBadge tone={e.status === "active" ? "info" : "soft"}>{e.status}</HandoffBadge>
+                  <HandoffBadge tone={e.status === "active" ? "info" : "soft"}>{humanize(e.status)}</HandoffBadge>
                 </TD>
                 <TD>
                   <CalendarConflictPill status={e.conflictStatus} />

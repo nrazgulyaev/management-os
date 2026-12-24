@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
 import {
@@ -78,10 +79,7 @@ export default async function ManagementPnlPage({ searchParams }: PageProps) {
             {report ? <> · <em>{report.monthLabel}</em></> : null}
           </h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Company margin for the period: management commission earned on owner
-            statements, minus management-borne staff &amp; overhead costs
-            (cost_bearer = management). These costs never reduce owner payout —
-            this is where they land instead.
+            What the company earns: management commission minus staff and overhead costs paid by the company. These costs never reduce owner payouts.
           </p>
         </div>
         <div className="actions flex gap-2 items-center">
@@ -181,10 +179,10 @@ export default async function ManagementPnlPage({ searchParams }: PageProps) {
                   {report.breakdown.map((b, i) => (
                     <tr key={`${b.label}-${i}`}>
                       <td className="font-medium">{b.label}</td>
-                      <td className="text-ink-3">{b.category}</td>
+                      <td className="text-ink-3">{humanize(b.category)}</td>
                       <td>
                         <HandoffBadge tone={b.source === "payroll" ? "info" : "soft"}>
-                          {b.source}
+                          {humanize(b.source)}
                         </HandoffBadge>
                       </td>
                       <td className="text-right tabular-nums">{b.lineCount}</td>
@@ -218,10 +216,7 @@ export default async function ManagementPnlPage({ searchParams }: PageProps) {
               Commission earned ({fmtIdr(report.commissionEarnedMinor)}) is the sum
               of operator management-fee lines across this org&apos;s owner
               statements for {report.monthLabel}. Management-borne costs (
-              {fmtIdr(report.managementCostMinor)}) are posted expense lines with
-              cost_bearer = management — they are deliberately excluded from owner
-              payouts. The difference is the company&apos;s net margin for the
-              month.
+              {fmtIdr(report.managementCostMinor)}) are costs paid by the company, so they are not taken from owner payouts. The difference is the company&apos;s margin for the month.
             </p>
           </Card>
         </>

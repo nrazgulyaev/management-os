@@ -49,7 +49,7 @@ export function HomeHero(p: HeroProps) {
           className="tx-glass inline-flex items-center rounded-full px-4 text-[13.5px] font-medium text-white"
           style={{ minHeight: 44 }}
         >
-          Read the Q-brief →
+          Read the Q-brief
         </Link>
       </div>
       <div className="flex flex-wrap items-end justify-between gap-5">

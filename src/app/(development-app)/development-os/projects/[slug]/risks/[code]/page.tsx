@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -36,7 +37,7 @@ export default async function RiskDetailPage({
             <h1>Risk</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -67,10 +68,10 @@ export default async function RiskDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Assessment</div>
+        <h2 className="section-title">Assessment</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-            <Field label="Category" value={risk.category} />
+            <Field label="Category" value={humanize(risk.category)} />
             <Field label="Probability" value={risk.probability} />
             <Field label="Impact" value={risk.impact} />
             <Field
@@ -80,7 +81,7 @@ export default async function RiskDetailPage({
           </div>
           <div className="mt-3">
             <HandoffBadge tone={STATUS_TONE[risk.mitigationStatus] ?? "soft"}>
-              {risk.mitigationStatus}
+              {humanize(risk.mitigationStatus)}
             </HandoffBadge>
           </div>
           <div className="mt-3">
@@ -94,7 +95,7 @@ export default async function RiskDetailPage({
 
       {risk.mitigationPlan && (
         <div>
-          <div className="label mb-2.5">Mitigation</div>
+          <h2 className="section-title">Mitigation</h2>
           <Card padding="default">
             <p className="text-sm text-ink-secondary whitespace-pre-wrap leading-relaxed">
               {risk.mitigationPlan}
@@ -109,7 +110,7 @@ export default async function RiskDetailPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Impact estimates</div>
+        <h2 className="section-title">Impact estimates</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 gap-3 text-sm">
             <Field
@@ -129,12 +130,12 @@ export default async function RiskDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Lifecycle</div>
+        <h2 className="section-title">Next steps</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-            <Field label="Identified at" value={risk.identifiedAt} />
-            <Field label="Closed at" value={risk.closedAt ?? "—"} />
-            <Field label="Closed reason" value={risk.closedReason ?? "—"} />
+            <Field label="Identified at" value={showDate(risk.identifiedAt)} />
+            <Field label="Closed at" value={showDate(risk.closedAt)} />
+            <Field label="Closed reason" value={humanize(risk.closedReason) ?? "—"} />
             <Field
               label="Owner"
               value={risk.ownerId?.slice(0, 8) ?? "—"}

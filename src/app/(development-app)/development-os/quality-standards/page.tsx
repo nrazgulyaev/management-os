@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -27,7 +28,7 @@ export default async function QualityStandardsListPage() {
             <h1>Quality standards</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -74,7 +75,7 @@ export default async function QualityStandardsListPage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Catalog</div>
+          <h2 className="section-title">Full list</h2>
           <Table>
             <THead>
               <TR>
@@ -97,7 +98,7 @@ export default async function QualityStandardsListPage() {
                   </TD>
                   <TD className="text-sm">{q.title}</TD>
                   <TD>
-                    <HandoffBadge tone="soft">{q.category}</HandoffBadge>
+                    <HandoffBadge tone="soft">{humanize(q.category)}</HandoffBadge>
                   </TD>
                   <TD>
                     {q.isActive ? (

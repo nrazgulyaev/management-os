@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -38,7 +39,7 @@ export default async function TaskDetailPage({
             <h1>Task</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -84,11 +85,11 @@ export default async function TaskDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <Card padding="default">
           <div className="flex items-center gap-2">
             <HandoffBadge tone={task.status === "completed" ? "ok" : "info"}>
-              {task.status}
+              {humanize(task.status)}
             </HandoffBadge>
             {task.isOnCriticalPath && <HandoffBadge tone="danger">Critical path</HandoffBadge>}
             <span className="text-xs text-ink-tertiary">
@@ -119,7 +120,7 @@ export default async function TaskDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Schedule</div>
+        <h2 className="section-title">Schedule</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
             <Field label="Planned start" value={task.plannedStart} />
@@ -139,7 +140,7 @@ export default async function TaskDetailPage({
               label="CP last computed"
               value={
                 task.cpLastComputedAt
-                  ? new Date(task.cpLastComputedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
+                  ? showMoment(task.cpLastComputedAt)
                   : "Never"
               }
             />
@@ -148,7 +149,7 @@ export default async function TaskDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Dependencies</div>
+        <h2 className="section-title">Dependencies</h2>
         <Card padding="default">
           <div className="mb-3">
             <AddDependencyControl
@@ -174,7 +175,7 @@ export default async function TaskDetailPage({
                       key={d.id}
                       className="text-xs font-mono border border-line-soft rounded px-2 py-1"
                     >
-                      {d.predecessorId.slice(0, 8)} ({d.dependencyType}, lag{" "}
+                      {d.predecessorId.slice(0, 8)} ({humanize(d.dependencyType)}, lag{" "}
                       {d.lagDays}d)
                     </li>
                   ))}
@@ -193,7 +194,7 @@ export default async function TaskDetailPage({
                       key={d.id}
                       className="text-xs font-mono border border-line-soft rounded px-2 py-1"
                     >
-                      {d.successorId.slice(0, 8)} ({d.dependencyType}, lag{" "}
+                      {d.successorId.slice(0, 8)} ({humanize(d.dependencyType)}, lag{" "}
                       {d.lagDays}d)
                     </li>
                   ))}

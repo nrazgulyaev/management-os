@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -54,11 +55,11 @@ export default async function TokenDetail({
       </div>
 
       <div>
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
           <Field label="Status">
-            <HandoffBadge tone={STATUS_TONES[t.status] ?? "soft"}>{t.status}</HandoffBadge>
+            <HandoffBadge tone={STATUS_TONES[t.status] ?? "soft"}>{humanize(t.status)}</HandoffBadge>
           </Field>
           <Field label="Issued to">
             {t.issuedToEmail ?? t.issuedToPhone ?? "—"}
@@ -83,7 +84,7 @@ export default async function TokenDetail({
             />
           )}
           {t.revokeReason && (
-            <Field label="Revoke reason" value={t.revokeReason} />
+            <Field label="Revoke reason" value={humanize(t.revokeReason)} />
           )}
           </div>
         </Card>
@@ -91,7 +92,7 @@ export default async function TokenDetail({
 
       {canManageTokens && t.status === "active" && (
         <div>
-          <div className="label mb-2.5">Verification code (concierge)</div>
+          <h2 className="section-title">Verification code (concierge)</h2>
           <Card padding="default">
             <p className="text-[13px] text-ink-3 mb-3 max-w-[680px]">
               {noDeliveryChannel ? (
@@ -115,14 +116,14 @@ export default async function TokenDetail({
       )}
 
       <div>
-        <div className="label mb-2.5">Public URL</div>
+        <h2 className="section-title">Public URL</h2>
         <Card padding="default">
           <p className="text-[13px] text-ink-3 mb-2 max-w-[680px]">
             The raw token is shown only at issue time. After that, the prefix is
             the only identifier — share the URL via the issued email/phone path.
           </p>
           <p className="text-ink-2 text-sm">
-            <span className="mono text-[12px]">/stay/&lt;token&gt;</span> — full token never logged.
+            <span className="mono text-[12px]">guest link</span> — full token never logged.
           </p>
           <p className="text-[12px] text-ink-3 mt-2">
             To re-issue: visit the booking detail page and use "Issue new token".

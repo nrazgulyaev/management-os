@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { RecentDigestsTile } from "@/components/digests/recent-digests-tile";
 import {
@@ -289,7 +290,7 @@ export default async function DevelopmentOverviewPage({
               disabled
               title="Coming soon"
             >
-              Daily digest PDF ↓
+              Daily digest PDF
             </button>
             <Link
               href="/development-os/projects/create"
@@ -500,7 +501,7 @@ export default async function DevelopmentOverviewPage({
           <Kpi
             label="Open risks"
             value={kpis && kpis.openRisks > 0 ? String(kpis.openRisks) : "—"}
-            sub="project_risks register"
+            sub="in the risk register"
             tone={kpis && kpis.openRisks > 0 ? "warn" : undefined}
           />
           <Kpi
@@ -588,7 +589,7 @@ export default async function DevelopmentOverviewPage({
                 {siteActivity.map((a, i) => (
                   <li key={`${a.occurredAt}-${i}`}>
                     <span className="mono text-[10px] text-ink-3 w-16">
-                      {a.occurredAt}
+                      {showDate(a.occurredAt)}
                     </span>
                     <div className="flex-1">
                       <div className="text-[12.5px] font-medium text-ink">
@@ -620,7 +621,7 @@ export default async function DevelopmentOverviewPage({
               <>
                 <div className="label text-amber">
                   {latestAnomaly.outputCode} ·{" "}
-                  {new Date(latestAnomaly.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+                  {showMoment(latestAnomaly.createdAt)}
                 </div>
                 <p className="mt-2 mb-3.5 text-[14px] leading-[1.55] text-ink">
                   <strong>{latestAnomaly.title}</strong>
@@ -631,7 +632,7 @@ export default async function DevelopmentOverviewPage({
                   href="/development-os/ai-agents/qs-cost-analyst"
                   className="btn btn-amber btn-sm"
                 >
-                  Open run →
+                  Open run
                 </Link>
               </>
             ) : (
@@ -699,7 +700,7 @@ export default async function DevelopmentOverviewPage({
                     <HandoffBadge>{STAGE_BADGE[p.status] ?? p.status}</HandoffBadge>
                   </td>
                   <td>
-                    <HandoffBadge>{p.managementStatus}</HandoffBadge>
+                    <HandoffBadge>{humanize(p.managementStatus)}</HandoffBadge>
                   </td>
                 </tr>
               ))}

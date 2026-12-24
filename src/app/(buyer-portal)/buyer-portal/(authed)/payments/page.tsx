@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
@@ -344,7 +345,7 @@ export default async function BuyerPaymentsPage() {
                             </div>
                             <div className="mt-1 text-xs text-ink-tertiary">
                               {m.expectedDueDate
-                                ? `Due ${m.expectedDueDate}`
+                                ? `Due ${showDate(m.expectedDueDate)}`
                                 : "No due date"}
                               {m.paidAmountUsdMinor > 0n &&
                                 m.status !== "paid" && (
@@ -360,7 +361,7 @@ export default async function BuyerPaymentsPage() {
                               {m.status === "paid" && m.paidAt && (
                                 <>
                                   {" · "}paid{" "}
-                                  {m.paidAt.toISOString().slice(0, 10)}
+                                  {showDate(m.paidAt)}
                                 </>
                               )}
                             </div>
@@ -375,7 +376,7 @@ export default async function BuyerPaymentsPage() {
                                   {INVOICE_LABEL[invoice.state]}
                                 </span>
                                 <span className="text-[11px] text-ink-tertiary">
-                                  due {invoice.dueDate}
+                                  due {showDate(invoice.dueDate)}
                                 </span>
                               </div>
                             )}

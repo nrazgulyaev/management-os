@@ -32,7 +32,7 @@ export default async function SCurvePage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Chart</div>
+        <h2 className="section-title">Chart</h2>
         {planned.length === 0 ? (
           <EmptyState
             title="No milestones yet"

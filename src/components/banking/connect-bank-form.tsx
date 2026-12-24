@@ -25,7 +25,7 @@ const PROVIDER_OPTIONS: Array<{
   {
     key: "revolut",
     label: "Revolut Business",
-    description: "API key + optional inbound webhook secret",
+    description: "API key and, if you like, a secret for incoming events",
   },
   {
     key: "wise",
@@ -116,7 +116,7 @@ export function ConnectBankForm({ organizationId }: FormProps) {
             setStatusMsg(null);
           }}
           disabled={pending}
-          className="w-full rounded border border-stone-300 px-3 py-2 bg-white"
+          className="w-full rounded border border-line-strong px-3 py-2 bg-white"
         >
           {PROVIDER_OPTIONS.map((p) => (
             <option key={p.key} value={p.key}>
@@ -124,7 +124,7 @@ export function ConnectBankForm({ organizationId }: FormProps) {
             </option>
           ))}
         </select>
-        <p className="text-xs text-stone-500 mt-1">
+        <p className="text-xs text-ink-tertiary mt-1">
           {PROVIDER_OPTIONS.find((p) => p.key === provider)?.description}
         </p>
       </div>
@@ -132,7 +132,7 @@ export function ConnectBankForm({ organizationId }: FormProps) {
       <ProviderFields provider={provider} pending={pending} />
 
       {error && (
-        <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-sm text-danger">
           {error}
         </div>
       )}
@@ -140,10 +140,10 @@ export function ConnectBankForm({ organizationId }: FormProps) {
         <div
           className={`rounded border px-3 py-2 text-sm ${
             statusTone === "err"
-              ? "border-red-200 bg-red-50 text-red-700"
+              ? "border-danger/30 bg-danger-weak text-danger"
               : statusTone === "warn"
-                ? "border-amber-200 bg-amber-50 text-amber-700"
-                : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                ? "border-warning/30 bg-warning-weak text-warning"
+                : "border-success/30 bg-success-weak text-success"
           }`}
         >
           {statusMsg}
@@ -154,7 +154,7 @@ export function ConnectBankForm({ organizationId }: FormProps) {
         <button
           type="submit"
           disabled={pending}
-          className="px-4 py-2 rounded bg-stone-900 text-white hover:bg-stone-700 disabled:opacity-50"
+          className="px-4 py-2 rounded bg-accent text-white hover:bg-accent-deep disabled:opacity-50"
         >
           {pending ? "Saving…" : "Connect"}
         </button>
@@ -191,7 +191,7 @@ function ProviderFields({
           />
           <Field
             name="webhookSecret"
-            label="Webhook signing secret (optional)"
+            label="Signing secret for events (optional)"
             type="password"
             optional
           />
@@ -215,7 +215,7 @@ function ProviderFields({
           />
           <Field
             name="webhookPublicKey"
-            label="Webhook public key (optional, RSA fingerprint)"
+            label="Public key for events (optional)"
             optional
           />
         </fieldset>
@@ -277,14 +277,14 @@ function Field({
     <div>
       <label className="block text-sm font-medium mb-1">
         {label}
-        {!optional && <span className="text-red-500"> *</span>}
+        {!optional && <span className="text-danger"> *</span>}
       </label>
       <input
         name={name}
         type={type}
         required={!optional}
         placeholder={placeholder}
-        className="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm"
+        className="w-full rounded border border-line-strong px-3 py-2 font-mono text-sm"
       />
     </div>
   );
@@ -305,7 +305,7 @@ function Select({
       <select
         name={name}
         required
-        className="w-full rounded border border-stone-300 px-3 py-2 bg-white text-sm"
+        className="w-full rounded border border-line-strong px-3 py-2 bg-white text-sm"
       >
         {options.map((o) => (
           <option key={o.v} value={o.v}>

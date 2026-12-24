@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -39,7 +40,7 @@ export default async function PushSettingsPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Enable on this device</div>
+        <h2 className="section-title">Enable on this device</h2>
         <Card padding="default">
           {!me ? (
             <EmptyState title="Sign in" description="Log in to manage subscriptions." />
@@ -50,7 +51,7 @@ export default async function PushSettingsPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">{subs.length} subscription(s) on file</div>
+        <h2 className="section-title">{subs.length} subscriptions on file</h2>
         {subs.length === 0 ? (
           <Card padding="default">
             <EmptyState
@@ -74,7 +75,7 @@ export default async function PushSettingsPage() {
                 {subs.map((s) => (
                   <tr key={s.id}>
                     <td className="row-title">{s.deviceLabel ?? "Unnamed device"}</td>
-                    <td className="text-xs">{s.deviceType ?? "—"}</td>
+                    <td className="text-xs">{humanize(s.deviceType) ?? "—"}</td>
                     <td>
                       <HandoffBadge tone={s.isActive ? "ok" : "soft"}>
                         {s.isActive ? "active" : "inactive"}
@@ -84,7 +85,7 @@ export default async function PushSettingsPage() {
                       {s.consecutiveFailures}
                     </td>
                     <td className="text-xs text-ink-3">
-                      {new Date(s.subscribedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                      {showDate(s.subscribedAt)}
                     </td>
                   </tr>
                 ))}

@@ -66,7 +66,7 @@ export function CashForecastHero({
                 className="text-[11.5px] font-medium rounded-full px-2 py-0.5"
                 style={{
                   background: "rgba(255,255,255,0.12)",
-                  color: delta.tone === "down" ? "#FFA8A8" : delta.tone === "up" ? "#8CE99A" : "#fff",
+                  color: delta.tone === "down" ? "#D9A58C" : delta.tone === "up" ? "#8CE99A" : "#fff",
                 }}
               >
                 {delta.text} · 30d
@@ -81,7 +81,7 @@ export function CashForecastHero({
               <dt className="opacity-65">In {f.label}</dt>
               <dd
                 className="text-[20px] font-medium m-0 mt-1"
-                style={{ color: f.value < 0 ? "#FFA8A8" : undefined }}
+                style={{ color: f.value < 0 ? "#D9A58C" : undefined }}
               >
                 {f.text}
               </dd>
@@ -104,12 +104,12 @@ export function CashForecastHero({
             >
               <defs>
                 <linearGradient id="cfh-f" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="#748FFC" stopOpacity="0.38" />
-                  <stop offset="1" stopColor="#748FFC" stopOpacity="0" />
+                  <stop offset="0" stopColor="#8FA376" stopOpacity="0.38" />
+                  <stop offset="1" stopColor="#8FA376" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id="cfh-s" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0" stopColor="#748FFC" />
-                  <stop offset="1" stopColor="#B197FC" />
+                  <stop offset="0" stopColor="#8FA376" />
+                  <stop offset="1" stopColor="#B8862B" />
                 </linearGradient>
               </defs>
               {[1, 2, 3].map((k) => (
@@ -129,7 +129,7 @@ export function CashForecastHero({
                 <path
                   d={g.fcLine}
                   fill="none"
-                  stroke={negative ? "#FFA8A8" : "#B197FC"}
+                  stroke={negative ? "#D9A58C" : "#B8862B"}
                   strokeWidth={2}
                   strokeDasharray="6 6"
                   strokeLinecap="round"
@@ -146,7 +146,7 @@ export function CashForecastHero({
                   top: lastHist.y - 5,
                   width: 10,
                   height: 10,
-                  background: "#B197FC",
+                  background: "#B8862B",
                   boxShadow: "0 0 0 6px rgba(177,151,252,0.25)",
                 }}
               />

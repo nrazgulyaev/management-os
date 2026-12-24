@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -74,14 +75,14 @@ export default async function RepDetailPage({
             </span>
           </>
         }
-        subtitle="Per-period performance snapshots for this rep, computed by the weekly cron."
+        subtitle="Weekly results of this salesperson."
         actions={
           <Link
             href="/development-os/marketing/performance"
             prefetch={false}
             className="btn btn-dark btn-sm"
           >
-            ← All reps
+            All reps
           </Link>
         }
       />
@@ -110,7 +111,7 @@ export default async function RepDetailPage({
         <EmptyState
           variant="no-results"
           title="No snapshots for this rep"
-          body="Snapshots are created weekly by the cron job. Check back after the next Monday 04:00 run."
+          body="Figures are collected every Monday at 04:00. Check back after the next one."
           actions={
             <Link
               href="/development-os/marketing/performance"
@@ -151,7 +152,7 @@ export default async function RepDetailPage({
                     {fmtPeriod(m.periodStart)} → {fmtPeriod(m.periodEnd)}
                   </td>
                   <td className="px-3 py-2.5">
-                    <HandoffBadge tone="soft">{m.periodType}</HandoffBadge>
+                    <HandoffBadge tone="soft">{humanize(m.periodType)}</HandoffBadge>
                   </td>
                   <td className="px-3 py-2.5 text-right font-mono text-[11.5px] text-ink tabular-nums">
                     {m.totalLeadsAssigned}

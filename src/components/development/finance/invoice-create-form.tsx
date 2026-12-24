@@ -252,7 +252,7 @@ export function InvoiceCreateForm({
               ))}
             </select>
           </Field>
-          <Field label="Buyer contact ID (UUID)">
+          <Field label="Buyer ID">
             <input
               type="text"
               value={buyerContactId}
@@ -261,12 +261,12 @@ export function InvoiceCreateForm({
               className="rounded border border-line-soft p-1.5 text-xs w-full font-mono"
             />
           </Field>
-          <Field label="Investor ID (UUID)">
+          <Field label="Investor ID">
             <input
               type="text"
               value={investorId}
               onChange={(e) => setInvestorId(e.target.value)}
-              placeholder="optional — required for investor_call"
+              placeholder="optional, needed for a capital call"
               className="rounded border border-line-soft p-1.5 text-xs w-full font-mono"
             />
           </Field>

@@ -34,7 +34,7 @@ export default async function InvestorCapitalTimelinePage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Chart</div>
+        <h2 className="section-title">Chart</h2>
         {rows.length === 0 ? (
           <EmptyState
             title="No capital activity yet"

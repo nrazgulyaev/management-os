@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import {
   Kpi,
@@ -94,7 +95,7 @@ export default async function ConciergePage() {
         <Kpi
           label="Refusals · today"
           value={kpis && kpis.refusalsToday > 0 ? String(kpis.refusalsToday) : "—"}
-          sub="safety_status flagged"
+          sub="marked for a safety check"
         />
         <Kpi
           label="Handoffs queued"
@@ -107,9 +108,7 @@ export default async function ConciergePage() {
       {/* 2-up: request inbox + live transcript with staff composer */}
       <ConciergeWorkspace sessions={sessions} />
 
-      <h2 className="display text-[30px] mt-8 mb-3.5 font-normal">
-        Handoffs needing <em>your eyes</em>
-      </h2>
+      <h2 className="display text-[30px] mt-8 mb-3.5 font-normal">Needs your reply</h2>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {handoffs.length === 0 ? (
           <p className="empty-note">
@@ -147,11 +146,11 @@ export default async function ConciergePage() {
                     ) : h.priority === "warn" ? (
                       <HandoffBadge tone="warn">Warn</HandoffBadge>
                     ) : (
-                      <HandoffBadge>{h.priority}</HandoffBadge>
+                      <HandoffBadge>{humanize(h.priority)}</HandoffBadge>
                     )}
                   </td>
                   <td>
-                    <HandoffBadge>{h.status}</HandoffBadge>
+                    <HandoffBadge>{humanize(h.status)}</HandoffBadge>
                   </td>
                   <td className="mono">{fmtTime(h.createdAt)}</td>
                 </tr>

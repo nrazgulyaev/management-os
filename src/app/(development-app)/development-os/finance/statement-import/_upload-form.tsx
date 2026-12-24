@@ -9,6 +9,7 @@
  * links into the reconciliation surfaces.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
@@ -65,17 +66,14 @@ export function StatementUploadForm({
           <HandoffBadge tone="warn">No bank connections</HandoffBadge>
         </div>
         <p className="cfo-card-sub mt-[10px] max-w-[680px]">
-          Imported lines attach to a bank connection
-          (statement_imports.bank_connection_id is required). Create one
-          first — a &quot;manual&quot; connection works for file-only
-          banks with no API.
+          Each statement belongs to a bank connection. Create one first; a &quot;manual&quot; connection works for banks that only give files.
         </p>
         <div className="mt-[14px]">
           <Link
             href="/development-os/banking/new"
             className="btn btn-amber btn-sm"
           >
-            + Add bank connection
+            Add bank connection
           </Link>
         </div>
       </Card>
@@ -106,7 +104,7 @@ export function StatementUploadForm({
           >
             {connections.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.label} · {c.provider} · {c.currency}
+                {c.label} · {humanize(c.provider)} · {c.currency}
               </option>
             ))}
           </select>
@@ -213,7 +211,7 @@ function ImportResultPanel({ result }: { result: ImportStatementResult }) {
             href="/development-os/finance/accounting"
             className="btn btn-amber btn-sm"
           >
-            Open Bank ↔ GL matcher →
+            Open Bank ↔ GL matcher
           </Link>
           <Link
             href="/development-os/finance/reconciliation"

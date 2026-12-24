@@ -25,13 +25,13 @@ export default async function NewAgentPage({
         href="/platform/agents"
         className="btn btn-ghost btn-sm pl-0 mb-3 inline-flex"
       >
-        ← All agents
+        All agents
       </Link>
 
       <SectionHeading
         eyebrow="Platform Admin · agents · new"
         title="New agent"
-        subtitle="Define a platform-managed agent. The API key is encrypted at rest via Supabase Vault; the platform records only a last-4 fingerprint in audit logs."
+        subtitle="Set up an AI assistant for the whole platform. The API key is stored encrypted; the log shows only its last four characters."
       />
 
       {sp.error && (
@@ -114,7 +114,7 @@ export default async function NewAgentPage({
             </Field>
             <Field
               label="API key"
-              hint="Stored encrypted in Supabase Vault. Skip to add later via Rotate key."
+              hint="Stored encrypted. You can add it later with Rotate key."
               full
             >
               <input
@@ -139,7 +139,7 @@ export default async function NewAgentPage({
         <div className="card card-pad">
           <h3 className="ag-h3">Limits</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Field label="Temperature" hint="0 = deterministic, 2 = max creativity">
+            <Field label="Temperature" hint="0 = most predictable, 2 = most creative">
               <input
                 type="number"
                 name="temperature"

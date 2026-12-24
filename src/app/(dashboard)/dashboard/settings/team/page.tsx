@@ -6,6 +6,7 @@
  * invitations, revoke pending invitations, and revoke active members.
  */
 
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { Badge } from "@/components/ui/badge";
@@ -54,7 +55,7 @@ export default async function TeamSettingsPage() {
             <h1>Team</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </>
     );
   }
@@ -250,11 +251,11 @@ export default async function TeamSettingsPage() {
                   </td>
                   <td className="text-xs text-ink-3">
                     {inv.lastEmailSentAt
-                      ? new Date(inv.lastEmailSentAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
+                      ? showDate(inv.lastEmailSentAt)
                       : "—"}
                   </td>
                   <td className="text-xs text-ink-3">
-                    {new Date(inv.expiresAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                    {showDate(inv.expiresAt)}
                   </td>
                   <td className="num tabular-nums text-xs">
                     {inv.resentCount}
@@ -325,11 +326,11 @@ export default async function TeamSettingsPage() {
                   </td>
                   <td className="text-xs">
                     <Badge tone={STATUS_TONE[u.status] ?? "neutral"}>
-                      {u.status}
+                      {humanize(u.status)}
                     </Badge>
                   </td>
                   <td className="text-xs text-ink-3">
-                    {new Date(u.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                    {showDate(u.createdAt)}
                   </td>
                   <td className="text-right">
                     <div className="inline-flex items-center gap-2">

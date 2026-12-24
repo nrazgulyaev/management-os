@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -66,10 +67,10 @@ export function AgentOutputsTable({
               <Badge tone="neutral">{o.confidenceLevel ?? "—"}</Badge>
             </td>
             <td>
-              <Badge tone={STATUS_TONE[o.status] ?? "neutral"}>{o.status}</Badge>
+              <Badge tone={STATUS_TONE[o.status] ?? "neutral"}>{humanize(o.status)}</Badge>
             </td>
             <td className="text-xs text-ink-tertiary">
-              {new Date(o.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+              {showDate(o.createdAt)}
             </td>
           </tr>
         ))}

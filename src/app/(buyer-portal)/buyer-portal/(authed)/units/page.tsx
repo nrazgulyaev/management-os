@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -80,9 +81,9 @@ export default async function BuyerUnitsPage() {
               </Link>
             </div>
             <div className="text-xs text-ink-tertiary">
-              Assigned {a.assignedAt}
-              {a.contractedAt && ` · contracted ${a.contractedAt}`}
-              {a.handedOverAt && ` · handed over ${a.handedOverAt}`}
+              Assigned {showDate(a.assignedAt)}
+              {a.contractedAt && ` · contracted ${showDate(a.contractedAt)}`}
+              {a.handedOverAt && ` · handed over ${showDate(a.handedOverAt)}`}
             </div>
           </li>
           );

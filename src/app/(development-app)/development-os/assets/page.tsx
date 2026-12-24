@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -36,7 +37,7 @@ export default async function AssetsPage({
             <h1>Assets</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -104,9 +105,7 @@ export default async function AssetsPage({
       </header>
 
       <p className="text-ink-secondary text-sm max-w-3xl leading-relaxed">
-        Every saleable / rentable / revenue-generating unit in the portfolio.
-        Backed by the `villas` table — the name is preserved for FK
-        compatibility (60+ FKs) but the table is now multi-asset.
+        Every unit you sell or rent.
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -183,10 +182,10 @@ export default async function AssetsPage({
                       <td className="row-title">{a.name}</td>
                       <td className="text-xs">{a.assetTypeDisplayName}</td>
                       <td>
-                        <HandoffBadge tone="info">{a.assetCategory}</HandoffBadge>
+                        <HandoffBadge tone="info">{humanize(a.assetCategory)}</HandoffBadge>
                       </td>
                       <td>
-                        <HandoffBadge>{a.status}</HandoffBadge>
+                        <HandoffBadge>{humanize(a.status)}</HandoffBadge>
                       </td>
                       <td className="font-mono text-xs">
                         {a.projectId.slice(0, 8)}

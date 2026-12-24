@@ -276,7 +276,7 @@ export function NewCorporateEventButton({ contacts }: { contacts: ContactOption[
   return (
     <>
       <button type="button" className="btn btn-accent btn-sm" onClick={() => setOpen(true)}>
-        + New corporate event
+        New corporate event
       </button>
       <EventModal open={open} onOpenChange={setOpen} contacts={contacts} mode="create" />
     </>

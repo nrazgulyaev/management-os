@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -99,10 +100,10 @@ export default async function PayoutsPage() {
                 <tr key={b.id}>
                   <td className="mono text-[12px] text-ink">{b.batchCode}</td>
                   <td className="num text-[12px] text-ink-3">
-                    {b.periodStart} → {b.periodEnd}
+                    {showDate(b.periodStart)} → {showDate(b.periodEnd)}
                   </td>
                   <td>
-                    <HandoffBadge tone={BATCH_TONE[b.status]}>{b.status}</HandoffBadge>
+                    <HandoffBadge tone={BATCH_TONE[b.status]}>{humanize(b.status)}</HandoffBadge>
                   </td>
                   <td className="num">{b.lineCount}</td>
                   <td className="num text-terra font-medium">
@@ -118,9 +119,7 @@ export default async function PayoutsPage() {
         )}
       </Card>
 
-      <h2 className="display text-[30px] mt-8 mb-3.5 font-normal">
-        Unbatched payout <em>lines</em>
-      </h2>
+      <h2 className="display text-[30px] mt-8 mb-3.5 font-normal">Payouts without a batch</h2>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {ungrouped.length === 0 ? (
           <p className="empty-note">

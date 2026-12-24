@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listRatePlans } from "@/features/pricing/services";
@@ -33,9 +34,7 @@ export default async function RatePlansPage() {
           </div>
           <h1>Rate plans</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Per-villa or per-project nightly rate + seasons + overrides. Used by
-            the owner-stay estimator and (in v9C+) the direct-booking quote
-            endpoint.
+            Nightly price of a villa or project with seasons and changes. Used for owner stays and direct booking quotes.
           </p>
         </div>
         <div className="actions">
@@ -47,12 +46,12 @@ export default async function RatePlansPage() {
         Basic rate plans are still supported. Dynamic pricing rule sets now
         power the quote engine when configured —
         <Link href="/dashboard/pricing/rule-sets" className="ml-1 underline underline-offset-4">
-          manage rule sets →
+          manage rule sets
         </Link>
       </div>
 
       <div>
-        <div className="label mb-2.5">Catalog</div>
+        <h2 className="section-title">Full list</h2>
         {plans.length === 0 ? (
           <Card padding="default">
             <p className="empty-note">
@@ -83,7 +82,7 @@ export default async function RatePlansPage() {
                     </td>
                     <td>
                       <HandoffBadge tone={p.status === "active" ? "ok" : "soft"}>
-                        {p.status}
+                        {humanize(p.status)}
                       </HandoffBadge>
                     </td>
                     <td className="text-right">
@@ -91,7 +90,7 @@ export default async function RatePlansPage() {
                         href={`/dashboard/bookings/rates/${p.id}`}
                         className="text-xs text-ink hover:text-terra"
                       >
-                        Detail →
+                        Detail
                       </Link>
                     </td>
                   </tr>

@@ -66,7 +66,7 @@ export function SignupForm({
           <p className="field-error">{fieldErrors.organizationName}</p>
         )}
         <p className="field-help">
-          We&apos;ll generate a slug from this. You can rename later.
+          We&apos;ll make a short address from this. You can rename it later.
         </p>
       </label>
 

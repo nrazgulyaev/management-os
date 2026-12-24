@@ -36,7 +36,7 @@ export default async function SetupPage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to run first-run setup."
+          description="The database is not connected yet."
         />
       </div>
     );

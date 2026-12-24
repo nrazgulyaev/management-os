@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize, showDate } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { formatMoneyMinor } from "@/lib/money";
@@ -81,10 +82,10 @@ export function ConflictResolver({ conflicts }: { conflicts: DoubleBookingConfli
                     <HandoffBadge>{b.channelName}</HandoffBadge>
                   </div>
                   <div className="font-mono text-[11px] text-ink-3">
-                    {b.checkIn} → {b.checkOut}
+                    {showDate(b.checkIn)} → {showDate(b.checkOut)}
                   </div>
                   <div className="font-mono text-[11px] text-ink-3">
-                    {formatMoneyMinor(BigInt(b.grossAmountMinor), b.currency)} · {b.status}
+                    {formatMoneyMinor(BigInt(b.grossAmountMinor), b.currency)} · {humanize(b.status)}
                   </div>
                   {!done && (
                     <button

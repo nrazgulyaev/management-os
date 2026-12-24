@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -108,7 +109,7 @@ export default async function BuyerKycPage() {
             <p className="text-xs text-success">
               Your identity is verified.
               {kyc?.completedAt
-                ? ` Completed ${kyc.completedAt.toISOString().slice(0, 10)}.`
+                ? ` Completed ${showDate(kyc.completedAt)}.`
                 : ""}{" "}
               No further action is needed.
             </p>

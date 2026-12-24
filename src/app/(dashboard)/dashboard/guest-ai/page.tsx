@@ -39,10 +39,7 @@ export default async function GuestAIHub() {
           </div>
           <h1>What the agent is handling</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Per-stay read-only concierge embedded in /stay/[token]/concierge.
-            Routine guest messages answered autonomously; anything sensitive
-            ranks up for a human. We log every message, every refusal, every
-            model call.
+            AI answers routine guest questions by itself and passes sensitive ones to a person. Every message is recorded.
           </p>
         </div>
         <div className="actions">
@@ -54,13 +51,13 @@ export default async function GuestAIHub() {
             href="/dashboard/guest-ai/handoffs"
             className="btn btn-secondary btn-sm"
           >
-            Handoffs →
+            Handoffs
           </Link>
           <Link
             href="/dashboard/guest-ai/sessions"
             className="btn btn-accent btn-sm"
           >
-            All sessions →
+            All sessions
           </Link>
         </div>
       </div>
@@ -98,8 +95,8 @@ export default async function GuestAIHub() {
           value={live ? "Live" : "Fallback"}
           sub={
             live
-              ? "API key set · dry-run off"
-              : "deterministic from villa data"
+              ? "Connected and live"
+              : "taken from villa data"
           }
           tone={live ? "success" : undefined}
         />
@@ -114,7 +111,7 @@ export default async function GuestAIHub() {
           href="/dashboard/guest-ai/sessions"
           className="text-[12px] text-ink-3 hover:text-ink underline"
         >
-          All sessions →
+          All sessions
         </Link>
       </div>
       <div className="card p-0 overflow-hidden mb-[18px]">
@@ -150,7 +147,7 @@ export default async function GuestAIHub() {
                       href={`/dashboard/guest-ai/sessions/${s.id}`}
                       className="text-xs text-ink-secondary hover:text-terra"
                     >
-                      Open →
+                      Open
                     </Link>
                   </td>
                 </tr>

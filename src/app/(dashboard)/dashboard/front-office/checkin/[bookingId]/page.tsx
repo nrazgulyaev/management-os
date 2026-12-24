@@ -1,3 +1,4 @@
+import { showMoment } from "@/lib/display";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -75,7 +76,7 @@ export default async function CheckinPage({
             <HandoffBadge tone="ok">Checked in</HandoffBadge>
             <span className="text-sm text-ink-3">
               {issued?.completedAt
-                ? new Date(issued.completedAt).toLocaleString("en-GB", { timeZone: APP_TIME_ZONE })
+                ? showMoment(issued.completedAt)
                 : ""}
             </span>
           </div>

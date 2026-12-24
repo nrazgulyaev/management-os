@@ -206,7 +206,7 @@ export default async function AgentDetailPage({
                   className="btn btn-secondary btn-sm"
                   style={{ width: "100%" }}
                 >
-                  View output →
+                  View output
                 </Link>
               }
             >

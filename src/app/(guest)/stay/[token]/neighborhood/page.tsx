@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { notFound } from "next/navigation";
 import { StayShell } from "@/components/layout/stay-shell";
 import { StayHeader, Eyebrow } from "@/components/stay/stay-ui";
@@ -49,7 +50,7 @@ export default async function NeighborhoodPage({
         ) : (
           Array.from(byCategory.entries()).map(([category, places]) => (
             <section key={category} className="flex flex-col gap-3">
-              <Eyebrow>{category}</Eyebrow>
+              <Eyebrow>{humanize(category)}</Eyebrow>
               {places.map((p) => (
                 <div
                   key={p.id}

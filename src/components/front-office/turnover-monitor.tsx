@@ -10,6 +10,7 @@
  * cleaning < 100%; row goes red and ops gets a desktop alert.
  */
 
+import { humanize, showDate } from "@/lib/display";
 import * as React from "react";
 
 export type TurnoverStatus = "pending" | "cleaning" | "done" | "overdue";
@@ -39,14 +40,14 @@ export function TurnoverMonitor({ rows, className }: TurnoverMonitorProps) {
         <div key={r.id} className={`tm-row tm-${r.status}`}>
           <div className="tm-villa mono">{r.villaCode}</div>
           <div className="tm-times mono">
-            <span>Out {r.checkoutAt}</span>
-            {r.checkinAt && <span>→ In {r.checkinAt}</span>}
+            <span>Out {showDate(r.checkoutAt)}</span>
+            {r.checkinAt && <span>In {showDate(r.checkinAt)}</span>}
           </div>
           <div className="tm-track">
             <div className="tm-fill" style={{ width: `${Math.min(100, Math.max(0, r.cleaningProgressPct))}%` }} />
           </div>
           <div className="tm-pct mono">{r.cleaningProgressPct}%</div>
-          <div className="tm-status mono">{r.status}</div>
+          <div className="tm-status mono">{humanize(r.status)}</div>
           {r.assigneeName && <div className="tm-assignee">{r.assigneeName}</div>}
         </div>
       ))}

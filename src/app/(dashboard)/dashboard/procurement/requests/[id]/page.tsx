@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -54,7 +55,7 @@ export default async function PurchaseRequestDetail({
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Kpi label="Status" value={<PurchaseRequestStatusPill status={pr.status} />} />
-        <Kpi label="Priority" value={<HandoffBadge tone="soft">{pr.priority}</HandoffBadge>} />
+        <Kpi label="Priority" value={<HandoffBadge tone="soft">{humanize(pr.priority)}</HandoffBadge>} />
         <Kpi label="Supplier" value={pr.supplierName ?? "—"} />
         <Kpi label="Project" value={pr.projectName ?? "—"} />
         <Kpi
@@ -72,7 +73,7 @@ export default async function PurchaseRequestDetail({
 
       {pr.description && (
         <div>
-          <div className="label mb-2.5">Description</div>
+          <h2 className="section-title">Description</h2>
           <Card padding="default">
             <p className="text-sm text-ink-secondary leading-relaxed whitespace-pre-line">
               {pr.description}

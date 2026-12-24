@@ -62,7 +62,7 @@ export function TurnoverBoardClient({ turnovers, cleaners }: TurnoverBoardClient
   return (
     <div className="flex flex-col gap-3">
       {error && (
-        <div className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded-md border border-danger/30 bg-danger-weak px-3 py-2 text-sm text-danger">
           {error}
         </div>
       )}

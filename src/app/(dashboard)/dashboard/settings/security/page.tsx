@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -87,7 +88,7 @@ export default async function AccountSecuritySettingsPage() {
           <p className="text-xs text-ink-3 leading-relaxed">
             Verified{" "}
             {status.verifiedAt
-              ? new Date(status.verifiedAt).toISOString().slice(0, 10)
+              ? showDate(status.verifiedAt)
               : "—"}
             . If you lose access to your authenticator, use one of your
             recovery codes.
@@ -106,7 +107,7 @@ export default async function AccountSecuritySettingsPage() {
             href="/setup/mfa/verify"
             className="text-xs text-ink hover:underline underline-offset-4"
           >
-            Continue verification →
+            Continue verification
           </Link>
           {status.factorId && <DisableMfaButton factorId={status.factorId} />}
         </div>
@@ -121,9 +122,7 @@ export default async function AccountSecuritySettingsPage() {
         </div>
       )}
       <p className="text-xs text-ink-3">
-        Login attempts and security events for your account are visible to
-        super_admin / director. You can ask them to revoke a lost factor or
-        rotate your recovery codes.
+        Administrators and directors can see sign-in attempts for your account. Ask them if you need to reset a lost factor or your recovery codes.
       </p>
     </>
   );

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
@@ -166,7 +167,7 @@ export default async function QuotationComparisonListPage() {
         {rows.length === 0 ? (
           <NoItemsYet
             entityLabel="quotation comparisons"
-            description="No RFQ has any quotation yet. Once vendors submit quotes (via the per-PR detail page or the addQuotation server action), they'll show up here for side-by-side comparison."
+            description="No quotes yet. Once suppliers answer a request, their quotes appear here side by side."
           />
         ) : (
           <Table>
@@ -201,10 +202,10 @@ export default async function QuotationComparisonListPage() {
                     <TD className="text-xs text-ink-tertiary tabular-nums">
                       {r.quantity} {r.unitOfMeasure}
                     </TD>
-                    <TD className="text-xs">{r.requiredByDate}</TD>
+                    <TD className="text-xs">{showDate(r.requiredByDate)}</TD>
                     <TD>
                       <Badge tone={URGENCY_TONE[r.urgency] ?? "neutral"}>
-                        {r.urgency}
+                        {humanize(r.urgency)}
                       </Badge>
                     </TD>
                     <TD className="text-xs">
@@ -276,14 +277,14 @@ export default async function QuotationComparisonListPage() {
                 className="border-warning/25 hover:bg-warning-weak/40"
                 code={p.requestCode}
                 title={p.materialName}
-                sub={`required by ${p.requiredByDate}`}
+                sub={`required by ${showDate(p.requiredByDate)}`}
                 wait="No quotes yet"
                 status={
                   <Badge tone={URGENCY_TONE[p.urgency] ?? "neutral"}>
-                    {p.urgency}
+                    {humanize(p.urgency)}
                   </Badge>
                 }
-                amount={<Badge tone="info">{p.status}</Badge>}
+                amount={<Badge tone="info">{humanize(p.status)}</Badge>}
                 meta={<WaitChip>Add quote →</WaitChip>}
               />
             ))}

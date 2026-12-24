@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, Kpi } from "@/components/dashboard/primitives";
 import { listSecurityCameraDevices } from "@/features/security/services";
@@ -75,7 +76,7 @@ export default async function CamerasPage() {
           entityLabel="cameras"
           description="Register a camera to surface its vendor app deep-link to operators on patrol."
           addHref="/dashboard/security/cameras/new"
-          addLabel="+ New camera"
+          addLabel="New camera"
         />
       ) : (
         <Card padding="none" overflowHidden>
@@ -101,17 +102,17 @@ export default async function CamerasPage() {
                     {c.villaCode ?? c.projectName ?? "—"}
                   </td>
                   <td className="mono text-[11px] text-ink-3">
-                    {c.provider ?? "—"}
+                    {humanize(c.provider) ?? "—"}
                   </td>
                   <td>
                     <span
                       className={`badge ${STATUS_BADGES[c.status] ?? "badge-soft"}`}
                     >
-                      {c.status}
+                      {humanize(c.status)}
                     </span>
                   </td>
                   <td className="mono text-[11px] text-ink-3">
-                    {c.accessRole ?? "—"}
+                    {humanize(c.accessRole) ?? "—"}
                   </td>
                   <td>
                     {c.externalAppUrl ? (
@@ -121,7 +122,7 @@ export default async function CamerasPage() {
                         rel="noopener noreferrer"
                         className="text-[12px] text-ink hover:underline underline-offset-4 whitespace-nowrap"
                       >
-                        Open ↗
+                        Open
                       </a>
                     ) : (
                       <span className="text-ink-4 text-[12px]">—</span>

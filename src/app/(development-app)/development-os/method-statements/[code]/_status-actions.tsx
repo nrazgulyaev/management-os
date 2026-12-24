@@ -13,6 +13,7 @@
  * _revision-actions.tsx.
  */
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { transitionMethodStatement } from "@/lib/development/server/method-statements/method-statement-actions";
@@ -69,7 +70,7 @@ export function MethodStatementStatusActions({
   if (next.length === 0) {
     return (
       <span className="text-ink-tertiary text-xs">
-        {status} is terminal — no further transitions.
+        {humanize(status)} is terminal — no further transitions.
       </span>
     );
   }

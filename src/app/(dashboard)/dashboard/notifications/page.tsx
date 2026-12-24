@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Badge } from "@/components/ui/badge";
@@ -47,14 +48,9 @@ export default async function NotificationsPage({
       <div className="section-heading flex items-end gap-[18px]">
         <div className="flex-1 min-w-0">
           <div className="eyebrow label">System · delivery inbox</div>
-          <h1>
-            What&apos;s been <em>sent</em>.
-          </h1>
+          <h1>Notifications</h1>
           <p>
-            Queued, sent and failed notification envelopes across email and
-            in-app channels. The inbox always works; email / SMS / WhatsApp ship
-            when Resend / Twilio is configured and dry-run is off. Idempotent —
-            re-runs never double-send.
+            Messages waiting, sent and failed, by email and in the app. Nothing is sent twice.
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
@@ -62,7 +58,7 @@ export default async function NotificationsPage({
             href="/dashboard/notifications/deliveries"
             className="btn btn-secondary btn-sm"
           >
-            Deliveries →
+            Deliveries
           </Link>
           <Link
             href="/dashboard/notifications/inbox"
@@ -109,7 +105,7 @@ export default async function NotificationsPage({
       <div className="rounded-md border border-line-soft bg-surface px-4 py-3 flex items-center gap-3 flex-wrap text-xs mt-[18px]">
         <span className="text-ink-tertiary">Provider mode</span>
         <Badge tone={dryRun ? "warning" : "success"}>
-          {dryRun ? "dry-run (noop)" : "live"}
+          {dryRun ? "test mode" : "live"}
         </Badge>
         <Badge tone={resendOn ? "success" : "neutral"}>
           email · {resendOn ? "Resend" : "noop"}
@@ -165,7 +161,7 @@ export default async function NotificationsPage({
                     <NotificationStatusPill status={r.status} />
                   </td>
                   <td>
-                    <Badge tone="outline">{r.channel}</Badge>
+                    <Badge tone="outline">{humanize(r.channel)}</Badge>
                   </td>
                   <td className="mono text-[11px] text-ink-3">{r.templateKey}</td>
                   <td className="max-w-[420px]">
@@ -173,7 +169,7 @@ export default async function NotificationsPage({
                     <div className="text-ink-3 text-[12px] truncate">{r.body}</div>
                   </td>
                   <td>
-                    <Badge tone="outline">{r.recipientType}</Badge>
+                    <Badge tone="outline">{humanize(r.recipientType)}</Badge>
                   </td>
                   <td className="num mono text-[12px]">
                     <div>{r.deliveryAttempts}</div>

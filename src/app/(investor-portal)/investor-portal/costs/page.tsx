@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { redirect } from "next/navigation";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -122,7 +123,7 @@ export default async function InvestorCostsPage() {
                   <TBody>
                     {p.transactions.map((t) => (
                       <TR key={t.id}>
-                        <TD className="font-mono text-sm">{t.date}</TD>
+                        <TD className="font-mono text-sm">{showDate(t.date)}</TD>
                         <TD>{t.categoryName ?? "—"}</TD>
                         <TD>{t.counterparty ?? "—"}</TD>
                         <TD>{t.description}</TD>

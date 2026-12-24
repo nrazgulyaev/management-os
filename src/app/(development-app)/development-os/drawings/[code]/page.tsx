@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -41,7 +42,7 @@ export default async function DrawingDetailPage({
             <h1>Drawing</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -96,13 +97,13 @@ export default async function DrawingDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Identity</div>
+        <h2 className="section-title">Identity</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
             <Field label="Code" value={drawing.drawingCode} mono />
             <Field label="Number" value={drawing.drawingNumber} mono />
-            <Field label="Type" value={drawing.drawingType} />
-            <Field label="Phase" value={drawing.drawingPhase ?? "—"} />
+            <Field label="Type" value={humanize(drawing.drawingType)} />
+            <Field label="Phase" value={humanize(drawing.drawingPhase) ?? "—"} />
             <Field label="Author firm" value={drawing.authorFirm ?? "—"} />
             <Field label="Author name" value={drawing.authorName ?? "—"} />
             <Field label="Project" value={drawing.projectId.slice(0, 8)} mono />
@@ -120,7 +121,7 @@ export default async function DrawingDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Preview</div>
+        <h2 className="section-title">Preview</h2>
         {previewRevision && (
           <p className="text-[13px] text-ink-3 mt-2 mb-2.5 max-w-[680px]">
             Read-only view of the active revision&apos;s drawing. Pan and use the
@@ -164,7 +165,7 @@ export default async function DrawingDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Revisions</div>
+        <h2 className="section-title">Revisions</h2>
         {revisions.length === 0 ? (
           <EmptyState
             title="No revisions yet"
@@ -188,27 +189,26 @@ export default async function DrawingDetailPage({
               {revisions.map((r) => (
                 <TR key={r.id}>
                   <TD className="font-mono text-xs">{r.revisionLabel}</TD>
-                  <TD className="text-xs">{r.revisionDate}</TD>
+                  <TD className="text-xs">{showDate(r.revisionDate)}</TD>
                   <TD>
                     <HandoffBadge tone={STATUS_TONE[r.status] ?? "soft"}>
-                      {r.status}
+                      {humanize(r.status)}
                     </HandoffBadge>
                   </TD>
-                  <TD className="text-xs">{r.revisionReason ?? "—"}</TD>
+                  <TD className="text-xs">{humanize(r.revisionReason) ?? "—"}</TD>
                   <TD className="font-mono text-xs flex items-center gap-1">
                     <FileText className="w-3 h-3" />
                     {r.documentId.slice(0, 8)}
                   </TD>
                   <TD className="text-xs">
                     {r.approvedAt
-                      ? new Date(r.approvedAt).toISOString().slice(0, 10)
+                      ? showDate(r.approvedAt)
                       : "—"}
                   </TD>
                   <TD className="text-xs">
                     {r.issuedForConstructionAt
-                      ? new Date(r.issuedForConstructionAt)
-                          .toISOString()
-                          .slice(0, 10)
+                      ? showDate(new Date(r.issuedForConstructionAt)
+                          )
                       : "—"}
                   </TD>
                   <TD>

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -44,7 +45,7 @@ export default async function RiskRadarPage() {
             <h1>Risk radar</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -67,11 +68,11 @@ export default async function RiskRadarPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">{`${alerts.length} alert${alerts.length === 1 ? "" : "s"}`}</div>
+        <h2 className="section-title">{`${alerts.length} alert${alerts.length === 1 ? "" : "s"}`}</h2>
         {alerts.length === 0 ? (
           <EmptyState
             title="No alerts yet"
-            description="The weekly risk-radar cron will populate this inbox. Run it manually from Jobs to seed data."
+            description="Risks appear here once a week. You can also start the check from Jobs."
           
           action={
             <Link href="/dashboard/jobs" className="btn btn-secondary btn-sm">View jobs</Link>
@@ -100,18 +101,18 @@ export default async function RiskRadarPage() {
                     </td>
                     <td>
                       <HandoffBadge tone={SEVERITY_TONE[a.severity] ?? "soft"}>
-                        {a.severity}
+                        {humanize(a.severity)}
                       </HandoffBadge>
                     </td>
-                    <td className="text-xs">{a.alertCategory}</td>
+                    <td className="text-xs">{humanize(a.alertCategory)}</td>
                     <td className="row-title truncate max-w-md">{a.title}</td>
                     <td>
                       <HandoffBadge tone={STATUS_TONE[a.status] ?? "soft"}>
-                        {a.status}
+                        {humanize(a.status)}
                       </HandoffBadge>
                     </td>
                     <td className="text-xs text-ink-3">
-                      {new Date(a.detectedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                      {showDate(a.detectedAt)}
                     </td>
                   </tr>
                 ))}

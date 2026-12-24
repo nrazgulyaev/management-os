@@ -65,7 +65,7 @@ export default async function WarehouseBinsPage() {
         <EmptyState
           variant="error"
           title="Database not configured"
-          body="Set DATABASE_URL to load locations."
+          body="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -124,9 +124,9 @@ export default async function WarehouseBinsPage() {
           </div>
         </div>
         <div className="actions">
-          <ComingSoon note="Capacity gauges (utilisation %) need a schema migration adding capacity_units to locations. Occupancy below is already live from stock balances.">
+          <ComingSoon note="How full each location is can't be shown yet. The stock below is live.">
             <button type="button" className="btn btn-amber btn-sm">
-              + Bin
+              Bin
             </button>
           </ComingSoon>
           <Link href="/development-os/warehouse" className="btn btn-dark btn-sm">
@@ -148,7 +148,7 @@ export default async function WarehouseBinsPage() {
           <code className="font-mono text-xs">
             dev_os_inventory_stock_balances
           </code>
-          . Capacity gauges (utilisation %) stay deferred: the schema has no{" "}
+          . How full each location is can&apos;t be shown yet: there is no{" "}
           <code className="font-mono text-xs">capacity_units</code> column and
           this build does not fabricate one.
         </p>

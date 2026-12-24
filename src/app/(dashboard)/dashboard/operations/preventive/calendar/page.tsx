@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { listPreventiveSchedules } from "@/features/operations/services";
@@ -28,12 +29,12 @@ function monthLabel(month: string): string {
 }
 
 function chipClass(o: Occurrence): string {
-  if (o.overdue) return "bg-[var(--danger-bg,#fde8e8)] text-[var(--danger,#b42318)]";
+  if (o.overdue) return "bg-[var(--danger-bg,#F8E3DC)] text-[var(--danger,#A8341C)]";
   if (o.item.priority === "high" || o.item.priority === "urgent")
-    return "bg-[var(--warn-bg,#fff4e0)] text-[var(--warn,#b54708)]";
+    return "bg-[var(--warn-bg,#F8EDD5)] text-[var(--warn,#8A5A00)]";
   return o.item.source === "plan"
-    ? "bg-[var(--surface-2,#f2f4f7)] text-ink-2"
-    : "bg-[var(--accent-bg,#eef4ff)] text-[var(--accent,#3538cd)]";
+    ? "bg-[var(--surface-2,#F5F1E8)] text-ink-2"
+    : "bg-[var(--accent-bg,#E4F1E9)] text-[var(--accent,#16402F)]";
 }
 
 export default async function PreventiveCalendarPage({
@@ -113,13 +114,13 @@ export default async function PreventiveCalendarPage({
         <div className="actions">
           <div className="flex gap-2 items-center">
             <Link className="btn btn-ghost" href={q(shiftMonth(month, -1))}>
-              ← Prev
+              Prev
             </Link>
             <Link className="btn btn-ghost" href={q(today.slice(0, 7))}>
               Today
             </Link>
             <Link className="btn btn-ghost" href={q(shiftMonth(month, 1))}>
-              Next →
+              Next
             </Link>
           </div>
         </div>
@@ -137,7 +138,7 @@ export default async function PreventiveCalendarPage({
             <Link
               key={s}
               href={q(month, s)}
-              className={`px-2 py-1 rounded ${s === source ? "bg-[var(--surface-2,#f2f4f7)] font-medium" : "text-ink-3"}`}
+              className={`px-2 py-1 rounded ${s === source ? "bg-[var(--surface-2,#F5F1E8)] font-medium" : "text-ink-3"}`}
             >
               {s === "all" ? "All" : s === "schedule" ? "Schedules" : "Villa plans"}
             </Link>
@@ -145,8 +146,8 @@ export default async function PreventiveCalendarPage({
         </span>
       </div>
 
-      <div className="border border-[var(--line,#e4e7ec)] rounded-lg overflow-hidden">
-        <div className="grid grid-cols-7 bg-[var(--surface-2,#f9fafb)] text-[12px] text-ink-3">
+      <div className="border border-[var(--line,#E5E0D3)] rounded-lg overflow-hidden">
+        <div className="grid grid-cols-7 bg-[var(--surface-2,#FAF7F0)] text-[12px] text-ink-3">
           {WEEKDAYS.map((d) => (
             <div key={d} className="px-2 py-1.5">
               {d}
@@ -154,17 +155,17 @@ export default async function PreventiveCalendarPage({
           ))}
         </div>
         {weeks.map((w) => (
-          <div key={w[0]} className="grid grid-cols-7 border-t border-[var(--line,#e4e7ec)]">
+          <div key={w[0]} className="grid grid-cols-7 border-t border-[var(--line,#E5E0D3)]">
             {w.map((d) => {
               const list = byDay.get(d) ?? [];
               const outside = !d.startsWith(month);
               return (
                 <div
                   key={d}
-                  className={`min-h-[96px] p-1.5 border-l first:border-l-0 border-[var(--line,#e4e7ec)] ${outside ? "opacity-50" : ""}`}
+                  className={`min-h-[96px] p-1.5 border-l first:border-l-0 border-[var(--line,#E5E0D3)] ${outside ? "opacity-50" : ""}`}
                 >
                   <div
-                    className={`text-[12px] mb-1 ${d === today ? "font-semibold text-[var(--accent,#3538cd)]" : "text-ink-3"}`}
+                    className={`text-[12px] mb-1 ${d === today ? "font-semibold text-[var(--accent,#16402F)]" : "text-ink-3"}`}
                   >
                     {Number(d.slice(8))}
                   </div>
@@ -210,12 +211,12 @@ export default async function PreventiveCalendarPage({
               {inMonth.map((o) => (
                 <tr
                   key={`${o.item.source}-${o.item.id}-${o.date}`}
-                  className="border-t border-[var(--line,#e4e7ec)]"
+                  className="border-t border-[var(--line,#E5E0D3)]"
                 >
                   <td className="py-1.5 whitespace-nowrap">
-                    {o.date}
+                    {showDate(o.date)}
                     {o.overdue ? (
-                      <span className="ml-2 text-[var(--danger,#b42318)]">
+                      <span className="ml-2 text-[var(--danger,#A8341C)]">
                         overdue since {o.item.nextDue}
                       </span>
                     ) : null}

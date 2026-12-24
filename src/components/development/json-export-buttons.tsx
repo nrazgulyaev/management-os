@@ -64,7 +64,7 @@ export function JsonExportButtons({
         ) : (
           <Copy className="w-4 h-4" strokeWidth={1.75} />
         )}
-        {copied ? "Copied" : "Copy JSON"}
+        {copied ? "Copied" : "Copy data"}
       </Button>
       <Button
         type="button"
@@ -73,7 +73,7 @@ export function JsonExportButtons({
         onClick={handleDownload}
       >
         <Download className="w-4 h-4" strokeWidth={1.75} />
-        Download JSON
+        Download data
       </Button>
     </div>
   );

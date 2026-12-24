@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
@@ -118,7 +119,7 @@ export default async function BuyerDocumentsPage() {
                             <div className="mt-0.5 text-xs text-ink-tertiary">
                               {formatFileSize(doc.sizeBytes)}
                               {" · "}
-                              {doc.createdAt.toISOString().slice(0, 10)}
+                              {showDate(doc.createdAt)}
                               {doc.fileName ? ` · ${doc.fileName}` : ""}
                             </div>
                           </div>

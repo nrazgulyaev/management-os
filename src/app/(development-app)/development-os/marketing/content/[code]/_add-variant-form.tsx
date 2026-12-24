@@ -63,7 +63,7 @@ export function AddVariantForm({ parentContentCode }: { parentContentCode: strin
         }}
         className="btn btn-secondary btn-sm"
       >
-        + Add variant
+        Add variant
       </button>
     );
   }

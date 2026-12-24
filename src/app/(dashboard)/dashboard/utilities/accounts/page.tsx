@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { listUtilityAccounts } from "@/features/utilities/services";
@@ -35,7 +36,7 @@ export default async function AccountsPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Accounts</div>
+        <h2 className="section-title">Accounts</h2>
         {rows.length === 0 ? (
           <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
             No accounts yet.
@@ -57,7 +58,7 @@ export default async function AccountsPage() {
                 <tr key={r.id}>
                   <td className="row-title">{r.villaCode ?? r.projectName ?? "—"}</td>
                   <td>
-                    {r.utilityType}
+                    {humanize(r.utilityType)}
                     {r.tokenMeter && (
                       <HandoffBadge tone="info">token</HandoffBadge>
                     )}
@@ -68,7 +69,7 @@ export default async function AccountsPage() {
                   </td>
                   <td>
                     <HandoffBadge tone={r.status === "active" ? "ok" : "soft"}>
-                      {r.status}
+                      {humanize(r.status)}
                     </HandoffBadge>
                   </td>
                   <td className="text-right">
@@ -76,7 +77,7 @@ export default async function AccountsPage() {
                       href={`/dashboard/utilities/accounts/${r.id}`}
                       className="text-xs text-ink hover:underline underline-offset-4"
                     >
-                      Detail →
+                      Detail
                     </Link>
                   </td>
                 </tr>

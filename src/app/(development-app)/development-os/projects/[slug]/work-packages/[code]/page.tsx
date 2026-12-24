@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -39,7 +40,7 @@ export default async function WorkPackageDetailPage({
             <h1>Work package</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -60,7 +61,7 @@ export default async function WorkPackageDetailPage({
           </div>
           <h1>{pkg.name}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {pkg.status} ·{" "}
+            {humanize(pkg.status)} ·{" "}
             {Number(pkg.progressPercentage).toFixed(0)}% complete
             {pkg.description ? ` — ${pkg.description}` : ""}
           </p>
@@ -76,7 +77,7 @@ export default async function WorkPackageDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Schedule</div>
+        <h2 className="section-title">Schedule</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
             <Field label="Planned start" value={pkg.plannedStart ?? "—"} />
@@ -88,7 +89,7 @@ export default async function WorkPackageDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Budget</div>
+        <h2 className="section-title">Budget</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
             <Field
@@ -124,7 +125,7 @@ export default async function WorkPackageDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Scope · {pkg.villaIds.length} villa(s)</div>
+        <h2 className="section-title">Scope · {pkg.villaIds.length} villas</h2>
         <Card padding="default">
           {pkg.villaIds.length === 0 ? (
             <p className="text-sm text-ink-tertiary">
@@ -146,9 +147,9 @@ export default async function WorkPackageDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Tasks · {tasks.length} task(s) in this package
-        </div>
+        </h2>
         {tasks.length === 0 ? (
           <EmptyState
             title="No tasks yet"
@@ -175,7 +176,7 @@ export default async function WorkPackageDetailPage({
                   <TD className="text-sm">{t.name}</TD>
                   <TD>
                     <HandoffBadge tone={STATUS_TONE[t.status] ?? "soft"}>
-                      {t.status}
+                      {humanize(t.status)}
                     </HandoffBadge>
                   </TD>
                   <TD>

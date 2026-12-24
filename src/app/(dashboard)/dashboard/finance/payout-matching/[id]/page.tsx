@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
@@ -74,7 +75,7 @@ export default async function PayoutPage({ params, searchParams }: { params: Pro
           </div>
           <h1 className="[overflow-wrap:anywhere]">{platformName(payout.platform)} · {payout.reference ?? payout.paidOn ?? "No payout reference"}</h1>
           <p className="text-[13.5px] text-ink-3 mt-2">
-            {payout.paidOn ? `Paid on ${payout.paidOn} · ` : ""}{payout.currency} · {open ? `${totals.open} lines to check` : "Closed"}
+            {payout.paidOn ? `Paid on ${showDate(payout.paidOn)} · ` : ""}{payout.currency} · {open ? `${totals.open} lines to check` : "Closed"}
           </p>
         </div>
         <div className="actions">

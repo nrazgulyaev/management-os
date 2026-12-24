@@ -127,12 +127,7 @@ export default async function DevMarketingPage() {
     <>
       <SectionHeading
         eyebrow="workspace / marketing"
-        title={
-          <>
-            Leads, campaigns, content.{" "}
-            <span className="text-amber">One pipeline.</span>
-          </>
-        }
+        title="Marketing"
         subtitle={`${data.leadsThisWeek} leads this week · ${data.activeCampaignsCount} live campaigns · ${data.contentApprovalQueueCount} awaiting review`}
         actions={
           <>
@@ -141,14 +136,14 @@ export default async function DevMarketingPage() {
               prefetch={false}
               className="btn btn-dark btn-sm"
             >
-              + Content
+              Content
             </Link>
             <Link
               href="/development-os/marketing/leads/export"
               prefetch={false}
               className="btn btn-dark btn-sm"
             >
-              Export leads ↓
+              Export leads
             </Link>
             <NewCampaignButton />
           </>
@@ -248,7 +243,7 @@ export default async function DevMarketingPage() {
                 href="/development-os/marketing/campaigns"
                 className="text-amber not-italic"
               >
-                Manage campaigns →
+                Manage campaigns
               </Link>
             </div>
           ) : (
@@ -389,7 +384,7 @@ export default async function DevMarketingPage() {
               href="/development-os/marketing/content"
               className="font-mono text-[10.5px] text-amber uppercase tracking-[0.12em]"
             >
-              Open pipeline →
+              Open pipeline
             </Link>
           </div>
         </div>

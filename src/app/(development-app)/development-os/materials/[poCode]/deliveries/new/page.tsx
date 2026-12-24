@@ -36,7 +36,7 @@ export default async function NewDeliveryPage({
             <h1>Record delivery</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -123,9 +123,7 @@ export default async function NewDeliveryPage({
           </div>
           <h1>{`Record delivery — ${po.poCode}`}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Quantities can&apos;t exceed remaining (ordered minus already
-            delivered). The action atomically updates po_lines and recomputes PO
-            status.
+            You can&apos;t receive more than is still outstanding. The order status updates by itself.
           </p>
         </div>
         <div className="actions">
@@ -146,7 +144,6 @@ export default async function NewDeliveryPage({
 
       <form action={handleSubmit} className="space-y-4 max-w-4xl">
         <div>
-          <div className="label mb-2.5">Header</div>
           <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Field label="Delivery code">
@@ -199,7 +196,7 @@ export default async function NewDeliveryPage({
         </div>
 
         <div>
-          <div className="label mb-2.5">Lines</div>
+          <h2 className="section-title">Lines</h2>
           <Card padding="default">
           <div className="space-y-2">
             {po.lines.map((l) => {

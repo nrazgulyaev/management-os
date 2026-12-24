@@ -6,7 +6,7 @@ import { listRecentDigestsForTile } from "@/features/digests/queries";
 /**
  * DAILY-DIGEST-SPRINT-1 P4.4 — "Recent digests" tile for both OS
  * dashboards. Server component; renders the user's last 3 digests
- * + "View all →" link to the per-OS digest list.
+ * + "View all" link to the per-OS digest list.
  */
 export async function RecentDigestsTile({
   basePath,
@@ -23,7 +23,7 @@ export async function RecentDigestsTile({
           href={basePath}
           className="text-xs text-ink-tertiary hover:text-ink"
         >
-          View all →
+          View all
         </Link>
       </div>
 

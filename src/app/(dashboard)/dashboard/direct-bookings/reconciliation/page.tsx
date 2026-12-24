@@ -64,8 +64,7 @@ export default async function ReconciliationHub({
           </div>
           <h1>Direct booking reconciliation</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Idempotent finance bridge per request: deposit + booking + revenue
-            line + statement period.
+            Deposit, booking, revenue and statement period of each request.
           </p>
         </div>
         <div className="actions">
@@ -96,7 +95,7 @@ export default async function ReconciliationHub({
       </div>
       <FilterPills items={statusPills} current={status ?? ""} label="Status" />
       <div>
-        <div className="label mb-2.5">{`${rows.length} finance links`}</div>
+        <h2 className="section-title">{`${rows.length} finance links`}</h2>
         <table className="data">
           <thead>
             <tr>
@@ -158,12 +157,12 @@ export default async function ReconciliationHub({
         </table>
       </div>
       <p className="text-xs text-ink-tertiary">
-        Owner-side projection of these bookings lives at{" "}
+        Owners see these bookings in{" "}
         <Link
           href="/dashboard/owner-intelligence/bookings"
           className="underline"
         >
-          owner intelligence → booking projection
+          bookings as owners see them
         </Link>
         . Owners never see the raw finance link rows; they see only the
         owner-safe summary backed by it.

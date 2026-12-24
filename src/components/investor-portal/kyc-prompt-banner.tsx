@@ -6,9 +6,9 @@ import { getInvestorKycPromptState } from "@/lib/investor-kyc/core";
 import { kycPromptFor } from "@/lib/investor-kyc/prompt";
 
 const TONE: Record<string, string> = {
-  info: "border-[var(--line,#e4e7ec)] bg-[var(--surface-2,#f9fafb)]",
-  warning: "border-[#f5c26b] bg-[#fff8eb]",
-  danger: "border-[#f3a29b] bg-[#fff1f0]",
+  info: "border-[var(--line,#E5E0D3)] bg-[var(--surface-2,#FAF7F0)]",
+  warning: "border-[#E3C88F] bg-[#F8EDD5]",
+  danger: "border-[#E0B3A3] bg-[#F8E3DC]",
 };
 
 /**

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge, Card } from "@/components/dashboard/primitives";
 import { listNeighborhoodAdmin } from "@/features/villa-guides/services";
@@ -28,8 +29,7 @@ export default async function NeighborhoodList() {
           </div>
           <h1>Neighborhood places</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Restaurants, cafes, beaches, transport links. Surfaced on
-            /stay/[token]/neighborhood.
+            Restaurants, cafes, beaches and transport nearby, shown to guests.
           </p>
         </div>
         <div className="actions">
@@ -37,13 +37,13 @@ export default async function NeighborhoodList() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Catalog · {rows.length} places</div>
+        <h2 className="section-title">Catalog · {rows.length} places</h2>
         {rows.length === 0 ? (
           <NoItemsYet
             entityLabel="places"
             description="Add restaurants, cafes, beaches, and transport links so the guest stay app /neighborhood surface lights up."
             addHref="/dashboard/villa-guides/neighborhood/new"
-            addLabel="+ New place"
+            addLabel="New place"
           />
         ) : (
           <Card padding="none" overflowHidden>
@@ -64,7 +64,7 @@ export default async function NeighborhoodList() {
                     <td className="text-ink-3 text-xs">
                       {r.villaCode ?? r.projectName ?? "global"}
                     </td>
-                    <td className="text-ink-3">{r.category}</td>
+                    <td className="text-ink-3">{humanize(r.category)}</td>
                     <td className="row-title">{r.name}</td>
                     <td>
                       {r.distanceLabel ?? "—"}

@@ -74,7 +74,7 @@ export default async function InvestorWaterfallPage() {
         <EmptyState
           title="Waterfall needs the database"
           description="Database connection not configured. Contact support."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       ) : fundsForClient.length === 0 ? (
         <EmptyState

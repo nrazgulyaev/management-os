@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
@@ -394,7 +395,7 @@ function DocRow({
           </span>
         </span>
         <span className="mono hidden text-[10.5px] leading-tight text-ink-tertiary sm:block">
-          {doc.entityType}
+          {humanize(doc.entityType)}
           <span className="block text-ink-secondary">
             {doc.entityId.slice(0, 6)}
           </span>

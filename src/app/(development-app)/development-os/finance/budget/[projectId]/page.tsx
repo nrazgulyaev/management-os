@@ -36,7 +36,7 @@ export default async function ProjectBudgetDetailPage({
             <h1>Project budget</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -80,9 +80,7 @@ export default async function ProjectBudgetDetailPage({
           </div>
           <h1>{`${project.name} — budget`}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            All categories with active budget lines for this project. Edit lines
-            via the createBudgetLine action; the supersession trigger handles
-            version chains automatically.
+            Budget of this project by category. Earlier versions of a line are kept.
           </p>
         </div>
         <div className="actions">
@@ -90,7 +88,7 @@ export default async function ProjectBudgetDetailPage({
             projects={[{ id: project.id, name: project.name }]}
             categories={categoryOptions}
             defaultProjectId={project.id}
-            label="+ Add / edit budget line"
+            label="Add / edit budget line"
           />
           <Link
             href={`/development-os/finance/budget/${project.id}/cost-report`}
@@ -109,11 +107,11 @@ export default async function ProjectBudgetDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Three-state matrix</div>
+        <h2 className="section-title">Three-state matrix</h2>
         {rows.length === 0 ? (
           <EmptyState
             title="No budget lines for this project"
-            description="Use the createBudgetLine server action to add the first."
+            description="Add the first budget line with the button above."
           />
         ) : (
           <Table>
@@ -163,7 +161,7 @@ export default async function ProjectBudgetDetailPage({
 
       {topVariance.length > 0 && (
         <div>
-          <div className="label mb-2.5">Variance</div>
+          <h2 className="section-title">Variance</h2>
           <Table>
             <THead>
               <TR>

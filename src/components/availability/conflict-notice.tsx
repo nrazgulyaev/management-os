@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
 import { CONFLICT_HREF } from "@/features/availability/calendar";
@@ -25,9 +26,9 @@ export function ConflictNotice({
             <Link href={CONFLICT_HREF} className="flex min-h-11 flex-wrap items-center gap-x-2 text-sm text-ink underline">
               {villaLabels?.get(c.villaId) && <span className="font-mono">{villaLabels.get(c.villaId)}</span>}
               <span>
-                {c.channelName} booking, {c.checkIn} to {c.checkOut}
+                {c.channelName} booking, {showDate(c.checkIn)} to {showDate(c.checkOut)}
               </span>
-              <span>Resolve →</span>
+              <span>Resolve</span>
             </Link>
           </li>
         ))}

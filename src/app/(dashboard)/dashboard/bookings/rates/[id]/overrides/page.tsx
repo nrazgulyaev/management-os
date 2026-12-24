@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card } from "@/components/dashboard/primitives";
@@ -48,7 +49,7 @@ export default async function OverridesPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Next 90 days — {overrides.length} overrides</div>
+        <h2 className="section-title">Next 90 days — {overrides.length} overrides</h2>
         <Card padding="default">
           {overrides.length === 0 ? (
             <p className="text-sm text-ink-tertiary">
@@ -65,7 +66,7 @@ export default async function OverridesPage({
                     {o.nightlyRateMinor != null ? `${(Number(o.nightlyRateMinor) / 100).toFixed(2)} ${plan.baseCurrency}` : "rate unchanged"}
                     {o.stopSell ? " · stop sell" : ""}
                     {o.minLos != null ? ` · min LOS ${o.minLos}` : ""}
-                    {" · "}source: {o.source}
+                    {" · "}source: {humanize(o.source)}
                   </div>
                   {o.notes && (
                     <div className="text-ink-tertiary text-xs mt-1">{o.notes}</div>
@@ -78,7 +79,7 @@ export default async function OverridesPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Add / update</div>
+        <h2 className="section-title">Add / update</h2>
         <Card padding="default">
           <UpsertOverrideForm ratePlanId={id} />
         </Card>

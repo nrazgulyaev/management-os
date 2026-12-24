@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
@@ -36,7 +37,7 @@ export default async function RulesPage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -71,9 +72,9 @@ export default async function RulesPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Create rule</div>
+        <h2 className="section-title">Create rule</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          {'matchConfig is JSON. Examples: description_contains -> {"needle":"Stripe"}; amount_range -> {"minMinor":-10000,"maxMinor":10000}; description_regex -> {"pattern":"^INV-\\\\d+","flags":"i"}.'}
+          {"Settings are written as short code. Examples: text contains -> {\"needle\":\"Stripe\"}; amount range -> {\"minMinor\":-10000,\"maxMinor\":10000}; pattern -> {\"pattern\":\"^INV-\\\\d+\",\"flags\":\"i\"}."}
         </p>
         <form
           action={createRuleAction}
@@ -94,12 +95,12 @@ export default async function RulesPage() {
           </Field>
           <Field label="Match type">
             <select name="matchType" required className={inputCls}>
-              <option value="description_contains">description_contains</option>
-              <option value="description_regex">description_regex</option>
-              <option value="counterparty_match">counterparty_match</option>
-              <option value="amount_exact">amount_exact</option>
-              <option value="amount_range">amount_range</option>
-              <option value="date_range_match">date_range_match</option>
+              <option value="description_contains">Description contains</option>
+              <option value="description_regex">Description matches a pattern</option>
+              <option value="counterparty_match">Counterparty matches</option>
+              <option value="amount_exact">Exact amount</option>
+              <option value="amount_range">Amount range</option>
+              <option value="date_range_match">Date range</option>
             </select>
           </Field>
           <Field label="Priority (lower = higher)">
@@ -110,7 +111,7 @@ export default async function RulesPage() {
               className={inputCls}
             />
           </Field>
-          <Field label="Match config (JSON)" className="md:col-span-2">
+          <Field label="Rule settings" className="md:col-span-2">
             <textarea
               name="matchConfig"
               required
@@ -138,10 +139,10 @@ export default async function RulesPage() {
           <Field label="Invoice match strategy (optional)">
             <select name="autoMatchToInvoiceStrategy" className={inputCls}>
               <option value="">(none)</option>
-              <option value="amount_only">amount_only</option>
-              <option value="amount_and_date">amount_and_date</option>
-              <option value="amount_date_vendor">amount_date_vendor</option>
-              <option value="fuzzy_description">fuzzy_description</option>
+              <option value="amount_only">Amount</option>
+              <option value="amount_and_date">Amount and date</option>
+              <option value="amount_date_vendor">Amount, date and supplier</option>
+              <option value="fuzzy_description">Similar description</option>
             </select>
           </Field>
           <div className="md:col-span-2 flex justify-end">
@@ -154,7 +155,7 @@ export default async function RulesPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Existing rules</div>
+        <h2 className="section-title">Existing rules</h2>
         {rules.length === 0 ? (
           <EmptyState
             title="No rules configured"
@@ -182,8 +183,8 @@ export default async function RulesPage() {
                 return (
                   <TR key={r.id}>
                     <TD>{r.name}</TD>
-                    <TD className="text-xs font-mono">{r.matchType}</TD>
-                    <TD className="text-right tabular-nums">{r.priority}</TD>
+                    <TD className="text-xs font-mono">{humanize(r.matchType)}</TD>
+                    <TD className="text-right tabular-nums">{humanize(r.priority)}</TD>
                     <TD className="text-right tabular-nums">{r.matchCount}</TD>
                     <TD>
                       <HandoffBadge tone={r.isActive ? "ok" : "soft"}>

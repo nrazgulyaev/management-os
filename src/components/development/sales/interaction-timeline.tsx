@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import {
   CalendarClock,
@@ -114,7 +115,7 @@ export function InteractionTimeline({
                             : "gold"
                     }
                   >
-                    {it.reviewStatus}
+                    {humanize(it.reviewStatus)}
                   </Badge>
                 )}
                 <span className="text-[11px] text-ink-tertiary font-mono">

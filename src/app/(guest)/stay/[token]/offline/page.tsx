@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -56,7 +57,7 @@ export default async function OfflinePage({
             <p className="text-sm text-ink-tertiary mt-1">{summary.base.projectName}</p>
           )}
           <p className="text-sm text-ink-secondary mt-2">
-            {summary.base.checkIn} → {summary.base.checkOut} · {summary.base.nights}{" "}
+            {showDate(summary.base.checkIn)} → {showDate(summary.base.checkOut)} · {summary.base.nights}{" "}
             nights
           </p>
         </header>
@@ -111,7 +112,7 @@ export default async function OfflinePage({
               {summary.emergencyContacts.map((c) => (
                 <li key={c.id}>
                   <strong>{c.label}</strong>
-                  {c.contactType ? ` (${c.contactType})` : ""}
+                  {c.contactType ? ` (${humanize(c.contactType)})` : ""}
                   {c.phone ? ` · ${c.phone}` : ""}
                   {c.address ? ` · ${c.address}` : ""}
                 </li>

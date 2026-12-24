@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -24,7 +25,7 @@ export default async function SpecificationsListPage() {
             <h1>Specifications</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -66,7 +67,7 @@ export default async function SpecificationsListPage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Catalog · All specifications</div>
+          <h2 className="section-title">Catalog · All specifications</h2>
           <Card padding="none" overflowHidden>
             <table className="data">
               <thead>
@@ -92,7 +93,7 @@ export default async function SpecificationsListPage() {
                     </td>
                     <td className="row-title">{s.specName}</td>
                     <td>
-                      <HandoffBadge tone="soft">{s.specCategory}</HandoffBadge>
+                      <HandoffBadge tone="soft">{humanize(s.specCategory)}</HandoffBadge>
                     </td>
                     <td className="text-xs">{s.brand ?? "—"}</td>
                     <td className="font-mono text-xs">{s.modelNumber ?? "—"}</td>

@@ -157,7 +157,7 @@ export function NewHandoverForm({ villas }: { villas: Array<{ id: string; label:
                 setOwners((l) => [...l, { displayName: "", type: "individual", email: null, sharePercent: 0 }])
               }
             >
-              + Add owner
+              Add owner
             </button>
             <span className={Math.abs(total - 100) > 0.01 ? "text-danger" : "text-ink-3"}>
               Total: {Math.round(total * 100) / 100}% (must be 100%)

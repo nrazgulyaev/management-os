@@ -34,7 +34,7 @@ export default async function ImportPage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to use the import wizard."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -60,8 +60,7 @@ export default async function ImportPage() {
             </div>
             <h1>Import transactions</h1>
             <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-              Paste rows from a spreadsheet, or upload a CSV/XLSX file. Headers
-              auto-map; save a column-mapping template to reuse next time.
+              Paste rows from a spreadsheet or upload a CSV or XLSX file. You can save the column layout for next time.
             </p>
           </div>
           <div className="actions">

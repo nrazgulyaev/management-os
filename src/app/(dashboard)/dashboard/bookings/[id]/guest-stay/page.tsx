@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import { notFound } from "next/navigation";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { getBookingById } from "@/features/bookings/services";
@@ -68,17 +69,17 @@ export default async function BookingGuestStayPage({
           </div>
           <h1>Guest stay</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`${booking.villaCode ?? "villa"} · ${booking.checkIn} → ${booking.checkOut}`}
+            {`${booking.villaCode ?? "villa"} · ${showDate(booking.checkIn)} → ${showDate(booking.checkOut)}`}
           </p>
         </div>
       </div>
 
       <div>
-        <div className="label mb-2.5">Token — {active ? "Active token" : "No active token"}</div>
+        <h2 className="section-title">Token — {active ? "Active token" : "No active token"}</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           {active
             ? "The raw token was shown once, at issue time. To replace it, revoke and re-issue."
-            : "Issue a fresh signed token to share the /stay/[token] URL with the guest."}
+            : "Create a new personal link for the guest."}
         </p>
         {active ? (
           <Card padding="default">
@@ -89,7 +90,7 @@ export default async function BookingGuestStayPage({
                 </div>
                 <div className="mt-1">
                   <HandoffBadge tone={STATUS_TONES[active.status] ?? "soft"}>
-                    {active.status}
+                    {humanize(active.status)}
                   </HandoffBadge>
                 </div>
               </div>
@@ -121,16 +122,14 @@ export default async function BookingGuestStayPage({
 
       {active && (
         <div>
-          <div className="label mb-2.5">
+          <h2 className="section-title">
             Verification —{" "}
             {latestVerification
-              ? `Latest: ${latestVerification.status}`
+              ? `Latest: ${humanize(latestVerification.status)}`
               : "No verifications yet"}
-          </div>
+          </h2>
           <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-            Guests must enter a one-time code on their first visit. Codes expire
-            in 10 minutes; max 5 attempts each. The raw code is never persisted —
-            only its hash.
+            Guests enter a one-time code on their first visit. It lasts 10 minutes and allows 5 attempts.
           </p>
           {latestVerification ? (
             <Card padding="default">
@@ -151,7 +150,7 @@ export default async function BookingGuestStayPage({
                               : "soft"
                       }
                     >
-                      {latestVerification.status}
+                      {humanize(latestVerification.status)}
                     </HandoffBadge>
                   </div>
                 </div>
@@ -160,7 +159,7 @@ export default async function BookingGuestStayPage({
                     Channel
                   </div>
                   <div className="mt-1 capitalize">
-                    {latestVerification.channel}
+                    {humanize(latestVerification.channel)}
                   </div>
                 </div>
                 <div>
@@ -194,7 +193,7 @@ export default async function BookingGuestStayPage({
 
       {tokens.length > 0 && (
         <div>
-          <div className="label mb-2.5">History — {tokens.length} token(s) ever issued</div>
+          <h2 className="section-title">History — {tokens.length} tokens ever issued</h2>
           <Card padding="none" overflowHidden>
             <table className="data">
               <thead>
@@ -214,7 +213,7 @@ export default async function BookingGuestStayPage({
                     </td>
                     <td>
                       <HandoffBadge tone={STATUS_TONES[t.status] ?? "soft"}>
-                        {t.status}
+                        {humanize(t.status)}
                       </HandoffBadge>
                     </td>
                     <td className="num tabular-nums text-ink-tertiary">
@@ -235,11 +234,11 @@ export default async function BookingGuestStayPage({
       )}
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Concierge — {orders.length} guest service order{orders.length === 1 ? "" : "s"}
-        </div>
+        </h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Orders placed from /stay/[token]/services for this booking.
+          Services the guest ordered for this stay.
         </p>
         {orders.length === 0 ? (
           <Card padding="default">
@@ -276,7 +275,7 @@ export default async function BookingGuestStayPage({
                       {formatMinorMoney(o.guestPriceMinor, o.currency)}
                     </td>
                     <td className="text-[11px] text-ink-tertiary">
-                      {o.financeBridgeStatus}
+                      {humanize(o.financeBridgeStatus)}
                     </td>
                     <td className="text-right">
                       <Link
@@ -295,7 +294,7 @@ export default async function BookingGuestStayPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Smart lock — Stub access code</div>
+        <h2 className="section-title">Smart lock — Stub access code</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           Demo only — no real lock APIs are called. The code is visible to the
           guest from check-in − 24 h to check-out + 3 h.
@@ -316,7 +315,7 @@ export default async function BookingGuestStayPage({
                   Source
                 </div>
                 <div className="mt-1">
-                  <HandoffBadge tone="soft">{lock.source}</HandoffBadge>
+                  <HandoffBadge tone="soft">{humanize(lock.source)}</HandoffBadge>
                 </div>
               </div>
               <div>
@@ -340,7 +339,7 @@ export default async function BookingGuestStayPage({
         ) : (
           <Card padding="default">
             <p className="text-sm text-ink-tertiary m-0">
-              Stub created automatically when a token is issued. No active stub yet.
+              Created together with the guest link. No active guide yet.
             </p>
           </Card>
         )}

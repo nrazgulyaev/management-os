@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -42,7 +43,7 @@ export default async function SharedCostDetailPage({
             <h1>Shared cost</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -61,7 +62,7 @@ export default async function SharedCostDetailPage({
           </div>
           <h1>Shared cost allocation</h1>
           <div className="label mt-1.5">
-            {allocation.allocationMethod} · {allocation.status}
+            {humanize(allocation.allocationMethod)} · {humanize(allocation.status)}
           </div>
           {allocation.notes && (
             <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
@@ -80,23 +81,22 @@ export default async function SharedCostDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Header</div>
         <Card padding="default">
           <HandoffBadge tone={STATUS_TONE[allocation.status] ?? "soft"}>
-            {allocation.status}
+            {humanize(allocation.status)}
           </HandoffBadge>
         </Card>
       </div>
 
       <div>
-        <div className="label mb-2.5">Source</div>
+        <h2 className="section-title">Source</h2>
         <Card padding="default">
           <p className="font-mono text-xs">{allocation.sourceTransactionId}</p>
         </Card>
       </div>
 
       <div>
-        <div className="label mb-2.5">Splits</div>
+        <h2 className="section-title">Splits</h2>
         <Table>
           <THead>
             <TR>
@@ -124,14 +124,13 @@ export default async function SharedCostDetailPage({
           </TBody>
         </Table>
         <p className="text-[11px] text-ink-tertiary mt-2">
-          Sum check: {lines.reduce((s, l) => s + Number(l.percentage), 0).toFixed(2)}% (DB trigger
-          enforces exactly 100% at COMMIT time).
+          Sum check: {lines.reduce((s, l) => s + Number(l.percentage), 0).toFixed(2)}% (the shares must add up to exactly 100%).
         </p>
       </div>
 
       {allocation.allocationBasis != null && (
         <div>
-          <div className="label mb-2.5">Audit</div>
+          <h2 className="section-title">Audit</h2>
           <pre className="rounded-md border border-line-soft bg-muted/30 p-3 text-xs overflow-auto whitespace-pre-wrap">
             {JSON.stringify(allocation.allocationBasis, null, 2)}
           </pre>
@@ -140,13 +139,11 @@ export default async function SharedCostDetailPage({
 
       {allocation.status === "draft" && (
         <div>
-          <div className="label mb-2.5">Approval</div>
+          <h2 className="section-title">Approval</h2>
           <Card padding="default">
             <SharedCostApproveButton allocationId={allocation.id} />
             <p className="text-[11px] text-ink-tertiary mt-2">
-              Approve creates derivative dev_transactions on each project&apos;s
-              books atomically. The source transaction stays as the canonical
-              cash record.
+              Approving adds each project&apos;s share to its books. The original payment stays as the cash record.
             </p>
           </Card>
         </div>
@@ -154,7 +151,7 @@ export default async function SharedCostDetailPage({
 
       {allocation.status === "applied" && (
         <div>
-          <div className="label mb-2.5">Approval</div>
+          <h2 className="section-title">Approval</h2>
           <Card padding="default">
             <SharedCostReverseButton allocationId={allocation.id} />
             <p className="text-[11px] text-ink-tertiary mt-2">

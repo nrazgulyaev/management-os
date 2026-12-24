@@ -58,7 +58,7 @@ export default async function CommitmentsPage() {
             {pendingSignatures.map((e) => (
               <li key={e.id}>
                 <Link href={`/investor-portal/esign/${e.id}`} className="font-semibold text-amber-deep hover:underline">
-                  {e.documentTitle} →
+                  {e.documentTitle}
                 </Link>
               </li>
             ))}

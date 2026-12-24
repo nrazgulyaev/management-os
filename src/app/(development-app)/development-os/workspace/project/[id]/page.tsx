@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -135,13 +136,13 @@ export default async function WorkspaceProjectDrillPage({
         actions={
           <>
             <Link href="/development-os" className="btn btn-dark btn-sm">
-              ← Command center
+              Command center
             </Link>
             <Link
               href={`/development-os/projects/${header.slug}`}
               className="btn btn-amber btn-sm"
             >
-              Open full project →
+              Open full project
             </Link>
           </>
         }
@@ -175,7 +176,7 @@ export default async function WorkspaceProjectDrillPage({
           }
           sub={
             milestoneStats?.nextName
-              ? `next: ${milestoneStats.nextName} · ${milestoneStats.nextTargetDate}`
+              ? `next: ${milestoneStats.nextName} · ${showDate(milestoneStats.nextTargetDate)}`
               : milestoneStats && milestoneStats.total > 0
                 ? "none upcoming"
                 : "no milestones yet"
@@ -270,7 +271,7 @@ export default async function WorkspaceProjectDrillPage({
             </h3>
             <div className="flex gap-2 flex-wrap mt-2">
               <HandoffBadge>{STAGE_BADGE[header.status] ?? header.status}</HandoffBadge>
-              <HandoffBadge>{header.managementStatus}</HandoffBadge>
+              <HandoffBadge>{humanize(header.managementStatus)}</HandoffBadge>
             </div>
             <p className="mono text-[10.5px] text-ink-3 mt-3 mb-0">
               {header.projectCode ?? header.slug}
@@ -297,7 +298,7 @@ export default async function WorkspaceProjectDrillPage({
                 {siteActivity.map((a, i) => (
                   <li key={`${a.occurredAt}-${i}`}>
                     <span className="mono text-[10px] text-ink-3 w-16">
-                      {a.occurredAt}
+                      {showDate(a.occurredAt)}
                     </span>
                     <div className="flex-1">
                       <div className="text-[12.5px] font-medium text-ink">

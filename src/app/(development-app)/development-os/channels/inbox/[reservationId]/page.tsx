@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -31,7 +32,7 @@ export default async function ReservationDetailPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -61,7 +62,7 @@ export default async function ReservationDetailPage({
             {r.guestFirstName ?? "Unknown"} {r.guestLastName ?? "Guest"}
           </h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {r.checkIn} → {r.checkOut}
+            {showDate(r.checkIn)} → {showDate(r.checkOut)}
           </p>
         </div>
         <div className="actions">
@@ -100,7 +101,7 @@ export default async function ReservationDetailPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Guest</div>
+        <h2 className="section-title">Guest</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
             <Field label="First name" value={r.guestFirstName ?? "—"} />
@@ -117,11 +118,11 @@ export default async function ReservationDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Stay</div>
+        <h2 className="section-title">Stay</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-            <Field label="Check-in" value={r.checkIn} mono />
-            <Field label="Check-out" value={r.checkOut} mono />
+            <Field label="Check-in" value={showDate(r.checkIn)} mono />
+            <Field label="Check-out" value={showDate(r.checkOut)} mono />
             <Field label="Villa" value={row.villaName ?? row.villaCode ?? "—"} />
             <Field label="Villa code" value={row.villaCode ?? "—"} mono />
           </div>
@@ -129,7 +130,7 @@ export default async function ReservationDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Pricing</div>
+        <h2 className="section-title">Pricing</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
             <Field label="Total" value={fmtUsd(r.totalAmountMinor)} mono />
@@ -143,7 +144,7 @@ export default async function ReservationDetailPage({
             {r.paymentStatus && (
               <>
                 {" · "}
-                status: <HandoffBadge tone="soft">{r.paymentStatus}</HandoffBadge>
+                status: <HandoffBadge tone="soft">{humanize(r.paymentStatus)}</HandoffBadge>
               </>
             )}
           </div>
@@ -151,7 +152,7 @@ export default async function ReservationDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Linkage</div>
+        <h2 className="section-title">Linkage</h2>
         <Card padding="default">
           <div className="text-xs space-y-1">
             <div>
@@ -174,7 +175,7 @@ export default async function ReservationDetailPage({
 
       {r.specialRequests && (
         <div>
-          <div className="label mb-2.5">Notes</div>
+          <h2 className="section-title">Notes</h2>
           <Card padding="default">
             <div className="text-sm whitespace-pre-wrap">
               {r.specialRequests}
@@ -184,11 +185,11 @@ export default async function ReservationDetailPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Raw payload</div>
+        <h2 className="section-title">Original data</h2>
         <Card padding="default">
         <details>
           <summary className="cursor-pointer text-xs text-ink-secondary">
-            Show raw JSON ({Object.keys((r.rawPayload as object) ?? {}).length}{" "}
+            Show original data ({Object.keys((r.rawPayload as object) ?? {}).length}{" "}
             top-level fields)
           </summary>
           <pre

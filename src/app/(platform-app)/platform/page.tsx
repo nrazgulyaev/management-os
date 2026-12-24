@@ -13,6 +13,7 @@
  * header per 10.6.C tokens since the layout doesn't mount a shell.
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, CreditCard, ScrollText } from "lucide-react";
@@ -115,7 +116,7 @@ export default async function PlatformConsolePage() {
       <SectionHeading
         eyebrow="Platform Admin OS"
         title="Platform Console"
-        subtitle="Run the business of the platform — customer-status summary, every customer org, and per-tier MRR. Read-only snapshot from org_subscriptions + subscription_plans."
+        subtitle="All customers, their plans and monthly revenue at a glance."
         actions={
           <>
             <Button asChild variant="secondary">
@@ -224,7 +225,7 @@ export default async function PlatformConsolePage() {
                   </TD>
                   <TD>
                     <Badge tone={STATUS_TONE[o.status] ?? "neutral"}>
-                      {o.status}
+                      {humanize(o.status)}
                     </Badge>
                     {o.isInternalComp && (
                       <Badge tone="gold" className="ml-1.5">

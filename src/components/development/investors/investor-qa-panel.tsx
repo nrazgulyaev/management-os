@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize, showMoment } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Sparkles, Mail, Copy, MessageSquare } from "lucide-react";
@@ -167,14 +168,14 @@ function DraftCard({ draft }: { draft: DraftRow }) {
     <div className="rounded-md border border-line-soft bg-surface p-4 space-y-2">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Badge tone={STATUS_TONE[draft.status]}>{draft.status}</Badge>
+          <Badge tone={STATUS_TONE[draft.status]}>{humanize(draft.status)}</Badge>
           <span className="text-[11px] text-ink-tertiary">
             {draft.questionLanguage?.toUpperCase() ?? "?"} →{" "}
             {draft.responseLanguage.toUpperCase()}
           </span>
         </div>
         <span className="text-[11px] text-ink-tertiary">
-          {new Date(draft.generatedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+          {showMoment(draft.generatedAt)}
         </span>
       </div>
 
@@ -334,7 +335,7 @@ function DraftCard({ draft }: { draft: DraftRow }) {
 
       {draft.status === "sent" && draft.sentAt && (
         <div className="text-[11px] text-ink-tertiary border-t border-line-soft pt-2">
-          Sent {new Date(draft.sentAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+          Sent {showMoment(draft.sentAt)}
           {draft.sentVia ? ` via ${draft.sentVia}` : ""}
         </div>
       )}

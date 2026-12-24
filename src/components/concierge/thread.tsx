@@ -10,6 +10,7 @@
  * The component is presentational; the parent persists messages.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 
 export type ThreadAuthorKind = "guest" | "staff" | "agent";
@@ -72,7 +73,7 @@ export function ConciergeThread({ messages, onSend, readOnly, className }: Conci
             <div className="ct-msg-body">{m.body}</div>
             {m.agentAction && (
               <div className="ct-msg-action mono">
-                <span className="ct-msg-action-kind">{m.agentAction.kind}</span> {m.agentAction.label}
+                <span className="ct-msg-action-kind">{humanize(m.agentAction.kind)}</span> {m.agentAction.label}
               </div>
             )}
             {m.attachments && m.attachments.length > 0 && (

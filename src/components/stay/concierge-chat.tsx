@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { submitConciergeMessageAction } from "@/features/guest-ai-concierge/actions";
 import {
@@ -118,7 +119,7 @@ export function ConciergeChat({
                 (m.safetyStatus === "refused" ||
                   m.safetyStatus === "redacted") && (
                   <div className="text-[10px] uppercase tracking-widest text-ink-tertiary mt-2">
-                    Safety: {m.safetyStatus}
+                    Safety: {humanize(m.safetyStatus)}
                   </div>
                 )}
               {m.role === "assistant" &&

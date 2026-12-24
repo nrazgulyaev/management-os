@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { GlassStat } from "@/components/layout/portal-page-header";
 import { StaffHero } from "@/components/dashboard/staff-hero";
 import Link from "next/link";
@@ -279,7 +280,7 @@ export default async function ProcurementManagerPage() {
                         ? fmtMinor(Number(r.lowestTotalMinor), r.currency)
                         : "—"}
                     </td>
-                    <td className="mono">{r.requiredByDate}</td>
+                    <td className="mono">{showDate(r.requiredByDate)}</td>
                     <td>{urgencyBadge(r.urgency)}</td>
                   </tr>
                 ))}
@@ -300,7 +301,7 @@ export default async function ProcurementManagerPage() {
               hint="DEMO-1 didn't seed procurement data for this org. Create your first PR to start the procure-to-pay flow."
               cta={{
                 href: "/development-os/procurement/purchase-requests/new",
-                label: "Create first PR →",
+                label: "Create first PR",
               }}
             />
           </div>
@@ -404,7 +405,7 @@ export default async function ProcurementManagerPage() {
                   <td className="mono">{r.poCode ?? "—"}</td>
                   <td className="num">{fmtMinor(r.totalMinor, r.currency)}</td>
                   <td className="mono">
-                    {r.dueDate ?? "—"}
+                    {showDate(r.dueDate)}
                     {r.daysToDue !== null && r.daysToDue < 0 && (
                       <span className="text-[var(--danger,var(--amber))] ml-1.5">
                         ({-r.daysToDue}d late)

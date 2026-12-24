@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import {
@@ -118,7 +119,7 @@ export default async function RuleSetsPage() {
                       </Link>
                       <div className="font-mono text-[10px] text-ink-4 mt-0.5">{rs.ruleSetCode}</div>
                     </td>
-                    <td className="capitalize">{rs.scopeType}</td>
+                    <td className="capitalize">{humanize(rs.scopeType)}</td>
                     <td>
                       <span className="text-[12.5px]">{cov.main}</span>
                       {cov.sub && (
@@ -137,9 +138,9 @@ export default async function RuleSetsPage() {
                       {(rs.baseRateMinor / 100n).toString()}.
                       {String(rs.baseRateMinor % 100n).padStart(2, "0")} {rs.currency}
                     </td>
-                    <td className="num">{rs.priority}</td>
+                    <td className="num">{humanize(rs.priority)}</td>
                     <td>
-                      <HandoffBadge tone={statusTone(rs.status)}>{rs.status}</HandoffBadge>
+                      <HandoffBadge tone={statusTone(rs.status)}>{humanize(rs.status)}</HandoffBadge>
                     </td>
                   </tr>
                 );

@@ -8,6 +8,7 @@
  * Open link (org-scoped signed-URL redirect).
  */
 
+import { humanize, showDate } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -234,7 +235,7 @@ export function ProjectDocumentsTab({
               onClick={() => setOpen(true)}
               className="btn btn-dark btn-sm"
             >
-              + Attach document
+              Attach document
             </button>
             {error && <span className="text-xs text-danger">{error}</span>}
           </div>
@@ -265,10 +266,10 @@ export function ProjectDocumentsTab({
                 <TD className="text-sm">{d.title}</TD>
                 <TD>
                   <HandoffBadge tone={TYPE_TONE[d.documentType] ?? "soft"}>
-                    {d.documentType}
+                    {humanize(d.documentType)}
                   </HandoffBadge>
                 </TD>
-                <TD className="text-xs">{d.visibility}</TD>
+                <TD className="text-xs">{humanize(d.visibility)}</TD>
                 <TD className="text-xs font-mono">
                   {d.storagePath ? (
                     <a
@@ -283,10 +284,10 @@ export function ProjectDocumentsTab({
                     (d.fileName ?? "—")
                   )}
                 </TD>
-                <TD className="text-xs">{d.createdAt}</TD>
+                <TD className="text-xs">{showDate(d.createdAt)}</TD>
                 <TD>
                   <HandoffBadge tone={d.status === "active" ? "ok" : "soft"}>
-                    {d.status}
+                    {humanize(d.status)}
                   </HandoffBadge>
                 </TD>
                 <TD>

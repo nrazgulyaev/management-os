@@ -125,8 +125,7 @@ export function LoginForm({
 
       {!supabaseReady && (
         <p className="field-help leading-relaxed">
-          Email + password sign-in becomes active once Supabase env vars are
-          configured (see <code className="font-mono">.env.example</code>).
+          Email sign-in is not set up yet (see <code className="font-mono">.env.example</code>).
         </p>
       )}
     </form>

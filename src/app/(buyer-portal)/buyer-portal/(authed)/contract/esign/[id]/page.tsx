@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -29,7 +30,7 @@ export default async function PortalEsignPage({ params }: { params: Promise<{ id
   return (
     <BuyerShell buyerName={session.displayName} buyerCode={session.buyerCode}>
       <Link href="/buyer-portal/contract" className="text-xs text-ink-secondary hover:underline">
-        ← Back to contract
+        Back to contract
       </Link>
       {!res.ok ? (
         <div className="rounded-lg border border-line-soft bg-surface p-6 text-sm text-ink-secondary">
@@ -49,7 +50,7 @@ export default async function PortalEsignPage({ params }: { params: Promise<{ id
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
                   <div><dt className="text-xs text-ink-tertiary">Buyer</dt><dd className="text-ink">{s.buyerName}</dd></div>
                   <div><dt className="text-xs text-ink-tertiary">Unit</dt><dd className="text-ink">{s.unitCode}</dd></div>
-                  <div><dt className="text-xs text-ink-tertiary">Contract date</dt><dd className="text-ink">{s.contractDate}</dd></div>
+                  <div><dt className="text-xs text-ink-tertiary">Contract date</dt><dd className="text-ink">{showDate(s.contractDate)}</dd></div>
                   <div><dt className="text-xs text-ink-tertiary">Total value</dt><dd className="text-ink">{usd(s.totalUsdMinor)}</dd></div>
                 </dl>
                 <table className="w-full text-sm">
@@ -64,7 +65,7 @@ export default async function PortalEsignPage({ params }: { params: Promise<{ id
                   </tbody>
                 </table>
                 <p className="text-xs text-ink-tertiary break-all">
-                  Document fingerprint (SHA-256): <span className="font-mono">{v.documentHash}</span>. Terms are frozen
+                  Document fingerprint: <span className="font-mono">{v.documentHash}</span>. Terms are frozen
                   when sent; if the contract changes afterwards this request is withdrawn.
                 </p>
               </section>

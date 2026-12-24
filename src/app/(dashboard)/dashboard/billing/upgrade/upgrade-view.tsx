@@ -21,6 +21,7 @@
  * to display the explanatory banner above the grid.
  */
 
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { eq, asc, and } from "drizzle-orm";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -116,7 +117,7 @@ export async function UpgradeView({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </div>
     );
@@ -200,7 +201,7 @@ export async function UpgradeView({
           </p>
           <p className="text-[13px] mt-2">
             <Link href={usageHref} className="underline">
-              Plan &amp; usage →
+              Plan &amp; usage
             </Link>
           </p>
         </div>
@@ -215,10 +216,8 @@ export async function UpgradeView({
         </div>
       )}
       {sp.checkout === "success" && (
-        <div className="rounded border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-          Payment received — thank you! Your subscription is being activated;
-          the new plan and limits apply within a few moments (the Stripe webhook
-          finalises it). Refresh if you don&apos;t see the change yet.
+        <div className="rounded border border-success/30 bg-success-weak px-4 py-3 text-sm text-success">
+          Payment received, thank you! Your new plan will be active in a few moments. Refresh if you don&apos;t see it yet.
         </div>
       )}
       {sp.checkout === "cancelled" && (
@@ -235,7 +234,7 @@ export async function UpgradeView({
       )}
 
       <div>
-        <div className="label mb-2.5">Plans</div>
+        <h2 className="section-title">Plans</h2>
         <p className="text-[13px] text-ink-3 mt-0 mb-3 max-w-[680px]">
           {`${packagings.length} packaging${packagings.length === 1 ? "" : "s"} available`}{" "}
           · Billing cycle: {cycle}. Switch via ?cycle=annual or the public
@@ -244,7 +243,7 @@ export async function UpgradeView({
         {packagings.length === 0 ? (
           <EmptyState
             title="No packagings configured"
-            description="The plan_packaging table has no public + active rows. Apply migration 0096 + the seed."
+            description="No plans are available right now."
           />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -280,7 +279,7 @@ export async function UpgradeView({
                     )}
                   </div>
                   <p className="text-xs text-ink-tertiary">
-                    {p.planKind} · plan_code:{" "}
+                    {humanize(p.planKind)} · plan:{" "}
                     <span className="font-mono">{p.planCode}</span> ·
                     products: {p.productsEnabled.join(", ") || "—"}
                   </p>
@@ -290,7 +289,7 @@ export async function UpgradeView({
                         href="/contact?subject=enterprise"
                         className="btn btn-secondary btn-sm"
                       >
-                        Talk to sales →
+                        Talk to sales
                       </Link>
                     ) : !hasPriceId ? (
                       <HandoffBadge tone="warn">
@@ -304,7 +303,7 @@ export async function UpgradeView({
                         href={scope === "dev" ? "/api/billing/portal?from=dev" : "/api/billing/portal"}
                         className="btn btn-secondary btn-sm"
                       >
-                        Manage subscription →
+                        Manage subscription
                       </a>
                     ) : (
                       <UpgradeButton
@@ -323,7 +322,7 @@ export async function UpgradeView({
       </div>
 
       <div>
-        <div className="label mb-2.5">Help</div>
+        <h2 className="section-title">Help</h2>
         <Card padding="default">
           <p className="text-sm text-ink-secondary leading-relaxed max-w-prose m-0">
             Plan features + per-plan AI eligibility are documented at{" "}

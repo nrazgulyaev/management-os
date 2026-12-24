@@ -16,7 +16,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,7 +31,6 @@ function read(rel: string): string {
 }
 
 const KPI = "src/components/ui/primitives/dashboard-kpi.tsx";
-const GREETING = "src/components/ui/primitives/cabinet-greeting-block.tsx";
 const BARREL = "src/components/ui/primitives/index.ts";
 
 // ============================================================================
@@ -81,60 +80,8 @@ test("10.6.C.1.1 — DashboardKpi default variant defaults to bg-surface (no reg
 });
 
 // ============================================================================
-// CabinetGreetingBlock primitive
-// ============================================================================
-
-test("10.6.C.1.1 — CabinetGreetingBlock ships at documented path", () => {
-  assert.ok(existsSync(resolve(ROOT, GREETING)));
-});
-
-test("10.6.C.1.1 — CabinetGreetingBlock exports the typed component", () => {
-  const src = read(GREETING);
-  assert.match(src, /export function CabinetGreetingBlock/);
-  assert.match(src, /export interface CabinetGreetingBlockProps/);
-});
-
-test("10.6.C.1.1 — CabinetGreetingBlock falls back to 'there' when firstName missing", () => {
-  const src = read(GREETING);
-  assert.match(src, /firstName\?\.trim\(\) \|\| "there"/);
-});
-
-test("10.6.C.1.1 — CabinetGreetingBlock computes Good morning/afternoon/evening", () => {
-  const src = read(GREETING);
-  for (const greeting of ["Good morning", "Good afternoon", "Good evening"]) {
-    assert.match(src, new RegExp(`return "${greeting}";`));
-  }
-});
-
-test("10.6.C.1.1 — CabinetGreetingBlock supports avatar + badge slots", () => {
-  const src = read(GREETING);
-  assert.match(src, /avatar\?: React\.ReactNode/);
-  assert.match(src, /badge\?: React\.ReactNode/);
-  // Avatar wrapped in gradient ring
-  assert.match(src, /bg-gradient-to-br from-accent/);
-});
-
-test("10.6.C.1.1 — CabinetGreetingBlock accepts deterministic 'now' for SSR/tests", () => {
-  const src = read(GREETING);
-  assert.match(src, /now\?: Date/);
-  assert.match(src, /computeGreeting\(now \?\? new Date\(\)\)/);
-});
-
-// ============================================================================
 // Barrel re-exports
 // ============================================================================
-
-test("10.6.C.1.1 — primitives barrel re-exports CabinetGreetingBlock", () => {
-  const src = read(BARREL);
-  assert.match(
-    src,
-    /export \{ CabinetGreetingBlock \} from "\.\/cabinet-greeting-block";/,
-  );
-  assert.match(
-    src,
-    /export type \{ CabinetGreetingBlockProps \} from "\.\/cabinet-greeting-block";/,
-  );
-});
 
 test("10.6.C.1.1 — primitives barrel re-exports KpiVariant + KpiTone types", () => {
   const src = read(BARREL);

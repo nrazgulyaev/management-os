@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -225,7 +226,7 @@ export default async function InventoryHomePage() {
               href="/dashboard/inventory/items"
               className="ml-auto mono text-[10px] uppercase tracking-[0.14em] text-ink-3 hover:text-ink"
             >
-              All items →
+              All items
             </Link>
           </div>
           {lowSorted.length === 0 ? (
@@ -286,7 +287,7 @@ export default async function InventoryHomePage() {
               href="/dashboard/procurement/orders"
               className="ml-auto mono text-[10px] uppercase tracking-[0.14em] text-ink-3 hover:text-ink"
             >
-              All POs →
+              All POs
             </Link>
           </div>
           {openOrdersShown.length === 0 ? (
@@ -354,7 +355,7 @@ export default async function InventoryHomePage() {
               href="/dashboard/inventory/suppliers"
               className="ml-auto mono text-[10px] uppercase tracking-[0.14em] text-ink-3 hover:text-ink"
             >
-              All →
+              All
             </Link>
           </div>
           {topVendors.length === 0 ? (
@@ -371,10 +372,10 @@ export default async function InventoryHomePage() {
                       {v.name}
                     </span>
                     <span className="block mono text-[10px] text-ink-4 mt-px truncate">
-                      {v.supplierType} · {v.poCount} PO{v.poCount === 1 ? "" : "s"}
+                      {humanize(v.supplierType)} · {v.poCount} PO{v.poCount === 1 ? "" : "s"}
                     </span>
                   </div>
-                  <span className="mono text-[11px] text-ink-3 capitalize">{v.status}</span>
+                  <span className="mono text-[11px] text-ink-3 capitalize">{humanize(v.status)}</span>
                 </li>
               ))}
             </ul>
@@ -391,7 +392,7 @@ export default async function InventoryHomePage() {
           href="/dashboard/inventory/movements"
           className="mono text-[10px] uppercase tracking-[0.14em] text-ink-3 hover:text-ink"
         >
-          All movements →
+          All movements
         </Link>
       </div>
       <div className="card p-0 overflow-hidden">
@@ -418,7 +419,7 @@ export default async function InventoryHomePage() {
                   </td>
                   <td>
                     <Badge tone={MV_TONE[mv.movementType] ?? "neutral"}>
-                      {mv.movementType}
+                      {humanize(mv.movementType)}
                     </Badge>
                   </td>
                   <td>{mv.itemName}</td>

@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize, showDate } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -50,9 +51,9 @@ export function AiDraftsList({ drafts }: { drafts: DraftView[] }) {
       {drafts.map((d) => (
         <section key={d.id} className="card p-4 flex flex-col gap-2">
           <div className="flex items-center gap-2">
-            <HandoffBadge tone={TONE[d.status] ?? "soft"}>{d.status}</HandoffBadge>
+            <HandoffBadge tone={TONE[d.status] ?? "soft"}>{humanize(d.status)}</HandoffBadge>
             <span className="label">{AI_DRAFT_KIND_LABEL[d.kind as AiDraftKind] ?? d.kind}</span>
-            <span className="text-[12px] text-ink-3 ml-auto">{d.createdAt}</span>
+            <span className="text-[12px] text-ink-3 ml-auto">{showDate(d.createdAt)}</span>
           </div>
           <div className="row-title">{d.summary}</div>
           <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-1 text-[13px]">

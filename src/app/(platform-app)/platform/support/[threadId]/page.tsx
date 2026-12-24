@@ -6,6 +6,7 @@
  * (platform-app) layout; the write actions re-check.
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -45,7 +46,7 @@ export default async function PlatformSupportThreadPage({
         <SectionHeading title="Support thread" />
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to use the support inbox."
+          description="The database is not connected yet."
         />
       </div>
     );
@@ -97,16 +98,16 @@ export default async function PlatformSupportThreadPage({
           actions={
             <div className="flex items-center gap-2">
               <Badge tone={STATUS_TONE[thread.status] ?? "neutral"}>
-                {thread.status}
+                {humanize(thread.status)}
               </Badge>
               <Badge tone={PRIORITY_TONE[thread.priority] ?? "neutral"}>
-                {thread.priority}
+                {humanize(thread.priority)}
               </Badge>
               <Link
                 href={`/platform/${thread.orgCode}`}
                 className="text-sm text-ink-tertiary hover:text-ink transition-colors"
               >
-                Org console →
+                Org console
               </Link>
             </div>
           }

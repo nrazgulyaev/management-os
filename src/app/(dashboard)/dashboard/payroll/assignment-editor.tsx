@@ -148,10 +148,10 @@ export function AssignmentEditor({
       )}
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => addRow("villa")} className="btn btn-ghost btn-sm">
-          + Villa
+          Villa
         </button>
         <button type="button" onClick={() => addRow("project")} className="btn btn-ghost btn-sm">
-          + Project
+          Project
         </button>
         {weightRelevant ? (
           <span className="text-[11px] text-ink-4">

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Kpi } from "@/components/dashboard/primitives";
 import { Badge } from "@/components/ui/badge";
@@ -101,7 +102,7 @@ export default async function HandoffMetricsPage() {
                 key={b.handoffType}
                 className="px-4 py-3 flex items-center justify-between text-sm"
               >
-                <span>{b.handoffType}</span>
+                <span>{humanize(b.handoffType)}</span>
                 <span className="mono tabular-nums text-ink-3">
                   {b.count}
                 </span>
@@ -138,14 +139,14 @@ export default async function HandoffMetricsPage() {
             <tbody>
               {overdueOpen.map((r) => (
                 <tr key={r.id}>
-                  <td className="text-[12px] text-ink-3">{r.handoffType}</td>
+                  <td className="text-[12px] text-ink-3">{humanize(r.handoffType)}</td>
                   <td>
                     <Badge
                       tone={
                         r.priority === "urgent" ? "danger" : "warning"
                       }
                     >
-                      {r.priority}
+                      {humanize(r.priority)}
                     </Badge>
                   </td>
                   <td className="text-[12px] text-ink-3">

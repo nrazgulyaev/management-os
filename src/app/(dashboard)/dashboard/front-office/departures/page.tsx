@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge, Kpi } from "@/components/dashboard/primitives";
 import { listDepartures } from "@/features/front-office/services";
@@ -100,14 +101,14 @@ export default async function DeparturesPage({
                   </td>
                   <td>
                     {r.cleaningTaskStatus ? (
-                      <HandoffBadge tone="info">{r.cleaningTaskStatus}</HandoffBadge>
+                      <HandoffBadge tone="info">{humanize(r.cleaningTaskStatus)}</HandoffBadge>
                     ) : (
                       <span className="text-ink-3 text-xs">—</span>
                     )}
                   </td>
                   <td>
                     {r.lateCheckoutRequestStatus ? (
-                      <HandoffBadge tone="warn">{r.lateCheckoutRequestStatus}</HandoffBadge>
+                      <HandoffBadge tone="warn">{humanize(r.lateCheckoutRequestStatus)}</HandoffBadge>
                     ) : (
                       <span className="text-ink-3 text-xs">—</span>
                     )}

@@ -74,7 +74,7 @@ export function QualityStandardForm() {
             type="text"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            placeholder="wall_finish, tile_alignment, paint_coverage…"
+            placeholder="Wall finish, tile alignment, paint coverage…"
             className="mt-1 block w-full rounded border border-line-soft p-2 text-sm"
             required
           />

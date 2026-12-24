@@ -1,3 +1,4 @@
+import { showDate, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -21,7 +22,7 @@ import { requireCabinetAccess } from "@/features/keystone/access";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 
-export const metadata = { title: "Owner booking projection — detail" };
+export const metadata = { title: "Booking as the owner sees it" };
 export const dynamic = "force-dynamic";
 
 const STATUS_TONES: Record<
@@ -81,13 +82,13 @@ export default async function AdminOwnerBookingDetail({
             <Link href="/dashboard/owner-intelligence">Owner intelligence</Link>{" "}
             /{" "}
             <Link href="/dashboard/owner-intelligence/bookings">
-              Booking projection
+              Bookings shown to owners
             </Link>{" "}
             / <span>{s.ownerLabel}</span>
           </div>
-          <h1>{s.villaName ?? s.villaCode ?? "Booking projection"}</h1>
+          <h1>{s.villaName ?? s.villaCode ?? "Bookings shown to owners"}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Owner {s.ownerId.slice(0, 8)}… · {s.checkIn} → {s.checkOut}
+            Owner {s.ownerId.slice(0, 8)}… · {showDate(s.checkIn)} → {showDate(s.checkOut)}
           </p>
         </div>
         <div className="actions">
@@ -108,12 +109,11 @@ export default async function AdminOwnerBookingDetail({
       </div>
       {stale && (
         <p className="rounded-md border border-warning/40 bg-warning-weak text-warning p-3 text-xs">
-          The source row has been updated since the last projection rebuild.
-          Click Rebuild above to refresh.
+          This booking changed after the owner&apos;s view was updated. Press Rebuild above.
         </p>
       )}
       <div>
-        <div className="label mb-2.5">Owner-safe projection</div>
+        <h2 className="section-title">As the owner sees it</h2>
         <Card padding="default">
           <h2 className="serif text-[18px] m-0">{timeline.headline}</h2>
           <p className="text-sm text-ink-secondary mt-1">{timeline.body}</p>
@@ -143,10 +143,8 @@ export default async function AdminOwnerBookingDetail({
             label="Updated"
             value={
               s.sourceUpdatedAt
-                ? new Date(s.sourceUpdatedAt)
-                    .toISOString()
-                    .slice(0, 16)
-                    .replace("T", " ")
+                ? showMoment(new Date(s.sourceUpdatedAt)
+                    )
                 : "—"
             }
           />
@@ -154,7 +152,7 @@ export default async function AdminOwnerBookingDetail({
         </Card>
       </div>
       <div>
-        <div className="label mb-2.5">Internal source trace</div>
+        <h2 className="section-title">Internal source trace</h2>
         <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           <Trace
@@ -189,7 +187,7 @@ export default async function AdminOwnerBookingDetail({
         </Card>
       </div>
       <div>
-        <div className="label mb-2.5">Revenue breakdown</div>
+        <h2 className="section-title">Revenue breakdown</h2>
         <Card padding="default">
           <p className="text-sm text-ink-secondary">{explanation}</p>
           <div className="mt-4">

@@ -39,7 +39,6 @@ export default async function NewMethodStatementPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Form</div>
         <Card padding="default">
           <MethodStatementForm />
         </Card>

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -522,7 +523,7 @@ export default async function ProjectDetailPage({
                           </td>
                           <td className="text-sm">{r.question}</td>
                           <td>
-                            <span className="badge">{r.discipline}</span>
+                            <span className="badge">{humanize(r.discipline)}</span>
                           </td>
                           <td className="text-sm text-ink-2">
                             {r.routedToName ?? "Unrouted"}
@@ -754,7 +755,7 @@ export default async function ProjectDetailPage({
               />
             </div>
             <div>
-              <div className="label mb-2.5">Commitments</div>
+              <h2 className="section-title">Commitments</h2>
               <Table>
                 <THead>
                   <TR>
@@ -811,7 +812,7 @@ export default async function ProjectDetailPage({
               </Table>
             </div>
             <div>
-              <div className="label mb-2.5">AI</div>
+              <h2 className="section-title">AI</h2>
               <DistributionSuggestionCard
                 projectId={project.realProjectId}
                 isSelfSustaining={Boolean(sustainCheck?.isThresholdMet)}
@@ -916,11 +917,11 @@ export default async function ProjectDetailPage({
               />
             </div>
             <div>
-              <div className="label mb-2.5">Three-state</div>
+              <h2 className="section-title">Three-state</h2>
               {budgetRows.length === 0 ? (
                 <EmptyState
                   title="No budget lines for this project yet"
-                  description="Use the createBudgetLine action to add the first."
+                  description="Add the first budget line with the button above."
                 />
               ) : (
                 <Table>
@@ -956,7 +957,7 @@ export default async function ProjectDetailPage({
             </div>
             {projectTransactions.length > 0 && (
               <div>
-                <div className="label mb-2.5">Activity</div>
+                <h2 className="section-title">Activity</h2>
                 <Table>
                   <THead>
                     <TR>
@@ -978,7 +979,7 @@ export default async function ProjectDetailPage({
                             {t.transactionCode}
                           </Link>
                         </TD>
-                        <TD className="text-xs">{t.transactionDate}</TD>
+                        <TD className="text-xs">{showDate(t.transactionDate)}</TD>
                         <TD>
                           <HandoffBadge
                             tone={
@@ -1062,7 +1063,7 @@ export default async function ProjectDetailPage({
                 <Link
                   href={`/development-os/site-reports/new?projectId=${project.realProjectId}`}
                 >
-                  + New report
+                  New report
                 </Link>
               </Button>
             }
@@ -1099,7 +1100,7 @@ export default async function ProjectDetailPage({
               />
             </div>
             <div>
-              <div className="label mb-2.5">Recent</div>
+              <h2 className="section-title">Recent</h2>
               <Table>
                 <THead>
                   <TR>
@@ -1120,7 +1121,7 @@ export default async function ProjectDetailPage({
                           href={`/development-os/site-reports/${r.id}`}
                           className="hover:underline"
                         >
-                          {r.reportDate}
+                          {showDate(r.reportDate)}
                         </Link>
                       </TD>
                       <TD className="text-xs">
@@ -1204,8 +1205,8 @@ export default async function ProjectDetailPage({
                     </Link>
                   </TD>
                   <TD className="text-xs">{e.scopeDescription}</TD>
-                  <TD className="text-xs">{e.startDate}</TD>
-                  <TD className="text-xs">{e.expectedEndDate ?? "—"}</TD>
+                  <TD className="text-xs">{showDate(e.startDate)}</TD>
+                  <TD className="text-xs">{showDate(e.expectedEndDate)}</TD>
                   <TD>
                     <HandoffBadge
                       tone={
@@ -1270,8 +1271,8 @@ export default async function ProjectDetailPage({
                     </Link>
                   </TD>
                   <TD className="text-sm">{p.vendorLegalName}</TD>
-                  <TD className="text-xs">{p.orderDate}</TD>
-                  <TD className="text-xs">{p.expectedDeliveryDate ?? "—"}</TD>
+                  <TD className="text-xs">{showDate(p.orderDate)}</TD>
+                  <TD className="text-xs">{showDate(p.expectedDeliveryDate)}</TD>
                   <TDNum>{p.lineCount}</TDNum>
                   <TDNum>{formatUsdMinor(BigInt(p.totalAmountUsdMinor))}</TDNum>
                   <TD>
@@ -1330,7 +1331,7 @@ export default async function ProjectDetailPage({
               {projectSafetyIncidents.map((i) => (
                 <TR key={i.id}>
                   <TD className="font-mono text-xs">{i.incidentCode}</TD>
-                  <TD className="text-xs">{i.incidentDate}</TD>
+                  <TD className="text-xs">{showDate(i.incidentDate)}</TD>
                   <TD>
                     <HandoffBadge tone={SEVERITY_HANDOFF_TONE[SAFETY_SEVERITY_TONE[i.severity]]}>
                       {SAFETY_SEVERITY_LABEL[i.severity]}
@@ -1433,7 +1434,7 @@ export default async function ProjectDetailPage({
             href={`/development-os/projects/${slug}/milestones`}
             className="btn btn-amber btn-sm"
           >
-            + Milestone
+            Milestone
           </Link>
         </div>
       </header>

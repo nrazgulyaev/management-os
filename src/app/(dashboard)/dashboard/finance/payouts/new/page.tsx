@@ -17,7 +17,7 @@ export default function NewPayoutBatchPage() {
           </div>
           <h1>New payout batch</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            A batch groups individual payout lines. Lines persist independently — they can be added to a batch later.
+            A batch groups payouts. You can also create payouts now and add them to a batch later.
           </p>
         </div>
       </div>

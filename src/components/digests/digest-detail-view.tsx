@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { SectionHeading, Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -70,7 +71,7 @@ export function DigestDetailView({
         subtitle={formatCreatedAt(digest.createdAt)}
         actions={
           <div className="flex items-center gap-2">
-            <HandoffBadge tone={TYPE_TONE[digest.type] ?? "ink"}>{digest.type}</HandoffBadge>
+            <HandoffBadge tone={TYPE_TONE[digest.type] ?? "ink"}>{humanize(digest.type)}</HandoffBadge>
             {digest.readAt ? (
               <HandoffBadge tone="ink">read</HandoffBadge>
             ) : (
@@ -101,7 +102,7 @@ export function DigestDetailView({
             href={`/platform/agents/${platformAgentId}?tab=runs#${digest.relatedRunId}`}
             className="rounded-md border border-line-soft px-4 py-2 text-sm text-ink hover:border-line-strong"
           >
-            View source run →
+            View source run
           </Link>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Card, Kpi, SectionHeading } from "@/components/dashboard/primitives";
@@ -45,34 +46,30 @@ export default async function DirectBookingsHub() {
     <>
       <SectionHeading
         eyebrow="Direct bookings · commission-free pipeline"
-        title={
-          <>
-            Holds to <em>confirmed</em>.
-          </>
-        }
+        title="Direct bookings"
         subtitle="Inbound enquiries become holds, deposits, and confirmed stays — every step reconciled against the channel calendar."
         actions={
           <>
             <Link href="/dashboard/direct-bookings/site" className="btn btn-secondary btn-sm">
-              Booking site →
+              Booking site
             </Link>
             <Link
               href="/dashboard/direct-bookings/reconciliation"
               className="btn btn-secondary btn-sm"
             >
-              Reconcile →
+              Reconcile
             </Link>
             <Link
               href="/dashboard/direct-bookings/holds"
               className="btn btn-secondary btn-sm"
             >
-              All holds →
+              All holds
             </Link>
             <Link
               href="/dashboard/direct-bookings/new"
               className="btn btn-accent btn-sm"
             >
-              + New direct booking
+              New direct booking
             </Link>
           </>
         }
@@ -149,7 +146,7 @@ export default async function DirectBookingsHub() {
                       </td>
                       <td className="mono">{villaCode ?? "—"}</td>
                       <td className="mono text-[12px]">
-                        {hold.checkIn} → {hold.checkOut} · {hold.nights}n
+                        {showDate(hold.checkIn)} → {showDate(hold.checkOut)} · {hold.nights}n
                       </td>
                       <td className="num mono text-[12px]">
                         {money(hold.totalMinor, hold.currency)}

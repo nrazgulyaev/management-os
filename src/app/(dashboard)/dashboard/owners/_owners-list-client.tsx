@@ -14,6 +14,7 @@
  * components (TierRing / RiskPill / PortalStatusDot / OwnersRowActions).
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -362,7 +363,7 @@ export function OwnersListClient({
                 </TD>
                 <TD className="text-ink-secondary text-sm font-mono">{o.lastContact ?? "—"}</TD>
                 <TD>
-                  <Badge tone={statusTone[o.status] ?? "neutral"}>{o.status}</Badge>
+                  <Badge tone={statusTone[o.status] ?? "neutral"}>{humanize(o.status)}</Badge>
                 </TD>
                 <TD className="text-right">
                   <div className="flex items-center justify-end gap-2">
@@ -374,7 +375,7 @@ export function OwnersListClient({
                           className="text-xs text-ink-secondary hover:text-terra px-2 py-1 border border-line-soft rounded transition-colors"
                           title="Open this owner's portal view"
                         >
-                          View as owner →
+                          View as owner
                         </button>
                       </form>
                     )}

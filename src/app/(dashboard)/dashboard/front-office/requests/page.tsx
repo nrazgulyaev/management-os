@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { CheckinCheckoutRequestAddButton } from "@/components/front-office/checkin-checkout-request-add-button";
 import Link from "next/link";
 import { Card, HandoffBadge, Kpi } from "@/components/dashboard/primitives";
@@ -76,7 +77,7 @@ export default async function RequestsPage({
         <Kpi
           label="In view"
           value={String(rows.length)}
-          sub={sp.status ? `filter: ${sp.status}` : "all statuses"}
+          sub={sp.status ? `filter: ${humanize(sp.status)}` : "all statuses"}
         />
         <Kpi
           label="Awaiting decision"
@@ -124,7 +125,7 @@ export default async function RequestsPage({
                     {r.requestedTime ? r.requestedTime.slice(0, 16).replace("T", " ") : "—"}
                   </td>
                   <td>
-                    <HandoffBadge tone={STATUS_TONES[r.status] ?? "soft"}>{r.status}</HandoffBadge>
+                    <HandoffBadge tone={STATUS_TONES[r.status] ?? "soft"}>{humanize(r.status)}</HandoffBadge>
                   </td>
                   <td className="num text-ink-3">
                     {r.feeAmountMinor != null ? `${(r.feeAmountMinor / 100).toFixed(2)} ${r.currency ?? ""}` : "—"}

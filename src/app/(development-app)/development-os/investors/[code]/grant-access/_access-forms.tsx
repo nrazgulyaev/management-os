@@ -35,7 +35,7 @@ function ResultPanel({ state }: { state: AccessActionState }) {
     );
   }
   return (
-    <div className="rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 space-y-2">
+    <div className="rounded-md border border-success/30 bg-success-weak px-4 py-3 text-sm text-success space-y-2">
       <div>
         <strong>OK:</strong> {state.notes}
       </div>
@@ -46,7 +46,7 @@ function ResultPanel({ state }: { state: AccessActionState }) {
               readOnly
               value={state.link}
               onFocus={(e) => e.currentTarget.select()}
-              className="flex-1 rounded-md border border-emerald-300 bg-white px-2 py-1 font-mono text-xs"
+              className="flex-1 rounded-md border border-success/30 bg-white px-2 py-1 font-mono text-xs"
               aria-label="One-time sign-in link"
             />
             <button

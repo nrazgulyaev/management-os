@@ -36,7 +36,7 @@
   color: var(--danger);
   padding: 8px 12px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 12px;
 }
 [data-product="development"] .capture-flow .cap-preview {
   width: 100%;
@@ -44,7 +44,7 @@
   border: 1px solid var(--line-2);
 }
 [data-product="development"] .capture-flow .cap-gps {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product="development"] .capture-flow .cap-kinds {
@@ -80,12 +80,12 @@
   position: absolute;
   bottom: 8px;
   right: 8px;
-  background: var(--ink);
+  background: var(--accent);
   color: var(--inverted-fg);
   border: 0;
   border-radius: 999px;
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 [data-product="development"] .voice-input .vi-mic.is-on { background: var(--danger); }
@@ -105,16 +105,16 @@
   gap: 10px;
   align-items: center;
   flex-wrap: wrap;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product="development"] .incident-detail .id-severity {
   font-family: var(--mono-font);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   padding: 3px 10px;
   border-radius: 999px;
-  background: var(--ink);
+  background: var(--accent);
   color: var(--inverted-fg);
 }
 [data-product="development"] .incident-detail .id-sev-p1   { background: var(--danger); color: white; }
@@ -177,7 +177,7 @@
   margin-bottom: 4px;
 }
 [data-product="development"] .incident-detail .id-log-empty {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   padding: 12px;
   border: 1px dashed var(--line-2);
@@ -301,9 +301,9 @@
   border-radius: var(--r-card);
 }
 [data-product="development"] .weekly-report .wr-hero-caption { font-size: 13px; color: var(--ink); }
-[data-product="development"] .weekly-report .wr-hero-when { font-size: 10px; color: var(--ink-3); letter-spacing: 0.06em; }
+[data-product="development"] .weekly-report .wr-hero-when { font-size: 12px; color: var(--ink-3); letter-spacing: 0.06em; }
 [data-product="development"] .weekly-report .wr-foot {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-3);
   border-top: 1px solid var(--line-soft, var(--line-2));
   padding-top: 10px;

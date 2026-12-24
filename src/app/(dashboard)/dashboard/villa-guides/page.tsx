@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -60,10 +61,10 @@ export default async function VillaGuidesHub() {
             href="/dashboard/villa-guides/security/wifi-migration"
             className="btn btn-secondary btn-sm"
           >
-            Migration sweep →
+            Migration sweep
           </Link>
           <Link href="/dashboard/villa-guides/sections" className="btn btn-accent btn-sm">
-            Sections →
+            Sections
           </Link>
         </div>
       </div>
@@ -87,7 +88,7 @@ export default async function VillaGuidesHub() {
           href="/dashboard/villa-guides/sections"
           className="text-[12px] text-ink-3 hover:text-ink underline"
         >
-          All sections →
+          All sections
         </Link>
       </div>
       <div className="card p-0 overflow-hidden mb-[18px]">
@@ -114,7 +115,7 @@ export default async function VillaGuidesHub() {
                   </td>
                   <td>
                     <Badge tone={s.status === "active" ? "success" : "warning"}>
-                      {s.status === "active" ? "Published" : s.status}
+                      {s.status === "active" ? "Published" : humanize(s.status)}
                     </Badge>
                   </td>
                   <td className="mono text-[11px] text-ink-3 whitespace-nowrap">

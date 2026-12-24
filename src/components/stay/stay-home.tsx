@@ -1,6 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
-import { ConciergeBell, Download, Inbox, KeyRound, LifeBuoy, ReceiptText, ScrollText, Wifi } from "lucide-react";
+import { ConciergeBell, Download, Inbox, KeyRound, LifeBuoy, MapPin, ReceiptText, ScrollText, BookOpen, Wifi } from "lucide-react";
 import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
 import { nightsBetween, stayDay, stayPhase } from "@/lib/stay-dates";
 
@@ -76,6 +76,8 @@ export function StayHome({
   const tiles = [
     { href: "/check-in", icon: KeyRound, title: "Door code", text: "Check-in and arrival" },
     { href: "/wifi", icon: Wifi, title: "Wi-Fi", text: wifiName ?? "Network and password" },
+    { href: "/guide", icon: BookOpen, title: "Villa guide", text: "How everything works" },
+    { href: "/neighborhood", icon: MapPin, title: "Around the villa", text: "Cafes, beaches, transport" },
     { href: "/house-rules", icon: ScrollText, title: "House rules", text: "Good to know" },
     { href: "/requests", icon: Inbox, title: "Your requests", text: "What you asked us for" },
     ...(hasOrders ? [{ href: "/services/orders", icon: ReceiptText, title: "Your orders", text: "Status and times" }] : []),

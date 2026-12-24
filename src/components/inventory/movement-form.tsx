@@ -91,7 +91,7 @@ export function MovementForm({
               name="quantity"
               required
               className={inputCls}
-              placeholder="positive (or signed for adjust/count_correction)"
+              placeholder="above zero (or with a minus for corrections)"
             />
           </Field>
         </div>

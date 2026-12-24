@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -109,13 +110,13 @@ export default async function LeadDetailPage({
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6">
           <div className="flex flex-col gap-5">
             <div>
-              <div className="label mb-2.5">Contact</div>
+              <h2 className="section-title">Contact</h2>
               <Card padding="default">
                 <h2 className="serif text-[18px] mt-0 mb-3">{lead.fullName}</h2>
                 <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Stat label="Email" value={lead.email ?? "—"} icon={<Mail className="w-3 h-3" strokeWidth={1.75} />} />
                   <Stat label="Phone" value={lead.phone ?? "—"} icon={<Phone className="w-3 h-3" strokeWidth={1.75} />} />
-                  <Stat label="Channel" value={lead.preferredCommunicationChannel ?? "—"} icon={<Channel className="w-3 h-3" strokeWidth={1.75} />} />
+                  <Stat label="Channel" value={humanize(lead.preferredCommunicationChannel) ?? "—"} icon={<Channel className="w-3 h-3" strokeWidth={1.75} />} />
                   <Stat label="Language" value={lead.preferredLanguage ?? "—"} />
                   <Stat label="Country" value={lead.countryOfResidence ?? "—"} />
                   <Stat label="Source" value={lead.acquisitionSource ?? lead.sourceCode ?? "—"} />
@@ -125,7 +126,7 @@ export default async function LeadDetailPage({
 
             {lead.projectName && (
               <div>
-                <div className="label mb-2.5">Project of interest</div>
+                <h2 className="section-title">Project of interest</h2>
                 <Card padding="default">
                   <h2 className="serif text-[18px] mt-0 mb-3">{lead.projectName}</h2>
                   <div className="flex items-center gap-2 flex-wrap">
@@ -136,7 +137,7 @@ export default async function LeadDetailPage({
                         href={`/development-os/projects/${lead.projectSlug}`}
                         className="btn btn-secondary btn-sm"
                       >
-                        Open project →
+                        Open project
                       </Link>
                     )}
                   </div>
@@ -146,7 +147,7 @@ export default async function LeadDetailPage({
 
             {lead.notes && (
               <div>
-                <div className="label mb-2.5">Internal notes</div>
+                <h2 className="section-title">Internal notes</h2>
                 <Card padding="default">
                   <p className="text-sm text-ink-secondary leading-relaxed whitespace-pre-wrap m-0">
                     {lead.notes}
@@ -157,7 +158,7 @@ export default async function LeadDetailPage({
 
             {/* CRM-CUSTOM-FIELDS-TAGS — editable tags + custom fields. */}
             <div>
-              <div className="label mb-2.5">CRM</div>
+              <h2 className="section-title">CRM</h2>
               <Card padding="default">
                 <CrmAnnotationsPanel
                   subjectType="contact"
@@ -287,7 +288,7 @@ export default async function LeadDetailPage({
             <Link href="/development-os/sales">Sales</Link> /{" "}
             <span>{lead.fullName}</span>
           </div>
-          <div className="label mt-1.5">Lead · {lead.status}</div>
+          <div className="label mt-1.5">Lead · {humanize(lead.status)}</div>
           <h1>{lead.fullName}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
             {lead.projectName

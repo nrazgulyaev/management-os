@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -34,7 +35,7 @@ export default async function ExtractionDetailPage({
             <h1>Extraction review</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -59,7 +60,7 @@ export default async function ExtractionDetailPage({
             / <span>{extraction.id.slice(0, 8)}</span>
           </div>
           <h1>Extraction review</h1>
-          <div className="label mt-2">{`${extraction.documentType} · ${extraction.status}`}</div>
+          <div className="label mt-2">{`${humanize(extraction.documentType)} · ${humanize(extraction.status)}`}</div>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
             Review the AI-extracted fields, override anything that&apos;s wrong,
             then approve to create a transaction. Nothing is created until you
@@ -75,7 +76,7 @@ export default async function ExtractionDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Approval</div>
+        <h2 className="section-title">Approval</h2>
         <ExtractionReviewPanel
           extraction={{
             id: extraction.id,
@@ -116,7 +117,7 @@ export default async function ExtractionDetailPage({
 
       {extraction.ambiguities && extraction.ambiguities.length > 0 && (
         <div>
-          <div className="label mb-2.5">AI flagged</div>
+          <h2 className="section-title">AI flagged</h2>
           <Card padding="default">
             <ul className="text-sm text-ink-secondary space-y-1">
               {extraction.ambiguities.map((a, i) => (

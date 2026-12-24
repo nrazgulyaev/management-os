@@ -57,7 +57,7 @@ export default async function AdminBootstrapPage({
         Admin <em>bootstrap.</em>
       </AuthHead>
       <p className="auth-sub">
-        Link a Supabase Auth user to an internal{" "}
+        Link a sign-in account to a staff{" "}
         <code className="font-mono text-xs">app_users</code> record and grant
         the <code className="font-mono text-xs">super_admin</code> role. The
         first run is open while no super-admin exists; subsequent runs require{" "}
@@ -70,10 +70,10 @@ export default async function AdminBootstrapPage({
           <span>
             <strong>Bootstrap complete.</strong>{" "}
             {sp.first === "1"
-              ? "First super-admin linked. The bootstrap route is now locked behind ADMIN_BOOTSTRAP_SECRET."
+              ? "The first administrator is linked. This page is now locked."
               : "Super-admin role linked successfully."}{" "}
             <Link href="/dashboard" className="auth-link">
-              Open dashboard →
+              Open dashboard
             </Link>
           </span>
         </div>
@@ -94,7 +94,7 @@ export default async function AdminBootstrapPage({
         <div className="auth-notice auth-notice-warn">
           <AlertTriangle className="auth-notice-ic w-4 h-4" strokeWidth={1.7} />
           <span>
-            <strong>Supabase Auth not configured.</strong> Add{" "}
+            <strong>Sign-in is not set up yet.</strong> Add{" "}
             <code className="font-mono text-xs">NEXT_PUBLIC_SUPABASE_URL</code>{" "}
             and{" "}
             <code className="font-mono text-xs">
@@ -125,7 +125,7 @@ export default async function AdminBootstrapPage({
               <br />
               {state.stage === "needs_super_admin"
                 ? "First link is open — anyone signed in can claim it. Lock down by completing this step."
-                : "ADMIN_BOOTSTRAP_SECRET is required to grant additional super-admin roles."}
+                : "A setup secret is needed to add more administrators."}
             </span>
             {auth ? (
               <span className="badge badge-ok">Signed in</span>
@@ -138,13 +138,11 @@ export default async function AdminBootstrapPage({
             <div className="auth-notice auth-notice-info">
               <KeyRound className="auth-notice-ic w-4 h-4" strokeWidth={1.7} />
               <span>
-                <strong>Sign in first.</strong> You need an active Supabase
-                session to bootstrap. Create one at{" "}
+                <strong>Sign in first.</strong> You need to be signed in first. Sign in at{" "}
                 <Link href="/login" className="auth-link">
                   /login
                 </Link>{" "}
-                (or sign up directly via your Supabase dashboard) and return
-                here.
+                and come back here.
               </span>
             </div>
           ) : (

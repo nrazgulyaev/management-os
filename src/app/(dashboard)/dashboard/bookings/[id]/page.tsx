@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { sentenceCase } from "@/lib/utils";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
@@ -140,7 +141,7 @@ function ChargeRow({
     <tr>
       <td className="px-5 py-3 w-[92px] align-middle">
         <span className="inline-flex items-center rounded-md border border-line-soft bg-muted/40 px-2 py-0.5 font-mono text-[10px] tracking-wide text-ink-secondary uppercase">
-          {type}
+          {humanize(type)}
         </span>
       </td>
       <td className="px-2 py-3 text-ink-secondary">{desc}</td>
@@ -323,7 +324,7 @@ function settlementPanel(b: BookingDetail, payment: BookingPaymentRow | null) {
         {b.statement ? (
           <Row k="Settles into">
             <span className="font-mono text-terra">{b.statement.code}</span>
-            <span className="text-ink-tertiary"> · owner statement · {b.statement.status}</span>
+            <span className="text-ink-tertiary"> · owner statement · {humanize(b.statement.status)}</span>
           </Row>
         ) : !payment ? (
           <p className="text-[13px] text-ink-secondary leading-relaxed">
@@ -411,7 +412,7 @@ function paymentsPanel(
 
       {lines.length === 0 ? (
         <p className="px-5 py-4 text-[13px] text-ink-secondary leading-relaxed">
-          No payments recorded yet — use <span className="text-ink font-medium">+ Add payment</span>{" "}
+          No payments recorded yet — use <span className="text-ink font-medium">Add payment</span>{" "}
           to log cash, a transfer, or a manual card receipt.
         </p>
       ) : (
@@ -435,7 +436,7 @@ function paymentsPanel(
                     </span>
                     {refunded && (
                       <span className="ml-2 font-mono text-[10px] uppercase tracking-wide text-ink-tertiary">
-                        {p.status}
+                        {humanize(p.status)}
                       </span>
                     )}
                   </td>
@@ -784,7 +785,7 @@ export default async function BookingDetailPage({
             {latestRun ? (
               <span className="inline-flex items-center gap-2">
                 <Badge tone={latestRun.runStatus === "created" ? "success" : "neutral"}>
-                  {latestRun.runStatus}
+                  {humanize(latestRun.runStatus)}
                 </Badge>
                 <span className="text-ink-secondary">{latestRun.reason ?? "—"}</span>
               </span>
@@ -888,7 +889,7 @@ export default async function BookingDetailPage({
 
       {adultCards.length === 0 && partyChildren.length === 0 ? (
         <div className="rounded-lg border border-line-soft bg-surface p-5 text-sm text-ink-secondary">
-          No named guest yet — use <span className="text-ink font-medium">+ Add guest</span>.
+          No named guest yet — use <span className="text-ink font-medium">Add guest</span>.
         </div>
       ) : (
         <>
@@ -1107,7 +1108,7 @@ export default async function BookingDetailPage({
             <ExtendStayButton bookingId={b.id} checkIn={b.checkIn} checkOut={b.checkOut} />
             {seesMoney && <AddChargeButton bookingId={b.id} currency={b.currency} />}
             <Link className="btn btn-secondary btn-sm" href={`/dashboard/bookings/${b.id}/guest-stay`}>
-              Guest stay →
+              Guest stay
             </Link>
           </div>
         }

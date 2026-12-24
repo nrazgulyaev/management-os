@@ -26,7 +26,7 @@ export function MigrationPendingCard({
       </div>
       <p className="text-xs leading-relaxed">
         {hint ??
-          "This module is being deployed. Refresh in a moment, or contact support if the issue persists."}
+          "This section is being updated. Refresh in a moment, or write to support if it stays this way."}
       </p>
     </div>
   );

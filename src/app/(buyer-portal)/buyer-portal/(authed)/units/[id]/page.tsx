@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -216,11 +217,11 @@ export default async function BuyerUnitDetailPage({
 
         {project.targetHandoverDate && (
           <p className="text-xs text-ink-tertiary">
-            Target handover {project.targetHandoverDate}
+            Target handover {showDate(project.targetHandoverDate)}
             {latestReport?.expectedHandoverDate &&
               latestReport.expectedHandoverDate !==
                 project.targetHandoverDate &&
-              ` · currently expecting ${latestReport.expectedHandoverDate}`}
+              ` · currently expecting ${showDate(latestReport.expectedHandoverDate)}`}
           </p>
         )}
 
@@ -422,11 +423,11 @@ export default async function BuyerUnitDetailPage({
       </section>
 
       <p className="text-[11px] text-ink-tertiary">
-        Reserved {detail.assignment.assignedAt}
+        Reserved {showDate(detail.assignment.assignedAt)}
         {detail.assignment.contractedAt &&
-          ` · contracted ${detail.assignment.contractedAt}`}
+          ` · contracted ${showDate(detail.assignment.contractedAt)}`}
         {detail.assignment.handedOverAt &&
-          ` · handed over ${detail.assignment.handedOverAt}`}
+          ` · handed over ${showDate(detail.assignment.handedOverAt)}`}
       </p>
     </BuyerShell>
   );

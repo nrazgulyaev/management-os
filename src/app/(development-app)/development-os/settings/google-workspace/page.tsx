@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -51,7 +52,7 @@ export default async function GoogleWorkspaceSettingsPage({
             <h1>Google Workspace</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -93,18 +94,18 @@ export default async function GoogleWorkspaceSettingsPage({
       </div>
 
       {sp.ok === "connected" && (
-        <div className="rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="rounded border border-success/30 bg-success-weak px-4 py-3 text-sm text-success">
           Google Workspace connected ✓
         </div>
       )}
       {sp.error && (
-        <div className="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="rounded border border-danger/30 bg-danger-weak px-4 py-3 text-sm text-danger">
           OAuth error: <span className="font-mono">{sp.error}</span>
         </div>
       )}
 
       {!isGoogleWorkspaceConfigured() && (
-        <div className="rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded border border-warning/30 bg-warning-weak px-4 py-3 text-sm text-warning">
           <strong>Not configured.</strong> Set
           <code className="font-mono mx-1">GOOGLE_WORKSPACE_OAUTH_CLIENT_ID</code>,
           <code className="font-mono mx-1">GOOGLE_WORKSPACE_OAUTH_CLIENT_SECRET</code>,
@@ -115,9 +116,9 @@ export default async function GoogleWorkspaceSettingsPage({
       )}
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           {me ? `Signed in as ${me.email}` : "Sign-in required"}
-        </div>
+        </h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           OAuth grants are per-user. Connecting here authorizes the
           currently-signed-in operator&apos;s Google account.
@@ -132,7 +133,7 @@ export default async function GoogleWorkspaceSettingsPage({
         ) : (
           <div className="space-y-4">
             {myConnection ? (
-              <div className="rounded border border-stone-200 p-4 space-y-3">
+              <div className="rounded border border-line-strong p-4 space-y-3">
                 <div className="flex items-center gap-2">
                   <HandoffBadge tone={myConnection.isActive ? "ok" : "soft"}>
                     {myConnection.isActive ? "Active" : "Inactive"}
@@ -141,8 +142,8 @@ export default async function GoogleWorkspaceSettingsPage({
                     {myConnection.accountEmail ?? "—"}
                   </span>
                   {myConnection.lastUsedAt && (
-                    <span className="text-xs text-stone-500">
-                      last used {new Date(myConnection.lastUsedAt).toISOString().slice(0, 10)}
+                    <span className="text-xs text-ink-tertiary">
+                      last used {showDate(myConnection.lastUsedAt)}
                     </span>
                   )}
                 </div>
@@ -159,9 +160,9 @@ export default async function GoogleWorkspaceSettingsPage({
                 />
               </div>
             ) : (
-              <div className="rounded border border-dashed border-stone-300 p-6 space-y-3">
+              <div className="rounded border border-dashed border-line-strong p-6 space-y-3">
                 <div>
-                  <p className="text-sm text-stone-700">
+                  <p className="text-sm text-ink-secondary">
                     Not connected yet. Click below to authorize Google
                     Workspace for Calendar, Sheets, Drive, and Gmail in
                     one go.
@@ -179,10 +180,10 @@ export default async function GoogleWorkspaceSettingsPage({
 
       {connections.length > 1 && (
         <div>
-          <div className="label mb-2.5">All connections in this organization</div>
-          <div className="rounded border border-stone-200 overflow-hidden">
+          <h2 className="section-title">All connections in this organization</h2>
+          <div className="rounded border border-line-strong overflow-hidden">
             <table className="w-full text-sm">
-              <thead className="bg-stone-50 text-xs text-stone-500 uppercase">
+              <thead className="bg-muted text-xs text-ink-tertiary uppercase">
                 <tr>
                   <th className="text-left px-3 py-2">User</th>
                   <th className="text-left px-3 py-2">Status</th>
@@ -192,7 +193,7 @@ export default async function GoogleWorkspaceSettingsPage({
               </thead>
               <tbody>
                 {connections.map((c) => (
-                  <tr key={c.id} className="border-t border-stone-200">
+                  <tr key={c.id} className="border-t border-line-strong">
                     <td className="px-3 py-2 font-mono text-xs">
                       {c.accountEmail ?? c.userId}
                     </td>
@@ -202,9 +203,9 @@ export default async function GoogleWorkspaceSettingsPage({
                       </HandoffBadge>
                     </td>
                     <td className="px-3 py-2 text-xs">{c.scopes.length} scopes</td>
-                    <td className="px-3 py-2 text-xs text-stone-500">
+                    <td className="px-3 py-2 text-xs text-ink-tertiary">
                       {c.lastUsedAt
-                        ? new Date(c.lastUsedAt).toISOString().slice(0, 10)
+                        ? showDate(c.lastUsedAt)
                         : "—"}
                     </td>
                   </tr>

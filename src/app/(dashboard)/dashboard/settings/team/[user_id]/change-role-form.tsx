@@ -111,10 +111,7 @@ export function ChangeRoleForm({ userId, userEmail, currentRoleKey }: Props) {
       </div>
 
       <p className="text-xs text-ink-tertiary">
-        Changing the role replaces the user's current cabinet grant. The old
-        grant is preserved in the history table for audit. Internal-bypass
-        access (super_admin in user_roles) is not affected — it is reserved
-        for founder + audit-bot accounts.
+        The new role replaces the current one. The old one stays in the history below.
       </p>
     </form>
   );

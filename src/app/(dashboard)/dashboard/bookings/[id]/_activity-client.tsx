@@ -6,6 +6,7 @@
  * `kind`; this component owns the filter state and narrows the list.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 
 export type ActivityKind = "system" | "automated" | "manual";
@@ -78,7 +79,7 @@ export function BookingActivity({ items }: { items: ActivityItem[] }) {
                   <div className="text-[12px] text-ink-secondary mt-0.5">{t.detail}</div>
                 )}
                 <div className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-tertiary mt-1">
-                  {t.whenLabel} · {t.source}
+                  {t.whenLabel} · {humanize(t.source)}
                 </div>
               </div>
             </li>

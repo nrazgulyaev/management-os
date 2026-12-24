@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -65,7 +66,7 @@ export default async function OwnerVillaHealthPage({
       <SectionHeading
         title={`${villa.villaName ?? villa.villaCode ?? "Villa"} — health`}
         subtitle={`Reporting period ${periodStart} → ${periodEnd}.`}
-        actions={<Badge tone={STATUS_TONES[status]}>{status}</Badge>}
+        actions={<Badge tone={STATUS_TONES[status]}>{humanize(status)}</Badge>}
       />
       <Link
         href={`/owner/villas/${id}/calendar`}
@@ -177,10 +178,10 @@ export default async function OwnerVillaHealthPage({
                 <span>
                   <span className="font-medium">{p.label}</span>
                   <span className="text-[11px] text-ink-tertiary ml-2">
-                    {p.cadence}
+                    {humanize(p.cadence)}
                   </span>
                 </span>
-                <span className="font-mono text-xs">{p.nextDueOn}</span>
+                <span className="font-mono text-xs">{showDate(p.nextDueOn)}</span>
               </li>
             ))}
           </ul>
@@ -214,8 +215,8 @@ export default async function OwnerVillaHealthPage({
                   </p>
                 )}
                 <span className="text-[10px] text-ink-tertiary">
-                  via {r.source}
-                  {r.reviewDate ? ` · ${r.reviewDate}` : ""}
+                  via {humanize(r.source)}
+                  {r.reviewDate ? ` · ${showDate(r.reviewDate)}` : ""}
                 </span>
               </li>
             ))}

@@ -148,7 +148,7 @@ export function ServiceEditorForm({
         />
       </Field>
 
-      <Field label="Base price (minor units, e.g. 5000 = $50.00)">
+      <Field label="Base price (in cents, 5000 = $50.00)">
         <input
           name="basePriceMinor"
           type="number"

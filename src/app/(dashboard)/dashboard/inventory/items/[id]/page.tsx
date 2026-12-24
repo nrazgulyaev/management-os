@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HandoffBadge, Kpi } from "@/components/dashboard/primitives";
@@ -81,17 +82,17 @@ export default async function ItemDetailPage({
         />
         <Kpi
           label="Status"
-          value={<HandoffBadge tone="soft">{item.status}</HandoffBadge>}
+          value={<HandoffBadge tone="soft">{humanize(item.status)}</HandoffBadge>}
         />
       </div>
 
       <div>
-        <div className="label mb-2.5">Stock · Per-location</div>
+        <h2 className="section-title">Stock · Per-location</h2>
         <StockTable rows={stock} />
       </div>
 
       <div>
-        <div className="label mb-2.5">History · Recent movements</div>
+        <h2 className="section-title">History · Recent movements</h2>
         <MovementTable rows={movements} />
       </div>
     </div>

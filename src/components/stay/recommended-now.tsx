@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useActionState } from "react";
 import {
   clickGuestJourneySuggestionAction,
@@ -64,7 +65,7 @@ function RecommendedRow({
           <span className="text-sm text-ink font-medium">{s.title}</span>
           {(s.priority === "high" || s.priority === "urgent") && (
             <span className="text-[10px] uppercase tracking-widest text-warning">
-              {s.priority}
+              {humanize(s.priority)}
             </span>
           )}
         </div>

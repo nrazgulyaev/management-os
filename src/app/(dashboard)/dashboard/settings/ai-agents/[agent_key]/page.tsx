@@ -79,14 +79,14 @@ export default async function AiAgentDetailPage({
         <AgentDetailHeader title="Unknown agent" />
         <EmptyState
           title={`No agent registered with key "${rawKey}"`}
-          description="This URL does not match any agent in the configurable-agents catalog. If you arrived here from a cabinet 'Configure key' CTA, the underlying agent may have been added in SQL without a matching entry in src/features/ai-agents/agent-config-keys.ts — open a ticket so the team can sync the catalog."
+          description="This assistant is not in the list. Go back to AI assistants and choose one there, or write to support."
         />
         <div className="mt-[18px]">
           <Link
             href="/dashboard/settings/ai-agents"
             className="btn btn-ghost btn-sm"
           >
-            ← Back to AI agents
+            Back to AI agents
           </Link>
         </div>
       </>
@@ -100,7 +100,7 @@ export default async function AiAgentDetailPage({
     return (
       <>
         <AgentDetailHeader title={desc.label} />
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </>
     );
   }
@@ -244,9 +244,7 @@ export default async function AiAgentDetailPage({
         API key + provider override
       </h2>
       <p className="text-[12px] text-ink-3 mb-3.5 max-w-[760px]">
-        Per-agent provider routing and API key. Defaults to the
-        platform&apos;s system key when none is set. Encrypted at rest with
-        AES-256-GCM.
+        Your own AI provider and key for each assistant. Without them the platform&apos;s shared key is used. Keys are stored encrypted.
       </p>
       <div className="card card-pad mb-[18px]">
         <ProviderConfigForm
@@ -317,7 +315,7 @@ export default async function AiAgentDetailPage({
               href={`/development-os/ai-agents/${runSlug}`}
               className="btn btn-secondary btn-sm"
             >
-              Open {desc.label} dashboard →
+              Open {desc.label} dashboard
             </Link>
           </div>
         </>
@@ -343,7 +341,7 @@ export default async function AiAgentDetailPage({
                   href="/development-os/ai-agents/inbox"
                   className="btn btn-secondary btn-sm"
                 >
-                  Open inbox →
+                  Open inbox
                 </a>
               )}
               {agentKey === "memory" && (
@@ -352,7 +350,7 @@ export default async function AiAgentDetailPage({
                   href="/development-os/ai-agents/memory"
                   className="btn btn-secondary btn-sm"
                 >
-                  Open memory →
+                  Open memory
                 </a>
               )}
             </div>

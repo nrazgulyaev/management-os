@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -77,7 +78,7 @@ export default async function CycleRecommendationDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <Card padding="default">
           <div className="flex flex-wrap items-center gap-2">
             <HandoffBadge tone={STATUS_TONE[rec.operatorStatus] ?? "info"}>
@@ -88,7 +89,7 @@ export default async function CycleRecommendationDetailPage({
                 confidence: {rec.confidenceLevel}
               </HandoffBadge>
             )}
-            <HandoffBadge tone="soft">{rec.generatedForDate}</HandoffBadge>
+            <HandoffBadge tone="soft">{showDate(rec.generatedForDate)}</HandoffBadge>
             <HandoffBadge tone="soft">{rec.generatedByAgent}</HandoffBadge>
             <div className="ml-auto">
               <CycleReviewActions
@@ -107,7 +108,7 @@ export default async function CycleRecommendationDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">AI reasoning</div>
+        <h2 className="section-title">AI reasoning</h2>
         <Card padding="default">
           {reasoningLines.length === 0 ? (
             <p className="text-sm text-ink-tertiary">No reasoning recorded.</p>
@@ -143,7 +144,7 @@ export default async function CycleRecommendationDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Supporting metrics</div>
+        <h2 className="section-title">Supporting metrics</h2>
         {Object.keys(metrics).length === 0 ? (
           <Card padding="default">
             <p className="text-sm text-ink-tertiary">No metrics recorded.</p>
@@ -175,7 +176,7 @@ export default async function CycleRecommendationDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Context snapshot</div>
+        <h2 className="section-title">Context snapshot</h2>
         <Card padding="default">
           <pre className="text-[11.5px] leading-relaxed text-ink-secondary whitespace-pre-wrap break-words font-mono">
             {JSON.stringify(context, null, 2)}

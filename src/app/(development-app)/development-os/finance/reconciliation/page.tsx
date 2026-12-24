@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Play } from "lucide-react";
@@ -41,7 +42,7 @@ export default async function ReconciliationPage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -72,9 +73,7 @@ export default async function ReconciliationPage() {
             {stats.unmatched} unmatched
           </div>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Auto-matcher confidence ≥ 0.95 → auto-match. 0.5–0.95 → flagged for
-            manual review here. The 30-min reconciliation cron retries unmatched
-            transactions when new invoices land.
+            Confident matches are linked by themselves; uncertain ones wait for you here. Unmatched payments are checked again every 30 minutes.
           </p>
         </div>
         <div className="actions">
@@ -96,7 +95,7 @@ export default async function ReconciliationPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Partial matches — needs review</div>
+        <h2 className="section-title">Partial matches — needs review</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           The auto-matcher found a candidate but isn&apos;t confident. Confirm or
           reject manually.
@@ -122,14 +121,14 @@ export default async function ReconciliationPage() {
             <TBody>
               {partial.map((t) => (
                 <TR key={t.id}>
-                  <TD className="text-xs">{t.transactionDate}</TD>
+                  <TD className="text-xs">{showDate(t.transactionDate)}</TD>
                   <TD>{t.description}</TD>
                   <TD className="text-xs">{t.counterpartyName ?? "—"}</TD>
                   <TD className="text-right tabular-nums">
                     {formatAmount(t.amountMinor, t.currency)}
                   </TD>
                   <TD>
-                    <HandoffBadge tone="warn">{t.matchStatus}</HandoffBadge>
+                    <HandoffBadge tone="warn">{humanize(t.matchStatus)}</HandoffBadge>
                   </TD>
                   <TD className="text-right tabular-nums text-xs">
                     {t.matchConfidence ?? "—"}

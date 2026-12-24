@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { formatMinor } from "@/features/direct-booking/detail-pure";
@@ -43,7 +44,7 @@ export function StayMoneyPanel({ money: m, canRefund, showLink = false }: { mone
               {m.charge.fxRate ? ` at ${Number(m.charge.fxRate)} IDR per ${m.currency}` : ""}
             </Line>
           )}
-          {m.method && <Line k="Method">{m.method}</Line>}
+          {m.method && <Line k="Method">{humanize(m.method)}</Line>}
           {m.paidAt && <Line k="Paid">{when(m.paidAt)}</Line>}
         </dl>
 

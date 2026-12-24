@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -120,7 +121,7 @@ export function ConversationPane({
                 <Link href={`/dashboard/bookings/${detail.bookingId}`} className="underline">{detail.bookingCode}</Link>
               )}
               {detail.villaName && <span>{detail.villaName}</span>}
-              {detail.status !== "open" && <HandoffBadge tone="gold">{detail.status}{detail.snoozedUntil ? ` until ${fmt(detail.snoozedUntil)}` : ""}</HandoffBadge>}
+              {detail.status !== "open" && <HandoffBadge tone="gold">{humanize(detail.status)}{detail.snoozedUntil ? ` until ${fmt(detail.snoozedUntil)}` : ""}</HandoffBadge>}
             </div>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -180,7 +181,7 @@ export function ConversationPane({
                   <span>{e.authorName ? `${FROM_LABEL[e.from]} - ${e.authorName}` : FROM_LABEL[e.from]}</span>
                   <span className="num">{fmt(e.at)}</span>
                   {e.deliveryStatus && e.deliveryStatus !== "sent" && e.deliveryStatus !== "delivered" && e.deliveryStatus !== "read" && (
-                    <span className={e.deliveryStatus === "failed" ? "text-danger" : ""}>{e.deliveryStatus}</span>
+                    <span className={e.deliveryStatus === "failed" ? "text-danger" : ""}>{humanize(e.deliveryStatus)}</span>
                   )}
                 </div>
                 <div className="text-sm whitespace-pre-wrap break-words">{e.text}</div>

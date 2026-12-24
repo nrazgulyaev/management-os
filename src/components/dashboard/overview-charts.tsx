@@ -6,6 +6,7 @@
  * Colours come from theme tokens (--accent / --gold / --sage …) so the
  * charts follow theme-v2.css.
  */
+import { humanize, showDate } from "@/lib/display";
 import * as React from "react";
 import type { CalendarVillaRow } from "@/features/bookings/bookings-cabinet-queries";
 import {
@@ -263,7 +264,7 @@ export function ChannelSplit({ rows }: { rows: { channel: string; pctShare: numb
                 className="w-2 h-2 rounded-[3px] shrink-0"
                 style={{ background: SPLIT_COLORS[i % SPLIT_COLORS.length] }}
               />
-              <span className="truncate">{r.channel}</span>
+              <span className="truncate">{humanize(r.channel)}</span>
             </span>
             <span className="font-medium">{r.pctShare}%</span>
           </div>
@@ -332,7 +333,7 @@ export function NightsGrid({
       <div />
       {days.map((d) => (
         <div key={d.iso} className="text-center">
-          {d.day}
+          {showDate(d.day)}
         </div>
       ))}
       {rows.map((v, ri) => (

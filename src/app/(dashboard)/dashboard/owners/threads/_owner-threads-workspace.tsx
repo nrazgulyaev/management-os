@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -219,7 +220,7 @@ export function OwnerThreadsWorkspace({ threads }: { threads: OwnerThreadRow[] }
                       {KIND_LABEL[t.kind] ?? t.kind}
                     </span>
                     <span className="ri-tag">
-                      {awaiting ? "Awaiting reply" : t.status}
+                      {awaiting ? "Awaiting reply" : humanize(t.status)}
                     </span>
                   </div>
                 </button>

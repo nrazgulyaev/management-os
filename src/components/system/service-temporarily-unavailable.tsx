@@ -63,11 +63,11 @@ export function ServiceTemporarilyUnavailable({
             href={backHref}
             className="inline-flex items-center rounded-md bg-ink px-4 py-2 text-sm font-medium text-ink-inverse hover:bg-ink/90 transition-colors"
           >
-            {backLabel} →
+            {backLabel}
           </Link>
         </div>
         <p className="text-xs text-ink-tertiary pt-4">
-          If this persists, contact support and reference the timestamp:{" "}
+          If this happens again, write to support and mention the time:{" "}
           <span className="font-mono">{new Date().toISOString()}</span>.
         </p>
       </div>

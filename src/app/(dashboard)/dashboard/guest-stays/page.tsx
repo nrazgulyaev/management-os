@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -86,13 +87,13 @@ export default async function GuestStaysHub() {
             href="/dashboard/guest-stays/security/events"
             className="btn btn-secondary btn-sm"
           >
-            Security events →
+            Security events
           </Link>
           <Link
             href="/dashboard/guest-stays/tokens"
             className="btn btn-accent btn-sm"
           >
-            Manage tokens →
+            Manage tokens
           </Link>
         </div>
       </div>
@@ -110,7 +111,7 @@ export default async function GuestStaysHub() {
           value={String(portalAccesses)}
           sub="guest opens · active tokens"
         />
-        <Kpi label="Security events · 24h" value={String(events24h)} sub="append-only log" />
+        <Kpi label="Security events · 24h" value={String(events24h)} sub="full log" />
         <Kpi
           label="High-severity"
           value={String(highAlerts)}
@@ -155,14 +156,14 @@ export default async function GuestStaysHub() {
                     {t.lastAccessedAt ? ` · ${fmtDateTime(t.lastAccessedAt)}` : ""}
                   </td>
                   <td>
-                    <Badge tone={TOKEN_TONE[t.status] ?? "neutral"}>{t.status}</Badge>
+                    <Badge tone={TOKEN_TONE[t.status] ?? "neutral"}>{humanize(t.status)}</Badge>
                   </td>
                   <td className="text-right">
                     <Link
                       href={`/dashboard/guest-stays/tokens/${t.id}`}
                       className="text-xs text-ink-secondary hover:text-terra"
                     >
-                      Open →
+                      Open
                     </Link>
                   </td>
                 </tr>
@@ -198,10 +199,10 @@ export default async function GuestStaysHub() {
                   <td className="mono text-[11px] text-ink-3 whitespace-nowrap">
                     {fmtDateTime(e.createdAt)}
                   </td>
-                  <td className="mono text-[12px]">{e.eventType}</td>
+                  <td className="mono text-[12px]">{humanize(e.eventType)}</td>
                   <td>
                     <Badge tone={SEVERITY_TONES[e.severity as SecurityEventSeverity] ?? "neutral"}>
-                      {e.severity}
+                      {humanize(e.severity)}
                     </Badge>
                   </td>
                   <td className="mono text-[11px] text-ink-3">

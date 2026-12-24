@@ -45,7 +45,7 @@ export default async function MaterialUsageBridgePage() {
           </div>
           <h1>Material usage → finance bridge</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Owner-chargeable items consumed on tasks materialise into expense_lines. Locked periods refuse new lines and are flagged here for finance to handle.
+            Items used on tasks that the owner pays for become expenses. If the period is closed, they are listed here.
           </p>
         </div>
         <div className="actions">

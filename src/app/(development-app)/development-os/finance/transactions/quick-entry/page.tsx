@@ -42,7 +42,7 @@ export default async function QuickEntryPage() {
         />
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to use the Sheets-style bookkeeper entry."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );

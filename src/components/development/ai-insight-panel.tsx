@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +43,7 @@ export function AIInsightPanel({
                 </span>
                 <Badge tone="gold">AI-generated</Badge>
                 <Badge tone={confidenceTone[insight.confidence]}>
-                  {insight.confidence} confidence
+                  {humanize(insight.confidence)} confidence
                 </Badge>
               </div>
               <span className="text-xs text-ink-tertiary mt-0.5">

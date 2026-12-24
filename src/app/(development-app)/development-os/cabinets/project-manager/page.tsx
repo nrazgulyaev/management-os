@@ -1,3 +1,4 @@
+import { showMoment } from "@/lib/display";
 import { GlassStat } from "@/components/layout/portal-page-header";
 import { StaffHero } from "@/components/dashboard/staff-hero";
 import Link from "next/link";
@@ -197,7 +198,7 @@ export default async function ProjectManagerPage() {
           </h3>
           {atRisk.length === 0 ? (
             <p className="empty-note mt-3.5">
-              No overdue work packages. Risks surface here once planned_finish slips.
+              No overdue work packages. They show up here once the planned finish date passes.
             </p>
           ) : (
             <ul className="clean mt-3.5">
@@ -234,7 +235,7 @@ export default async function ProjectManagerPage() {
           {digest ? (
             <>
               <div className="label label-amber mt-1">
-                FILED {new Date(digest.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })} BY AI · {digest.outputCode}
+                FILED {showMoment(digest.createdAt)} BY AI · {digest.outputCode}
               </div>
               <div className="mt-3.5 text-[13.5px] leading-[1.6] text-ink-2">
                 <p className="m-0 mb-2.5 text-ink font-medium">{digest.title}</p>
@@ -261,7 +262,7 @@ export default async function ProjectManagerPage() {
             Schedule · next 7 days
           </h2>
           <span className="mono ml-auto text-[11px] text-ink-3">
-            project_tasks · planned_finish
+            planned finish date
           </span>
         </div>
         {schedule.every((d) => d.tasks.length === 0) ? (

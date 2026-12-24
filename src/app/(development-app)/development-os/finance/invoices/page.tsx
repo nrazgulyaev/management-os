@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -69,7 +70,7 @@ export default async function InvoicesPage({
             <h1>Invoices</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -143,9 +144,7 @@ export default async function InvoicesPage({
             {retentionHeld > 0n ? ` · ${fmtUsd(retentionHeld)} held as retention` : ""}
           </div>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Vendor bills, milestone invoices to buyers, and capital-call invoices
-            to investors. Lives in parallel with capital_commitments — they never
-            overlap.
+            Supplier bills, milestone invoices to buyers and capital calls to investors.
           </p>
         </div>
         <div className="actions">
@@ -247,7 +246,7 @@ export default async function InvoicesPage({
       </form>
 
       <div>
-        <div className="label mb-2.5">Catalog</div>
+        <h2 className="section-title">Full list</h2>
         {invoices.length === 0 ? (
           <EmptyState
             title="No invoices match"
@@ -281,14 +280,14 @@ export default async function InvoicesPage({
                   <TD className="text-xs">
                     {TYPE_LABEL[i.invoiceType] ?? i.invoiceType}
                   </TD>
-                  <TD className="text-xs">{i.issueDate}</TD>
-                  <TD className="text-xs">{i.dueDate}</TD>
+                  <TD className="text-xs">{showDate(i.issueDate)}</TD>
+                  <TD className="text-xs">{showDate(i.dueDate)}</TD>
                   <TDNum>{fmtUsd(i.totalMinor)}</TDNum>
                   <TDNum>{fmtUsd(i.paidMinor)}</TDNum>
                   <TDNum>{fmtUsd(i.outstandingMinor)}</TDNum>
                   <TD>
                     <HandoffBadge tone={STATUS_TONE[i.status] ?? "soft"}>
-                      {i.status}
+                      {humanize(i.status)}
                     </HandoffBadge>
                     {isLive(i.status) &&
                       BigInt(i.retentionMinor ?? 0) > BigInt(i.retentionReleasedMinor ?? 0) && (

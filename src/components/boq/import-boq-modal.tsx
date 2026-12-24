@@ -117,7 +117,7 @@ export function ImportBoqModal({ open, onOpenChange, projectLabel, onSubmit }: I
       <ModalFooter help={step === STEPS.length - 1 ? "⌘ + Enter to publish" : undefined}>
         {step > 0 && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStep(step - 1)}>
-            ← Back
+            Back
           </button>
         )}
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenChange(false)}>
@@ -130,7 +130,7 @@ export function ImportBoqModal({ open, onOpenChange, projectLabel, onSubmit }: I
             onClick={() => setStep(step + 1)}
             disabled={step === 0 && !filename}
           >
-            Next →
+            Next
           </button>
         ) : (
           <button

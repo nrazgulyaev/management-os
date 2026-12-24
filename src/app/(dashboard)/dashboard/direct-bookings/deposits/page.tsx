@@ -68,7 +68,7 @@ export default async function DepositsPage({
       <FilterPills items={statusPills} current={status ?? ""} label="Status" />
 
       <div>
-        <div className="label mb-2.5">{rows.length} payments{rows.length === 200 ? " (the newest 200)" : ""}</div>
+        <h2 className="section-title">{rows.length} payments{rows.length === 200 ? " (the newest 200)" : ""}</h2>
         <Card padding="none" overflowHidden>
           <div className="overflow-x-auto">
           <table className="data">

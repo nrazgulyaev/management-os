@@ -47,7 +47,7 @@ export default async function RoleMatrixPage() {
             <h1>Role access matrix</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </div>
     );
   }
@@ -111,7 +111,7 @@ export default async function RoleMatrixPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Matrix</div>
+        <h2 className="section-title">Matrix</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           {matrixDescription}
         </p>

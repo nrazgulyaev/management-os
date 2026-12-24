@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -47,7 +48,7 @@ export default async function ProjectRisksPage({
             <h1>Risks</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -76,8 +77,7 @@ export default async function ProjectRisksPage({
           </div>
           <h1>Risk Register</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Sorted by risk_score (probability × impact) descending. Score is a DB
-            GENERATED column — never drifts from the inputs.
+            Highest risks first. The score is probability × impact.
           </p>
         </div>
         <div className="actions">
@@ -106,11 +106,11 @@ export default async function ProjectRisksPage({
       {risks.length === 0 ? (
         <EmptyState
           title="No risks logged yet"
-          description="Capture risks as you spot them — the daily elevation cron flags scores ≥ 15."
+          description="Record risks as you notice them. Scores of 15 and above are flagged every day."
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Register</div>
+          <h2 className="section-title">Register</h2>
           <Table>
             <THead>
               <TR>
@@ -135,7 +135,7 @@ export default async function ProjectRisksPage({
                     </Link>
                   </TD>
                   <TD className="text-sm">{r.title}</TD>
-                  <TD className="text-xs">{r.category}</TD>
+                  <TD className="text-xs">{humanize(r.category)}</TD>
                   <TD className="text-xs">{r.probability}</TD>
                   <TD className="text-xs">{r.impact}</TD>
                   <TD>
@@ -145,7 +145,7 @@ export default async function ProjectRisksPage({
                   </TD>
                   <TD>
                     <HandoffBadge tone={STATUS_TONE[r.mitigationStatus] ?? "soft"}>
-                      {r.mitigationStatus}
+                      {humanize(r.mitigationStatus)}
                     </HandoffBadge>
                   </TD>
                 </TR>

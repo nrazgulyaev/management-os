@@ -69,7 +69,7 @@ export function BoqImportForm({
           onClick={() => setCsv(SAMPLE_CSV)}
           className="mt-2 text-amber hover:underline"
         >
-          Load sample CSV →
+          Load sample CSV
         </button>
       </div>
 
@@ -87,9 +87,7 @@ export function BoqImportForm({
       <div className="card p-4 text-xs text-ink-3 flex gap-2 border-warning/40 bg-warning-weak/40">
         <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" strokeWidth={1.75} />
         <span className="leading-relaxed">
-          Importing will <strong>replace</strong> all existing sections + items
-          on this BOQ document. The operation is atomic — if the CSV fails to
-          parse, the existing data is preserved.
+          Importing will <strong>replace</strong> all sections and items of this estimate. If the file can&apos;t be read, nothing changes.
         </span>
       </div>
 

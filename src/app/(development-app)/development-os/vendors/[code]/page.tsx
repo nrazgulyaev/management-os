@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -38,7 +39,7 @@ export default async function VendorDetailPage({
             <h1>Vendor</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -76,7 +77,7 @@ export default async function VendorDetailPage({
             href={`/development-os/vendors/${vendor.vendorCode}/engagements/new`}
             className="btn btn-accent btn-sm"
           >
-            + New engagement
+            New engagement
           </Link>
           <RecordPerformanceModal
             vendorId={vendor.id}
@@ -94,7 +95,7 @@ export default async function VendorDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Profile</div>
+        <h2 className="section-title">Profile</h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Kpi
             label="On-time delivery"
@@ -142,7 +143,7 @@ export default async function VendorDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Invoices</div>
+        <h2 className="section-title">Invoices</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           Invoices assigned to this vendor. Outstanding amounts roll up to the
           snapshot above.
@@ -175,8 +176,8 @@ export default async function VendorDetailPage({
                       {i.invoiceNumber}
                     </Link>
                   </TD>
-                  <TD className="text-xs">{i.issueDate}</TD>
-                  <TD className="text-xs">{i.dueDate}</TD>
+                  <TD className="text-xs">{showDate(i.issueDate)}</TD>
+                  <TD className="text-xs">{showDate(i.dueDate)}</TD>
                   <TD className="text-xs tabular-nums">
                     {fmtUsd(BigInt(i.totalMinor ?? "0"))}
                   </TD>
@@ -184,7 +185,7 @@ export default async function VendorDetailPage({
                     {fmtUsd(BigInt(i.outstandingMinor ?? "0"))}
                   </TD>
                   <TD>
-                    <HandoffBadge tone="soft">{i.status}</HandoffBadge>
+                    <HandoffBadge tone="soft">{humanize(i.status)}</HandoffBadge>
                   </TD>
                 </TR>
               ))}
@@ -194,7 +195,7 @@ export default async function VendorDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Engagements</div>
+        <h2 className="section-title">Engagements</h2>
         {engagements.length === 0 ? (
           <EmptyState
             title="No engagements"
@@ -219,8 +220,8 @@ export default async function VendorDetailPage({
                   <TD className="font-mono text-xs">{e.engagementCode}</TD>
                   <TD className="text-sm">{e.projectName}</TD>
                   <TD className="text-xs">{e.scopeDescription}</TD>
-                  <TD className="text-xs">{e.startDate}</TD>
-                  <TD className="text-xs">{e.expectedEndDate ?? "—"}</TD>
+                  <TD className="text-xs">{showDate(e.startDate)}</TD>
+                  <TD className="text-xs">{showDate(e.expectedEndDate)}</TD>
                   <TD>
                     <HandoffBadge
                       tone={

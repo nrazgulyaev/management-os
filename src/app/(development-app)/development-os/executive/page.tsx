@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -144,7 +145,7 @@ export default async function ExecutiveMonthlyPage() {
         <EmptyState
           title="Executive cabinet runs against the database"
           description="Database connection not configured. Contact support."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       </DevelopmentShell>
     );
@@ -254,7 +255,7 @@ export default async function ExecutiveMonthlyPage() {
         <Kpi
           label="Cash on hand"
           value={fmt(latest?.totalCashOnHandMinor)}
-          sub={latest ? `as of ${latest.snapshotDate}` : "awaiting first snapshot"}
+          sub={latest ? `as of ${showDate(latest.snapshotDate)}` : "awaiting first snapshot"}
         />
         <Kpi
           label={`Cashflow · ${label.toLowerCase()}`}
@@ -394,7 +395,7 @@ export default async function ExecutiveMonthlyPage() {
                       </span>
                       <span className="block mono text-[10px] text-[var(--ink-3)] mt-0.5">
                         {r.alertCategory.replace(/_/g, " ")} ·{" "}
-                        {new Date(r.detectedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                        {showDate(r.detectedAt)}
                       </span>
                     </span>
                     <span className="mono text-[10.5px] text-[var(--ink-3)] uppercase">
@@ -409,7 +410,7 @@ export default async function ExecutiveMonthlyPage() {
                 href="/development-os/risk-radar"
                 className="btn btn-secondary btn-sm"
               >
-                Full risk radar →
+                Full risk radar
               </Link>
             </div>
           </Card>
@@ -449,7 +450,7 @@ export default async function ExecutiveMonthlyPage() {
                 href="/development-os/executive/digests"
                 className="btn btn-secondary btn-sm"
               >
-                Digest archive →
+                Digest archive
               </Link>
             </div>
           </Card>

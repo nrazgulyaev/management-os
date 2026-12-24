@@ -623,7 +623,7 @@ export function LeadNurturePanel({
               </Button>
             </div>
           ) : sequences.length === 0 ? (
-            <Link href="/development-os/sales/nurture" className="text-[12px] text-ink underline underline-offset-2">Create a follow-up sequence →</Link>
+            <Link href="/development-os/sales/nurture" className="text-[12px] text-ink underline underline-offset-2">Create a follow-up sequence</Link>
           ) : null}
           {enrollments.some((e) => e.status !== "active") ? (
             <div className="text-[11px] text-ink-3">

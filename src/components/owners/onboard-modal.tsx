@@ -204,7 +204,7 @@ export function OnboardOwnerModal({
       <ModalFooter help={step === STEPS.length - 1 ? "⌘ + Enter to onboard" : undefined}>
         {step > 0 ? (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStep(step - 1)}>
-            ← Back
+            Back
           </button>
         ) : (
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenChange(false)}>
@@ -226,7 +226,7 @@ export function OnboardOwnerModal({
             onClick={() => setStep(step + 1)}
             disabled={step === 0 && (!values.displayName || !values.email)}
           >
-            Next →
+            Next
           </button>
         ) : (
           <button type="button" className="btn btn-primary btn-sm" onClick={finish}>

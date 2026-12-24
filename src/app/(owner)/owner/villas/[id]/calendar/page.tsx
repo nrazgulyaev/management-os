@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -197,7 +198,7 @@ export default async function OwnerVillaCalendarPage({
               >
                 <div>
                   <div className="font-mono text-xs text-ink-tertiary">
-                    {s.checkIn} → {s.checkOut}
+                    {showDate(s.checkIn)} → {showDate(s.checkOut)}
                   </div>
                   <div className="text-sm text-ink font-medium">
                     {s.ownerLabel}
@@ -213,7 +214,7 @@ export default async function OwnerVillaCalendarPage({
                     href={`/owner/bookings/${s.id}`}
                     className="text-xs text-ink hover:underline underline-offset-4"
                   >
-                    Open →
+                    Open
                   </Link>
                 </div>
               </li>
@@ -239,9 +240,9 @@ export default async function OwnerVillaCalendarPage({
               >
                 <div className="flex flex-col gap-1">
                   <span className="font-mono text-xs text-ink-tertiary">
-                    {event.startDate}
+                    {showDate(event.startDate)}
                     {event.endDate !== event.startDate
-                      ? ` → ${event.endDate}`
+                      ? ` → ${showDate(event.endDate)}`
                       : ""}
                   </span>
                   <span className="text-sm text-ink font-medium">

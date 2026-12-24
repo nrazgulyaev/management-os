@@ -113,7 +113,7 @@ export function ProposeSharedCostForm({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-ink-secondary">Project lines (≥2, sum 100%)</span>
-                  <span className={`text-xs font-mono ${totalOk ? "text-emerald-600" : "text-amber-600"}`}>
+                  <span className={`text-xs font-mono ${totalOk ? "text-success" : "text-warning"}`}>
                     {total.toFixed(2)}%
                   </span>
                 </div>
@@ -149,7 +149,7 @@ export function ProposeSharedCostForm({
                   className="text-xs px-2 py-1 rounded border border-line-soft bg-surface hover:bg-muted/50"
                   onClick={() => setLines((ls) => [...ls, { projectId: "", percentage: "" }])}
                 >
-                  + Add line
+                  Add line
                 </button>
               </div>
 
@@ -158,7 +158,7 @@ export function ProposeSharedCostForm({
                 <textarea className={inputCls} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} />
               </label>
 
-              {err && <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{err}</div>}
+              {err && <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-xs text-danger">{err}</div>}
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button type="button" onClick={() => setOpen(false)} disabled={pending}
                   className="text-sm px-3 py-1.5 rounded border border-line-soft bg-surface hover:bg-muted/50 disabled:opacity-50">Cancel</button>

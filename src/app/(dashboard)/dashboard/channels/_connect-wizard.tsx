@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Modal, ModalHeader, ModalBody } from "@/components/ui/modal";
@@ -229,7 +230,7 @@ export function ConnectVillaWizardButton({
                         onClick={() => pickChannel(c)}
                       >
                         <span className="cw-channel-name">{c.name}</span>
-                        <span className="cw-channel-auth mono">{c.type}</span>
+                        <span className="cw-channel-auth mono">{humanize(c.type)}</span>
                         {c.connectedCount > 0 && (
                           <span className="cw-channel-tag mono">
                             {c.connectedCount} connected

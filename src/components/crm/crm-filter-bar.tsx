@@ -4,7 +4,7 @@
  * CRM-SAVED-VIEWS-BULK (#169) — advanced multi-condition <CrmFilterBar>.
  *
  * Each condition is <field> <operator> <values>, ANDed together (Attio
- * semantics). Add conditions from a "+ Add filter" popover; edit / remove
+ * semantics). Add conditions from a "Add filter" popover; edit / remove
  * each chip inline. Pure presentation + local popover state — the parent
  * owns the FilterCondition[] and applies it to the list.
  *
@@ -221,7 +221,7 @@ function AddFilter({
         aria-expanded={open}
         className="border-dashed"
       >
-        + Add filter
+        Add filter
       </Button>
       {open && (
         <div className="absolute left-0 z-30 mt-1 w-52 rounded-lg border border-line-soft bg-surface p-1 shadow-lg" role="menu">

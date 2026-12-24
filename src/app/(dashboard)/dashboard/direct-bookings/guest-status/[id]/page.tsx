@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -34,7 +35,7 @@ export default async function GuestStatusDetailPage({
           </div>
           <h1>{s.headline}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Stage {s.publicStage} · {s.checkIn} → {s.checkOut}
+            Stage {humanize(s.publicStage)} · {showDate(s.checkIn)} → {showDate(s.checkOut)}
           </p>
         </div>
         <div className="actions">
@@ -44,7 +45,7 @@ export default async function GuestStatusDetailPage({
 
       <div className="flex flex-col gap-10">
         <div>
-          <div className="label mb-2.5">Internal trace</div>
+          <h2 className="section-title">Internal trace</h2>
           <div className="rounded-md border border-line-soft bg-surface p-5 grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
             <Trace label="Hold" id={s.holdId} href={`/dashboard/direct-bookings/holds/${s.holdId}`} />
             <Trace
@@ -66,7 +67,7 @@ export default async function GuestStatusDetailPage({
         </div>
 
         <div>
-          <div className="label mb-2.5">Manual notification</div>
+          <h2 className="section-title">Manual notification</h2>
           <p className="text-[13px] text-ink-3 mt-0 mb-3 max-w-[680px]">
             Use this only for owner-safe, public-tone copy. Internal IDs and
             provider details must not appear in the title or body.

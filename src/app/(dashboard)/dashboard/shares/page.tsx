@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { SectionHeading, Card, Kpi } from "@/components/dashboard/primitives";
 import { Badge } from "@/components/ui/badge";
@@ -39,11 +40,7 @@ export default async function SharesPage() {
     <div className="flex flex-col gap-10">
       <SectionHeading
         eyebrow="Portfolio · ownership shares"
-        title={
-          <>
-            Allocations to <em>100%</em>.
-          </>
-        }
+        title="Ownership shares"
         subtitle="Active shares per villa or per project pool must total exactly 100%. Anything over- or under-allocated is flagged before it reaches an owner statement."
         actions={
           <div className="flex items-center gap-2">
@@ -139,10 +136,10 @@ export default async function SharesPage() {
                       <td>
                         <Badge tone="outline">{s.model}</Badge>
                       </td>
-                      <td className="mono text-[12px] text-ink-secondary">{s.startsOn}</td>
+                      <td className="mono text-[12px] text-ink-secondary">{showDate(s.startsOn)}</td>
                       <td>
                         <Badge tone={s.status === "active" ? "success" : "neutral"}>
-                          {s.status}
+                          {humanize(s.status)}
                         </Badge>
                       </td>
                       <td className="num">{s.sharePercent.toFixed(2)}%</td>

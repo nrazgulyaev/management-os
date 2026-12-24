@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { stayMoment } from "@/lib/stay-dates";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -94,7 +95,7 @@ export default async function GuestServiceOrderDetailPage({
             />
             <Pair
               label="Date"
-              value={detail.order?.requestedDate ?? "—"}
+              value={showDate(detail.order?.requestedDate)}
             />
             <Pair
               label="Time"

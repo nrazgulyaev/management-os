@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Image from "next/image";
 import { FileText, ImageIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -55,7 +56,7 @@ function Tile({ attachment }: { attachment: AttachmentRow }) {
         )}
         {isPending && (
           <div className="absolute inset-0 flex items-center justify-center bg-canvas/80">
-            <Badge tone="warning">{attachment.uploadStatus}</Badge>
+            <Badge tone="warning">{humanize(attachment.uploadStatus)}</Badge>
           </div>
         )}
       </div>

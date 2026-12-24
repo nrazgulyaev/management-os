@@ -103,7 +103,7 @@ export default async function OwnerInboxPage({
           </p>
         </div>
         <Link href="/owner/inbox/new" className="btn btn-accent btn-sm">
-          + New message
+          New message
         </Link>
       </header>
 
@@ -114,7 +114,7 @@ export default async function OwnerInboxPage({
             stay, or the team reaches out, the thread appears here.
           </p>
           <Link href="/owner/inbox/new" className="btn btn-accent btn-sm">
-            + New message
+            New message
           </Link>
         </div>
       ) : (

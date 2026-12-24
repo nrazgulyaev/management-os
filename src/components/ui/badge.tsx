@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { humanize } from "@/lib/display";
 import { cn, sentenceCase } from "@/lib/utils";
 
 const badgeVariants = cva(
@@ -28,7 +29,7 @@ export interface BadgeProps
 export function Badge({ className, tone, children, ...props }: BadgeProps) {
   return (
     <span className={cn(badgeVariants({ tone }), className)} {...props}>
-      {sentenceCase(children)}
+      {sentenceCase(humanize(children))}
     </span>
   );
 }

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge, Kpi } from "@/components/dashboard/primitives";
 import { listArrivals } from "@/features/front-office/services";
@@ -150,12 +151,12 @@ export default async function ArrivalsPage({
                     <td className="num text-ink-3">{r.guestsCount}</td>
                     <td>
                       <HandoffBadge tone={r.bookingStatus === "confirmed" ? "info" : "soft"}>
-                        {r.bookingStatus}
+                        {humanize(r.bookingStatus)}
                       </HandoffBadge>
                     </td>
                     <td>
                       <HandoffBadge tone={READINESS_TONES[r.readinessStatus] ?? "soft"}>
-                        {r.readinessStatus}
+                        {humanize(r.readinessStatus)}
                       </HandoffBadge>
                     </td>
                     <td>
@@ -211,7 +212,7 @@ export default async function ArrivalsPage({
                           href={`/dashboard/front-office/checkin/${r.bookingId}`}
                           className="text-[11px] text-ink-3 hover:text-ink underline"
                         >
-                          Guided check-in →
+                          Guided check-in
                         </Link>
                       </div>
                     </td>

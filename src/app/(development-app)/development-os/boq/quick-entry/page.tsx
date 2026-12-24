@@ -43,7 +43,7 @@ export default async function BoqQuickEntryPage() {
         </header>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to use the BoQ spreadsheet entry."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );

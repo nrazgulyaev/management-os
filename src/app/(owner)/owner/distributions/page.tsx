@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
@@ -76,7 +77,7 @@ export default async function OwnerDistributionsPage() {
                     {fmtUsd(s.netToOwnerUsdMinor)}
                   </TD>
                   <TD className="text-xs text-ink-tertiary">
-                    {s.sentAt ? new Date(s.sentAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE }) : "—"}
+                    {s.sentAt ? showDate(s.sentAt) : "—"}
                   </TD>
                   <TD className="text-xs text-ink-secondary">
                     {s.sentToEmail ?? "—"}

@@ -110,7 +110,7 @@ export default async function NurturePage() {
             Email: {channels.email === "live" ? "sending" : "test mode — not delivered"}
           </HandoffBadge>
           {channels.whatsapp !== "connected" ? (
-            <Link href="/development-os/whatsapp" className="text-ink underline underline-offset-2">Connect WhatsApp →</Link>
+            <Link href="/development-os/whatsapp" className="text-ink underline underline-offset-2">Connect WhatsApp</Link>
           ) : null}
         </div>
         <p className="text-[11px] text-ink-3 max-w-[720px]">

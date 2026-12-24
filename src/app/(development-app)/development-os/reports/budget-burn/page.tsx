@@ -36,7 +36,7 @@ export default async function BudgetBurnPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Chart</div>
+        <h2 className="section-title">Chart</h2>
         {points.length === 0 ? (
           <EmptyState
             title="No spend recorded yet"

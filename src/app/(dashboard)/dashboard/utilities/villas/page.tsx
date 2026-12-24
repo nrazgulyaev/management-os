@@ -132,10 +132,10 @@ export default async function UtilitiesByVilla() {
             href="/dashboard/utilities/by-type"
             className="btn btn-secondary btn-sm"
           >
-            By type →
+            By type
           </Link>
           <Link href="/dashboard/utilities/accounts" className="btn btn-accent btn-sm">
-            All accounts →
+            All accounts
           </Link>
         </div>
       </div>
@@ -174,7 +174,7 @@ export default async function UtilitiesByVilla() {
               href="/dashboard/utilities/accounts/new"
               className="text-terra hover:underline"
             >
-              Add the first account →
+              Add the first account
             </Link>
           </p>
         </Card>

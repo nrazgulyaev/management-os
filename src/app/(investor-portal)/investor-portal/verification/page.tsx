@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { brandedPageTitle } from "@/lib/branding/portal-metadata";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
@@ -91,7 +92,7 @@ export default async function InvestorVerificationPage() {
         ) : kyc.kycStatus === "rejected" ? (
           <p className="text-sm text-ink-2">
             Your last submission was not approved
-            {kyc.rejectionReason ? `: ${kyc.rejectionReason}` : "."} Please upload corrected
+            {kyc.rejectionReason ? `: ${humanize(kyc.rejectionReason)}` : "."} Please upload corrected
             documents below and submit again.
           </p>
         ) : (

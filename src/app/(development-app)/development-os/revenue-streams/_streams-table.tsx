@@ -9,6 +9,7 @@
  * buyers / contracts row controls.
  */
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -121,7 +122,7 @@ function RevenueStreamRow({ row }: { row: RevenueStreamRowDTO }) {
         </td>
         <td className="text-xs">{row.streamType.replace(/_/g, " ")}</td>
         <td className="text-xs whitespace-nowrap">
-          {row.periodStart} → {row.periodEnd}
+          {showDate(row.periodStart)} → {showDate(row.periodEnd)}
         </td>
         <td className="num">{fmt(row.grossRevenueMajor, row.currency)}</td>
         <td className="num">{fmt(row.directCostsMajor, row.currency)}</td>

@@ -55,7 +55,7 @@ export default async function MfaEnrolmentPage() {
           </div>
           <div className="auth-foot-row">
             <Link href="/dashboard/settings/security" className="auth-link">
-              Open account security →
+              Open account security
             </Link>
           </div>
         </>
@@ -67,7 +67,7 @@ export default async function MfaEnrolmentPage() {
           </p>
           <div className="auth-foot-row">
             <Link href="/setup/mfa/verify" className="auth-link">
-              Continue to verify →
+              Continue to verify
             </Link>
           </div>
           <StartEnrolmentButton />

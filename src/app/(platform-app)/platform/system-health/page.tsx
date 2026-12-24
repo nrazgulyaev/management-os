@@ -23,6 +23,7 @@
  * re-gating an org write onto a super-admin surface.
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -140,14 +141,13 @@ export default async function PlatformSystemHealthPage() {
         <SectionHeading
           eyebrow="Platform operations"
           title="System health"
-          subtitle="Cross-tenant platform health: a live service status grid (DB, queue, cron, email, sign-in), deployment-gate readiness, a cron / job-health control panel (dispatch, replay dead-letters, clear leaked locks — wired to the real job runner), and AI agent-run telemetry. Reuses the existing job / health infra at platform scope."
+          subtitle="Live state of the platform: database, queue, scheduled jobs, email, sign-in and AI assistants. You can start, repeat and unblock jobs from here."
         />
       </div>
 
       {!snapshot.dbConfigured && (
         <div className="rounded-md border border-line-soft bg-warning-weak/30 px-5 py-3 text-xs leading-relaxed text-warning">
-          Database is not configured (demo mode). Live service metrics are
-          unavailable — connect DATABASE_URL to populate this view.
+          The database is not connected yet.
         </div>
       )}
 
@@ -162,13 +162,13 @@ export default async function PlatformSystemHealthPage() {
           label="Deployment gates"
           value={`${gatesPassed}/${gates.results.length}`}
           tone={gates.ok ? "success" : "danger"}
-          sub={`${gates.mode} · ${gates.ok ? "passing" : "blocked"}`}
+          sub={`${humanize(gates.mode)} · ${gates.ok ? "passing" : "blocked"}`}
         />
         <Kpi
           label="Env readiness"
           value={envReport.ok ? "OK" : `${envReport.fatalCount} fatal`}
           tone={envReport.ok ? "success" : "danger"}
-          sub={`${envReport.warningCount} warn · ${envReport.mode}`}
+          sub={`${envReport.warningCount} warn · ${humanize(envReport.mode)}`}
         />
       </div>
 
@@ -192,7 +192,7 @@ export default async function PlatformSystemHealthPage() {
               <TR key={s.key}>
                 <TD className="font-medium text-ink">{s.label}</TD>
                 <TD>
-                  <Badge tone={serviceTone(s.status)}>{s.status}</Badge>
+                  <Badge tone={serviceTone(s.status)}>{humanize(s.status)}</Badge>
                 </TD>
                 <TDNum className="font-mono tabular-nums">{s.metric}</TDNum>
                 <TD className="text-xs text-ink-tertiary">{s.detail}</TD>
@@ -454,7 +454,7 @@ export default async function PlatformSystemHealthPage() {
                     </Link>
                   </TD>
                   <TD>
-                    <Badge tone="outline">{r.triggerType}</Badge>
+                    <Badge tone="outline">{humanize(r.triggerType)}</Badge>
                   </TD>
                   <TD>
                     <JobStatusPill status={r.status} />

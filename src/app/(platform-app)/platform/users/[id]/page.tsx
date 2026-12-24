@@ -8,6 +8,7 @@
  * lib/platform-users/actions.ts and are audit-logged.
  */
 
+import { humanize } from "@/lib/display";
 import { isPlatformViewerContext } from "@/features/auth/require-super-admin";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -88,7 +89,7 @@ export default async function PlatformUserDetailPage({
         description={u.email}
         statusRow={
           <>
-            <Badge tone={STATUS_TONE[u.status] ?? "neutral"}>{u.status}</Badge>
+            <Badge tone={STATUS_TONE[u.status] ?? "neutral"}>{humanize(u.status)}</Badge>
             {u.mfa.enrolled ? (
               <Badge tone="success">MFA on</Badge>
             ) : (
@@ -156,7 +157,7 @@ export default async function PlatformUserDetailPage({
                       </TD>
                       <TD className="text-ink-secondary text-sm">
                         {m.scopeType
-                          ? `${m.scopeType}${m.scopeId ? ` · ${m.scopeId.slice(0, 8)}` : ""}`
+                          ? `${humanize(m.scopeType)}${m.scopeId ? ` · ${m.scopeId.slice(0, 8)}` : ""}`
                           : "global"}
                       </TD>
                     </TR>
@@ -188,7 +189,7 @@ export default async function PlatformUserDetailPage({
                       </Badge>
                       {!l.succeeded && l.failureReason && (
                         <span className="text-ink-tertiary text-xs">
-                          {l.failureReason}
+                          {humanize(l.failureReason)}
                         </span>
                       )}
                     </span>

@@ -23,9 +23,7 @@ export default async function NewJourneyRulePage() {
           </div>
           <h1>New journey rule</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Choose stage + anchor + offset. The runner will materialise one
-            (booking, rule) row per active booking and dispatch when
-            scheduled_for arrives.
+            Choose the stage, the starting point and the delay. A message is prepared for every active booking and sent on time.
           </p>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { StayShell } from "@/components/layout/stay-shell";
 import { StayHeader } from "@/components/stay/stay-ui";
@@ -29,7 +30,7 @@ export default function StayDemoNeighborhoodPage() {
               <div>
                 <div className="text-sm font-medium text-ink">{p.name}</div>
                 <div className="text-xs text-ink-tertiary mt-0.5">
-                  {p.type} · {p.walkMins} min walk
+                  {humanize(p.type)} · {p.walkMins} min walk
                 </div>
                 <p className="text-sm text-ink-secondary mt-1.5 leading-relaxed">
                   {p.note}

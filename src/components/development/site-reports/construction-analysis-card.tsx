@@ -1,5 +1,6 @@
 "use client";
 
+import { showMoment } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { Loader2, Sparkles, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -155,7 +156,7 @@ export function ConstructionAnalysisCard({
           )}
         </div>
         <span className="text-[11px] text-ink-tertiary">
-          {new Date(analysis.generatedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+          {showMoment(analysis.generatedAt)}
         </span>
       </div>
 
@@ -347,7 +348,7 @@ export function ConstructionAnalysisCard({
 
       {isApproved && analysis.reviewedAt && (
         <div className="text-[11px] text-ink-tertiary border-t border-line-soft pt-2">
-          Reviewed {new Date(analysis.reviewedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+          Reviewed {showMoment(analysis.reviewedAt)}
         </div>
       )}
     </div>

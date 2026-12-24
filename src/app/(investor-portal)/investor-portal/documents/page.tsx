@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { brandedPageTitle } from "@/lib/branding/portal-metadata";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
@@ -147,7 +148,7 @@ export default async function PortalDocumentsPage() {
                           {d.title}
                         </div>
                         <div className="mt-0.5 truncate text-xs text-ink-tertiary">
-                          {d.documentType} · {d.sourceLabel} ·{" "}
+                          {humanize(d.documentType)} · {d.sourceLabel} ·{" "}
                           {new Date(d.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
                         </div>
                       </div>

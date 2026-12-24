@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -90,7 +91,7 @@ export default async function PurchaseRequestDetailPage({
             <h1>Purchase request</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -171,13 +172,13 @@ export default async function PurchaseRequestDetailPage({
         </h2>
         <div className="flex items-center gap-2 mb-5 flex-wrap">
           <Badge tone={STATUS_TONE[request.status] ?? "neutral"}>
-            {request.status}
+            {humanize(request.status)}
           </Badge>
           <Badge tone={URGENCY_TONE[request.urgency] ?? "neutral"}>
-            {request.urgency}
+            {humanize(request.urgency)}
           </Badge>
           <span className="text-sm text-ink-3">
-            Required by {request.requiredByDate}
+            Required by {showDate(request.requiredByDate)}
           </span>
         </div>
         <div className="rounded-[14px] border border-line-2 bg-panel p-5 mb-5">
@@ -206,7 +207,7 @@ export default async function PurchaseRequestDetailPage({
         <div className="rounded-[14px] border border-line-2 bg-panel p-5">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
             <Field label="Material" value={request.materialName} />
-            <Field label="Category" value={request.materialCategory} />
+            <Field label="Category" value={humanize(request.materialCategory)} />
             <Field label="Description" value={request.description ?? "—"} />
             <Field
               label="Quantity"
@@ -238,7 +239,7 @@ export default async function PurchaseRequestDetailPage({
             Reason
           </h2>
           <p className="text-sm text-danger whitespace-pre-wrap">
-            {request.rejectionReason}
+            {humanize(request.rejectionReason)}
           </p>
         </div>
       )}
@@ -280,7 +281,7 @@ export default async function PurchaseRequestDetailPage({
                 href={`/development-os/procurement/quotation-comparison/${encodeURIComponent(request.requestCode)}`}
                 className="btn btn-dark btn-sm"
               >
-                Compare side-by-side →
+                Compare side-by-side
               </Link>
             </div>
             <Table>
@@ -306,11 +307,11 @@ export default async function PurchaseRequestDetailPage({
                       {(Number(q.totalAmountMinor) / 100).toLocaleString()}
                     </TDNum>
                     <TD className="text-xs">{q.currency}</TD>
-                    <TD className="text-xs">{q.validityUntil ?? "—"}</TD>
-                    <TD className="text-xs">{q.deliveryEstimatedDate ?? "—"}</TD>
+                    <TD className="text-xs">{showDate(q.validityUntil)}</TD>
+                    <TD className="text-xs">{showDate(q.deliveryEstimatedDate)}</TD>
                     <TD>
                       <Badge tone={q.status === "selected" ? "success" : "neutral"}>
-                        {q.status}
+                        {humanize(q.status)}
                       </Badge>
                     </TD>
                   </TR>

@@ -14,6 +14,7 @@
  * PaymentsNotConnectedBand says so explicitly instead of faking them.
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -195,13 +196,13 @@ export default async function OrgBillingDetailPage({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="text-sm text-ink truncate">
-                        {e.eventType}
+                        {humanize(e.eventType)}
                       </div>
                       <div className="text-xs text-ink-tertiary truncate">
                         {e.fromStatus
-                          ? `${e.fromStatus} → ${e.toStatus ?? "?"}`
-                          : (e.toStatus ?? "—")}{" "}
-                        · actor: {e.actorKind}
+                          ? `${humanize(e.fromStatus)} → ${humanize(e.toStatus) ?? "?"}`
+                          : (humanize(e.toStatus) ?? "—")}{" "}
+                        · actor: {humanize(e.actorKind)}
                       </div>
                     </div>
                     <span className="text-xs text-ink-tertiary tabular-nums shrink-0">

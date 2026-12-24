@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useActionState } from "react";
 import { useRouter } from "next/navigation";
@@ -43,7 +44,7 @@ export function GuestIdReview({
             {idDoc.status === "approved" ? "ID verified" : "needs review"}
           </Badge>
           <span className="text-[10px] text-ink-tertiary">
-            {Math.round(idDoc.confidence * 100)}% · {idDoc.docType}
+            {Math.round(idDoc.confidence * 100)}% · {humanize(idDoc.docType)}
           </span>
         </div>
         {idDoc.status !== "approved" && (

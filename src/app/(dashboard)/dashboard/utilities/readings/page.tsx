@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { listUtilityReadings } from "@/features/utilities/services";
 import { formatBalanceLabel } from "@/features/utilities/risk-pure";
@@ -19,7 +20,7 @@ export default async function ReadingsPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Recent</div>
+        <h2 className="section-title">Recent</h2>
         {rows.length === 0 ? (
           <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
             No readings yet.
@@ -44,8 +45,8 @@ export default async function ReadingsPage() {
                     {r.readingAt.slice(0, 16).replace("T", " ")}
                   </td>
                   <td className="row-title">{r.villaCode ?? "—"}</td>
-                  <td className="text-ink-3 text-xs">{r.utilityType ?? "—"}</td>
-                  <td>{r.readingType}</td>
+                  <td className="text-ink-3 text-xs">{humanize(r.utilityType) ?? "—"}</td>
+                  <td>{humanize(r.readingType)}</td>
                   <td className="num">{r.readingValue ?? "—"}</td>
                   <td className="num">
                     {formatBalanceLabel(r.balanceMinor, r.currency)}
@@ -55,7 +56,7 @@ export default async function ReadingsPage() {
                       href={`/dashboard/utilities/accounts/${r.utilityAccountId}`}
                       className="text-xs text-ink hover:underline underline-offset-4"
                     >
-                      Account →
+                      Account
                     </Link>
                   </td>
                 </tr>

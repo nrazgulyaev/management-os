@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { formatDistanceToNowStrict } from "date-fns";
@@ -61,7 +62,7 @@ export default async function ExecutiveDashboardPage() {
     return (
       <DevelopmentShell>
         <ExecutiveHeader title="Executive dashboard" />
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -95,7 +96,7 @@ export default async function ExecutiveDashboardPage() {
         <ExecutiveHeader title="Executive dashboard" />
         <EmptyState
           title="No snapshots yet"
-          description="The daily metrics cron will populate this dashboard. Run it manually from the Jobs page or wait for the next 04:00 run."
+          description="Figures are collected every morning at 04:00. You can also start it from Jobs."
           action={
             <Link
               href="/dashboard/jobs"
@@ -316,7 +317,7 @@ export default async function ExecutiveDashboardPage() {
               </div>
             </div>
             <Link href="/development-os/projects" className="text-[13px] text-accent hover:underline">
-              Projects →
+              Projects
             </Link>
           </div>
           <div className="flex items-center gap-5">
@@ -384,7 +385,7 @@ export default async function ExecutiveDashboardPage() {
               Risk radar <span className="text-ink-tertiary">· {alerts.length}</span>
             </h2>
             <Link href="/development-os/risk-radar" className="text-[13px] text-accent hover:underline">
-              All alerts →
+              All alerts
             </Link>
           </div>
           <div className="mt-2">
@@ -412,7 +413,7 @@ export default async function ExecutiveDashboardPage() {
                       </span>
                     </span>
                     <span className="rounded-full bg-inset px-2 py-0.5 text-[11px] capitalize text-ink-tertiary">
-                      {a.severity}
+                      {humanize(a.severity)}
                     </span>
                   </Link>
                 );
@@ -425,7 +426,7 @@ export default async function ExecutiveDashboardPage() {
           </h2>
           {digests.length === 0 ? (
             <p className="text-[13px] text-ink-tertiary m-0">
-              No digest yet — the monthly digest cron will create one on the 1st.
+              No digest yet. The next one comes out on the 1st.
             </p>
           ) : (
             <div className="flex flex-col gap-2">

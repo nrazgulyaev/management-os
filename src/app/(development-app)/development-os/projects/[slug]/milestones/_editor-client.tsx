@@ -30,7 +30,7 @@ import {
 export interface MilestonesEditorProps {
   projectSlug: string;
   /**
-   * Real project UUID. When present (DB-backed project) "+ Add" persists a
+   * Real project UUID. When present (DB-backed project) "Add" persists a
    * new row to the `milestones` table; absent, every interaction is local.
    */
   projectId?: string;
@@ -166,7 +166,7 @@ export function MilestonesEditor({
           onClick={() => setAddOpen(true)}
           disabled={pending}
         >
-          + Add milestone
+          Add milestone
         </button>
         <span className="mono ml-auto text-[10px] text-ink-3 uppercase tracking-[0.12em]">
           {milestones.length} milestones

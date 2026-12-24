@@ -53,10 +53,7 @@ export default async function NotificationsAdminPage() {
           </div>
           <h1>Notification rules</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Drives the notification dispatch cron. Each rule pairs a trigger
-            event (milestone due, reservation expiring) with a recipient
-            resolver, channel, and template. EMAIL_DRY_RUN=1 keeps every send
-            local.
+            Which event sends a message, to whom, and in which channel. For example: a milestone is due, or a reservation is about to expire.
           </p>
         </div>
         <div className="actions">
@@ -68,11 +65,9 @@ export default async function NotificationsAdminPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Provider configuration</div>
+        <h2 className="section-title">Provider configuration</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Resend (transactional email) + Twilio (SMS / WhatsApp) are configured
-          via env vars. Set NOTIFICATIONS_DRY_RUN=0 in production to enable live
-          delivery.
+          Email goes through Resend, SMS and WhatsApp through Twilio. Your administrator connects them once.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <ProviderStatus
@@ -95,8 +90,7 @@ export default async function NotificationsAdminPage() {
               </HandoffBadge>
             </div>
             <p className="text-xs text-ink-tertiary mt-2">
-              Set <code>NOTIFICATIONS_DRY_RUN=0</code> to send real
-              messages. Defaults to dry-run when unset.
+              Set <code>NOTIFICATIONS_DRY_RUN=0</code> to send real messages. Until then messages are only recorded.
             </p>
           </div>
         </div>
@@ -128,7 +122,7 @@ function ProviderStatus({
         </HandoffBadge>
       </div>
       <div className="text-xs text-ink-tertiary space-y-1">
-        <div>Required env:</div>
+        <div>Needed settings:</div>
         <ul className="font-mono text-[11px]">
           {envVars.map((v) => (
             <li key={v}>{v}</li>

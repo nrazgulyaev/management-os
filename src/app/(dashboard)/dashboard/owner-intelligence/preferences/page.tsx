@@ -47,7 +47,7 @@ export default async function OwnerPreferencesAdminPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Preferences · {ownersAndPrefs.length} owners</div>
+        <h2 className="section-title">Preferences · {ownersAndPrefs.length} owners</h2>
         <Card padding="none" overflowHidden>
           <table className="data">
             <thead>
@@ -99,9 +99,7 @@ export default async function OwnerPreferencesAdminPage() {
         </Card>
       </div>
       <p className="text-xs text-ink-tertiary">
-        Owners update their own preferences inside /owner; this admin
-        view is read-only. The schema enforces one row per owner via
-        the `owner_calendar_preferences_owner_unique` index.
+        Owners change these in their own cabinet. Here you can only read them.
       </p>
     </div>
   );

@@ -33,8 +33,7 @@ export default async function IdentityRetentionPage() {
           </p>
           {!storageReady ? (
             <p className="text-[13px] text-warning mt-2 max-w-[680px]">
-              Secure file storage is not configured, so uploads are off and the purge job runs as a
-              dry run (reports what is due, deletes nothing).
+              File storage is not set up, so uploads are off and nothing is deleted.
             </p>
           ) : null}
         </div>

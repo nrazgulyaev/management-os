@@ -7,6 +7,7 @@
  * a sticky background. Sortable by similarity, ADR, occupancy.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 
 export interface CompRow {
@@ -79,7 +80,7 @@ export function CompTable({ rows, className }: CompTableProps) {
         {sorted.map((r) => (
           <tr key={r.id} className={r.isUs ? "is-us" : ""}>
             <td>{r.name}</td>
-            <td className="mono">{r.source}</td>
+            <td className="mono">{humanize(r.source)}</td>
             <td className="mono">{r.beds}</td>
             <td className="mono">{r.similarity}</td>
             <td className="mono">${r.adrUsd}</td>

@@ -144,7 +144,7 @@ function ServiceCard({
         <span className="text-xs font-mono tabular-nums text-ink">
           {priceLabel}
         </span>
-        <span className="text-[11px] text-ink-tertiary">Request →</span>
+        <span className="text-[11px] text-ink-tertiary">Request</span>
       </div>
     </button>
   );

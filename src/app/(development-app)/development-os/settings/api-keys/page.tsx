@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -51,8 +52,7 @@ export default async function ApiKeysPage() {
           </div>
           <h1>API keys</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Per-organization keys for the public REST API. The plaintext key is
-            shown only at creation time — the server stores a SHA-256 hash.
+            Keys that let other systems read or write your data. A key is shown once, when you create it.
           </p>
         </div>
         {me ? (
@@ -64,19 +64,19 @@ export default async function ApiKeysPage() {
 
       {!me ? (
         <div>
-          <div className="label mb-2.5">API keys</div>
+          <h2 className="section-title">API keys</h2>
           <Card padding="default">
             <EmptyState title="Sign in" description="Log in to manage API keys." />
           </Card>
         </div>
       ) : (
         <div>
-          <div className="label mb-2.5">{keys.length} key(s) on file</div>
+          <h2 className="section-title">{keys.length} keys on file</h2>
           {keys.length === 0 ? (
             <Card padding="default">
               <EmptyState
                 title="No API keys yet"
-                description="Use “Generate API key” above to mint your first key. The plaintext value is shown once at creation — the server stores only its SHA-256 hash."
+                description="Use “Generate API key” above to create your first key. It is shown once, so save it right away."
               />
             </Card>
           ) : (
@@ -101,7 +101,7 @@ export default async function ApiKeysPage() {
                       <td className="row-title">{k.keyLabel}</td>
                       <td className="mono text-xs">{k.keyPrefix}…</td>
                       <td className="mono text-xs">…{k.keyLast4}</td>
-                      <td className="text-xs">{k.keyType}</td>
+                      <td className="text-xs">{humanize(k.keyType)}</td>
                       <td className="text-xs text-ink-3">
                         {(k.scopes ?? []).join(", ") || "—"}
                       </td>
@@ -110,7 +110,7 @@ export default async function ApiKeysPage() {
                       </td>
                       <td className="text-xs text-ink-3">
                         {k.lastUsedAt
-                          ? new Date(k.lastUsedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
+                          ? showMoment(k.lastUsedAt)
                           : "never"}
                       </td>
                       <td>
@@ -136,7 +136,7 @@ export default async function ApiKeysPage() {
 
       {me && canManage ? (
         <div className="mt-8">
-          <div className="label mb-2.5">Claude connector</div>
+          <h2 className="section-title">Claude connector</h2>
           <Card padding="default">
             <ClaudeConnectorPanel endpointUrl={endpointUrl} keys={connectorKeys} connections={connections} />
           </Card>

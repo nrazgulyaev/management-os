@@ -141,7 +141,7 @@ export function AddShareholder({
         onClick={() => setOpen(true)}
         className="btn btn-secondary btn-sm"
       >
-        + Add shareholder
+        Add shareholder
       </button>
     );
   }

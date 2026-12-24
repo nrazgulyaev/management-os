@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * "+ Lead" capture modal for the marketing leads index. Posts FormData
+ * "Lead" capture modal for the marketing leads index. Posts FormData
  * to the org-scoped `createLead` action (atomic contact + lead-role
  * upsert, dedup by email/phone, AI welcome draft best-effort). Options
  * (projects / lead sources) are loaded org-scoped on the server and
@@ -55,7 +55,7 @@ export function NewLeadModal({
         }}
         className="btn btn-dark btn-sm"
       >
-        + Lead
+        Lead
       </button>
 
       {open && (

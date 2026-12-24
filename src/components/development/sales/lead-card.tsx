@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
 import { Mail, MapPin, MessageSquare, Phone, Sparkles } from "lucide-react";
@@ -72,7 +73,7 @@ export function LeadCard({
             <Badge tone="outline">{lead.countryOfResidence}</Badge>
           )}
           {lead.acquisitionSource && (
-            <Badge tone="neutral">{lead.acquisitionSource}</Badge>
+            <Badge tone="neutral">{humanize(lead.acquisitionSource)}</Badge>
           )}
           {lead.agentDisplayName && (
             <Badge tone="accent">{lead.agentDisplayName}</Badge>

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, Kpi, HandoffBadge } from "@/components/dashboard/primitives";
@@ -86,8 +87,8 @@ export default async function DirectBookingDetailPage({
             <span>{hold.holdCode}</span>
           </div>
           <h1>
-            {villaName ?? villaCode ?? "Direct booking"} · {hold.checkIn} →{" "}
-            {hold.checkOut}
+            {villaName ?? villaCode ?? "Direct booking"} · {showDate(hold.checkIn)} →{" "}
+            {showDate(hold.checkOut)}
           </h1>
           <p className="text-[13px] text-ink-3 mt-2">
             {hold.holdCode} · {hold.nights} nights · {hold.guestCount} guest
@@ -145,7 +146,7 @@ export default async function DirectBookingDetailPage({
                       href={`/dashboard/direct-bookings/requests/${request.id}`}
                       className="text-sm text-ink hover:underline underline-offset-4 mt-1 inline-block"
                     >
-                      {request.requestCode} →
+                      {request.requestCode}
                     </Link>
                   ) : (
                     <div className="text-sm text-ink-tertiary mt-1">
@@ -163,10 +164,10 @@ export default async function DirectBookingDetailPage({
               Stay · {villaCode ?? villaName ?? "villa"}
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-              <Kpi label="arrival" value={hold.checkIn} sub="check-in 15:00" />
+              <Kpi label="arrival" value={showDate(hold.checkIn)} sub="check-in 15:00" />
               <Kpi
                 label="departure"
-                value={hold.checkOut}
+                value={showDate(hold.checkOut)}
                 sub="check-out 11:00"
               />
               <Kpi label="nights" value={String(hold.nights)} sub="direct" />
@@ -231,7 +232,7 @@ export default async function DirectBookingDetailPage({
         <aside className="flex flex-col gap-6">
           {/* Deposit */}
           <div>
-            <div className="label mb-2.5">Payments</div>
+            <h2 className="section-title">Payments</h2>
             {deposit && depositLab ? (
               <div className="rounded-md border border-line-soft bg-canvas p-3 flex flex-col gap-1 text-xs">
                 <div className="flex items-center justify-between">
@@ -262,7 +263,7 @@ export default async function DirectBookingDetailPage({
 
           {/* Concierge */}
           <div>
-            <div className="label mb-2.5">Concierge</div>
+            <h2 className="section-title">Concierge</h2>
             <Card padding="default">
               {request?.specialRequests ? (
                 <p className="text-sm text-ink-secondary whitespace-pre-line m-0">
@@ -283,7 +284,7 @@ export default async function DirectBookingDetailPage({
 
           {/* Owner statement context */}
           <div>
-            <div className="label mb-2.5">Owner statement</div>
+            <h2 className="section-title">Owner statement</h2>
             <div className="rounded-md border border-line-soft bg-canvas p-3 flex flex-col gap-1 text-xs">
               <div className="text-ink">
                 Allocates to{" "}
@@ -306,7 +307,7 @@ export default async function DirectBookingDetailPage({
 
           {/* Channel block status */}
           <div>
-            <div className="label mb-2.5">Channels</div>
+            <h2 className="section-title">Channels</h2>
             <div className="rounded-md border border-line-soft bg-canvas p-3 flex flex-col gap-1 text-xs">
               <div className="text-ink-secondary">
                 Internal hold block on the villa calendar is{" "}
@@ -326,13 +327,13 @@ export default async function DirectBookingDetailPage({
           {/* Linked booking */}
           {booking && (
             <div>
-              <div className="label mb-2.5">Booking</div>
+              <h2 className="section-title">Booking</h2>
               <Card padding="default">
                 <Link
                   href={`/dashboard/bookings/${booking.id}`}
                   className="text-sm text-ink hover:underline underline-offset-4"
                 >
-                  {booking.bookingCode} ({booking.status}) →
+                  {booking.bookingCode} ({humanize(booking.status)})
                 </Link>
               </Card>
             </div>

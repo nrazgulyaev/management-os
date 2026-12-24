@@ -1,3 +1,4 @@
+import { showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -66,7 +67,7 @@ export default async function SiteReportDetailPage({
             <h1>Site report</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -154,11 +155,11 @@ export default async function SiteReportDetailPage({
           <div className="crumb">
             <Link href="/development-os">Development OS</Link> /{" "}
             <Link href="/development-os/site-reports">Site reports</Link> /{" "}
-            <span>{report.reportDate}</span>
+            <span>{showDate(report.reportDate)}</span>
           </div>
           <h1>Daily site report</h1>
           <div className="label mt-2">
-            {report.reportDate} · {report.projectName ?? "—"}
+            {showDate(report.reportDate)} · {report.projectName ?? "—"}
           </div>
           {report.summary && (
             <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
@@ -177,7 +178,7 @@ export default async function SiteReportDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Snapshot</div>
+        <h2 className="section-title">At a glance</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Kpi
             label="Workers"
@@ -216,17 +217,17 @@ export default async function SiteReportDetailPage({
           </HandoffBadge>
           {report.submittedAt && (
             <span>
-              Submitted {new Date(report.submittedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+              Submitted {showMoment(report.submittedAt)}
             </span>
           )}
           {report.reviewedAt && (
-            <span>Reviewed {new Date(report.reviewedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}</span>
+            <span>Reviewed {showMoment(report.reviewedAt)}</span>
           )}
         </div>
       </div>
 
       <div>
-        <div className="label mb-2.5">Zones · Per-zone activity</div>
+        <h2 className="section-title">Zones · Per-zone activity</h2>
         {report.zones.length === 0 ? (
           <EmptyState
             title="No zone activity reported"
@@ -277,12 +278,9 @@ export default async function SiteReportDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Materials · Record consumption</div>
+        <h2 className="section-title">Materials · Record consumption</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Log material drawn down per zone against a delivered PO line. Each
-          entry bumps the PO line&rsquo;s consumed quantity atomically so the
-          procurement utilization always reconciles (feeds the site &rarr;
-          material-usage &rarr; finance bridge).
+          Record what each zone used from a delivered order. The remaining quantity updates by itself.
         </p>
         <Card padding="default">
           <RecordMaterialConsumptionForm
@@ -298,10 +296,9 @@ export default async function SiteReportDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">AI · Construction supervisor analysis</div>
+        <h2 className="section-title">AI · Construction supervisor analysis</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Drafts a structured supervisor-style analysis from this report. HITL:
-          every analysis lands as a draft for your review.
+          AI reads this report and drafts a review. Nothing is final until you approve it.
         </p>
         <ConstructionAnalysisCard
           reportId={report.id}
@@ -340,7 +337,7 @@ export default async function SiteReportDetailPage({
 
       {report.status === "draft" && (
         <div>
-          <div className="label mb-2.5">Lifecycle · Submit for review</div>
+          <h2 className="section-title">Lifecycle · Submit for review</h2>
           <Card padding="default">
           <p className="text-sm text-ink-secondary mb-3">
             Once submitted, the reviewer (PM or director) can mark this
@@ -358,7 +355,7 @@ export default async function SiteReportDetailPage({
 
       {report.status === "submitted" && (
         <div>
-          <div className="label mb-2.5">Lifecycle · Review</div>
+          <h2 className="section-title">Lifecycle · Review</h2>
           <Card padding="default">
           {!currentUser ? (
             <p className="text-sm text-ink-tertiary">
@@ -381,14 +378,14 @@ export default async function SiteReportDetailPage({
                 <PendingButton
                   name="reviewStatus"
                   value="reviewed"
-                  className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs text-white hover:bg-emerald-700"
+                  className="rounded-md bg-success px-3 py-1.5 text-xs text-white hover:bg-success"
                 >
                   Mark reviewed
                 </PendingButton>
                 <PendingButton
                   name="reviewStatus"
                   value="flagged"
-                  className="rounded-md bg-amber-600 px-3 py-1.5 text-xs text-white hover:bg-amber-700"
+                  className="rounded-md bg-warning px-3 py-1.5 text-xs text-white hover:bg-warning"
                 >
                   Flag for follow-up
                 </PendingButton>
@@ -400,7 +397,7 @@ export default async function SiteReportDetailPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Evidence · Photo evidence</div>
+        <h2 className="section-title">Evidence · Photo evidence</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           Quick-scan grid with per-photo sync status. Click a thumbnail to open
           the full image.
@@ -413,7 +410,7 @@ export default async function SiteReportDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Photos · Site photos</div>
+        <h2 className="section-title">Photos · Site photos</h2>
         <PhotoGallery
           photos={report.photos}
           zones={zones.map((z) => ({
@@ -450,11 +447,11 @@ export default async function SiteReportDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Workforce · Labor breakdown</div>
+        <h2 className="section-title">Workforce · Labor breakdown</h2>
         {report.workforce.length === 0 ? (
           <EmptyState
             title="No workforce log"
-            description="Add per-role worker counts via the addWorkforceLog action."
+            description="No worker counts were recorded for this day."
           />
         ) : (
           <Table>

@@ -171,7 +171,7 @@ export default async function InvestorsPage({
           title="Investors module needs the database"
           description="Database connection not configured. Contact support."
           action={
-            <span className="badge badge-warn">DATABASE_URL not set</span>
+            <span className="badge badge-warn">The database is not connected yet.</span>
           }
         />
       )}
@@ -377,7 +377,7 @@ export default async function InvestorsPage({
                 <span>
                   {investors.length} LP · pro-rata by committed share
                 </span>
-                <span>auto-reconcile via bank webhook</span>
+                <span>matched by the bank automatically</span>
               </div>
             </div>
           )}

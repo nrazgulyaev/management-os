@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Kpi, Card } from "@/components/dashboard/primitives";
@@ -138,7 +139,7 @@ export default async function OperationTaskDetail({
             task.estimatedMinutes ? `${task.estimatedMinutes} min` : <span className="text-ink-tertiary">—</span>
           }
         />
-        <Kpi label="Source" value={task.taskSource} />
+        <Kpi label="Source" value={humanize(task.taskSource)} />
         <Kpi
           label="Started"
           value={task.startedAt ? task.startedAt.slice(0, 16).replace("T", " ") : <span className="text-ink-tertiary">—</span>}
@@ -147,7 +148,7 @@ export default async function OperationTaskDetail({
 
       {task.description && (
         <div>
-          <div className="label mb-2.5">Description</div>
+          <h2 className="section-title">Description</h2>
           <Card padding="default">
             <p className="text-sm text-ink-secondary leading-relaxed whitespace-pre-line">
               {task.description}
@@ -157,7 +158,7 @@ export default async function OperationTaskDetail({
       )}
 
       <div>
-        <div className="label mb-2.5">Checklist</div>
+        <h2 className="section-title">Checklist</h2>
         {checklist ? (
           <ChecklistRunner checklist={checklist} canApprove={canApprove} variant="internal" />
         ) : canManage ? (
@@ -180,7 +181,7 @@ export default async function OperationTaskDetail({
 
       {ownerPhotos && ownerPhotos.length > 0 && (
         <div>
-          <div className="label mb-2.5">Photos for the owner</div>
+          <h2 className="section-title">Photos for the owner</h2>
           <OwnerPhotoShare taskId={task.id} photos={ownerPhotos} />
         </div>
       )}
@@ -233,7 +234,7 @@ export default async function OperationTaskDetail({
 
       {task.internalNotes && (
         <div>
-          <div className="label mb-2.5">Notes</div>
+          <h2 className="section-title">Notes</h2>
           <Card padding="default">
             <pre className="text-sm text-ink-secondary leading-relaxed whitespace-pre-wrap font-sans">
               {task.internalNotes}

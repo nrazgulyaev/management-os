@@ -165,7 +165,7 @@ export function PlatformIntegrationCard({
         {!encryptedAtRest && tier === "real" && (
           <span className="inline-flex items-center gap-1 text-[11px] text-ink-4">
             <ShieldCheck className="h-3 w-3" strokeWidth={2} />
-            Platform env secret
+            Platform setting
           </span>
         )}
       </div>
@@ -272,7 +272,7 @@ function ConnectWizard({
         title={`${isConnected ? "Manage" : "Connect"} · ${name}`}
         description={
           scope === "per-org"
-            ? "Per-org service. Credentials are sealed at rest and drive this workspace's runtime."
+            ? "Used only by your company. Sign-in details are stored encrypted."
             : "Platform-wide service shared across every workspace."
         }
         onClose={onClose}
@@ -324,7 +324,7 @@ function ConnectWizard({
                   Encrypted at rest
                 </>
               ) : (
-                "Platform env secret"
+                "Platform setting"
               )}
             </b>
           </div>
@@ -336,7 +336,7 @@ function ConnectWizard({
         <p className="mt-1 text-[12.5px] leading-[1.5] text-ink-3">
           {hasProbe
             ? "Run a live probe against the upstream before connecting — a present key is never enough for a green badge."
-            : "This service has no live probe; the status check reports its honest configured / dry-run state."}
+            : "This service can't be tested from here; the status shows whether it is set up."}
         </p>
         {result && (
           <div className="mt-2">

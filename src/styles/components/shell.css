@@ -86,7 +86,7 @@
 [data-product] .sb-item .sb-badge {
   margin-left: auto;
   font-family: var(--mono-font), monospace;
-  font-size: 10px;
+  font-size: 12px;
   padding: 1px 6px;
   border-radius: 999px;
 }
@@ -183,7 +183,7 @@
 }
 [data-product] .kbd {
   font-family: var(--mono-font), monospace;
-  font-size: 10px;
+  font-size: 12px;
   padding: 1px 6px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -199,7 +199,7 @@
 }
 [data-product="management"] .kpi { background: var(--paper); }
 [data-product="development"] .kpi { background: var(--panel); }
-[data-product] .kpi .label { font-size: 10.5px; }
+[data-product] .kpi .label { font-size: 12px; }
 [data-product] .kpi .v {
   font-family: var(--mono-font), monospace;
   font-size: 26px;
@@ -257,7 +257,7 @@
    mono meta. Shared by every card in the mgmt-p3 cluster. */
 [data-product] .gs-card-h { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
 [data-product] .gs-card-h h3 { margin: 0; font-family: var(--display-font), Georgia, serif; font-weight: 400; font-size: 20px; color: var(--ink); }
-[data-product] .gs-card-h .meta { margin-left: auto; font-family: var(--mono-font), monospace; font-size: 10.5px; color: var(--ink-3); letter-spacing: 0.04em; }
+[data-product] .gs-card-h .meta { margin-left: auto; font-family: var(--mono-font), monospace; font-size: 12px; color: var(--ink-3); letter-spacing: 0.04em; }
 
 /* ============================================================
    mgmt-p3 · Security & System cluster page layouts.
@@ -281,25 +281,25 @@
 [data-product] .gs-bars .b { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 [data-product] .gs-bars .b > i { width: 100%; border-radius: 4px 4px 0 0; background: var(--terra); display: block; }
 [data-product] .gs-bars .b.q > i { background: var(--cream-deep); }
-[data-product] .gs-bars .b span { font-family: var(--mono-font), monospace; font-size: 10px; color: var(--ink-4); }
+[data-product] .gs-bars .b span { font-family: var(--mono-font), monospace; font-size: 12px; color: var(--ink-4); }
 
 /* event timeline — time · dot · title/meta */
 [data-product] .gs-tl { display: flex; flex-direction: column; }
 [data-product] .gs-tl .ev { display: grid; grid-template-columns: 52px 14px 1fr; gap: 10px; padding: 9px 0; align-items: start; }
-[data-product] .gs-tl .ev .t { font-family: var(--mono-font), monospace; font-size: 11px; color: var(--ink-4); }
+[data-product] .gs-tl .ev .t { font-family: var(--mono-font), monospace; font-size: 12px; color: var(--ink-4); }
 [data-product] .gs-tl .ev .d { width: 9px; height: 9px; border-radius: 999px; margin-top: 3px; background: var(--ink-4); }
 [data-product] .gs-tl .ev .d.alert { background: var(--danger); }
 [data-product] .gs-tl .ev .d.warn { background: var(--warn); }
 [data-product] .gs-tl .ev .d.ok { background: var(--ok); }
 [data-product] .gs-tl .ev .ti { font-size: 13px; color: var(--ink); }
-[data-product] .gs-tl .ev .mn { font-family: var(--mono-font), monospace; font-size: 10.5px; color: var(--ink-3); margin-top: 1px; }
+[data-product] .gs-tl .ev .mn { font-family: var(--mono-font), monospace; font-size: 12px; color: var(--ink-3); margin-top: 1px; }
 
 /* config-health grid — Settings env/health status cards */
 [data-product] .gs-cfg { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 [data-product] .gs-cfg .c { border: 1px solid var(--line-soft); border-radius: var(--r-card); background: var(--paper); padding: 14px; display: flex; gap: 12px; align-items: flex-start; }
 [data-product] .gs-cfg .c .ic { width: 32px; height: 32px; border-radius: 8px; background: var(--cream-deep); color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
 [data-product] .gs-cfg .c .nm { font-size: 13.5px; color: var(--ink); display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-[data-product] .gs-cfg .c .hi { font-size: 11px; color: var(--ink-3); margin-top: 4px; line-height: 1.45; }
+[data-product] .gs-cfg .c .hi { font-size: 12px; color: var(--ink-3); margin-top: 4px; line-height: 1.45; }
 
 /* ≤900: collapse the 4-up KPI strip to 2-up, two-col stacks to one */
 @media (max-width: 900px) {

@@ -10,7 +10,7 @@
 }
 [data-product] .pager .summary {
   font-family: var(--mono-font), monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.06em;
 }
@@ -36,16 +36,16 @@
   color: var(--ink);
 }
 [data-product] .pager .pg.on {
-  background: var(--ink);
-  color: var(--cream-warm, #fff);
-  border-color: var(--ink);
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
 }
 [data-product] .pager .pg:disabled { opacity: 0.35; cursor: not-allowed; }
 [data-product] .pager .pg.gap { cursor: default; pointer-events: none; color: var(--ink-4); }
 [data-product] .pager .perpage {
   display: inline-flex; align-items: center; gap: 8px;
   font-family: var(--mono-font), monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.06em;
 }
@@ -63,7 +63,7 @@
 [data-product] .pager .jump {
   display: inline-flex; align-items: center; gap: 6px;
   font-family: var(--mono-font), monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.06em;
 }

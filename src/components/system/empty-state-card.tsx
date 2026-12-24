@@ -25,7 +25,7 @@ export function EmptyStateCard({
           href={cta.href}
           className="text-xs text-ink hover:underline underline-offset-4 mt-1"
         >
-          {cta.label} →
+          {cta.label}
         </Link>
       )}
     </div>

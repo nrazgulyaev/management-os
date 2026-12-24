@@ -17,7 +17,7 @@ export interface StockCountItem {
 }
 
 /**
- * Cycle-count adjustment panel (dev-warehouse mock §01 "+ Adjustment").
+ * Cycle-count adjustment panel (dev-warehouse mock §01 "Adjustment").
  * Pick a SKU, enter the physically counted quantity, submit — the action
  * posts an `adjusted` movement for the variance and re-syncs on-hand.
  * Reuses Button / Badge primitives + Layer-B tokens.

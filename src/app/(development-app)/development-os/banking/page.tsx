@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { eq } from "drizzle-orm";
@@ -40,12 +41,12 @@ export default async function BankingPage() {
             <div className="crumb">
               <Link href="/development-os">Development OS</Link> / Banking
             </div>
-            <h1>Bank connections.</h1>
+            <h1>Bank connections</h1>
           </div>
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -78,13 +79,9 @@ export default async function BankingPage() {
             <Link href="/development-os">Development OS</Link> / Bank
             connections
           </div>
-          <h1>
-            Bank <em>connections</em>.
-          </h1>
+          <h1>Bank connections</h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
-            Per-account integrations. Revolut + Wise sync via API; Mandiri, BCA
-            and manual accounts ingest via CSV statement upload at
-            /finance/transactions.
+            Connected bank accounts. Revolut and Wise sync by themselves; for Mandiri, BCA and others upload a statement file.
           </p>
         </div>
         <div className="actions">
@@ -92,7 +89,7 @@ export default async function BankingPage() {
             href="/development-os/banking/new"
             className="btn btn-amber btn-sm"
           >
-            + Add connection
+            Add connection
           </Link>
           <Link href="/development-os" className="btn btn-secondary btn-sm">
             Command center
@@ -147,18 +144,16 @@ export default async function BankingPage() {
                   <span className="fin-prov-body">
                     <span className="fin-prov-name">{label}</span>
                     <span className="fin-prov-sub">
-                      {c.currency} · {c.provider}
+                      {c.currency} · {humanize(c.provider)}
                       {c.lastSyncedAt
-                        ? ` · synced ${c.lastSyncedAt
-                            .toISOString()
-                            .slice(0, 16)
-                            .replace("T", " ")}`
+                        ? ` · synced ${showMoment(c.lastSyncedAt
+                            )}`
                         : " · never synced"}
-                      {c.lastSyncStatus ? ` · ${c.lastSyncStatus}` : ""}
+                      {c.lastSyncStatus ? ` · ${humanize(c.lastSyncStatus)}` : ""}
                     </span>
                   </span>
                   <HandoffBadge tone={tone}>
-                    {stale ? "Stale" : c.status}
+                    {stale ? "Stale" : humanize(c.status)}
                   </HandoffBadge>
                 </Link>
               );

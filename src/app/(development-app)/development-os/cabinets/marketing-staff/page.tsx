@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { GlassStat } from "@/components/layout/portal-page-header";
 import { StaffHero } from "@/components/dashboard/staff-hero";
 import type { Metadata } from "next";
@@ -246,7 +247,7 @@ export default async function MarketingStaffCabinetPage() {
                 numerator={topChannel.publishCount}
                 denominator={topChannelPublishCount}
                 tone={topChannel.tone}
-                caption={`${topChannel.publishCount} of ${topChannelPublishCount} variants on ${topChannel.channel}`}
+                caption={`${topChannel.publishCount} of ${topChannelPublishCount} variants on ${humanize(topChannel.channel)}`}
               />
               <ul className="rounded-3xl border border-line-soft bg-surface shadow-soft-card divide-y divide-line-soft">
                 {channelSplit.map((c) => (
@@ -255,7 +256,7 @@ export default async function MarketingStaffCabinetPage() {
                     className="px-5 py-3 flex items-center justify-between gap-3"
                   >
                     <span className="text-sm font-medium text-ink capitalize">
-                      {c.channel}
+                      {humanize(c.channel)}
                     </span>
                     <span className="text-xs text-ink-secondary font-mono tabular-nums">
                       {c.publishCount} · {c.shareOfTotal}%

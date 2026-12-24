@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -150,7 +151,7 @@ export function DocumentPreviewPane({
       <div className="border-b border-line bg-cream-warm px-5 py-4">
         <div className="flex items-start justify-between gap-3">
           <p className="mono text-[10px] uppercase tracking-wide text-ink-tertiary">
-            documents / {doc.documentType}
+            documents / {humanize(doc.documentType)}
           </p>
           <button
             type="button"
@@ -178,7 +179,7 @@ export function DocumentPreviewPane({
         </h3>
         <div className="mono mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-tertiary">
           <span>
-            {doc.entityType}{" "}
+            {humanize(doc.entityType)}{" "}
             <span className="text-ink-secondary">{doc.entityId.slice(0, 8)}</span>
           </span>
           <span>
@@ -229,7 +230,7 @@ export function DocumentPreviewPane({
                 {doc.fileName ?? "Attached file"}
               </p>
               <p className="mono text-[10px] uppercase tracking-wide text-ink-tertiary">
-                {doc.mimeType ?? "file"} · {formatBytes(doc.sizeBytes)}
+                {humanize(doc.mimeType) ?? "file"} · {formatBytes(doc.sizeBytes)}
               </p>
             </div>
           ) : (
@@ -249,10 +250,10 @@ export function DocumentPreviewPane({
         <div className="flex flex-col gap-2">
           <PaneHeading>Metadata</PaneHeading>
           <dl className="rounded-md border border-line bg-cream-warm px-4 py-1">
-            <KvRow k="category">{doc.documentType}</KvRow>
+            <KvRow k="category">{humanize(doc.documentType)}</KvRow>
             <KvRow k="visibility">
               <Badge tone={doc.visibility === "internal" ? "neutral" : "gold"}>
-                {doc.visibility}
+                {humanize(doc.visibility)}
               </Badge>
             </KvRow>
             <KvRow k="status" tone={statusLabel === "expired" ? "danger" : undefined}>
@@ -545,11 +546,11 @@ function SignatureRequestItem({ sig }: { sig: SignatureRow }) {
                 : "warning"
           }
         >
-          {sig.status}
+          {humanize(sig.status)}
         </Badge>
       </div>
       <p className="text-[11px] text-ink-tertiary">
-        {sig.signerRole}
+        {humanize(sig.signerRole)}
         {sig.signerEmail ? ` · ${sig.signerEmail}` : ""}
         {sig.reminderCount > 0 ? ` · ${sig.reminderCount} reminder(s)` : ""}
       </p>

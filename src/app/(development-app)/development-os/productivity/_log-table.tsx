@@ -10,6 +10,7 @@
  * No client-supplied organizationId is passed.
  */
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
@@ -59,7 +60,7 @@ export function ProductivityLogTable({ rows }: { rows: LogRow[] }) {
       <tbody>
         {rows.map((r) => (
           <tr key={r.id}>
-            <td className="font-mono text-[11px] text-ink-tertiary">{r.logDate}</td>
+            <td className="font-mono text-[11px] text-ink-tertiary">{showDate(r.logDate)}</td>
             <td className="text-[13px]">{r.projectName}</td>
             <td className="text-[12px] capitalize">
               {r.tradeCategory ? r.tradeCategory.replace(/_/g, " ") : "—"}
@@ -179,7 +180,7 @@ function EditModal({ row, onClose }: { row: LogRow; onClose: () => void }) {
             </L>
           </div>
           {err && (
-            <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{err}</div>
+            <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-xs text-danger">{err}</div>
           )}
           <div className="flex items-center justify-end gap-2 pt-1">
             <button type="button" onClick={onClose} disabled={pending}
@@ -226,12 +227,12 @@ function DeleteModal({ row, onClose }: { row: LogRow; onClose: () => void }) {
       >
         <h2 className="text-sm font-semibold mb-2">Delete log entry</h2>
         <p className="text-sm text-ink-secondary mb-4">
-          Delete the {row.logDate} entry for{" "}
+          Delete the {showDate(row.logDate)} entry for{" "}
           <span className="font-medium text-ink">{row.projectName}</span>? This
           cannot be undone.
         </p>
         {err && (
-          <div className="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{err}</div>
+          <div className="mb-3 rounded border border-danger/30 bg-danger-weak px-3 py-2 text-xs text-danger">{err}</div>
         )}
         <div className="flex items-center justify-end gap-2">
           <button type="button" onClick={onClose} disabled={pending}

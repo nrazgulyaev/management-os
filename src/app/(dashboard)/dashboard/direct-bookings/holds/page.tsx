@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listDirectBookingHolds } from "@/features/direct-booking/services";
@@ -69,7 +70,7 @@ export default async function DirectBookingHoldsPage({
             href="/dashboard/direct-bookings/new"
             className="btn btn-accent btn-sm"
           >
-            + New direct booking
+            New direct booking
           </Link>
         </div>
       </div>
@@ -77,7 +78,7 @@ export default async function DirectBookingHoldsPage({
       <FilterPills items={statusPills} current={status ?? ""} label="Status" />
 
       <div>
-        <div className="label mb-2.5">Catalog · {rows.length} holds</div>
+        <h2 className="section-title">Catalog · {rows.length} holds</h2>
         <Card padding="none" overflowHidden>
           <table className="data">
             <thead>
@@ -115,7 +116,7 @@ export default async function DirectBookingHoldsPage({
                     </td>
                     <td className="text-xs">{villaCode ?? "—"}</td>
                     <td className="text-xs">
-                      {hold.checkIn} → {hold.checkOut} · {hold.nights}n
+                      {showDate(hold.checkIn)} → {showDate(hold.checkOut)} · {hold.nights}n
                     </td>
                     <td className="num mono text-[12px]">
                       {(hold.totalMinor / 100n).toString()}.
@@ -134,7 +135,7 @@ export default async function DirectBookingHoldsPage({
                         href={`/dashboard/direct-bookings/${hold.id}`}
                         className="text-xs text-ink hover:underline underline-offset-4"
                       >
-                        View →
+                        View
                       </Link>
                     </td>
                   </tr>

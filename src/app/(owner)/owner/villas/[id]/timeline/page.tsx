@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -56,7 +57,7 @@ export default async function OwnerVillaTimelinePage({
               >
                 <div className="flex flex-col gap-0.5">
                   <span className="font-mono text-[11px] text-ink-tertiary">
-                    {event.eventDate}
+                    {showDate(event.eventDate)}
                   </span>
                   <span className="text-sm text-ink">{event.title}</span>
                 </div>

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { StaffHero } from "@/components/dashboard/staff-hero";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -188,7 +189,7 @@ export default async function OwnerDashboardPage() {
                                   : "soft"
                           }
                         >
-                          {v.healthStatus}
+                          {humanize(v.healthStatus)}
                         </HandoffBadge>
                       )}
                     </div>
@@ -275,7 +276,7 @@ export default async function OwnerDashboardPage() {
               />
               <QuickLink
                 href="/dashboard/owner-intelligence/bookings"
-                label="Booking projection"
+                label="Bookings shown to owners"
               />
               <QuickLink
                 href="/dashboard/owner-intelligence/revenue"

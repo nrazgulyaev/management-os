@@ -121,10 +121,10 @@ export default async function OwnerIntelDrillIn({
         </div>
         <div className="actions">
           <Link href={`/dashboard/owners/${ownerId}`} className="btn btn-secondary btn-sm">
-            Owner CRM →
+            Owner CRM
           </Link>
           <Link href="/dashboard/operations" className="btn btn-secondary btn-sm">
-            Open support queue →
+            Open support queue
           </Link>
         </div>
       </div>

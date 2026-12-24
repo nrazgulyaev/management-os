@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, Kpi } from "@/components/dashboard/primitives";
 import { Badge } from "@/components/ui/badge";
@@ -40,8 +41,7 @@ export default async function SecurityEventsPage() {
           </div>
           <h1>Security events</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Append-only log of MFA enrolment, login throttling, suspicious
-            requests, and job-lock activity.
+            Second-factor changes, blocked sign-ins, suspicious requests and job activity.
           </p>
         </div>
         <div className="actions">
@@ -102,7 +102,7 @@ export default async function SecurityEventsPage() {
                     <Badge
                       tone={severityTone(e.severity as SecurityEventSeverity)}
                     >
-                      {e.severity}
+                      {humanize(e.severity)}
                     </Badge>
                   </td>
                   <td className="mono text-[11px] text-ink-4">

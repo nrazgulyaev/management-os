@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -70,11 +71,11 @@ export default async function OwnerDisputesPage() {
                   <td className="text-ink-secondary text-sm">{d.reasonLabel}</td>
                   <td className="num">{formatMoneyMinor(d.netPayoutMinor, d.currency)}</td>
                   <td className="text-ink-secondary text-sm">
-                    {new Date(d.openedAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE })}
+                    {showDate(d.openedAt)}
                   </td>
                   <td>
                     <HandoffBadge tone={d.threadStatus === "open" ? "gold" : "soft"}>
-                      {d.threadStatus}
+                      {humanize(d.threadStatus)}
                     </HandoffBadge>
                   </td>
                 </tr>

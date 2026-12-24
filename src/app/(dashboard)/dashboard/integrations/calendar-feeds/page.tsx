@@ -1,3 +1,4 @@
+import { showMoment } from "@/lib/display";
 import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { FeedStatusPill } from "@/components/integrations/feed-status-pill";
@@ -88,9 +89,9 @@ export default async function CalendarFeedsPage() {
                     {f.villaCode ?? "—"}
                     {f.projectName ? ` · ${f.projectName}` : ""} · {f.eventCount} events ·{" "}
                     {f.lastSuccessAt
-                      ? `last successful sync ${new Date(f.lastSuccessAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}`
+                      ? `last successful sync ${showMoment(f.lastSuccessAt)}`
                       : f.lastSyncedAt
-                        ? `last attempt ${new Date(f.lastSyncedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })} · never succeeded`
+                        ? `last attempt ${showMoment(f.lastSyncedAt)} · never succeeded`
                         : "never synced"}
                   </div>
                   {f.lastError && (

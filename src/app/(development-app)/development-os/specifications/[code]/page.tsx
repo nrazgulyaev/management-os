@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -31,7 +32,7 @@ export default async function SpecificationDetailPage({
             <h1>Specification</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -89,7 +90,7 @@ export default async function SpecificationDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Identity</div>
+        <h2 className="section-title">Identity</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
             <Field label="Code" value={spec.specCode} mono />
@@ -97,7 +98,7 @@ export default async function SpecificationDetailPage({
             <Field label="Model" value={spec.modelNumber ?? "—"} mono />
             <Field label="Color code" value={spec.colorCode ?? "—"} />
             <Field label="Dimensions" value={spec.dimensions ?? "—"} />
-            <Field label="Finish type" value={spec.finishType ?? "—"} />
+            <Field label="Finish type" value={humanize(spec.finishType) ?? "—"} />
           </div>
           <div className="mt-3">
             {spec.isActive ? (
@@ -123,7 +124,7 @@ export default async function SpecificationDetailPage({
 
       {spec.applicableStandards && spec.applicableStandards.length > 0 && (
         <div>
-          <div className="label mb-2.5">Standards</div>
+          <h2 className="section-title">Standards</h2>
           <Card padding="default">
             <ul className="flex flex-wrap gap-2">
               {spec.applicableStandards.map((s, i) => (
@@ -138,7 +139,7 @@ export default async function SpecificationDetailPage({
 
       {spec.toleranceSpecifications && (
         <div>
-          <div className="label mb-2.5">Tolerances</div>
+          <h2 className="section-title">Tolerances</h2>
           <Card padding="default">
             <p className="text-sm whitespace-pre-wrap">
               {spec.toleranceSpecifications}
@@ -148,7 +149,7 @@ export default async function SpecificationDetailPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Vendors</div>
+        <h2 className="section-title">Vendors</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 gap-3 text-sm">
             <Field
@@ -166,7 +167,7 @@ export default async function SpecificationDetailPage({
 
       {spec.notes && (
         <div>
-          <div className="label mb-2.5">Notes</div>
+          <h2 className="section-title">Notes</h2>
           <Card padding="default">
             <p className="text-sm text-ink-secondary whitespace-pre-wrap">
               {spec.notes}

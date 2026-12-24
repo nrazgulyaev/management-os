@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -46,10 +47,10 @@ export default async function GuestJourneyHub() {
         </div>
         <div className="actions">
           <Link href="/dashboard/guest-journey/runs" className="btn btn-secondary btn-sm">
-            Run log →
+            Run log
           </Link>
           <Link href="/dashboard/guest-journey/rules" className="btn btn-accent btn-sm">
-            Rules →
+            Rules
           </Link>
         </div>
       </div>
@@ -79,7 +80,7 @@ export default async function GuestJourneyHub() {
       {/* Operate */}
       <div className="rounded-md border border-line-soft bg-surface px-4 py-3 flex items-center gap-3 flex-wrap text-xs">
         <span className="text-ink-tertiary">
-          Run ad-hoc (both also wired to cron)
+          Run now (both also run by themselves)
         </span>
         <div className="flex items-center gap-2 ml-auto">
           <RunDueJourneyButton />
@@ -117,11 +118,11 @@ export default async function GuestJourneyHub() {
                     {r.triggerAnchor}
                     {r.offsetMinutes ? ` ${r.offsetMinutes > 0 ? "+" : ""}${r.offsetMinutes}m` : ""}
                   </td>
-                  <td className="text-[12px] text-ink-3">{r.channel}</td>
-                  <td className="text-[12px] text-ink-3">{r.priority}</td>
+                  <td className="text-[12px] text-ink-3">{humanize(r.channel)}</td>
+                  <td className="text-[12px] text-ink-3">{humanize(r.priority)}</td>
                   <td>
                     <Badge tone={r.status === "active" ? "success" : "neutral"}>
-                      {r.status}
+                      {humanize(r.status)}
                     </Badge>
                   </td>
                 </tr>
@@ -136,7 +137,7 @@ export default async function GuestJourneyHub() {
         {[
           { href: "/dashboard/guest-journey/rules", title: "Rules", detail: "Configure / pause / archive" },
           { href: "/dashboard/guest-journey/runs", title: "Run log", detail: "Per-(booking, rule) history" },
-          { href: "/dashboard/guest-journey/suggestions", title: "Suggestions", detail: "Materialised guest CTAs" },
+          { href: "/dashboard/guest-journey/suggestions", title: "Suggestions", detail: "Suggestions shown to guests" },
           { href: "/dashboard/guest-journey/reviews", title: "Review requests", detail: "Post-stay by channel" },
         ].map((c) => (
           <Link
@@ -151,9 +152,7 @@ export default async function GuestJourneyHub() {
       </div>
 
       <p className="text-[11px] text-ink-4 mt-4 max-w-[720px]">
-        Privacy contract: owners <Badge tone="neutral">never</Badge> read raw
-        guest_journey_* tables. Owner-visible events are rebuilt nightly from
-        owner-safe projections (masked guest names, no email / phone / lock codes).
+        Privacy contract: owners <Badge tone="neutral">never</Badge> see guest details. What owners see is rebuilt every night with guest names masked and no contacts or lock codes.
       </p>
     </>
   );

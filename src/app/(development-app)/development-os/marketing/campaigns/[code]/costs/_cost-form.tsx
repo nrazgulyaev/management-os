@@ -80,7 +80,7 @@ export function LogCostButton({
           setOpen(true);
         }}
       >
-        + Cost entry
+        Cost entry
       </button>
 
       <Modal

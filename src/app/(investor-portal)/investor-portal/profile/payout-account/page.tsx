@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { brandedPageTitle } from "@/lib/branding/portal-metadata";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
@@ -65,7 +66,7 @@ export default async function PayoutAccountPage() {
       <div className="flex flex-col gap-5">
         <header>
           <Link href="/investor-portal/profile" className="text-[13px] text-ink-tertiary hover:text-ink">
-            ← Profile
+            Profile
           </Link>
           <h1 className="portal-title mt-2">
             Payout account
@@ -113,7 +114,7 @@ export default async function PayoutAccountPage() {
                 <li key={h.id} className="flex flex-wrap gap-x-3 text-ink-2">
                   <span className="font-mono">{h.accountMasked}</span>
                   <span>{h.bankName}</span>
-                  <span className="uppercase text-ink-3">{h.status}</span>
+                  <span className="uppercase text-ink-3">{humanize(h.status)}</span>
                   <span className="text-ink-3">{fmt(h.submittedAt)}</span>
                   {h.status === "rejected" && h.decisionNote && <span className="text-ink-3">— {h.decisionNote}</span>}
                 </li>
@@ -126,7 +127,7 @@ export default async function PayoutAccountPage() {
           <h3 className="mb-3 font-display text-[17px] font-medium text-ink">Investor classification</h3>
           {cls ? (
             <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm md:grid-cols-2">
-              <div><dt className="text-ink-3">Type</dt><dd>{cls.investorKind}</dd></div>
+              <div><dt className="text-ink-3">Type</dt><dd>{humanize(cls.investorKind)}</dd></div>
               <div><dt className="text-ink-3">Residency</dt><dd>{cls.residencyStatus.replace("_", "-")}{cls.taxResidencyCountry ? ` (${cls.taxResidencyCountry})` : ""}</dd></div>
               <div><dt className="text-ink-3">Accreditation</dt><dd>{cls.accreditation}</dd></div>
               <div><dt className="text-ink-3">PEP declaration</dt><dd>{cls.isPep ? "Yes" : "No"}</dd></div>

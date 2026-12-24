@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -62,7 +63,7 @@ export default async function ProjectCyclePage() {
         />
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </>
     );
@@ -125,13 +126,8 @@ export default async function ProjectCyclePage() {
     <>
       <SectionHeading
         eyebrow="operations · advisory only"
-        title={
-          <>
-            When do we start the{" "}
-            <span className="text-amber italic">next project</span>?
-          </>
-        }
-        subtitle="AI recommendations need operator review before any action. The cycle orchestrator is pure and runtime-tested; capacity + payroll commitments anchor the call."
+        title="Next project"
+        subtitle="AI suggests when to start the next project, based on team capacity and payroll. You decide."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <span className="chip">
@@ -184,13 +180,13 @@ export default async function ProjectCyclePage() {
               Latest recommendations
             </h3>
             <span className="ml-auto font-mono text-[10.5px] tracking-[0.04em] text-ink-tertiary uppercase">
-              weekly cron
+              Updated weekly
             </span>
           </div>
           {recs.length === 0 ? (
             <EmptyState
               title="No recommendations yet"
-              description="The weekly cron (Mon 06:00 UTC) generates one PCR-YYYY-### per run."
+              description="A new recommendation appears every Monday."
             />
           ) : (
             <table className="data">
@@ -323,7 +319,7 @@ export default async function ProjectCyclePage() {
                 <tr key={p.id}>
                   <td className="text-[13px]">{p.periodLabel}</td>
                   <td className="font-mono text-[11px] text-ink-tertiary">
-                    {p.periodStart} → {p.periodEnd}
+                    {showDate(p.periodStart)} → {showDate(p.periodEnd)}
                   </td>
                   <td className="text-[12px] capitalize">
                     {p.periodType.replace(/_/g, " ")}
@@ -335,7 +331,7 @@ export default async function ProjectCyclePage() {
                     })}
                   </td>
                   <td>
-                    <HandoffBadge tone="info">{p.status}</HandoffBadge>
+                    <HandoffBadge tone="info">{humanize(p.status)}</HandoffBadge>
                   </td>
                 </tr>
               ))}

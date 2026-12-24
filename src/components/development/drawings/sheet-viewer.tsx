@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -281,7 +282,7 @@ export function SheetViewer(props: {
 
   const renderShape = (m: SheetMarkup, ghost: boolean) => {
     const g = m.geometry as Geometry;
-    const stroke = ghost ? "#9ca3af" : m.color;
+    const stroke = ghost ? "#A3A795" : m.color;
     const common = {
       stroke, fill: "none", strokeWidth: selected === m.id ? 3 : 2, vectorEffect: "non-scaling-stroke" as const,
       strokeDasharray: ghost ? "6 4" : undefined, opacity: m.status === "resolved" ? 0.4 : 1,
@@ -304,14 +305,14 @@ export function SheetViewer(props: {
   };
 
   const shapeKinds = ["rect", "cloud", "arrow"];
-  const rubberEl = rubber && rubber.kind !== "text" ? renderShape({ id: "rubber", kind: rubber.kind, geometry: normalizedRubber(rubber), color: "#2563eb", status: "open" } as SheetMarkup, false) : null;
+  const rubberEl = rubber && rubber.kind !== "text" ? renderShape({ id: "rubber", kind: rubber.kind, geometry: normalizedRubber(rubber), color: "#4F5D2F", status: "open" } as SheetMarkup, false) : null;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4">
       <div>
         <div className="flex flex-wrap items-center gap-2 mb-2">
           <select className={selectCls + " !w-auto"} value={currentRevisionId} onChange={(e) => router.push(`/development-os/drawings/${encodeURIComponent(drawingCode)}/sheet?rev=${encodeURIComponent(revisions.find((r) => r.id === e.target.value)?.revisionLabel ?? "")}`)} aria-label="Revision">
-            {revisions.map((r) => (<option key={r.id} value={r.id}>Rev {r.revisionLabel} · {r.status}</option>))}
+            {revisions.map((r) => (<option key={r.id} value={r.id}>Rev {r.revisionLabel} · {humanize(r.status)}</option>))}
           </select>
           {TOOLS.map((t) => (
             <Button key={t.id} size="sm" variant={tool === t.id ? "primary" : "secondary"} onClick={() => setTool(t.id)}>{t.label}</Button>
@@ -416,7 +417,7 @@ export function SheetViewer(props: {
                   <div className="flex items-center gap-2 cursor-pointer" onClick={() => jumpTo(m)}>
                     <span className="inline-block w-3 h-3 rounded-full shrink-0" style={{ background: m.color }} />
                     <span className="font-medium">{isPinKind(m.kind) ? `#${i + 1} ` : ""}{KIND_LABEL[m.kind] ?? m.kind}</span>
-                    <HandoffBadge tone={m.status === "open" ? "warn" : "ok"}>{m.status}</HandoffBadge>
+                    <HandoffBadge tone={m.status === "open" ? "warn" : "ok"}>{humanize(m.status)}</HandoffBadge>
                     {m.linkedEntityType === "rfi" && <HandoffBadge tone="info">{m.linkedLabel ?? "RFI"}</HandoffBadge>}
                     {m.linkedEntityType === "punch_item" && <HandoffBadge tone="info">Punch</HandoffBadge>}
                   </div>
@@ -447,7 +448,7 @@ export function SheetViewer(props: {
             <ul className="space-y-1.5 text-[13px]">
               {ghosts.map((m) => (
                 <li key={m.id} className="flex items-start gap-2">
-                  <span className="inline-block w-3 h-3 rounded-full mt-1 shrink-0 bg-[#9ca3af]" />
+                  <span className="inline-block w-3 h-3 rounded-full mt-1 shrink-0 bg-[#A3A795]" />
                   <span className="flex-1">
                     <span className="text-ink-3">Rev {m.revisionLabel}{isPdf || m.page > 1 ? ` · p.${m.page}` : ""} · {KIND_LABEL[m.kind] ?? m.kind}</span>
                     {m.body ? ` — ${m.body}` : ""}
@@ -480,7 +481,7 @@ function Pin({ m, scale, selected, onClick, ghost, n }: { m: SheetMarkup; scale:
         position: "absolute", left: `${m.anchorX * 100}%`, top: `${m.anchorY * 100}%`,
         transform: `translate(-50%, -100%) scale(${1 / scale})`, transformOrigin: "50% 100%",
         width: 22, height: 22, borderRadius: "50% 50% 50% 0", rotate: "-45deg",
-        background: ghost ? "#9ca3af" : m.color, opacity: ghost ? 0.55 : m.status === "resolved" ? 0.4 : 1,
+        background: ghost ? "#A3A795" : m.color, opacity: ghost ? 0.55 : m.status === "resolved" ? 0.4 : 1,
         border: selected ? "2px solid #111" : "2px solid #fff", cursor: ghost ? "default" : "pointer",
         display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: ghost ? "none" : "auto",
       }}

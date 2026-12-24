@@ -9,6 +9,7 @@
  * portal.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 
 export type JourneyMomentKind = "welcome" | "activity" | "recovery" | "departure" | "custom";
@@ -48,7 +49,7 @@ export function JourneyTimeline({ moments, onPublish, onDelete, className }: Jou
           </div>
           <div className="jt-body">
             <header className="jt-head">
-              <span className="jt-kind mono">{m.kind}</span>
+              <span className="jt-kind mono">{humanize(m.kind)}</span>
               <span className="jt-at mono">{m.at}</span>
               {m.status === "draft" && <span className="jt-status mono">draft</span>}
             </header>

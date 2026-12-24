@@ -8,6 +8,7 @@
  * operator sees imperfect ties. Money rendered from bigint minor strings.
  */
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -129,7 +130,7 @@ export function ReconciliationMatcher({
             <TBody>
               {unmatched.map((t) => (
                 <TR key={t.id}>
-                  <TD className="text-xs">{t.transactionDate}</TD>
+                  <TD className="text-xs">{showDate(t.transactionDate)}</TD>
                   <TD className="text-sm">{t.description}</TD>
                   <TD className="text-xs text-ink-secondary">
                     {t.counterpartyName ?? "—"}
@@ -148,7 +149,7 @@ export function ReconciliationMatcher({
                       <option value="">Select entry…</option>
                       {candidates.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.entryDate} · {fmt(c.netMinor)} ·{" "}
+                          {showDate(c.entryDate)} · {fmt(c.netMinor)} ·{" "}
                           {c.memo ?? c.id.slice(0, 8)}
                         </option>
                       ))}
@@ -190,13 +191,13 @@ export function ReconciliationMatcher({
             <TBody>
               {matched.map((m) => (
                 <TR key={m.matchId}>
-                  <TD className="text-xs">{m.transactionDate}</TD>
+                  <TD className="text-xs">{showDate(m.transactionDate)}</TD>
                   <TD className="text-sm">{m.description}</TD>
                   <TDNum>
                     {fmt(m.amountMinor)} {m.currency}
                   </TDNum>
                   <TD className="text-xs text-ink-secondary">
-                    {m.journalEntryDate} ·{" "}
+                    {showDate(m.journalEntryDate)} ·{" "}
                     {m.journalMemo ?? m.journalEntryId.slice(0, 8)}
                   </TD>
                   <TDNum>

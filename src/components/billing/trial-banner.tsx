@@ -42,7 +42,7 @@ export function TrialBanner({ state }: { state: TrialState }) {
             href={upgradeHref("active")}
             className="text-ink hover:underline underline-offset-4"
           >
-            Choose a plan →
+            Choose a plan
           </Link>
         </div>
       </div>
@@ -65,7 +65,7 @@ export function TrialBanner({ state }: { state: TrialState }) {
             href={upgradeHref("expiring-soon")}
             className="font-medium text-ink hover:underline underline-offset-4"
           >
-            Upgrade →
+            Upgrade
           </Link>
         </div>
       </div>
@@ -95,7 +95,7 @@ export function TrialBanner({ state }: { state: TrialState }) {
             href={upgradeHref(state.ui)}
             className="font-medium text-danger hover:underline underline-offset-4"
           >
-            Choose a plan →
+            Choose a plan
           </Link>
         </div>
       </div>

@@ -53,7 +53,7 @@ export function VendorInvoiceForm({
         />
       </label>
       <label className="flex flex-col gap-1 text-xs text-ink-tertiary">
-        Amount (minor units, {currency})
+        Amount (in cents, {currency})
         <input
           name="amountMinor"
           type="number"

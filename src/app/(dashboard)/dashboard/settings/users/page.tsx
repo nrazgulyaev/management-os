@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { SourceBadge } from "@/components/ui/source-badge";
@@ -25,9 +26,7 @@ export default async function UsersPage() {
           </div>
           <h1>Users</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Internal app_users records and their role assignments. Linking new
-            staff members to Supabase Auth happens via /setup/admin-bootstrap
-            or invitation flows (v3+).
+            Staff accounts and their roles. New people join by invitation.
           </p>
         </div>
         <div className="actions">
@@ -38,7 +37,7 @@ export default async function UsersPage() {
       <DbStatusNotice />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-[18px] mb-[18px]">
-        <Kpi label="Users" value={String(users.length)} sub="app_users records" />
+        <Kpi label="Users" value={String(users.length)} sub="Staff accounts" />
         <Kpi
           label="Active"
           value={String(activeCount)}
@@ -48,7 +47,7 @@ export default async function UsersPage() {
         <Kpi
           label="Auth linked"
           value={String(linkedCount)}
-          sub="Supabase Auth users"
+          sub="Sign-in accounts"
         />
         <Kpi
           label="With roles"
@@ -91,7 +90,7 @@ export default async function UsersPage() {
                   <td className="mono text-[11px] text-ink-3">{u.email}</td>
                   <td>
                     <Badge tone={u.status === "active" ? "success" : "neutral"}>
-                      {u.status}
+                      {humanize(u.status)}
                     </Badge>
                   </td>
                   <td className="text-xs">
@@ -107,7 +106,7 @@ export default async function UsersPage() {
                     {u.authLinked ? (
                       <Badge tone="success">Linked</Badge>
                     ) : (
-                      <Badge tone="warning">No Supabase user</Badge>
+                      <Badge tone="warning">No sign-in yet</Badge>
                     )}
                   </td>
                 </tr>

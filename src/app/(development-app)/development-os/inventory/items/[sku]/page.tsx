@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -46,7 +47,7 @@ export default async function InventoryItemDetailPage({
             <h1>Item</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -73,7 +74,7 @@ export default async function InventoryItemDetailPage({
             <Link href="/development-os/inventory/items">Warehouse stock</Link> /{" "}
             <span>{item.sku}</span>
           </div>
-          <div className="label">{`${item.category} · ${item.unitOfMeasure}`}</div>
+          <div className="label">{`${humanize(item.category)} · ${item.unitOfMeasure}`}</div>
           <h1>{item.displayName}</h1>
           {item.description && (
             <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
@@ -111,10 +112,10 @@ export default async function InventoryItemDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Stock · Total on hand: {totalOnHand.toLocaleString()}{" "}
           {item.unitOfMeasure}
-        </div>
+        </h2>
         {balances.length === 0 ? (
           <p className="text-sm text-ink-tertiary">
             No stock recorded yet for this SKU.
@@ -144,7 +145,7 @@ export default async function InventoryItemDetailPage({
                   <TDNum>{Number(b.quantityAvailable).toFixed(2)}</TDNum>
                   <TD className="text-xs">
                     {b.lastMovementAt
-                      ? new Date(b.lastMovementAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
+                      ? showMoment(b.lastMovementAt)
                       : "—"}
                   </TD>
                 </TR>
@@ -155,9 +156,9 @@ export default async function InventoryItemDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Activity · {movements.length} recent movements
-        </div>
+        </h2>
         {movements.length === 0 ? (
           <p className="text-sm text-ink-tertiary">No movements yet.</p>
         ) : (
@@ -177,10 +178,10 @@ export default async function InventoryItemDetailPage({
               {movements.map((m) => (
                 <TR key={m.id}>
                   <TD className="font-mono text-xs">{m.movementCode}</TD>
-                  <TD className="text-xs">{m.movementDate}</TD>
+                  <TD className="text-xs">{showDate(m.movementDate)}</TD>
                   <TD>
                     <HandoffBadge tone={MOVEMENT_TONE[m.movementType] ?? "soft"}>
-                      {m.movementType}
+                      {humanize(m.movementType)}
                     </HandoffBadge>
                   </TD>
                   <TDNum>{Number(m.quantity).toFixed(2)}</TDNum>

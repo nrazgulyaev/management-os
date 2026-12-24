@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -29,7 +30,7 @@ export default async function ConversationsPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">All threads</div>
+        <h2 className="section-title">All threads</h2>
         {rows.length === 0 ? (
           <EmptyState
             title="No conversation threads"
@@ -62,20 +63,20 @@ export default async function ConversationsPage() {
                     </td>
                     <td className="text-xs">{(t.channelTypes ?? []).join(", ")}</td>
                     <td>
-                      <HandoffBadge tone="soft">{t.outcome ?? "active"}</HandoffBadge>
+                      <HandoffBadge tone="soft">{humanize(t.outcome) ?? "active"}</HandoffBadge>
                     </td>
                     <td className="num text-xs">
                       {t.totalMessageCount}
                     </td>
                     <td className="text-xs text-ink-3">
-                      {new Date(t.lastMessageAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                      {showDate(t.lastMessageAt)}
                     </td>
                     <td>
                       <HandoffBadge tone={t.consentToAnalyze ? "ok" : "soft"}>
                         {t.consentToAnalyze ? "yes" : "no"}
                       </HandoffBadge>
                     </td>
-                    <td className="text-xs">{t.aiAnalysisStatus}</td>
+                    <td className="text-xs">{humanize(t.aiAnalysisStatus)}</td>
                   </tr>
                 ))}
               </tbody>

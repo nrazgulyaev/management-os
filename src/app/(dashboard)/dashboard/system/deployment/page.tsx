@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -51,7 +52,7 @@ export default async function DeploymentReadinessPage() {
           </div>
           <h1>Deployment readiness</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`Mode: ${env.mode}. Run \`npm run preflight:deploy\` before promoting a build to staging or production.`}
+            {`Mode: ${humanize(env.mode)}. Run \`npm run preflight:deploy\` before promoting a build to staging or production.`}
           </p>
         </div>
       </div>
@@ -70,8 +71,8 @@ export default async function DeploymentReadinessPage() {
         </div>
         <div className="mt-1 text-xs">
           {gates.ok && env.fatalCount === 0
-            ? "All production gates and env keys passed. Walk through docs/STAGING-LAUNCH-CHECKLIST.md for the manual smoke test before promoting."
-            : "Production cannot be promoted until every fatal env item and every failed production gate is green."}
+            ? "All checks passed. Go through the launch checklist by hand before releasing."
+            : "Release is blocked until every critical setting and check is green."}
         </div>
         <div className="mt-3 text-xs">
           Runbooks live in the repo —{" "}
@@ -84,7 +85,7 @@ export default async function DeploymentReadinessPage() {
         </div>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi label="Env mode" value={env.mode} />
+        <Kpi label="Env mode" value={humanize(env.mode)} />
         <Kpi
           label="Env fatal"
           value={String(env.fatalCount)}
@@ -103,12 +104,11 @@ export default async function DeploymentReadinessPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Env readiness — {env.fatalCount} fatal · {env.warningCount} warning
-        </div>
+        </h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Values are redacted. Public NEXT_PUBLIC_* keys are shown in full when
-          set.
+          Secret values are hidden.
         </p>
         <Card padding="none" overflowHidden>
           <table className="data">
@@ -125,7 +125,7 @@ export default async function DeploymentReadinessPage() {
               {env.items.map((i) => (
                 <tr key={i.key}>
                   <td className="mono text-xs">{i.key}</td>
-                  <td className="text-xs">{i.category}</td>
+                  <td className="text-xs">{humanize(i.category)}</td>
                   <td>
                     <HandoffBadge
                       tone={
@@ -138,7 +138,7 @@ export default async function DeploymentReadinessPage() {
                               : "ok"
                       }
                     >
-                      {i.status}
+                      {humanize(i.status)}
                     </HandoffBadge>
                   </td>
                   <td className="mono text-[11px] text-ink-tertiary">
@@ -155,10 +155,10 @@ export default async function DeploymentReadinessPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Production gates — {gates.results.length} gate(s) —{" "}
           {gates.ok ? "OK" : "Failed"}
-        </div>
+        </h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           Gates only fire in staging / production. In development they always
           pass.
@@ -182,7 +182,7 @@ export default async function DeploymentReadinessPage() {
                       : "warn"
                 }
               >
-                {g.ok ? "ok" : g.severity}
+                {g.ok ? "ok" : humanize(g.severity)}
               </HandoffBadge>
             </li>
           ))}
@@ -190,7 +190,7 @@ export default async function DeploymentReadinessPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Supabase</div>
+        <h2 className="section-title">Supabase</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           Pending migrations are applied automatically on each deploy. Contact
           support if a migration is missing in production. See
@@ -209,7 +209,7 @@ export default async function DeploymentReadinessPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Storage</div>
+        <h2 className="section-title">Storage</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           See `docs/STORAGE-BUCKETS-CHECKLIST.md` for privacy rules + cleanup
           jobs.
@@ -221,27 +221,27 @@ export default async function DeploymentReadinessPage() {
           </li>
           <li className="px-4 py-3 flex justify-between">
             <span>guest-request-attachments</span>
-            <HandoffBadge tone="warn">private · signed URL · cleanup cron</HandoffBadge>
+            <HandoffBadge tone="warn">private · temporary links · daily clean-up</HandoffBadge>
           </li>
         </ul>
       </div>
 
       <div>
-        <div className="label mb-2.5">Cron — {cronRouteCount} cron route(s)</div>
+        <h2 className="section-title">Cron — {cronRouteCount} Scheduled jobs</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           See `docs/VERCEL-CRON-CHECKLIST.md` for schedules + Vercel setup.
         </p>
         <Card padding="default">
           <p className="text-xs text-ink-tertiary m-0">
             {process.env.CRON_SECRET
-              ? "CRON_SECRET is set — all routes accept Vercel Cron requests."
-              : "CRON_SECRET missing — cron routes will deny every request in production."}
+              ? "Scheduled jobs can run."
+              : "Scheduled jobs are blocked: their secret is not set."}
           </p>
         </Card>
       </div>
 
       <div>
-        <div className="label mb-2.5">Demo vs production</div>
+        <h2 className="section-title">Demo vs production</h2>
         <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft text-xs">
           <li className="px-4 py-3 flex justify-between">
             <span>ARCONIQUE_FORCE_MOCK</span>
@@ -270,7 +270,7 @@ export default async function DeploymentReadinessPage() {
 
       {fatals.length > 0 && (
         <p className="rounded-md border border-danger/40 bg-danger-weak text-danger p-3 text-xs">
-          {fatals.length} fatal env issue(s).  Fix before deploying.
+          {fatals.length} critical setting(s) missing. Fix them before releasing.
         </p>
       )}
       {warnings.length > 0 && fatals.length === 0 && (

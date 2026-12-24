@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import "server-only";
 
 import Link from "next/link";
@@ -134,7 +135,7 @@ export async function PhotoGallery({
                         <div className="truncate text-ink">{p.caption}</div>
                       )}
                       <div className="text-[10px] text-ink-tertiary">
-                        {new Date(p.photoTakenAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                        {showDate(p.photoTakenAt)}
                       </div>
                       {p.aiAnalyzedAt && (
                         <div className="text-[10px] text-accent">

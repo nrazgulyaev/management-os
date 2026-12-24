@@ -200,9 +200,7 @@ function UploadTab({ bankAccountId }: { bankAccountId: string | null }) {
           Drop a CSV, XLSX, XLS, or ODS file
         </p>
         <p className="text-xs text-ink-tertiary max-w-md leading-relaxed">
-          The first sheet is read; the first row is treated as the
-          header. Auto-mapping covers English + Russian column names
-          (date, дата, amount, сумма, etc.).
+          The first sheet is read and its first row is the header. Columns are recognised in English and Russian (date, дата, amount, сумма and so on).
         </p>
         <input
           type="file"

@@ -33,7 +33,7 @@ export default async function NewOwnerStayPage() {
           </p>
         </div>
         <Link href="/owner/stays" className="btn btn-secondary btn-sm">
-          ← My stays
+          My stays
         </Link>
       </div>
 

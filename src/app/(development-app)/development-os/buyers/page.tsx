@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -33,7 +34,7 @@ export default async function BuyersListPage() {
             <h1>Buyers</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -49,7 +50,7 @@ export default async function BuyersListPage() {
           </div>
           <h1>Villa buyers</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Buyers purchase specific villas. They have a separate workspace at /buyer-portal — RLS keeps their view scoped to own units + published reports only.
+            People who buy villas. In their own cabinet they see only their villas and published reports.
           </p>
         </div>
         <div className="actions">
@@ -71,7 +72,7 @@ export default async function BuyersListPage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Catalog</div>
+          <h2 className="section-title">Full list</h2>
           <Table>
             <THead>
               <TR>
@@ -99,7 +100,7 @@ export default async function BuyersListPage() {
                   <TD className="text-xs">{b.preferredLanguage}</TD>
                   <TD>
                     <HandoffBadge tone={KYC_TONE[b.kycStatus] ?? "soft"}>
-                      {b.kycStatus}
+                      {humanize(b.kycStatus)}
                     </HandoffBadge>
                   </TD>
                   <TD>

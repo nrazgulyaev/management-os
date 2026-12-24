@@ -1,5 +1,6 @@
 "use client";
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
@@ -248,8 +249,8 @@ export function UploadReportButton({ saved }: { saved: Partial<Record<Platform, 
                         {preview.lines.slice(0, 5).map((l) => (
                           <li key={l.rowNo} className="[overflow-wrap:anywhere]">
                             {l.code || "no code"} · {money(l.amountMinor, l.currency)}
-                            {l.paidOn ? ` · paid ${l.paidOn}` : ""}
-                            {l.checkIn ? ` · check-in ${l.checkIn}` : ""}
+                            {l.paidOn ? ` · paid ${showDate(l.paidOn)}` : ""}
+                            {l.checkIn ? ` · check-in ${showDate(l.checkIn)}` : ""}
                           </li>
                         ))}
                       </ul>

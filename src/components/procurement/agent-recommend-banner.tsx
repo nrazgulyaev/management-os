@@ -40,7 +40,7 @@ export function AgentRecommendBanner({
       )}
       {onAward && (
         <button type="button" className="btn btn-primary btn-sm" onClick={onAward}>
-          Award PO →
+          Award PO
         </button>
       )}
     </div>

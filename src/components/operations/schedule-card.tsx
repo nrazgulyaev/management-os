@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import { Badge } from "@/components/ui/badge";
 import { PriorityPill } from "./priority-pill";
 import { CalendarClock } from "lucide-react";
@@ -10,7 +11,7 @@ export function ScheduleCard({ schedule }: { schedule: PreventiveScheduleRow }) 
         <div className="flex items-center gap-2 flex-wrap">
           <Badge tone="outline">{schedule.frequency}</Badge>
           <PriorityPill priority={schedule.priority} />
-          {schedule.status !== "active" && <Badge tone="neutral">{schedule.status}</Badge>}
+          {schedule.status !== "active" && <Badge tone="neutral">{humanize(schedule.status)}</Badge>}
         </div>
         <div className="text-ink font-medium text-sm mt-2 flex items-center gap-2">
           <CalendarClock className="w-3.5 h-3.5 text-ink-tertiary" strokeWidth={1.75} />
@@ -25,7 +26,7 @@ export function ScheduleCard({ schedule }: { schedule: PreventiveScheduleRow }) 
       <div className="text-right shrink-0">
         <div className="text-xs text-ink-tertiary">Next due</div>
         <div className="font-mono tabular-nums text-sm text-ink mt-0.5">
-          {schedule.nextDueOn}
+          {showDate(schedule.nextDueOn)}
         </div>
         {schedule.assignedToName && (
           <div className="text-[11px] text-ink-tertiary mt-1 truncate max-w-[160px]">

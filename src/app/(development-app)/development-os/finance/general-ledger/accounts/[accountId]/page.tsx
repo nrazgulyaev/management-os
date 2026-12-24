@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -53,13 +54,13 @@ export default async function AccountLedgerPage({
               </Link>{" "}
               / Account
             </div>
-            <h1>Account ledger.</h1>
+            <h1>Account ledger</h1>
           </div>
         </div>
         <EmptyState
           title="The account ledger runs against the database"
           description="Database connection not configured. Contact support."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       </DevelopmentShell>
     );
@@ -103,7 +104,7 @@ export default async function AccountLedgerPage({
           </p>
           <div className="mt-2 flex gap-2">
             <HandoffBadge tone={TYPE_TONE[account.type] ?? "soft"}>
-              {account.type}
+              {humanize(account.type)}
             </HandoffBadge>
             <HandoffBadge tone="soft">
               {account.normalBalance}-normal
@@ -115,13 +116,13 @@ export default async function AccountLedgerPage({
             href="/development-os/finance/general-ledger"
             className="btn btn-secondary btn-sm"
           >
-            ← Trial balance
+            Trial balance
           </Link>
           <Link
             href="/development-os/finance/general-ledger/journal"
             className="btn btn-secondary btn-sm"
           >
-            Full journal →
+            Full journal
           </Link>
         </div>
       </div>
@@ -158,9 +159,7 @@ export default async function AccountLedgerPage({
         <Card padding="tight" className="mb-[18px]">
           <span className="label">
             Lines on this account span multiple currencies (
-            {[...currencies].join(", ")}) — amounts below are shown per line in
-            the entry currency; totals and the running balance sum raw minor
-            units without FX conversion.
+            {[...currencies].join(", ")}) — each line is in its own currency; totals add them up without conversion.
           </span>
         </Card>
       )}
@@ -205,7 +204,7 @@ export default async function AccountLedgerPage({
               {ledger.rows.map((r) => (
                 <tr key={r.lineId}>
                   <td className="mono text-[11px] text-[var(--ink-4)]">
-                    {r.entryDate}
+                    {showDate(r.entryDate)}
                   </td>
                   <td>
                     <div className="font-medium">{r.memo ?? "—"}</div>

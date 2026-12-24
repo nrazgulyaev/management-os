@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -49,7 +50,7 @@ export default async function TransactionDetailPage({
           eyebrow="Development OS · transactions"
           title="Transaction"
         />
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -188,12 +189,12 @@ export default async function TransactionDetailPage({
           <Field label="Project" value={proj ? proj.name : "—"} />
           <Field label="Counterparty" value={t.counterpartyName ?? "—"} />
           <Field label="External ref" value={t.externalReference ?? "—"} mono />
-          <Field label="Allocation type" value={t.allocationType} />
+          <Field label="Allocation type" value={humanize(t.allocationType)} />
           <Field
             label="Reconciled"
             value={
               t.reconciledAt
-                ? `${new Date(t.reconciledAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })} (${t.bankStatementLineRef ?? "—"})`
+                ? `${showDate(t.reconciledAt)} (${t.bankStatementLineRef ?? "—"})`
                 : "Pending"
             }
           />

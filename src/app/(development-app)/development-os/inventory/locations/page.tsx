@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -24,7 +25,7 @@ export default async function InventoryLocationsPage() {
             <h1>Warehouse locations</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -73,8 +74,7 @@ export default async function InventoryLocationsPage() {
       </header>
 
       <p className="text-ink-secondary text-sm max-w-3xl leading-relaxed">
-        Warehouses + sites + virtual buckets (in_transit, consumed, damaged,
-        returned). Stock balances are tracked per (item × location).
+        Warehouses, sites and places such as in transit or damaged. Stock is counted per item and location.
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -121,7 +121,7 @@ export default async function InventoryLocationsPage() {
                       <td className="font-mono text-xs">{l.locationCode}</td>
                       <td className="row-title">{l.displayName}</td>
                       <td>
-                        <HandoffBadge>{l.locationType}</HandoffBadge>
+                        <HandoffBadge>{humanize(l.locationType)}</HandoffBadge>
                       </td>
                       <td className="font-mono text-xs">
                         {l.projectId?.slice(0, 8) ?? "—"}

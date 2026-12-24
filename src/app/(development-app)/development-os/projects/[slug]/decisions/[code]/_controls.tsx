@@ -7,6 +7,7 @@
  * server enforces this too.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -57,7 +58,7 @@ export function DecisionLifecycleControls({
           ? "Superseded — see the replacement decision."
           : status === "reversed"
             ? "Reversed — no further lifecycle actions."
-            : `Status '${status}' — no lifecycle actions available.`}
+            : `Status '${humanize(status)}' — no lifecycle actions available.`}
       </span>
     );
   }
@@ -132,8 +133,7 @@ export function DecisionLifecycleControls({
           className="rounded border border-line-soft bg-surface p-3 space-y-2 max-w-2xl"
         >
           <p className="text-xs text-ink-secondary">
-            The replacement decision is logged and this decision is marked
-            superseded + linked to it — atomically.
+            The new decision is saved, and this one is marked as replaced and linked to it.
           </p>
           <label className="block text-sm">
             <span className="text-ink-secondary">Replacement title</span>

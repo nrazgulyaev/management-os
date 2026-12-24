@@ -132,7 +132,7 @@ export default async function BookingsCalendarPage({
         <div className="actions">
           {hasPermission(ctx, "channels.write") && <ToolSwitch tool="liveCalendar" on label="Try the new calendar" />}
           <Link href="/dashboard/bookings" className="btn btn-secondary btn-sm">
-            ← List
+            List
           </Link>
           <Link href="/dashboard/bookings/new-by-type" className="btn btn-secondary btn-sm">
             Book by type

@@ -90,7 +90,7 @@ export default async function OwnerStayDetail({
         </div>
         <div className="flex items-center gap-2">
           <Link href="/owner/stays" className="btn btn-secondary btn-sm">
-            ← My stays
+            My stays
           </Link>
           {CANCELLABLE.has(request.status) && (
             <OwnerCancelStayButton id={request.id} />

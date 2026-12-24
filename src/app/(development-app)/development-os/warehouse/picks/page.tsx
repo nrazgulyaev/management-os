@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, MapPin, Building2, Boxes } from "lucide-react";
@@ -51,7 +52,7 @@ export default async function WarehousePicksPage() {
         <EmptyState
           variant="error"
           title="Database not configured"
-          body="Set DATABASE_URL to load today's picks."
+          body="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -112,9 +113,7 @@ export default async function WarehousePicksPage() {
       </header>
 
       <p className="text-ink-secondary text-sm max-w-3xl leading-relaxed">
-        Stock leaving the warehouse for site teams today, grouped by
-        destination. Dispatch a pick below — it writes an issue movement and
-        decrements the source location balance atomically.
+        Stock leaving for the sites today, by destination. Dispatching reduces the balance right away.
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -188,7 +187,7 @@ export default async function WarehousePicksPage() {
                         {g.label}
                       </span>
                     </div>
-                    <HandoffBadge tone="soft">{g.kind}</HandoffBadge>
+                    <HandoffBadge tone="soft">{humanize(g.kind)}</HandoffBadge>
                   </div>
                   <div className="flex items-baseline gap-4">
                     <div>

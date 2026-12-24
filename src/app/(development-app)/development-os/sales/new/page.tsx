@@ -106,7 +106,6 @@ export default async function NewLeadPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Form</div>
         {db ? (
           <Card padding="default">
             <CaptureLeadForm projects={projectOptions} leadSources={sourceOptions} />
@@ -115,7 +114,7 @@ export default async function NewLeadPage() {
           <EmptyState
             title="Lead capture runs against the database"
             description="Database connection not configured. Contact support."
-            action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+            action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
           />
         )}
       </div>

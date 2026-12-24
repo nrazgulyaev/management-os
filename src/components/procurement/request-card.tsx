@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { PurchaseRequestStatusPill } from "./purchase-status-pill";
@@ -20,7 +21,7 @@ export function RequestCard({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-mono text-[11px] text-ink-tertiary">{request.requestCode}</span>
-          <Badge tone="outline">{request.priority}</Badge>
+          <Badge tone="outline">{humanize(request.priority)}</Badge>
           <span className="text-[11px] text-ink-tertiary">{request.lineCount} lines</span>
         </div>
         <div className="text-sm text-ink font-medium mt-2">{request.title}</div>

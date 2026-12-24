@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
@@ -22,7 +23,7 @@ export default async function MarketingConnectionsPage() {
             <h1>Connections</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -44,9 +45,7 @@ export default async function MarketingConnectionsPage() {
           <h1>Marketing connections</h1>
           <div className="label mt-2">{`${connections.length} connections · ${connections.filter((c) => c.status === "active").length} active`}</div>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Per-platform integration configuration. Credentials are encrypted at
-            rest via STAY_LINK_KMS_SECRET. Sync cadence: 6h for campaigns, 3h for
-            metrics, 1h for attribution.
+            Advertising and analytics accounts. Sign-in details are stored encrypted; campaigns update every 6 hours and figures every 3.
           </p>
         </div>
         <div className="actions">
@@ -68,11 +67,11 @@ export default async function MarketingConnectionsPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Connections</div>
+        <h2 className="section-title">Connections</h2>
         {connections.length === 0 ? (
           <EmptyState
             title="No marketing connections yet"
-            description="Click 'Connect provider' to wire GA4, Google Ads, Meta Pixel, Meta Ads, TikTok Ads, Mailchimp, or ConvertKit. Credentials persist on this organization."
+            description="Press Connect provider to add Google Analytics, Google Ads, Meta, TikTok, Mailchimp or ConvertKit."
           />
         ) : (
           <Table>
@@ -94,7 +93,7 @@ export default async function MarketingConnectionsPage() {
                       href={`/development-os/marketing/connections/${c.id}`}
                       className="text-stone-700 hover:text-stone-900 hover:underline"
                     >
-                      <HandoffBadge tone="soft">{c.provider}</HandoffBadge>
+                      <HandoffBadge tone="soft">{humanize(c.provider)}</HandoffBadge>
                     </Link>
                   </TD>
                   <TD className="text-xs">
@@ -117,18 +116,16 @@ export default async function MarketingConnectionsPage() {
                               : "soft"
                       }
                     >
-                      {c.status}
+                      {humanize(c.status)}
                     </HandoffBadge>
                   </TD>
                   <TD className="text-xs text-ink-secondary">
                     {c.lastSyncedAt
-                      ? new Date(c.lastSyncedAt)
-                          .toISOString()
-                          .slice(0, 16)
-                          .replace("T", " ")
+                      ? showMoment(new Date(c.lastSyncedAt)
+                          )
                       : "—"}
                   </TD>
-                  <TD className="text-xs">{c.lastSyncStatus ?? "—"}</TD>
+                  <TD className="text-xs">{humanize(c.lastSyncStatus) ?? "—"}</TD>
                   <TD className="text-right tabular-nums">
                     {c.lastSyncRecordsPulled ?? "—"}
                   </TD>

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { stayMoment } from "@/lib/stay-dates";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -161,7 +162,7 @@ export default async function RequestDetailPage({
                 {detail.status.replace("_", " ")}
               </Badge>
               <Badge tone={PRIORITY_TONES[detail.priority] ?? "neutral"}>
-                {detail.priority}
+                {humanize(detail.priority)}
               </Badge>
             </span>
           </div>
@@ -339,7 +340,7 @@ export default async function RequestDetailPage({
           href={`/stay/${token}/concierge`}
           className="self-start text-xs text-ink hover:underline underline-offset-4"
         >
-          Back to Concierge AI →
+          Back to Concierge AI
         </Link>
       </div>
     </StayShell>

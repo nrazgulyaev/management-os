@@ -45,7 +45,7 @@ export default async function ChannelCalendarPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -163,7 +163,7 @@ export default async function ChannelCalendarPage({
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Calendar</div>
+          <h2 className="section-title">Calendar</h2>
           <p className="text-[13px] text-ink-3 mb-3 max-w-[680px]">
             Each colored bar is one reservation, positioned across its date
             span. Click any bar for the unified detail page.
@@ -329,21 +329,21 @@ function ReservationBar({
 function channelClass(c: ChannelName): string {
   switch (c) {
     case "booking_com":
-      return "bg-blue-100 text-blue-900";
+      return "bg-info-weak text-info";
     case "airbnb":
       return "bg-pink-100 text-pink-900";
     case "trip_com":
-      return "bg-orange-100 text-orange-900";
+      return "bg-warning-weak text-warning";
     case "agoda":
-      return "bg-purple-100 text-purple-900";
+      return "bg-info-weak text-info";
     case "expedia":
-      return "bg-yellow-100 text-yellow-900";
+      return "bg-warning-weak text-warning";
     case "vrbo":
-      return "bg-green-100 text-green-900";
+      return "bg-success-weak text-success";
     case "hotels_com":
-      return "bg-rose-100 text-rose-900";
+      return "bg-danger-weak text-danger";
     case "direct":
-      return "bg-stone-100 text-stone-900";
+      return "bg-muted text-ink";
   }
 }
 

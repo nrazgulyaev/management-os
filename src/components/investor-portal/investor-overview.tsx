@@ -3,6 +3,7 @@
  * Presentational only: the page loads the data (scoped to the signed-in
  * investor) and passes it in.
  */
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { PortalBadge } from "@/components/investor-portal/portal-primitives";
 import { Ring } from "@/components/dashboard/overview-charts";
@@ -185,7 +186,7 @@ export function InvestorOverview({
               <div className="text-[12px] text-ink-tertiary mt-0.5">Committed vs drawn</div>
             </div>
             <Link href="/investor-portal/capital" className="text-[13px] text-accent hover:underline inline-flex items-center min-h-[44px]">
-              Ledger →
+              Ledger
             </Link>
           </div>
           <div className="flex flex-wrap items-center gap-5">
@@ -215,7 +216,7 @@ export function InvestorOverview({
                 {dists.length} {dists.length === 1 ? "payment" : "payments"} received
               </span>
             </span>
-            <span className="text-[13px] text-accent">View →</span>
+            <span className="text-[13px] text-accent">View</span>
           </Link>
         </div>
       </div>
@@ -230,7 +231,7 @@ export function InvestorOverview({
             </div>
           </div>
           <Link href="/investor-portal/costs" className="text-[13px] text-accent hover:underline inline-flex items-center min-h-[44px]">
-            All costs →
+            All costs
           </Link>
         </div>
         {interest.length === 0 ? (
@@ -322,7 +323,7 @@ export function InvestorOverview({
               <div className="text-[12px] text-ink-tertiary mt-0.5">Commitments, capital calls and payouts</div>
             </div>
             <Link href="/investor-portal/capital" className="text-[13px] text-accent hover:underline inline-flex items-center min-h-[44px]">
-              Full ledger →
+              Full ledger
             </Link>
           </div>
           {ledger.length === 0 ? (
@@ -331,11 +332,11 @@ export function InvestorOverview({
             <ul className="divide-y divide-line-soft m-0 p-0 list-none">
               {ledger.map((e, i) => (
                 <li key={`${e.eventType}-${e.id}-${i}`} className="py-3 flex items-center gap-3.5">
-                  <PortalBadge tone={EVENT_TONE[e.eventType]}>{e.eventType}</PortalBadge>
+                  <PortalBadge tone={EVENT_TONE[e.eventType]}>{humanize(e.eventType)}</PortalBadge>
                   <div className="flex-1 min-w-0">
                     <div className="text-[13.5px] truncate">{e.narrative}</div>
                     <div className="text-[11.5px] text-ink-tertiary">
-                      {e.projectName ?? "—"} · {e.date}
+                      {e.projectName ?? "—"} · {showDate(e.date)}
                     </div>
                   </div>
                   <div
@@ -358,7 +359,7 @@ export function InvestorOverview({
               <div className="text-[12px] text-ink-tertiary mt-0.5">Construction activity on your projects</div>
             </div>
             <Link href="/investor-portal/construction" className="text-[13px] text-accent hover:underline inline-flex items-center min-h-[44px]">
-              Full view →
+              Full view
             </Link>
           </div>
           {construction.length === 0 ? (
@@ -370,7 +371,7 @@ export function InvestorOverview({
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-[13.5px] font-medium truncate">{c.projectName}</span>
                     <span className="text-[11.5px] text-ink-tertiary whitespace-nowrap">
-                      {c.latestReportDate ? `Last report ${c.latestReportDate}` : "No reports yet"}
+                      {c.latestReportDate ? `Last report ${showDate(c.latestReportDate)}` : "No reports yet"}
                     </span>
                   </div>
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-2 mt-2.5">

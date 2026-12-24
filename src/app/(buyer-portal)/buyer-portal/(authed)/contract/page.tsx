@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
@@ -69,9 +70,9 @@ function MilestoneRow({ m }: { m: BuyerContractMilestone }) {
             </span>
           </div>
           <div className="mt-1 text-xs text-ink-tertiary">
-            {m.expectedDueDate ? `Due ${m.expectedDueDate}` : "No due date"}
+            {m.expectedDueDate ? `Due ${showDate(m.expectedDueDate)}` : "No due date"}
             {m.status === "paid" && m.paidAt && (
-              <> · paid {m.paidAt.toISOString().slice(0, 10)}</>
+              <> · paid {showDate(m.paidAt)}</>
             )}
           </div>
           {/* Per-milestone invoice (operator-issued, due/paid). */}
@@ -83,10 +84,10 @@ function MilestoneRow({ m }: { m: BuyerContractMilestone }) {
               <span
                 className={`text-[11px] px-2 py-0.5 rounded-full border capitalize ${INVOICE_PILL[m.invoice.state]}`}
               >
-                {m.invoice.state}
+                {humanize(m.invoice.state)}
               </span>
               <span className="text-[11px] text-ink-tertiary">
-                due {m.invoice.dueDate}
+                due {showDate(m.invoice.dueDate)}
               </span>
             </div>
           )}
@@ -151,12 +152,12 @@ function EnvelopeList({ envelopes }: { envelopes: BuyerEnvelope[] }) {
             </div>
             {e.status === "signed" && e.signedAt && (
               <div className="mt-1 break-all text-ink-tertiary">
-                Signed by {e.typedName} on {e.signedAt.toISOString().slice(0, 10)} · document fingerprint (SHA-256){" "}
+                Signed by {e.typedName} on {showDate(e.signedAt)} · document fingerprint{" "}
                 <span className="font-mono">{e.documentHash}</span>
               </div>
             )}
             {e.actionable && (
-              <div className="mt-1 text-ink-tertiary">Valid until {e.expiresAt.toISOString().slice(0, 10)}.</div>
+              <div className="mt-1 text-ink-tertiary">Valid until {showDate(e.expiresAt)}.</div>
             )}
           </li>
         ))}
@@ -212,7 +213,7 @@ export default async function BuyerContractPage() {
                       {c.villaLabel}
                     </h3>
                     <p className="text-xs text-ink-tertiary">
-                      Contract dated {c.contractDate}
+                      Contract dated {showDate(c.contractDate)}
                     </p>
                   </div>
                   <span
@@ -250,7 +251,7 @@ export default async function BuyerContractPage() {
                         <span className="text-ink-secondary">
                           {c.signerName}
                         </span>{" "}
-                        on {c.signedByYouAt.toISOString().slice(0, 10)}
+                        on {showDate(c.signedByYouAt)}
                       </div>
                     )}
                   </div>
@@ -286,7 +287,7 @@ export default async function BuyerContractPage() {
                     <p className="text-xs text-success">
                       This contract is fully signed.
                       {c.fullySignedAt
-                        ? ` Completed ${c.fullySignedAt.toISOString().slice(0, 10)}.`
+                        ? ` Completed ${showDate(c.fullySignedAt)}.`
                         : ""}
                     </p>
                   )}
@@ -309,7 +310,7 @@ export default async function BuyerContractPage() {
                       href="/buyer-portal/payments"
                       className="text-xs text-ink-secondary hover:text-ink hover:underline"
                     >
-                      Make a payment →
+                      Make a payment
                     </Link>
                   </div>
                   {c.milestones.length === 0 ? (

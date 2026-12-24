@@ -95,7 +95,7 @@ export function CreateOrganizationModalForm() {
           setError(null);
         }}
         title="Create organization"
-        description="Provision a new tenant. The organization code is the durable tenant key (UPPER_SNAKE_CASE) — it cannot be changed later."
+        description="Create a new customer. The company code can't be changed later."
         size="md"
       >
         <form
@@ -111,7 +111,7 @@ export function CreateOrganizationModalForm() {
             <Field
               label="Organization code"
               required
-              hint="UPPER_SNAKE_CASE, e.g. ENSO_CAPITAL"
+              hint="Capital letters, e.g. ENSO_CAPITAL"
             >
               <input
                 name="organizationCode"

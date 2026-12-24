@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -40,7 +41,7 @@ export default async function JobRunDetail({
           </div>
           <h1>{run.jobKey}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            {run.triggerType} run · {run.startedAt.slice(0, 16).replace("T", " ")}
+            {humanize(run.triggerType)} run · {run.startedAt.slice(0, 16).replace("T", " ")}
           </p>
         </div>
         <div className="actions">
@@ -54,7 +55,7 @@ export default async function JobRunDetail({
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
           <Stat
             label="Trigger"
-            value={<HandoffBadge>{run.triggerType}</HandoffBadge>}
+            value={<HandoffBadge>{humanize(run.triggerType)}</HandoffBadge>}
           />
           <Stat label="Status" value={<JobStatusPill status={run.status} />} />
           <Stat

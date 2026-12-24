@@ -120,7 +120,7 @@ export function MaintenanceTicketForm({
         </div>
 
         <div className="grid grid-cols-3 gap-4">
-          <Field label="Estimated cost (minor units)" hint="e.g. USD 12.34 → 1234">
+          <Field label="Estimated cost (in cents)" hint="e.g. USD 12.34 → 1234">
             <input type="number" name="estimatedCostMinor" min={0} className={inputCls} />
           </Field>
           <Field label="Currency">

@@ -111,7 +111,7 @@ export default async function AccountingDeskPage({
             <h1>Accounting</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -206,9 +206,7 @@ export default async function AccountingDeskPage({
           </div>
           <h1>Accounting desk</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Balance sheet, income statement, AP/AR aging, and bank
-            reconciliation — all derived from the double-entry general ledger.
-            Money is held in minor units; statements tie to the trial balance.
+            Balance sheet, profit and loss, open invoices and bank reconciliation, all from the general ledger.
           </p>
         </div>
         <div className="actions">
@@ -225,7 +223,7 @@ export default async function AccountingDeskPage({
       <FinanceTabs />
 
       <div>
-        <div className="label mb-2.5">Period controls</div>
+        <h2 className="section-title">Period controls</h2>
         <Card padding="default">
           <form method="get" className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 text-xs text-ink-secondary">
@@ -263,7 +261,7 @@ export default async function AccountingDeskPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Statement of financial position</div>
+        <h2 className="section-title">Statement of financial position</h2>
         <Card padding="default">
           {!bs ? (
             <EmptyState title="Balance sheet unavailable" description="No posted journal entries yet, or the query timed out." />
@@ -303,7 +301,7 @@ export default async function AccountingDeskPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Statement of operations</div>
+        <h2 className="section-title">Statement of operations</h2>
         <Card padding="default">
           {!pl ? (
             <EmptyState title="Income statement unavailable" description="No posted journal entries in this period, or the query timed out." />
@@ -328,7 +326,7 @@ export default async function AccountingDeskPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Receivables</div>
+        <h2 className="section-title">Receivables</h2>
         {!arAging ? (
           <Card padding="default">
             <EmptyState title="AR aging unavailable" description="No open receivables, or the query timed out." />
@@ -343,7 +341,7 @@ export default async function AccountingDeskPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Payables</div>
+        <h2 className="section-title">Payables</h2>
         {!apAging ? (
           <Card padding="default">
             <EmptyState title="AP aging unavailable" description="No open payables, or the query timed out." />
@@ -360,7 +358,7 @@ export default async function AccountingDeskPage({
             href="/development-os/finance/statement-import"
             className="btn btn-secondary btn-sm"
           >
-            Import bank statement →
+            Import bank statement
           </Link>
         </div>
         <ReconciliationMatcher

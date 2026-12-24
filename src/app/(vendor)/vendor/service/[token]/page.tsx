@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { Badge } from "@/components/ui/badge";
@@ -146,14 +147,14 @@ export default async function VendorPortalPage({
         <section className="flex flex-col gap-3">
           <SectionHead eyebrow="Schedule" title="When" />
           <dl className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-            <Pair label="Date" value={view.schedule.requestedDate ?? "—"} />
+            <Pair label="Date" value={showDate(view.schedule.requestedDate)} />
             <Pair label="Time" value={view.schedule.requestedTime ?? "—"} />
             <Pair
               label="Scheduled (UTC)"
               value={view.schedule.scheduledFor ?? "—"}
               mono
             />
-            <Pair label="ETA (UTC)" value={view.schedule.etaAt ?? "—"} mono />
+            <Pair label="ETA (UTC)" value={showDate(view.schedule.etaAt)} mono />
           </dl>
         </section>
 

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { Badge } from "@/components/ui/badge";
 
 const FEED_TONES: Record<string, "neutral" | "warning" | "info" | "success" | "danger"> = {
@@ -29,7 +30,7 @@ const CONFLICT_STATUS_TONES: Record<
 };
 
 export function FeedStatusPill({ status }: { status: string }) {
-  return <Badge tone={FEED_TONES[status] ?? "neutral"}>{status}</Badge>;
+  return <Badge tone={FEED_TONES[status] ?? "neutral"}>{humanize(status)}</Badge>;
 }
 
 export function CalendarConflictPill({ status }: { status: string }) {

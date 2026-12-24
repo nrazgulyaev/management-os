@@ -101,7 +101,7 @@ export function BankConnectionActions({
 
   if (isArchived) {
     return (
-      <span className="text-xs text-stone-500">
+      <span className="text-xs text-ink-tertiary">
         Connection archived — create a fresh one to reconnect.
       </span>
     );
@@ -115,7 +115,7 @@ export function BankConnectionActions({
             type="button"
             onClick={runTest}
             disabled={pending}
-            className="text-sm px-3 py-1.5 rounded border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-50"
+            className="text-sm px-3 py-1.5 rounded border border-line-strong bg-white hover:bg-muted disabled:opacity-50"
           >
             {pending ? "…" : "Test connection"}
           </button>
@@ -128,24 +128,24 @@ export function BankConnectionActions({
                 ? "Connection must be active before syncing"
                 : undefined
             }
-            className="text-sm px-3 py-1.5 rounded border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-50"
+            className="text-sm px-3 py-1.5 rounded border border-line-strong bg-white hover:bg-muted disabled:opacity-50"
           >
             Sync now
           </button>
         </>
       )}
       {!supportsAutoSync && (
-        <span className="text-xs text-stone-500">
+        <span className="text-xs text-ink-tertiary">
           {provider === "manual"
             ? "Manual account — transactions land via CSV upload."
-            : "CSV-only provider — upload statements via /finance/transactions."}
+            : "This bank works with files: upload its statements in Transactions."}
         </span>
       )}
       <button
         type="button"
         onClick={runDisconnect}
         disabled={pending}
-        className="text-sm px-3 py-1.5 rounded border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:opacity-50"
+        className="text-sm px-3 py-1.5 rounded border border-danger/30 bg-white text-danger hover:bg-danger-weak disabled:opacity-50"
       >
         Disconnect
       </button>
@@ -153,10 +153,10 @@ export function BankConnectionActions({
         <span
           className={`text-xs ${
             message.kind === "err"
-              ? "text-red-600"
+              ? "text-danger"
               : message.kind === "warn"
-                ? "text-amber-600"
-                : "text-emerald-700"
+                ? "text-warning"
+                : "text-success"
           }`}
         >
           {message.text}

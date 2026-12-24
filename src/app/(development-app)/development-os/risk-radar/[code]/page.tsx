@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -70,7 +71,7 @@ export default async function RiskAlertDetailPage({
           </div>
           <h1>{alert.title}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`${alert.alertCategory} · detected ${new Date(alert.detectedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}`}
+            {`${humanize(alert.alertCategory)} · detected ${showMoment(alert.detectedAt)}`}
           </p>
         </div>
         <div className="actions">
@@ -82,13 +83,13 @@ export default async function RiskAlertDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <Card padding="default">
           <div className="flex gap-2">
             <HandoffBadge tone={SEVERITY_TONE[alert.severity] ?? "soft"}>
-              severity: {alert.severity}
+              severity: {humanize(alert.severity)}
             </HandoffBadge>
-            <HandoffBadge tone="info">status: {alert.status}</HandoffBadge>
+            <HandoffBadge tone="info">status: {humanize(alert.status)}</HandoffBadge>
             {alert.confidenceLevel && (
               <HandoffBadge tone="soft">confidence: {alert.confidenceLevel}</HandoffBadge>
             )}
@@ -109,7 +110,7 @@ export default async function RiskAlertDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Description</div>
+        <h2 className="section-title">Description</h2>
         <Card padding="default">
           <p className="text-sm leading-relaxed">{alert.description}</p>
         </Card>
@@ -117,7 +118,7 @@ export default async function RiskAlertDetailPage({
 
       {alert.detectedPattern && (
         <div>
-          <div className="label mb-2.5">Pattern</div>
+          <h2 className="section-title">Pattern</h2>
           <Card padding="default">
             <code className="text-xs bg-muted/40 px-2 py-1 rounded">
               {alert.detectedPattern}
@@ -128,7 +129,7 @@ export default async function RiskAlertDetailPage({
 
       {alert.recommendedAction && (
         <div>
-          <div className="label mb-2.5">Recommended action</div>
+          <h2 className="section-title">Recommended action</h2>
           <Card padding="default">
             <p className="text-sm leading-relaxed">{alert.recommendedAction}</p>
           </Card>
@@ -136,7 +137,7 @@ export default async function RiskAlertDetailPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Similar risks</div>
+        <h2 className="section-title">Similar risks</h2>
         {similar.length === 0 ? (
           <EmptyState
             title="No similar risks yet"
@@ -169,13 +170,13 @@ export default async function RiskAlertDetailPage({
                   </TD>
                   <TD>
                     <HandoffBadge tone={SEVERITY_TONE[s.severity] ?? "soft"}>
-                      {s.severity}
+                      {humanize(s.severity)}
                     </HandoffBadge>
                   </TD>
                   <TD>
-                    <HandoffBadge tone="soft">{s.status}</HandoffBadge>
+                    <HandoffBadge tone="soft">{humanize(s.status)}</HandoffBadge>
                   </TD>
-                  <TD>{new Date(s.detectedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}</TD>
+                  <TD>{showDate(s.detectedAt)}</TD>
                   <TD className="max-w-xs">
                     <span className="text-xs text-ink-secondary line-clamp-2">
                       {s.resolutionNotes ??
@@ -191,7 +192,7 @@ export default async function RiskAlertDetailPage({
 
       {alert.notes && (
         <div>
-          <div className="label mb-2.5">Mitigation plan</div>
+          <h2 className="section-title">Mitigation plan</h2>
           <Card padding="default">
             <pre className="text-sm whitespace-pre-wrap leading-relaxed bg-muted/20 p-3 rounded">
               {alert.notes}
@@ -202,7 +203,7 @@ export default async function RiskAlertDetailPage({
 
       {alert.aiReasoning && (
         <div>
-          <div className="label mb-2.5">AI reasoning</div>
+          <h2 className="section-title">AI reasoning</h2>
           <Card padding="default">
             <pre className="text-xs whitespace-pre-wrap leading-relaxed bg-muted/30 p-3 rounded">
               {alert.aiReasoning}
@@ -213,7 +214,7 @@ export default async function RiskAlertDetailPage({
 
       {alert.affectedEntities != null && (
         <div>
-          <div className="label mb-2.5">Affected entities</div>
+          <h2 className="section-title">Affected entities</h2>
           <Card padding="default">
             <pre className="text-xs whitespace-pre-wrap font-mono bg-muted/30 p-3 rounded">
               {JSON.stringify(alert.affectedEntities as unknown, null, 2)}
@@ -224,7 +225,7 @@ export default async function RiskAlertDetailPage({
 
       {alert.supportingData != null && (
         <div>
-          <div className="label mb-2.5">Supporting data</div>
+          <h2 className="section-title">Supporting data</h2>
           <Card padding="default">
             <pre className="text-xs whitespace-pre-wrap font-mono bg-muted/30 p-3 rounded">
               {JSON.stringify(alert.supportingData as unknown, null, 2)}
@@ -235,10 +236,10 @@ export default async function RiskAlertDetailPage({
 
       {alert.resolvedAt && (
         <div>
-          <div className="label mb-2.5">Resolution</div>
+          <h2 className="section-title">Resolution</h2>
           <Card padding="default">
             <p className="text-sm">
-              Resolved at {new Date(alert.resolvedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}.
+              Resolved at {showMoment(alert.resolvedAt)}.
             </p>
             {alert.resolutionNotes && (
               <p className="text-sm text-ink-secondary mt-2">

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import { GlassStat } from "@/components/layout/portal-page-header";
 import { StaffHero } from "@/components/dashboard/staff-hero";
 import * as React from "react";
@@ -97,7 +98,7 @@ export default async function SiteSupervisorPage() {
             Daily reports · {reports.length === 0 ? "none yet" : `last ${reports.length}`}
           </h2>
           <span className="mono ml-auto text-[11px] text-ink-3">
-            {new Date().toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+            {showDate(new Date())}
           </span>
         </div>
 
@@ -111,7 +112,7 @@ export default async function SiteSupervisorPage() {
             {reports.map((r) => (
               <React.Fragment key={r.id}>
                 <div className="mono text-[11px] text-ink-3 pt-1">
-                  {r.reportDate}
+                  {showDate(r.reportDate)}
                 </div>
                 <div className="px-3.5 py-2.5 border border-line rounded-[10px] bg-bg-3">
                   <div className="text-[14px] font-medium">
@@ -120,7 +121,7 @@ export default async function SiteSupervisorPage() {
                   </div>
                   <div className="text-[12px] text-ink-3 mt-0.5">
                     {r.reporterName ?? "—"}
-                    {r.reporterRole ? ` · ${r.reporterRole}` : ""}
+                    {r.reporterRole ? ` · ${humanize(r.reporterRole)}` : ""}
                     {r.workersPresent > 0 ? ` · ${r.workersPresent} workers` : ""}
                     {r.weatherConditions ? (
                       <>
@@ -238,7 +239,7 @@ export default async function SiteSupervisorPage() {
                   <tr key={q.id}>
                     <td className="max-w-[220px] text-[12px]">{q.issueTitle}</td>
                     <td className="mono">{q.villaCode ?? "—"}</td>
-                    <td className="mono">{q.inspectionDate}</td>
+                    <td className="mono">{showDate(q.inspectionDate)}</td>
                     <td className="num">{q.inspectionNumber}</td>
                     <td>
                       <HandoffBadge tone={q.result === "passed" ? "ok" : q.result === "failed" ? "danger" : "warn"}>
@@ -276,10 +277,10 @@ export default async function SiteSupervisorPage() {
                     <div className="flex items-center gap-2 mb-1">
                       <HandoffBadge tone={sevTone}>{s.severity.replace(/_/g, " ")}</HandoffBadge>
                       <span className="mono text-[10px] text-ink-3">
-                        {s.category} · {s.incidentDate}
+                        {humanize(s.category)} · {showDate(s.incidentDate)}
                       </span>
                       <span className="ml-auto">
-                        <HandoffBadge>{s.status}</HandoffBadge>
+                        <HandoffBadge>{humanize(s.status)}</HandoffBadge>
                       </span>
                     </div>
                     <p className="m-0 text-[12.5px] text-ink-2 leading-[1.4]">

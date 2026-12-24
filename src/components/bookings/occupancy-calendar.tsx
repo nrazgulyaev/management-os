@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize, showDate } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
 import { Card } from "@/components/dashboard/primitives";
@@ -165,7 +166,7 @@ export function OccupancyCalendar({
                             : ""
                         }`}
                       >
-                        {d.day}
+                        {showDate(d.day)}
                       </div>
                     </div>
                   ))}
@@ -286,7 +287,7 @@ export function OccupancyCalendar({
           </div>
           <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full mono text-[9.5px] uppercase tracking-wider bg-cream-warm/15">
             {tipStatus}
-            {tip.block.channel ? ` · ${tip.block.channel}` : ""}
+            {tip.block.channel ? ` · ${humanize(tip.block.channel)}` : ""}
           </span>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listGuestStayTokens } from "@/features/guest-stays/services";
@@ -31,9 +32,7 @@ export default async function TokensListPage({
           </div>
           <h1>Guest stay tokens</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            One token per booking → /stay/[token]. We store the SHA-256 hash
-            only; the prefix is for admin display. Issue/revoke from a booking's
-            guest-stay panel.
+            One personal link per booking. Create or cancel it from the booking page.
           </p>
         </div>
       </div>
@@ -58,7 +57,7 @@ export default async function TokensListPage({
         ))}
       </div>
       <div>
-        <div className="label mb-2.5">Tokens</div>
+        <h2 className="section-title">Tokens</h2>
         {rows.length === 0 ? (
           <Card padding="default">
             <p className="empty-note">None.</p>
@@ -89,7 +88,7 @@ export default async function TokensListPage({
                     </td>
                     <td>
                       <HandoffBadge tone={STATUS_TONES[r.status] ?? "soft"}>
-                        {r.status}
+                        {humanize(r.status)}
                       </HandoffBadge>
                     </td>
                     <td className="num text-ink-3">
@@ -108,7 +107,7 @@ export default async function TokensListPage({
                         href={`/dashboard/guest-stays/tokens/${r.id}`}
                         className="text-xs text-ink hover:text-terra"
                       >
-                        Detail →
+                        Detail
                       </Link>
                     </td>
                   </tr>

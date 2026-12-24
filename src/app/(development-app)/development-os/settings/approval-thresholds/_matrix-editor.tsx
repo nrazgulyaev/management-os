@@ -9,6 +9,7 @@
  * director-role gate is enforced server-side regardless of this island).
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Table, THead, TBody, TR, TH, TD, TDNum } from "@/components/ui/table";
@@ -161,7 +162,7 @@ export function ApprovalMatrixEditor({ rows }: { rows: ThresholdRow[] }) {
       ) : (
         Array.from(byType.entries()).map(([type, typeRows]) => (
           <div key={type} className="mb-6">
-            <div className="label mb-2.5">{type}</div>
+            <h2 className="section-title">{humanize(type)}</h2>
             <p className="text-[13px] text-ink-3 mb-2.5">
               {typeRows.length} tier{typeRows.length === 1 ? "" : "s"}
             </p>
@@ -185,7 +186,7 @@ export function ApprovalMatrixEditor({ rows }: { rows: ThresholdRow[] }) {
                     <TD className="text-xs">{r.currency}</TD>
                     <TD>
                       <HandoffBadge tone={ROLE_TONE[r.requiredRole] ?? "soft"}>
-                        {r.requiredRole}
+                        {humanize(r.requiredRole)}
                       </HandoffBadge>
                     </TD>
                     <TDNum>{r.requiredApproverCount}</TDNum>
@@ -429,7 +430,7 @@ function ThresholdModal({
             </L>
           </div>
           {err && (
-            <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-xs text-danger">
               {err}
             </div>
           )}

@@ -91,12 +91,12 @@ export function WebhookModalForm() {
     <>
       <Button onClick={() => setOpen(true)} data-testid="webhook-subscribe-trigger">
         <Plus className="w-4 h-4" strokeWidth={1.75} />
-        Subscribe webhook
+        Add event link
       </Button>
       <EntityModal
         open={open}
         onClose={handleClose}
-        title={generated ? "Webhook subscribed" : "Subscribe webhook"}
+        title={generated ? "Event link added" : "Add event link"}
         description={
           generated
             ? "Save this signing secret — it won't be shown again. Use it to verify the X-Arconique-Signature header on inbound deliveries."
@@ -143,7 +143,7 @@ export function WebhookModalForm() {
                 {error}
               </div>
             )}
-            <Field label="Webhook label" required hint="Human-readable purpose">
+            <Field label="Name of the link" required hint="Human-readable purpose">
               <input
                 name="webhookLabel"
                 required
@@ -155,7 +155,7 @@ export function WebhookModalForm() {
             <Field
               label="Endpoint URL"
               required
-              hint="HTTPS recommended. POSTs JSON with event payloads."
+              hint="Events are sent to this address. Use https."
             >
               <input
                 name="endpointUrl"
@@ -186,7 +186,7 @@ export function WebhookModalForm() {
                 Cancel
               </Button>
               <SubmitButton disabled={pending} pendingLabel="Subscribing…">
-                Subscribe webhook
+                Add event link
               </SubmitButton>
             </div>
           </form>

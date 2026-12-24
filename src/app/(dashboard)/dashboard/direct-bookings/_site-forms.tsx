@@ -166,7 +166,7 @@ export function CouponModalButton({ villas, currencies }: { villas: VillaOption[
   return (
     <>
       <button type="button" className="btn btn-accent btn-sm" data-testid="coupon-add-trigger" onClick={() => setOpen(true)}>
-        + New coupon
+        New coupon
       </button>
       {open && <CouponModal villas={villas} currencies={currencies} close={() => setOpen(false)} />}
     </>
@@ -251,7 +251,7 @@ export function OfferModalButton({ villas, today }: { villas: VillaOption[]; tod
   return (
     <>
       <button type="button" className="btn btn-accent btn-sm" data-testid="offer-add-trigger" onClick={() => setOpen(true)}>
-        + New offer
+        New offer
       </button>
       {open && <OfferModal villas={villas} today={today} close={() => setOpen(false)} />}
     </>

@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -133,7 +134,7 @@ export default async function BoqLineDetailPage({
           <tbody>
             {actuals.map((a) => (
               <tr key={a.id}>
-                <td className="mono">{a.recordedAt}</td>
+                <td className="mono">{showDate(a.recordedAt)}</td>
                 <td className="num mono">{a.qtyActual.toLocaleString()}</td>
                 <td className="num mono">${a.rateActual.toFixed(2)}</td>
                 <td className="num mono">

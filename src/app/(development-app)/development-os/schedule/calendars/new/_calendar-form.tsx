@@ -133,7 +133,7 @@ export function CalendarForm({
           ))}
         </div>
       </div>
-      {err && <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{err}</div>}
+      {err && <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-xs text-danger">{err}</div>}
       <div className="flex items-center gap-2">
         <Button type="submit" disabled={pending}>{pending ? "Creating…" : "Create calendar"}</Button>
       </div>

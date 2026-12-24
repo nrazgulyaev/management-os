@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listOwnerBookingSummariesForOrg } from "@/features/owner-bookings/services";
@@ -14,7 +15,7 @@ import {
 import { requireCabinetAccess } from "@/features/keystone/access";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
 
-export const metadata = { title: "Owner booking projection" };
+export const metadata = { title: "Bookings as owners see them" };
 export const dynamic = "force-dynamic";
 
 const STATUS_TONES: Record<
@@ -45,13 +46,11 @@ export default async function AdminOwnerBookingProjectionPage() {
         <div className="left">
           <div className="crumb">
             <Link href="/dashboard/owner-intelligence">Owner intelligence</Link>{" "}
-            / <span>Booking projection</span>
+            / <span>Bookings shown to owners</span>
           </div>
-          <h1>Owner booking projection</h1>
+          <h1>Bookings as owners see them</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Owner-safe projection table that backs /owner/bookings,
-            /owner/calendar, and /owner/revenue. Rebuild after manual booking
-            edits or finance reconciliation events.
+            What owners see in bookings, calendar and revenue. Rebuild after correcting a booking or a payment.
           </p>
         </div>
         <div className="actions">
@@ -59,10 +58,9 @@ export default async function AdminOwnerBookingProjectionPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">
-          {summaries.length} projection rows · sorted by check-in (most recent
-          first). Statement linkage shown when issued/approved/paid.
-        </div>
+        <h2 className="section-title">
+          {summaries.length} bookings, latest check-in first. The linked statement shows once it is issued.
+        </h2>
         <Card padding="none" overflowHidden>
           <table className="data">
             <thead>
@@ -96,7 +94,7 @@ export default async function AdminOwnerBookingProjectionPage() {
                     </HandoffBadge>
                   </td>
                   <td className="mono text-xs">
-                    {s.checkIn} → {s.checkOut}
+                    {showDate(s.checkIn)} → {showDate(s.checkOut)}
                   </td>
                   <td className="num mono text-xs">
                     {s.revenuePosted && s.ownerRevenueMinor !== null && s.currency
@@ -111,7 +109,7 @@ export default async function AdminOwnerBookingProjectionPage() {
                         href={s.statementHref}
                         className="text-ink hover:underline underline-offset-4"
                       >
-                        Open →
+                        Open
                       </Link>
                     ) : s.revenuePosted ? (
                       <span className="text-info">Posted</span>
@@ -121,9 +119,8 @@ export default async function AdminOwnerBookingProjectionPage() {
                   </td>
                   <td className="text-[11px] text-ink-tertiary">
                     {s.sourceUpdatedAt
-                      ? new Date(s.sourceUpdatedAt)
-                          .toISOString()
-                          .slice(0, 10)
+                      ? showDate(new Date(s.sourceUpdatedAt)
+                          )
                       : "—"}
                   </td>
                   <td>
@@ -142,7 +139,7 @@ export default async function AdminOwnerBookingProjectionPage() {
                       href={`/dashboard/owner-intelligence/bookings/${s.id}`}
                       className="text-xs text-ink hover:underline underline-offset-4"
                     >
-                      Open →
+                      Open
                     </Link>
                   </td>
                 </tr>

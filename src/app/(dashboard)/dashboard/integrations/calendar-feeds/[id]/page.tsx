@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -61,17 +62,17 @@ export default async function CalendarFeedDetail({
         />
         <Kpi
           label="Last sync"
-          value={feed.lastSyncedAt ? new Date(feed.lastSyncedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"}
+          value={feed.lastSyncedAt ? showMoment(feed.lastSyncedAt) : "—"}
         />
         <Kpi
           label="Last success"
-          value={feed.lastSuccessAt ? new Date(feed.lastSuccessAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"}
+          value={feed.lastSuccessAt ? showMoment(feed.lastSuccessAt) : "—"}
         />
       </div>
 
       {feed.lastError && (
         <div>
-          <div className="label mb-2.5">Error</div>
+          <h2 className="section-title">Error</h2>
           <Card padding="default">
             <div className="text-sm text-ink whitespace-pre-line">
               {feed.lastError}
@@ -81,7 +82,7 @@ export default async function CalendarFeedDetail({
       )}
 
       <div>
-        <div className="label mb-2.5">Feed URL</div>
+        <h2 className="section-title">Feed URL</h2>
         <Card padding="default">
           <div className="font-mono text-[11px] text-ink-secondary break-all">
             {feed.feedUrl}
@@ -93,7 +94,7 @@ export default async function CalendarFeedDetail({
       </div>
 
       <div>
-        <div className="label mb-2.5">Imported events</div>
+        <h2 className="section-title">Imported events</h2>
         {events.length === 0 ? (
           <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
             No events yet. Click &quot;Sync now&quot; to fetch.
@@ -122,11 +123,11 @@ export default async function CalendarFeedDetail({
                     </div>
                   </TD>
                   <TD className="font-mono tabular-nums text-xs">
-                    {e.checkIn} → {e.checkOut}
+                    {showDate(e.checkIn)} → {showDate(e.checkOut)}
                   </TD>
                   <TD>
                     <HandoffBadge tone={e.status === "active" ? "info" : "soft"}>
-                      {e.status}
+                      {humanize(e.status)}
                     </HandoffBadge>
                   </TD>
                   <TD>

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { Badge } from "@/components/ui/badge";
 
 const TONES: Record<
@@ -25,5 +26,5 @@ const NOTIF_TONES: Record<string, "neutral" | "warning" | "info" | "success" | "
 };
 
 export function NotificationStatusPill({ status }: { status: string }) {
-  return <Badge tone={NOTIF_TONES[status] ?? "neutral"}>{status}</Badge>;
+  return <Badge tone={NOTIF_TONES[status] ?? "neutral"}>{humanize(status)}</Badge>;
 }

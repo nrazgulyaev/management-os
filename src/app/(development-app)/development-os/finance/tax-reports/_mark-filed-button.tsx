@@ -50,7 +50,7 @@ export function MarkFiledButton({ id }: { id: string }) {
           type="button"
           className={btn}
           disabled={pending}
-          title="Stamp filed_at + DJP reference (audited)"
+          title="Record the filing date and tax office reference"
           onClick={go}
         >
           Mark filed

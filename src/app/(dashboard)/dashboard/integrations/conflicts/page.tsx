@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -49,7 +50,7 @@ export default async function ConflictsPage() {
               <TR key={c.id}>
                 <TD className="font-mono text-xs">{c.villaCode ?? "—"}</TD>
                 <TD>
-                  <HandoffBadge tone="soft">{c.conflictType}</HandoffBadge>
+                  <HandoffBadge tone="soft">{humanize(c.conflictType)}</HandoffBadge>
                 </TD>
                 <TD>
                   <HandoffBadge
@@ -61,7 +62,7 @@ export default async function ConflictsPage() {
                           : "info"
                     }
                   >
-                    {c.severity}
+                    {humanize(c.severity)}
                   </HandoffBadge>
                 </TD>
                 <TD>

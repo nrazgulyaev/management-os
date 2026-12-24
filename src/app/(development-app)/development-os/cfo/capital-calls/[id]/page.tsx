@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -60,7 +61,7 @@ export default async function CapitalCallDetailPage({
           </div>
           <h1>{c.ref}</h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
-            {c.projectLabel} · issued {c.issuedAt} · due {c.dueAt}
+            {c.projectLabel} · issued {showDate(c.issuedAt)} · due {showDate(c.dueAt)}
           </p>
         </div>
         <div className="actions">
@@ -68,7 +69,7 @@ export default async function CapitalCallDetailPage({
             href="/development-os/cfo/capital-calls"
             className="btn btn-secondary btn-sm"
           >
-            ← All capital calls
+            All capital calls
           </Link>
         </div>
       </div>
@@ -131,7 +132,7 @@ export default async function CapitalCallDetailPage({
                 <td>
                   {a.receivedAt ? (
                     <span className="badge badge-ok">
-                      Received {a.receivedAt}
+                      Received {showDate(a.receivedAt)}
                     </span>
                   ) : (
                     <RecordReceiptButton

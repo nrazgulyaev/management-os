@@ -80,7 +80,7 @@
 [data-product] .cg-row .label .meta {
   margin-left: auto;
   font-family: var(--mono-font);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-4);
 }
 [data-product] .cg-cell {
@@ -89,7 +89,7 @@
   position: relative;
   display: flex; align-items: center; justify-content: center;
   font-family: var(--mono-font);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-2);
   cursor: cell;
   transition: background 0.12s ease;
@@ -131,13 +131,13 @@
 [data-product] .cg-stay {
   position: absolute;
   top: 4px; bottom: 4px;
-  background: var(--ink);
+  background: var(--accent);
   color: var(--inverted-fg);
   border-radius: var(--r-pill);
   padding: 0 10px;
   display: flex; align-items: center;
   font-family: var(--sans-font);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   z-index: 1;
   pointer-events: auto;
@@ -147,8 +147,8 @@
 }
 [data-product] .cg-stay.direct { background: var(--accent); color: var(--on-accent); }
 [data-product] .cg-stay.airbnb { background: #FF5A5F; color: white; }
-[data-product] .cg-stay.booking-com { background: #003580; color: white; }
-[data-product] .cg-stay.avito { background: #00AAFF; color: white; }
+[data-product] .cg-stay.booking-com { background: var(--forest); color: #fff; }
+[data-product] .cg-stay.avito { background: var(--sage); color: #fff; }
 [data-product] .cg-stay.tentative {
   background: var(--paper); color: var(--ink-2);
   border: 1px dashed var(--ink-3);
@@ -157,12 +157,12 @@
 /* Editing tooltip */
 [data-product] .cg-edit-pop {
   position: absolute;
-  background: var(--ink);
+  background: var(--accent);
   color: var(--inverted-fg);
   padding: 8px 10px;
   border-radius: 8px;
   font-family: var(--mono-font);
-  font-size: 11px;
+  font-size: 12px;
   box-shadow: var(--shadow-pop);
   z-index: 5;
   display: flex; align-items: center; gap: 8px;
@@ -171,7 +171,7 @@
 [data-product] .cg-edit-pop::before {
   content: ""; position: absolute; top: -4px; left: 50%;
   transform: translateX(-50%) rotate(45deg);
-  width: 8px; height: 8px; background: var(--ink);
+  width: 8px; height: 8px; background: var(--accent);
 }
 [data-product] .cg-edit-pop input {
   background: transparent; border: 0; outline: 0;
@@ -181,7 +181,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--inverted-fg) 40%, transparent);
 }
 [data-product] .cg-edit-pop .ent {
-  font-size: 9px;
+  font-size: 12px;
   padding: 1px 5px;
   background: color-mix(in srgb, var(--inverted-fg) 20%, transparent);
   border-radius: 4px;
@@ -193,7 +193,7 @@
   padding: 10px 14px;
   border-top: 1px solid var(--line-soft, var(--line-2));
   font-family: var(--sans-font);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-3);
   background: var(--cream-warm, var(--bg-2));
 }
@@ -222,7 +222,7 @@
 [data-product] .pc-head .legend {
   display: flex; gap: 14px; flex-wrap: wrap;
   font-family: var(--mono-font);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   margin-left: auto;
 }
@@ -241,12 +241,12 @@
 [data-product] .pc-handle.active { fill: var(--accent); }
 [data-product] .pc-tooltip {
   position: absolute;
-  background: var(--ink);
+  background: var(--accent);
   color: var(--inverted-fg);
   padding: 8px 10px;
   border-radius: 8px;
   font-family: var(--mono-font);
-  font-size: 11px;
+  font-size: 12px;
   pointer-events: none;
   white-space: nowrap;
   z-index: 4;
@@ -267,11 +267,11 @@
   border-radius: var(--r-pill);
   background: var(--cream-warm, var(--bg-2));
   font-family: var(--mono-font);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-2);
   cursor: pointer;
 }
-[data-product] .pc-knob.on { background: var(--ink); color: var(--inverted-fg); border-color: var(--ink); }
+[data-product] .pc-knob.on { background: var(--accent); color: var(--inverted-fg); border-color: var(--ink); }
 [data-product] .pc-knob .k { color: var(--ink-4); }
 [data-product] .pc-knob.on .k { color: color-mix(in srgb, var(--inverted-fg) 60%, transparent); }
 
@@ -311,7 +311,7 @@
 [data-product] .sb-day .meta .weather {
   margin-top: 18px;
   font-family: var(--mono-font);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product] .sb-day .meta .weather strong { color: var(--ink-2); font-weight: 500; }
@@ -354,7 +354,7 @@
 [data-product] .sb-photo .stamp {
   position: absolute; right: 16px; bottom: 16px;
   font-family: var(--mono-font);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   padding: 4px 10px;
   background: rgba(15,15,14,0.72);
@@ -438,7 +438,7 @@
 [data-product="development"] .pb-lane-head .name { font-weight: 500; letter-spacing: -0.01em; }
 [data-product] .pb-lane-head .count {
   font-family: var(--mono-font);
-  font-size: 10.5px;
+  font-size: 12px;
   padding: 2px 8px;
   border-radius: var(--r-pill);
   background: var(--paper);
@@ -448,7 +448,7 @@
 [data-product] .pb-lane-head .value {
   margin-left: auto;
   font-family: var(--mono-font);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   text-align: right;
 }
@@ -487,13 +487,13 @@
 }
 [data-product] .pb-card .unit {
   font-family: var(--mono-font);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product] .pb-card .row2 {
   display: flex; align-items: center; gap: 8px;
   font-family: var(--mono-font);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product] .pb-card .row2 .age { margin-left: auto; }
@@ -572,7 +572,7 @@
   margin-left: auto;
   text-align: right;
   font-family: var(--mono-font);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product] .wf-head .meta b { color: var(--ink); font-weight: 500; }
@@ -609,7 +609,7 @@
 }
 [data-product] .wf-bar.start .rect,
 [data-product] .wf-bar.total .rect {
-  background: var(--ink); color: var(--inverted-fg);
+  background: var(--accent); color: var(--inverted-fg);
 }
 [data-product] .wf-bar.add .rect { background: var(--ok); }
 [data-product] .wf-bar.sub .rect { background: var(--danger); }
@@ -686,7 +686,7 @@
 [data-product] .wf-foot-kpi .v.accent { color: var(--accent); }
 [data-product] .wf-foot-kpi .s {
   font-family: var(--mono-font);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3); margin-top: 4px;
 }
 

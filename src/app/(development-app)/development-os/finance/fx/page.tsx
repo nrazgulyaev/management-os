@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -23,7 +24,7 @@ export default async function FxPage() {
             <h1>FX snapshots</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -48,12 +49,10 @@ export default async function FxPage() {
           </div>
           <h1>FX snapshots</h1>
           <div className="label mt-2">
-            {latest ? `Latest: ${String(latest.snapshotDate)} (${latest.source})` : "No snapshots"}
+            {latest ? `Latest: ${String(latest.snapshotDate)} (${humanize(latest.source)})` : "No snapshots"}
           </div>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Daily FX rates referenced by every transaction&apos;s USD conversion.
-            The fx-snapshot cron rolls forward today&apos;s snapshot from the
-            latest prior when no API source is configured.
+            Daily exchange rates used to convert payments to USD. If there is no new rate, the last one is used.
           </p>
         </div>
         <div className="actions">
@@ -66,7 +65,7 @@ export default async function FxPage() {
 
       {latest && (
         <div>
-          <div className="label mb-2.5">Today</div>
+          <h2 className="section-title">Today</h2>
           <Card padding="default">
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               <Rate label="USD → IDR" value={String(latest.rateIdr)} />
@@ -76,18 +75,18 @@ export default async function FxPage() {
               {latest.rateCny && <Rate label="USD → CNY" value={String(latest.rateCny)} />}
             </div>
             <div className="mt-3">
-              <HandoffBadge tone="soft">Source: {latest.source}</HandoffBadge>
+              <HandoffBadge tone="soft">Source: {humanize(latest.source)}</HandoffBadge>
             </div>
           </Card>
         </div>
       )}
 
       <div>
-        <div className="label mb-2.5">History</div>
+        <h2 className="section-title">History</h2>
         {recent.length === 0 ? (
           <EmptyState
             title="No FX snapshots"
-            description="The fx-snapshot cron seeds today; the bulk seed populates 78 weekly snapshots across the past 18 months."
+            description="Today's rate is added automatically every day."
           />
         ) : (
           <Table>
@@ -111,7 +110,7 @@ export default async function FxPage() {
                   <TD className="font-mono text-xs">{r.rateEur ? String(r.rateEur) : "—"}</TD>
                   <TD className="font-mono text-xs">{String(r.rateUsdt)}</TD>
                   <TD className="font-mono text-xs">{r.rateCny ? String(r.rateCny) : "—"}</TD>
-                  <TD className="text-xs text-ink-secondary">{r.source}</TD>
+                  <TD className="text-xs text-ink-secondary">{humanize(r.source)}</TD>
                 </TR>
               ))}
             </TBody>

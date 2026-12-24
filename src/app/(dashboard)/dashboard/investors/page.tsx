@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -68,7 +69,7 @@ export default async function InvestorsPage() {
           <div className="left">
             <h1>Investors</h1>
             <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-              DB not configured.
+              The database is not connected yet.
             </p>
           </div>
         </div>
@@ -131,7 +132,7 @@ export default async function InvestorsPage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Capital partners</div>
+          <h2 className="section-title">Capital partners</h2>
           <Card padding="none" overflowHidden>
             <table className="data">
               <thead>
@@ -166,7 +167,7 @@ export default async function InvestorsPage() {
                     </td>
                     <td>
                       <HandoffBadge tone={i.status === "active" ? "ok" : "soft"}>
-                        {i.status}
+                        {humanize(i.status)}
                       </HandoffBadge>
                     </td>
                     <td className="text-right">
@@ -195,7 +196,7 @@ export default async function InvestorsPage() {
                               className="btn btn-secondary btn-sm"
                               title="Open this investor's portal view"
                             >
-                              View as investor →
+                              View as investor
                             </button>
                           </form>
                         )}

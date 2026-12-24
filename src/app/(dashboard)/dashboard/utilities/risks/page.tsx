@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listMaintenanceRiskEvents } from "@/features/maintenance-intelligence/services";
@@ -40,7 +41,7 @@ export default async function UtilityRisksPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Open</div>
+        <h2 className="section-title">Open</h2>
         {rows.length === 0 ? (
           <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
             No open utility risks.
@@ -56,7 +57,7 @@ export default async function UtilityRisksPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <HandoffBadge tone={SEVERITY_TONES[r.severity] ?? "soft"}>
-                        {r.severity}
+                        {humanize(r.severity)}
                       </HandoffBadge>
                       <span className="font-mono text-[11px] text-ink-tertiary">
                         {r.riskType.replace(/_/g, " ")}

@@ -33,7 +33,7 @@
   color: var(--ink);
 }
 [data-product="management"] .today-board .tb-col-count {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product="management"] .today-board .tb-col-body {
@@ -62,7 +62,7 @@
 [data-product="management"] .fo-card .fo-head {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product="management"] .fo-card .fo-name {
@@ -71,7 +71,7 @@
   color: var(--ink);
 }
 [data-product="management"] .fo-card .fo-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product="management"] .fo-card .fo-foot {
@@ -79,7 +79,7 @@
   justify-content: space-between;
   align-items: center;
   margin-top: 4px;
-  font-size: 11px;
+  font-size: 12px;
 }
 [data-product="management"] .fo-card .fo-badge {
   background: var(--accent);
@@ -121,7 +121,7 @@
   padding: 8px 14px;
   border-right: 1px solid var(--line);
 }
-[data-product="management"] .checkin-flow .cf-steps li.is-on { background: var(--ink); color: var(--inverted-fg); }
+[data-product="management"] .checkin-flow .cf-steps li.is-on { background: var(--accent); color: var(--inverted-fg); }
 [data-product="management"] .checkin-flow .cf-steps li.is-done { color: var(--ok); }
 [data-product="management"] .checkin-flow .cf-foot {
   display: flex;
@@ -217,7 +217,7 @@
 }
 [data-product="management"] table.data.registry-table .rt-doc {
   margin-right: 8px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-2);
 }
 [data-product="management"] table.data.registry-table .rt-doc-expires { color: var(--ink-3); }
@@ -303,7 +303,7 @@
 [data-product="management"] .fo-rowlist .fo-row .fo-row-sub {
   margin-top: 1px;
   font-family: var(--mono-font);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-4);
 }
 [data-product="management"] .fo-rowlist .fo-row .fo-row-right { margin-left: auto; }
@@ -380,7 +380,7 @@
 }
 [data-product="management"] .fo-shift-notes .fo-note .fo-note-ts {
   font-family: var(--mono-font);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-4);
 }
 
@@ -412,7 +412,7 @@
 [data-product="management"] .av-card-h .meta {
   margin-left: auto;
   font-family: var(--mono-font);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.04em;
 }
@@ -450,7 +450,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
+  font-size: 12px;
   font-family: var(--mono-font);
   color: var(--ink-2);
 }
@@ -470,7 +470,7 @@
   flex-wrap: wrap;
   margin-top: 14px;
   font-family: var(--mono-font);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product="management"] .av-leg span {
@@ -550,7 +550,7 @@
 }
 [data-product="management"] .dig-card .dig-d {
   font-family: var(--mono-font);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-4);
   margin-top: 6px;
 }

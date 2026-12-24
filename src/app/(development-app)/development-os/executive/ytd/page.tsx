@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -65,7 +66,7 @@ export default async function ExecutiveYtdPage() {
         <RangeHeader title="Executive" emphasis="· YTD" sub="" />
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -215,12 +216,12 @@ export default async function ExecutiveYtdPage() {
             <MiniStat label="low" value={`${rollup.risk.low}`} />
           </div>
           <p className="mt-2.5 font-mono text-[10.5px] text-ink-tertiary">
-            Alerts detected since {start.toISOString().slice(0, 10)}.{" "}
+            Alerts detected since {showDate(start)}.{" "}
             <Link
               href="/development-os/risk-radar"
               className="text-accent hover:underline"
             >
-              Open risk radar →
+              Open risk radar
             </Link>
           </p>
 

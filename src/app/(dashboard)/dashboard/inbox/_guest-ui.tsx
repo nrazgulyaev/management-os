@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -522,7 +523,7 @@ export function ContextPanel({ extras, onLink }: { extras: ConversationExtras; o
             {extras.tasks.map((t) => (
               <li key={t.id}>
                 <Link href={`/dashboard/operations/tasks/${t.id}`} className={`underline inline-flex items-center ${TAP}`}>{t.title}</Link>
-                <div className="text-[11px] text-ink-3">{t.status.replace("_", " ")}{t.priority === "urgent" || t.priority === "high" ? ` · ${t.priority}` : ""}</div>
+                <div className="text-[11px] text-ink-3">{t.status.replace("_", " ")}{t.priority === "urgent" || t.priority === "high" ? ` · ${humanize(t.priority)}` : ""}</div>
               </li>
             ))}
           </ul>

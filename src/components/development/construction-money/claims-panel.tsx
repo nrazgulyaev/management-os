@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize, showDate } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -148,7 +149,7 @@ export function ClaimsPanel({ view }: { view: CommitmentClaimsView }) {
                 <tr key={c.id}>
                   <td className="font-mono text-xs">{c.claimNumber}</td>
                   <td className="text-xs">
-                    {c.periodStart || c.periodEnd ? `${c.periodStart ?? "..."} to ${c.periodEnd ?? "..."}` : "-"}
+                    {c.periodStart || c.periodEnd ? `${showDate(c.periodStart)} to ${showDate(c.periodEnd)}` : "-"}
                     {c.description && <div className="text-ink-3">{c.description}</div>}
                   </td>
                   <td className="num">{m(c.grossMinor)}</td>
@@ -160,7 +161,7 @@ export function ClaimsPanel({ view }: { view: CommitmentClaimsView }) {
                   <td className="num">{m(c.paidMinor)}</td>
                   <td>
                     <HandoffBadge tone={STATUS_TONE[c.displayStatus] ?? "soft"}>{STATUS_LABEL[c.displayStatus] ?? c.displayStatus}</HandoffBadge>
-                    {c.rejectionReason && <div className="text-[11px] text-ink-3 mt-1">{c.rejectionReason}</div>}
+                    {c.rejectionReason && <div className="text-[11px] text-ink-3 mt-1">{humanize(c.rejectionReason)}</div>}
                   </td>
                   <td>
                     <div className="flex flex-wrap gap-1.5">

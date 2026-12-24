@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -70,7 +71,7 @@ export default async function HealthDetailPage({
         </div>
         <div className="actions">
           <HandoffBadge tone={STATUS_TONES[computed.outcome.status] ?? "soft"}>
-            {computed.outcome.status} · {Math.round(computed.outcome.score)}
+            {humanize(computed.outcome.status)} · {Math.round(computed.outcome.score)}
             /100
           </HandoffBadge>
         </div>
@@ -96,7 +97,7 @@ export default async function HealthDetailPage({
         />
       </div>
       <div>
-        <div className="label mb-2.5">Run</div>
+        <h2 className="section-title">Run</h2>
         <Card padding="default">
           <GenerateVillaSnapshotForm
             villaId={villaId}
@@ -104,15 +105,14 @@ export default async function HealthDetailPage({
             periodEnd={periodEnd}
           />
           <p className="text-[11px] text-ink-tertiary mt-2">
-            Idempotent — re-running for the same period overwrites the
-            existing row.
+            Running it again replaces the figures of the same period.
           </p>
         </Card>
       </div>
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           History · {snapshots.length} snapshots stored
-        </div>
+        </h2>
         {snapshots.length === 0 ? (
           <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
             No snapshots yet. Use the recompute button above.
@@ -125,11 +125,11 @@ export default async function HealthDetailPage({
                 className="px-4 py-3 flex items-center justify-between"
               >
                 <span className="font-mono tabular-nums text-xs">
-                  {s.periodStart} → {s.periodEnd}
+                  {showDate(s.periodStart)} → {showDate(s.periodEnd)}
                 </span>
                 <span className="flex items-center gap-2">
                   <HandoffBadge tone={STATUS_TONES[s.healthStatus] ?? "soft"}>
-                    {s.healthStatus}
+                    {humanize(s.healthStatus)}
                   </HandoffBadge>
                   <span className="font-mono tabular-nums">
                     {s.healthScore !== null
@@ -144,7 +144,7 @@ export default async function HealthDetailPage({
         )}
       </div>
       <div>
-        <div className="label mb-2.5">What changed this month</div>
+        <h2 className="section-title">What changed this month</h2>
         <Card padding="default">
           <ul className="list-disc list-inside text-sm space-y-1">
             {computed.explanation.map((line, i) => (
@@ -157,7 +157,7 @@ export default async function HealthDetailPage({
         href="/dashboard/owner-intelligence/health"
         className="text-xs text-ink hover:underline underline-offset-4"
       >
-        ← All snapshots
+        All snapshots
       </Link>
     </div>
   );

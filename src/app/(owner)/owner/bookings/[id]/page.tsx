@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { stayDay } from "@/lib/stay-dates";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import { notFound } from "next/navigation";
@@ -106,9 +107,8 @@ export default async function OwnerBookingDetail({
             label="Updated"
             value={
               summary.sourceUpdatedAt
-                ? new Date(summary.sourceUpdatedAt)
-                    .toISOString()
-                    .slice(0, 10)
+                ? showDate(new Date(summary.sourceUpdatedAt)
+                    )
                 : "—"
             }
           />

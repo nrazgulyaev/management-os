@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -69,7 +70,7 @@ export default async function WarehouseReceivePage({
         <EmptyState
           variant="error"
           title="Database not configured"
-          body="Set DATABASE_URL to load the receiving workbench."
+          body="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -95,10 +96,7 @@ export default async function WarehouseReceivePage({
           </div>
           <h1>{`Receive ${detail.poCode}`}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Run the QC chain line by line, then receive into stock. QC-passed
-            lines with a matching SKU post a received movement and credit
-            on-hand; the PO delivered total + status update atomically.
-            Audit-logged; payment stays in its own manual flow.
+            Check the order line by line, then receive it into stock. Payment is recorded separately.
           </p>
         </div>
         <div className="actions">
@@ -113,9 +111,9 @@ export default async function WarehouseReceivePage({
         <HandoffBadge tone={PO_STATUS_TONE[detail.status] ?? "soft"}>
           {MATERIAL_PO_STATUS_LABEL[detail.status] ?? detail.status}
         </HandoffBadge>
-        <HandoffBadge tone="soft">Ordered {detail.orderDate}</HandoffBadge>
+        <HandoffBadge tone="soft">Ordered {showDate(detail.orderDate)}</HandoffBadge>
         {detail.expectedDeliveryDate && (
-          <HandoffBadge tone="soft">ETA {detail.expectedDeliveryDate}</HandoffBadge>
+          <HandoffBadge tone="soft">ETA {showDate(detail.expectedDeliveryDate)}</HandoffBadge>
         )}
         <HandoffBadge tone={detail.outstandingQty > 0 ? "warn" : "ok"}>
           {detail.outstandingQty.toFixed(2)} outstanding
@@ -126,7 +124,7 @@ export default async function WarehouseReceivePage({
       </div>
 
       <div>
-        <div className="label mb-2.5">QC chain</div>
+        <h2 className="section-title">QC chain</h2>
         <div className="rounded-3xl border border-line-soft bg-surface shadow-soft-card p-5 md:p-6">
           <ol className="flex flex-wrap items-center gap-x-3 gap-y-3">
             {QC_STEPS.map((step, i) => {
@@ -174,7 +172,7 @@ export default async function WarehouseReceivePage({
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-6">
         <div>
-          <div className="label mb-2.5">Receive</div>
+          <h2 className="section-title">Receive</h2>
           {detail.lines.length === 0 ? (
             <EmptyState
               variant="caught-up"
@@ -202,7 +200,7 @@ export default async function WarehouseReceivePage({
         </div>
 
         <div>
-          <div className="label mb-2.5">Vendor + delivery</div>
+          <h2 className="section-title">Vendor and delivery</h2>
           <dl className="rounded-3xl border border-line-soft bg-surface shadow-soft-card divide-y divide-line-soft">
             {[
               { k: "PO code", v: detail.poCode, mono: true },

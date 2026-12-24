@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { Modal, ModalHeader, ModalBody, ModalFooter } from "@/components/ui/modal";
 
@@ -99,7 +100,7 @@ export function AssignStaffModal({
                 />
                 <span style={{ flex: 1 }}>
                   {c.name}
-                  {c.role && <span style={{ marginLeft: 6, color: "var(--ink-3)" }}>· {c.role}</span>}
+                  {c.role && <span style={{ marginLeft: 6, color: "var(--ink-3)" }}>· {humanize(c.role)}</span>}
                 </span>
                 {c.available === false && (
                   <span style={{ fontSize: 10, color: "var(--warn)" }}>Busy</span>

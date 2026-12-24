@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -69,8 +70,8 @@ export default async function DistributionDetailPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to view distribution details."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          description="The database is not connected yet."
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       </DevelopmentShell>
     );
@@ -151,7 +152,7 @@ export default async function DistributionDetailPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Summary</div>
+        <h2 className="section-title">Summary</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Kpi
             label="Total"
@@ -184,26 +185,23 @@ export default async function DistributionDetailPage({
           </HandoffBadge>
           <span>Trigger: {distribution.triggerReason.replace(/_/g, " ")}</span>
           <span>
-            Declared: {new Date(distribution.declaredAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+            Declared: {showMoment(distribution.declaredAt)}
           </span>
-          <span>Effective: {distribution.effectiveDate}</span>
+          <span>Effective: {showDate(distribution.effectiveDate)}</span>
           {distribution.completedAt && (
             <span>
-              Completed: {new Date(distribution.completedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+              Completed: {showMoment(distribution.completedAt)}
             </span>
           )}
         </div>
 
         {distribution.status === "declared" && (
-          <div className="mt-4 flex flex-col gap-3 rounded-md border border-amber-300/60 bg-amber-50/80 p-4 text-sm text-amber-900">
+          <div className="mt-4 flex flex-col gap-3 rounded-md border border-warning/30/60 bg-warning-weak/80 p-4 text-sm text-warning">
             <div className="font-medium">
               Ready to execute — clicking will move money into wallets
             </div>
             <div className="text-xs">
-              For each allocation, this writes one or two `wallet_transactions`
-              rows (capital_return + profit_distribution) and updates the
-              corresponding `investor_wallets`. The whole operation is atomic;
-              if anything fails, no balances move.
+              This credits every investor&apos;s wallet with their share. If anything fails, no balance changes.
             </div>
             <div className="flex items-center gap-2">
               <form action={executeAction}>
@@ -230,7 +228,7 @@ export default async function DistributionDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Allocations</div>
+        <h2 className="section-title">Allocations</h2>
         {distribution.allocations.length === 0 ? (
           <EmptyState
             title="No allocations"
@@ -287,7 +285,7 @@ export default async function DistributionDetailPage({
                             : "warn"
                       }
                     >
-                      {a.status}
+                      {humanize(a.status)}
                     </HandoffBadge>
                   </TD>
                 </TR>

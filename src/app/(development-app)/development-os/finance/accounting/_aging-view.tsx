@@ -7,11 +7,12 @@
  * Pure presentation over the server-computed aging report; money arrives
  * as STRING minor units (bigint is not serialisable across the RSC
  * boundary) and is re-hydrated with BigInt for sums. Row actions:
- *   AP → "Pay →" link to the invoice detail page (existing payment form).
+ *   AP → "Pay" link to the invoice detail page (existing payment form).
  *   AR → "Remind" server action (files an in-app dunning reminder for the
  *        finance team via the notification spine; see _aging-actions.ts).
  */
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -287,7 +288,7 @@ export function AgingSection({
                           {r.invoiceNumber}
                         </Link>
                       </td>
-                      <td className="text-[var(--ink-3)]">{r.dueDate}</td>
+                      <td className="text-[var(--ink-3)]">{showDate(r.dueDate)}</td>
                       <td className="num mono">
                         {r.daysPastDue > 0
                           ? `${r.daysPastDue} d`
@@ -310,7 +311,7 @@ export function AgingSection({
                             href={`/development-os/finance/invoices/${r.id}`}
                             className="btn btn-ghost btn-sm"
                           >
-                            Pay →
+                            Pay
                           </Link>
                         ) : (
                           <span className="inline-flex items-center gap-2 justify-end">

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -44,7 +45,7 @@ export default async function AttributionPage() {
         <EmptyState
           variant="error"
           title="Database not configured"
-          body="Set DATABASE_URL to load attributed conversions."
+          body="The database is not connected yet."
         />
       </>
     );
@@ -76,13 +77,8 @@ export default async function AttributionPage() {
     <>
       <SectionHeading
         eyebrow="workspace / marketing / attribution"
-        title={
-          <>
-            Attribution.{" "}
-            <span className="text-amber">Where closed-won comes from.</span>
-          </>
-        }
-        subtitle="Multi-touch attribution computed by the hourly engine cron. Default model: last_touch (operator override per-org via the service layer). Conversion → touchpoint matching by contact_id when available, else client_id."
+        title="Attribution"
+        subtitle="Which campaigns bring reservations and sales. By default the last contact before the deal gets the credit."
         actions={
           <>
             <Link
@@ -97,7 +93,7 @@ export default async function AttributionPage() {
               prefetch={false}
               className="btn btn-ghost btn-sm"
             >
-              ← Marketing
+              Marketing
             </Link>
           </>
         }
@@ -144,14 +140,14 @@ export default async function AttributionPage() {
         <code className="font-mono text-[11px]">
           attribution_conversions.linear_attribution_data
         </code>{" "}
-        (JSONB).
+        .
       </p>
 
       {conversions.length === 0 ? (
         <EmptyState
           variant="first-run"
           title="No conversions yet"
-          body="Conversions land here when the system records a reservation, lead or deal and the attribution cron processes them."
+          body="Results appear here once a lead, reservation or deal is recorded."
         />
       ) : (
         <div className="bg-surface border border-line-soft rounded-[12px] overflow-x-auto">
@@ -185,7 +181,7 @@ export default async function AttributionPage() {
                     {fmtWhen(c.convertedAt)}
                   </td>
                   <td className="px-3 py-2.5">
-                    <HandoffBadge tone="soft">{c.conversionType}</HandoffBadge>
+                    <HandoffBadge tone="soft">{humanize(c.conversionType)}</HandoffBadge>
                   </td>
                   <td className="px-3 py-2.5 text-right font-mono text-[11.5px] text-ink tabular-nums">
                     {c.conversionValueMinor
@@ -228,7 +224,7 @@ export default async function AttributionPage() {
         <div className="flex flex-wrap gap-2 mb-2">
           {Array.from(byType.entries()).map(([type, count]) => (
             <span key={type} className="inline-flex items-center gap-2 rounded-[10px] border border-line-soft bg-surface px-3 py-1.5 text-sm">
-              <HandoffBadge tone="soft">{type}</HandoffBadge>
+              <HandoffBadge tone="soft">{humanize(type)}</HandoffBadge>
               <span className="font-mono tabular-nums">{count}</span>
             </span>
           ))}
@@ -258,8 +254,8 @@ export default async function AttributionPage() {
               {touchpoints.map((t) => (
                 <tr key={t.id} className="border-b border-line-soft last:border-b-0 hover:bg-cream-warm">
                   <td className="px-4 py-2.5 font-mono text-[10.5px] text-ink-tertiary whitespace-nowrap">{fmtWhen(t.touchpointAt)}</td>
-                  <td className="px-3 py-2.5"><HandoffBadge tone="soft">{t.channel}</HandoffBadge></td>
-                  <td className="px-3 py-2.5 text-xs">{t.source ?? "—"}</td>
+                  <td className="px-3 py-2.5"><HandoffBadge tone="soft">{humanize(t.channel)}</HandoffBadge></td>
+                  <td className="px-3 py-2.5 text-xs">{humanize(t.source) ?? "—"}</td>
                   <td className="px-3 py-2.5 text-xs">{t.medium ?? "—"}</td>
                   <td className="px-3 py-2.5 text-xs">{t.campaign ?? "—"}</td>
                   <td className="px-4 py-2.5 text-xs truncate max-w-xs">{t.landingUrl ?? "—"}</td>

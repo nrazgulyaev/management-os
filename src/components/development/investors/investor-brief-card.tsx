@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import { Card } from "@/components/dashboard/primitives";
 import type { InvestorBrief } from "@/lib/development/server/investor-updates/updates";
 import { usd } from "@/lib/development/investor-updates/update-pure";
@@ -8,7 +9,7 @@ export function InvestorBriefCard({ brief }: { brief: InvestorBrief }) {
   const t = brief.totals;
   return (
     <div>
-      <div className="label mb-2.5">Pre-call brief</div>
+      <h2 className="section-title">Pre-call brief</h2>
       <Card padding="default">
         <div className="text-[13px]">
           <div className="mb-1 text-[11px] uppercase tracking-wide text-ink-tertiary">Suggested talking points</div>
@@ -48,7 +49,7 @@ export function InvestorBriefCard({ brief }: { brief: InvestorBrief }) {
               <ul className="space-y-1">
                 {brief.outstandingCalls.map((c, i) => (
                   <li key={i} className="flex justify-between gap-2">
-                    <span>#{c.drawdownNumber} {c.projectName ?? c.commitmentCode} — due {c.dueDate}</span>
+                    <span>#{c.drawdownNumber} {c.projectName ?? c.commitmentCode} — due {showDate(c.dueDate)}</span>
                     <span className={c.daysOverdue > 0 ? "text-danger" : "text-ink-2"}>
                       {usd(c.amountMinor)}{c.daysOverdue > 0 ? ` · ${c.daysOverdue}d overdue` : ""}
                     </span>
@@ -61,7 +62,7 @@ export function InvestorBriefCard({ brief }: { brief: InvestorBrief }) {
             {brief.recentDistributions.length === 0 ? <Empty>None received yet.</Empty> : (
               <ul className="space-y-1">
                 {brief.recentDistributions.map((d, i) => (
-                  <li key={i} className="flex justify-between gap-2"><span>{d.projectName ?? "Company-level"} — {d.date}</span><span className="text-ink-2">{usd(d.amountMinor)}</span></li>
+                  <li key={i} className="flex justify-between gap-2"><span>{d.projectName ?? "Company-level"} — {showDate(d.date)}</span><span className="text-ink-2">{usd(d.amountMinor)}</span></li>
                 ))}
               </ul>
             )}
@@ -70,7 +71,7 @@ export function InvestorBriefCard({ brief }: { brief: InvestorBrief }) {
             {brief.openRequests.length === 0 ? <Empty>None.</Empty> : (
               <ul className="space-y-1">
                 {brief.openRequests.map((r) => (
-                  <li key={r.code} className="flex justify-between gap-2"><span>{r.code} · {r.type}</span><span className="text-ink-3">{r.status.replace(/_/g, " ")} · {formatDate(r.submittedAt, "short")}</span></li>
+                  <li key={r.code} className="flex justify-between gap-2"><span>{r.code} · {humanize(r.type)}</span><span className="text-ink-3">{r.status.replace(/_/g, " ")} · {formatDate(r.submittedAt, "short")}</span></li>
                 ))}
               </ul>
             )}
@@ -79,7 +80,7 @@ export function InvestorBriefCard({ brief }: { brief: InvestorBrief }) {
             {brief.lastComms.length === 0 ? <Empty>{brief.commsNote ?? "None logged."}</Empty> : (
               <ul className="space-y-1">
                 {brief.lastComms.map((c, i) => (
-                  <li key={i} className="flex justify-between gap-2"><span>{c.type}{c.direction ? ` (${c.direction})` : ""}{c.subject ? ` — ${c.subject}` : ""}</span><span className="text-ink-3">{formatDate(c.at, "short")}</span></li>
+                  <li key={i} className="flex justify-between gap-2"><span>{humanize(c.type)}{c.direction ? ` (${c.direction})` : ""}{c.subject ? ` — ${c.subject}` : ""}</span><span className="text-ink-3">{formatDate(c.at, "short")}</span></li>
                 ))}
               </ul>
             )}
@@ -88,7 +89,7 @@ export function InvestorBriefCard({ brief }: { brief: InvestorBrief }) {
             {brief.upcoming.length === 0 ? <Empty>Nothing scheduled.</Empty> : (
               <ul className="space-y-1">
                 {brief.upcoming.map((u, i) => (
-                  <li key={i} className="flex justify-between gap-2"><span>{u.label}</span><span className="text-ink-3">{u.date}</span></li>
+                  <li key={i} className="flex justify-between gap-2"><span>{u.label}</span><span className="text-ink-3">{showDate(u.date)}</span></li>
                 ))}
               </ul>
             )}

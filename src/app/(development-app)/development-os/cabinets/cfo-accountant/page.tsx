@@ -205,8 +205,7 @@ export default async function CfoAccountantPage() {
                 })}
               </div>
               <div className="mt-3 p-3 bg-bg-3 border border-line rounded-[10px] text-[12px] text-ink-2">
-                Bars show net (inflow − outflow) USD by ISO week. Steel = past,
-                amber = recent. Cash forecasting wires in TASK-7-DATA-PART-2.
+                Money in minus money out by week, in USD.
               </div>
             </>
           )}
@@ -263,7 +262,7 @@ export default async function CfoAccountantPage() {
         {shared.length === 0 ? (
           <p className="empty-note">
             No company-overhead cost categories yet — flag a category with
-            type <span className="mono">corporate_event</span> to surface it
+            type <span className="mono">Corporate event</span> to surface it
             here.
           </p>
         ) : (

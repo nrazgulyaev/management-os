@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -85,18 +86,18 @@ export default async function FulfilmentDetailPage({
           </div>
           <h1>{service?.name ?? "Fulfilment"}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`Order ${detail.order?.orderCode ?? "—"} · ${villa?.unitCode ?? "—"} · ${f.fulfilmentType}`}
+            {`Order ${detail.order?.orderCode ?? "—"} · ${villa?.unitCode ?? "—"} · ${humanize(f.fulfilmentType)}`}
           </p>
         </div>
         <div className="actions">
-          <HandoffBadge tone="soft">{f.status}</HandoffBadge>
+          <HandoffBadge tone="soft">{humanize(f.status)}</HandoffBadge>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 flex flex-col gap-6">
           <div>
-            <div className="label mb-2.5">Schedule</div>
+            <h2 className="section-title">Schedule</h2>
             <Card padding="default">
               <div className="flex flex-col gap-4">
                 <ScheduleForm fulfilmentId={f.id} />
@@ -112,7 +113,7 @@ export default async function FulfilmentDetailPage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Pricing</div>
+            <h2 className="section-title">Pricing</h2>
             <dl className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
               <Field
                 label="Vendor quote"
@@ -143,7 +144,7 @@ export default async function FulfilmentDetailPage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Timeline</div>
+            <h2 className="section-title">Timeline</h2>
             {events.length === 0 ? (
               <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
                 No events yet.
@@ -161,7 +162,7 @@ export default async function FulfilmentDetailPage({
                       </span>
                     </div>
                     <span className="text-xs text-ink-tertiary capitalize">
-                      {e.actorType} · {e.eventType}
+                      {humanize(e.actorType)} · {humanize(e.eventType)}
                       {e.description ? ` — ${e.description}` : ""}
                     </span>
                   </li>
@@ -171,7 +172,7 @@ export default async function FulfilmentDetailPage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Invoices</div>
+            <h2 className="section-title">Invoices</h2>
             {invoices.length === 0 ? (
               <p className="text-xs text-ink-tertiary">No vendor invoices attached.</p>
             ) : (
@@ -188,7 +189,7 @@ export default async function FulfilmentDetailPage({
                         {formatFulfilmentAmountForAdmin(inv.amountMinor, inv.currency)}
                       </span>
                       <span className="text-xs text-ink-tertiary">
-                        {inv.invoiceStatus} · due {inv.dueDate ?? "—"}
+                        {humanize(inv.invoiceStatus)} · due {showDate(inv.dueDate)}
                       </span>
                     </div>
                   </li>
@@ -198,7 +199,7 @@ export default async function FulfilmentDetailPage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Ratings</div>
+            <h2 className="section-title">Ratings</h2>
             {ratings.length === 0 ? (
               <p className="text-xs text-ink-tertiary">Not yet rated.</p>
             ) : (
@@ -228,11 +229,11 @@ export default async function FulfilmentDetailPage({
 
         <aside className="flex flex-col gap-6">
           <div>
-            <div className="label mb-2.5">Vendor</div>
+            <h2 className="section-title">Vendor</h2>
             <Card padding="default">
               <div className="text-sm text-ink mb-1">{vendor?.displayName ?? "—"}</div>
               <div className="text-xs text-ink-tertiary">
-                {vendor?.vendorType ?? "—"} · {vendor?.serviceArea ?? "—"}
+                {humanize(vendor?.vendorType) ?? "—"} · {vendor?.serviceArea ?? "—"}
               </div>
               <div className="mt-3 flex flex-col items-start gap-2">
                 {preVendor && vendorOptions.length > 0 && (
@@ -257,7 +258,7 @@ export default async function FulfilmentDetailPage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Status</div>
+            <h2 className="section-title">Status</h2>
             <Card padding="default">
               <div className="flex flex-col gap-2">
                 <TransitionStatusButton fulfilmentId={f.id} to="triage" label="Move to triage" />
@@ -282,12 +283,12 @@ export default async function FulfilmentDetailPage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Finance</div>
+            <h2 className="section-title">Finance</h2>
             <Card padding="default">
               {financeLink ? (
                 <div className="flex flex-col gap-2">
                   <HandoffBadge tone={financeLink.status === "bridged" ? "ok" : "soft"}>
-                    {financeLink.status}
+                    {humanize(financeLink.status)}
                   </HandoffBadge>
                   <span className="text-[11px] font-mono text-ink-tertiary">
                     Revenue: {financeLink.revenueLineId ?? "—"}
@@ -317,7 +318,7 @@ export default async function FulfilmentDetailPage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Guest</div>
+            <h2 className="section-title">Guest</h2>
             <div className="rounded-md border border-line-soft bg-canvas p-4">
               <div className="text-sm text-ink">{guest.label}</div>
               {f.scheduledFor && (

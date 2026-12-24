@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -26,7 +27,7 @@ export default async function AssetTypesPage() {
             <h1>Asset types</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -66,10 +67,7 @@ export default async function AssetTypesPage() {
       </header>
 
       <p className="text-ink-secondary text-sm max-w-3xl leading-relaxed">
-        Strategy B for the multi-asset refactor: every entry in `villas` (now
-        semantically the assets table) carries an asset_type_id pointing here.
-        Each company has its own registry; operators may add more, never
-        delete in-use rows.
+        Kinds of units you sell or rent, such as villa or apartment. Types in use can&apos;t be deleted.
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -126,7 +124,7 @@ export default async function AssetTypesPage() {
                       <td className="font-mono text-xs">{t.typeKey}</td>
                       <td className="row-title">{t.displayName}</td>
                       <td>
-                        <HandoffBadge tone="info">{t.assetCategory}</HandoffBadge>
+                        <HandoffBadge tone="info">{humanize(t.assetCategory)}</HandoffBadge>
                       </td>
                       <td className="text-xs">{t.isSaleable ? "yes" : "—"}</td>
                       <td className="text-xs">{t.isRentable ? "yes" : "—"}</td>

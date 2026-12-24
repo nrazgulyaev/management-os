@@ -154,8 +154,7 @@ export function OwnerHeaderActions({ ctx }: { ctx: OwnerActionContext }) {
           {inviteOutcome.kind === "dry_run" && (
             <>
               <div>
-                Invite created for {inviteOutcome.email} — email not sent
-                (dry-run). Share this link:
+                Invite created for {inviteOutcome.email} — the email was not sent (test mode). Share this link:
               </div>
               <code
                 className="mono"

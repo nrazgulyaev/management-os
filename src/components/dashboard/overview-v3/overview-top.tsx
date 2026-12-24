@@ -119,7 +119,7 @@ export function RevenueHero({
           className="inline-flex items-center min-h-[44px] px-1 text-[14px] font-medium hover:underline"
           style={{ color: "var(--t-accent)" }}
         >
-          Finance →
+          Finance
         </Link>
       </div>
       <ThinBars data={bars} ariaLabel={barsAria} />

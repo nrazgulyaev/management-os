@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import { redirect } from "next/navigation";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
 import { PortalBadge } from "@/components/investor-portal/portal-primitives";
@@ -56,9 +57,9 @@ export default async function CapitalLedgerPage() {
             <TBody>
               {ledger.map((e, i) => (
                 <TR key={`${e.eventType}-${e.id}-${i}`}>
-                  <TD className="font-mono text-sm">{e.date}</TD>
+                  <TD className="font-mono text-sm">{showDate(e.date)}</TD>
                   <TD>
-                    <PortalBadge tone={EVENT_TONE[e.eventType]}>{e.eventType}</PortalBadge>
+                    <PortalBadge tone={EVENT_TONE[e.eventType]}>{humanize(e.eventType)}</PortalBadge>
                   </TD>
                   <TD className="text-sm">{e.projectName ?? "—"}</TD>
                   <TD className="text-sm text-ink-secondary">{e.narrative}</TD>

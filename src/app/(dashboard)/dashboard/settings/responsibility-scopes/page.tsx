@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { TableEmpty } from "@/components/ui/table-empty";
@@ -32,9 +33,7 @@ export default async function ResponsibilityScopesPage() {
           </div>
           <h1>Responsibility scopes</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            A user_role grants the role-level permissions; a scope narrows the
-            actionable surface to a project / villa / category. NULL fields
-            mean &lsquo;any&rsquo;.
+            A role says what a person may do; a scope limits it to a project, villa or category. An empty field means &lsquo;any&rsquo;.
           </p>
         </div>
       </div>
@@ -81,11 +80,11 @@ export default async function ResponsibilityScopesPage() {
                     {s.userFullName ?? s.userId}
                   </td>
                   <td>
-                    <Badge tone="info">{s.scopeType}</Badge>
+                    <Badge tone="info">{humanize(s.scopeType)}</Badge>
                   </td>
                   <td>{s.projectName ?? "any"}</td>
                   <td>{s.villaCode ?? "any"}</td>
-                  <td>{s.taskCategory ?? "any"}</td>
+                  <td>{humanize(s.taskCategory) ?? "any"}</td>
                   <td className="mono text-[11px] text-ink-3">
                     {s.roleKey ?? "—"}
                   </td>

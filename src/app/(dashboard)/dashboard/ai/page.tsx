@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import {
   Kpi,
   SectionHeading,
@@ -133,11 +134,7 @@ export default async function AiHubPage() {
             ? `AI assistants · ${agents.length} agents · ${liveCount} live`
             : "AI assistants"
         }
-        title={
-          <>
-            One quiet team. <em>{agents.length}</em> specialists. One audit log.
-          </>
-        }
+        title="AI assistants"
         subtitle="Every agent reads the same data, writes to the same audit, hits the same per-tenant budget. Read-only allowlists, refusal on closed periods, escalation paths declared up front."
         actions={<HubHeaderActions agents={chatAgents} />}
       />
@@ -277,7 +274,7 @@ export default async function AiHubPage() {
                     ) : r.status === "requires_review" ? (
                       <HandoffBadge tone="warn">Review</HandoffBadge>
                     ) : (
-                      <HandoffBadge>{r.status}</HandoffBadge>
+                      <HandoffBadge>{humanize(r.status)}</HandoffBadge>
                     )}
                   </td>
                   <td className="num">{fmtDuration(r.durationMs)}</td>

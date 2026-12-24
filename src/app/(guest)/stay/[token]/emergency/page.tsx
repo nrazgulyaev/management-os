@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { notFound } from "next/navigation";
 import { StayShell } from "@/components/layout/stay-shell";
 import { StayHeader } from "@/components/stay/stay-ui";
@@ -74,7 +75,7 @@ export default async function EmergencyPage({
                   className="rounded-[var(--r-md)] border border-line-soft bg-surface shadow-[var(--shadow-card)] p-[18px]"
                 >
                   <div className="text-[11px] uppercase tracking-[0.2em] text-ink-tertiary font-mono">
-                    {c.contactType}
+                    {humanize(c.contactType)}
                   </div>
                   <div className="text-ink font-semibold text-[15.5px] mt-1">
                     {c.label}

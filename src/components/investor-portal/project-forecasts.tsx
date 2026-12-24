@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { InvestorProjectForecast } from "@/lib/development/server/feasibility/feasibility";
 import { fmtPct, fmtUsd } from "@/lib/development/feasibility/feasibility-pure";
 
@@ -27,7 +28,7 @@ export function ProjectForecasts({ forecasts }: { forecasts: InvestorProjectFore
               <span className="text-sm font-semibold text-ink">{f.projectName}</span>
               <span className="font-mono text-[11px] text-ink-tertiary">
                 {f.snapshot.units} units · handover {f.snapshot.handoverLabel} · published{" "}
-                {new Date(f.snapshot.publishedAt).toISOString().slice(0, 10)}
+                {showDate(f.snapshot.publishedAt)}
               </span>
             </div>
             <div className="overflow-x-auto">

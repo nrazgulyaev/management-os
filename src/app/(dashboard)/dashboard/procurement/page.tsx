@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -120,7 +121,7 @@ export default async function ProcurementHomePage() {
           href="/dashboard/procurement/requests"
           className="text-[12px] text-ink-3 hover:text-ink underline"
         >
-          All requests →
+          All requests
         </Link>
       </div>
       <div className="card p-0 overflow-hidden mb-[18px]">
@@ -156,11 +157,11 @@ export default async function ProcurementHomePage() {
                   </td>
                   <td>
                     <Badge tone={r.priority === "urgent" || r.priority === "high" ? "warning" : "neutral"}>
-                      {r.priority}
+                      {humanize(r.priority)}
                     </Badge>
                   </td>
                   <td>
-                    <Badge tone={PR_TONE[r.status] ?? "neutral"}>{r.status}</Badge>
+                    <Badge tone={PR_TONE[r.status] ?? "neutral"}>{humanize(r.status)}</Badge>
                   </td>
                 </tr>
               ))
@@ -178,7 +179,7 @@ export default async function ProcurementHomePage() {
           href="/dashboard/procurement/orders"
           className="text-[12px] text-ink-3 hover:text-ink underline"
         >
-          All orders →
+          All orders
         </Link>
       </div>
       <div className="card p-0 overflow-hidden">

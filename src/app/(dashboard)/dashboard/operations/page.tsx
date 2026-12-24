@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import { sentenceCase } from "@/lib/utils";
 import Link from "next/link";
 import {
@@ -175,14 +176,14 @@ export default async function OperationsPage() {
             ↗ Turnovers
           </Link>
           <Link href="/dashboard/operations/maintenance/new" className="btn btn-secondary btn-sm">
-            + New ticket
+            New ticket
           </Link>
           <a
             href="/dashboard/operations/brief"
             className="btn btn-accent btn-sm"
             download
           >
-            Brief team →
+            Brief team
           </a>
         </div>
       </div>
@@ -227,7 +228,7 @@ export default async function OperationsPage() {
           </ul>
           <div className="ot-footer">
             <a href="/dashboard/operations/brief" className="hover:underline" download>
-              Download morning brief ↓
+              Download morning brief
             </a>
           </div>
         </div>
@@ -297,7 +298,7 @@ export default async function OperationsPage() {
                 href="/dashboard/ai/operations"
                 className="text-[10.5px] uppercase tracking-[0.1em] hover:text-[var(--gold-soft)]"
               >
-                View briefing →
+                View briefing
               </Link>
             </div>
             {copilotActions.length === 0 ? (
@@ -376,7 +377,7 @@ export default async function OperationsPage() {
                   href={`/dashboard/operations/maintenance/${t.id}`}
                   className={`btn btn-${urgent ? "accent" : "secondary"} btn-sm`}
                 >
-                  {urgent ? "Resolve →" : "Open"}
+                  {urgent ? "Resolve" : "Open"}
                 </Link>
               </div>
             );
@@ -422,7 +423,7 @@ export default async function OperationsPage() {
                           <span className="badge">~{h.progressPct}%</span>
                         )}
                       </div>
-                      <div className="tb-card-meta">{h.scheduledAt}</div>
+                      <div className="tb-card-meta">{showDate(h.scheduledAt)}</div>
                       {h.assigneeName && (
                         <span className="staff-chip self-start">
                           <span className="initials">{staffInitials(h.assigneeName)}</span>
@@ -480,9 +481,9 @@ export default async function OperationsPage() {
                 <li key={p.templateKey} className="flex flex-col items-start gap-1.5 px-[18px] py-3">
                   <div className="flex items-center gap-2.5 w-full">
                     <span className="serif text-[15px] flex-1">{p.templateName}</span>
-                    <HandoffBadge>{p.defaultFrequency}</HandoffBadge>
+                    <HandoffBadge>{humanize(p.defaultFrequency)}</HandoffBadge>
                   </div>
-                  <div className="mono text-[10.5px] text-ink-4">{p.category}</div>
+                  <div className="mono text-[10.5px] text-ink-4">{humanize(p.category)}</div>
                 </li>
               ))}
             </ul>
@@ -520,9 +521,9 @@ export default async function OperationsPage() {
                   <td className="mono text-[11px] text-ink-3">{r.code}</td>
                   <td className="mono">{r.villaCode ?? "—"}</td>
                   <td>{r.guestName ?? "—"}</td>
-                  <td className="text-[13px] max-w-[240px]">{r.requestType}</td>
+                  <td className="text-[13px] max-w-[240px]">{humanize(r.requestType)}</td>
                   <td>
-                    <HandoffBadge>{r.status}</HandoffBadge>
+                    <HandoffBadge>{humanize(r.status)}</HandoffBadge>
                   </td>
                 </tr>
               ))}

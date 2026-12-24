@@ -81,7 +81,7 @@ export function ProjectCard({
         </div>
       )}
       <HealthPill level={health} reason={healthReason} verbose verboseLabel={healthReason} />
-      <span className="proj-open btn btn-dark btn-sm">Open →</span>
+      <span className="proj-open btn btn-dark btn-sm">Open</span>
     </Link>
   );
 }

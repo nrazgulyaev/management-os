@@ -20,6 +20,7 @@
  * sprint.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useTransition } from "react";
 import imageCompression from "browser-image-compression";
@@ -400,7 +401,7 @@ export function ReceiptExtractor({
                 <>
                   <span className="text-ink-tertiary">AI confidence</span>
                   <span className="text-ink-secondary font-mono text-xs">
-                    {extracted.confidence}
+                    {humanize(extracted.confidence)}
                   </span>
                 </>
               )}

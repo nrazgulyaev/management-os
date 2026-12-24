@@ -154,7 +154,7 @@ export function PlansEditor({
         open={mode?.kind === "edit"}
         onClose={close}
         title={mode?.kind === "edit" ? `Edit ${mode.plan.displayName}` : "Edit plan"}
-        description="Update pricing, trial length, and visibility. Plan code is immutable (it is the FK target for subscriptions + features)."
+        description="Update the price, trial length and visibility. The plan code can't be changed."
         size="lg"
       >
         {mode?.kind === "edit" && (
@@ -335,7 +335,7 @@ function PlanForm({
           />
           {mode === "edit" && (
             <span className="text-xs text-ink-tertiary">
-              Immutable — it is the FK key for subscriptions.
+              Can&apos;t be changed later.
             </span>
           )}
         </label>

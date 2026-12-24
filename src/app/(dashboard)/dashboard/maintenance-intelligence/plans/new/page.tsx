@@ -22,7 +22,7 @@ export default async function NewPlanPage() {
           </div>
           <h1>New maintenance plan</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Per-villa instance of a template. The first next_due_at is set to (now + interval); generate the task or accept a window suggestion to advance.
+            A plan for one villa made from a template. The first task is due after one interval.
           </p>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { formatMoment } from "@/features/booking-site/pure";
 import { notFound } from "next/navigation";
@@ -173,7 +174,7 @@ export default async function DirectBookingRequestDetailPage({
           </div>
           <h1>{r.requestCode}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`${villaCode ?? "—"} · ${hold?.checkIn ?? "—"} → ${hold?.checkOut ?? "—"}`}
+            {`${villaCode ?? "—"} · ${showDate(hold?.checkIn)} → ${showDate(hold?.checkOut)}`}
           </p>
         </div>
         <div className="actions">
@@ -186,7 +187,7 @@ export default async function DirectBookingRequestDetailPage({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 flex flex-col gap-6">
           <div>
-            <div className="label mb-2.5">Guest</div>
+            <h2 className="section-title">Guest</h2>
             <Card padding="default">
               <dl className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
                 <Pair label="Email" value={r.guestEmail} mono />
@@ -205,7 +206,7 @@ export default async function DirectBookingRequestDetailPage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Quote snapshot</div>
+            <h2 className="section-title">Quote snapshot</h2>
             <Card padding="default">
               {hold ? (
                 <pre className="rounded-md border border-line-soft bg-canvas p-4 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap m-0">
@@ -220,7 +221,7 @@ export default async function DirectBookingRequestDetailPage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Timeline</div>
+            <h2 className="section-title">Timeline</h2>
             <Card padding="none">
               {events.length === 0 ? (
                 <p className="text-xs text-ink-tertiary p-4 m-0">
@@ -239,7 +240,7 @@ export default async function DirectBookingRequestDetailPage({
                         </span>
                       </div>
                       <span className="text-xs text-ink-tertiary first-letter:uppercase">
-                        {e.actorType}
+                        {humanize(e.actorType)}
                         {e.message ? ` — ${e.message}` : ""}
                       </span>
                     </li>
@@ -252,7 +253,7 @@ export default async function DirectBookingRequestDetailPage({
 
         <aside className="flex flex-col gap-6">
           <div>
-            <div className="label mb-2.5">Decision</div>
+            <h2 className="section-title">Decision</h2>
             <Card padding="default">
               <div className="flex flex-col gap-3">
                 {r.status === "submitted" && <MarkUnderReviewButton id={r.id} />}
@@ -275,7 +276,7 @@ export default async function DirectBookingRequestDetailPage({
           {money && <StayMoneyPanel money={money} canRefund={hasPermission(ctx, "direct_booking.deposit.refund")} showLink />}
 
           {canSeeMoney && <div>
-            <div className="label mb-2.5">Payment link</div>
+            <h2 className="section-title">Payment link</h2>
             <Card padding="default">
             {deposit && depositLab ? (
               <div className="flex flex-col gap-3">
@@ -326,7 +327,7 @@ export default async function DirectBookingRequestDetailPage({
           </div>}
 
           {canSeeMoney && <div>
-            <div className="label mb-2.5">Finance</div>
+            <h2 className="section-title">Finance</h2>
             <Card padding="default">
               <div className="rounded-md border border-line-soft bg-canvas p-3 flex flex-col gap-1 text-xs">
                 <div className="flex items-center justify-between">
@@ -373,7 +374,7 @@ export default async function DirectBookingRequestDetailPage({
                     href={`/dashboard/direct-bookings/reconciliation/${r.financeLinkId}`}
                     className="text-ink hover:underline underline-offset-4"
                   >
-                    Open finance link →
+                    Open finance link
                   </Link>
                 )}
               </div>
@@ -387,7 +388,7 @@ export default async function DirectBookingRequestDetailPage({
 
           {(guestSnapshot || lastGuestNotification || guestThread) && (
             <div>
-              <div className="label mb-2.5">Guest status</div>
+              <h2 className="section-title">Guest status</h2>
               <Card padding="default">
                 <div className="rounded-md border border-line-soft bg-canvas p-3 flex flex-col gap-1 text-xs">
                   {guestSnapshot && (
@@ -426,7 +427,7 @@ export default async function DirectBookingRequestDetailPage({
                       href={`/dashboard/direct-bookings/messages/${guestThread.id}`}
                       className="text-ink hover:underline underline-offset-4"
                     >
-                      Open thread →
+                      Open thread
                     </Link>
                   )}
                   {guestSnapshot && (
@@ -434,7 +435,7 @@ export default async function DirectBookingRequestDetailPage({
                       href={`/dashboard/direct-bookings/guest-status/${guestSnapshot.id}`}
                       className="text-ink hover:underline underline-offset-4"
                     >
-                      Open snapshot →
+                      Open snapshot
                     </Link>
                   )}
                 </div>
@@ -444,13 +445,13 @@ export default async function DirectBookingRequestDetailPage({
 
           {booking && (
             <div>
-              <div className="label mb-2.5">Booking</div>
+              <h2 className="section-title">Booking</h2>
               <Card padding="default">
                 <Link
                   href={`/dashboard/bookings/${booking.id}`}
                   className="text-sm text-ink hover:underline underline-offset-4"
                 >
-                  {booking.bookingCode} ({booking.status})
+                  {booking.bookingCode} ({humanize(booking.status)})
                 </Link>
               </Card>
             </div>
@@ -458,7 +459,7 @@ export default async function DirectBookingRequestDetailPage({
 
           {r.decisionNote && (
             <div>
-              <div className="label mb-2.5">Notes</div>
+              <h2 className="section-title">Notes</h2>
               <Card padding="default">
                 <p className="text-xs text-ink-tertiary m-0">{r.decisionNote}</p>
               </Card>

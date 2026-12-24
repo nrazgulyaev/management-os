@@ -165,7 +165,7 @@ export function RecordActualForm({
           Line total {lineTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
         </span>
         {error ? (
-          <span className="text-[12px]" style={{ color: "var(--danger, #b42318)" }} role="alert">
+          <span className="text-[12px]" style={{ color: "var(--danger, #A8341C)" }} role="alert">
             {error}
           </span>
         ) : null}

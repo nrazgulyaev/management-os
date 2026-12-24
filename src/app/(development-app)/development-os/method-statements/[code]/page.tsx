@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -41,7 +42,7 @@ export default async function MethodStatementDetailPage({
             <h1>Method statement</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -62,7 +63,7 @@ export default async function MethodStatementDetailPage({
           </div>
           <h1>{m.title}</h1>
           <p className="text-[13px] text-ink-3 mt-1">
-            {m.category} · v{m.versionNumber} · {m.status}
+            {humanize(m.category)} · v{m.versionNumber} · {humanize(m.status)}
           </p>
           {m.description && (
             <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
@@ -96,7 +97,7 @@ export default async function MethodStatementDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Procedure</div>
+        <h2 className="section-title">Procedure</h2>
         <Card padding="default">
           {steps.length === 0 ? (
             <p className="text-sm text-ink-tertiary">No procedure steps recorded.</p>
@@ -127,7 +128,7 @@ export default async function MethodStatementDetailPage({
 
       {checkpoints.length > 0 && (
         <div>
-          <div className="label mb-2.5">Quality</div>
+          <h2 className="section-title">Quality</h2>
           <Card padding="default">
             <ul className="space-y-2">
               {checkpoints.map((c, i) => (
@@ -149,7 +150,7 @@ export default async function MethodStatementDetailPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Resources</div>
+        <h2 className="section-title">Resources</h2>
         <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <ResourceList label="Required tools" items={m.requiredTools} />
@@ -161,7 +162,7 @@ export default async function MethodStatementDetailPage({
 
       {m.safetyHazards && m.safetyHazards.length > 0 && (
         <div>
-          <div className="label mb-2.5">Safety</div>
+          <h2 className="section-title">Safety</h2>
           <Card padding="default">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <ResourceList label="Hazards" items={m.safetyHazards} />
@@ -172,16 +173,16 @@ export default async function MethodStatementDetailPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Lifecycle</div>
+        <h2 className="section-title">Next steps</h2>
         <Card padding="default">
           <div className="flex items-center gap-2">
             <HandoffBadge tone={m.status === "active" ? "ok" : "info"}>
-              {m.status}
+              {humanize(m.status)}
             </HandoffBadge>
             <span className="text-xs text-ink-tertiary">
               v{m.versionNumber}
               {m.effectiveFrom && ` · effective ${m.effectiveFrom}`}
-              {m.effectiveUntil && ` → ${m.effectiveUntil}`}
+              {m.effectiveUntil && ` → ${showDate(m.effectiveUntil)}`}
             </span>
           </div>
           <div className="mt-3">

@@ -10,6 +10,7 @@
  * see what's available and confirm the layout works end-to-end.
  */
 
+import { humanize, showDate } from "@/lib/display";
 import { isPlatformViewerContext } from "@/features/auth/require-super-admin";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -116,7 +117,7 @@ export default async function OrgDetailPage({
         statusRow={
           <>
             <Badge tone={STATUS_TONE[org.status] ?? "neutral"}>
-              {org.status}
+              {humanize(org.status)}
             </Badge>
             {org.isInternalComp && <Badge tone="gold">Internal comp</Badge>}
             {org.productsEnabled.map((p) => (
@@ -195,14 +196,14 @@ export default async function OrgDetailPage({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="text-sm text-ink truncate">
-                        {e.eventType}
+                        {humanize(e.eventType)}
                       </div>
                       <div className="text-xs text-ink-tertiary truncate">
-                        {e.fromStatus ? `${e.fromStatus} → ${e.toStatus ?? "?"}` : (e.toStatus ?? "—")} · actor: {e.actorKind}
+                        {e.fromStatus ? `${humanize(e.fromStatus)} → ${humanize(e.toStatus) ?? "?"}` : (humanize(e.toStatus) ?? "—")} · actor: {humanize(e.actorKind)}
                       </div>
                     </div>
                     <span className="text-xs text-ink-tertiary tabular-nums shrink-0">
-                      {e.occurredAt.toISOString().slice(0, 10)}
+                      {showDate(e.occurredAt)}
                     </span>
                   </li>
                 ))}

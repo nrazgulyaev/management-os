@@ -34,8 +34,7 @@ export default async function EditGuestPage({
           </div>
           <h1>Edit guest</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Update guest contact details. Changes produce an audit event. PII is
-            access-controlled per DATABASE_SCHEMA.md §4.2.
+            Update the guest&apos;s contacts. Every change is recorded.
           </p>
         </div>
       </div>

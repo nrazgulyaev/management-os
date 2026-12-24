@@ -124,9 +124,7 @@ export default async function CommitmentsPage({
     <DevelopmentShell>
       <div className="section-heading">
         <div className="eyebrow label">Capital · one row per investor × project</div>
-        <h1>
-          Capital <em>commitments</em>.
-        </h1>
+        <h1>Commitments</h1>
         <p>
           Each commitment carries its own profit-share % and capital-return
           priority. Drawdowns and wallets nest under the detail view.
@@ -150,7 +148,7 @@ export default async function CommitmentsPage({
         <EmptyState
           title="Commitments need the database"
           description="Database connection not configured. Contact support."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       )}
 

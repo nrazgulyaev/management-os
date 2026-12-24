@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { sql } from "drizzle-orm";
@@ -23,7 +24,7 @@ export default async function MarketingDashboardPage() {
             <h1>Marketing dashboard</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -88,7 +89,7 @@ export default async function MarketingDashboardPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Top-line</div>
+        <h2 className="section-title">Key figures</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Kpi label="Active campaigns" value={row?.active_campaigns ?? "0"} />
           <Kpi label="Total leads" value={row?.total_leads ?? "0"} />
@@ -102,7 +103,7 @@ export default async function MarketingDashboardPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Lead source mix</div>
+        <h2 className="section-title">Lead source mix</h2>
         {sourceRows.length === 0 ? (
           <EmptyState
             title="No leads yet"
@@ -124,7 +125,7 @@ export default async function MarketingDashboardPage() {
               <tbody>
                 {sourceRows.map((s) => (
                   <tr key={s.source}>
-                    <td className="row-title">{s.source}</td>
+                    <td className="row-title">{humanize(s.source)}</td>
                     <td className="num">{s.n}</td>
                   </tr>
                 ))}

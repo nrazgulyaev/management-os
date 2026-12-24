@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -41,7 +42,7 @@ export default async function PermitDetailPage({
             <h1>Permit</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -69,7 +70,7 @@ export default async function PermitDetailPage({
           </div>
           <h1>{p.permitLabel}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {p.permitType} · {p.status}
+            {humanize(p.permitType)} · {humanize(p.status)}
           </p>
         </div>
         <div className="actions">
@@ -84,14 +85,13 @@ export default async function PermitDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Header</div>
         <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
             <div>
               <div className="text-[11px] uppercase tracking-wide text-ink-tertiary">
                 Status
               </div>
-              <HandoffBadge tone={STATUS_TONE[p.status] ?? "soft"}>{p.status}</HandoffBadge>
+              <HandoffBadge tone={STATUS_TONE[p.status] ?? "soft"}>{humanize(p.status)}</HandoffBadge>
             </div>
             <Field label="Number" value={p.permitNumber ?? "—"} mono />
             <Field label="Authority" value={p.issuingAuthority ?? "—"} />
@@ -117,7 +117,7 @@ export default async function PermitDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Transition status</div>
+        <h2 className="section-title">Transition status</h2>
         <Card padding="default">
           <PermitStatusControl
             permitId={p.id}
@@ -128,7 +128,7 @@ export default async function PermitDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Lifecycle</div>
+        <h2 className="section-title">Next steps</h2>
         <Card padding="default">
           <ol className="border-l-2 border-line-soft ml-2 space-y-2">
             {timeline.map((t, i) => (
@@ -141,7 +141,7 @@ export default async function PermitDetailPage({
                   />
                   <span className="text-sm">{t.label}</span>
                   {t.date && (
-                    <span className="text-[11px] text-ink-tertiary">{t.date}</span>
+                    <span className="text-[11px] text-ink-tertiary">{showDate(t.date)}</span>
                   )}
                 </div>
               </li>
@@ -152,7 +152,7 @@ export default async function PermitDetailPage({
 
       {p.notes && (
         <div>
-          <div className="label mb-2.5">Notes</div>
+          <h2 className="section-title">Notes</h2>
           <Card padding="default">
             <p className="text-sm whitespace-pre-wrap">{p.notes}</p>
           </Card>
@@ -161,17 +161,17 @@ export default async function PermitDetailPage({
 
       {p.rejectionReason && (
         <div>
-          <div className="label mb-2.5">Rejected</div>
+          <h2 className="section-title">Rejected</h2>
           <Card padding="default">
             <p className="text-sm text-danger whitespace-pre-wrap">
-              {p.rejectionReason}
+              {humanize(p.rejectionReason)}
             </p>
           </Card>
         </div>
       )}
 
       <div>
-        <div className="label mb-2.5">Documents · {documents.length} attached</div>
+        <h2 className="section-title">Documents · {documents.length} attached</h2>
         <Card padding="default">
           {documents.length === 0 ? (
             <p className="text-sm text-ink-tertiary mb-3">

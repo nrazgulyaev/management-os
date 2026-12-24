@@ -129,7 +129,7 @@ export default async function ProjectsPage() {
                 href="/development-os/projects/export"
                 prefetch={false}
               >
-                Export ↓
+                Export
               </Link>
             </Button>
             <Button asChild variant="secondary">

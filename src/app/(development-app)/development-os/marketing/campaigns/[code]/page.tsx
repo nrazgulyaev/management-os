@@ -129,7 +129,7 @@ export default async function CampaignDetailPage({
               prefetch={false}
               className="btn btn-dark btn-sm"
             >
-              ← Back
+              Back
             </Link>
           </>
         }

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -51,7 +52,7 @@ export default async function LandProfilePage({
             <h1>Land profile</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -142,18 +143,18 @@ export default async function LandProfilePage({
             />
           </div>
           <div>
-            <div className="label mb-2.5">Acquisition</div>
+            <h2 className="section-title">Acquisition</h2>
             <Card padding="default">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
-                <Field label="Mode" value={profile.acquisitionMode} />
-                <Field label="Acquisition date" value={profile.acquisitionDate ?? "—"} />
+                <Field label="Mode" value={humanize(profile.acquisitionMode)} />
+                <Field label="Acquisition date" value={showDate(profile.acquisitionDate)} />
                 <Field
                   label="Certificate ref"
                   value={profile.landCertificateReference ?? "—"}
                   mono
                 />
-                <Field label="Lease start" value={profile.leaseStartDate ?? "—"} />
-                <Field label="Lease expiry" value={profile.leaseExpiryDate ?? "—"} />
+                <Field label="Lease start" value={showDate(profile.leaseStartDate)} />
+                <Field label="Lease expiry" value={showDate(profile.leaseExpiryDate)} />
                 <Field
                   label="Lease tenure"
                   value={
@@ -167,7 +168,7 @@ export default async function LandProfilePage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Site characteristics</div>
+            <h2 className="section-title">Site characteristics</h2>
             <Card padding="default">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
                 <Field
@@ -199,15 +200,15 @@ export default async function LandProfilePage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Due diligence</div>
+            <h2 className="section-title">Due diligence</h2>
             <Card padding="default">
               <div className="flex items-center gap-2 mb-2">
                 <HandoffBadge tone={profile.dueDiligenceStatus === "completed" ? "ok" : "warn"}>
-                  {profile.dueDiligenceStatus}
+                  {humanize(profile.dueDiligenceStatus)}
                 </HandoffBadge>
                 {profile.dueDiligenceCompletedAt && (
                   <span className="text-xs text-ink-tertiary">
-                    Completed {profile.dueDiligenceCompletedAt}
+                    Completed {showDate(profile.dueDiligenceCompletedAt)}
                   </span>
                 )}
               </div>
@@ -219,9 +220,9 @@ export default async function LandProfilePage({
 
           {schedule && (
             <div>
-              <div className="label mb-2.5">
+              <h2 className="section-title">
                 Payment schedule · Total: {fmtUsd(schedule.schedule.totalPurchasePriceMinor)} {schedule.schedule.currency}
-              </div>
+              </h2>
               <Table>
                 <THead>
                   <TR>
@@ -238,14 +239,14 @@ export default async function LandProfilePage({
                   {schedule.installments.map((inst) => (
                     <TR key={inst.id}>
                       <TD className="text-xs">{inst.installmentNumber}</TD>
-                      <TD className="text-xs">{inst.dueDate}</TD>
+                      <TD className="text-xs">{showDate(inst.dueDate)}</TD>
                       <TDNum>{fmtUsd(inst.amountMinor)}</TDNum>
                       <TD>
                         <HandoffBadge tone={STATUS_TONE[inst.status] ?? "soft"}>
-                          {inst.status}
+                          {humanize(inst.status)}
                         </HandoffBadge>
                       </TD>
-                      <TD className="text-xs">{inst.paidDate ?? "—"}</TD>
+                      <TD className="text-xs">{showDate(inst.paidDate)}</TD>
                       <TDNum>
                         {inst.paidAmountMinor != null
                           ? fmtUsd(inst.paidAmountMinor)
@@ -269,9 +270,9 @@ export default async function LandProfilePage({
 
           {costs.length > 0 && (
             <div>
-              <div className="label mb-2.5">
+              <h2 className="section-title">
                 Costs · {costs.length} acquisition-related cost lines
-              </div>
+              </h2>
               <Table>
                 <THead>
                   <TR>
@@ -285,13 +286,13 @@ export default async function LandProfilePage({
                 <TBody>
                   {costs.map((c) => (
                     <TR key={c.id}>
-                      <TD className="text-xs">{c.costType}</TD>
+                      <TD className="text-xs">{humanize(c.costType)}</TD>
                       <TD className="text-sm">{c.costLabel}</TD>
                       <TDNum>{c.plannedAmountMinor != null ? fmtUsd(c.plannedAmountMinor) : "—"}</TDNum>
                       <TDNum>{c.actualAmountMinor != null ? fmtUsd(c.actualAmountMinor) : "—"}</TDNum>
                       <TD>
                         <HandoffBadge tone={STATUS_TONE[c.status] ?? "soft"}>
-                          {c.status}
+                          {humanize(c.status)}
                         </HandoffBadge>
                       </TD>
                     </TR>

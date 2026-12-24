@@ -55,7 +55,7 @@ export function ManagementBridgePreview({
       <div className="rounded-md border border-line-soft bg-canvas px-5 py-4 flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <KeyRound className="w-4 h-4 text-accent" strokeWidth={1.75} />
-          <span className="text-label">Handover payload</span>
+          <span className="text-label">Handover details</span>
         </div>
         <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-ink-secondary">
           {handoverPayload.map((p) => (

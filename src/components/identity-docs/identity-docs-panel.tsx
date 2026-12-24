@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize, showDate } from "@/lib/display";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -109,12 +110,12 @@ export function IdentityDocsPanel({
                   </div>
                   <div className="text-xs text-ink-3">
                     {d.country ?? "country n/a"}
-                    {d.expiryDate ? ` · expires ${d.expiryDate}` : " · no expiry"}
+                    {d.expiryDate ? ` · expires ${showDate(d.expiryDate)}` : " · no expiry"}
                     {d.numberMasked ? ` · ${d.numberMasked}` : ""}
                     {d.fileName ? ` · ${d.fileName}` : ""}
                   </div>
                   {d.reviewReason && d.effectiveStatus === "rejected" ? (
-                    <div className="text-xs text-danger">Rejected: {d.reviewReason}</div>
+                    <div className="text-xs text-danger">Rejected: {humanize(d.reviewReason)}</div>
                   ) : null}
                 </div>
                 <span className={`text-xs ${TONE[d.effectiveStatus]}`}>

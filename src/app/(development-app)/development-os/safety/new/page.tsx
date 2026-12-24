@@ -49,7 +49,7 @@ export default async function NewSafetyIncidentPage({
             <h1>Record safety incident</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -156,7 +156,7 @@ export default async function NewSafetyIncidentPage({
 
       <form action={handleSubmit} className="space-y-4 max-w-3xl">
         <div>
-          <div className="label mb-2.5">Severity</div>
+          <h2 className="section-title">Severity</h2>
           <Card padding="default">
           <fieldset className="flex flex-wrap gap-2">
             {SAFETY_SEVERITIES.map((s) => (
@@ -172,7 +172,7 @@ export default async function NewSafetyIncidentPage({
                           ? "border-warning has-[:checked]:bg-warning has-[:checked]:text-white"
                           : s === "minor"
                             ? "border-info has-[:checked]:bg-info has-[:checked]:text-white"
-                            : "border-line-soft has-[:checked]:bg-stone-700 has-[:checked]:text-white"
+                            : "border-line-soft has-[:checked]:bg-accent-deep has-[:checked]:text-white"
                   }`}
               >
                 <input
@@ -187,14 +187,13 @@ export default async function NewSafetyIncidentPage({
             ))}
           </fieldset>
           <p className="text-xs text-ink-tertiary mt-2">
-            Severe or fatal incidents fire an immediate notification to senior
-            management and trigger the safety-escalation cron loop.
+            Severe and fatal incidents are reported to senior management at once.
           </p>
           </Card>
         </div>
 
         <div>
-          <div className="label mb-2.5">Where + when</div>
+          <h2 className="section-title">Where and when</h2>
           <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field label="Project">
@@ -271,7 +270,7 @@ export default async function NewSafetyIncidentPage({
         </div>
 
         <div>
-          <div className="label mb-2.5">What happened</div>
+          <h2 className="section-title">What happened</h2>
           <Card padding="default">
           <Field label="Description (what happened, witnesses, conditions)" full>
             <textarea
@@ -306,12 +305,10 @@ export default async function NewSafetyIncidentPage({
           </Card>
         </div>
 
-        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-start gap-2">
+        <div className="rounded-md border border-warning/30 bg-warning-weak px-4 py-3 text-sm text-warning flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
           <div>
-            <strong>Severe / fatal incidents</strong> trigger an immediate
-            notification to senior management on save and start the
-            safety-escalation cron loop (24h cooldown until resolved).
+            <strong>Severe / fatal incidents</strong> are reported to senior management at once and repeated every 24 hours until resolved.
           </div>
         </div>
 

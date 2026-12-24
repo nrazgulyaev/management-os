@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -68,10 +69,10 @@ export default async function CalendarDetailPage({
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Configuration</div>
+        <h2 className="section-title">Configuration</h2>
         <Card padding="default">
           <div className="flex flex-wrap gap-2">
-            <HandoffBadge tone="soft">{cal.scope}</HandoffBadge>
+            <HandoffBadge tone="soft">{humanize(cal.scope)}</HandoffBadge>
             <HandoffBadge tone="soft">
               {cal.regionCode ?? cal.countryCode}
             </HandoffBadge>
@@ -80,7 +81,7 @@ export default async function CalendarDetailPage({
         </Card>
       </div>
       <div>
-        <div className="label mb-2.5">{`${holidays.length} holiday(s) / non-working days`}</div>
+        <h2 className="section-title">{`${holidays.length} holidays / non-working days`}</h2>
         {holidays.length === 0 ? (
           <EmptyState title="No holidays" description="Add holidays to track non-working days." />
         ) : (
@@ -97,9 +98,9 @@ export default async function CalendarDetailPage({
               <tbody>
                 {holidays.map((h) => (
                   <tr key={h.id}>
-                    <td className="mono text-xs">{h.holidayDate}</td>
+                    <td className="mono text-xs">{showDate(h.holidayDate)}</td>
                     <td className="row-title">{h.holidayName}</td>
-                    <td className="text-xs">{h.holidayType}</td>
+                    <td className="text-xs">{humanize(h.holidayType)}</td>
                     <td className="text-xs">
                       {h.isRecurring ? h.recurrencePattern ?? "yes" : "—"}
                     </td>

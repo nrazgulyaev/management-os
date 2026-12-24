@@ -154,7 +154,7 @@ export function TransactionModalForm({
         open={open}
         onClose={() => setOpen(false)}
         title="Record transaction"
-        description="A single bank-account event. The system computes USD equivalent + updates the account balance atomically."
+        description="One payment. The USD amount and the account balance update by themselves."
         size="lg"
       >
         <form

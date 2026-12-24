@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { ToolSwitch } from "@/components/calendar/tool-switch";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
@@ -101,7 +102,7 @@ export default async function PayoutMatchingPage() {
                   <Link href={`/dashboard/finance/payout-matching/${p.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
                     <span className="flex-1 min-w-[200px] [overflow-wrap:anywhere]">
                       <strong>{platformName(p.platform)}</strong> · {p.reference ?? (p.paidOn ? "Payout" : "No payout reference")}
-                      {p.paidOn && <span className="text-ink-3"> · {p.paidOn}</span>}
+                      {p.paidOn && <span className="text-ink-3"> · {showDate(p.paidOn)}</span>}
                     </span>
                     <span className="mono">{money(p.totals.total, p.currency)}</span>
                     {p.status === "closed" ? (
@@ -168,7 +169,7 @@ export default async function PayoutMatchingPage() {
             {uploads.map((u) => (
               <li key={u.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-[13px]">
                 <span className="flex-1 min-w-[200px] [overflow-wrap:anywhere]">
-                  {platformName(u.platform)} · {u.fileName} · {u.uploadedAt.toISOString().slice(0, 10)}
+                  {platformName(u.platform)} · {u.fileName} · {showDate(u.uploadedAt)}
                   <span className="text-ink-3"> · {u.linesAdded} lines added{u.linesRepeated ? `, ${u.linesRepeated} already there` : ""}</span>
                 </span>
                 {write && <RunButton kind="remove" id={u.id} label="Remove upload" />}

@@ -9,6 +9,7 @@
  *   - "closed"   is read-only.
  */
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -87,7 +88,7 @@ export function RfiRespondPanel({
 
   return (
     <div className="space-y-3 max-w-2xl">
-      <Badge tone={STATUS_TONE[status]}>{status}</Badge>
+      <Badge tone={STATUS_TONE[status]}>{humanize(status)}</Badge>
       <label className="block text-sm">
         <span className="text-ink-secondary">Answer</span>
         <textarea

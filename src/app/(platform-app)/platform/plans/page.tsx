@@ -2,7 +2,7 @@
  * P1 (superadmin-plans-console) — Plans & pricing editor.
  *
  * Grid of subscription plans (price + limits + live org counts) with a
- * "+ New plan" / edit form. Reads from the existing subscription_plans +
+ * "New plan" / edit form. Reads from the existing subscription_plans +
  * plan_features + feature_flags tables; mutations live in
  * `@/lib/subscription-os/plan-actions` (super-admin gated + audit-logged).
  *
@@ -41,7 +41,7 @@ export default async function PlansEditorPage() {
         <SectionHeading
           eyebrow={`${plans.length} plan${plans.length === 1 ? "" : "s"}`}
           title="Plans & pricing"
-          subtitle="The plan catalog that gates customers by tier. Set price (minor units), trial length, limits, and visibility. No charge is made here — pricing flows to subscriptions via org_subscriptions."
+          subtitle="Plans that decide what each customer can use. Set the price, trial length and limits. No charge is made here."
         />
       </div>
 

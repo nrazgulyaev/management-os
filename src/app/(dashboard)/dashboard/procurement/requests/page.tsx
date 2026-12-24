@@ -108,7 +108,7 @@ export default async function PurchaseRequestsPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Filter</div>
+        <h2 className="section-title">Filter</h2>
         <div className="flex flex-wrap gap-2 mb-4">
           {STATUS_FILTERS.map((f) => {
             const isActive = statusFilter === f.value;

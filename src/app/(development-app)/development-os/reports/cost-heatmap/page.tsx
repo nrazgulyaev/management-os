@@ -32,7 +32,7 @@ export default async function CostHeatmapPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Heatmap</div>
+        <h2 className="section-title">Heatmap</h2>
         {cells.length === 0 ? (
           <EmptyState
             title="No cost allocations yet"

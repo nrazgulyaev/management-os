@@ -115,12 +115,12 @@ export function WhatsappCredentialForm({
         />
 
         {error && (
-          <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-sm text-danger">
             {error}
           </div>
         )}
         {success && (
-          <div className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+          <div className="rounded border border-success/30 bg-success-weak px-3 py-2 text-sm text-success">
             {success}
           </div>
         )}
@@ -129,7 +129,7 @@ export function WhatsappCredentialForm({
           <button
             type="submit"
             disabled={pending}
-            className="px-4 py-2 rounded bg-stone-900 text-white hover:bg-stone-700 disabled:opacity-50"
+            className="px-4 py-2 rounded bg-accent text-white hover:bg-accent-deep disabled:opacity-50"
           >
             {pending ? "Saving…" : hasExistingConnection ? "Update credentials" : "Save credentials"}
           </button>
@@ -138,7 +138,7 @@ export function WhatsappCredentialForm({
               type="button"
               onClick={handleDisconnect}
               disabled={pending}
-              className="px-4 py-2 rounded border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:opacity-50"
+              className="px-4 py-2 rounded border border-danger/30 bg-white text-danger hover:bg-danger-weak disabled:opacity-50"
             >
               Disconnect
             </button>
@@ -147,12 +147,10 @@ export function WhatsappCredentialForm({
       </form>
 
       {(showTest || hasExistingConnection) && (
-        <form action={handleTest} className="space-y-3 pt-6 border-t border-stone-200">
+        <form action={handleTest} className="space-y-3 pt-6 border-t border-line-strong">
           <h3 className="text-sm font-semibold">Send test message</h3>
-          <p className="text-xs text-stone-600">
-            Uses your saved per-org credentials (falls back to env if none
-            saved). Recipient must have opted into the Twilio sandbox if
-            you're in test mode.
+          <p className="text-xs text-ink-tertiary">
+            Uses your saved Twilio details. In test mode the recipient must join the Twilio sandbox first.
           </p>
           <Field
             name="toPhoneNumber"
@@ -167,7 +165,7 @@ export function WhatsappCredentialForm({
           <button
             type="submit"
             disabled={pending}
-            className="px-4 py-2 rounded border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-50"
+            className="px-4 py-2 rounded border border-line-strong bg-white hover:bg-muted disabled:opacity-50"
           >
             {pending ? "Sending…" : "Send test message"}
           </button>
@@ -194,14 +192,14 @@ function Field({
     <div>
       <label className="block text-sm font-medium mb-1">
         {label}
-        {!optional && <span className="text-red-500"> *</span>}
+        {!optional && <span className="text-danger"> *</span>}
       </label>
       <input
         name={name}
         type={type}
         required={!optional}
         placeholder={placeholder}
-        className="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm"
+        className="w-full rounded border border-line-strong px-3 py-2 font-mono text-sm"
       />
     </div>
   );

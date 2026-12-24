@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AutomationBuilderPage, AutomationDetail } from "@/components/guest-journey/automation-pages";
@@ -91,13 +92,13 @@ export default async function JourneyRuleDetail({
           value={`${rule.offsetMinutes >= 0 ? "+" : ""}${rule.offsetMinutes}m`}
           mono
         />
-        <Field label="Channel" value={rule.channel} />
-        <Field label="Priority" value={rule.priority} />
-        <Field label="Suggestion" value={rule.suggestionType ?? "—"} />
+        <Field label="Channel" value={humanize(rule.channel)} />
+        <Field label="Priority" value={humanize(rule.priority)} />
+        <Field label="Suggestion" value={humanize(rule.suggestionType) ?? "—"} />
         <Field label="Template key" value={rule.templateKey ?? "—"} mono />
         <Field
           label="Channel filter"
-          value={rule.appliesToChannel ?? "any"}
+          value={humanize(rule.appliesToChannel) ?? "any"}
         />
         <Field
           label="Status"
@@ -111,7 +112,7 @@ export default async function JourneyRuleDetail({
                     : "neutral"
               }
             >
-              {rule.status}
+              {humanize(rule.status)}
             </Badge>
           }
         />

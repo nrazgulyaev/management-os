@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -82,13 +83,13 @@ export default async function MaintenanceIntelligenceHub() {
             href="/dashboard/maintenance-intelligence/templates"
             className="btn btn-secondary btn-sm"
           >
-            Templates →
+            Templates
           </Link>
           <Link
             href="/dashboard/maintenance-intelligence/risks"
             className="btn btn-accent btn-sm"
           >
-            Risk feed →
+            Risk feed
           </Link>
         </div>
       </div>
@@ -122,7 +123,7 @@ export default async function MaintenanceIntelligenceHub() {
           href="/dashboard/maintenance-intelligence/plans"
           className="text-[12px] text-ink-3 hover:text-ink underline"
         >
-          Plans →
+          Plans
         </Link>
       </div>
       <div className="card p-0 overflow-hidden mb-[18px]">
@@ -144,7 +145,7 @@ export default async function MaintenanceIntelligenceHub() {
                 <tr key={t.id}>
                   <td>{t.name}</td>
                   <td>
-                    <Badge tone="outline">{t.category}</Badge>
+                    <Badge tone="outline">{humanize(t.category)}</Badge>
                   </td>
                   <td className="mono text-[12px] text-ink-3">
                     {t.defaultFrequency.replace(/_/g, " ")}
@@ -154,7 +155,7 @@ export default async function MaintenanceIntelligenceHub() {
                       {t.guestDisruptionLevel}
                     </Badge>
                   </td>
-                  <td className="text-[12px] text-ink-3">{t.defaultPriority}</td>
+                  <td className="text-[12px] text-ink-3">{humanize(t.defaultPriority)}</td>
                 </tr>
               ))
             )}
@@ -188,9 +189,9 @@ export default async function MaintenanceIntelligenceHub() {
                   <td>{r.title}</td>
                   <td className="mono">{r.villaCode ?? "—"}</td>
                   <td>
-                    <Badge tone={SEVERITY_TONE[r.severity] ?? "neutral"}>{r.severity}</Badge>
+                    <Badge tone={SEVERITY_TONE[r.severity] ?? "neutral"}>{humanize(r.severity)}</Badge>
                   </td>
-                  <td className="text-[12px] text-ink-3">{r.sourceType}</td>
+                  <td className="text-[12px] text-ink-3">{humanize(r.sourceType)}</td>
                   <td className="mono text-[11px] text-ink-3 whitespace-nowrap">
                     {fmtDate(r.createdAt)}
                   </td>
@@ -199,7 +200,7 @@ export default async function MaintenanceIntelligenceHub() {
                       href="/dashboard/maintenance-intelligence/risks"
                       className="text-xs text-ink-secondary hover:text-terra"
                     >
-                      Open →
+                      Open
                     </Link>
                   </td>
                 </tr>

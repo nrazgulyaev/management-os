@@ -8,6 +8,7 @@
  * effect summary + applied/skipped pill.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -69,8 +70,8 @@ export function RuleRow({ rule, applied, deltaLabel, onEdit, onToggle }: RuleRow
       {...attributes}
       {...listeners}
     >
-      <span className="rr-prio mono">#{rule.priority}</span>
-      <span className={`rr-kind rr-kind-${rule.kind}`}>{rule.kind}</span>
+      <span className="rr-prio mono">#{humanize(rule.priority)}</span>
+      <span className={`rr-kind rr-kind-${rule.kind}`}>{humanize(rule.kind)}</span>
       <div className="rr-cond">{summarizeCondition(rule)}</div>
       <div className="rr-effect mono">{summarizeEffect(rule)}</div>
       {deltaLabel && <span className={`rr-delta${applied ? " is-applied" : ""}`}>{deltaLabel}</span>}

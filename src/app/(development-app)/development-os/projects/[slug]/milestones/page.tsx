@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -234,7 +235,7 @@ export default async function MilestonesPage({
 
       <p className="text-ink-3 text-sm max-w-3xl -mt-4 leading-relaxed">
         {hasPersisted
-          ? "Flat list with status + dependency indicator. Add, re-status, and delete milestones — changes persist to the milestones table and feed the schedule-variance detector below. Don't build a real Gantt for <30 milestones per project."
+          ? "Milestones with their status and links. Add, update or remove them here; delays show up below."
           : "No authored milestones yet — this preview is synthesized from project phases. Click “+ Add milestone” to author the first real milestone; once saved this list reads the milestones table. Don't build a real Gantt for <30 milestones per project."}
       </p>
 
@@ -244,9 +245,7 @@ export default async function MilestonesPage({
             <div className="label eyebrow">AI · weekly-report-composer</div>
             <h2>This week</h2>
             <p>
-              Auto-assembled from the past 7 days of milestones, BOQ movement,
-              RFIs, and site reports. The Friday cron drafts the investor-facing
-              version with an LLM polish on top of this deterministic base.
+              Built from the last 7 days of milestones, estimates, questions and site reports. On Fridays an investor version is drafted from it.
             </p>
           </div>
           <WeeklyReportCard
@@ -265,7 +264,7 @@ export default async function MilestonesPage({
         <section>
           <div className="section-heading">
             <div className="label eyebrow">
-              schedule-variance-detector · deterministic
+              Schedule check · automatic
             </div>
             <h2>Schedule variance</h2>
           </div>
@@ -294,7 +293,7 @@ export default async function MilestonesPage({
                         <HandoffBadge
                           tone={f.severity === "red" ? "danger" : "warn"}
                         >
-                          {f.severity}
+                          {humanize(f.severity)}
                         </HandoffBadge>
                       </td>
                       <td className="font-medium text-ink">{f.milestoneName}</td>

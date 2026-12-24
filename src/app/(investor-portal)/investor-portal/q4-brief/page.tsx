@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { redirect } from "next/navigation";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
 import { getCurrentInvestorContext } from "@/features/investor-portal/investor-context";
@@ -43,7 +44,7 @@ export default async function QuarterBriefPage() {
         title="Quarter brief"
         subtitle={
           latestNav
-            ? `Snapshot for the quarter ending ${latestNav.quarterEndDate}.`
+            ? `Snapshot for the quarter ending ${showDate(latestNav.quarterEndDate)}.`
             : "Quarter brief surfaces here once NAV snapshots are published."
         }
       />
@@ -88,7 +89,7 @@ export default async function QuarterBriefPage() {
                 <div className="flex-1 min-w-0">
                   <div className="text-sm text-ink font-medium">{d.projectName ?? "—"}</div>
                   <div className="text-[11px] text-ink-tertiary">
-                    {d.distributionType.replace(/_/g, " ")} · {d.effectiveDate}
+                    {d.distributionType.replace(/_/g, " ")} · {showDate(d.effectiveDate)}
                   </div>
                 </div>
                 <div className="text-sm font-mono tabular-nums text-terra">

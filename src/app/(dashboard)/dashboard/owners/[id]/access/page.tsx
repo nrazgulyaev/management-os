@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import { notFound } from "next/navigation";
 import { SectionHeading } from "@/components/dashboard/primitives";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -68,15 +69,15 @@ export default async function OwnerAccessPage({
                   <TD className="text-ink">{g.appUserName}</TD>
                   <TD className="text-ink-secondary text-sm">{g.appUserEmail}</TD>
                   <TD>
-                    <Badge tone="outline">{g.grantType}</Badge>
+                    <Badge tone="outline">{humanize(g.grantType)}</Badge>
                   </TD>
                   <TD>
                     <Badge tone={g.status === "active" ? "success" : "neutral"}>
-                      {g.status}
+                      {humanize(g.status)}
                     </Badge>
                   </TD>
                   <TD className="text-xs text-ink-tertiary tabular-nums">
-                    {new Date(g.grantedAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE })}
+                    {showDate(g.grantedAt)}
                     {g.grantedByName ? ` · by ${g.grantedByName}` : ""}
                   </TD>
                   <TD>

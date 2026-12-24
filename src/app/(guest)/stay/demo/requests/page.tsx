@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { StayShell } from "@/components/layout/stay-shell";
 import { StayHeader } from "@/components/stay/stay-ui";
@@ -40,7 +41,7 @@ export default function StayDemoRequestsPage() {
                     </div>
                     <h2 className="text-base font-medium text-ink">{r.title}</h2>
                   </div>
-                  <Badge tone={tone}>{r.status}</Badge>
+                  <Badge tone={tone}>{humanize(r.status)}</Badge>
                 </header>
                 <ol className="mt-4 border-l border-line-soft pl-4 space-y-3">
                   {r.timeline.map((t, i) => (

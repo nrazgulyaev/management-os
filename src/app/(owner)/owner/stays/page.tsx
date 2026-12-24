@@ -102,7 +102,7 @@ export default async function OwnerStaysPage() {
             Open pool manager
           </Link>
           <Link href="/owner/stays/new" className="btn btn-accent btn-sm">
-            + Request a stay
+            Request a stay
           </Link>
         </div>
       </div>
@@ -179,7 +179,7 @@ export default async function OwnerStaysPage() {
             body="Use 'Request a stay' to book one — or take a villa out of the rental pool from the calendar's pool manager to reserve it for personal use."
             actions={
               <Link href="/owner/stays/new" className="btn btn-accent btn-sm">
-                + Request a stay
+                Request a stay
               </Link>
             }
           />

@@ -1,5 +1,6 @@
 "use client";
 
+import { showDate } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, KeyRound } from "lucide-react";
@@ -191,8 +192,8 @@ export function ClaudeConnectorPanel({
                     {c.userName ? <span className="text-ink-3"> · by {c.userName}</span> : null}
                   </span>
                   <span className="text-[12px] text-ink-3">
-                    Connected {c.createdAt}
-                    {c.lastUsedAt ? ` · last used ${c.lastUsedAt}` : " · never used"}
+                    Connected {showDate(c.createdAt)}
+                    {c.lastUsedAt ? ` · last used ${showDate(c.lastUsedAt)}` : " · never used"}
                   </span>
                 </span>
                 <DisconnectButton grantId={c.id} />
@@ -261,8 +262,8 @@ export function ClaudeConnectorPanel({
                     {k.label} <span className="font-mono text-ink-3">…{k.last4}</span>
                   </span>
                   <span className="text-[12px] text-ink-3">
-                    Created {k.createdAt}
-                    {k.lastUsedAt ? ` · last used ${k.lastUsedAt}` : " · never used"}
+                    Created {showDate(k.createdAt)}
+                    {k.lastUsedAt ? ` · last used ${showDate(k.lastUsedAt)}` : " · never used"}
                   </span>
                 </span>
                 {k.isActive ? <ApiKeyRevokeButton keyId={k.id} /> : <span className="text-ink-3">Revoked</span>}

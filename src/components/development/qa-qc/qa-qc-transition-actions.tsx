@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Loader2 } from "lucide-react";
@@ -44,7 +45,7 @@ export function QaQcTransitionActions({
   if (allowedTransitions.length === 0) {
     return (
       <p className="text-xs text-ink-tertiary">
-        Status {status} is terminal — no further transitions allowed.
+        Status {humanize(status)} is terminal — no further transitions allowed.
       </p>
     );
   }

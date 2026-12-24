@@ -7,6 +7,7 @@
  * "platform.impersonate.end" events that automatically appear here.
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import { SectionHeading, Card, Kpi } from "@/components/dashboard/primitives";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -41,9 +42,9 @@ export default async function PlatformAuditPage() {
       <div className="flex flex-col gap-[22px]">
         <div className="crumb">Platform Admin OS · Audit</div>
         <SectionHeading
-          eyebrow="Platform · append-only"
+          eyebrow="Every platform action"
           title="Every operator action"
-          subtitle="Who, when, what, before/after — for every platform-admin action, including read-only impersonation. Searchable and exportable. Reads audit_events with action prefix 'platform.*'."
+          subtitle="Who did what and when on the platform, including read-only visits to customer accounts. You can search and export it."
         />
       </div>
 
@@ -87,10 +88,10 @@ export default async function PlatformAuditPage() {
                     {e.createdAt.toISOString().replace("T", " ").slice(0, 19)}
                   </TD>
                   <TD>
-                    <Badge tone="outline">{e.action}</Badge>
+                    <Badge tone="outline">{humanize(e.action)}</Badge>
                   </TD>
                   <TD className="text-sm">
-                    <span className="text-ink">{e.entityType}</span>
+                    <span className="text-ink">{humanize(e.entityType)}</span>
                     {e.entityId && (
                       <span className="text-ink-tertiary font-mono text-xs ml-1.5">
                         {e.entityId.slice(0, 8)}…

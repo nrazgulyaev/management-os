@@ -192,11 +192,7 @@ export default async function AvailabilityPage() {
     <>
       <SectionHeading
         eyebrow="Front office · master calendar"
-        title={
-          <>
-            Every reason a villa is <em>unavailable</em>.
-          </>
-        }
+        title="Availability"
         subtitle="Confirmed bookings, owner stays, deep cleans, OOO, internal/channel holds — one source of truth. Half-open intervals, so back-to-back stays aren't a conflict."
         actions={
           <>
@@ -204,7 +200,7 @@ export default async function AvailabilityPage() {
               href="/dashboard/integrations/calendar-feeds"
               className="btn btn-secondary btn-sm"
             >
-              Sync feeds →
+              Sync feeds
             </Link>
             <CalendarBlockAddButton villas={villaOpts} label="Add manual block" />
           </>

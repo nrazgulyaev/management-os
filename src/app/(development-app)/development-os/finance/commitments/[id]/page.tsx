@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -80,8 +81,8 @@ export default async function CommitmentLedgerDetailPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to view commitment details."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          description="The database is not connected yet."
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       </DevelopmentShell>
     );
@@ -191,7 +192,7 @@ export default async function CommitmentLedgerDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Terms</div>
+        <h2 className="section-title">Terms</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Kpi
@@ -235,9 +236,9 @@ export default async function CommitmentLedgerDetailPage({
               {CURRENCY_LABEL[commitment.amountCurrency as SupportedCurrency] ??
                 commitment.amountCurrency}
             </span>
-            <span>Committed: {commitment.committedDate}</span>
+            <span>Committed: {showDate(commitment.committedDate)}</span>
             {commitment.expectedCompletionDate && (
-              <span>Expected: {commitment.expectedCompletionDate}</span>
+              <span>Expected: {showDate(commitment.expectedCompletionDate)}</span>
             )}
             {commitment.contractDocumentId && (
               <HandoffBadge tone="info">Contract on file</HandoffBadge>
@@ -252,7 +253,7 @@ export default async function CommitmentLedgerDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Lifecycle</div>
+        <h2 className="section-title">Next steps</h2>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="rounded-md border border-line-soft p-4 flex flex-col gap-3">
             <div className="text-[11px] uppercase tracking-wide text-ink-tertiary">
@@ -292,7 +293,7 @@ export default async function CommitmentLedgerDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Actuals</div>
+        <h2 className="section-title">Actuals</h2>
         {txns.length === 0 ? (
           <EmptyState
             title="No payments yet"
@@ -321,7 +322,7 @@ export default async function CommitmentLedgerDetailPage({
                       {t.transactionCode}
                     </Link>
                   </TD>
-                  <TD className="text-xs">{t.transactionDate}</TD>
+                  <TD className="text-xs">{showDate(t.transactionDate)}</TD>
                   <TD className="text-xs">{t.direction}</TD>
                   <TDNum>
                     {formatCurrencyMinor(

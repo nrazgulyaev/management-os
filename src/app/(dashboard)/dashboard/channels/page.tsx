@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Kpi } from "@/components/dashboard/primitives";
 import { Table, THead, TBody, TR, TH, TD, TDNum } from "@/components/ui/table";
@@ -89,7 +90,7 @@ export default async function ChannelsPage() {
           <ChannelModalButton
             mode="create"
             triggerClassName="btn btn-secondary btn-sm"
-            triggerLabel="+ New channel"
+            triggerLabel="New channel"
           />
         </div>
       </div>
@@ -200,7 +201,7 @@ export default async function ChannelsPage() {
                   <TD className="text-ink font-medium">{c.name}</TD>
                   <TD className="font-mono text-xs text-ink-tertiary">{c.key}</TD>
                   <TD>
-                    <Badge tone={typeTone[c.type] ?? "neutral"}>{c.type}</Badge>
+                    <Badge tone={typeTone[c.type] ?? "neutral"}>{humanize(c.type)}</Badge>
                   </TD>
                   <TD className="text-ink-secondary">{c.commissionModel ?? "—"}</TD>
                   <TDNum>
@@ -210,7 +211,7 @@ export default async function ChannelsPage() {
                   </TDNum>
                   <TD>
                     <Badge tone={c.status === "active" ? "success" : "neutral"}>
-                      {c.status}
+                      {humanize(c.status)}
                     </Badge>
                   </TD>
                   <TD className="text-right">
@@ -244,7 +245,7 @@ export default async function ChannelsPage() {
               href="/dashboard/integrations/calendar-feeds"
               className="underline hover:text-ink"
             >
-              Manage feeds →
+              Manage feeds
             </Link>
           </p>
           <div className="listing-matcher mb-[18px]">

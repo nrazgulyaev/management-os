@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -139,9 +140,7 @@ export function AiKnowledgePanel({
 
       {!envReady && (
         <p className="rounded-md border border-warning/40 bg-warning-weak/40 px-4 py-3 text-[13px] text-ink-secondary">
-          Document ingestion is paused — the platform embedding key
-          (OPENAI_API_KEY) isn&apos;t configured yet. Existing knowledge stays
-          available; new documents can be fed once the key is set.
+          Adding documents is paused until an AI key is set up. Existing knowledge still works.
         </p>
       )}
 
@@ -278,7 +277,7 @@ export function AiKnowledgePanel({
                       </Badge>
                     ) : (
                       <Badge tone="warning">
-                        {processing ? "processing…" : a.processingStatus}
+                        {processing ? "processing…" : humanize(a.processingStatus)}
                       </Badge>
                     )}
                     <Button

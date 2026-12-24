@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ModalFirstAddButton } from "@/components/ui/primitives/modal-first-add-button";
@@ -502,7 +503,7 @@ export function BridgeFulfilmentButton({ fulfilmentId }: { fulfilmentId: string 
         Bridge to finance
       </button>
       {state?.ok && (
-        <span className="text-xs text-success">{state.status}</span>
+        <span className="text-xs text-success">{humanize(state.status)}</span>
       )}
       {state && !state.ok && (
         <span className="text-xs text-danger">{state.error}</span>

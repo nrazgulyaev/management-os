@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { Suspense } from "react";
 import Link from "next/link";
 import {
@@ -468,7 +469,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
             </div>
           </div>
           <Link href="/dashboard/digests" className="inline-flex items-center min-h-[44px] text-[13px] text-accent hover:underline">
-            Daily digest →
+            Daily digest
           </Link>
         </Card>
       </div>
@@ -505,7 +506,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
             )}
           </div>
           <Link href="/dashboard/bookings/calendar" className="inline-block mt-3 text-[13px] text-accent hover:underline">
-            Open calendar →
+            Open calendar
           </Link>
         </Card>
 
@@ -694,13 +695,13 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
             <strong className="text-ink">
               {nudge.ownerName} · {nudge.villaCode} · {nudge.monthLabel}
             </strong>{" "}
-            awaits your sign-off before auto-sending on {nudge.autoSendAt}.
+            awaits your sign-off before auto-sending on {showDate(nudge.autoSendAt)}.
           </span>
           <Link
             href={`/dashboard/finance/statements/${nudge.statementId}`}
             className="btn btn-terra btn-sm ml-auto"
           >
-            Open statement →
+            Open statement
           </Link>
         </div>
       ) : null}

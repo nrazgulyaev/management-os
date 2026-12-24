@@ -52,14 +52,13 @@ export default async function AiTokenUsagePage() {
           </div>
           <h1>AI token usage</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Per-workspace AI spend, token volume, and run counts — derived from
-            the same audit log every agent writes to. Money is shown in USD.
+            What AI costs your company: spend, volume and number of runs. In USD.
           </p>
         </div>
       </div>
 
       <div>
-        <div className="label mb-2.5">This month</div>
+        <h2 className="section-title">This month</h2>
         {!current ? (
           <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
             No usage recorded yet for your workspace. The first agent run lands a
@@ -92,7 +91,7 @@ export default async function AiTokenUsagePage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">By agent</div>
+        <h2 className="section-title">By agent</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           Live per-agent roll-up from the run audit log.
         </p>
@@ -132,7 +131,7 @@ export default async function AiTokenUsagePage() {
                         href={`/dashboard/ai/runs?agent=${b.assistantKey}`}
                         className="text-xs text-ink hover:underline underline-offset-4"
                       >
-                        Runs →
+                        Runs
                       </Link>
                     </td>
                   </tr>
@@ -144,7 +143,7 @@ export default async function AiTokenUsagePage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">History</div>
+        <h2 className="section-title">History</h2>
         {history.length === 0 ? (
           <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
             No history yet.

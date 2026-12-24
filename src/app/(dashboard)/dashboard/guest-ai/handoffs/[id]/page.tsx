@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import { requireOrgId } from "@/features/auth/require-org";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -150,7 +151,7 @@ export default async function HandoffDetailPage({
         <div className="actions">
           <RealtimeHandoffAdminClient handoffId={handoff.id} />
           <Badge tone={PRIORITY_TONES[handoff.priority] ?? "neutral"}>
-            {handoff.priority}
+            {humanize(handoff.priority)}
           </Badge>
           <Badge tone={STATUS_TONES[handoff.status] ?? "neutral"}>
             {handoff.status.replace("_", " ")}
@@ -239,10 +240,8 @@ export default async function HandoffDetailPage({
                             : `Staff${r.authorName ? ` · ${r.authorName}` : ""}`}
                       </span>
                       <span className="mono tabular-nums">
-                        {new Date(r.createdAt)
-                          .toISOString()
-                          .slice(0, 16)
-                          .replace("T", " ")}
+                        {showMoment(new Date(r.createdAt)
+                          )}
                       </span>
                     </div>
                     <div className="text-sm whitespace-pre-wrap">
@@ -323,7 +322,7 @@ export default async function HandoffDetailPage({
                           ? "guest visible"
                           : "internal note"}
                       </Badge>
-                      <Badge tone="neutral">{r.replyType}</Badge>
+                      <Badge tone="neutral">{humanize(r.replyType)}</Badge>
                       {r.body !== r.bodyRedacted && (
                         <Badge tone="info">redacted</Badge>
                       )}
@@ -359,13 +358,13 @@ export default async function HandoffDetailPage({
               </h2>
               <div className="card px-5 py-[18px] flex flex-wrap gap-2">
                 {flags.emergencyKeywords && (
-                  <Badge tone="danger">emergency_keywords</Badge>
+                  <Badge tone="danger">emergency words</Badge>
                 )}
                 {flags.problemKeywords && (
-                  <Badge tone="warning">problem_keywords</Badge>
+                  <Badge tone="warning">problem words</Badge>
                 )}
                 {flags.containedNumbers && (
-                  <Badge tone="info">contained_numbers</Badge>
+                  <Badge tone="info">contains numbers</Badge>
                 )}
                 {!flags.emergencyKeywords &&
                   !flags.problemKeywords &&
@@ -390,17 +389,17 @@ export default async function HandoffDetailPage({
                   <span className="mono text-xs">
                     {serviceRequest.requestCode}
                   </span>
-                  <Badge tone="info">{serviceRequest.status}</Badge>
+                  <Badge tone="info">{humanize(serviceRequest.status)}</Badge>
                 </div>
                 <div>{serviceRequest.title}</div>
                 <div className="text-[11px] text-ink-4">
-                  Priority: {serviceRequest.priority}
+                  Priority: {humanize(serviceRequest.priority)}
                 </div>
                 <Link
                   href={`/dashboard/operations`}
                   className="text-xs hover:text-terra underline underline-offset-4"
                 >
-                  Open in operations →
+                  Open in operations
                 </Link>
               </div>
             ) : (
@@ -424,19 +423,15 @@ export default async function HandoffDetailPage({
               {handoff.acknowledgedAt && (
                 <p className="text-[11px] text-ink-4 tabular-nums">
                   Acknowledged{" "}
-                  {new Date(handoff.acknowledgedAt)
-                    .toISOString()
-                    .slice(0, 16)
-                    .replace("T", " ")}
+                  {showMoment(new Date(handoff.acknowledgedAt)
+                    )}
                 </p>
               )}
               {handoff.resolvedAt && (
                 <p className="text-[11px] text-ink-4 tabular-nums">
                   Resolved{" "}
-                  {new Date(handoff.resolvedAt)
-                    .toISOString()
-                    .slice(0, 16)
-                    .replace("T", " ")}
+                  {showMoment(new Date(handoff.resolvedAt)
+                    )}
                 </p>
               )}
             </div>

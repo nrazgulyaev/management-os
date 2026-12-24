@@ -1,3 +1,4 @@
+import { showMoment } from "@/lib/display";
 import Link from "next/link";
 import {
   Kpi,
@@ -82,12 +83,7 @@ export default async function AiAgentsPage() {
     <>
       <SectionHeading
         eyebrow={`AI agents · ${totalCount} specialists · ${liveCount} live`}
-        title={
-          <>
-            One quiet team for the{" "}
-            <span className="text-amber">jobsite.</span>
-          </>
-        }
+        title="AI assistants"
         subtitle="Read-only allowlists. Refuses to act on closed periods or beyond scope. Every reply tied to a run id and an audit row."
         actions={
           <>
@@ -110,7 +106,7 @@ export default async function AiAgentsPage() {
               className="btn btn-amber btn-sm"
               title="Open a conversational thread with the business agent"
             >
-              + Conversation
+              Conversation
             </Link>
           </>
         }
@@ -220,14 +216,14 @@ export default async function AiAgentsPage() {
                       )}
                     </td>
                     <td className="mono text-[11px]">
-                      {new Date(m.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+                      {showMoment(m.createdAt)}
                     </td>
                     <td>
                       <Link
                         href={`/development-os/ai-agents/${m.agentKey.replace(/_/g, "-")}`}
                         className="btn btn-ghost btn-sm"
                       >
-                        Open →
+                        Open
                       </Link>
                     </td>
                   </tr>

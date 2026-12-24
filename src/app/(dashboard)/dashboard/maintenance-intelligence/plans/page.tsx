@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import {
@@ -51,7 +52,7 @@ export default async function PlansPage({
           </div>
           <h1>Maintenance plans</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Per-villa instances of templates with cadence + preferences. Generate operation_tasks one at a time, accept a window suggestion, or batch-generate every plan whose next_due_at has elapsed.
+            Maintenance plans of each villa. Create tasks one by one, accept a suggested time, or create everything that is due.
           </p>
         </div>
         <div className="actions">
@@ -81,7 +82,7 @@ export default async function PlansPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Plans · {plans.length} rows</div>
+        <h2 className="section-title">Plans · {plans.length} rows</h2>
         {plans.length === 0 ? (
           <p className="rounded-3xl border border-dashed border-line-soft bg-muted/20 px-7 py-8 text-sm text-ink-tertiary">
             No plans.
@@ -109,7 +110,7 @@ export default async function PlansPage({
                       <td className="row-title">{p.villaCode ?? "—"}</td>
                       <td>{p.planName}</td>
                       <td className="text-ink-3 text-[12px]">
-                        {p.templateCategory ?? "—"}
+                        {humanize(p.templateCategory) ?? "—"}
                       </td>
                       <td>
                         {p.frequency}
@@ -125,7 +126,7 @@ export default async function PlansPage({
                       </td>
                       <td>
                         <HandoffBadge tone={STATUS_TONES[p.status] ?? "soft"}>
-                          {p.status}
+                          {humanize(p.status)}
                         </HandoffBadge>
                       </td>
                       <td className="text-right">
@@ -133,7 +134,7 @@ export default async function PlansPage({
                           href={`/dashboard/maintenance-intelligence/plans/${p.id}`}
                           className="text-xs text-ink hover:underline underline-offset-4"
                         >
-                          Detail →
+                          Detail
                         </Link>
                       </td>
                     </tr>

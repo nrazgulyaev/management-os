@@ -129,7 +129,7 @@ function fieldsFor(kind: OpsEntityKind): EntityFormField<Record<string, unknown>
     return [
       { name: "title", label: "Title", required: true, span: 2 },
       { name: "severity", label: "Severity", type: "select", options: SEVERITY_OPTIONS },
-      { name: "estimatedCostMinor", label: "Estimated cost (minor units)", type: "number" },
+      { name: "estimatedCostMinor", label: "Estimated cost (in cents)", type: "number" },
       { name: "description", label: "Description", type: "textarea", span: 2 },
     ];
   }

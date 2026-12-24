@@ -12,6 +12,7 @@
  * Server component — no hooks.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -95,7 +96,7 @@ export function ProfileRailCard({
           </p>
           {user.role && (
             <p className="text-xs text-ink-tertiary uppercase tracking-[0.14em]">
-              {user.role}
+              {humanize(user.role)}
             </p>
           )}
         </div>

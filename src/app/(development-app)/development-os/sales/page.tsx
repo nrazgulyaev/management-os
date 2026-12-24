@@ -191,9 +191,7 @@ export default async function SalesPage() {
           </div>
           <h1>Sales pipeline</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Live pipeline backed by the contacts foundation. Switch to the
-            Pipeline view to drag a lead between stages — moves are FSM-guarded
-            (one step at a time) and audit-logged.
+            All open leads by stage. Switch to Pipeline to drag a lead to the next stage.
           </p>
         </div>
         <div className="actions">
@@ -216,16 +214,16 @@ export default async function SalesPage() {
         <EmptyState
           title="Sales pipeline runs against the database"
           description="Database connection not configured. Contact support."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       )}
 
       {db && degradedQueries.length > 0 && (
-        <div className="rounded-lg border border-amber-300/60 bg-amber-50/80 px-4 py-3 text-sm text-amber-900">
+        <div className="rounded-lg border border-warning/30/60 bg-warning-weak/80 px-4 py-3 text-sm text-warning">
           <div className="font-medium">
             Some sales data is temporarily unavailable
           </div>
-          <div className="text-xs text-amber-800/80 mt-1">
+          <div className="text-xs text-warning/80 mt-1">
             {primaryError
               ? "Lead pipeline did not load — showing an empty board. "
               : "Auxiliary widgets fell back to defaults. "}
@@ -237,12 +235,12 @@ export default async function SalesPage() {
       {db && (
         <>
           <div>
-            <div className="label mb-2.5">Pipeline metrics</div>
+            <h2 className="section-title">Pipeline metrics</h2>
             <LeadPipelineMetricsStrip metrics={metrics} />
           </div>
 
           <div>
-            <div className="label mb-2.5">Pipeline</div>
+            <h2 className="section-title">Pipeline</h2>
             <SalesPipelineViews
               leads={leads}
               pendingDraftsByRoleId={pendingDrafts}

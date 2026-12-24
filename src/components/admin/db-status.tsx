@@ -8,8 +8,7 @@ export function DbStatusNotice() {
     <div className="rounded-md border border-warning/30 bg-warning-weak/40 px-4 py-2.5 flex items-center gap-3 text-sm text-ink">
       <AlertTriangle className="w-4 h-4 text-warning" strokeWidth={1.75} />
       <span>
-        Read-only demo mode. Database persistence is disabled — contact
-        support to provision live storage for this workspace.
+        Read-only demo. Changes are not saved; write to support to get your own workspace.
       </span>
     </div>
   );

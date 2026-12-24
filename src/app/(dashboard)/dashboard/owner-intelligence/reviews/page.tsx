@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listAdminReviews } from "@/features/owner-intelligence/reviews-services";
@@ -98,7 +99,7 @@ export default async function ReviewsAdminPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Filter · {reviews.length} reviews</div>
+        <h2 className="section-title">Filter · {reviews.length} reviews</h2>
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <FilterPill
             href="/dashboard/owner-intelligence/reviews"
@@ -142,7 +143,7 @@ export default async function ReviewsAdminPage({
               )}
               {reviews.map((r) => (
                 <tr key={r.id} className="align-top">
-                  <td className="mono text-[12px]">{r.reviewDate ?? "—"}</td>
+                  <td className="mono text-[12px]">{showDate(r.reviewDate)}</td>
                   <td className="text-xs">
                     {r.villaCode ?? "—"}
                     {r.projectName && (
@@ -180,7 +181,7 @@ export default async function ReviewsAdminPage({
                   </td>
                   <td>
                     <HandoffBadge tone={STATUS_TONES[r.status] ?? "soft"}>
-                      {r.status}
+                      {humanize(r.status)}
                     </HandoffBadge>
                     {!r.ownerVisible && (
                       <span className="text-[10px] text-ink-3 ml-2">
@@ -188,7 +189,7 @@ export default async function ReviewsAdminPage({
                       </span>
                     )}
                   </td>
-                  <td className="text-xs">{r.source}</td>
+                  <td className="text-xs">{humanize(r.source)}</td>
                   <td className="text-right space-y-1">
                     {r.ownerVisible ? (
                       <HideReviewButton id={r.id} />

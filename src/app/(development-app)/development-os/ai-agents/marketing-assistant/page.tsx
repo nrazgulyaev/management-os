@@ -23,7 +23,7 @@ export default async function AgentPage() {
             <h1>Marketing Assistant</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -54,7 +54,7 @@ export default async function AgentPage() {
       </div>
       <RunAgentButton agentKey="marketing_assistant" />
       <div>
-        <div className="label mb-2.5">{`${rows.length} output(s)`}</div>
+        <h2 className="section-title">Results</h2>
         <AgentOutputsTable
           rows={rows}
           detailHrefBase="/development-os/ai-agents/marketing-assistant/outputs"

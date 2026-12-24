@@ -48,7 +48,7 @@ export function PreventiveScheduleForm({
     <form action={dispatch}>
       <FormShell
         title="New preventive schedule"
-        description="Recurring inspections and services. The runtime mints a new task each time the schedule comes due."
+        description="Repeating inspections and services. A new task is created each time one is due."
         footer={
           <>
             {onCancel ? (

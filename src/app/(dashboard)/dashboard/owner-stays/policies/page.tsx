@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { listOwnerStayPolicies } from "@/features/owner-stays/services";
@@ -77,7 +78,7 @@ export default async function PoliciesPage() {
                     </td>
                     <td>
                       <HandoffBadge tone={p.status === "active" ? "ok" : "soft"}>
-                        {p.status}
+                        {humanize(p.status)}
                       </HandoffBadge>
                     </td>
                     <td className="text-right">

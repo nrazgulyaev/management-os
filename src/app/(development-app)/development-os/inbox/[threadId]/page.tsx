@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -59,7 +60,7 @@ export default async function ThreadDetailPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -112,8 +113,8 @@ export default async function ThreadDetailPage({
           </div>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
             {primaryChannel
-              ? `Primary channel: ${CHANNEL_LABELS[primaryChannel]} · ${thread.status}`
-              : thread.status}
+              ? `Primary channel: ${CHANNEL_LABELS[primaryChannel]} · ${humanize(thread.status)}`
+              : humanize(thread.status)}
           </p>
         </div>
         <div className="actions">
@@ -135,11 +136,11 @@ export default async function ThreadDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Conversation</div>
+        <h2 className="section-title">Conversation</h2>
         {messages.length === 0 ? (
           <EmptyState
             title="No messages yet"
-            description="Once an inbound webhook arrives or you send a reply, the transcript will appear here."
+            description="The conversation appears here once a message arrives or you send a reply."
           />
         ) : (
           <div className="space-y-2">
@@ -160,12 +161,10 @@ export default async function ThreadDetailPage({
                   {m.senderDisplayName && <span>· {m.senderDisplayName}</span>}
                   <span className="ml-auto text-ink-tertiary">
                     {(m.receivedAt ?? m.sentAt ?? m.createdAt)
-                      ? new Date(
+                      ? showMoment(new Date(
                           (m.receivedAt ?? m.sentAt ?? m.createdAt) as Date,
                         )
-                          .toISOString()
-                          .slice(0, 16)
-                          .replace("T", " ")
+                          )
                       : ""}
                   </span>
                 </div>
@@ -180,7 +179,7 @@ export default async function ThreadDetailPage({
                       rel="noreferrer noopener"
                       className="text-accent hover:underline"
                     >
-                      {m.contentType} attachment ↗
+                      {humanize(m.contentType)} attachment
                     </a>
                   </div>
                 )}
@@ -197,7 +196,7 @@ export default async function ThreadDetailPage({
 
       {primaryChannel && primaryChannel !== "internal_note" && (
         <div>
-          <div className="label mb-2.5">Reply</div>
+          <h2 className="section-title">Reply</h2>
           <p className="text-[13px] text-ink-3 mt-0 mb-2.5 max-w-[680px]">
             {`AI can draft the next reply for you to review (HITL); sends via ${CHANNEL_LABELS[primaryChannel]} using credentials from the env. The inbox agent's mode (auto · semi · off) is managed in Settings → AI agents → Agent Inbox. Failed sends surface in the conversation above.`}
           </p>
@@ -213,7 +212,7 @@ export default async function ThreadDetailPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Thread actions</div>
+        <h2 className="section-title">Thread actions</h2>
         <form
           action={async (fd: FormData) => {
             "use server";

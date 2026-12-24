@@ -196,9 +196,7 @@ export default async function DevKnowledgePage() {
           <div className="label text-amber">
             Knowledge · drawings · specs · methods
           </div>
-          <h1 className="display text-[42px] mt-1.5 mb-0 font-medium">
-            The jobsite&rsquo;s <em>source of truth</em>.
-          </h1>
+          <h1 className="display text-[42px] mt-1.5 mb-0 font-medium">Knowledge base</h1>
           <p className="mt-2.5 mb-0 text-[15px] leading-[1.55] text-ink-3 max-w-[680px]">
             Drawings with revision history, technical specifications,
             method-statement library, and quality standards — one controlled
@@ -210,13 +208,13 @@ export default async function DevKnowledgePage() {
             href="/development-os/materials"
             className="btn btn-dark btn-sm"
           >
-            Export ↓
+            Export
           </Link>
           <Link
             href="/development-os/drawings"
             className="btn btn-amber btn-sm"
           >
-            + Drawing
+            Drawing
           </Link>
         </div>
       </div>

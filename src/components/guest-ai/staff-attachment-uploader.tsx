@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import {
   createStaffReplyAttachmentUploadAction,
@@ -180,7 +181,7 @@ export function StaffAttachmentUploader({
                         : "text-ink-tertiary"
                   }`}
                 >
-                  {f.status}
+                  {humanize(f.status)}
                 </span>
                 <button
                   type="button"

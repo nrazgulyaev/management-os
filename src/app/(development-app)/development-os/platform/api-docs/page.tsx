@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -40,7 +41,7 @@ const ENDPOINTS = [
     path: "/api/v1/leads",
     scope: "leads:write",
     description:
-      "Create a new lead. Emits a `lead.created` webhook event on success.",
+      "Create a new lead. Other connected systems are told about it.",
     params: "JSON body — see schema below",
   },
   {
@@ -78,28 +79,25 @@ export default async function ApiDocsPage() {
           </div>
           <h1>Public API · v1</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Authenticate every request with `Authorization: Bearer ak_live_…`.
-            Per-key rate limits are enforced (per-minute / per-hour / per-day
-            buckets).
+            Send your key as `Authorization: Bearer ak_live_…` with every request. Limits apply per minute, hour and day.
           </p>
         </div>
       </div>
 
       <div>
-        <div className="label mb-2.5">Authentication</div>
+        <h2 className="section-title">Authentication</h2>
         <Card padding="default">
           <p className="text-sm text-ink-secondary">
             Send the API key as <code>Authorization: Bearer &lt;key&gt;</code>.
             Keys are scoped to one organization and one or more action scopes
             (e.g. <code>projects:read</code>). Rate limits return HTTP{" "}
-            <code>429</code> with a <code>Retry-After</code> header. All write
-            operations may emit webhook events to subscribed endpoints.
+            <code>429</code> with a <code>Retry-After</code> header. Changes may also be sent to the systems you connected.
           </p>
         </Card>
       </div>
 
       <div>
-        <div className="label mb-2.5">Endpoints</div>
+        <h2 className="section-title">Endpoints</h2>
         <table className="data">
           <thead>
             <tr>
@@ -115,11 +113,11 @@ export default async function ApiDocsPage() {
               <tr key={e.method + e.path}>
                 <td>
                   <HandoffBadge tone={TONES[e.method] ?? "soft"}>
-                    {e.method}
+                    {humanize(e.method)}
                   </HandoffBadge>
                 </td>
                 <td className="mono text-xs">{e.path}</td>
-                <td className="mono text-xs">{e.scope}</td>
+                <td className="mono text-xs">{humanize(e.scope)}</td>
                 <td className="text-xs">{e.description}</td>
                 <td className="text-xs text-ink-3">{e.params}</td>
               </tr>
@@ -129,7 +127,7 @@ export default async function ApiDocsPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Webhook signatures</div>
+        <h2 className="section-title">Signatures of sent events</h2>
         <Card padding="default">
           <p className="text-sm text-ink-secondary">
             Outbound deliveries set{" "}

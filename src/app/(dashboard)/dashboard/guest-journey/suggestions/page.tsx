@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -111,12 +112,12 @@ export default async function JourneySuggestionsPage({
                       {villaCode ?? ""}
                     </div>
                   </td>
-                  <td className="text-[12px] text-ink-3">{s.suggestionType}</td>
+                  <td className="text-[12px] text-ink-3">{humanize(s.suggestionType)}</td>
                   <td>{s.title}</td>
                   <td className="mono text-[11px] text-ink-3">
-                    {s.suggestedFor?.toISOString().slice(0, 10) ?? "—"}
+                    {showDate(s.suggestedFor)}
                   </td>
-                  <td className="text-[12px] text-ink-3 capitalize">{s.priority}</td>
+                  <td className="text-[12px] text-ink-3 capitalize">{humanize(s.priority)}</td>
                   <td>
                     <Badge
                       tone={
@@ -131,7 +132,7 @@ export default async function JourneySuggestionsPage({
                                 : "neutral"
                       }
                     >
-                      {s.status}
+                      {humanize(s.status)}
                     </Badge>
                   </td>
                   <td className="text-right">

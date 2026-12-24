@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -43,7 +44,7 @@ export default async function SiteZonesPage({
             <h1>Site zones</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -126,7 +127,7 @@ export default async function SiteZonesPage({
           </form>
 
           <div>
-            <div className="label mb-2.5">Zones</div>
+            <h2 className="section-title">Zones</h2>
             {zones.length === 0 ? (
               <EmptyState
                 title="No zones for this project"
@@ -156,10 +157,10 @@ export default async function SiteZonesPage({
                         </HandoffBadge>
                       </TD>
                       <TD className="text-xs text-ink-secondary">
-                        {z.expectedStartDate ?? "—"}
+                        {showDate(z.expectedStartDate)}
                       </TD>
                       <TD className="text-xs text-ink-secondary">
-                        {z.expectedCompletionDate ?? "—"}
+                        {showDate(z.expectedCompletionDate)}
                       </TD>
                       <TDNum>{z.displayOrder}</TDNum>
                       <TD className="text-xs">

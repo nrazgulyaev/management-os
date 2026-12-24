@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -38,7 +39,7 @@ export default async function WhatsappTemplatesPage() {
             <h1>WhatsApp templates</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -83,7 +84,7 @@ export default async function WhatsappTemplatesPage() {
       </div>
 
       <div className="mb-[18px]">
-        <div className="label mb-2.5">Catalog</div>
+        <h2 className="section-title">Full list</h2>
         {templates.length === 0 ? (
           <EmptyState
             title="No templates registered"
@@ -127,16 +128,16 @@ export default async function WhatsappTemplatesPage() {
                           : "—"}
                       </td>
                       <td className="text-xs">
-                        {t.notificationEventType ?? "—"}
+                        {humanize(t.notificationEventType) ?? "—"}
                       </td>
                       <td>
                         <HandoffBadge tone={STATUS_TONE[t.approvalStatus] ?? "soft"}>
-                          {t.approvalStatus}
+                          {humanize(t.approvalStatus)}
                         </HandoffBadge>
                         {t.approvalStatus === "rejected" &&
                           t.rejectionReason && (
                             <div className="text-[10px] text-danger mt-0.5 max-w-[160px]">
-                              {t.rejectionReason}
+                              {humanize(t.rejectionReason)}
                             </div>
                           )}
                       </td>

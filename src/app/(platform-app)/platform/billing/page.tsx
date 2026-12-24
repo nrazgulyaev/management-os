@@ -14,6 +14,7 @@
  * gate in the (platform-app) layout.
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -205,10 +206,10 @@ export default async function PlatformBillingPage({
         <SectionHeading
           eyebrow="Platform · billing"
           title="Billing console"
-          subtitle="Subscription billing per org — plan, derived billing state and MRR from the plan catalog. MRR is derived from plan prices, not collected cash. The band at the bottom shows the real Stripe / webhook configuration state."
+          subtitle="Plan, status and monthly revenue for each customer. Revenue comes from plan prices, not from collected cash."
         />
         <Link href="/platform/billing/entitlements" className="text-sm underline mt-2 inline-block">
-          Plan limits &amp; would-block events →
+          Plan limits &amp; would-block events
         </Link>
       </div>
 
@@ -385,7 +386,7 @@ export default async function PlatformBillingPage({
                   <TD className="text-sm">
                     {d.lastInvoiceStatus ? (
                       <>
-                        {d.lastInvoiceStatus}
+                        {humanize(d.lastInvoiceStatus)}
                         {d.lastInvoiceNumber ? (
                           <span className="text-xs text-ink-tertiary"> · {d.lastInvoiceNumber}</span>
                         ) : null}

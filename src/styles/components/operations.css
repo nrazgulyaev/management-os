@@ -48,7 +48,7 @@
   border-radius: 14px;
 }
 [data-product] .ops-tile.ot-dark {
-  background: var(--ink);
+  background: var(--accent);
   color: var(--cream-warm, #fff);
   border-color: var(--ink);
 }
@@ -82,7 +82,7 @@
 [data-product] .ops-tile .ot-footer {
   margin-top: 4px;
   font-family: var(--mono-font), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product] .ops-tile.ot-dark .ot-footer { color: rgba(255,255,255,0.6); }
@@ -153,7 +153,7 @@
   color: var(--ink);
   display: inline-flex; align-items: center; justify-content: center;
   font-family: var(--mono-font), monospace;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
 }
 [data-product] .staff-chip.unassigned .initials {
@@ -190,14 +190,14 @@
 [data-product] .mq-row .mq-title:hover .title { text-decoration: underline; }
 [data-product] .mq-row .mq-title .ref {
   font-family: var(--mono-font), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product] .mq-row .mq-title .title { color: var(--ink); }
 [data-product] .mq-row .mq-title .villa {
   margin-left: auto;
   font-family: var(--mono-font), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 
@@ -231,7 +231,7 @@
 }
 [data-product] .tb-col-count {
   font-family: var(--mono-font), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink);
   font-weight: 500;
 }
@@ -253,7 +253,7 @@
 }
 [data-product] .tb-card-head .villa {
   font-family: var(--mono-font), monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink);
   font-weight: 500;
   flex: 1;
@@ -269,13 +269,13 @@
   letter-spacing: 0;
 }
 [data-product] .tb-card-meta {
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.04em;
 }
 [data-product] .tb-overflow {
   text-align: center;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.1em;
   padding: 4px 0;

@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, Link2 } from "lucide-react";
@@ -357,7 +358,7 @@ export function UnitBoardClient({
                     <td className="num mono text-xs">{o.viewCount}</td>
                     <td className="text-xs text-ink-3">{o.lastViewedAt ? o.lastViewedAt.slice(0, 16) : "not opened"}</td>
                     <td>
-                      <HandoffBadge tone={o.state === "active" ? "ok" : "soft"}>{o.state}</HandoffBadge>
+                      <HandoffBadge tone={o.state === "active" ? "ok" : "soft"}>{humanize(o.state)}</HandoffBadge>
                     </td>
                     <td className="text-right whitespace-nowrap">
                       {o.state === "active" ? (

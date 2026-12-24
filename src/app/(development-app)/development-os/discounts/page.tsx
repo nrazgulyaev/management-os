@@ -86,9 +86,7 @@ export default async function DiscountsPage() {
     <DevelopmentShell>
       <div className="section-heading">
         <div className="eyebrow label">Sales · role-driven authority</div>
-        <h1>
-          Discounts that <em>escalate</em>.
-        </h1>
+        <h1>Discounts</h1>
         <p>
           Authority is role-driven — a discount above the proposer&apos;s tier
           escalates automatically to the next role with sufficient authority.

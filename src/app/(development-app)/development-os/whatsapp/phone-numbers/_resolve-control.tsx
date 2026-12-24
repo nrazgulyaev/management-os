@@ -142,7 +142,7 @@ export function ResolveControl({
         name="entityId"
         required
         defaultValue={resolvedEntityId ?? ""}
-        placeholder="Entity UUID"
+        placeholder="Record ID"
         className="text-[10px] px-1.5 py-0.5 rounded border border-line-soft bg-surface w-[150px] font-mono"
       />
       <input

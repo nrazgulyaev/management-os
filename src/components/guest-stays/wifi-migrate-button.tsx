@@ -29,7 +29,7 @@ export function WifiMigrateButton({
           });
         }}
         className="h-10 px-4 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90 disabled:opacity-50 self-start"
-        title={kmsReady ? undefined : "STAY_LINK_KMS_SECRET is not configured — set the env var on Vercel before running."}
+        title={kmsReady ? undefined : "The encryption key is not set. Ask your administrator to set it before running."}
       >
         {isPending ? "Migrating…" : "Run migration sweep"}
       </button>

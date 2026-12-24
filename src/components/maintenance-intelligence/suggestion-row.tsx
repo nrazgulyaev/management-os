@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -39,7 +40,7 @@ export function SuggestionRow({
             score {suggestion.score.toFixed(2)}
           </Badge>
           <Badge tone={suggestion.status === "suggested" ? "info" : "neutral"}>
-            {suggestion.status}
+            {humanize(suggestion.status)}
           </Badge>
           {suggestion.conflictCount > 0 && (
             <Badge tone="warning">{suggestion.conflictCount} conflicts</Badge>

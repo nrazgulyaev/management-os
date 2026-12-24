@@ -8,6 +8,7 @@
  * Selection drives the focused-stay pane via onSelect.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 
 export type RequestInboxFilter = "all" | "urgent" | "open" | "mine" | "agent";
@@ -105,7 +106,7 @@ export function RequestInbox({
               <div className="ri-name">{it.guestName}</div>
               <div className="ri-preview">{it.preview}</div>
               <div className="ri-foot">
-                <span className="ri-channel mono">{it.channel}</span>
+                <span className="ri-channel mono">{humanize(it.channel)}</span>
                 {it.agentHandled && <span className="ri-tag mono">agent</span>}
                 {it.unreadCount > 0 && <span className="ri-badge">{it.unreadCount}</span>}
               </div>

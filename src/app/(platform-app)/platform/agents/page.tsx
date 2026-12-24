@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { Bot, Plus } from "lucide-react";
@@ -181,13 +182,13 @@ export default async function PlatformAgentsListPage() {
                         </Link>
                       </td>
                       <td className="text-[12.5px] text-[var(--ink-3)]">
-                        {r.provider} · {r.model}
+                        {humanize(r.provider)} · {r.model}
                       </td>
                       <td>
                         <span
                           className={`badge ${r.scope === "global" ? "badge-info" : "badge-soft"}`}
                         >
-                          {r.scope}
+                          {humanize(r.scope)}
                         </span>
                       </td>
                       <td className="num">{r.subscriber_count}</td>

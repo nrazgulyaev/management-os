@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { viewByToken } from "@/lib/development/server/esign/envelope-service";
@@ -56,7 +57,7 @@ export default async function EsignPage({ params }: { params: Promise<{ token: s
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
             <div><dt className="text-ink-3">Buyer</dt><dd className="text-ink">{k.buyerName}</dd></div>
             <div><dt className="text-ink-3">Unit</dt><dd className="text-ink">{k.unitCode}</dd></div>
-            <div><dt className="text-ink-3">Contract date</dt><dd className="text-ink">{k.contractDate}</dd></div>
+            <div><dt className="text-ink-3">Contract date</dt><dd className="text-ink">{showDate(k.contractDate)}</dd></div>
             <div><dt className="text-ink-3">Total value</dt><dd className="text-ink">{usd(k.totalUsdMinor)}</dd></div>
           </dl>
           <table className="w-full text-sm">
@@ -74,7 +75,7 @@ export default async function EsignPage({ params }: { params: Promise<{ token: s
             </tbody>
           </table>
           <p className="text-xs text-ink-3 break-all">
-            Document fingerprint (SHA-256): <span className="font-mono">{v.documentHash}</span>
+            Document fingerprint: <span className="font-mono">{v.documentHash}</span>
           </p>
           <p className="text-xs text-ink-3">
             This summary lists the terms frozen when the document was sent. If the contract is changed afterwards, the

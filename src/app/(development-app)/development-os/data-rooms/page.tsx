@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DevelopmentShell } from "@/components/development/development-shell";
@@ -37,7 +38,7 @@ export default async function DataRoomsPage() {
                   <tr key={r.id}>
                     <td className="row-title"><Link className="underline" href={`/development-os/data-rooms/${r.id}`}>{r.name}</Link></td>
                     <td>{r.projectName ?? "-"}</td><td className="text-right num">{r.docCount}</td><td className="text-right num">{r.grantCount}</td>
-                    <td>{r.lastViewAt ? formatDate(r.lastViewAt, "short") : "Never"}</td><td>{r.status}</td>
+                    <td>{r.lastViewAt ? formatDate(r.lastViewAt, "short") : "Never"}</td><td>{humanize(r.status)}</td>
                   </tr>
                 ))}
               </tbody>

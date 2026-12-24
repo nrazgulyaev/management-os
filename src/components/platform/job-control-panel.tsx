@@ -158,10 +158,7 @@ export function PauseWorkersControl() {
       <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-ink-tertiary">
         <Info className="w-3.5 h-3.5 mt-px shrink-0" strokeWidth={1.75} />
         <span>
-          There is no worker pool to pause — cron jobs fire as stateless Vercel
-          scheduled GETs, not a long-lived queue worker. To stop a job from
-          running, disable its definition in the Mgmt OS jobs cabinet or remove
-          its schedule in <code>vercel.json</code>. A pause-all primitive would
+          Jobs can&apos;t be paused all at once. To stop one, switch it off in Jobs or remove its schedule in <code>vercel.json</code>. A pause-all primitive would
           require a new job-runner control table (out of scope here).
         </span>
       </p>

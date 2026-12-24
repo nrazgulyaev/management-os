@@ -192,7 +192,7 @@ export default async function OwnerSettingsPage() {
           value="Display options for your calendar"
           action={
             <Link href="/owner/preferences/calendar" className="btn btn-ghost btn-sm">
-              Open →
+              Open
             </Link>
           }
         />

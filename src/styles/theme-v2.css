@@ -355,7 +355,7 @@
   font-family: var(--font-sans);
   color: var(--t-ink-4);
   padding-left: 22px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.1em;
 }
 [data-product="management"] .sb-item,

@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import {
   setAgentProviderConfigAction,
@@ -197,7 +198,7 @@ export function ProviderConfigForm({
           disabled={pending}
         />
         <span className="block text-[11px] text-ink-tertiary mt-1">
-          Encrypted at rest with AES-256-GCM. Never logged.
+          Stored encrypted.
           {hasApiKey && apiKeySetAt && (
             <>
               {" "}
@@ -218,7 +219,7 @@ export function ProviderConfigForm({
           {testResult ? (
             testResult.ok ? (
               <>
-                Connection OK — {testResult.provider} ·{" "}
+                Connection OK — {humanize(testResult.provider)} ·{" "}
                 <span className="font-mono">{testResult.model}</span> ·{" "}
                 {testResult.sampleTokens} tokens used.
               </>

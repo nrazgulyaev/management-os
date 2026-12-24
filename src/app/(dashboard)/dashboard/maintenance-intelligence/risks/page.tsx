@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { FilterPills } from "@/components/ui/primitives";
@@ -92,7 +93,7 @@ export default async function RisksPage({
           </div>
           <h1>Risk feed</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Unified feed: overdue maintenance, low utility balance, no recent reading, repeated tickets, upcoming guest-block conflicts, arrival-not-ready warnings. Idempotent — running the scanner won't duplicate open rows.
+            Overdue maintenance, low utility balance, missing readings, repeated tickets and villas not ready for arrival, in one list.
           </p>
         </div>
         <div className="actions">
@@ -145,7 +146,7 @@ export default async function RisksPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Risks · {rows.length} rows</div>
+        <h2 className="section-title">Risks · {rows.length} rows</h2>
         {rows.length === 0 ? (
           <p className="rounded-3xl border border-dashed border-line-soft bg-muted/20 px-7 py-8 text-sm text-ink-tertiary">
             None.
@@ -161,10 +162,10 @@ export default async function RisksPage({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <HandoffBadge tone={SEVERITY_TONES[r.severity] ?? "soft"}>
-                        {r.severity}
+                        {humanize(r.severity)}
                       </HandoffBadge>
                       <HandoffBadge tone={STATUS_TONES[r.status] ?? "soft"}>
-                        {r.status}
+                        {humanize(r.status)}
                       </HandoffBadge>
                       <span className="font-mono text-[11px] text-ink-tertiary">
                         {r.riskType.replace(/_/g, " ")}

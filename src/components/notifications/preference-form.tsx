@@ -137,7 +137,7 @@ export function PreferenceForm({
         {scope === "user" && (
           <Field
             label="App user ID"
-            hint="UUID of the app_user this preference targets."
+            hint="ID of the staff member."
           >
             <input
               name="appUserId"
@@ -149,7 +149,7 @@ export function PreferenceForm({
         )}
 
         {scope === "owner" && (
-          <Field label="Owner ID" hint="UUID of the owner this preference targets.">
+          <Field label="Owner ID" hint="ID of the owner.">
             <input
               name="ownerId"
               defaultValue={initial?.ownerId ?? ""}
@@ -189,7 +189,7 @@ export function PreferenceForm({
               ))}
             </select>
           </Field>
-          <Field label="Template" required hint="Template key, e.g. low_stock_alert">
+          <Field label="Template" required hint="Template name, e.g. low_stock_alert">
             <input
               name="templateKey"
               defaultValue={initial?.templateKey ?? ""}

@@ -43,15 +43,12 @@ export default async function MfaRecoveryCodesPage() {
       </p>
 
       <p className="auth-sub">
-        You have <strong>{status.activeRecoveryCodeCount}</strong> active
-        recovery codes remaining. We never re-display the codes after enrolment
-        — if you have lost yours, ask a super_admin / director to revoke your
-        factor and re-enrol.
+        You have <strong>{status.activeRecoveryCodeCount}</strong> active recovery codes left. Codes are shown only once. If you lost them, ask an administrator to reset your second factor.
       </p>
 
       <div className="auth-foot-row">
         <Link href="/dashboard/settings/security" className="auth-link">
-          Open account security →
+          Open account security
         </Link>
       </div>
     </AuthShell>

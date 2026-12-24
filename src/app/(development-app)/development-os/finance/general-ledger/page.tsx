@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, BookOpen } from "lucide-react";
@@ -58,7 +59,7 @@ export default async function GeneralLedgerPage() {
             <h1>General ledger</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -119,7 +120,7 @@ export default async function GeneralLedgerPage() {
       ) : (
         <>
           <div>
-            <div className="label mb-2.5">Post</div>
+            <h2 className="section-title">Post</h2>
             <JournalComposer
               accounts={accounts.map((a) => ({
                 code: a.code,
@@ -130,7 +131,7 @@ export default async function GeneralLedgerPage() {
           </div>
 
           <div>
-            <div className="label mb-2.5">Tie-out</div>
+            <h2 className="section-title">Balance check</h2>
             <Card padding="default">
               <div className="flex flex-wrap items-center gap-4">
                 <HandoffBadge tone={tb.balanced ? "ok" : "danger"}>
@@ -149,13 +150,13 @@ export default async function GeneralLedgerPage() {
           </div>
 
           <div>
-            <div className="label mb-2.5">Trial balance</div>
+            <h2 className="section-title">Trial balance</h2>
             <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
               Click an account to see the journal lines that compose its balance.
             </p>
             <div className="mb-2.5">
               <Link href="/development-os/finance/general-ledger/journal" className="btn btn-secondary btn-sm">
-                Full journal →
+                Full journal
               </Link>
             </div>
             {tb.rows.length === 0 ? (
@@ -195,7 +196,7 @@ export default async function GeneralLedgerPage() {
                         </Link>
                       </TD>
                       <TD>
-                        <HandoffBadge tone={HANDOFF_TONE[TYPE_TONE[r.type] ?? "neutral"]}>{r.type}</HandoffBadge>
+                        <HandoffBadge tone={HANDOFF_TONE[TYPE_TONE[r.type] ?? "neutral"]}>{humanize(r.type)}</HandoffBadge>
                       </TD>
                       <TDNum>{fmt(r.debitMinor)}</TDNum>
                       <TDNum>{fmt(r.creditMinor)}</TDNum>
@@ -208,7 +209,7 @@ export default async function GeneralLedgerPage() {
           </div>
 
           <div>
-            <div className="label mb-2.5">Dimension</div>
+            <h2 className="section-title">Dimension</h2>
             <Table>
               <THead>
                 <TR>
@@ -239,7 +240,7 @@ export default async function GeneralLedgerPage() {
                       </Link>
                     </TD>
                     <TD>
-                      <HandoffBadge tone={HANDOFF_TONE[TYPE_TONE[a.type] ?? "neutral"]}>{a.type}</HandoffBadge>
+                      <HandoffBadge tone={HANDOFF_TONE[TYPE_TONE[a.type] ?? "neutral"]}>{humanize(a.type)}</HandoffBadge>
                     </TD>
                     <TD className="text-xs text-ink-tertiary">{a.normalBalance}</TD>
                     <TD className="text-xs text-ink-secondary">{a.note ?? "—"}</TD>

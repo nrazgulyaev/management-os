@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { AccessForbidden } from "@/components/auth/access-forbidden";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -101,7 +102,7 @@ export default async function GuestRegistrationPage({ searchParams }: { searchPa
               <li key={s.code} className="px-4 py-3 border-t border-line-soft flex flex-wrap items-center justify-between gap-2 text-[13px]">
                 <div className="min-w-0">
                   <div className="font-medium break-words">{s.villa ?? "Villa"} · {s.code}</div>
-                  <div className="text-ink-2">arrives {s.checkIn} · {s.guests} {s.guests === 1 ? "guest" : "guests"} recorded</div>
+                  <div className="text-ink-2">arrives {showDate(s.checkIn)} · {s.guests} {s.guests === 1 ? "guest" : "guests"} recorded</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <HandoffBadge tone={s.guests === 0 || s.incomplete ? "warn" : "ok"}>

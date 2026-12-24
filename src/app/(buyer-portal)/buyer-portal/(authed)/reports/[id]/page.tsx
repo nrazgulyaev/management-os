@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { stayDay } from "@/lib/stay-dates";
 import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
@@ -81,7 +82,7 @@ export default async function BuyerReportDetailPage({
           <h3 className="text-sm font-medium text-ink-secondary mb-1">
             Expected handover
           </h3>
-          <p className="text-sm text-ink">{report.expectedHandoverDate}</p>
+          <p className="text-sm text-ink">{showDate(report.expectedHandoverDate)}</p>
         </section>
       )}
 

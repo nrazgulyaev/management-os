@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import {
   Kpi,
@@ -92,12 +93,12 @@ function StatementDetailCard({ detail }: { detail: RealStatementDetail }) {
           <HandoffBadge tone={status.tone}>{status.label}</HandoffBadge>
           {detail.approvedAt && (
             <span className="mono text-[10px] text-ink-4">
-              Approved {new Date(detail.approvedAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE })}
+              Approved {showDate(detail.approvedAt)}
             </span>
           )}
           {detail.sentAt && (
             <span className="mono text-[10px] text-ink-4">
-              Sent {new Date(detail.sentAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE })} → {detail.sentToEmail ?? "—"}
+              Sent {showDate(detail.sentAt)} → {detail.sentToEmail ?? "—"}
             </span>
           )}
         </div>
@@ -148,7 +149,7 @@ function StatementDetailCard({ detail }: { detail: RealStatementDetail }) {
           className="btn btn-secondary btn-sm"
           target="_blank"
         >
-          Download PDF ↓
+          Download PDF
         </Link>
         <StatementCardActions id={detail.id} status={detail.status} sentToEmail={detail.sentToEmail} />
         <span className="mono ml-auto text-[11px] text-ink-3">
@@ -288,8 +289,7 @@ export default async function FinancePage({ searchParams }: FinancePageProps) {
       <Card padding="none" overflowHidden className="mb-[18px]">
         {allStatements.length === 0 ? (
           <p className="empty-note">
-            No statements yet. Use the &quot;Generate all&quot; button above to materialise statements
-            for any month with bookings.
+            No statements yet. Press &quot;Generate all&quot; above to create them for every month with bookings.
           </p>
         ) : (
           <table className="data">
@@ -329,7 +329,7 @@ export default async function FinancePage({ searchParams }: FinancePageProps) {
                         href={`/dashboard/finance?id=${s.id}`}
                         className="btn btn-ghost btn-sm"
                       >
-                        Open →
+                        Open
                       </Link>
                     </td>
                   </tr>
@@ -344,9 +344,7 @@ export default async function FinancePage({ searchParams }: FinancePageProps) {
       <h2
         id="payments"
         className="display text-[30px] mt-8 mb-3.5 font-normal"
-      >
-        Payouts <em>queued</em>
-      </h2>
+      >Queued payouts</h2>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {payouts.length === 0 ? (
           <p className="empty-note">
@@ -368,7 +366,7 @@ export default async function FinancePage({ searchParams }: FinancePageProps) {
                   <td>{p.ownerName}</td>
                   <td className="num">{fmtIdr(p.amountIdrMinor)}</td>
                   <td>
-                    <HandoffBadge tone={p.status === "settled" ? "ok" : "gold"}>{p.status}</HandoffBadge>
+                    <HandoffBadge tone={p.status === "settled" ? "ok" : "gold"}>{humanize(p.status)}</HandoffBadge>
                   </td>
                 </tr>
               ))}

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { Kpi } from "@/components/dashboard/primitives";
 import { portfolioMetrics, revenueByChannel, monthlyRevenueStrip } from "@/lib/mock/metrics";
 
@@ -87,7 +88,7 @@ export function PortfolioOverview() {
                   className={`w-2 h-2 rounded-full ${dataToneClass[row.tone]}`}
                 />
                 <span className="text-sm text-ink flex-1 truncate">
-                  {row.channel}
+                  {humanize(row.channel)}
                 </span>
                 <div className="w-24 h-1.5 rounded-full bg-muted overflow-hidden">
                   <div

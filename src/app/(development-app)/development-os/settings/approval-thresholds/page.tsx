@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -50,7 +51,7 @@ export default async function ApprovalThresholdsPage() {
             <h1>Approval thresholds</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -95,10 +96,7 @@ export default async function ApprovalThresholdsPage() {
           </div>
           <h1>Approval thresholds matrix</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Operator-configurable approval matrix per threshold type × amount
-            tier × required role. Re-checked in code at every approve action via
-            lib/development/server/procurement/approval-helpers.ts (defense in
-            depth).
+            Who may approve what, by type and amount. Every approval is checked against this table.
           </p>
         </div>
         <div className="actions">
@@ -119,7 +117,7 @@ export default async function ApprovalThresholdsPage() {
       ) : (
         Array.from(byType.entries()).map(([type, typeRows]) => (
           <div key={type}>
-            <div className="label mb-2.5">{type}</div>
+            <h2 className="section-title">{humanize(type)}</h2>
             <p className="text-[13px] text-ink-3 mb-2.5">
               {typeRows.length} tier{typeRows.length === 1 ? "" : "s"}
             </p>
@@ -142,7 +140,7 @@ export default async function ApprovalThresholdsPage() {
                     <TD className="text-xs">{r.currency}</TD>
                     <TD>
                       <HandoffBadge tone={ROLE_TONE[r.requiredRole] ?? "soft"}>
-                        {r.requiredRole}
+                        {humanize(r.requiredRole)}
                       </HandoffBadge>
                     </TD>
                     <TDNum>{r.requiredApproverCount}</TDNum>

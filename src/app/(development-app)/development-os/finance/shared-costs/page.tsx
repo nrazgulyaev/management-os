@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -34,7 +35,7 @@ export default async function SharedCostsPage() {
             <h1>Shared costs</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -65,9 +66,7 @@ export default async function SharedCostsPage() {
             {allocations.length} allocation{allocations.length === 1 ? "" : "s"}
           </div>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Allocate one transaction (office rent, payroll, marketing) across
-            multiple projects. DB trigger enforces percentages sum to exactly
-            100%. Approval creates derivative dev_transactions atomically.
+            Split one payment, such as rent, payroll or marketing, between projects. The shares must add up to 100%.
           </p>
         </div>
         <div className="actions">
@@ -86,7 +85,7 @@ export default async function SharedCostsPage() {
       {allocations.length === 0 ? (
         <EmptyState
           title="No allocations yet"
-          description="Use the proposeSharedCostAllocation server action to create one. The allocation math (sum-to-100, rounding remainder folding) is in lib/development/server/shared-costs/allocation-helpers.ts."
+          description="Press Propose allocation to split the first payment."
         
           action={
             <Link href="/development-os/finance" className="btn btn-secondary btn-sm">View finance hub</Link>
@@ -94,7 +93,7 @@ export default async function SharedCostsPage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Catalog</div>
+          <h2 className="section-title">Full list</h2>
           <Table>
             <THead>
               <TR>
@@ -117,10 +116,10 @@ export default async function SharedCostsPage() {
                       {a.sourceTransactionId.slice(0, 8)}
                     </Link>
                   </TD>
-                  <TD className="text-xs">{a.allocationMethod}</TD>
+                  <TD className="text-xs">{humanize(a.allocationMethod)}</TD>
                   <TD>
                     <HandoffBadge tone={STATUS_TONE[a.status] ?? "soft"}>
-                      {a.status}
+                      {humanize(a.status)}
                     </HandoffBadge>
                   </TD>
                   <TD className="font-mono text-xs">
@@ -128,11 +127,11 @@ export default async function SharedCostsPage() {
                   </TD>
                   <TD className="text-xs">
                     {a.approvedAt
-                      ? new Date(a.approvedAt).toISOString().slice(0, 16).replace("T", " ")
+                      ? showMoment(a.approvedAt)
                       : "—"}
                   </TD>
                   <TD className="text-xs">
-                    {new Date(a.createdAt).toISOString().slice(0, 16).replace("T", " ")}
+                    {showMoment(a.createdAt)}
                   </TD>
                 </TR>
               ))}

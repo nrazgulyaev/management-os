@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import {
   Kpi,
@@ -65,19 +66,19 @@ export default async function DevWarehousePage() {
           href="/development-os/warehouse/picks"
           className="btn btn-amber btn-sm"
         >
-          Picks today →
+          Picks today
         </Link>
         <Link
           href="/development-os/warehouse/movements"
           className="btn btn-dark btn-sm"
         >
-          Movements log →
+          Movements log
         </Link>
         <Link
           href="/development-os/warehouse/bins"
           className="btn btn-dark btn-sm"
         >
-          Bin map →
+          Bin map
         </Link>
       </nav>
 
@@ -191,7 +192,7 @@ export default async function DevWarehousePage() {
                   <td className="mono">{fmtDate(m.movementDate)}</td>
                   <td>
                     <HandoffBadge tone={m.movementType === "receipt" || m.movementType === "in" ? "ok" : undefined}>
-                      {m.movementType}
+                      {humanize(m.movementType)}
                     </HandoffBadge>
                   </td>
                   <td>{m.itemName ?? "—"}</td>

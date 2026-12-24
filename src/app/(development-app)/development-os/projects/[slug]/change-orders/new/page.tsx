@@ -29,7 +29,7 @@ export default async function NewChangeOrderPage({
             <h1>New change order</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -52,8 +52,7 @@ export default async function NewChangeOrderPage({
           </div>
           <h1>New change order</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Cost + schedule impacts can be negative for downgrades. Approval
-            routes via approval_thresholds matrix.
+            Cost and schedule changes can be negative. Approval follows your approval limits.
           </p>
         </div>
         <div className="actions">
@@ -67,7 +66,6 @@ export default async function NewChangeOrderPage({
         </div>
       </div>
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Form</div>
         <Card padding="default">
           <ChangeOrderForm
             projectId={project.realProjectId}

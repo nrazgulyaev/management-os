@@ -45,7 +45,7 @@ export function AddChargeButton({
           setOpen(true);
         }}
       >
-        + Add charge
+        Add charge
       </button>
       <Modal open={open} onOpenChange={setOpen} size="md">
         <ModalHeader

@@ -60,7 +60,7 @@ export default async function NewWorkPackagePage({
             <h1>Cut a work zone</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }

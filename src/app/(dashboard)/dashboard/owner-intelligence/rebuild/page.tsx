@@ -24,14 +24,12 @@ export default async function OwnerEventsRebuildPage() {
           </div>
           <h1>Rebuild owner-visible events</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Manually rebuild the owner_visible_events projection for one owner,
-            one villa, or all owners. The cron does this nightly across a -90d /
-            +120d window.
+            Update what owners see for one owner, one villa or everyone. This also happens every night.
           </p>
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Scope</div>
+        <h2 className="section-title">Scope</h2>
         <Card padding="default">
           <RebuildOwnerEventsForm
             defaultFrom={fmt(fromDate)}
