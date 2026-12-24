@@ -590,7 +590,7 @@ function ProgressStrip({ current }: { current: Step }) {
                 isPast
                   ? "bg-success text-white"
                   : isActive
-                    ? "bg-ink text-white"
+                    ? "bg-accent text-white"
                     : "bg-muted text-ink-tertiary"
               }`}
             >

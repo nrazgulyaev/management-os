@@ -1,4 +1,4 @@
-import { showDate } from "@/lib/display";
+import { showDate, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listDirectBookingHolds } from "@/features/direct-booking/services";
@@ -128,7 +128,7 @@ export default async function DirectBookingHoldsPage({
                       </HandoffBadge>
                     </td>
                     <td className="mono text-[11px] text-ink-tertiary">
-                      {hold.expiresAt.toISOString()}
+                      {showMoment(hold.expiresAt)}
                     </td>
                     <td className="text-right">
                       <Link

@@ -62,7 +62,7 @@ export default async function OwnerStayRequestsPage({
             href={f.status ? `?status=${f.status}` : "?"}
             className={`px-3 py-1.5 rounded-full border ${
               (f.status ?? "") === (sp.status ?? "")
-                ? "bg-ink text-ink-inverse border-ink"
+                ? "bg-accent text-ink-inverse border-accent"
                 : "border-line-soft text-ink-secondary hover:border-line-strong"
             }`}
           >

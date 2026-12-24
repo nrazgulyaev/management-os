@@ -129,7 +129,7 @@ function StatementDetailCard({ detail }: { detail: RealStatementDetail }) {
               </td>
             </tr>
           ))}
-          <tr className="border-t-2 border-ink bg-cream-warm">
+          <tr className="border-t-2 border-accent bg-cream-warm">
             <td colSpan={2} className="px-3.5 py-4 font-display text-[22px] font-normal">
               Net to owner · {detail.monthLabel}
             </td>

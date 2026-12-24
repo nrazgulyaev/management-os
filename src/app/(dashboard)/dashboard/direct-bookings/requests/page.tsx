@@ -3,6 +3,7 @@ import { HandoffBadge } from "@/components/dashboard/primitives";
 import { listDirectBookingRequests } from "@/features/direct-booking/services";
 import { requireOrgId } from "@/features/auth/require-org";
 import { FilterPills, type FilterPillItem } from "@/components/ui/primitives";
+import { showMoment } from "@/lib/display";
 
 const REQUEST_STATUSES = [
   "submitted",
@@ -112,7 +113,7 @@ export default async function DirectBookingRequestsPage({
                   </HandoffBadge>
                 </td>
                 <td className="mono text-[11px] text-ink-3">
-                  {request.createdAt.toISOString()}
+                  {showMoment(request.createdAt)}
                 </td>
               </tr>
             ))}

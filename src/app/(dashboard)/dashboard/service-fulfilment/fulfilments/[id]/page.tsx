@@ -1,4 +1,4 @@
-import { humanize, showDate } from "@/lib/display";
+import { humanize, showDate, showMoment } from "@/lib/display";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -103,10 +103,10 @@ export default async function FulfilmentDetailPage({
                 <ScheduleForm fulfilmentId={f.id} />
                 <EtaForm fulfilmentId={f.id} />
                 <p className="text-xs text-ink-tertiary">
-                  Scheduled: {f.scheduledFor?.toISOString() ?? "—"} ·
-                  ETA: {f.etaAt?.toISOString() ?? "—"} ·
-                  Started: {f.startedAt?.toISOString() ?? "—"} ·
-                  Completed: {f.completedAt?.toISOString() ?? "—"}
+                  Scheduled: {showMoment(f.scheduledFor)} ·
+                  ETA: {showMoment(f.etaAt)} ·
+                  Started: {showMoment(f.startedAt)} ·
+                  Completed: {showMoment(f.completedAt)}
                 </p>
               </div>
             </Card>
@@ -158,7 +158,7 @@ export default async function FulfilmentDetailPage({
                         {e.title}
                       </span>
                       <span className="text-[11px] font-mono text-ink-tertiary">
-                        {e.createdAt.toISOString()}
+                        {showMoment(e.createdAt)}
                       </span>
                     </div>
                     <span className="text-xs text-ink-tertiary capitalize">
@@ -323,12 +323,12 @@ export default async function FulfilmentDetailPage({
               <div className="text-sm text-ink">{guest.label}</div>
               {f.scheduledFor && (
                 <div className="text-xs text-ink-tertiary mt-1">
-                  Scheduled {f.scheduledFor.toISOString()}
+                  Scheduled {showMoment(f.scheduledFor)}
                 </div>
               )}
               {f.etaAt && (
                 <div className="text-xs text-ink-tertiary mt-1">
-                  ETA {f.etaAt.toISOString()}
+                  ETA {showMoment(f.etaAt)}
                 </div>
               )}
               <p className="mt-2 text-[11px] text-ink-tertiary">

@@ -8,7 +8,7 @@ const toneBgClass: Record<string, string> = {
   sage: "bg-success-weak text-success",
   stone: "bg-muted text-ink-secondary",
   terracotta: "bg-danger-weak text-danger",
-  ink: "bg-ink text-ink-inverse",
+  ink: "bg-accent text-ink-inverse",
 };
 
 // Per-assistant scope rules. Mirrors docs/AI_ASSISTANTS_STRATEGY.md.

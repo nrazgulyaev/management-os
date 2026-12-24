@@ -254,7 +254,7 @@ function WireStepper({ isPaid, brandName }: { isPaid: boolean; brandName: string
                 s.done
                   ? "bg-ok text-white"
                   : s.active
-                    ? "bg-carbon text-ink-inverse"
+                    ? "bg-accent text-ink-inverse"
                     : "bg-bg-2 text-ink-4",
               ].join(" ")}
             >

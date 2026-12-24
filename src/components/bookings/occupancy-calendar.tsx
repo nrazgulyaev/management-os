@@ -271,7 +271,7 @@ export function OccupancyCalendar({
       </Card>
       {tip && (
         <div
-          className="fixed z-50 pointer-events-none rounded-[10px] bg-ink text-cream-warm px-3.5 py-2.5 max-w-[250px] shadow-soft-card"
+          className="fixed z-50 pointer-events-none rounded-[10px] bg-accent text-cream-warm px-3.5 py-2.5 max-w-[250px] shadow-soft-card"
           style={{ left: tip.x, top: tip.y }}
           role="tooltip"
         >

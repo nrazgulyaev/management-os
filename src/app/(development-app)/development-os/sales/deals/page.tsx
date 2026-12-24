@@ -114,7 +114,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
                       <td>
                         <div className="flex items-center gap-2 min-w-[120px]">
                           <div className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden" aria-hidden>
-                            <div className="h-full bg-ink" style={{ width: `${pct}%` }} />
+                            <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
                           </div>
                           <span className="font-mono text-[11px] text-ink-3 tabular-nums">
                             {d.room.done}/{d.room.total}

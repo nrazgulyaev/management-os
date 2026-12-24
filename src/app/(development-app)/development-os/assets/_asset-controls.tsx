@@ -470,7 +470,7 @@ export function AssetFilterBar({
             onClick={() => setParam("category", on ? null : c)}
             className={
               on
-                ? "rounded-full border border-ink bg-ink px-3 py-1 text-xs font-medium text-surface"
+                ? "rounded-full border border-accent bg-accent px-3 py-1 text-xs font-medium text-surface"
                 : "rounded-full border border-line-soft bg-surface px-3 py-1 text-xs text-ink hover:bg-muted/40"
             }
             aria-pressed={on}

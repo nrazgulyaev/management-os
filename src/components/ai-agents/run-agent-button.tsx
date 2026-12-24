@@ -45,7 +45,7 @@ export function RunAgentButton({
         type="button"
         onClick={handleClick}
         disabled={isPending}
-        className="inline-flex items-center gap-2 self-start rounded-full bg-ink px-4 py-2 text-sm font-medium text-ink-inverse transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex items-center gap-2 self-start rounded-full bg-accent px-4 py-2 text-sm font-medium text-ink-inverse transition hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isPending ? (
           <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />

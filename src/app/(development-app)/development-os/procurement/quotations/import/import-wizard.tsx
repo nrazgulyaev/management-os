@@ -248,7 +248,7 @@ function TabButton({
       className={cn(
         "inline-flex items-center gap-1.5 px-4 h-8 text-xs font-medium rounded-full transition-colors",
         active
-          ? "bg-ink text-ink-inverse"
+          ? "bg-accent text-ink-inverse"
           : "text-ink-secondary hover:bg-muted/60",
       )}
     >
@@ -297,7 +297,7 @@ function PasteTab({
             type="button"
             onClick={() => setParsed(parsePaste(raw))}
             disabled={raw.trim() === ""}
-            className="inline-flex items-center justify-center rounded-full bg-ink px-4 h-9 text-sm font-medium text-ink-inverse hover:bg-ink/90 disabled:opacity-60"
+            className="inline-flex items-center justify-center rounded-full bg-accent px-4 h-9 text-sm font-medium text-ink-inverse hover:bg-accent/90 disabled:opacity-60"
           >
             Parse + preview
           </button>
@@ -542,7 +542,7 @@ function PreviewPanel({
             type="button"
             onClick={handleCommit}
             disabled={pending || populated.length === 0 || !prId}
-            className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 h-9 text-sm font-medium text-ink-inverse hover:bg-ink/90 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 h-9 text-sm font-medium text-ink-inverse hover:bg-accent/90 disabled:opacity-60"
           >
             {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             Commit {populated.length} row{populated.length === 1 ? "" : "s"}

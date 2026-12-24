@@ -94,7 +94,7 @@ export function AIPayoutExplainer() {
   return (
     <div className="rounded-lg border border-line-soft bg-surface overflow-hidden">
       <header className="p-5 md:p-6 border-b border-line-soft flex items-start gap-3">
-        <div className="w-10 h-10 shrink-0 rounded-md bg-ink text-ink-inverse inline-flex items-center justify-center">
+        <div className="w-10 h-10 shrink-0 rounded-md bg-accent text-ink-inverse inline-flex items-center justify-center">
           <Sparkles className="w-4 h-4" strokeWidth={1.75} />
         </div>
         <div className="flex-1 min-w-0">
@@ -122,7 +122,7 @@ export function AIPayoutExplainer() {
               onClick={() => setActive(p.id)}
               className={`text-left rounded-full px-3 py-1.5 text-xs border transition-colors ${
                 active === p.id
-                  ? "bg-ink text-ink-inverse border-ink"
+                  ? "bg-accent text-ink-inverse border-accent"
                   : "bg-muted text-ink-secondary border-line-soft hover:text-ink"
               }`}
             >

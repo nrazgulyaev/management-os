@@ -181,7 +181,7 @@ export default async function InvoicesPage({
                   href={href}
                   className={`rounded-md px-2 py-1 border ${
                     isActive
-                      ? "bg-ink text-ink-inverse border-ink"
+                      ? "bg-accent text-ink-inverse border-accent"
                       : "border-line-soft hover:bg-muted/40"
                   }`}
                   data-testid={`invoice-status-chip-${s}`}

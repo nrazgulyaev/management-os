@@ -95,7 +95,7 @@ export function OwnerStatementPreview({ editorial = true }: { editorial?: boolea
           ) : null
         )}
 
-        <div className="border-t border-ink pt-5 flex items-baseline justify-between">
+        <div className="border-t border-accent pt-5 flex items-baseline justify-between">
           <span className="text-display text-[20px] font-medium text-ink">
             Net owner payout
           </span>

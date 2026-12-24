@@ -31,7 +31,7 @@ export function BankRequestControls({ requestId }: { requestId: string }) {
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" disabled={busy} className="rounded-sm bg-carbon px-3 py-1.5 text-xs text-ink-inverse disabled:opacity-50" onClick={() => run(() => approvePayoutAccountAction(requestId))}>
+      <button type="button" disabled={busy} className="rounded-sm bg-accent px-3 py-1.5 text-xs text-ink-inverse disabled:opacity-50" onClick={() => run(() => approvePayoutAccountAction(requestId))}>
         Approve
       </button>
       <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Rejection reason" className={`${inputCls} min-w-[220px]`} />
@@ -98,7 +98,7 @@ export function ClassificationForm({ investorId, initial }: { investorId: string
       <label className="flex flex-col gap-1 md:col-span-2">Source of funds
         <textarea className={inputCls} rows={2} value={v.sourceOfFunds} onChange={(e) => set("sourceOfFunds", e.target.value)} /></label>
       <div className="md:col-span-2 flex items-center gap-3">
-        <button type="button" disabled={busy} onClick={save} className="rounded-sm bg-carbon px-3 py-1.5 text-xs text-ink-inverse disabled:opacity-50">
+        <button type="button" disabled={busy} onClick={save} className="rounded-sm bg-accent px-3 py-1.5 text-xs text-ink-inverse disabled:opacity-50">
           {busy ? "Saving…" : "Save classification"}
         </button>
         {msg && <span className={`text-xs ${msg.ok ? "text-ok" : "text-danger"}`}>{msg.text}</span>}

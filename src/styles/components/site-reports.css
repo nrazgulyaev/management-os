@@ -348,12 +348,12 @@
   );
 }
 [data-product="development"] .ss-photo-fill {
-  background-color: var(--carbon);
+  background-color: var(--accent);
   background-image: repeating-linear-gradient(
     45deg,
-    color-mix(in srgb, var(--carbon) 92%, white) 0,
-    color-mix(in srgb, var(--carbon) 92%, white) 7px,
-    var(--carbon) 7px,
-    var(--carbon) 9px
+    color-mix(in srgb, var(--accent) 92%, white) 0,
+    color-mix(in srgb, var(--accent) 92%, white) 7px,
+    var(--accent) 7px,
+    var(--accent) 9px
   );
 }

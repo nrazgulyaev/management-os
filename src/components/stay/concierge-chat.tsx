@@ -110,7 +110,7 @@ export function ConciergeChat({
               key={m.id}
               className={
                 m.role === "user"
-                  ? "self-end max-w-[85%] rounded-2xl rounded-br-sm bg-ink text-ink-inverse px-4 py-3"
+                  ? "self-end max-w-[85%] rounded-2xl rounded-br-sm bg-accent text-ink-inverse px-4 py-3"
                   : "self-start max-w-[90%] rounded-2xl rounded-bl-sm border border-line-soft bg-surface px-4 py-3"
               }
             >
@@ -215,7 +215,7 @@ export function ConciergeChat({
           <button
             type="submit"
             disabled={isPending || !input.trim()}
-            className="h-12 px-5 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90 disabled:opacity-50"
+            className="h-12 px-5 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90 disabled:opacity-50"
           >
             {isPending ? "…" : "Send"}
           </button>
@@ -231,7 +231,7 @@ export function ConciergeChat({
             onClick={() =>
               setHandoff({ open: true, hint: "ask_human", seed: "" })
             }
-            className="self-start h-10 px-4 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90"
+            className="self-start h-10 px-4 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90"
           >
             Ask human concierge
           </button>

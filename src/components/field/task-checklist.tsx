@@ -142,7 +142,7 @@ export function TaskChecklist() {
                     <button
                       type="button"
                       onClick={() => toggle(i.id)}
-                      className={`w-6 h-6 rounded-sm border shrink-0 inline-flex items-center justify-center transition-colors ${isDone ? "bg-ink border-ink text-ink-inverse" : "bg-surface border-line-strong text-transparent"}`}
+                      className={`w-6 h-6 rounded-sm border shrink-0 inline-flex items-center justify-center transition-colors ${isDone ? "bg-accent border-accent text-ink-inverse" : "bg-surface border-line-strong text-transparent"}`}
                       aria-label={isDone ? "Mark incomplete" : "Mark complete"}
                     >
                       {isDone && <Check className="w-3.5 h-3.5" strokeWidth={2.5} />}

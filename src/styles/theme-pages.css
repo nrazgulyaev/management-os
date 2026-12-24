@@ -705,3 +705,12 @@ h2.field-group { cursor: default; }
 
 :is([data-product="management"], [data-product="owner"], [data-product="development"]) .card svg[role="img"][viewBox] { max-width: 100%; }
 .overflow-x-auto > div > svg[role="img"] { width: 100%; height: auto; }
+
+/* Phones: short figures sit two in a row instead of one long column. */
+@media (max-width: 640px) {
+  :is([data-product="management"], [data-product="owner"], [data-product="development"]) .grid:has(> .kpi, > a > .kpi, > div > .kpi:only-child) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px; }
+  .grid.grid-cols-2:is([class*="md:grid-cols-"], [class*="lg:grid-cols-"], [class*="xl:grid-cols-"]):not(form, form *) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .grid > :is(div, a):has(> .kpi:only-child) { grid-column: auto; }
+  :is([data-product="management"], [data-product="owner"], [data-product="development"]) .kpi { padding: 14px; min-width: 0; }
+  :is([data-product="management"], [data-product="owner"], [data-product="development"]) .kpi .v { font-size: clamp(20px, 6.4vw, 28px); overflow-wrap: anywhere; }
+}

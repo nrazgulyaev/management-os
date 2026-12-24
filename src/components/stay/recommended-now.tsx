@@ -83,7 +83,7 @@ function RecommendedRow({
             <button
               type="submit"
               formAction={clickDispatch}
-              className="h-8 px-3 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+              className="h-8 px-3 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
               onClick={() => {
                 window.location.href = href;
               }}

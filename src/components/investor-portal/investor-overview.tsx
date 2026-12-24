@@ -282,12 +282,12 @@ export function InvestorOverview({
                         aria-label={`${p.projectName}: spent ${fmtUsd(c.totals.actual)}, open orders ${fmtUsd(c.totals.committed)}, budget ${fmtUsd(c.totals.budgeted)}`}
                         className="flex h-2.5 rounded-full overflow-hidden bg-inset mt-2"
                       >
-                        <div style={{ width: `${bar.actualPct}%`, background: bar.overBudget ? "var(--danger)" : "var(--ink)" }} />
+                        <div style={{ width: `${bar.actualPct}%`, background: bar.overBudget ? "var(--danger)" : "var(--accent)" }} />
                         <div style={{ width: `${bar.committedPct}%`, background: "var(--gold)" }} />
                       </div>
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-ink-tertiary mt-2">
                         <span className="inline-flex items-center gap-1.5">
-                          <span aria-hidden="true" className="w-2 h-2 rounded-[3px]" style={{ background: bar.overBudget ? "var(--danger)" : "var(--ink)" }} />
+                          <span aria-hidden="true" className="w-2 h-2 rounded-[3px]" style={{ background: bar.overBudget ? "var(--danger)" : "var(--accent)" }} />
                           Spent {fmtUsd(c.totals.actual)}
                         </span>
                         <span className="inline-flex items-center gap-1.5">

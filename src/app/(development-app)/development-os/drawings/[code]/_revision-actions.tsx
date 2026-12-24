@@ -88,7 +88,7 @@ export function RevisionActions({
         const cls = m.danger
           ? "border-danger/40 text-danger hover:bg-danger/5"
           : m.primary
-            ? "border-ink/30 text-ink hover:bg-muted/50"
+            ? "border-accent/30 text-ink hover:bg-muted/50"
             : "border-line-soft text-ink-secondary hover:bg-muted/40";
         return (
           <button

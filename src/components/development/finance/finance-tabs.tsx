@@ -80,7 +80,7 @@ export function FinanceTabs() {
             className={cn(
               "shrink-0 px-3 py-2 text-sm font-medium transition-colors border-b-2 -mb-px min-h-[44px] inline-flex items-center",
               active
-                ? "text-ink border-ink"
+                ? "text-ink border-accent"
                 : "text-ink-secondary border-transparent hover:text-ink hover:border-line-strong",
             )}
             aria-current={active ? "page" : undefined}

@@ -8,6 +8,7 @@ import { directBookingFinanceStatusLabel } from "@/features/direct-booking/finan
 import { requireOrgId } from "@/features/auth/require-org";
 import { ReconcilePendingButton } from "@/components/direct-booking/reconcile-buttons";
 import { FilterPills, type FilterPillItem } from "@/components/ui/primitives";
+import { showMoment } from "@/lib/display";
 
 const FINANCE_LINK_STATUSES = [
   "pending",
@@ -148,7 +149,7 @@ export default async function ReconciliationHub({
                     </HandoffBadge>
                   </td>
                   <td className="mono text-[11px] text-ink-3">
-                    {link.postedAt?.toISOString() ?? "—"}
+                    {showMoment(link.postedAt)}
                   </td>
                 </tr>
               );

@@ -1,4 +1,4 @@
-import { humanize } from "@/lib/display";
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -114,10 +114,10 @@ export default async function JourneyRunsPage({
                     )}
                   </td>
                   <td className="mono text-[11px] text-ink-3">
-                    {run.scheduledFor?.toISOString() ?? "—"}
+                    {showMoment(run.scheduledFor)}
                   </td>
                   <td className="mono text-[11px] text-ink-3">
-                    {run.executedAt?.toISOString() ?? "—"}
+                    {showMoment(run.executedAt)}
                   </td>
                   <td>
                     <Badge

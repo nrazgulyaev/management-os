@@ -42,7 +42,7 @@ export function StaffReplyForm({
             onClick={() => setVisibility("guest_visible")}
             className={`text-xs px-3 py-1.5 rounded-full ${
               visibility === "guest_visible"
-                ? "bg-ink text-ink-inverse"
+                ? "bg-accent text-ink-inverse"
                 : "border border-line-soft text-ink-secondary"
             }`}
           >
@@ -53,7 +53,7 @@ export function StaffReplyForm({
             onClick={() => setVisibility("internal_only")}
             className={`text-xs px-3 py-1.5 rounded-full ${
               visibility === "internal_only"
-                ? "bg-ink text-ink-inverse"
+                ? "bg-accent text-ink-inverse"
                 : "border border-line-soft text-ink-secondary"
             }`}
           >
@@ -100,7 +100,7 @@ export function StaffReplyForm({
           <div className="flex items-center gap-3">
             <button
               type="submit"
-              className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+              className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
             >
               {visibility === "guest_visible"
                 ? "Send to guest"

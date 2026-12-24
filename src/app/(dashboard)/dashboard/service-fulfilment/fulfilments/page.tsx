@@ -1,4 +1,4 @@
-import { humanize } from "@/lib/display";
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { listGuestServiceFulfilments } from "@/features/service-fulfilment/services";
@@ -83,7 +83,7 @@ export default async function FulfilmentsListPage({
                       {vendor?.displayName ?? "—"}
                     </td>
                     <td className="px-4 py-3 font-mono text-[11px]">
-                      {f.scheduledFor?.toISOString() ?? "—"}
+                      {showMoment(f.scheduledFor)}
                     </td>
                     <td className="px-4 py-3">
                       <HandoffBadge tone="soft">{humanize(f.status)}</HandoffBadge>

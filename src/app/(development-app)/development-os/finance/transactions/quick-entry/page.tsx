@@ -91,7 +91,7 @@ export default async function QuickEntryPage() {
             action={
               <Link
                 href="/development-os/finance/bank-accounts"
-                className="inline-flex items-center px-4 py-2 rounded-sm bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90"
+                className="inline-flex items-center px-4 py-2 rounded-sm bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90"
               >
                 Open bank accounts
               </Link>

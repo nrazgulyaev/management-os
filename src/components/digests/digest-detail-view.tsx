@@ -91,7 +91,7 @@ export function DigestDetailView({
             <input type="hidden" name="id" value={digest.id} />
             <button
               type="submit"
-              className="rounded-md bg-ink px-4 py-2 text-sm text-ink-inverse hover:bg-ink/90"
+              className="rounded-md bg-accent px-4 py-2 text-sm text-ink-inverse hover:bg-accent/90"
             >
               Mark as read
             </button>

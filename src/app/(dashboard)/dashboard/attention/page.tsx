@@ -52,7 +52,7 @@ export default async function AttentionPage({
       <Link
         key={k ?? "all"}
         href={k ? `/dashboard/attention?kind=${k}` : "/dashboard/attention"}
-        className={`rounded-full border px-3 py-1 text-xs ${active ? "border-ink bg-ink text-white" : "border-line-soft text-ink-2"}`}
+        className={`rounded-full border px-3 py-1 text-xs ${active ? "border-accent bg-accent text-white" : "border-line-soft text-ink-2"}`}
       >
         {label} <span className="num">{n}</span>
       </Link>

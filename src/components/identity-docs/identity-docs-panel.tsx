@@ -138,7 +138,7 @@ export function IdentityDocsPanel({
                       type="button"
                       disabled={busy !== null}
                       onClick={() => run(`v:${d.id}`, () => reviewIdentityDocAction(d.id, "verify"))}
-                      className="rounded-sm bg-carbon px-3 py-1 text-xs text-ink-inverse disabled:opacity-50"
+                      className="rounded-sm bg-accent px-3 py-1 text-xs text-ink-inverse disabled:opacity-50"
                     >
                       Verify
                     </button>

@@ -273,7 +273,7 @@ function StepEditor({
   const [sid, setSid] = useState(step?.whatsappContentSid ?? "");
   const unknown = unknownPlaceholders(`${subject} ${body}`);
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-ink/30 bg-muted/30 p-4">
+    <div className="flex flex-col gap-3 rounded-md border border-accent/30 bg-muted/30 p-4">
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Channel">
           <select className={`${selectCls} w-[140px]`} value={channel} onChange={(e) => setChannel(e.target.value as "whatsapp" | "email")}>

@@ -130,7 +130,7 @@ export function SpecificationLifecycleActions({
             setErr(null);
             setShowModal(true);
           }}
-          className="text-[11px] px-2 py-0.5 rounded border bg-surface border-ink/30 text-ink hover:bg-muted/50 disabled:opacity-50"
+          className="text-[11px] px-2 py-0.5 rounded border bg-surface border-accent/30 text-ink hover:bg-muted/50 disabled:opacity-50"
         >
           Supersede
         </button>
@@ -237,7 +237,7 @@ export function SpecificationLifecycleActions({
                 <button
                   type="submit"
                   disabled={pending}
-                  className="text-xs px-3 py-1.5 rounded border bg-surface border-ink/30 text-ink hover:bg-muted/50 disabled:opacity-50"
+                  className="text-xs px-3 py-1.5 rounded border bg-surface border-accent/30 text-ink hover:bg-muted/50 disabled:opacity-50"
                 >
                   {pending ? "Superseding…" : "Create & supersede"}
                 </button>

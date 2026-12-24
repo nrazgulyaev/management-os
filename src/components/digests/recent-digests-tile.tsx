@@ -48,7 +48,7 @@ export async function RecentDigestsTile({
                 <div className="flex items-center gap-2">
                   {!d.readAt && (
                     <span
-                      className="w-1.5 h-1.5 rounded-full bg-ink shrink-0"
+                      className="w-1.5 h-1.5 rounded-full bg-accent shrink-0"
                       aria-label="unread"
                     />
                   )}

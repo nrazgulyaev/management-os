@@ -459,7 +459,7 @@ function DrawerFooter({
       <button
         type="submit"
         disabled={pending || submitDisabled}
-        className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded bg-ink text-surface hover:opacity-90 disabled:opacity-50"
+        className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded bg-accent text-surface hover:opacity-90 disabled:opacity-50"
       >
         {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
         {pending ? "Saving…" : submitLabel}

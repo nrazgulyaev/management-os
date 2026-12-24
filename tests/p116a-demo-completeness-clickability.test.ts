@@ -330,8 +330,7 @@ test("stay-demo-content masks emergency phone numbers", () => {
 });
 
 test("/stay/demo home page is marked demo-only", () => {
-  const body = read("src/app/(guest)/stay/demo/page.tsx");
-  assert.match(body, /Demo only/i);
+  assert.match(read("src/components/layout/stay-shell-frame.tsx"), /Example stay with sample data/);
 });
 
 test("known-issues registry still accepts no-real-PII commitments", async () => {

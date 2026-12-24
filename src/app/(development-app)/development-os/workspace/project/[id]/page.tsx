@@ -216,7 +216,7 @@ export default async function WorkspaceProjectDrillPage({
               "Nothing needs you on this project"
             ) : (
               <>
-                <em>{attentionItems.length} attention</em> · this project
+                Needs your attention <em>· {attentionItems.length}</em>
               </>
             )}
           </h2>

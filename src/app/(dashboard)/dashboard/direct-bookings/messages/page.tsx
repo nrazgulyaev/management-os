@@ -37,7 +37,7 @@ export default async function GuestMessagesInboxPage({
             href={`/dashboard/direct-bookings/messages?status=${s}`}
             className={`h-8 px-3 inline-flex items-center rounded-full text-xs ${
               status === s
-                ? "bg-ink text-ink-inverse"
+                ? "bg-accent text-ink-inverse"
                 : "border border-line-soft text-ink-secondary hover:border-line-strong"
             }`}
           >

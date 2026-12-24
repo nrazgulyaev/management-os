@@ -20,7 +20,6 @@ export default function StayDemoPage() {
         wifiName={DEMO_STAY.wifi.network}
         hasOrders={false}
       />
-      <p className="mt-6 text-center text-[13px] text-ink-3">Demo only. The guest, codes and prices are examples.</p>
     </StayShell>
   );
 }

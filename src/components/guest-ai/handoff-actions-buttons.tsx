@@ -14,7 +14,7 @@ export function AcknowledgeHandoffButton({ id }: { id: string }) {
       <input type="hidden" name="id" value={id} />
       <button
         type="submit"
-        className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
       >
         Acknowledge
       </button>

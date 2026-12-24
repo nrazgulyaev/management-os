@@ -49,7 +49,7 @@ export interface ConfirmDialogProps {
 const TONE_BUTTON: Record<ConfirmTone, string> = {
   destructive: "bg-danger text-white hover:opacity-90",
   warning: "bg-warning text-white hover:opacity-90",
-  neutral: "bg-ink text-ink-inverse hover:bg-ink/90",
+  neutral: "bg-accent text-ink-inverse hover:bg-accent/90",
 };
 
 const TONE_ICON: Record<ConfirmTone, string> = {
@@ -102,7 +102,7 @@ export function ConfirmDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-accent/40 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         <Dialog.Content
           onOpenAutoFocus={(e) => {
             e.preventDefault();

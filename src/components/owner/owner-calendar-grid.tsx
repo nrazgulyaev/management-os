@@ -276,7 +276,7 @@ export function OwnerCalendarGrid({
                         className={cn(
                           "tabular-nums",
                           isToday
-                            ? "inline-flex items-center justify-center w-5 h-5 rounded-full bg-ink text-ink-inverse text-[10px]"
+                            ? "inline-flex items-center justify-center w-5 h-5 rounded-full bg-accent text-ink-inverse text-[10px]"
                             : inMonth
                               ? "text-ink"
                               : "text-ink-tertiary",
@@ -314,7 +314,7 @@ export function OwnerCalendarGrid({
                       data-event-kind={p.event.kind}
                     >
                       {p.event.initials && (
-                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-ink/10 text-ink text-[9px] tracking-tight shrink-0">
+                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-accent/10 text-ink text-[9px] tracking-tight shrink-0">
                           {p.event.initials}
                         </span>
                       )}

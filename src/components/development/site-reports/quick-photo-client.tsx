@@ -70,7 +70,7 @@ export function QuickPhotoClient({
 
   return (
     <div className="min-h-screen bg-canvas px-4 py-6 max-w-md mx-auto">
-      <div className="flex items-center gap-3 rounded-[14px] bg-carbon px-4 py-3 text-white mb-5">
+      <div className="flex items-center gap-3 rounded-[14px] bg-accent px-4 py-3 text-white mb-5">
         <Link href="/development-os/cabinets/site-supervisor" className="inline-flex items-center gap-1 text-[13px] text-white/75 hover:text-white">
           <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
           Back

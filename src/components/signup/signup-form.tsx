@@ -205,7 +205,7 @@ function ProductRadio({
       className={
         "rounded-[10px] border px-3 py-3 text-left transition-colors " +
         (active
-          ? "border-ink bg-muted/40"
+          ? "border-accent bg-muted/40"
           : "border-line-soft bg-surface hover:border-line-strong")
       }
       aria-pressed={active}

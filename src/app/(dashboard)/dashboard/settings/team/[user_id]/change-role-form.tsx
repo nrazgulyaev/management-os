@@ -94,7 +94,7 @@ export function ChangeRoleForm({ userId, userEmail, currentRoleKey }: Props) {
         <button
           type="submit"
           disabled={pending}
-          className="inline-flex items-center rounded-full bg-ink px-4 py-2 text-sm font-medium text-ink-inverse hover:bg-ink/90 disabled:opacity-60"
+          className="inline-flex items-center rounded-full bg-accent px-4 py-2 text-sm font-medium text-ink-inverse hover:bg-accent/90 disabled:opacity-60"
         >
           {pending ? "Updating…" : "Save role change"}
         </button>

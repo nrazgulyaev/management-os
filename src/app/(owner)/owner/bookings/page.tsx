@@ -238,7 +238,7 @@ function FilterGroup({
           href={`/owner/bookings?${name}=${o.key}`}
           className={`h-8 px-3 inline-flex items-center rounded-full text-xs ${
             current === o.key
-              ? "bg-ink text-ink-inverse"
+              ? "bg-accent text-ink-inverse"
               : "border border-line-soft text-ink-secondary hover:border-line-strong"
           }`}
         >

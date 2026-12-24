@@ -1,4 +1,4 @@
-import { showDate } from "@/lib/display";
+import { showDate, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { listQuoteLogs } from "@/features/dynamic-pricing/services";
@@ -57,7 +57,7 @@ export default async function QuoteLogsPage() {
               )}
               {rows.map((l) => (
                 <tr key={l.id}>
-                  <td className="font-mono text-[11px]">{l.createdAt.toISOString()}</td>
+                  <td className="font-mono text-[11px]">{showMoment(l.createdAt)}</td>
                   <td className="text-[12.5px]">{l.channelKey}</td>
                   <td className="font-mono text-[11px]">
                     {showDate(l.checkIn)} → {showDate(l.checkOut)} · {l.nights}n

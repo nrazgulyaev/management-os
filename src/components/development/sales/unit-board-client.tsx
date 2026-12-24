@@ -226,7 +226,7 @@ export function UnitBoardClient({
         <button
           type="button"
           onClick={() => setFilter("all")}
-          className={`text-[12px] px-2.5 py-1 rounded-full border ${filter === "all" ? "border-ink text-ink" : "border-line-soft text-ink-3"}`}
+          className={`text-[12px] px-2.5 py-1 rounded-full border ${filter === "all" ? "border-accent text-ink" : "border-line-soft text-ink-3"}`}
         >
           All · {units.length}
         </button>
@@ -235,7 +235,7 @@ export function UnitBoardClient({
             key={s}
             type="button"
             onClick={() => setFilter(s)}
-            className={`text-[12px] px-2.5 py-1 rounded-full border ${filter === s ? "border-ink text-ink" : "border-line-soft text-ink-3"}`}
+            className={`text-[12px] px-2.5 py-1 rounded-full border ${filter === s ? "border-accent text-ink" : "border-line-soft text-ink-3"}`}
           >
             {UNIT_SALE_STATUS_LABEL[s]} · {counts[s]}
           </button>

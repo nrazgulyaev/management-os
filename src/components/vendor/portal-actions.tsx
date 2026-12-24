@@ -19,7 +19,7 @@ export function VendorAcceptButton({ token }: { token: string }) {
       <input type="hidden" name="token" value={token} />
       <button
         type="submit"
-        className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
       >
         Accept
       </button>
@@ -72,7 +72,7 @@ export function VendorEtaForm({ token }: { token: string }) {
       </label>
       <button
         type="submit"
-        className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
       >
         Update ETA
       </button>
@@ -93,7 +93,7 @@ export function VendorMarkInProgressButton({ token }: { token: string }) {
       <input type="hidden" name="token" value={token} />
       <button
         type="submit"
-        className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
       >
         Mark in progress
       </button>

@@ -175,7 +175,7 @@ export function KycUploadPanel({
             type="button"
             disabled={!canSubmit || busy !== null}
             onClick={() => void onSubmit()}
-            className="rounded-sm bg-carbon px-4 py-2 text-sm text-ink-inverse disabled:opacity-50"
+            className="rounded-sm bg-accent px-4 py-2 text-sm text-ink-inverse disabled:opacity-50"
           >
             {busy === "submit" ? "Submitting…" : "Submit for review"}
           </button>

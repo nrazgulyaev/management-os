@@ -265,18 +265,18 @@ export default async function DevelopmentOverviewPage({
       <SectionHeading
         eyebrow={
           projectCount === 0
-            ? "Command center"
-            : `Command center · ${projectCount} ${projectCount === 1 ? "project" : "projects"}`
+            ? "Home"
+            : `Home · ${projectCount} ${projectCount === 1 ? "project" : "projects"}`
         }
         title={
           <>
-            {projectCount === 0 ? "No projects yet." : `${projectCount} project${projectCount === 1 ? "" : "s"} in motion.`}{" "}
+            {projectCount === 0 ? "No projects yet." : `${projectCount} project${projectCount === 1 ? "" : "s"}`}{" "}
             {projectCount > 0 && (
-              <em>{attentionItems.length} need you.</em>
+              <em>· {attentionItems.length} need you</em>
             )}
           </>
         }
-        subtitle="Live counts from the active projects table. Risk radar and site activity feeds populate as project data accumulates."
+        subtitle="Your projects, what needs you today and the latest from the sites."
         actions={
           <>
             <Link
@@ -285,18 +285,11 @@ export default async function DevelopmentOverviewPage({
             >
               Role views
             </Link>
-            <button
-              className="btn btn-dark btn-sm opacity-55 cursor-not-allowed"
-              disabled
-              title="Coming soon"
-            >
-              Daily digest PDF
-            </button>
             <Link
               href="/development-os/projects/create"
               className="btn btn-amber btn-sm"
             >
-              New project +
+              New project
             </Link>
           </>
         }
@@ -521,8 +514,7 @@ export default async function DevelopmentOverviewPage({
               "Nothing needs you"
             ) : (
               <>
-                <em>{attentionItems.length} attention</em> ·{" "}
-                {LANDING_ROLE_META[role].label} view
+                Needs your attention <em>· {attentionItems.length}</em>
               </>
             )}
           </h2>

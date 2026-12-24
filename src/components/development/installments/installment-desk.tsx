@@ -278,7 +278,7 @@ export function InstallmentDesk({ plans }: { plans: PlanRow[] }) {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-[200] -translate-x-1/2 rounded-full bg-carbon px-[18px] py-[11px] text-[13px] text-white shadow-redesign-pop"
+          className="fixed bottom-6 left-1/2 z-[200] -translate-x-1/2 rounded-full bg-accent px-[18px] py-[11px] text-[13px] text-white shadow-redesign-pop"
         >
           {toast}
         </div>

@@ -85,7 +85,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     <Link
       key={label}
       href={to}
-      className={`rounded-full border px-3 py-1 text-xs ${tap} ${active ? "border-ink bg-ink text-white" : "border-line-soft text-ink-2"}`}
+      className={`rounded-full border px-3 py-1 text-xs ${tap} ${active ? "border-accent bg-accent text-white" : "border-line-soft text-ink-2"}`}
     >
       {label}
       {n !== undefined && <> <span className="num ml-1">{n}</span></>}

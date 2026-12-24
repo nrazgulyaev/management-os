@@ -188,7 +188,7 @@ export default async function DashboardOverviewPage() {
             {canMoney && <ExportBrief />}
             {access.checkin && (
               <Link href="/dashboard/bookings/new" className="btn btn-primary btn-sm">
-                New booking +
+                New booking
               </Link>
             )}
           </>
@@ -351,7 +351,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
             <>
               {money && <ExportBrief />}
               <Link href="/dashboard/bookings" className="btn btn-primary btn-sm">
-                New booking +
+                New booking
               </Link>
             </>
           }

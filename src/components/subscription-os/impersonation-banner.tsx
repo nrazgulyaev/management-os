@@ -25,7 +25,7 @@ export async function ImpersonationBanner() {
     <div className="sticky top-0 z-50 bg-warning text-ink-inverse border-b border-warning/60 shadow-soft-card">
       <div className="max-w-[1400px] mx-auto px-6 md:px-8 py-3 flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="text-[10px] tracking-[0.18em] uppercase font-medium bg-ink text-ink-inverse rounded-full px-3 py-1">
+          <span className="text-[10px] tracking-[0.18em] uppercase font-medium bg-accent text-ink-inverse rounded-full px-3 py-1">
             Read-only
           </span>
           <span className="text-sm font-medium truncate">

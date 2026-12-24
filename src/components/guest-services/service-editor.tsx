@@ -293,7 +293,7 @@ export function ServiceEditorForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-10 px-5 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90 transition-colors"
+          className="h-10 px-5 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90 transition-colors"
         >
           {service ? "Save changes" : "Create service"}
         </button>

@@ -66,7 +66,7 @@ export function StayCalendar({
                 const selected = date === checkIn || date === checkOut;
                 const inside = checkIn !== null && checkOut !== null && date > checkIn && date < checkOut;
                 const look = `flex h-12 min-w-0 flex-col items-center justify-center rounded-lg leading-tight ${
-                  selected ? "bg-ink text-ink-inverse" : inside ? "bg-muted text-ink" : free || pickOut ? "text-ink hover:bg-muted" : "text-ink-tertiary opacity-50 line-through"
+                  selected ? "bg-accent text-ink-inverse" : inside ? "bg-muted text-ink" : free || pickOut ? "text-ink hover:bg-muted" : "text-ink-tertiary opacity-50 line-through"
                 }`;
                 const body = (
                   <>

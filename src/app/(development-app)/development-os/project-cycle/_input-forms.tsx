@@ -217,7 +217,7 @@ function NewPayrollPeriodButton({ projects }: { projects: Project[] }) {
                   Cancel
                 </button>
                 <button type="submit" disabled={pending}
-                  className="text-sm px-3 py-1.5 rounded bg-ink text-surface hover:opacity-90 disabled:opacity-50">
+                  className="text-sm px-3 py-1.5 rounded bg-accent text-surface hover:opacity-90 disabled:opacity-50">
                   {pending ? "Saving…" : "Create period"}
                 </button>
               </div>
@@ -356,7 +356,7 @@ function RecordCapacityButton({ projects }: { projects: Project[] }) {
                   Cancel
                 </button>
                 <button type="submit" disabled={pending}
-                  className="text-sm px-3 py-1.5 rounded bg-ink text-surface hover:opacity-90 disabled:opacity-50">
+                  className="text-sm px-3 py-1.5 rounded bg-accent text-surface hover:opacity-90 disabled:opacity-50">
                   {pending ? "Saving…" : "Record capacity"}
                 </button>
               </div>

@@ -208,7 +208,7 @@ export function ConversationPane({
                 <button
                   type="button"
                   disabled={busy || text.trim() === ""}
-                  className="h-9 rounded-sm bg-ink px-4 text-sm text-white disabled:opacity-50"
+                  className="h-9 rounded-sm bg-accent px-4 text-sm text-white disabled:opacity-50"
                   onClick={async () => { if (await run(() => replyToConversationAction({ kind, id, text }), "Reply sent.")) setText(""); }}
                 >
                   Send via {detail.reply.via}

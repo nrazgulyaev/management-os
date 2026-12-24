@@ -57,7 +57,7 @@ export function KycReviewPanel({
               type="button"
               disabled={busy !== null}
               onClick={() => run("approve", () => approveInvestorKycAction(investorId))}
-              className="rounded-sm bg-carbon px-3 py-1.5 text-xs text-ink-inverse disabled:opacity-50"
+              className="rounded-sm bg-accent px-3 py-1.5 text-xs text-ink-inverse disabled:opacity-50"
             >
               {busy === "approve" ? "Approving…" : "Approve KYC"}
             </button>

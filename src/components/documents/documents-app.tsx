@@ -158,7 +158,7 @@ export function DocumentsApp({
                 className={cn(
                   "mono inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] uppercase tracking-wide transition-colors",
                   isActive
-                    ? "border-ink bg-ink text-ink-inverse"
+                    ? "border-accent bg-accent text-ink-inverse"
                     : "border-line bg-surface text-ink-tertiary hover:bg-muted/60",
                   t.tone === "warn" && !isActive && t.count > 0 && "text-warning",
                 )}

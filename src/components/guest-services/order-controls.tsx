@@ -97,7 +97,7 @@ export function OrderTransitionForm({
       <div className="md:col-span-2 flex items-center gap-3">
         <button
           type="submit"
-          className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+          className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
         >
           Apply transition
         </button>
@@ -128,7 +128,7 @@ export function AddOrderNoteForm({ orderId }: { orderId: string }) {
       <div className="flex items-center gap-3">
         <button
           type="submit"
-          className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+          className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
         >
           Add note
         </button>
@@ -153,7 +153,7 @@ export function BridgeOrderForm({ orderId }: { orderId: string }) {
       />
       <button
         type="submit"
-        className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
       >
         Retry bridge
       </button>

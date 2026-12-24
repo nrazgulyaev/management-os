@@ -10,6 +10,7 @@ import { formatMinor } from "@/features/direct-booking/detail-pure";
 import { ATTENTION_HELP, moneyState, type AttentionReason } from "@/features/direct-booking/stay-money-pure";
 import { safeQuery } from "@/lib/development/safe-query";
 import { FilterPills, type FilterPillItem } from "@/components/ui/primitives";
+import { showMoment } from "@/lib/display";
 
 const DEPOSIT_STATUSES = [
   "draft",
@@ -114,7 +115,7 @@ export default async function DepositsPage({
                     <td className="num mono text-[12px]">{formatMinor(deposit.amountMinor, deposit.currency)}</td>
                     <td className="num mono text-[12px]">{returnedMinor > 0n ? formatMinor(returnedMinor, deposit.currency) : "—"}</td>
                     <td className="mono text-[11px] text-ink-tertiary">
-                      {deposit.expiresAt?.toISOString() ?? "—"}
+                      {showMoment(deposit.expiresAt)}
                       {isPending && isExpired && (
                         <HandoffBadge tone="warn">expired</HandoffBadge>
                       )}

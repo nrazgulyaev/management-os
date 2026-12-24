@@ -1,4 +1,4 @@
-import { humanize } from "@/lib/display";
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -82,10 +82,10 @@ export default async function ReviewRequestsAdminPage() {
                     {r.requestStage.replace("_", " ")}
                   </td>
                   <td className="mono text-[11px] text-ink-3">
-                    {r.sentAt?.toISOString() ?? "—"}
+                    {showMoment(r.sentAt)}
                   </td>
                   <td className="mono text-[11px] text-ink-3">
-                    {r.clickedAt?.toISOString() ?? "—"}
+                    {showMoment(r.clickedAt)}
                   </td>
                   <td>
                     <Badge

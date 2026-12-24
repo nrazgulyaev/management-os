@@ -409,7 +409,7 @@ export function ReceiptExtractor({
             <button
               type="button"
               onClick={handleConfirm}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-ink px-5 h-10 text-sm font-medium text-ink-inverse hover:bg-ink/90 self-start"
+              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-accent px-5 h-10 text-sm font-medium text-ink-inverse hover:bg-accent/90 self-start"
             >
               <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
               Add to quick entry

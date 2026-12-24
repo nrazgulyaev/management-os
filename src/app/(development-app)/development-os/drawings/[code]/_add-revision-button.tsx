@@ -84,7 +84,7 @@ export function AddRevisionButton({ drawingId }: AddRevisionButtonProps) {
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-accent/40 backdrop-blur-[2px]" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg rounded-3xl bg-surface shadow-[var(--shadow-floating)] flex flex-col max-h-[90vh]">
           <header className="flex items-start justify-between gap-2 px-5 py-4 border-b border-line-soft">
             <div>
@@ -150,7 +150,7 @@ export function AddRevisionButton({ drawingId }: AddRevisionButtonProps) {
                   Cancel
                 </button>
               </Dialog.Close>
-              <button type="submit" disabled={busy} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm text-sm font-medium bg-ink text-ink-inverse hover:bg-ink/90 disabled:opacity-50">
+              <button type="submit" disabled={busy} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm text-sm font-medium bg-accent text-ink-inverse hover:bg-accent/90 disabled:opacity-50">
                 {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Upload revision
               </button>

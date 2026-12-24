@@ -78,7 +78,7 @@ export function GuestCheckinForm({ token }: { token: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="self-start inline-flex items-center rounded-md bg-ink text-inverted-fg px-4 h-11 text-sm font-medium disabled:opacity-60"
+        className="self-start inline-flex items-center rounded-md bg-accent text-inverted-fg px-4 h-11 text-sm font-medium disabled:opacity-60"
       >
         {pending ? "Submitting…" : "Submit check-in"}
       </button>

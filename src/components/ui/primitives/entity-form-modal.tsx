@@ -164,7 +164,7 @@ export function EntityFormModal<T extends Record<string, unknown>>({
   return (
     <Dialog.Root open={open} onOpenChange={busy ? undefined : onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-accent/40 backdrop-blur-[2px]" />
         <Dialog.Content
           className={cn(
             "fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 w-full rounded-3xl bg-surface shadow-[var(--shadow-floating)] flex flex-col max-h-[90vh]",
@@ -226,7 +226,7 @@ export function EntityFormModal<T extends Record<string, unknown>>({
               <button
                 type="submit"
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm text-sm font-medium bg-ink text-ink-inverse hover:bg-ink/90 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm text-sm font-medium bg-accent text-ink-inverse hover:bg-accent/90 disabled:opacity-50"
               >
                 {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 {submitLabel}

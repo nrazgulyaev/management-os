@@ -72,7 +72,7 @@ export default async function PlansPage({
             href={`?status=${f.status}`}
             className={`px-3 py-1.5 rounded-full border ${
               (sp.status ?? "active") === f.status
-                ? "bg-ink text-ink-inverse border-ink"
+                ? "bg-accent text-ink-inverse border-accent"
                 : "border-line-soft text-ink-secondary hover:border-line-strong"
             }`}
           >

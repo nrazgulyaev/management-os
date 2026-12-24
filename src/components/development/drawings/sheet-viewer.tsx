@@ -413,7 +413,7 @@ export function SheetViewer(props: {
           ) : (
             <ul className="space-y-2">
               {visible.map((m, i) => (
-                <li key={m.id} className={`rounded border p-2 text-[13px] ${selected === m.id ? "border-ink" : "border-line-soft"}`}>
+                <li key={m.id} className={`rounded border p-2 text-[13px] ${selected === m.id ? "border-accent" : "border-line-soft"}`}>
                   <div className="flex items-center gap-2 cursor-pointer" onClick={() => jumpTo(m)}>
                     <span className="inline-block w-3 h-3 rounded-full shrink-0" style={{ background: m.color }} />
                     <span className="font-medium">{isPinKind(m.kind) ? `#${i + 1} ` : ""}{KIND_LABEL[m.kind] ?? m.kind}</span>

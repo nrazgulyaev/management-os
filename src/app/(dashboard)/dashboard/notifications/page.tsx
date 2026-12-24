@@ -224,7 +224,7 @@ function FilterPill({
       href={href}
       className={`text-[11px] uppercase tracking-widest px-3 py-1.5 rounded-full border ${
         active
-          ? "bg-ink text-ink-inverse border-ink"
+          ? "bg-accent text-ink-inverse border-accent"
           : "border-line-soft text-ink-secondary hover:border-line-strong"
       }`}
     >

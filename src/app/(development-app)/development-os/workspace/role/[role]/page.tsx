@@ -200,7 +200,7 @@ export default async function WorkspaceRoleViewPage({
             "Nothing needs you"
           ) : (
             <>
-              <em>{attentionItems.length} attention</em> · {framing.label} view
+              Needs your attention <em>· {attentionItems.length}</em>
             </>
           )}
         </h2>

@@ -84,7 +84,7 @@ function DefaultTooltip({
       className={cn(
         "rounded-md px-3 py-2 text-xs font-mono tabular-nums shadow-soft-card border",
         isDark
-          ? "bg-ink text-ink-inverse border-ink/40"
+          ? "bg-accent text-ink-inverse border-accent/40"
           : "bg-surface text-ink border-line-soft",
       )}
     >
@@ -246,7 +246,7 @@ export function AreaChartCardImpl({
               className="pointer-events-none absolute top-1 -translate-x-1/2"
               style={{ left: `${peakPctX}%` }}
             >
-              <div className="rounded-full bg-ink text-ink-inverse text-xs font-mono tabular-nums px-3 py-1.5 shadow-soft-card flex flex-col items-center gap-0.5 whitespace-nowrap">
+              <div className="rounded-full bg-accent text-ink-inverse text-xs font-mono tabular-nums px-3 py-1.5 shadow-soft-card flex flex-col items-center gap-0.5 whitespace-nowrap">
                 <span className="font-medium">{pinnedTooltip.value}</span>
                 {pinnedTooltip.label && (
                   <span className="opacity-70 text-[10px]">
@@ -254,7 +254,7 @@ export function AreaChartCardImpl({
                   </span>
                 )}
               </div>
-              <div className="w-px h-3 bg-ink/60 mx-auto" />
+              <div className="w-px h-3 bg-accent/60 mx-auto" />
             </div>
           )}
         </div>

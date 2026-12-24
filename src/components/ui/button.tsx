@@ -9,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "ui-btn-primary bg-ink text-ink-inverse hover:bg-ink/90 active:translate-y-[1px]",
+          "ui-btn-primary bg-accent text-ink-inverse hover:bg-accent/90 active:translate-y-[1px]",
         accent:
           "bg-accent text-accent-contrast hover:opacity-90 active:translate-y-[1px]",
         secondary:

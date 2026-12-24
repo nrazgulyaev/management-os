@@ -198,7 +198,7 @@ export default async function MessagingInboxPage({
           className={
             "chip" +
             (!channel
-              ? " bg-carbon text-[var(--inverted-fg)] border-[var(--carbon)]"
+              ? " bg-accent text-[var(--inverted-fg)] border-[var(--carbon)]"
               : "")
           }
         >
@@ -212,7 +212,7 @@ export default async function MessagingInboxPage({
             className={
               "chip" +
               (channel === c
-                ? " bg-carbon text-[var(--inverted-fg)] border-[var(--carbon)]"
+                ? " bg-accent text-[var(--inverted-fg)] border-[var(--carbon)]"
                 : "")
             }
           >
@@ -230,7 +230,7 @@ export default async function MessagingInboxPage({
           className={
             "chip" +
             (unreadOnly
-              ? " bg-carbon text-[var(--inverted-fg)] border-[var(--carbon)]"
+              ? " bg-accent text-[var(--inverted-fg)] border-[var(--carbon)]"
               : "")
           }
         >
@@ -240,7 +240,7 @@ export default async function MessagingInboxPage({
         <form
           method="GET"
           action="/development-os/inbox"
-          className="ml-auto flex items-center gap-2"
+          className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0"
           data-testid="messaging-inbox-filter-form"
         >
           {channel && <input type="hidden" name="channel" value={channel} />}

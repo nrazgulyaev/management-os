@@ -58,7 +58,7 @@ export function FilterPills({
           const baseCls = cn(
             "inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-colors",
             isActive
-              ? "bg-ink text-ink-inverse hover:bg-ink/90"
+              ? "bg-accent text-ink-inverse hover:bg-accent/90"
               : "bg-surface text-ink-secondary border border-line-soft hover:border-line-strong hover:text-ink",
           );
           const body = (

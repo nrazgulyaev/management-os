@@ -163,7 +163,7 @@ export function ProposeSharedCostForm({
                 <button type="button" onClick={() => setOpen(false)} disabled={pending}
                   className="text-sm px-3 py-1.5 rounded border border-line-soft bg-surface hover:bg-muted/50 disabled:opacity-50">Cancel</button>
                 <button type="submit" disabled={pending || !totalOk || !linesValid || !sourceId}
-                  className="text-sm px-3 py-1.5 rounded bg-ink text-surface hover:opacity-90 disabled:opacity-50">{pending ? "Proposing…" : "Propose draft"}</button>
+                  className="text-sm px-3 py-1.5 rounded bg-accent text-surface hover:opacity-90 disabled:opacity-50">{pending ? "Proposing…" : "Propose draft"}</button>
               </div>
             </form>
           </div>

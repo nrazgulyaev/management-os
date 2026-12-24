@@ -61,7 +61,7 @@ export function ServiceTemporarilyUnavailable({
           </a>
           <Link
             href={backHref}
-            className="inline-flex items-center rounded-md bg-ink px-4 py-2 text-sm font-medium text-ink-inverse hover:bg-ink/90 transition-colors"
+            className="inline-flex items-center rounded-md bg-accent px-4 py-2 text-sm font-medium text-ink-inverse hover:bg-accent/90 transition-colors"
           >
             {backLabel}
           </Link>

@@ -147,7 +147,7 @@ function PasteTab({ bankAccountId }: { bankAccountId: string | null }) {
             type="button"
             onClick={handleParse}
             disabled={raw.trim() === ""}
-            className="inline-flex items-center justify-center rounded-full bg-ink px-4 h-9 text-sm font-medium text-ink-inverse hover:bg-ink/90 disabled:opacity-60"
+            className="inline-flex items-center justify-center rounded-full bg-accent px-4 h-9 text-sm font-medium text-ink-inverse hover:bg-accent/90 disabled:opacity-60"
           >
             Parse + preview
           </button>
@@ -415,7 +415,7 @@ function TemplatePicker({
               type="button"
               onClick={handleSave}
               disabled={pending || saveName.trim() === ""}
-              className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 h-9 text-xs font-medium text-ink-inverse hover:bg-ink/90 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 h-9 text-xs font-medium text-ink-inverse hover:bg-accent/90 disabled:opacity-60"
             >
               {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               Save
@@ -632,7 +632,7 @@ function ReviewPreview({
           type="button"
           onClick={handleImport}
           disabled={pending}
-          className="inline-flex items-center gap-1.5 rounded-full bg-ink px-5 h-10 text-sm font-medium text-ink-inverse hover:bg-ink/90 disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-full bg-accent px-5 h-10 text-sm font-medium text-ink-inverse hover:bg-accent/90 disabled:opacity-60"
         >
           {pending && <Loader2 className="w-4 h-4 animate-spin" />}
           {pending ? "Importing…" : `Import ${applied.length} rows`}
@@ -753,7 +753,7 @@ function TabButton({
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full px-3.5 h-8 text-xs md:text-sm font-medium transition-colors",
         active
-          ? "bg-ink text-ink-inverse"
+          ? "bg-accent text-ink-inverse"
           : "text-ink-secondary hover:text-ink",
       )}
     >

@@ -130,7 +130,7 @@ export function CaptureConsole({
   return (
     <div className="max-w-[760px] mx-auto">
       {/* Carbon LIVE-CAPTURE topbar */}
-      <div className="flex items-center gap-3 rounded-t-[16px] bg-carbon px-5 py-3.5 text-white">
+      <div className="flex items-center gap-3 rounded-t-[16px] bg-accent px-5 py-3.5 text-white">
         <div className="min-w-0">
           <div className="display text-[16px] font-semibold leading-tight truncate">
             {projectLabel ?? "On-site capture"}
@@ -202,7 +202,7 @@ export function CaptureConsole({
                     className={
                       "rounded-[999px] border px-3.5 py-2.5 text-[13px] transition-colors " +
                       (active
-                        ? "border-carbon bg-carbon text-white"
+                        ? "border-carbon bg-accent text-white"
                         : "border-line-2 bg-bg-2 text-ink-3 hover:border-line-3")
                     }
                   >
@@ -482,7 +482,7 @@ export function CaptureConsole({
 
         {/* AI daily digest band */}
         {digestFrame && (
-          <div className="rounded-[16px] bg-carbon p-5 text-white">
+          <div className="rounded-[16px] bg-accent p-5 text-white">
             <div className="mono mb-2.5 text-[10.5px] tracking-[0.14em] text-amber">
               Daily digest · compiled by AI
             </div>

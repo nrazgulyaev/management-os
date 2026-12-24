@@ -65,7 +65,7 @@ export function PortfolioOverview() {
                   <div className="w-full flex items-end justify-center h-full">
                     <div
                       className={`w-full rounded-sm ${
-                        active ? "bg-ink" : "bg-data-sage/60"
+                        active ? "bg-accent" : "bg-data-sage/60"
                       }`}
                       style={{ height: `${pct}%` }}
                     />
