@@ -6,7 +6,6 @@ import {
   createOrRecreateDepositSessionAction,
   markDepositFailedAction,
   markDepositManuallyPaidAction,
-  refundDepositPlaceholderAction,
 } from "@/features/direct-booking/deposit-actions";
 
 export function CreateOrRecreateSessionButton({
@@ -25,7 +24,6 @@ export function CreateOrRecreateSessionButton({
   return (
     <form action={dispatch} className="inline-flex items-center gap-2">
       <input type="hidden" name="requestId" value={requestId} />
-      <input type="hidden" name="totalMinor" value={totalMinor} />
       <input type="hidden" name="currency" value={currency} />
       <button
         type="submit"
@@ -91,24 +89,6 @@ export function CancelDepositButton({ id }: { id: string }) {
         className="text-[11px] text-ink-tertiary hover:text-danger underline-offset-4 hover:underline"
       >
         Cancel deposit
-      </button>
-    </form>
-  );
-}
-
-export function RefundDepositPlaceholderButton({ id }: { id: string }) {
-  const [, dispatch] = useActionState(
-    refundDepositPlaceholderAction,
-    null,
-  );
-  return (
-    <form action={dispatch} className="inline-flex">
-      <input type="hidden" name="id" value={id} />
-      <button
-        type="submit"
-        className="text-[11px] text-ink-tertiary hover:text-danger underline-offset-4 hover:underline"
-      >
-        Refund (placeholder)
       </button>
     </form>
   );

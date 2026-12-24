@@ -148,6 +148,13 @@ export const paymentIntents = pgTable(
      *  lives elsewhere; consistent with the other soft links). */
     linkedContractMilestoneId: uuid("linked_contract_milestone_id"),
 
+    /** 0254: the direct-booking payment this intent settles. */
+    linkedDepositId: uuid("linked_deposit_id"),
+    /** The provider's payment id (not the invoice id): refunds need it. */
+    externalPaymentId: text("external_payment_id"),
+    paymentMethod: text("payment_method"),
+    paymentChannel: text("payment_channel"),
+
     customerEmail: text("customer_email"),
     customerName: text("customer_name"),
     customerCountry: text("customer_country"),

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
 import { requireInternalUser } from "@/features/auth/permissions";
@@ -63,6 +63,17 @@ export interface CreateConnectionResult {
   error?: string;
 }
 
+const MANAGED_ELSEWHERE = "This channel is connected directly. Manage it in Management OS, Channels.";
+
+/** Direct connections have their own queue, stop and status; these older controls must not touch them. */
+async function isTransportConnection(organizationId: string, which: SQL): Promise<boolean> {
+  const rows = await requireDb()
+    .select({ id: channelConnections.id })
+    .from(channelConnections)
+    .where(and(eq(channelConnections.organizationId, organizationId), which, isNotNull(channelConnections.transportAccountId)));
+  return rows.length > 0;
+}
+
 /**
  * Create a connection: encrypt creds, run testConnection, persist.
  *
@@ -112,6 +123,9 @@ export async function createChannelConnection(
 
   const db = requireDb();
   const orgId = await resolveActiveOrgId();
+  if (await isTransportConnection(orgId, and(eq(channelConnections.villaId, data.villaId), eq(channelConnections.channel, data.channel))!)) {
+    return { ok: false, error: MANAGED_ELSEWHERE };
+  }
   const status: ChannelConnectionStatus = testPassed ? "active" : "error";
 
   const [row] = await db
@@ -221,6 +235,7 @@ export async function updateChannelConnectionStatus(
   }
   const orgId = await resolveActiveOrgId();
   const db = requireDb();
+  if (await isTransportConnection(orgId, eq(channelConnections.id, parsed.data.connectionId))) return { ok: false, error: MANAGED_ELSEWHERE };
   const archived = parsed.data.status === "archived";
   await db
     .update(channelConnections)

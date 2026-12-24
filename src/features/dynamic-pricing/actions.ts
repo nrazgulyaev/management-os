@@ -2,7 +2,7 @@
 
 import { filledFields } from "@/lib/forms/form-values-pure";
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull, not, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   pricingChannelRules,
@@ -731,19 +731,20 @@ export async function deleteVillaRateOverrideAction(
   if (!db) return { ok: false, error: "Database is not configured." };
   const organizationId = await requireOrgId();
   const me = await getCurrentAppUser();
-  await db
-    .delete(villaRateOverrides)
-    .where(
-      and(
-        eq(villaRateOverrides.villaId, villaId),
-        ownedRow(
-          villaRateOverrides.organizationId,
-          organizationId,
-          orgOfVilla(villaRateOverrides.villaId),
-        ),
-        eq(villaRateOverrides.stayDate, stayDate),
-      ),
-    );
+  const thisNight = and(
+    eq(villaRateOverrides.villaId, villaId),
+    ownedRow(villaRateOverrides.organizationId, organizationId, orgOfVilla(villaRateOverrides.villaId)),
+    eq(villaRateOverrides.stayDate, stayDate),
+  );
+  // Only the price goes: a minimum stay or a closure on the same night stays.
+  const hasLimits = or(
+    isNotNull(villaRateOverrides.minStay),
+    villaRateOverrides.closed,
+    villaRateOverrides.closedToArrival,
+    villaRateOverrides.closedToDeparture,
+  );
+  await db.update(villaRateOverrides).set({ nightlyRateMinor: null, note: null, updatedAt: new Date() }).where(and(thisNight, hasLimits));
+  await db.delete(villaRateOverrides).where(and(thisNight, not(hasLimits!)));
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "dynamic_pricing.override.delete",

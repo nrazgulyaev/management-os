@@ -105,6 +105,8 @@ export const PRODUCT_SUBDOMAINS = {
       "/platform",
       // Lead nurture email unsubscribe (migration 0209) — public, token-gated.
       "/unsubscribe",
+      // Company booking sites and guest booking pages; also served on the marketing host.
+      "/book",
     ],
     defaultLanding: "/",
   },

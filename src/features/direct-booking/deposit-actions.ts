@@ -17,6 +17,9 @@ import {
   getDepositForRequest,
   patchDepositStatus,
 } from "./deposits";
+import { getHoldById } from "./services";
+import { closeOpenInvoices, onlineCharge } from "./stay-payments";
+import { completeRefund, dropRefund, requestRefund, sendRefund, type RefundOutcome } from "./stay-refunds";
 import { syncGuestStatusForChain } from "./guest-status-lifecycle";
 import { selectPaymentProvider } from "@/features/payments/provider-selector";
 import type { ActionResult } from "@/features/projects/actions";
@@ -72,14 +75,17 @@ export async function createOrRecreateDepositSessionAction(
       message: "Cancelled to recreate session",
     });
   }
-  const totalMinorRaw = formData.get("totalMinor");
-  const currency = (formData.get("currency") as string | null) ?? "USD";
-  const totalMinor = totalMinorRaw ? BigInt(String(totalMinorRaw)) : 0n;
+  const hold = await getHoldById(request.holdId, organizationId);
+  if (!hold) return { ok: false, error: "Hold not found." };
+  await closeOpenInvoices(organizationId, { holdId: hold.id });
+  // The price comes from the hold, never from the form.
+  const online = await onlineCharge(organizationId, hold.totalMinor, hold.currency);
   const out = await ensureDepositForRequest({
     holdId: request.holdId,
     requestId: request.id,
-    totalMinor,
-    currency,
+    totalMinor: hold.totalMinor,
+    currency: hold.currency,
+    ...(online ? { policy: { kind: "fixed" as const, fixedMinor: online.dueNowMinor } } : {}),
     createdBy: me?.id ?? null,
   });
   if (!out) {
@@ -130,6 +136,7 @@ export async function markDepositManuallyPaidAction(
     },
   );
   if (!updated) return { ok: false, error: "Update failed." };
+  await closeOpenInvoices(organizationId, { depositId: deposit.id });
   await appendDepositEvent({
     depositId: deposit.id,
     eventType: "manually_marked_paid",
@@ -234,6 +241,7 @@ export async function cancelDepositAction(
   ) {
     return { ok: false, error: "Cannot cancel a paid deposit." };
   }
+  await closeOpenInvoices(organizationId, { depositId: deposit.id });
   // Best-effort cancellation upstream.
   try {
     const provider = selectPaymentProvider(
@@ -267,44 +275,52 @@ export async function cancelDepositAction(
 }
 
 // =============================================================================
-// Refund placeholder
+// Refunds
 // =============================================================================
 
-export async function refundDepositPlaceholderAction(
-  _prev: ActionResult | null,
-  formData: FormData,
-): Promise<ActionResult> {
+export type RefundActionResult = { ok: true; status: string } | { ok: false; error: string };
+
+const refundSchema = z.object({
+  depositId: z.string().uuid(),
+  /** Minor units of the booking's currency. */
+  amountMinor: z.string().regex(/^\d{1,18}$/),
+  reason: z.string().trim().min(3, "Say why the money goes back.").max(500),
+  extraIntentId: z.string().uuid().optional(),
+});
+const refundIdSchema = z.object({ refundId: z.string().uuid(), proofNote: z.string().trim().max(500).optional() });
+
+async function refundActor() {
   await requirePermission("direct_booking.deposit.refund");
-  const parsed = depositIdSchema.safeParse({ id: formData.get("id") });
-  if (!parsed.success) return { ok: false, error: "Invalid input." };
-  const me = await getCurrentAppUser();
-  const organizationId = await requireOrgId();
-  const deposit = await getDepositById(parsed.data.id, organizationId);
-  if (!deposit) {
-    return { ok: false, error: "Deposit not found." };
-  }
-  if (
-    deposit.status !== "paid" &&
-    deposit.status !== "manually_marked_paid"
-  ) {
-    return { ok: false, error: "Refund only applies to paid deposits." };
-  }
-  await patchDepositStatus(deposit.id, "refunded", {
-    refundedAt: new Date(),
-  });
-  await appendDepositEvent({
-    depositId: deposit.id,
-    eventType: "refunded",
-    actorType: "internal",
-    actorUserId: me?.id ?? null,
-    message: "Refund placeholder — no provider call.",
-  });
-  await recordAuditEvent({
-    actorUserId: me?.id ?? null,
-    action: "direct_booking.deposit.refund",
-    entityType: "direct_booking_deposit",
-    entityId: deposit.id,
-  });
-  revalidatePath(`/dashboard/direct-bookings/deposits/${deposit.id}`);
-  return { ok: true };
+  return { organizationId: await requireOrgId(), actorUserId: (await getCurrentAppUser())?.id ?? null };
+}
+function shown(r: RefundOutcome | null): RefundActionResult {
+  revalidatePath("/dashboard/direct-bookings", "layout");
+  revalidatePath("/dashboard/bookings", "layout");
+  return r?.ok ? { ok: true, status: r.status } : { ok: false, error: r?.error ?? "Refund not found." };
+}
+
+export async function requestRefundAction(input: z.input<typeof refundSchema>): Promise<RefundActionResult> {
+  const actor = await refundActor();
+  const p = refundSchema.safeParse(input);
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the amount and the reason." };
+  return shown(await requestRefund({ ...actor, depositId: p.data.depositId, amountMinor: BigInt(p.data.amountMinor), reason: p.data.reason, extraIntentId: p.data.extraIntentId }));
+}
+
+/** The provider never answered: ask again with the same reference. */
+export async function askRefundAgainAction(input: { refundId: string }): Promise<RefundActionResult> {
+  const actor = await refundActor();
+  const p = refundIdSchema.safeParse(input);
+  return p.success ? shown(await sendRefund(actor.organizationId, p.data.refundId)) : { ok: false, error: "Refund not found." };
+}
+
+export async function refundSentByHandAction(input: { refundId: string; proofNote: string }): Promise<RefundActionResult> {
+  const actor = await refundActor();
+  const p = refundIdSchema.safeParse(input);
+  return p.success ? shown(await completeRefund(actor.organizationId, p.data.refundId, { actorUserId: actor.actorUserId, proofNote: p.data.proofNote ?? "" })) : { ok: false, error: "Refund not found." };
+}
+
+export async function withdrawRefundAction(input: { refundId: string }): Promise<RefundActionResult> {
+  const actor = await refundActor();
+  const p = refundIdSchema.safeParse(input);
+  return p.success ? shown(await dropRefund(actor.organizationId, p.data.refundId, actor.actorUserId)) : { ok: false, error: "Refund not found." };
 }

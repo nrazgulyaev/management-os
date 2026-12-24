@@ -65,6 +65,8 @@ export interface HandleIncomingMessageInput {
 export interface SendOutboundMessageInput {
   organizationId: string;
   threadId: string;
+  /** An already stored message (status pending) to send instead of storing a new one. */
+  messageId?: string;
   channel: MessagingChannel;
   /** Plain credentials object — caller decrypts first. */
   credentials: MessagingCredentials | null;
@@ -166,6 +168,8 @@ export async function handleIncomingMessage(
       unreadCount: sql`${conversationThreads.unreadCount} + 1`,
       lastMessageAt: m.receivedAt,
       lastInboundAt: m.receivedAt,
+      // A quiet conversation is archived after a while; a new message brings it back.
+      status: sql`case when ${conversationThreads.status} = 'archived' then 'active' else ${conversationThreads.status} end`,
       // Append to channels_used if not present.
       channelsUsed: sql`(
         CASE WHEN ${m.channel} = ANY(${conversationThreads.channelsUsed})
@@ -245,7 +249,7 @@ export async function sendOutboundMessage(
   // Pre-insert the message in `pending` status so we have a row to
   // update with the external ID after dispatch. This also lets the
   // composer optimistic-render before the network round-trip lands.
-  const [pending] = await db
+  const [pending] = input.messageId ? [{ id: input.messageId }] : await db
     .insert(conversationMessages)
     .values({
       organizationId: input.organizationId,
@@ -289,6 +293,7 @@ export async function sendOutboundMessage(
       errorMessage: result.success ? null : (result.error ?? "send failed"),
       costMinor: result.costMinor ?? null,
       costCurrency: result.costCurrency ?? null,
+      sentAt: new Date(),
       updatedAt: new Date(),
     })
     .where(eq(conversationMessages.id, pending.id));

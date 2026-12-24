@@ -1,3 +1,4 @@
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import Link from "next/link";
 import { Kpi, Card } from "@/components/dashboard/primitives";
 import {
@@ -57,6 +58,7 @@ const CAL_BAR: Record<string, { bg: string; fg: string }> = {
   confirmed: { bg: "var(--forest)", fg: "var(--cream-warm)" },
   hold: { bg: "var(--terra)", fg: "var(--cream-warm)" },
   owner: { bg: "var(--gold)", fg: "var(--ink)" },
+  conflict: { bg: "var(--danger)", fg: "var(--cream-warm)" },
 };
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -95,6 +97,10 @@ export default async function BookingsPage({
     listBookingChannels().catch(() => []),
     listGuests().catch(() => []),
   ]);
+
+  const ctx = await getCurrentUserContext();
+  // The same rule as on the booking itself: cleaners and technicians see stays, not what they cost.
+  const seesMoney = hasPermission(ctx, "finance.read") || hasPermission(ctx, "bookings.write");
 
   const NIGHTS = 14;
   const today = new Date();
@@ -182,11 +188,13 @@ export default async function BookingsPage({
           sub="across your villas"
           tone="success"
         />
-        <Kpi
-          label="7d gross"
-          value={kpis && kpis.gross7dUsdMinor > 0n ? fmtIdrFromUsd(kpis.gross7dUsdMinor) : "—"}
-          sub="last 7 days"
-        />
+        {seesMoney && (
+          <Kpi
+            label="7d gross"
+            value={kpis && kpis.gross7dUsdMinor > 0n ? fmtIdrFromUsd(kpis.gross7dUsdMinor) : "—"}
+            sub="last 7 days"
+          />
+        )}
         <Kpi
           label="Auto-reply rate"
           value="—"
@@ -208,7 +216,7 @@ export default async function BookingsPage({
             checkIn: b.checkIn,
             checkOut: b.checkOut,
             nights: b.nights,
-            grossUsdFormatted: fmtUsdMinor(b.grossUsdMinor),
+            grossUsdFormatted: seesMoney ? fmtUsdMinor(b.grossUsdMinor) : null,
             status: b.status,
           }))}
           initialActive={initialActive}
@@ -221,10 +229,10 @@ export default async function BookingsPage({
           Calendar <em className="text-[18px]">· next {NIGHTS} nights</em>
         </h2>
         <div className="flex items-center gap-4 text-[11px] text-ink-3">
-          {(["confirmed", "hold", "owner"] as const).map((k) => (
+          {(["confirmed", "hold", "owner", "conflict"] as const).map((k) => (
             <span key={k} className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-[3px]" style={{ background: CAL_BAR[k].bg }} />
-              {k === "confirmed" ? "Confirmed" : k === "hold" ? "Hold / tentative" : "Owner stay"}
+              {k === "confirmed" ? "Confirmed" : k === "hold" ? "Hold / tentative" : k === "owner" ? "Owner stay" : "! Double booking"}
             </span>
           ))}
         </div>
@@ -262,7 +270,7 @@ export default async function BookingsPage({
                       <div className="text-[11px] text-ink-3 truncate">{v.villaName}</div>
                     )}
                   </div>
-                  <div className="relative min-h-[44px]">
+                  <div className={`relative ${v.blocks.some((b) => b.kind === "conflict") ? "min-h-[76px]" : "min-h-[44px]"}`}>
                     <div
                       className="absolute inset-0 grid"
                       style={{ gridTemplateColumns: `repeat(${NIGHTS}, 1fr)` }}
@@ -296,8 +304,12 @@ export default async function BookingsPage({
                         background: color.bg,
                         color: color.fg,
                       };
-                      const cls =
-                        "absolute top-1/2 -translate-y-1/2 h-[24px] rounded-full text-[11px] flex items-center gap-1.5 px-2.5 overflow-hidden whitespace-nowrap";
+                      // A colliding booking gets its own lane under the others.
+                      const lane =
+                        b.kind === "conflict"
+                          ? "bottom-1 h-[44px]"
+                          : `${v.blocks.some((x) => x.kind === "conflict") ? "top-[4px]" : "top-1/2 -translate-y-1/2"} h-[24px]`;
+                      const cls = `absolute ${lane} rounded-full text-[11px] flex items-center gap-1.5 px-2.5 overflow-hidden whitespace-nowrap`;
                       const inner = (
                         <>
                           <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70 shrink-0" />

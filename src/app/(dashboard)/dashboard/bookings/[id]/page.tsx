@@ -44,6 +44,12 @@ import {
 import type { WithSource } from "@/features/types";
 import { mapPoolAll } from "@/lib/db/map-pool";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { StayMoneyPanel } from "@/components/direct-booking/stay-money-panel";
+import { getWorkTools } from "@/features/workspace/tools";
+import { getStayMoney } from "@/features/direct-booking/stay-money";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { safeQuery } from "@/lib/development/safe-query";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Booking" };
@@ -593,6 +599,12 @@ export default async function BookingDetailPage({
     .catch(() => [] as { id: string; label: string }[]);
 
   const canReviewIds = await canManageEntity("booking").catch(() => false);
+  const ctx = await getCurrentUserContext();
+  const stayMoney = hasPermission(ctx, "direct_booking.deposit.read")
+    ? await safeQuery("booking.stayMoney", requireOrgId().then((org) => getStayMoney(org, { bookingId: id })), null, 8000)
+    : null;
+  // Cleaners, technicians and security read bookings; what they cost is not theirs to see.
+  const seesMoney = hasPermission(ctx, "finance.read") || hasPermission(ctx, "bookings.write");
   const m = makeMoney(b.currency);
   const pax = (b.adults ?? 0) + (b.children ?? 0);
   const hasPax = b.adults !== null || b.children !== null;
@@ -745,8 +757,11 @@ export default async function BookingDetailPage({
     });
 
   /* -------- panels -------- */
+  const registration = hasPermission(ctx, "bookings.write") && (await requireOrgId().then(getWorkTools).catch(() => null))?.stayTax;
+
   const overviewPanel = (
     <div className="flex flex-col gap-6 px-7 py-6">
+      {stayMoney && <StayMoneyPanel money={stayMoney} canRefund={hasPermission(ctx, "direct_booking.deposit.refund")} showLink />}
       <div className="rounded-lg border border-line-soft bg-surface overflow-hidden">
         <div className="px-5 py-3.5 border-b border-line-soft">
           <span className="text-label">Stay details</span>
@@ -782,7 +797,7 @@ export default async function BookingDetailPage({
 
       <CommitmentsPanel bookingId={b.id} />
 
-      {chargesPanel(b, chargeLines)}
+      {seesMoney && chargesPanel(b, chargeLines)}
 
       <DetailRelated eyebrow="Also see" items={related} />
     </div>
@@ -861,7 +876,14 @@ export default async function BookingDetailPage({
         <span className="text-label">
           Guests <span className="text-ink-tertiary">· {namedCount} named · party of {pax}</span>
         </span>
-        <AddGuestButton bookingId={b.id} />
+        <div className="flex flex-wrap items-center gap-2">
+          {registration && (
+            <Link href={`/dashboard/bookings/${b.id}/registration`} className="btn btn-secondary btn-sm">
+              Registration
+            </Link>
+          )}
+          <AddGuestButton bookingId={b.id} />
+        </div>
       </div>
 
       {adultCards.length === 0 && partyChildren.length === 0 ? (
@@ -1062,7 +1084,7 @@ export default async function BookingDetailPage({
                 · {b.adults ?? 0} adults + {b.children ?? 0} children
               </span>
             )}
-            <span>· {m.compact(b.grossAmount)} gross</span>
+            {seesMoney && <span>· {m.compact(b.grossAmount)} gross</span>}
           </>
         }
         actions={
@@ -1083,7 +1105,7 @@ export default async function BookingDetailPage({
               </button>
             )}
             <ExtendStayButton bookingId={b.id} checkIn={b.checkIn} checkOut={b.checkOut} />
-            <AddChargeButton bookingId={b.id} currency={b.currency} />
+            {seesMoney && <AddChargeButton bookingId={b.id} currency={b.currency} />}
             <Link className="btn btn-secondary btn-sm" href={`/dashboard/bookings/${b.id}/guest-stay`}>
               Guest stay →
             </Link>
@@ -1095,18 +1117,16 @@ export default async function BookingDetailPage({
         <BookingDetailTabs
           tabs={[
             { id: "overview", label: "Overview" },
-            {
-              id: "charges",
-              label: "Charges",
-              count: chargeLines.length > 0 ? chargeLines.length : chargeLineCount(b),
-            },
+            ...(seesMoney
+              ? [{ id: "charges", label: "Charges", count: chargeLines.length > 0 ? chargeLines.length : chargeLineCount(b) }]
+              : []),
             { id: "guests", label: "Guests", count: namedCount },
             { id: "activity", label: "Activity", count: timeline.length },
             { id: "docs", label: "Documents", count: docs.length },
           ]}
           panels={{
             overview: overviewPanel,
-            charges: chargesTabPanel,
+            ...(seesMoney ? { charges: chargesTabPanel } : {}),
             guests: guestsPanel,
             activity: activityPanel,
             docs: documentsPanel,

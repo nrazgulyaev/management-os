@@ -39,6 +39,8 @@ const ROOT = process.cwd();
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), "utf-8");
 const exists = (rel: string) => existsSync(resolve(ROOT, rel));
 
+/** Widened the checks of 0078 for booking platforms and topics. */
+const F_MIG_0253 = "drizzle/0253_guest_messages.sql";
 const F_MIG_0078 =
   "drizzle/0078_development_os_stage_6_p2_unified_messaging.sql";
 const F_SCHEMA = "src/lib/db/schema/messaging.ts";
@@ -96,8 +98,15 @@ test("migration 0078: creates all 4 tables", () => {
   }
 });
 
-test("migration 0078: channel CHECK covers all 7 messaging channels", () => {
-  const sql = read(F_MIG_0078);
+/** The text of one CHECK as the migration adds it. */
+function checkIn(file: string, name: string): string {
+  const m = new RegExp(`ADD CONSTRAINT ${name}\\s+CHECK([\\s\\S]*?);`).exec(read(file));
+  assert.ok(m, `${name} not found`);
+  return m[1];
+}
+
+test("the channel CHECK covers every messaging channel", () => {
+  const sql = checkIn(F_MIG_0253, "conversation_messages_channel_check");
   for (const c of MESSAGING_CHANNELS) {
     assert.match(sql, new RegExp(`'${c}'`), `channel '${c}' missing`);
   }
@@ -125,15 +134,15 @@ test("migration 0078: message_templates enforces UNIQUE (org, code)", () => {
   assert.match(sql, /UNIQUE \("organization_id", "code"\)/);
 });
 
-test("migration 0078: auto_response_rules trigger_type CHECK covers all 4 types", () => {
-  const sql = read(F_MIG_0078);
+test("the auto_response_rules trigger_type CHECK covers every type", () => {
+  const sql = checkIn(F_MIG_0253, "auto_response_rules_trigger_type_check");
   for (const t of AUTO_RESPONSE_TRIGGER_TYPES) {
     assert.match(sql, new RegExp(`'${t}'`));
   }
 });
 
-test("migration 0078: auto_response_rules action_type CHECK covers all 4 actions", () => {
-  const sql = read(F_MIG_0078);
+test("the auto_response_rules action_type CHECK covers every action", () => {
+  const sql = checkIn(F_MIG_0253, "auto_response_rules_action_type_check");
   for (const a of AUTO_RESPONSE_ACTION_TYPES) {
     assert.match(sql, new RegExp(`'${a}'`));
   }
@@ -210,12 +219,12 @@ test("schema: exports all 4 Drizzle tables", () => {
 
 test("schema: type unions cover the same values as SQL CHECK constraints", () => {
   // CHANNEL counts mirror the migration's CHECK list.
-  assert.equal(MESSAGING_CHANNELS.length, 7);
+  assert.equal(MESSAGING_CHANNELS.length, 14);
   assert.equal(THREAD_STATUSES.length, 4);
   assert.equal(MESSAGE_CONTENT_TYPES.length, 12);
-  assert.equal(MESSAGE_STATUSES.length, 6);
-  assert.equal(AUTO_RESPONSE_TRIGGER_TYPES.length, 4);
-  assert.equal(AUTO_RESPONSE_ACTION_TYPES.length, 4);
+  assert.equal(MESSAGE_STATUSES.length, 8);
+  assert.equal(AUTO_RESPONSE_TRIGGER_TYPES.length, 5);
+  assert.equal(AUTO_RESPONSE_ACTION_TYPES.length, 5);
 });
 
 test("schema: FKs target organizations + app_users + contacts (existing platform tables)", () => {

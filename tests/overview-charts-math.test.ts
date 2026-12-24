@@ -50,3 +50,11 @@ test("lastChangePct: month-over-month change, null without a usable base", () =>
   assert.equal(lastChangePct([50]), null);
   assert.equal(lastChangePct([]), null);
 });
+
+test("nightCellKind: a double booking wins over everything", () => {
+  const blocks = [
+    { kind: "confirmed" as const, checkIn: "2026-12-20", checkOut: "2026-12-22" },
+    { kind: "conflict" as const, checkIn: "2026-12-21", checkOut: "2026-12-23" },
+  ];
+  assert.equal(nightCellKind(blocks, "2026-12-21"), "conflict");
+});

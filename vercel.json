@@ -14,6 +14,12 @@
       "path": "/api/cron/channel-reservations-pull",
       "requestMethod": "GET"
     },
+    "channel-delivery": {
+      "schedule": "* * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/channel-delivery",
+      "requestMethod": "GET"
+    },
     "channel-inventory-sync": {
       "schedule": "*/15 * * * *",
       "timezone": "Asia/Makassar",
@@ -630,6 +636,12 @@
       "schedule": "0 22 * * *",
       "timezone": "Asia/Makassar",
       "path": "/api/cron/dev-os-daily-construction-digest",
+      "requestMethod": "GET"
+    },
+    "owner-weekly-summaries": {
+      "schedule": "0 8 * * 1",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/owner-weekly-summaries",
       "requestMethod": "GET"
     },
     "dev-os-manager-performance-recompute": {

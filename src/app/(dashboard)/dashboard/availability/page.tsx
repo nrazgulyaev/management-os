@@ -10,11 +10,16 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import {
   listAvailableVillas,
+  listChannelConflicts,
   listVillaCalendarBlocks,
   type CalendarBlockRow,
 } from "@/features/availability/services";
 import { listVillas } from "@/features/villas/services";
 import { CalendarBlockAddButton } from "@/components/availability/block-add-button";
+import { ConflictNotice } from "@/components/availability/conflict-notice";
+import { CONFLICT_HREF } from "@/features/availability/calendar";
+import { requireOrgId } from "@/features/auth/require-org";
+import { safeQuery } from "@/lib/development/safe-query";
 
 export const metadata = { title: "Availability" };
 export const dynamic = "force-dynamic";
@@ -92,7 +97,9 @@ export default async function AvailabilityPage() {
   const winEnd = new Date(winStartMs + DAYS * DAY_MS);
   const tonightEnd = new Date(winStartMs + DAY_MS);
 
-  const [available, blocks, villas] = await Promise.all([
+  const organizationId = await requireOrgId();
+
+  const [available, blocks, villas, channelConflicts] = await Promise.all([
     listAvailableVillas({ rangeStart: winStart, rangeEnd: tonightEnd }),
     listVillaCalendarBlocks({
       rangeStart: winStart,
@@ -101,6 +108,11 @@ export default async function AvailabilityPage() {
       limit: 400,
     }),
     listVillas(),
+    safeQuery(
+      "availability.conflicts",
+      listChannelConflicts(organizationId, winStart.toISOString().slice(0, 10), winEnd.toISOString().slice(0, 10)),
+      [],
+    ),
   ]);
 
   const activeVillas = villas.filter((v) => v.status !== "archived");
@@ -151,7 +163,11 @@ export default async function AvailabilityPage() {
       });
       return covering ?? null;
     });
-    return { villa: v, cells };
+    const clashes = dayStartsMs.map((dayMs) => {
+      const day = new Date(dayMs).toISOString().slice(0, 10);
+      return channelConflicts.find((c) => c.villaId === v.id && c.checkIn <= day && c.checkOut > day) ?? null;
+    });
+    return { villa: v, cells, clashes };
   });
 
   // Per-villa readiness (current state tonight + next change).
@@ -228,6 +244,8 @@ export default async function AvailabilityPage() {
         </p>
       )}
 
+      <ConflictNotice conflicts={channelConflicts} villaLabels={new Map(activeVillas.map((v) => [v.id, v.unitCode]))} />
+
       <DbStatusNotice />
 
       {/* 7-day occupancy board */}
@@ -252,12 +270,21 @@ export default async function AvailabilityPage() {
           ))}
 
           {/* Villa rows */}
-          {boardRows.map(({ villa, cells }) => (
+          {boardRows.map(({ villa, cells, clashes }) => (
             <div key={villa.id} className="contents">
               <div className="av-vn" title={villa.unitCode}>
                 {villa.unitCode}
               </div>
               {cells.map((b, i) => {
+                const clash = clashes[i];
+                if (clash) {
+                  const text = `${villa.unitCode}, ${fmtDay(dayStartsMs[i])}: double booking with ${clash.channelName}. Resolve.`;
+                  return (
+                    <Link key={i} href={CONFLICT_HREF} className="av-cell av-conflict" title={text} aria-label={text}>
+                      !
+                    </Link>
+                  );
+                }
                 const cls = b ? (CELL_CLASS[b.blockType] ?? "av-book") : "av-free";
                 const glyph = b ? (CELL_GLYPH[b.blockType] ?? "B") : "";
                 return (
@@ -303,6 +330,10 @@ export default async function AvailabilityPage() {
           <span>
             <i className="av-sw-ooo" />
             Out of order
+          </span>
+          <span>
+            <i className="av-sw-conflict" />
+            ! Double booking
           </span>
           <span>
             <i className="av-sw-free" />

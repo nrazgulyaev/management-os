@@ -12,6 +12,8 @@
  *   - POST /v2/invoices            create a hosted checkout invoice
  *   - GET  /v2/invoices/{id}       poll invoice status
  *   - POST /invoices/{id}/expire   expire (cancel) an open invoice
+ *   - POST /v3/refunds             return money for a payment (async: the
+ *                                  result can arrive later by webhook)
  *   - GET  /balance                cheap authenticated call for
  *                                  testConnection (CASH account balance)
  *
@@ -42,6 +44,15 @@ export interface XenditCreateInvoiceBody {
   success_redirect_url?: string;
   failure_redirect_url?: string;
   metadata?: Record<string, string>;
+}
+
+export interface XenditRefundBody {
+  reference_id: string;
+  /** The payment, not the invoice. */
+  payment_id: string;
+  reason: "REQUESTED_BY_CUSTOMER" | "CANCELLATION" | "DUPLICATE" | "OTHERS";
+  /** MAJOR currency units; omitted = everything. */
+  amount?: number;
 }
 
 export class XenditClient {
@@ -90,6 +101,20 @@ export class XenditClient {
       `${this.apiBase}/invoices/${encodeURIComponent(invoiceId)}/expire`,
       {},
     );
+  }
+
+  /** Sent once: a repeat is the caller's decision, with the same reference. */
+  async createRefund(body: XenditRefundBody) {
+    const result = await requestWithRetry(
+      `${this.apiBase}/v3/refunds`,
+      {
+        method: "POST",
+        headers: { ...this.baseHeaders, "api-version": "2024-11-11" },
+        body: JSON.stringify(body),
+      },
+      { ...this.retryOpts, maxRetries: 1 },
+    );
+    return { status: result.status, body: result.body };
   }
 
   /** Cheapest authenticated read — used by testConnection. */

@@ -6,7 +6,7 @@ import { directBookingRequests } from "@/lib/db/schema/direct-booking";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { quoteDynamicStay } from "@/features/dynamic-pricing/services";
 import { createQuoteLog } from "@/features/dynamic-pricing/services";
-import { withVillaLock } from "@/features/availability/occupancy";
+import { withVillaLock, type DbExecutor } from "@/features/availability/occupancy";
 import {
   buildHoldSnapshotFromQuote,
   canCreateHold,
@@ -48,6 +48,7 @@ import {
   getDepositForHold,
   getDepositForRequest,
 } from "./deposits";
+import { closeOpenInvoices, onlineCharge } from "./stay-payments";
 import { publicDepositStatusLabel } from "./deposits-pure";
 import { queueNotification } from "@/features/notifications/services";
 import {
@@ -70,10 +71,27 @@ export interface CreateHoldOutcome {
 
 const HOLD_TTL_MINUTES = 15;
 
+/** What a company's booking site decides about a hold. Never built from a request body. */
+export interface SiteHoldRules {
+  organizationId: string;
+  /** A personal offer has its own price: minimum stay and arrival days do not apply. */
+  ignoreStayLimits?: boolean;
+  /** Runs under the villa's lock, before the hold is written. */
+  price(
+    tx: DbExecutor,
+    listMinor: bigint,
+    currency: string,
+  ): Promise<
+    | { refuse: string }
+    | { totalMinor: bigint; couponId?: string | null; offerId?: string | null; snapshot?: Record<string, unknown>; expiresAt?: Date }
+  >;
+}
+
 export async function handleCreateHold(args: {
   input: unknown;
   ip: string | null;
   userAgent: string | null;
+  site?: SiteHoldRules;
 }): Promise<CreateHoldOutcome> {
   const parsed = createHoldRequestSchema.safeParse(args.input);
   if (!parsed.success) {
@@ -120,6 +138,8 @@ export async function handleCreateHold(args: {
       checkOut: data.checkOut,
       channelKey: data.channelKey,
       publicQuote: true,
+      organizationId: args.site?.organizationId,
+      ignoreStayLimits: args.site?.ignoreStayLimits,
     });
   } catch {
     return {
@@ -239,6 +259,9 @@ export async function handleCreateHold(args: {
       data.villaId, data.checkIn, data.checkOut, undefined, undefined, tx,
     );
     if (!avail.available) return "taken" as const;
+    const priced = args.site ? await args.site.price(tx, stay.totalMinor, stay.currency) : null;
+    if (priced && "refuse" in priced) return priced;
+    const totalMinor = priced?.totalMinor ?? stay.totalMinor;
     return insertHold({
     holdCode,
     holdTokenHash: tokenHash,
@@ -253,17 +276,22 @@ export async function handleCreateHold(args: {
     guestCount: data.guestCount,
     channelKey: data.channelKey,
     currency: stay.currency,
-    totalMinor: stay.totalMinor,
-    averageNightlyMinor: stay.averageNightlyMinor,
-    quoteSnapshotJson: snapshot,
+    totalMinor,
+    averageNightlyMinor: priced ? totalMinor / BigInt(stay.nights) : stay.averageNightlyMinor,
+    couponId: priced?.couponId ?? null,
+    offerId: priced?.offerId ?? null,
+    quoteSnapshotJson: priced ? { ...snapshot, totalMinor: totalMinor.toString(), ...priced.snapshot } : snapshot,
     status: "active",
-    expiresAt,
+    expiresAt: priced?.expiresAt ?? expiresAt,
     sourceIpHash: hashPublicIp(args.ip),
     userAgentHash: hashUserAgent(args.userAgent),
   }, tx);
   });
   if (hold === "taken") {
     return { ok: false, status: 409, body: { ok: false, reason: "unavailable" } };
+  }
+  if (hold && "refuse" in hold) {
+    return { ok: false, status: 409, body: { ok: false, reason: hold.refuse } };
   }
   if (!hold) {
     return {
@@ -282,10 +310,10 @@ export async function handleCreateHold(args: {
       ok: true,
       holdToken: rawToken,
       holdCode,
-      expiresAt: expiresAt.toISOString(),
+      expiresAt: hold.expiresAt.toISOString(),
       currency: stay.currency,
       nights: stay.nights,
-      totalMinor: stay.totalMinor.toString(),
+      totalMinor: hold.totalMinor.toString(),
       averageNightlyMinor: stay.averageNightlyMinor.toString(),
       villa: { name: villa.name, code: villa.code },
       nextUrl: `/book/hold/${rawToken}`,
@@ -523,7 +551,9 @@ export async function handleSubmitHold(args: {
   });
 
   // Prompt 106 — create the deposit + provider session.
+  const online = resolvedOrgId ? await onlineCharge(resolvedOrgId, hold.totalMinor, hold.currency) : null;
   const depositOutcome = await ensureDepositForRequest({
+    ...(online ? { policy: { kind: "fixed" as const, fixedMinor: online.dueNowMinor } } : {}),
     holdId: hold.id,
     requestId: request.id,
     totalMinor: hold.totalMinor,
@@ -628,6 +658,7 @@ export async function handleCancelHold(token: string): Promise<{
     };
   }
   await updateHoldStatus(hold.id, "cancelled");
+  await closeOpenInvoices(hold.organizationId, { holdId: hold.id });
   await releaseInternalHoldBlockForDirectHold(hold.id);
   // Append cancellation events for any submitted-state requests.
   if (db()) {

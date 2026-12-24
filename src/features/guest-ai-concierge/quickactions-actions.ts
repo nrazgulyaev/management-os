@@ -47,6 +47,7 @@ import {
 } from "@/features/operations/actions";
 import { addBookingChargeAction } from "@/features/bookings/detail-actions";
 import { appendMessage } from "./services";
+import { handBack, takeOver } from "./takeover";
 
 const idSchema = z.string().uuid();
 
@@ -297,51 +298,29 @@ export async function takeOverConciergeSessionAction(
   if (!guard.ok) return guard;
   const { ctx } = guard;
 
-  const db = getDb();
-  if (!db) return { ok: false, error: "Database is not configured." };
-  const me = await getCurrentAppUser();
-
-  // Sessions are only active or archived: taking over is an acknowledged handoff.
-  const [open] = await db
-    .select({ id: guestAiHandoffs.id })
-    .from(guestAiHandoffs)
-    .where(
-      and(
-        eq(guestAiHandoffs.guestAiConciergeSessionId, sessionId),
-        notInArray(guestAiHandoffs.status, ["resolved", "cancelled"]),
-      ),
-    )
-    .limit(1);
-  if (open) {
+  if (!(await takeOver(sessionId, ctx.organizationId!, await getCurrentAppUser()))) {
     return { ok: true, message: "This session is already with your team." };
   }
-  await db.insert(guestAiHandoffs).values({
-    organizationId: ctx.organizationId,
-    guestAiConciergeSessionId: sessionId,
-    guestStayTokenId: ctx.guestStayTokenId,
-    bookingId: ctx.bookingId,
-    handoffType: "ask_human",
-    status: "acknowledged",
-    guestSummary: "Conversation taken over by staff.",
-    priority: "normal",
-  });
-
-  await noteOnThread(
-    sessionId,
-    `${me?.fullName ?? "A staff member"} has taken over this conversation.`,
-  );
-
-  await recordAuditEvent({
-    actorUserId: me?.id ?? null,
-    action: "concierge.session.takeover",
-    entityType: "concierge_session",
-    entityId: sessionId,
-    before: { status: ctx.status },
-    after: { takenOver: true },
-  });
 
   revalidatePath("/dashboard/concierge");
-  return { ok: true, message: "You are now handling this session." };
+  return { ok: true, message: "You are now handling this session. The AI stays silent until you hand it back." };
+}
+
+export async function handBackConciergeSessionAction(sessionId: string): Promise<QuickActionResult> {
+  const guard = await guardSession(sessionId);
+  if (!guard.ok) return guard;
+  if (!(await handBack(sessionId))) return { ok: true, message: "The AI is already answering in this session." };
+  const me = await getCurrentAppUser();
+  await noteOnThread(sessionId, `${me?.fullName ?? "A staff member"} has handed this conversation back to the AI.`);
+  await recordAuditEvent({
+    actorUserId: me?.id ?? null,
+    action: "concierge.session.hand_back",
+    entityType: "concierge_session",
+    entityId: sessionId,
+    after: { takenOver: false },
+  });
+  revalidatePath("/dashboard/concierge");
+  return { ok: true, message: "The AI answers this guest again." };
 }
 
 // =============================================================================

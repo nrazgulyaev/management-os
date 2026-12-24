@@ -18,6 +18,7 @@ import { canManageEntity } from "@/features/auth/permissions";
 import { assertHoldDatesStillAvailable } from "@/features/direct-booking/availability";
 import { unavailableMessage, withVillaLock } from "@/features/availability/occupancy";
 import { resyncBookingCalendarBlock } from "@/features/availability/services";
+import { moveBooking } from "./move";
 import { requireOrgId } from "@/features/auth/require-org";
 import type { ActionResult } from "@/features/projects/actions";
 
@@ -230,11 +231,7 @@ export async function addBookingChargeAction(
 
 const extendSchema = z.object({ checkOut: z.string().date() });
 
-/**
- * Push out a booking's check-out date. Re-checks the new window against
- * other bookings on the same villa (excluding this booking) before updating
- * `checkOut` + `nights`; audit-trailed as a `booking.update`.
- */
+/** Change a booking's check-out date and keep its price. The rules live in `move.ts`. */
 export async function extendBookingStayAction(
   bookingId: string,
   formData: FormData,
@@ -253,50 +250,26 @@ export async function extendBookingStayAction(
   const organizationId = await requireOrgId();
 
   const [bk] = await db
-    .select({
-      villaId: bookings.villaId,
-      checkIn: bookings.checkIn,
-      checkOut: bookings.checkOut,
-    })
+    .select({ villaId: bookings.villaId, checkIn: bookings.checkIn, checkOut: bookings.checkOut })
     .from(bookings)
     .where(and(eq(bookings.id, bookingId), eq(bookings.organizationId, organizationId)))
     .limit(1);
   if (!bk) return { ok: false, error: "Booking not found." };
-  if (new Date(newCheckOut) <= new Date(bk.checkIn)) {
-    return { ok: false, error: "Check-out must be after check-in." };
-  }
   if (newCheckOut === bk.checkOut) return { ok: true };
 
-  const nights = differenceInCalendarDays(new Date(newCheckOut), new Date(bk.checkIn));
-  const refused = await withVillaLock(bk.villaId, async (tx) => {
-    // Only the added nights are checked: a stay can always be shortened.
-    if (newCheckOut > bk.checkOut) {
-      const avail = await assertHoldDatesStillAvailable(
-        bk.villaId, bk.checkOut, newCheckOut, undefined, bookingId, tx,
-      );
-      if (!avail.available) return unavailableMessage(avail.reason);
-    }
-    await tx
-      .update(bookings)
-      .set({ checkOut: newCheckOut, nights, updatedAt: new Date() })
-      .where(and(eq(bookings.id, bookingId), eq(bookings.organizationId, organizationId)));
-    return null;
-  });
-  if (refused) return { ok: false, error: refused };
-
   const me = await getCurrentAppUser();
-  await recordAuditEvent({
+  const moved = await moveBooking({
+    organizationId,
     actorUserId: me?.id ?? null,
-    action: "booking.update",
-    entityType: "booking",
-    entityId: bookingId,
-    before: { checkOut: bk.checkOut },
-    after: { checkOut: newCheckOut, nights },
-    metadata: { field: "checkOut", reason: "extend_stay" },
+    bookingId,
+    to: { ...bk, checkOut: newCheckOut },
+    expected: bk,
+    totalMinor: null,
   });
-  await resyncBookingCalendarBlock(bookingId);
+  if (!moved.ok) return moved;
 
   revalidatePath(`/dashboard/bookings/${bookingId}`);
+  revalidatePath("/dashboard/bookings/calendar");
   return { ok: true };
 }
 

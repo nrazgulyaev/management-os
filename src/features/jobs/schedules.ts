@@ -34,6 +34,7 @@ export type ScheduleEntry = {
 export const SCHEDULES: Record<string, ScheduleEntry> = {
   // ── Frequent operational sweeps ─────────────────────────────────────────
   "direct-booking-expiry": { path: "/api/cron/direct-booking-expiry", cron: "*/5 * * * *" },
+  "channel-delivery": { path: "/api/cron/channel-delivery", cron: "* * * * *" },
   "channel-reservations-pull": { path: "/api/cron/channel-reservations-pull", cron: "*/5 * * * *" },
   "channel-inventory-sync": { path: "/api/cron/channel-inventory-sync", cron: "*/15 * * * *" },
   "channel-rates-sync": { path: "/api/cron/channel-rates-sync", cron: "*/30 * * * *" },
@@ -148,6 +149,7 @@ export const SCHEDULES: Record<string, ScheduleEntry> = {
   "dev-os-daily-construction-digest": { path: "/api/cron/dev-os-daily-construction-digest", cron: "0 22 * * *" },
 
   // ── Weekly (Mon = 1, Sun = 0) ────────────────────────────────────────────
+  "owner-weekly-summaries": { path: "/api/cron/owner-weekly-summaries", cron: "0 8 * * 1" },
   "dev-os-manager-performance-recompute": { path: "/api/cron/dev-os-manager-performance-recompute", cron: "0 4 * * 1" },
   "dev-os-risk-radar-weekly": { path: "/api/cron/dev-os-risk-radar-weekly", cron: "0 7 * * 1" },
   "dev-os-distribution-preview": { path: "/api/cron/dev-os-distribution-preview", cron: "0 10 * * 1" },

@@ -46,6 +46,11 @@ import { isStayLinkKmsConfigured } from "@/lib/env";
 import { getLastScheduledJobRunAt } from "@/features/jobs/runner";
 import { ConnectedIntegrations } from "./_connected-integrations";
 import { PlatformIntegrationCard } from "./_platform-integration-card";
+import { getCurrentUserContext } from "@/features/auth/permissions";
+import { getAccountSettings } from "@/features/channels/delivery-queries";
+import { safeQuery } from "@/lib/development/safe-query";
+import { ChannelAccountForm } from "./_channel-account";
+import { baliTime } from "../../channels/_format";
 
 export const metadata: Metadata = {
   title: "Integrations · Settings",
@@ -162,6 +167,10 @@ export default async function IntegrationsHubPage() {
 
   const available = counts.dryRun + counts.ignored;
 
+  const { roles } = await getCurrentUserContext();
+  const channelAdmin = roles.some((r) => r === "super_admin" || r === "director");
+  const channelAccount = channelAdmin ? await safeQuery("settings.channel-account", getAccountSettings(), null) : null;
+
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
@@ -191,6 +200,47 @@ export default async function IntegrationsHubPage() {
         />
         <Kpi label="Available" value={String(available)} sub="not connected" />
       </div>
+
+      {channelAdmin && (
+        <section id="channel-connection" className="ch-screen" aria-labelledby="channel-connection-heading">
+          <Card padding="default" className="flex flex-col gap-3">
+            <h2 id="channel-connection-heading" className="text-[18px] font-medium text-ink">
+              Direct connection to booking platforms
+            </h2>
+            {!channelAccount ? (
+              <p role="alert" className="text-[13px] text-danger">The connection could not be read. Reload the page.</p>
+            ) : (
+              <>
+                <p className="text-[13px] text-ink-3">
+                  Airbnb, Booking.com and others are reached through {channelAccount.provider ?? "Channex"}, a channel connection
+                  service. Your company needs its own account there. The key is stored encrypted and is never shown again.
+                </p>
+                <dl className="ch-counts">
+                  <dt>Status</dt>
+                  <dd>
+                    {!channelAccount.connected
+                      ? "Not connected"
+                      : channelAccount.status === "active"
+                        ? "Connected"
+                        : `Not working${channelAccount.lastError ? `: ${channelAccount.lastError}` : ""}`}
+                  </dd>
+                  {channelAccount.connected && (
+                    <>
+                      <dt>Environment</dt>
+                      <dd>{channelAccount.environment === "production" ? "Production: real platforms" : "Test"}</dd>
+                      <dt>Bookings last read</dt>
+                      <dd>{baliTime(channelAccount.lastFeedAt)}</dd>
+                      <dt>Instant signals</dt>
+                      <dd>{channelAccount.instantSignals ? "On" : "Off: bookings are read every 15 minutes"}</dd>
+                    </>
+                  )}
+                </dl>
+                <ChannelAccountForm account={channelAccount} />
+              </>
+            )}
+          </Card>
+        </section>
+      )}
 
       {/* Encryption + per-org messaging credentials banner. */}
       <Card

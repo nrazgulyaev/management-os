@@ -2,15 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireInternalUser, requirePermission } from "@/features/auth/permissions";
-import { requireOrgId } from "@/features/auth/require-org";
+import { requirePermission } from "@/features/auth/permissions";
 import { recordAuditEvent } from "@/features/audit/services";
 import { postConciergeStaffReplyAction } from "@/features/guest-ai-concierge/cabinet-actions";
 import { postMgmtThreadReplyAction } from "@/features/owner-portal/mgmt-thread-actions";
 import { createStaffMessageInThread } from "@/features/direct-booking/guest-messages";
 import { inboxAccess } from "./inbox-access";
-import { INBOX_KINDS, snoozeUntil, type InboxKind } from "./inbox-pure";
-import { conversationInOrg, getInboxItem, loadTimeline } from "./inbox-queries";
+import { snoozeUntil, type InboxKind, type TimelineEntry } from "./inbox-pure";
+import { gate, NOT_FOUND, type Fail } from "./inbox-gate";
+import { getWorkTools } from "@/features/workspace/tools";
+import { conversationExtras, type ConversationExtras } from "./guest-queries";
+import { getInboxItem, loadTimeline } from "./inbox-queries";
 import { replyInfo, sendThreadReply, type ReplyInfo } from "./inbox-reply";
 import { clearNativeUnread, insertNote, setAssignee, setStatus, touchRead, userInOrg } from "./inbox-store";
 
@@ -20,14 +22,6 @@ import { clearNativeUnread, insertNote, setAssignee, setStatus, touchRead, userI
  * ids (assignee) are re-checked to be in the org. Result types are plain JSON (dates as ISO strings).
  */
 
-const kindSchema = z.enum(INBOX_KINDS as unknown as [InboxKind, ...InboxKind[]]);
-const idSchema = z.string().uuid();
-const target = z.object({ kind: kindSchema, id: idSchema });
-
-type Fail = { ok: false; error: string };
-const NOT_FOUND: Fail = { ok: false, error: "Conversation not found." };
-const FORBIDDEN: Fail = { ok: false, error: "Your role cannot use this channel." };
-
 export interface TimelineEntryDto {
   id: string;
   at: string;
@@ -36,6 +30,7 @@ export interface TimelineEntryDto {
   text: string;
   deliveryStatus: string | null;
   channel: string | null;
+  guest: TimelineEntry["guest"] | null;
 }
 export interface ConversationDetail {
   key: string;
@@ -53,20 +48,8 @@ export interface ConversationDetail {
   assignedToName: string | null;
   timeline: TimelineEntryDto[];
   reply: ReplyInfo;
-}
-
-async function gate(
-  raw: unknown,
-  need: "read" | "write",
-): Promise<{ ok: true; org: string; kind: InboxKind; id: string; userId: string | null } | Fail> {
-  const ctx = await requireInternalUser();
-  const p = target.safeParse(raw);
-  if (!p.success) return { ok: false, error: "Invalid request." };
-  const acc = await inboxAccess();
-  if (!(need === "read" ? acc.read : acc.write).includes(p.data.kind)) return FORBIDDEN;
-  const org = await requireOrgId();
-  if (!(await conversationInOrg(org, p.data.kind, p.data.id))) return NOT_FOUND;
-  return { ok: true, org, kind: p.data.kind, id: p.data.id, userId: ctx.appUser?.id ?? null };
+  /** Null = the company has not switched the guest inbox on. */
+  guest: ConversationExtras | null;
 }
 
 /** Open a conversation: returns the merged timeline and marks it read. */
@@ -78,9 +61,11 @@ export async function loadConversationAction(input: { kind: string; id: string }
   await touchRead(g.org, g.kind, g.id);
   await clearNativeUnread(g.org, g.kind, g.id);
   const acc = await inboxAccess();
-  const [timeline, reply] = await Promise.all([
+  const on = (await getWorkTools(g.org)).guestInbox;
+  const [timeline, reply, guest] = await Promise.all([
     loadTimeline(g.org, g.kind, g.id),
-    replyInfo(g.org, g.kind, g.id, acc.write.includes(g.kind)),
+    replyInfo(g.org, g.kind, g.id, acc.write.includes(g.kind), on),
+    on ? conversationExtras(g.org, item) : null,
   ]);
   return {
     ok: true,
@@ -106,8 +91,10 @@ export async function loadConversationAction(input: { kind: string; id: string }
         text: e.text,
         deliveryStatus: e.deliveryStatus ?? null,
         channel: e.channel ?? null,
+        guest: on ? (e.guest ?? null) : null,
       })),
       reply,
+      guest,
     },
   };
 }

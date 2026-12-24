@@ -12,6 +12,9 @@ import { openCredentials } from "@/lib/secure-connection-credentials";
 import { selectPaymentProvider } from "@/lib/payment-processors/select-provider";
 import { majorToMinor } from "@/lib/payment-processors/providers/xendit/provider";
 import type { PaymentCredentials } from "@/lib/payment-processors/types";
+import { settleStayPayment } from "@/features/direct-booking/stay-payments";
+import { completeRefund, refundFailedAtProvider } from "@/features/direct-booking/stay-refunds";
+import { paymentRefunds } from "@/lib/db/schema/booking-payments";
 import { settleContractMilestonePaid } from "@/features/payments/installment-settlement";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +51,10 @@ export async function POST(request: NextRequest) {
       { ok: false, error: "invalid_json" },
       { status: 400 },
     );
+  }
+
+  if (typeof payload["event"] === "string" && payload["event"].startsWith("refund.")) {
+    return handleRefundEvent(payload, callbackToken);
   }
 
   const invoiceId = typeof payload["id"] === "string" ? payload["id"] : null;
@@ -195,8 +202,14 @@ export async function POST(request: NextRequest) {
         );
       }
     }
+    // The same for a guest's stay: a repeat finds the booking or finishes it.
+    if (intent.lifecycleState === "succeeded" && intent.linkedDepositId && !(await settleStay(intent))) {
+      return NextResponse.json({ ok: false, error: "settlement_failed" }, { status: 500 });
+    }
     return NextResponse.json({ ok: true, idempotent: true });
   }
+  // Money already returned: a late repeat must not make it "received" again.
+  if (intent.lifecycleState === "refunded") return NextResponse.json({ ok: true, idempotent: true });
 
   // SETTLEMENT GUARD (only for the money-settling transition): the callback
   // must actually pay the amount + currency we invoiced. Xendit's invoice
@@ -272,6 +285,14 @@ export async function POST(request: NextRequest) {
       completedAt: nextState === "succeeded" ? now : intent.completedAt,
       cancelledAt: nextState === "cancelled" ? now : intent.cancelledAt,
       rawPayload: payload as never,
+      ...(nextState === "succeeded"
+        ? {
+            // A refund is asked for by the payment, not by the invoice.
+            externalPaymentId: textOf(payload["payment_id"]),
+            paymentMethod: textOf(payload["payment_method"]),
+            paymentChannel: textOf(payload["payment_channel"]),
+          }
+        : {}),
       // Fallback-matched intents still carry our external_id — store the
       // real invoice id now.
       externalIntentId: invoiceId,
@@ -282,9 +303,10 @@ export async function POST(request: NextRequest) {
         eq(paymentIntents.id, intent.id),
         ne(paymentIntents.lifecycleState, nextState),
         ne(paymentIntents.lifecycleState, "succeeded"),
+        ne(paymentIntents.lifecycleState, "refunded"),
       ),
     )
-    .returning({ id: paymentIntents.id });
+    .returning();
   if (claimed.length === 0) {
     return NextResponse.json({ ok: true, idempotent: true });
   }
@@ -339,6 +361,11 @@ export async function POST(request: NextRequest) {
     settlement = await settleLinkedMilestone(intent, invoiceId, payload);
   }
 
+  if (nextState === "succeeded" && intent.linkedDepositId && !(await settleStay(claimed[0]))) {
+    // 500 = Xendit sends it again, and the repeat finishes the booking.
+    return NextResponse.json({ ok: false, error: "settlement_failed" }, { status: 500 });
+  }
+
   await recordAuditEvent({
     actorUserId: null,
     action: "payments.webhook.xendit",
@@ -373,6 +400,55 @@ export async function POST(request: NextRequest) {
 }
 
 type IntentRow = typeof paymentIntents.$inferSelect;
+
+const textOf = (v: unknown) => (typeof v === "string" && v ? v : null);
+
+async function settleStay(intent: IntentRow): Promise<boolean> {
+  try {
+    return (await settleStayPayment(intent)).ok;
+  } catch (e) {
+    console.error("[xendit] stay settlement failed", { intentId: intent.id, error: e instanceof Error ? e.message.slice(0, 80) : "error" });
+    return false;
+  }
+}
+
+/** The result of a refund. Its reference is our row, which names the company whose token must match. */
+async function handleRefundEvent(payload: Record<string, unknown>, callbackToken: string) {
+  const db = getDb();
+  if (!db) return NextResponse.json({ ok: false, error: "database_not_configured" }, { status: 503 });
+  const data = (payload["data"] ?? {}) as Record<string, unknown>;
+  const reference = textOf(data["reference_id"]) ?? "";
+  const unverified = () => NextResponse.json({ ok: false, error: "unverified" }, { status: 401 });
+  if (!/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(reference)) return unverified();
+  const [f] = await db
+    .select({ refund: paymentRefunds, connection: paymentProcessorConnections })
+    .from(paymentRefunds)
+    .innerJoin(paymentIntents, eq(paymentIntents.id, paymentRefunds.paymentIntentId))
+    .innerJoin(paymentProcessorConnections, eq(paymentProcessorConnections.id, paymentIntents.processorConnectionId))
+    .where(eq(paymentRefunds.id, reference))
+    .limit(1);
+  if (!f) return unverified();
+  const org = f.refund.organizationId;
+  const creds = openCredentials<PaymentCredentials>(f.connection.credentials);
+  const token = creds?.provider === "xendit" ? creds.callbackToken : "";
+  if (!selectPaymentProvider("xendit", creds).verifyWebhook("", callbackToken, token)) {
+    await recordAuditEvent({ organizationId: org, actorUserId: null, action: "payments.webhook.rejected", entityType: "payment_refund", entityId: reference, after: { provider: "xendit", reason: "callback_token_mismatch" } });
+    return unverified();
+  }
+  const status = (textOf(data["status"]) ?? "").toUpperCase();
+  if (status === "FAILED" || payload["event"] === "refund.failed") {
+    await refundFailedAtProvider(org, reference, textOf(data["failure_code"]));
+    return NextResponse.json({ ok: true });
+  }
+  if (status !== "SUCCEEDED") return NextResponse.json({ ok: true, handled: false });
+  const amount = typeof data["amount"] === "number" ? majorToMinor(data["amount"]) : null;
+  if (amount !== f.refund.chargeAmountMinor || textOf(data["currency"]) !== f.refund.chargeCurrency) {
+    await recordAuditEvent({ organizationId: org, actorUserId: null, action: "payments.webhook.amount_mismatch", entityType: "payment_refund", entityId: reference, after: { expectedMinor: f.refund.chargeAmountMinor, amountMinor: amount, currency: textOf(data["currency"]) } });
+    return NextResponse.json({ ok: false, error: "amount_or_currency_mismatch" }, { status: 422 });
+  }
+  await completeRefund(org, reference, { externalRefundId: textOf(data["refund_id"]) ?? undefined });
+  return NextResponse.json({ ok: true });
+}
 
 /** `permanent` = retrying cannot help (installment waived / cancelled /
  *  gone) — acknowledged with the audit trail for a human to reconcile,

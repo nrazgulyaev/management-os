@@ -102,7 +102,14 @@ export interface DepositRow {
   deposit: DirectBookingDeposit;
   requestCode: string | null;
   holdCode: string | null;
+  /** Given back to the guest and confirmed; in the deposit's currency. */
+  returnedMinor: bigint;
 }
+
+/** Confirmed refunds of the payment that counts for the stay (not of a second one). */
+const returnedSql = sql`coalesce((select sum(r.amount_minor) from payment_refunds r
+  where r.deposit_id = ${directBookingDeposits}.id and r.organization_id = ${directBookingDeposits}.organization_id
+    and r.status = 'succeeded' and r.payment_intent_id is not distinct from ${directBookingDeposits}.payment_intent_id), 0)`;
 
 export async function listDirectBookingDeposits(opts: {
   status?: DepositStatus;
@@ -120,6 +127,7 @@ export async function listDirectBookingDeposits(opts: {
       deposit: directBookingDeposits,
       requestCode: directBookingRequests.requestCode,
       holdCode: directBookingHolds.holdCode,
+      returned: sql<string>`${returnedSql}::text`,
     })
     .from(directBookingDeposits)
     .leftJoin(
@@ -137,6 +145,7 @@ export async function listDirectBookingDeposits(opts: {
     deposit: r.deposit,
     requestCode: r.requestCode ?? null,
     holdCode: r.holdCode ?? null,
+    returnedMinor: BigInt(r.returned),
   }));
 }
 
@@ -421,8 +430,11 @@ export interface DepositMetrics {
   paid: number;
   manuallyMarkedPaid: number;
   failed: number;
+  /** Received and not given back, in the currency with the most paid deposits. */
   totalCollectedMinor: bigint;
   currency: string | null;
+  /** The same per currency: rupiah and dollars are never added together. */
+  collected: { currency: string; minor: bigint }[];
 }
 
 export async function getDepositMetrics(
@@ -438,31 +450,38 @@ export async function getDepositMetrics(
       failed: 0,
       totalCollectedMinor: 0n,
       currency: null,
+      collected: [],
     };
   }
-  // Stage 9.I — was 2 queries with the second one fetching every "paid"
-  // / "manually_marked_paid" row to sum amounts in JS. The aggregate
-  // belongs in SQL: SUM is a single scalar, no rows over the wire.
-  // Both queries collapse into one with FILTER clauses.
-  const [agg] = await db
+  // Stage 9.I — one round-trip: counts and SUM in SQL, one row per currency.
+  const rows = await db
     .select({
+      currency: directBookingDeposits.currency,
       pending: sql<number>`COUNT(*) FILTER (WHERE ${directBookingDeposits.status} IN ('pending','draft','requires_action'))::int`,
       paid: sql<number>`COUNT(*) FILTER (WHERE ${directBookingDeposits.status} = 'paid')::int`,
       manuallyMarkedPaid: sql<number>`COUNT(*) FILTER (WHERE ${directBookingDeposits.status} = 'manually_marked_paid')::int`,
       failed: sql<number>`COUNT(*) FILTER (WHERE ${directBookingDeposits.status} IN ('failed','expired'))::int`,
-      totalMinor: sql<string | null>`SUM(${directBookingDeposits.amountMinor}) FILTER (WHERE ${directBookingDeposits.status} IN ('paid','manually_marked_paid'))::text`,
-      currency: sql<string | null>`MIN(${directBookingDeposits.currency}) FILTER (WHERE ${directBookingDeposits.status} IN ('paid','manually_marked_paid'))`,
+      totalMinor: sql<string | null>`SUM(${directBookingDeposits.amountMinor} - ${returnedSql}) FILTER (WHERE ${directBookingDeposits.status} IN ('paid','manually_marked_paid'))::text`,
     })
     .from(directBookingDeposits)
-    .where(depositOwnedByOrg(organizationId));
+    .where(depositOwnedByOrg(organizationId))
+    .groupBy(directBookingDeposits.currency, directBookingDeposits.organizationId);
 
-  const total = agg?.totalMinor ? BigInt(agg.totalMinor) : 0n;
+  const sum = (k: "pending" | "paid" | "manuallyMarkedPaid" | "failed") => rows.reduce((n, r) => n + r[k], 0);
+  const byCurrency = new Map<string, { minor: bigint; n: number }>();
+  for (const r of rows) {
+    if (r.totalMinor === null) continue;
+    const c = byCurrency.get(r.currency) ?? { minor: 0n, n: 0 };
+    byCurrency.set(r.currency, { minor: c.minor + BigInt(r.totalMinor), n: c.n + r.paid + r.manuallyMarkedPaid });
+  }
+  const collected = [...byCurrency].sort((a, b) => b[1].n - a[1].n).map(([currency, c]) => ({ currency, minor: c.minor }));
   return {
-    pending: agg?.pending ?? 0,
-    paid: agg?.paid ?? 0,
-    manuallyMarkedPaid: agg?.manuallyMarkedPaid ?? 0,
-    failed: agg?.failed ?? 0,
-    totalCollectedMinor: total,
-    currency: agg?.currency ?? null,
+    pending: sum("pending"),
+    paid: sum("paid"),
+    manuallyMarkedPaid: sum("manuallyMarkedPaid"),
+    failed: sum("failed"),
+    totalCollectedMinor: collected[0]?.minor ?? 0n,
+    currency: collected[0]?.currency ?? null,
+    collected,
   };
 }

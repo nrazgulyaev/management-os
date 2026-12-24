@@ -35,6 +35,13 @@ import { villas } from "./projects";
 import { bookings } from "./bookings";
 import { contacts } from "./contacts";
 
+export interface PlatformListingChoice {
+  /** Number of the property at the platform; empty for platforms with sign-in. */
+  propertyNumber: string;
+  listing: { id: string; title: string; rates: Array<{ id: string; title: string; settings: Record<string, unknown> }> };
+  rateId: string | null;
+}
+
 // ---------------------------------------------------------------------------
 // channel_connections
 // ---------------------------------------------------------------------------
@@ -89,6 +96,15 @@ export const channelConnections = pgTable(
     channelCommissionPct: numeric("channel_commission_pct", { precision: 5, scale: 2 }),
     /** 'channel' | 'merchant' | 'hotel_collect' */
     channelPaymentModel: text("channel_payment_model"),
+
+    /** Set when the channel goes through the company's delivery account. */
+    transportAccountId: uuid("transport_account_id"),
+    externalChannelId: text("external_channel_id"),
+    externalRatePlanId: text("external_rate_plan_id"),
+    /** The platform listing a person chose. It is linked only when the villa goes live. */
+    platformListing: jsonb("platform_listing").$type<PlatformListingChoice>(),
+    pricesStoppedAt: timestamp("prices_stopped_at", { withTimezone: true }),
+    pricesStoppedBy: uuid("prices_stopped_by"),
 
     connectedBy: uuid("connected_by").references(() => appUsers.id, {
       onDelete: "set null",

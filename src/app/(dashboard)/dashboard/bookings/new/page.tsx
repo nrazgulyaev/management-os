@@ -8,7 +8,11 @@ import { BookingForm } from "./form";
 export const metadata = { title: "New manual booking" };
 export const dynamic = "force-dynamic";
 
-export default async function NewBookingPage() {
+const day = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+
+/** `?villa&checkIn&checkOut` fills the form: the calendar opens it for chosen nights. */
+export default async function NewBookingPage({ searchParams }: { searchParams: Promise<{ villa?: string; checkIn?: string; checkOut?: string }> }) {
+  const sp = await searchParams;
   const [villas, channels, guests] = await Promise.all([
     listVillas(),
     listBookingChannels(),
@@ -34,6 +38,7 @@ export default async function NewBookingPage() {
       <DbStatusNotice />
       <BookingForm
         mode="create"
+        defaults={{ villaId: villas.find((v) => v.id === sp.villa)?.id, checkIn: day(sp.checkIn), checkOut: day(sp.checkOut) }}
         villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }))}
         channels={channels.map((c) => ({ id: c.id, label: c.name, key: c.key }))}
         guests={guests.map((g) => ({ id: g.id, label: g.fullName }))}

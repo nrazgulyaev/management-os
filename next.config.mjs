@@ -149,6 +149,9 @@ const OS_SITE_REDIRECTS = [
 
 const nextConfig = {
   reactStrictMode: true,
+  // Villa photos uploaded to our storage go through the image service (booking site).
+  images: { remotePatterns: [{ protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" }] },
+
   // Pin tracing root to this package so Next doesn't walk up to parent lockfiles.
   outputFileTracingRoot: __dirname,
 

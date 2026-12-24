@@ -65,6 +65,11 @@ export const guestJourneyRules = pgTable(
     payloadJson: jsonb("payload_json"),
     priority: text("priority").notNull().default("normal"),
     status: text("status").notNull().default("active"),
+    /** 'suggestion' is what every rule before 0253 does. */
+    actionType: text("action_type").$type<"suggestion" | "send_message" | "create_task" | "notify_team">().notNull().default("suggestion"),
+    actionJson: jsonb("action_json"),
+    /** A rule acts only on what happens after it was switched on. */
+    activatedAt: timestamp("activated_at", { withTimezone: true }),
     createdBy: uuid("created_by").references(() => appUsers.id, {
       onDelete: "set null",
     }),
@@ -171,6 +176,8 @@ export const guestJourneyRuns = pgTable(
       { onDelete: "set null" },
     ),
     metricsJson: jsonb("metrics_json"),
+    messageId: uuid("message_id"),
+    taskId: uuid("task_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

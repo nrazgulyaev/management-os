@@ -1,48 +1,42 @@
-import { getHoldTokenBranding } from "@/lib/branding/branding-queries";
-import { GuestShell } from "@/components/layout/guest-shell";
-import { Section } from "@/components/ui/section";
-import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
+import { Heading, HoldShell } from "@/components/booking-site/hold-shell";
+import { holdPage } from "@/features/booking-site/hold-page";
 
-export const metadata = { title: "Hold expired" };
+export const metadata = { title: "Hold expired", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 export default async function HoldExpiredPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<{ lang?: string }>;
 }) {
-  const brand = await getHoldTokenBranding((await params).token);
-  // A white-labelled org never points its guest at an Arconique mailbox.
-  const contact = brand.isCustom ? brand.supportEmail : "concierge@arconique.com";
+  const { token } = await params;
+  const ctx = await holdPage(token, (await searchParams).lang);
+  const { t } = ctx;
   return (
-    <GuestShell brand={brand} villaName={brand.displayName}>
-      <div className="flex flex-col gap-6">
-        <header className="flex flex-col gap-2">
-          <Badge tone="warning">Expired</Badge>
-          <h1 className="text-display text-2xl md:text-3xl font-medium text-ink">
-            Your hold has expired
-          </h1>
-          <p className="text-sm text-ink-secondary max-w-prose">
-            Holds are valid for 15 minutes. Run a new search to start a fresh
-            quote — pricing may have changed since.
-          </p>
-        </header>
-        <Section eyebrow="What now" title="Next step">
-          <p className="text-sm text-ink-secondary">
-            {contact ? (
-              <>
-                Reach out to{" "}
-                <a href={`mailto:${contact}`} className="text-ink underline underline-offset-4">
-                  {contact}
-                </a>{" "}
-                if you'd like the team to hold dates for you manually.
-              </>
-            ) : (
-              "Please get in touch with your host."
-            )}
-          </p>
-        </Section>
+    <HoldShell ctx={ctx} token={token} path="/expired">
+      <div className="flex flex-col gap-5">
+        <Heading eyebrow={t.ended.expiredBadge} title={t.ended.expiredTitle} body={t.ended.expiredBody} />
+        <p className="text-sm text-ink-secondary">
+          {ctx.contactEmail ? (
+            <>
+              {t.ended.contact}{" "}
+              <a href={`mailto:${ctx.contactEmail}`} className="break-all underline">
+                {ctx.contactEmail}
+              </a>
+            </>
+          ) : (
+            t.ended.host
+          )}
+        </p>
+        {ctx.siteHref && (
+          <Link href={ctx.siteHref} className="btn btn-accent btn-lg justify-center">
+            {t.ended.search}
+          </Link>
+        )}
       </div>
-    </GuestShell>
+    </HoldShell>
   );
 }

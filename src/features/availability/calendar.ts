@@ -143,3 +143,6 @@ export function bookingDatesToBlockRange(
   const endsAt = new Date(`${checkOutDate}T00:00:00.000Z`);
   return { startsAt, endsAt };
 }
+
+/** Where a person decides which of two colliding bookings stays. */
+export const CONFLICT_HREF = "/dashboard/channels/manager";

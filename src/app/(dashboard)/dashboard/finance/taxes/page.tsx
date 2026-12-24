@@ -31,6 +31,9 @@ export default async function TaxesPage() {
           </p>
         </div>
         <div className="actions">
+          <Link href="/dashboard/finance/taxes/stay" className="btn btn-secondary btn-sm">
+            Stay taxes
+          </Link>
           <TaxAddButton villas={villaOpts} projects={projectOpts} />
         </div>
       </div>

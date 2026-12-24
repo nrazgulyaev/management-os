@@ -5,6 +5,14 @@ import { BookingAddButton } from "@/components/bookings/booking-add-button";
 import { listVillas } from "@/features/villas/services";
 import { listBookingChannels } from "@/features/channels/services";
 import { listGuests } from "@/features/guests/services";
+import { ConflictNotice } from "@/components/availability/conflict-notice";
+import { listChannelConflicts } from "@/features/availability/services";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getWorkTools, NO_TOOLS } from "@/features/workspace/tools";
+import { LiveCalendarPage } from "@/components/calendar/live-calendar-page";
+import { ToolSwitch } from "@/components/calendar/tool-switch";
+import { safeQuery } from "@/lib/development/safe-query";
 
 /**
  * Bookings · Calendar — the redesigned occupancy grid (villa × night) on the
@@ -53,7 +61,14 @@ export default async function BookingsCalendarPage({
 }: {
   searchParams: Promise<{ range?: string; start?: string }>;
 }) {
-  const sp = await searchParams;
+  const organizationId = await requireOrgId();
+  const [tools, ctx, sp] = await Promise.all([
+    safeQuery("bookings.calendar.tools", getWorkTools(organizationId), NO_TOOLS),
+    getCurrentUserContext(),
+    searchParams,
+  ]);
+  if (tools.liveCalendar) return <LiveCalendarPage organizationId={organizationId} ctx={ctx} />;
+
   const range: RangeKey = RANGE_KEYS.includes(sp.range as RangeKey)
     ? (sp.range as RangeKey)
     : "30";
@@ -96,7 +111,8 @@ export default async function BookingsCalendarPage({
   // "Today" drops the anchor → defaults back to today / the current month.
   const todayHref = calendarHref(range);
 
-  const [timeline, villaList, channelList, guestList] = await Promise.all([
+  const [conflicts, timeline, villaList, channelList, guestList] = await Promise.all([
+    safeQuery("bookings.calendar.conflicts", listChannelConflicts(organizationId, windowStart, addDays(windowStart, nights)), []),
     getNext14NightsTimeline(windowStart, nights).catch(() => []),
     listVillas().catch(() => []),
     listBookingChannels().catch(() => []),
@@ -114,6 +130,7 @@ export default async function BookingsCalendarPage({
           <h1>Calendar</h1>
         </div>
         <div className="actions">
+          {hasPermission(ctx, "channels.write") && <ToolSwitch tool="liveCalendar" on label="Try the new calendar" />}
           <Link href="/dashboard/bookings" className="btn btn-secondary btn-sm">
             ← List
           </Link>
@@ -187,6 +204,7 @@ export default async function BookingsCalendarPage({
       </div>
 
       <div className="mt-[14px]">
+        <ConflictNotice conflicts={conflicts} villaLabels={new Map(villaList.map((v) => [v.id, v.unitCode]))} />
         <OccupancyCalendar
           timeline={timeline}
           nights={nights}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { Forbidden } from "@/components/ui/state";
 import { AttentionRowActions } from "@/components/attention/attention-row-actions";
-import { getCurrentUserContext } from "@/features/auth/permissions";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { loadAttentionInbox, loadHiddenItems } from "@/features/attention/attention-store";
 import {
@@ -39,9 +39,12 @@ export default async function AttentionPage({
   const organizationId = await requireOrgId();
   const userId = ctx.appUser?.id ?? null;
 
-  const inbox = await loadAttentionInbox(organizationId, userId);
-  const hiddenItems = showHidden && userId ? await loadHiddenItems(organizationId, userId) : [];
+  const money = hasPermission(ctx, "finance.read");
+  const sight = { payments: hasPermission(ctx, "direct_booking.deposit.read"), money, balances: hasPermission(ctx, "bookings.write") };
+  const inbox = await loadAttentionInbox(organizationId, userId, sight);
+  const hiddenItems = showHidden && userId ? await loadHiddenItems(organizationId, userId, sight) : [];
   const shown = filterByKind(inbox.visible, kind);
+  const amounts = money || inbox.visible.some((i) => i.moneyMinor !== null);
   const chip = (k: AttentionKind | null, label: string, n: number) => {
     const active = k === kind;
     return (
@@ -65,7 +68,7 @@ export default async function AttentionPage({
           <h1>Needs attention</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
             Open issues pulled live from your statements, payouts, bookings, operations and inboxes, ranked by
-            severity, age and money at stake. Snooze or dismiss per item — it comes back if the item changes.
+            severity and age{money ? " and money at stake" : ""}. Snooze or dismiss per item — it comes back if the item changes.
           </p>
         </div>
       </div>
@@ -95,7 +98,7 @@ export default async function AttentionPage({
                 <th scope="col">Severity</th>
                 <th scope="col">Issue</th>
                 <th scope="col">Type</th>
-                <th scope="col" className="num">At stake</th>
+                {amounts && <th scope="col" className="num">At stake</th>}
                 <th scope="col" className="num">Age</th>
                 <th scope="col" />
               </tr>
@@ -109,7 +112,7 @@ export default async function AttentionPage({
                     <div className="text-xs text-ink-3">{i.detail}</div>
                   </td>
                   <td className="text-sm text-ink-2">{KIND_LABEL[i.kind]}</td>
-                  <td className="num">{i.moneyMinor !== null && i.currency ? formatMoneyMinor(i.moneyMinor, i.currency) : "—"}</td>
+                  {amounts && <td className="num">{i.moneyMinor !== null && i.currency ? formatMoneyMinor(i.moneyMinor, i.currency) : "—"}</td>}
                   <td className="num">{i.ageDays}d</td>
                   <td><AttentionRowActions kind={i.kind} entityId={i.entityId} /></td>
                 </tr>

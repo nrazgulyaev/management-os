@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql, isNull } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { bookings, bookingChannels } from "@/lib/db/schema/bookings";
@@ -380,6 +380,8 @@ export async function listConnectionSyncHealth(): Promise<ConnectionSyncHealth[]
       and(
         eq(channelConnections.organizationId, organizationId),
         sql`${channelConnections.status} <> 'archived'`,
+        // Direct connections have their own status screen; a retry here would not reach them.
+        isNull(channelConnections.transportAccountId),
       ),
     )
     .orderBy(channelConnections.channel);

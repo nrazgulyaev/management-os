@@ -41,7 +41,7 @@ async function ensureOrg(name: string) {
   const found = await orgNamed(name);
   if (found) return { id: found, created: false };
   const [o] = await sql`insert into organizations (organization_code, name, organization_type, products_enabled)
-    values (${"PW" + name.split(" ")[0]}, ${name}, 'developer', '{mgmt,dev}') returning id`;
+    values (${"PW" + name.split(" ")[0]}, ${name}, 'developer_client', '{mgmt,dev}') returning id`;
   return { id: o.id as string, created: true };
 }
 
@@ -198,7 +198,7 @@ async function retoken(key: string, table: string, column: string, hash: (t: str
   const t = known(key);
   const [row] = await sql`select id from ${sql(table)} where ${sql(column)} = ${hash(t)}`;
   if (!row) {
-    const [any] = await sql`select id from ${sql(table)} where organization_id = ${rich.id} limit 1`;
+    const [any] = await sql`select id from ${sql(table)} where organization_id = ${rich.id} and ${sql(column)} is not null limit 1`;
     if (!any) return void notes.push(`no ${table} row for ${key}`);
     await sql`update ${sql(table)} set ${sql(column)} = ${hash(t)} where id = ${any.id}`;
   }

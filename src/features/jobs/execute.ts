@@ -93,6 +93,7 @@ import {
   runDevOsDataExportProcessor,
   runDevOsRateLimitCleanup,
   runDevOsBulkImportProcessor,
+  runChannelDelivery,
   runChannelInventorySync,
   runChannelRatesSync,
   runChannelReservationsPull,
@@ -129,7 +130,9 @@ import { runConciergeCommitmentsJob } from "./concierge-commitments-job";
 import { runTurnoverSlaJob } from "@/features/operations/turnover-sla-job";
 import { runTrialExpiryReminderJob } from "./trial-expiry-reminder-job";
 import { runComplianceExpiryAlertsJob } from "@/features/compliance/job";
+import { runOwnerWeeklySummariesJob } from "./owner-weekly-summaries-job";
 import { runIdentityDocsRetentionJob } from "./identity-docs-retention-job";
+import { forgetPayoutRows } from "@/features/payout-matching/service";
 import { ensureDefaultJobDefinitions } from "./services";
 import { acquireJobLock, releaseJobLock } from "./locks";
 import { recordSecurityEvent } from "@/features/security-baseline/security-events";
@@ -241,6 +244,7 @@ export const KNOWN_JOBS = new Set([
   // Development OS · Stage 6.P0.7
   "dev_os_bulk_import_processor",
   // Development OS · Stage 6.P1.G — channel manager
+  "channel_delivery",
   "channel_inventory_sync",
   "channel_rates_sync",
   "channel_reservations_pull",
@@ -288,6 +292,7 @@ export const KNOWN_JOBS = new Set([
   "compliance_expiry_alerts",
   // Identity-document retention purge (Wave 11)
   "identity_docs_retention",
+  "owner_weekly_summaries",
 ]);
 
 export type JobKey =
@@ -368,6 +373,7 @@ export type JobKey =
   | "dev_os_data_export_processor"
   | "dev_os_rate_limit_cleanup"
   | "dev_os_bulk_import_processor"
+  | "channel_delivery"
   | "channel_inventory_sync"
   | "channel_rates_sync"
   | "channel_reservations_pull"
@@ -403,7 +409,8 @@ export type JobKey =
   | "trial_status"
   | "trial_expiry_reminder"
   | "compliance_expiry_alerts"
-  | "identity_docs_retention";
+  | "identity_docs_retention"
+  | "owner_weekly_summaries";
 
 /**
  * Dispatch table — maps job key to runner. Cron routes call into this
@@ -623,6 +630,8 @@ export async function executeJob(
         return runDevOsRateLimitCleanup(handle);
       case "dev_os_bulk_import_processor":
         return runDevOsBulkImportProcessor(handle);
+      case "channel_delivery":
+        return runChannelDelivery(handle);
       case "channel_inventory_sync":
         return runChannelInventorySync(handle);
       case "channel_rates_sync":
@@ -632,6 +641,8 @@ export async function executeJob(
       case "channel_conflict_detector":
         return runChannelConflictDetector(handle);
       case "channel_commission_reconciliation":
+        // Uploaded payout rows are kept for a limited time only.
+        await forgetPayoutRows();
         return runChannelCommissionReconciliation(handle);
       case "messaging_inbound_poll":
         return runMessagingInboundPoll(handle);
@@ -693,6 +704,8 @@ export async function executeJob(
         return runTrialExpiryReminderJob(handle);
       case "compliance_expiry_alerts":
         return runComplianceExpiryAlertsJob(handle);
+      case "owner_weekly_summaries":
+        return runOwnerWeeklySummariesJob(handle);
       case "identity_docs_retention":
         return runIdentityDocsRetentionJob(handle);
       default:

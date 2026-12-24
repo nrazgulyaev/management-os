@@ -13,12 +13,14 @@ export function ShareForm({
   owners,
   projects,
   villas,
+  defaultVillaId,
   onSuccess,
   onCancel,
 }: {
   owners: { id: string; label: string }[];
   projects: { id: string; label: string }[];
   villas: { id: string; label: string }[];
+  defaultVillaId?: string;
   onSuccess?: () => void;
   onCancel?: () => void;
 }) {
@@ -102,7 +104,7 @@ export function ShareForm({
           </Field>
         ) : (
           <Field label="Villa" required error={errs.villaId?.[0]}>
-            <select name="villaId" required defaultValue="" className={selectCls}>
+            <select name="villaId" required defaultValue={defaultVillaId ?? ""} className={selectCls}>
               <option value="" disabled>
                 Pick a villa
               </option>

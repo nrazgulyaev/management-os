@@ -76,6 +76,17 @@ const MODALS: ModalCase[] = [
     route: "/development-os/materials",
     triggerTestId: "material-po-create-trigger",
   },
+  {
+    name: "New coupon",
+    route: "/dashboard/direct-bookings/coupons",
+    triggerTestId: "coupon-add-trigger",
+  },
+  {
+    // The button shows once the booking site exists and a villa has a price.
+    name: "New personal offer",
+    route: "/dashboard/direct-bookings/offers",
+    triggerTestId: "offer-add-trigger",
+  },
 ];
 
 function attachErrorCapture(page: Page): { errors: string[] } {

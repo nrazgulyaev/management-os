@@ -114,6 +114,18 @@ export interface RuleBundle {
   stopSell: StopSellRule[];
 }
 
+/** What a person set for one night of one villa. It wins over the rules. */
+export interface NightSetting {
+  /** Null = no price typed. */
+  priceMinor: bigint | null;
+  /** Shortest stay for a guest arriving on this date. */
+  minStay: number | null;
+  /** Not for sale on this night. */
+  closed: boolean;
+  closedToArrival: boolean;
+  closedToDeparture: boolean;
+}
+
 /** Pure: convenience to identify active rules quickly. */
 export function isActive<T extends { status: RuleStatus }>(r: T): boolean {
   return r.status === "active";

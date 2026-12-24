@@ -1,7 +1,7 @@
 import "server-only";
 
-import { and, eq, gte, lte, sql } from "drizzle-orm";
-import { requireDb } from "@/lib/db/client";
+import { and, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { requireDb, rowsOf } from "@/lib/db/client";
 import {
   channelConnections,
   channelCommissionRecords,
@@ -11,6 +11,7 @@ import {
   type ChannelReservationState,
 } from "@/lib/db/schema/channel-manager";
 import { bookingChannels, bookings, guests } from "@/lib/db/schema/bookings";
+import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { recordAuditEvent } from "@/features/audit/services";
@@ -23,6 +24,7 @@ import {
   withVillaLock,
   type DbExecutor,
 } from "@/features/availability/occupancy";
+import { bookingDatesToBlockRange } from "@/features/availability/calendar";
 import { syncBookingCalendarBlock } from "@/features/availability/services";
 import { runBookingAutomationForBooking } from "@/features/booking-automation/services";
 import { listClosedDates, quoteDynamicCalendar } from "@/features/dynamic-pricing/services";
@@ -137,7 +139,15 @@ export async function handleIncomingReservation(
   // written together or not at all. The same reservation delivered twice at the
   // same moment waits here and then finds itself already recorded.
   const result = await withVillaLock(villaId, (tx) =>
-    applyReservation(tx, { connectionId, channel, orgId, villaId, reservation, policy: options.cancellationPolicy }),
+    applyReservation(tx, {
+      connectionId,
+      channel,
+      orgId,
+      villaId,
+      reservation,
+      policy: options.cancellationPolicy,
+      replacesCalendarImport: connection.transportAccountId !== null,
+    }),
   );
 
   // Outside the lock: calendar block and tasks. Both are safe to repeat, so a
@@ -197,6 +207,8 @@ async function applyReservation(
     villaId: string;
     reservation: ChannelReservationData;
     policy?: CancellationPolicy;
+    /** The channel used to come in as a calendar link and is now connected for real. */
+    replacesCalendarImport?: boolean;
   },
 ): Promise<HandleIncomingReservationResult> {
   const { connectionId, channel, orgId, villaId, reservation } = input;
@@ -217,18 +229,22 @@ async function applyReservation(
       : recordCancelledOnArrival(tx, { connectionId, orgId, reservation });
   }
 
+  const imported = input.replacesCalendarImport
+    ? await takeOverCalendarImport(tx, { orgId, villaId, channel, reservation })
+    : null;
+  const ourBookingId = existing ? existing.internalBookingId : imported;
   const conflicts = await findVillaConflicts(tx, {
     villaId,
     from: isoDate(reservation.checkIn),
     to: isoDate(reservation.checkOut),
-    exclude: { bookingId: existing?.internalBookingId ?? undefined },
+    exclude: { bookingId: ourBookingId ?? undefined, channelReservationId: existing?.id },
   });
   const row = {
     ...buildChannelReservationInsert({
       connectionId,
       orgId,
       reservation,
-      internalBookingId: existing?.internalBookingId ?? null,
+      internalBookingId: ourBookingId,
       conflictPending: conflicts.length > 0,
       conflictWithBookingId: ourBooking(conflicts),
       state: projectReservationState(reservation.externalStatus),
@@ -246,6 +262,8 @@ async function applyReservation(
           .set({
             conflictPending: true,
             conflictWithBookingId: row.conflictWithBookingId,
+            checkIn: row.checkIn,
+            checkOut: row.checkOut,
             rawPayload: row.rawPayload,
             externalStatus: row.externalStatus,
             lastModifiedAt: new Date(),
@@ -279,10 +297,10 @@ async function applyReservation(
 
   // No booking of ours yet (new, or a conflict that has cleared) → create it.
   const bookingId =
-    existing?.internalBookingId ??
+    ourBookingId ??
     (await projectIntoInternalBooking(tx, { reservation, villaId, channelKey: channel, organizationId: orgId })).bookingId;
 
-  if (existing?.internalBookingId) {
+  if (ourBookingId) {
     const gross = reservation.totalAmountMinor;
     const fee = reservation.commissionMinor;
     await tx
@@ -300,7 +318,7 @@ async function applyReservation(
           : {}),
         // Only a stay the channel had cancelled goes back to confirmed; a guest
         // already checked in stays checked in.
-        ...(existing.reservationState === "cancelled" ? { status: "confirmed" } : {}),
+        ...(existing?.reservationState === "cancelled" ? { status: "confirmed" } : {}),
         updatedAt: new Date(),
       })
       .where(and(eq(bookings.id, bookingId), eq(bookings.organizationId, orgId)));
@@ -337,6 +355,65 @@ async function applyReservation(
     internalBookingId: bookingId,
     changes,
   };
+}
+
+/**
+ * A villa that used a calendar link already shows this booking: as closed dates, or
+ * as a booking without money that somebody made from them. The real booking takes
+ * their place instead of colliding with its own copy. Returns the booking to fill in.
+ */
+async function takeOverCalendarImport(
+  tx: DbExecutor,
+  input: { orgId: string; villaId: string; channel: ChannelName; reservation: ChannelReservationData },
+): Promise<string | null> {
+  const from = isoDate(input.reservation.checkIn);
+  const to = isoDate(input.reservation.checkOut);
+  const listKey = input.channel === "booking_com" ? "booking" : input.channel;
+  const feeds = sql`
+    channel_calendar_events e
+    join channel_calendar_feeds f on f.id = e.feed_id and f.villa_id = ${input.villaId} and f.organization_id = ${input.orgId}
+    left join booking_channels c on c.id = f.booking_channel_id`;
+  const mine = sql`(c.key is null or c.key in (${listKey}, ${input.channel}))`;
+  // A platform may join neighbouring stays into one closed period: take only this
+  // booking's nights out of it, the rest stays closed until its own booking comes.
+  const blocks = rowsOf<{ id: string; from: string; to: string }>(
+    await tx.execute(sql`
+      select b.id, b.starts_at::date::text as from, b.ends_at::date::text as to
+        from villa_calendar_blocks b
+       where b.villa_id = ${input.villaId} and b.status = 'active' and b.block_type = 'channel_hold'
+         and b.source_type = 'channel_calendar_event' and b.starts_at::date < ${to} and b.ends_at::date > ${from}
+         and (b.source_id is null or b.source_id in (select e.id from ${feeds} where ${mine}))
+       for update of b`),
+  );
+  for (const b of blocks) {
+    const rest = [
+      { from: b.from, to: from },
+      { from: to, to: b.to },
+    ].filter((r) => r.from < r.to);
+    if (rest.length === 0) {
+      await tx.update(villaCalendarBlocks).set({ status: "cancelled", updatedAt: new Date() }).where(eq(villaCalendarBlocks.id, b.id));
+      continue;
+    }
+    const [kept] = await tx
+      .update(villaCalendarBlocks)
+      .set({ ...bookingDatesToBlockRange(rest[0].from, rest[0].to), updatedAt: new Date() })
+      .where(eq(villaCalendarBlocks.id, b.id))
+      .returning();
+    // One active block per calendar event: the second part stands without its source.
+    if (rest[1]) {
+      const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = kept;
+      await tx.insert(villaCalendarBlocks).values({ ...copy, sourceId: null, ...bookingDatesToBlockRange(rest[1].from, rest[1].to) });
+    }
+  }
+  const [made] = rowsOf<{ booking_id: string }>(
+    await tx.execute(sql`
+      select b.id as booking_id from ${feeds}
+        join bookings b on b.id = e.booking_id and b.status not in ('cancelled', 'no_show')
+       where ${mine} and e.check_in = ${from} and e.check_out = ${to}
+         and not exists (select 1 from channel_reservations r where r.internal_booking_id = b.id)
+       limit 1`),
+  );
+  return made?.booking_id ?? null;
 }
 
 /** A cancellation of a booking we never had: record it, take no nights. */
@@ -457,7 +534,7 @@ export async function resolveConflictByConfirmingNew(
       villaId: connection.villaId,
       from: isoDate(reservation.checkIn),
       to: isoDate(reservation.checkOut),
-      exclude: { bookingId: row.internalBookingId ?? undefined },
+      exclude: { bookingId: row.internalBookingId ?? undefined, channelReservationId: row.id },
     });
     const blocking = conflicts.find((c) => c.source !== "booking" || c.reason === "turnover");
     if (blocking) return { error: unavailableMessage(unavailableReason(blocking)) };
@@ -538,13 +615,17 @@ export async function resolveConflictByRejectingNew(
   if (!row.conflictPending) {
     return { ok: false, error: "reservation is not in conflict_pending state" };
   }
+  // A rejected change of dates leaves our booking standing, with the dates it had.
+  const [kept] = row.internalBookingId
+    ? await db.select({ checkIn: bookings.checkIn, checkOut: bookings.checkOut }).from(bookings).where(eq(bookings.id, row.internalBookingId))
+    : [];
   await db
     .update(channelReservations)
     .set({
       conflictPending: false,
-      reservationState: "cancelled",
-      cancellationDate: new Date(),
-      cancellationReason: "Operator rejected during conflict resolution",
+      ...(row.internalBookingId
+        ? { conflictWithBookingId: null, ...kept }
+        : { reservationState: "cancelled", cancellationDate: new Date(), cancellationReason: "Operator rejected during conflict resolution" }),
       updatedAt: new Date(),
     })
     .where(
@@ -746,7 +827,7 @@ function buildChannelReservationInsert(args: {
     channelCommissionMinor: r.commissionMinor ?? null,
     taxesMinor: r.taxesMinor ?? null,
     serviceFeesMinor: r.serviceFeesMinor ?? null,
-    paymentCollectedBy: r.paymentCollectedBy,
+    paymentCollectedBy: r.paymentCollectedBy === "hotel_collect" ? "hotel" : "channel",
     paymentStatus: r.paymentStatus ?? null,
     reservationState: args.state,
     conflictPending: args.conflictPending,
@@ -1514,7 +1595,7 @@ async function availabilityToSend(
 ): Promise<Map<string, number>> {
   const facts = (await loadOccupancyFacts(db, [villaId], from, to)).get(villaId);
   if (!facts) throw new Error("Villa not found");
-  facts.closedDates.push(...(await listClosedDates(villaId, organizationId)));
+  facts.closedDates.push(...(await listClosedDates(villaId, organizationId, from, to)));
   const nights = villaNights(facts, from, to, { now: new Date(), saleChannel: channelKey });
   return new Map(nights.map((n) => [n.date, n.available ? 1 : 0]));
 }
@@ -1579,7 +1660,8 @@ export async function listActiveConnectionsForCron(): Promise<
       channel: channelConnections.channel,
     })
     .from(channelConnections)
-    .where(eq(channelConnections.status, "active"));
+    // Channels behind the delivery account have their own queue and feed.
+    .where(and(eq(channelConnections.status, "active"), isNull(channelConnections.transportAccountId)));
   return rows as Array<{ id: string; channel: ChannelName }>;
 }
 

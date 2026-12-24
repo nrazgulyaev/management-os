@@ -290,6 +290,9 @@ export const taskAttachments = pgTable(
     signedUrlExpiresAt: timestamp("signed_url_expires_at", { withTimezone: true }),
     /** Client-generated id for offline-queued uploads (idempotency key). */
     clientUploadId: uuid("client_upload_id"),
+    /** A person checked the photo and lets the owner see it (0253). */
+    ownerSharedAt: timestamp("owner_shared_at", { withTimezone: true }),
+    ownerSharedBy: uuid("owner_shared_by").references(() => appUsers.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

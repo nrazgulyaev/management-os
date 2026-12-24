@@ -159,7 +159,8 @@ const rEm = await act(() => actions.replyToConversationAction({ kind: "thread", 
 check("email reply refused (channel not connected), nothing logged, no network", !ok(rEm) && /not connected/i.test(errOf(rEm)) && twilioCalls.length === 1 &&
   Number((await sql`select count(*)::int n from conversation_messages where thread_id = ${sa.tEm} and direction = 'outbound'`)[0].n) === 0, errOf(rEm));
 const rCc = await act(() => actions.replyToConversationAction({ kind: "concierge", id: sa.sess, text: "A technician will visit at 3pm." }));
-const ccMsg = (await sql`select * from guest_ai_concierge_messages where session_id = ${sa.sess} and model = 'staff'`)[0];
+const ccMsg = (await sql`select * from guest_ai_concierge_messages where session_id = ${sa.sess} and model = 'staff' and role = 'assistant'`)[0];
+check("the reply takes the chat over", Number((await sql`select count(*)::int n from guest_ai_concierge_messages where session_id = ${sa.sess} and model = 'staff' and role = 'system'`)[0].n) === 1);
 check("concierge reply stored as staff message (existing path)", ok(rCc) && ccMsg?.content === "A technician will visit at 3pm." && ccMsg.tool_context_json?.staffUserId === A.userId, errOf(rCc));
 const rDir = await act(() => actions.replyToConversationAction({ kind: "direct", id: sa.dir, text: "Early check-in at 12:00 is possible." }));
 const dirMsg = (await sql`select * from direct_booking_guest_messages where thread_id = ${sa.dir} and author_type = 'staff'`)[0];

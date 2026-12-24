@@ -70,6 +70,7 @@ export { runDevOsDataExportProcessor } from "./data-export-processor-job";
 export { runDevOsRateLimitCleanup } from "./rate-limit-cleanup-job";
 export { runDevOsBulkImportProcessor } from "./bulk-import-processor-job";
 // Stage 6.P1.G — channel manager cron handlers
+export { runChannelDelivery } from "./channel-delivery-job";
 export { runChannelInventorySync } from "./channel-inventory-sync-job";
 export { runChannelRatesSync } from "./channel-rates-sync-job";
 export { runChannelReservationsPull } from "./channel-reservations-pull-job";

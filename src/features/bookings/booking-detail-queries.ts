@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { bookings, bookingChannels, guests } from "@/lib/db/schema/bookings";
 import {
@@ -336,7 +336,8 @@ export async function getBookingPayment(
   const [r] = await db
     .select()
     .from(bookingPayments)
-    .where(eq(bookingPayments.bookingId, bookingId))
+    // A refund is a negative row; this card shows the payment.
+    .where(and(eq(bookingPayments.bookingId, bookingId), or(isNull(bookingPayments.amount), gte(bookingPayments.amount, "0"))))
     .orderBy(desc(bookingPayments.createdAt))
     .limit(1);
   if (!r) return null;

@@ -172,3 +172,42 @@ export const taxPeriodReports = pgTable(
 
 export type TaxPeriodReport = typeof taxPeriodReports.$inferSelect;
 export type NewTaxPeriodReport = typeof taxPeriodReports.$inferInsert;
+
+/** Migration 0257: taxes on a stay that a company configures itself (no seeded rates). */
+export const stayTaxRules = pgTable(
+  "stay_tax_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** percent | per_night | per_person | per_person_night */
+    calc: text("calc").notNull(),
+    percent: numeric("percent", { precision: 9, scale: 6 }),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }),
+    currency: text("currency"),
+    /** accommodation | accommodation_fees */
+    base: text("base").notNull().default("accommodation"),
+    included: boolean("included").notNull(),
+    countChildren: boolean("count_children").notNull().default(true),
+    validFrom: date("valid_from").notNull(),
+    validTo: date("valid_to"),
+    villaIds: uuid("villa_ids").array(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => appUsers.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("stay_tax_rules_org_idx").on(t.organizationId)],
+);
+
+export const orgStayTax = pgTable("org_stay_tax", {
+  organizationId: uuid("organization_id").primaryKey().references(() => organizations.id, { onDelete: "cascade" }),
+  confirmedByName: text("confirmed_by_name"),
+  confirmedOn: date("confirmed_on"),
+  confirmedByUser: uuid("confirmed_by_user").references(() => appUsers.id, { onDelete: "set null" }),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  /** check_in | check_out */
+  periodBy: text("period_by").notNull().default("check_out"),
+  requiredFields: text("required_fields").array().notNull().default(sql`'{}'::text[]`),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

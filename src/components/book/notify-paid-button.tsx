@@ -1,52 +1,39 @@
 "use client";
 
 import { useState } from "react";
+import { siteText } from "@/features/booking-site/i18n";
+import type { SiteLang } from "@/features/booking-site/pure";
 
-export function NotifyPaidButton({ token }: { token: string }) {
+export function NotifyPaidButton({ token, lang = "en" }: { token: string; lang?: SiteLang }) {
+  const t = siteText(lang).manual;
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   async function onClick() {
     setSubmitting(true);
-    setError(null);
+    setFailed(false);
     try {
       const res = await fetch(`/api/v1/holds/${token}/deposit/notify-paid`, {
         method: "POST",
       });
-      const json = (await res.json()) as { ok?: boolean; reason?: string };
-      if (res.ok && json.ok) {
-        setDone(true);
-      } else {
-        setError(json.reason ?? "could_not_notify");
-      }
+      const json = (await res.json()) as { ok?: boolean };
+      if (res.ok && json.ok) setDone(true);
+      else setFailed(true);
     } catch {
-      setError("network_error");
+      setFailed(true);
     } finally {
       setSubmitting(false);
     }
   }
-  if (done) {
-    return (
-      <p className="text-sm text-success">
-        Thanks — our team will verify and confirm your booking shortly.
-      </p>
-    );
-  }
+  if (done) return <p className="text-sm text-success">{t.notified}</p>;
   return (
     <div className="flex flex-col gap-2">
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={submitting}
-        className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90 disabled:opacity-60"
-      >
-        {submitting ? "Notifying…" : "I have paid / request confirmation"}
+      <button type="button" onClick={onClick} disabled={submitting} className="btn btn-accent btn-lg justify-center">
+        {submitting ? t.notifying : t.notify}
       </button>
-      {error && (
-        <span className="text-xs text-danger">
-          {error === "network_error"
-            ? "Network error — please retry."
-            : "Something went wrong. Please retry."}
+      {failed && (
+        <span role="alert" className="text-sm text-danger">
+          {t.notifyFailed}
         </span>
       )}
     </div>

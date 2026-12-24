@@ -728,8 +728,10 @@ test("direct-booking actions call syncGuestStatusForChain at lifecycle points", 
     "utf-8",
   );
   assert.ok(actions.includes("syncGuestStatusForChain"));
-  // At least four call-sites — under_review, approve, reject, convert.
-  const occurrences = actions.split("syncGuestStatusForChain(").length - 1;
+  // At least four call-sites — under_review, approve, reject here, convert in the shared conversion.
+  assert.match(actions, /convertRequestToBooking\(/);
+  const convert = readFileSync(join(repoRoot, "src/features/direct-booking/convert.ts"), "utf-8");
+  const occurrences = (actions + convert).split("syncGuestStatusForChain(").length - 1;
   assert.ok(
     occurrences >= 4,
     `expected ≥ 4 sync hooks in actions.ts, got ${occurrences}`,

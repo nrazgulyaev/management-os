@@ -109,8 +109,9 @@ const rb = await signals.collectAttentionItems(B.orgId);
 check("no source failed (A)", ra.failedSources.length === 0, JSON.stringify(ra.failedSources));
 check("no source failed (B)", rb.failedSources.length === 0, JSON.stringify(rb.failedSources));
 const kindsA = new Set(ra.items.map((i) => i.kind));
-// commitment_due (wave 8) is seeded + asserted in concierge-commitments.mts; turnover_at_risk (wave 9) in owner-year-turnover-sla.mts.
-check("A: all seeded kinds present", pure.ATTENTION_KINDS.filter((k) => k !== "commitment_due" && k !== "turnover_at_risk").every((k) => kindsA.has(k)), [...kindsA].join(","));
+// commitment_due (wave 8) is seeded + asserted in concierge-commitments.mts; turnover_at_risk (wave 9) in owner-year-turnover-sla.mts;
+// channel_alert in channel-delivery.mts; payment_needs_person in staff-refunds.mts.
+check("A: all seeded kinds present", pure.ATTENTION_KINDS.filter((k) => k !== "commitment_due" && k !== "turnover_at_risk" && k !== "channel_alert" && k !== "payment_needs_person").every((k) => kindsA.has(k)), [...kindsA].join(","));
 const hasEntity = (items: { entityId: string }[], id: string) => items.some((i) => i.entityId === id);
 check("A has its disputed stmt (critical, 10d)", ra.items.find((i) => i.entityId === ids.A.disputed)?.severity === "critical");
 check("A: draft/issued stuck stmt present", hasEntity(ra.items, ids.A.stuckStmt));
@@ -197,4 +198,12 @@ check("disputed explained", expD.rows.find((r) => r.id === "dispute")?.status ==
 await sql`insert into payout_methods (owner_id, method_type, account_label, currency) values (${ids.B.owner}, 'wise', 'B only', 'EUR')`;
 check("other-org owner's methods not loaded", (await blockers.loadPayoutBlockerInput(A.orgId, ids.A.paidStmt))!.ownerPayoutMethods.every((m) => m.currency === "USD"));
 
+// amounts are sent only to the roles that may see them
+const priced = (await store.loadAttentionInbox(A.orgId, A.userId, { money: true })).visible;
+const plain = (await store.loadAttentionInbox(A.orgId, A.userId)).visible;
+const desk = (await store.loadAttentionInbox(A.orgId, A.userId, { balances: true })).visible;
+check("without finance access no amount is sent", priced.some((i) => i.moneyMinor !== null) && plain.every((i) => i.moneyMinor === null && i.currency === null));
+check("and the order stays the same", plain.map((i) => i.key).join() === priced.map((i) => i.key).join());
+check("whoever takes bookings sees only what guests owe", desk.some((i) => i.moneyMinor !== null) && desk.every((i) => i.moneyMinor === null || i.kind === "booking_unpaid"));
 await done();
+

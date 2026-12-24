@@ -1,0 +1,5 @@
+Reference number;Payment date;Reservation number;Net;Currency
+B-{T};2027-04-02;USD1{T};1.199,50;USD
+B-{T};2027-04-02;USD2{T};-35,25;USD
+B-{T};2027-04-02;USD3{T};300;USD
+B-{T};2027-04-02;IDRB{T};1.000.000;IDR

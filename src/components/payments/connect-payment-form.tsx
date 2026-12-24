@@ -75,10 +75,12 @@ export function ConnectPaymentForm({ organizationId }: FormProps) {
       return;
     }
     startTransition(async () => {
+      // A thrown action (no permission, server fault) has to say so too.
+      const failed = "Nothing was saved. Check that your role may add payment accounts, then try again.";
       const result = await createPaymentConnectionAction({
         organizationId,
         data,
-      });
+      }).catch(() => ({ ok: false as const, error: failed }));
       if (!result.ok) {
         setError(result.error);
         return;
@@ -86,7 +88,13 @@ export function ConnectPaymentForm({ organizationId }: FormProps) {
       setStatusMsg("Connection saved. Running test…");
       const test = await testPaymentConnectionAction({
         connectionId: result.connectionId,
-      });
+      }).catch(() => ({ ok: false as const, error: "The provider could not be reached. Run the test again." }));
+      if (test.ok && !test.connected && test.mode !== "dry_run") {
+        // Stay here: the fields are kept, so the keys can be fixed and sent again.
+        setError(String(test.details?.error ?? "Saved, but the test failed. Check the keys and send them again."));
+        setStatusMsg(null);
+        return;
+      }
       if (test.ok) {
         setStatusMsg(
           test.mode === "dry_run"
@@ -115,7 +123,14 @@ export function ConnectPaymentForm({ organizationId }: FormProps) {
   }
 
   return (
-    <form action={handleSubmit} className="space-y-6 max-w-2xl">
+    <form
+      // Not `action=`: that empties every field after a refusal.
+      onSubmit={(e) => {
+        e.preventDefault();
+        handleSubmit(new FormData(e.currentTarget));
+      }}
+      className="space-y-6 max-w-2xl"
+    >
       <div>
         <label className="block text-sm font-medium mb-1">Provider</label>
         <select

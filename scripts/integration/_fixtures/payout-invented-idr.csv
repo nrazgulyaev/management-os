@@ -1,0 +1,15 @@
+Invented sample payout report
+Payout ID,Payout date,Type,Confirmation code,Start date,End date,Listing,Currency,Amount,Commission
+P-1{T},15/03/2027,Reservation,OK{T},01/03/2027,04/03/2027,Sea villa,IDR,"Rp 8,500,000.00",1500000
+P-1{T},15/03/2027,Reservation,LESS{T},05/03/2027,07/03/2027,Sea villa,IDR,"4,000,000.00",750000
+P-1{T},15/03/2027,Reservation,FEE{T},08/03/2027,09/03/2027,Sea villa,IDR,"1,700,000",500000
+P-1{T},15/03/2027,Reservation,CANC{T},10/03/2027,12/03/2027,Sea villa,IDR,850000,150000
+P-1{T},15/03/2027,Reservation,CUR{T},12/03/2027,13/03/2027,Sea villa,IDR,850000,
+P-1{T},15/03/2027,Reservation,NOPE{T},13/03/2027,14/03/2027,Sea villa,IDR,990000.33,
+P-1{T},15/03/2027,Adjustment,,,,Sea villa,IDR,-125000.11,
+P-1{T},15/03/2027,Reservation,TWICE{T},02/03/2027,03/03/2027,Sea villa,IDR,850000,150000
+P-1{T},15/03/2027,Payout,,,,,IDR,17614999.22,
+P-2{T},22/03/2027,Reservation,TWICE{T},02/03/2027,03/03/2027,Sea villa,IDR,850000,150000
+P-2{T},22/03/2027,Reservation,,16/03/2027,18/03/2027,Sea villa,IDR,1700000,
+P-2{T},22/03/2027,Reservation,SPLIT{T},01/02/2027,28/02/2027,Sea villa,IDR,5000000,
+P-2{T},22/03/2027,Resolution,OK{T},01/03/2027,04/03/2027,Sea villa,IDR,(200000),

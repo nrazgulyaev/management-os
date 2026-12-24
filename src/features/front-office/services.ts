@@ -1,8 +1,9 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { baliDate } from "@/features/availability/villa-availability";
 import { bookings, guests } from "@/lib/db/schema/bookings";
 import { villas, projects as projectsTable } from "@/lib/db/schema/projects";
 import {
@@ -82,10 +83,6 @@ export interface InHouseRow {
   openMaintenanceTickets: number;
 }
 
-function ymd(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
 async function readinessByVillaId(
   villaIds: string[],
 ): Promise<Record<string, string>> {
@@ -101,12 +98,9 @@ async function readinessByVillaId(
     .where(
       and(
         inArray(villaReadinessStates.villaId, villaIds),
-        // effectiveTo IS NULL — drizzle "isNull" import noise, use raw eq trick
+        isNull(villaReadinessStates.effectiveTo),
       ),
     );
-  // Filter for the open row in JS to avoid the isNull import dance —
-  // each villa has at most one open row by partial unique index, but
-  // some villas may have none.
   const map: Record<string, string> = {};
   for (const r of rows) {
     if (!map[r.villaId]) map[r.villaId] = r.readinessStatus;
@@ -114,10 +108,13 @@ async function readinessByVillaId(
   return map;
 }
 
-export async function listArrivals(date: Date): Promise<ArrivalRow[]> {
+export async function listArrivals(
+  date: Date,
+  opts: { includeCheckedIn?: boolean } = {},
+): Promise<ArrivalRow[]> {
   const db = getDb();
   if (!db) return [];
-  const day = ymd(date);
+  const day = baliDate(date);
   // TENANCY: bookings.organization_id is NOT NULL (0155). Scope to the caller's
   // org — the service-role connection bypasses RLS, so without this every
   // org's arrivals leak into the Watch monitors. Fixes turnover-monitor,
@@ -140,7 +137,7 @@ export async function listArrivals(date: Date): Promise<ArrivalRow[]> {
       and(
         eq(bookings.organizationId, organizationId),
         eq(bookings.checkIn, day),
-        inArray(bookings.status, ["confirmed", "tentative"]),
+        inArray(bookings.status, ["confirmed", "tentative", ...(opts.includeCheckedIn ? ["checked_in"] : [])]),
       ),
     )
     .orderBy(asc(bookings.checkIn));
@@ -185,15 +182,17 @@ export async function listArrivals(date: Date): Promise<ArrivalRow[]> {
   }));
 }
 
-export async function listDepartures(date: Date): Promise<DepartureRow[]> {
+/** `desk`: also the already checked out, and earlier stays nobody checked out. */
+export async function listDepartures(
+  date: Date,
+  opts: { desk?: boolean } = {},
+): Promise<DepartureRow[]> {
   const db = getDb();
   if (!db) return [];
   // TENANCY: scope to the caller's org (bookings.organization_id NOT NULL,
   // 0155) — same fix as listArrivals.
   const organizationId = await requireOrgId();
-  const day = ymd(date);
-  const dayStart = new Date(`${day}T00:00:00.000Z`);
-  const dayEnd = new Date(`${day}T23:59:59.999Z`);
+  const day = baliDate(date);
 
   const rows = await db
     .select({
@@ -208,8 +207,12 @@ export async function listDepartures(date: Date): Promise<DepartureRow[]> {
     .where(
       and(
         eq(bookings.organizationId, organizationId),
-        eq(bookings.checkOut, day),
-        inArray(bookings.status, ["confirmed", "checked_in"]),
+        opts.desk
+          ? or(
+              and(eq(bookings.checkOut, day), inArray(bookings.status, ["confirmed", "checked_in", "checked_out"])),
+              and(lt(bookings.checkOut, day), eq(bookings.status, "checked_in")),
+            )
+          : and(eq(bookings.checkOut, day), inArray(bookings.status, ["confirmed", "checked_in"])),
       ),
     )
     .orderBy(asc(bookings.checkOut));
@@ -298,10 +301,6 @@ export async function listDepartures(date: Date): Promise<DepartureRow[]> {
     }
   }
 
-  // Suppress unused-variable warnings while keeping flexible filters available.
-  void dayStart;
-  void dayEnd;
-
   return rows.map((r) => ({
     bookingId: r.b.id,
     bookingCode: r.b.bookingCode,
@@ -325,7 +324,7 @@ export async function listInHouseGuests(date: Date): Promise<InHouseRow[]> {
   if (!db) return [];
   // TENANCY: scope to the caller's org (the dashboard "IN-HOUSE" tile).
   const organizationId = await requireOrgId();
-  const day = ymd(date);
+  const day = baliDate(date);
   // checkIn <= date < checkOut, status active.
   const rows = await db
     .select({

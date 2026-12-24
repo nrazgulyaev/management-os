@@ -6,6 +6,7 @@ import { turnovers } from "@/lib/db/schema/turnovers";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { appUsers, roles, userRoles } from "@/lib/db/schema/identity";
 import { requireOrgId } from "@/features/auth/require-org";
+import { baliDate } from "@/features/availability/villa-availability";
 import { getTurnoverPolicy, type TurnoverPolicy } from "@/features/operations/turnover-policy";
 import type { TurnoverCard, TurnoverStatus } from "@/components/operations/turnover-board";
 
@@ -114,7 +115,7 @@ async function readTurnoverRows(
     .leftJoin(appUsers, eq(appUsers.id, turnovers.assigneeUserId))
     .where(
       and(
-        eq(turnovers.turnoverDate, sql`CURRENT_DATE`),
+        eq(turnovers.turnoverDate, baliDate()),
         eq(projects.organizationId, organizationId),
       ),
     )
@@ -147,13 +148,14 @@ async function deriveTodaysTurnovers(
   db: NonNullable<ReturnType<typeof getDb>>,
   organizationId: string,
 ): Promise<void> {
+  const today = baliDate();
   // TENANCY: only derive turnovers from this org's bookings (out_b + in_b
   // both scoped) so the INSERT can't seed cross-org rows.
   await db.execute(sql`
     INSERT INTO turnovers (villa_id, turnover_date, status, source_booking_id, next_booking_id, badge)
     SELECT
       out_b.villa_id,
-      CURRENT_DATE,
+      ${today}::date,
       'todo',
       out_b.id,
       in_b.id,
@@ -163,13 +165,13 @@ async function deriveTodaysTurnovers(
       SELECT b2.id
       FROM bookings b2
       WHERE b2.villa_id = out_b.villa_id
-        AND b2.check_in = CURRENT_DATE
+        AND b2.check_in = ${today}::date
         AND b2.status IN ('confirmed', 'checked_in')
         AND b2.organization_id = ${organizationId}::uuid
       ORDER BY b2.created_at
       LIMIT 1
     ) in_b ON true
-    WHERE out_b.check_out = CURRENT_DATE
+    WHERE out_b.check_out = ${today}::date
       AND out_b.status IN ('confirmed', 'checked_in', 'checked_out')
       AND out_b.organization_id = ${organizationId}::uuid
     ON CONFLICT (villa_id, turnover_date) DO NOTHING
@@ -226,7 +228,7 @@ export async function getCleanerWorkloads(
     .innerJoin(projects, eq(projects.id, villas.projectId))
     .where(
       and(
-        eq(turnovers.turnoverDate, sql`CURRENT_DATE`),
+        eq(turnovers.turnoverDate, baliDate()),
         eq(projects.organizationId, orgId),
       ),
     )

@@ -2,7 +2,9 @@ import "server-only";
 
 import { loadOrgMessagingCredentials } from "@/lib/messaging/org-credentials";
 import { sendOutboundMessage } from "@/lib/messaging/service";
-import type { MessagingChannel } from "@/lib/db/schema/messaging";
+import { isPlatformChannel, type MessagingChannel } from "@/lib/db/schema/messaging";
+import { queueMessage, whyNotOutgoing } from "@/lib/messaging/outgoing";
+import { getWorkTools } from "@/features/workspace/tools";
 import type { InboxKind } from "./inbox-pure";
 import { threadReplyTarget } from "./inbox-queries";
 
@@ -23,13 +25,20 @@ export const CHANNEL_LABEL: Record<string, string> = {
   email: "Email",
   sms: "SMS",
   internal_note: "Internal",
+  airbnb: "Airbnb",
+  booking_com: "Booking.com",
+  expedia: "Expedia",
+  agoda: "Agoda",
+  trip_com: "Trip.com",
+  vrbo: "Vrbo",
+  hotels_com: "Hotels.com",
   concierge: "Guest app chat",
   direct_booking: "Direct booking",
   owner: "Owner portal",
 };
 
 /** Can staff reply to this conversation, and through what? Org-scoped; the caller verified membership. */
-export async function replyInfo(org: string, kind: InboxKind, id: string, writable: boolean): Promise<ReplyInfo> {
+export async function replyInfo(org: string, kind: InboxKind, id: string, writable: boolean, platforms = false): Promise<ReplyInfo> {
   if (!writable) {
     return { canReply: false, via: "", note: "Your role cannot reply on this channel." };
   }
@@ -45,6 +54,10 @@ export async function replyInfo(org: string, kind: InboxKind, id: string, writab
   const target = await threadReplyTarget(org, id);
   if (!target) return { canReply: false, via: "", note: "This conversation has no channel to reply on." };
   const label = CHANNEL_LABEL[target.channel] ?? target.channel;
+  if (platforms && isPlatformChannel(target.channel)) {
+    const blocked = await whyNotOutgoing(org, id);
+    return { canReply: !blocked, via: label, note: blocked };
+  }
   if (!SENDABLE.includes(target.channel)) {
     return { canReply: false, via: label, note: `${label} conversations are read-only here.` };
   }
@@ -70,6 +83,10 @@ export async function sendThreadReply(
   senderUserId: string | null,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const target = await threadReplyTarget(org, threadId);
+  if (target && isPlatformChannel(target.channel) && (await getWorkTools(org)).guestInbox) {
+    const r = await queueMessage({ organizationId: org, threadId, text, senderUserId });
+    return r.ok ? { ok: true } : r;
+  }
   if (!target || !SENDABLE.includes(target.channel)) return { ok: false, error: "This conversation cannot be replied to here." };
   if (!target.recipient) return { ok: false, error: "No address stored for this contact." };
   const channel = target.channel as MessagingChannel;

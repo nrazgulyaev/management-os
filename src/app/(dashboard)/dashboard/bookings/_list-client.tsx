@@ -38,7 +38,8 @@ export interface BookingRowVM {
   checkIn: string;
   checkOut: string;
   nights: number;
-  grossUsdFormatted: string;
+  /** Null = this person does not see money. */
+  grossUsdFormatted: string | null;
   status: string;
 }
 
@@ -250,7 +251,7 @@ export function BookingsListClient({ rows, initialActive }: BookingsListClientPr
               <th>Channel</th>
               <th>Check-in</th>
               <th className="num">N</th>
-              <th className="num">Gross</th>
+              {rows.some((r) => r.grossUsdFormatted !== null) && <th className="num">Gross</th>}
               <th>Status</th>
             </tr>
           </thead>
@@ -302,7 +303,7 @@ export function BookingsListClient({ rows, initialActive }: BookingsListClientPr
                   </td>
                   <td className="mono text-[12px]">{fmtCheckIn(b.checkIn, today)}</td>
                   <td className="num">{b.nights}</td>
-                  <td className="num">{b.grossUsdFormatted}</td>
+                  {b.grossUsdFormatted !== null && <td className="num">{b.grossUsdFormatted}</td>}
                   <td>
                     <HandoffBadge tone={badge.tone}>{badge.label}</HandoffBadge>
                   </td>

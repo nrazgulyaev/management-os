@@ -78,6 +78,13 @@ const CHANNEL_LABEL: Record<MessagingChannel, string> = {
   email: "Email",
   sms: "SMS",
   internal_note: "Internal note",
+  airbnb: "Airbnb",
+  booking_com: "Booking.com",
+  expedia: "Expedia",
+  agoda: "Agoda",
+  trip_com: "Trip.com",
+  vrbo: "Vrbo",
+  hotels_com: "Hotels.com",
 };
 
 export type InboxDraftResult =

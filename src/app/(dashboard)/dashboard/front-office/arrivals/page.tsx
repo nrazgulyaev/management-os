@@ -7,6 +7,8 @@ import { getCheckinStatusMap, getGuestIdMap } from "@/features/checkins/queries"
 import { readinessBlocksCheckin } from "@/features/checkins/readiness";
 import { requireDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { getWorkTools } from "@/features/workspace/tools";
 import { guestIdReadinessForBookings } from "@/lib/identity-docs/core";
 import { GuestIdReview } from "@/components/front-office/guest-id-review";
 
@@ -45,6 +47,7 @@ export default async function ArrivalsPage({
     rows.map((r) => r.bookingId),
   );
   const dateStr = date.toISOString().slice(0, 10);
+  const registration = hasPermission(await getCurrentUserContext(), "bookings.write") && (await requireOrgId().then(getWorkTools).catch(() => null))?.stayTax;
 
   // KPI roll-ups — derived from the rows already fetched above.
   const readyCount = rows.filter((r) => r.readinessStatus === "ready").length;
@@ -67,6 +70,13 @@ export default async function ArrivalsPage({
           </div>
           <h1>Arrivals — {dateStr}</h1>
         </div>
+        {registration && (
+          <div className="actions">
+            <Link href={`/dashboard/front-office/registration?from=${dateStr}&to=${dateStr}`} className="btn btn-secondary btn-sm">
+              Guest registration
+            </Link>
+          </div>
+        )}
       </div>
 
       <p className="mt-3 mb-7 text-[15px] text-ink-3 max-w-[680px]">
