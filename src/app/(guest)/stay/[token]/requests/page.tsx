@@ -138,7 +138,7 @@ export default async function RequestsPage({
 
         <Link
           href={`${basePath}/concierge`}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-terra text-[#fff] text-[15px] font-semibold px-[22px] py-[15px] shadow-[0_6px_18px_rgba(196,88,60,0.28)]"
+          className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-accent text-[#fff] text-[15px] font-semibold px-[22px] py-[15px]"
         >
           <Plus className="w-[18px] h-[18px]" strokeWidth={2.4} />
           New request

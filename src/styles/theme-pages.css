@@ -714,3 +714,6 @@ h2.field-group { cursor: default; }
   :is([data-product="management"], [data-product="owner"], [data-product="development"]) .kpi { padding: 14px; min-width: 0; }
   :is([data-product="management"], [data-product="owner"], [data-product="development"]) .kpi .v { font-size: clamp(20px, 6.4vw, 28px); overflow-wrap: anywhere; }
 }
+
+/* Anything filled with the accent colour has white text. */
+:is([data-product="management"], [data-product="owner"], [data-product="development"], [data-product="guest"], .stay) .bg-accent:is(a, button, label, .text-ink-inverse, .text-inverted-fg, .text-surface, .text-paper) { color: #fff; }
