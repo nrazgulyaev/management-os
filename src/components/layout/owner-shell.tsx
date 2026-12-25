@@ -81,6 +81,10 @@ export function OwnerShell({
         personName={ownerContext.name}
         personMeta={`${ownerContext.villasCount} ${ownerContext.villasCount === 1 ? "villa" : "villas"}`}
         initials={ownerContext.initials}
+        personLinks={[
+          { href: "/owner/preferences", label: "Preferences" },
+          { href: "/owner/preferences/payout", label: "Payout account" },
+        ]}
         sections={SECTIONS}
         footer={<BrandFooter brand={brand} />}
         banner={

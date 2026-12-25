@@ -11,7 +11,7 @@
 
      Development family — [data-product="development"] (+ data-surface
                           "development-os" / "investor-portal")
-       "Limestone & olive": light stone canvas, Instrument Serif display,
+       "Limestone & olive": light stone canvas, Newsreader display,
        olive actions, brass signal, architecture photography.
 
    Both are light, soft and rounded — the families differ in hue, type
@@ -166,9 +166,9 @@
   --t-signal:      #B8862B;
   --t-sidebar:     #E5E6DD;
   --t-hero:        radial-gradient(120% 90% at 100% 0%, #7C8A52 0%, #4F5D2F 48%, #2C3519 100%);
-  --t-display:     var(--font-instrument), Georgia, serif;
+  --t-display:     var(--font-newsreader), Georgia, serif;
   --t-display-wt:  400;
-  --t-display-ls:  -0.005em;
+  --t-display-ls:  -0.02em;
 
   /* Management token names (shared components read these too) */
   --cream:        #EFEFE8;

@@ -31,12 +31,12 @@ export function ThinBars({ data, ariaLabel }: { data: BarDatum[]; ariaLabel: str
   const max = Math.max(...rows.map((r) => r.value), 0) || 1;
   const lastIdx = rows.length - 1;
   return (
-    <div>
+    <div className="flex flex-1 flex-col">
       <div
         role="img"
         aria-label={empty ? "No gross revenue recorded yet" : ariaLabel}
         className="relative flex items-stretch"
-        style={{ height: 200, gap: "clamp(4px,2vw,18px)", paddingTop: 30 }}
+        style={{ flex: "1 1 200px", minHeight: 200, gap: "clamp(4px,2vw,18px)", paddingTop: 30 }}
       >
         {rows.map((r, i) => {
           const h = Math.max(4, Math.round((r.value / max) * 100));
@@ -92,7 +92,7 @@ export function RevenueHero({
         : { background: "var(--t-line-soft)", color: "var(--t-ink-3)" };
   return (
     <section
-      className="min-w-0 flex flex-col gap-5"
+      className="min-w-0 h-full flex flex-col gap-5"
       style={{ background: "#fff", border: "1px solid var(--t-line)", borderRadius: 24, padding: "clamp(18px,3vw,28px)" }}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">

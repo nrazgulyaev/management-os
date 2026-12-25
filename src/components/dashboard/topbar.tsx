@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { DashboardIcon } from "./icons";
-import { SignOutButton } from "@/components/auth/sign-out-button";
+import { ProfileMenu } from "@/components/layout/profile-menu";
 
 /**
  * Sprint _handoff/ Task 5 — Management OS topbar.
@@ -32,6 +32,8 @@ interface TopbarProps {
   actions?: React.ReactNode;
   /** What the search opens on: names of things people look up. */
   searchLabel?: string;
+  /** Where "Settings" in the profile menu goes. */
+  settingsHref?: string;
 }
 
 export function DashboardTopbar({
@@ -42,6 +44,7 @@ export function DashboardTopbar({
   inboxHref = "/dashboard/notifications/inbox",
   actions,
   searchLabel = "Search villas, bookings, owners, guests",
+  settingsHref = "/dashboard/settings",
 }: TopbarProps) {
   return (
     <header className="topbar">
@@ -50,7 +53,7 @@ export function DashboardTopbar({
         className="topbar-find"
         onClick={() => window.dispatchEvent(new Event("arconique:open-command-palette"))}
       >
-        <DashboardIcon name="search" width={16} height={16} />
+        <span className="ico"><DashboardIcon name="search" width={17} height={17} /></span>
         <span className="txt">{searchLabel}</span>
         <span className="kbd">⌘K</span>
       </button>
@@ -59,23 +62,12 @@ export function DashboardTopbar({
         <Link
           href={inboxHref}
           aria-label={`Inbox · ${unreadCount} unread`}
-          className="relative p-1.5 text-ink-2 inline-flex"
+          className="topbar-bell"
         >
           <DashboardIcon name="bell" width={17} height={17} />
-          {unreadCount > 0 && (
-            <span className="absolute top-1 right-1 w-[7px] h-[7px] rounded-full bg-[var(--terra,var(--amber))]" />
-          )}
+          {unreadCount > 0 && <span className="dot" />}
         </Link>
-        <div className="flex items-center gap-2 pl-2 border-l border-line">
-          <div title={`${userName} · ${userRole}`} className="w-[30px] h-[30px] rounded-full bg-[linear-gradient(135deg,var(--gold,#BC9A5C),var(--terra,#C4583C))] flex items-center justify-center text-[var(--cream-warm,#FAF7F1)] text-[11px] font-medium">
-            {userInitials}
-          </div>
-          <div className="topbar-user-name flex flex-col leading-[1.1]">
-            <span className="text-[13px] font-medium">{userName}</span>
-            <span className="text-[10.5px] text-ink-3">{userRole}</span>
-          </div>
-          <SignOutButton variant="icon" className="ml-1 p-1.5 text-ink-3 hover:text-ink inline-flex transition-colors" />
-        </div>
+        <ProfileMenu name={userName} meta={userRole} initials={userInitials} links={[{ href: settingsHref, label: "Settings" }]} />
       </div>
     </header>
   );

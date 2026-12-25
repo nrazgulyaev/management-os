@@ -5,6 +5,7 @@
  */
 import * as React from "react";
 import Link from "next/link";
+import { Home } from "lucide-react";
 import { OwnerQuickActions } from "@/components/owner-portal/owner-quick-actions";
 import type { OwnerHome } from "@/features/owner-portal/get-home";
 import type { OwnerVillaOption } from "@/features/owner-portal/engagement-types";
@@ -168,12 +169,12 @@ export function OwnerHomeView({
 
       <p className="sr-only">{narrative}</p>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         {/* Left column */}
         <div className="flex flex-col gap-4 min-w-0">
           {/* 3. Upcoming stays */}
           <section style={{ ...CARD, padding: 20 }}>
-            <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+            <div className="flex items-start justify-between gap-3 mb-3">
               <div className="min-w-0">
                 <h2 className={SERIF} style={{ margin: 0, fontSize: 22 }}>Upcoming stays</h2>
                 <div style={{ fontSize: 12.5, color: MUTED, marginTop: 2 }}>Next 14 days · guest arrivals and your own stays</div>
@@ -219,8 +220,8 @@ export function OwnerHomeView({
           </section>
 
           {/* Monthly net chart */}
-          <section style={{ ...CARD, padding: 20 }}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
+          <section style={{ ...CARD, padding: 20 }} className="flex-1 flex flex-col">
+            <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className={SERIF} style={{ margin: 0, fontSize: 22 }}>Net to you by month</h2>
                 <div style={{ fontSize: 12.5, color: MUTED, marginTop: 2 }}>{hasBooked ? "Last 12 months of statements, and what is already booked" : "Last 12 months of statements"}</div>
@@ -234,8 +235,8 @@ export function OwnerHomeView({
                 <div
                   role="img"
                   aria-label={`Net to you by month: ${monthly.map((m) => `${m.label} ${barText(m)}`).join(", ")}`}
-                  className="flex items-end gap-1.5 mt-4"
-                  style={{ height: 150 }}
+                  className="flex flex-1 items-end gap-1.5 mt-4"
+                  style={{ minHeight: 150 }}
                 >
                   {monthly.map((m, i) => {
                     const last = i === latestIdx;
@@ -243,13 +244,13 @@ export function OwnerHomeView({
                     return (
                       <div key={m.monthIso} title={`${m.label}: ${barText(m)}`} className="flex-1 min-w-0 flex flex-col items-center justify-end gap-0.5 h-full">
                         {booked > 0 && (
-                          <div className="w-full" style={{ height: Math.max(4, (booked / maxNet) * 138), borderRadius: 8, background: BOOKED_FILL }} />
+                          <div className="w-full" style={{ height: `${Math.max(3, (booked / maxNet) * 97)}%`, borderRadius: 8, background: BOOKED_FILL }} />
                         )}
                         {(m.netUsd > 0 || booked === 0) && (
                           <div
                             className="w-full"
                             style={{
-                              height: Math.max(4, (Math.max(0, m.netUsd) / maxNet) * 140),
+                              height: `${Math.max(3, (Math.max(0, m.netUsd) / maxNet) * 98)}%`,
                               borderRadius: 8,
                               background: m.netUsd > 0 ? (last ? "var(--t-accent-fill, #C4583C)" : "var(--t-accent-soft, #EBC3B5)") : "var(--t-line, #E9DFCF)",
                             }}
@@ -285,65 +286,6 @@ export function OwnerHomeView({
             )}
           </section>
 
-          {/* Villas */}
-          <section style={{ ...CARD, padding: 20 }}>
-            <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-              <div className="min-w-0">
-                <h2 className={SERIF} style={{ margin: 0, fontSize: 22 }}>{home.villas.length === 1 ? "Your villa" : "Your villas"}</h2>
-                <div style={{ fontSize: 12.5, color: MUTED, marginTop: 2 }}>Occupancy and net to you this month</div>
-              </div>
-              <Link href="/owner/villas" className="inline-flex items-center min-h-[44px] text-[13px] hover:underline" style={{ color: "var(--t-accent)" }}>
-                All villas ({home.villas.length})
-              </Link>
-            </div>
-            {home.villas.length === 0 ? (
-              <p style={{ margin: 0, fontSize: 13.5, color: MUTED }}>
-                No villa ownership recorded. Contact your operator to confirm shares.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                {home.villas.map((v) => {
-                  const occ = Math.max(0, Math.min(100, v.occupancyPct));
-                  return (
-                    <Link
-                      key={v.id}
-                      href={v.href}
-                      className="flex gap-3 items-center min-w-0"
-                      style={{ border: "1px solid var(--t-line)", borderRadius: 18, padding: 12, color: "var(--t-ink)" }}
-                    >
-                      <div
-                        aria-hidden="true"
-                        className="w-[64px] h-[64px] shrink-0 bg-cover bg-center flex items-center justify-center text-white text-[12px] font-medium px-1 text-center"
-                        style={{
-                          borderRadius: 14,
-                          ...(v.imageUrl
-                            ? { backgroundImage: `url(${v.imageUrl})` }
-                            : { backgroundImage: "linear-gradient(135deg, var(--t-second), var(--t-accent-fill))" }),
-                        }}
-                      >
-                        {v.imageUrl ? null : v.code !== "—" ? v.code.slice(0, 6) : "V"}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="truncate" style={{ fontSize: 15, fontWeight: 500 }}>{v.name}</span>
-                          <span className="whitespace-nowrap" style={{ fontSize: 14, fontWeight: 500 }}>{v.netUsd > 0 ? fmtUsd(v.netUsd) : "—"}</span>
-                        </div>
-                        <div className="truncate" style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>
-                          {[v.code !== "—" ? v.code : null, v.location, v.bedrooms ? `${v.bedrooms} BR` : null].filter(Boolean).join(" · ")}
-                        </div>
-                        <div className="flex items-center gap-2 mt-2">
-                          <div className="flex-1 min-w-0 overflow-hidden" style={{ height: 8, borderRadius: 999, background: "var(--t-line-soft)" }}>
-                            <div style={{ height: "100%", width: `${occ}%`, borderRadius: 999, background: "var(--t-accent-fill)" }} />
-                          </div>
-                          <span className="whitespace-nowrap" style={{ fontSize: 11.5, color: MUTED }}>{occ}%</span>
-                        </div>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </section>
         </div>
 
         {/* Right column */}
@@ -381,35 +323,36 @@ export function OwnerHomeView({
             </div>
           </section>
 
-          {/* 5. Latest statement */}
-          <section style={{ ...CARD, padding: 20, background: pending ? "var(--t-accent-weak, #F8E6DD)" : "var(--t-paper)" }}>
-            <div style={{ fontSize: 12.5, color: MUTED }}>{pending ? "Waiting for your review" : "Statements"}</div>
-            <div className={SERIF} style={{ fontSize: 22, marginTop: 2 }}>
-              {pending ? pending.periodLabel : "All clear"}
+          {/* 5. Statements */}
+          <section className="soft-card" data-tint={pending ? "" : undefined}>
+            <div className="soft-head">
+              <div>
+                <h2>{pending ? pending.periodLabel : "Statements"}</h2>
+                <p>{pending ? "Waiting for your review" : "Nothing waits for your review"}</p>
+              </div>
+              <Link href="/owner/statements">All statements</Link>
             </div>
-            <div style={{ fontSize: 13, color: "var(--t-ink-3)", marginTop: 2 }}>
-              {pending ? `${pending.statementCode} · ${fmtUsd(pending.netUsd)} net` : "Nothing awaiting your review"}
-            </div>
-            <div className="flex flex-wrap gap-2 mt-3">
+            <div className="trio">
               {pending ? (
-                <>
-                  <Link href={pending.href} className="btn btn-primary btn-sm inline-flex items-center justify-center min-h-[44px]">
-                    Review statement
-                  </Link>
-                  <a href={`${pending.href}/pdf`} className="btn btn-sm inline-flex items-center justify-center min-h-[44px]" aria-label={`Download PDF of ${pending.periodLabel} statement`}>
-                    Download PDF
-                  </a>
-                </>
+                <div><small>Net to you</small><b>{fmtUsd(pending.netUsd)}</b></div>
               ) : (
-                <Link href="/owner/statements" className="btn btn-sm inline-flex items-center justify-center min-h-[44px]">
-                  All statements
-                </Link>
+                <div><small>{latest ? `Net in ${latestMonthName}` : "Last statement"}</small><b>{latest ? fmtUsd(latest.netUsd) : "—"}</b></div>
               )}
+              <div><small>Net in {year}</small><b>{fmtUsd(home.ytdNetUsd)}</b></div>
+              <div><small>Next one</small><b>{home.nextStatementLabel}</b></div>
             </div>
+            {pending && (
+              <div className="flex flex-wrap gap-2 mt-4">
+                <Link href={pending.href} className="btn btn-primary min-h-[44px]">Review statement</Link>
+                <a href={`${pending.href}/pdf`} className="btn btn-secondary min-h-[44px]" aria-label={`Download PDF of ${pending.periodLabel} statement`}>
+                  Download PDF
+                </a>
+              </div>
+            )}
           </section>
 
           {/* 4. Jungle suggestion: existing actions */}
-          <section className="tx-hero" style={{ borderRadius: 24, padding: 20, minWidth: 0 }}>
+          <section className={home.recentActivity.length === 0 ? "tx-hero flex-1" : "tx-hero"} style={{ borderRadius: 24, padding: 20, minWidth: 0 }}>
             <div style={{ fontSize: 12.5, opacity: 0.85 }}>Your villa, your calendar</div>
             <div className={SERIF} style={{ fontSize: 22, lineHeight: 1.2, marginTop: 4 }}>
               Plan a stay of your own, or talk to your manager
@@ -425,7 +368,7 @@ export function OwnerHomeView({
           </section>
 
           {/* Recent updates */}
-          <section style={{ ...CARD, padding: 20 }}>
+          <section style={{ ...CARD, padding: 20 }} className={home.recentActivity.length === 0 ? undefined : "flex-1"}>
             <h2 className={SERIF} style={{ margin: 0, fontSize: 22 }}>Recent updates</h2>
             <div style={{ fontSize: 12.5, color: MUTED, margin: "2px 0 8px" }}>From your operator</div>
             {home.recentActivity.length === 0 ? (
@@ -447,8 +390,44 @@ export function OwnerHomeView({
         </div>
       </div>
 
-      <section style={{ ...CARD, padding: 20 }}>
-        <h2 className={SERIF} style={{ margin: "0 0 14px", fontSize: 22 }}>Quick actions</h2>
+      {/* Villas */}
+      <section className="villa-band" aria-label={home.villas.length === 1 ? "Your villa" : "Your villas"}>
+        <div className="soft-head">
+          <div>
+            <h2>Your <em>{home.villas.length === 1 ? "villa" : "villas"}</em></h2>
+            <p>Occupancy and net to you this month</p>
+          </div>
+          <Link href="/owner/villas">All villas ({home.villas.length})</Link>
+        </div>
+        {home.villas.length === 0 ? (
+          <p className="soft-none">No villa ownership recorded. Contact your operator to confirm shares.</p>
+        ) : (
+          <div className="villa-grid">
+            {home.villas.map((v) => {
+              const occ = Math.max(0, Math.min(100, v.occupancyPct));
+              return (
+                <Link key={v.id} href={v.href} className="villa-shot" style={v.imageUrl ? { backgroundImage: `url(${JSON.stringify(v.imageUrl)})` } : undefined}>
+                  {!v.imageUrl && <Home className="none" width={54} height={54} strokeWidth={1} aria-hidden />}
+                  <span className="glass">
+                    <span className="line">
+                      <b>{v.name}</b>
+                      <b>{v.netUsd > 0 ? fmtUsd(v.netUsd) : "—"}</b>
+                    </span>
+                    <span className="line s">
+                      <span>{[v.location, v.bedrooms ? `${v.bedrooms} ${v.bedrooms === 1 ? "bedroom" : "bedrooms"}` : null].filter(Boolean).join(", ")}</span>
+                      <span>{occ}% booked</span>
+                    </span>
+                    <i aria-hidden><u style={{ width: `${occ}%` }} /></i>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="act-band" style={{ "--band": "url(/os/bands/villa-courtyard.webp)" } as React.CSSProperties}>
+        <h2>Quick <em>actions</em></h2>
         <OwnerQuickActions villas={villaOptions} />
       </section>
     </div>

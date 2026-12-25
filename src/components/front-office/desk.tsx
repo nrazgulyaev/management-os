@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalendarX2, Check, CreditCard, LogIn, LogOut, MessageCircle, RadioTower, Sparkles, Wallet, type LucideIcon } from "lucide-react";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { formatAge } from "@/features/inbox/inbox-pure";
 import { orderSections } from "@/features/front-office/desk-pure";
@@ -32,6 +33,23 @@ function cleaningWords(c: VillaCleaning): string {
     inspection: "waiting for inspection",
   };
   return `Cleaning ${step[c.status ?? "open"] ?? "not finished"}`;
+}
+
+const ICON: Record<string, LucideIcon> = {
+  arrivals: LogIn, departures: LogOut, cleaning: Sparkles, guests: MessageCircle,
+  channels: RadioTower, conflicts: CalendarX2, payments: CreditCard, unpaid: Wallet,
+};
+
+/** Two columns of about the same height, so that no card leaves a hole beside it. */
+function twoColumns<T extends { rows: unknown[] }>(sections: T[]): { s: T; order: number }[][] {
+  const cols: { s: T; order: number }[][] = [[], []];
+  const height = [0, 0];
+  sections.forEach((s, order) => {
+    const c = height[1] < height[0] ? 1 : 0;
+    cols[c].push({ s, order });
+    height[c] += 1 + Math.min(s.rows.length, SHOWN);
+  });
+  return cols.filter((c) => c.length > 0);
 }
 
 const open = (href: string, label: string) => (
@@ -119,7 +137,7 @@ export function DeskBoard({ desk, access, only }: { desk: Desk; access: DeskAcce
           />
         )}
         {open(`/dashboard/bookings/${a.bookingId}`, "Open booking")}
-        {a.notReady && c && cleaningButtons(c)}
+        {a.notReady && c && <div className="desk-acts line">{cleaningButtons(c)}</div>}
       </Row>
     );
   });
@@ -283,59 +301,72 @@ export function DeskBoard({ desk, access, only }: { desk: Desk; access: DeskAcce
       .sort((a, b) => (only ? only.indexOf(a.id as DeskSectionId) - only.indexOf(b.id as DeskSectionId) : 0)),
   );
 
+  // An empty list takes one line at the end instead of a card.
+  const quiet = sections.filter((s) => s.rows.length === 0 && !s.failed);
+  const busy = sections.filter((s) => !quiet.includes(s));
+
   return (
-    <section aria-label="Today's desk" className="mb-6">
+    <section aria-label="Today's desk" className="mb-4">
       {desk.staffFailed && (
         <p role="alert" className="text-[13px] text-danger">The cleaner list could not be loaded. Reload the page to assign.</p>
       )}
-      <div className="desk-grid grid gap-4 items-start xl:grid-cols-2">
-        {sections.map((s) => (
-          <div key={s.id} id={`desk-${s.id}`} className="scroll-mt-20 min-w-0">
-            <Card padding="none" overflowHidden className="desk-card">
-              <div className="desk-head">
-                <h2>{s.title}</h2>
-                {s.note && <HandoffBadge tone={s.id === "arrivals" ? "danger" : undefined}>{s.note}</HandoffBadge>}
-                <Link href={s.more}>
-                  View all
-                </Link>
-              </div>
-              {s.failed && (
-                <p role="alert" className="px-4 py-3 m-0 border-t border-line-soft text-[13px] text-danger">
-                  {s.rows.length > 0 ? "Part of this list could not be loaded." : "This could not be loaded."} Reload the page before you rely on it.
-                </p>
-              )}
-              {s.id === "cleaning" && access.assign && !desk.staffFailed && desk.staff.length === 0 && (
-                <p className="px-4 pb-3 m-0 text-[13px] text-ink-2">
-                  No cleaners to assign yet.{" "}
-                  <Link href="/dashboard/settings/team" className="inline-flex items-center min-h-[44px] text-accent underline">Add a housekeeper to the team</Link>
-                </p>
-              )}
-              {s.rows.length === 0 ? (
-                !s.failed && <p className="desk-empty">{s.empty}</p>
-              ) : (
-                <>
+      <div className="desk-cols">
+        {twoColumns(busy).map((col, i) => (
+          <div key={i} className="desk-col">
+            {col.map(({ s, order }) => {
+              const Icon = ICON[s.id];
+              return (
+                <div key={s.id} id={`desk-${s.id}`} className="desk-card" style={{ order }}>
+                  <div className="desk-head">
+                    <span className="tile" data-tone={s.urgent ? "danger" : undefined} aria-hidden><Icon width={18} height={18} /></span>
+                    <h2>{s.title}</h2>
+                    <span className="n">{s.rows.length}</span>
+                    {s.note && <HandoffBadge tone={s.id === "arrivals" ? "danger" : undefined}>{s.note}</HandoffBadge>}
+                    <Link href={s.more} aria-label={`View all: ${s.title}`}>View all</Link>
+                  </div>
+                  {s.failed && (
+                    <p role="alert" className="desk-say text-danger">
+                      {s.rows.length > 0 ? "Part of this list could not be loaded." : "This could not be loaded."} Reload the page before you rely on it.
+                    </p>
+                  )}
+                  {s.id === "cleaning" && access.assign && !desk.staffFailed && desk.staff.length === 0 && (
+                    <p className="desk-say">
+                      No cleaners to assign yet. <Link href="/dashboard/settings/team">Add a housekeeper to the team</Link>
+                    </p>
+                  )}
                   <ul>{s.rows.slice(0, SHOWN)}</ul>
                   {s.rows.length > SHOWN && (
-                    <details className="border-t border-line-soft">
-                      <summary className="px-6 min-h-[44px] flex items-center cursor-pointer text-[13px] text-accent">
-                        Show {s.rows.length - SHOWN} more
-                      </summary>
+                    <details>
+                      <summary>Show {s.rows.length - SHOWN} more</summary>
                       <ul>{s.rows.slice(SHOWN)}</ul>
                     </details>
                   )}
-                </>
-              )}
-            </Card>
+                </div>
+              );
+            })}
           </div>
         ))}
       </div>
+      {quiet.length > 0 && (
+        <ul className="desk-quiet" aria-label="Nothing to do here">
+          {quiet.map((s) => (
+            <li key={s.id} id={`desk-${s.id}`}>
+              <span className="tile" data-tone="ok" aria-hidden><Check width={16} height={16} /></span>
+              <span>
+                <Link href={s.more}>{s.title}</Link>
+                <small>{s.empty}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
 export function DeskSkeleton() {
   return (
-    <section aria-label="Today's desk" aria-busy className="mb-6">
+    <section aria-label="Today's desk" aria-busy className="mb-4">
       <Card className="p-4">
         <p className="m-0 text-[13px] text-ink-2">Loading today&apos;s arrivals, cleaning and messages…</p>
       </Card>

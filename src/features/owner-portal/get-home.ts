@@ -33,6 +33,7 @@ import {
   listMyStatements,
   listMyVillas,
 } from "@/features/owner-portal/owner-portal-queries";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { maskedGuestLabel } from "@/features/owner-portal/guest-privacy";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
@@ -278,6 +279,7 @@ async function readHome(ownerId: string): Promise<OwnerHome> {
     year: "numeric",
     month: "2-digit",
   }).format(today);
+  const heroUrls = await getVillaHeroUrls(villas.map((v) => v.villaId)).catch((): Record<string, string> => ({}));
   const booked = await readBooked(ownerId, bookedWindow(endMonthIso)).catch(() => []);
   const monthlyNet = withBooked(
     monthlyNetSeries(
@@ -322,7 +324,7 @@ async function readHome(ownerId: string): Promise<OwnerHome> {
       occupancyPct: Math.round(v.occupancyPct),
       netUsd: Number(v.mtdNetUsdMinor) / 100,
       location: v.projectName ?? undefined,
-      imageUrl: null,
+      imageUrl: heroUrls[v.villaId] ?? null,
     })),
     upcoming,
     recentActivity,

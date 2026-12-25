@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { Inbox } from "lucide-react";
-import { Card } from "@/components/dashboard/primitives";
 import { listRecentDigestsForTile } from "@/features/digests/queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * DAILY-DIGEST-SPRINT-1 P4.4 — "Recent digests" tile for both OS
@@ -16,67 +15,37 @@ export async function RecentDigestsTile({
   const digests = await listRecentDigestsForTile(3);
 
   return (
-    <Card className="p-5">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="display text-[16px] font-medium">Recent digests</h3>
-        <Link
-          href={basePath}
-          className="text-xs text-ink-tertiary hover:text-ink"
-        >
-          View all
-        </Link>
-      </div>
-
-      {digests.length === 0 ? (
-        <div className="py-6 text-center">
-          <Inbox
-            className="w-6 h-6 mx-auto text-ink-tertiary mb-2"
-            strokeWidth={1.5}
-          />
-          <p className="text-xs text-ink-tertiary">
-            Your daily digest will appear here each morning.
-          </p>
+    <section className="soft-card">
+      <div className="soft-head">
+        <div>
+          <h2>Recent digests</h2>
+          <p>A short summary every morning</p>
         </div>
+        <Link href={basePath}>View all</Link>
+      </div>
+      {digests.length === 0 ? (
+        <p className="soft-none">Your first digest will appear here tomorrow morning.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-line-soft -mx-2">
-          {digests.map((d) => (
-            <li key={d.id}>
-              <Link
-                href={`${basePath}/${d.id}`}
-                className="block px-2 py-2 hover:bg-muted/40 rounded-sm"
-              >
-                <div className="flex items-center gap-2">
-                  {!d.readAt && (
-                    <span
-                      className="w-1.5 h-1.5 rounded-full bg-accent shrink-0"
-                      aria-label="unread"
-                    />
-                  )}
-                  <span
-                    className={`text-sm ${d.readAt ? "text-ink-secondary" : "text-ink font-medium"} truncate flex-1`}
-                  >
-                    {d.title}
+        <ul className="soft-list">
+          {digests.map((d) => {
+            const at = new Date(d.createdAt);
+            return (
+              <li key={d.id}>
+                <Link href={`${basePath}/${d.id}`}>
+                  <span className="tile date" data-tone={d.readAt ? undefined : "new"} aria-hidden>
+                    <b>{at.toLocaleDateString("en-GB", { day: "numeric", timeZone: APP_TIME_ZONE })}</b>
+                    <i>{at.toLocaleDateString("en-GB", { month: "short", timeZone: APP_TIME_ZONE })}</i>
                   </span>
-                  <span className="text-[10px] text-ink-tertiary shrink-0">
-                    {timeAgoShort(d.createdAt)}
+                  <span className="t">
+                    <b>{d.title}</b>
+                    <small>{d.readAt ? "Read" : "New"}</small>
                   </span>
-                </div>
-              </Link>
-            </li>
-          ))}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
-    </Card>
+    </section>
   );
-}
-
-function timeAgoShort(iso: string): string {
-  const then = new Date(iso).getTime();
-  const seconds = Math.max(1, Math.floor((Date.now() - then) / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  const mins = Math.floor(seconds / 60);
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.floor(hours / 24)}d`;
 }

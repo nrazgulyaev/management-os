@@ -6,7 +6,7 @@
  * Colours come from theme tokens (--accent / --gold / --sage …) so the
  * charts follow theme-v2.css.
  */
-import { humanize, showDate } from "@/lib/display";
+import { showDate } from "@/lib/display";
 import * as React from "react";
 import type { CalendarVillaRow } from "@/features/bookings/bookings-cabinet-queries";
 import {
@@ -74,124 +74,6 @@ export function Sparkline({ values, label }: { values: number[]; label: string }
   );
 }
 
-/* ---------------- Area trend (hero chart) ---------------- */
-
-export function AreaTrend({
-  values,
-  labels,
-  lastValueLabel,
-  ariaLabel,
-  height = 200,
-  id,
-}: {
-  /** Unique per page — namespaces the SVG gradient ids. */
-  id: string;
-  values: number[];
-  labels: string[];
-  /** Formatted value shown in the tooltip on the last point. */
-  lastValueLabel: string;
-  ariaLabel: string;
-  height?: number;
-}) {
-  const w = 700;
-  const h = height;
-  const pad = 14;
-  const { line, area, points } = areaPaths(values, w, h, pad);
-  const last = points[points.length - 1];
-  const gid = `at-${id}`;
-  return (
-    <div className="relative">
-      <svg
-        role="img"
-        aria-label={ariaLabel}
-        viewBox={`0 0 ${w} ${h}`}
-        preserveAspectRatio="none"
-        style={{ width: "100%", height: h, display: "block", overflow: "visible" }}
-      >
-        <defs>
-          <linearGradient id={`${gid}f`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--accent)" stopOpacity="0.26" />
-            <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id={`${gid}s`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="var(--accent)" />
-            <stop offset="1" stopColor="var(--gold)" />
-          </linearGradient>
-        </defs>
-        {[1, 2, 3].map((g) => (
-          <line
-            key={g}
-            x1={0}
-            x2={w}
-            y1={(h * g) / 4}
-            y2={(h * g) / 4}
-            stroke="var(--line-soft)"
-            strokeDasharray="3 5"
-            vectorEffect="non-scaling-stroke"
-          />
-        ))}
-        <path d={area} fill={`url(#${gid}f)`} />
-        <path
-          d={line}
-          fill="none"
-          stroke={`url(#${gid}s)`}
-          strokeWidth={2.5}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
-        />
-        {last ? (
-          <line
-            x1={last.x}
-            x2={last.x}
-            y1={last.y}
-            y2={h}
-            stroke="var(--gold)"
-            strokeDasharray="2 4"
-            opacity={0.6}
-            vectorEffect="non-scaling-stroke"
-          />
-        ) : null}
-      </svg>
-      {last ? (
-        <>
-          <span
-            aria-hidden="true"
-            className="absolute rounded-full"
-            style={{
-              left: `calc(${(last.x / w) * 100}% - 5px)`,
-              top: last.y - 5,
-              width: 10,
-              height: 10,
-              background: "var(--gold)",
-              boxShadow: "0 0 0 6px color-mix(in srgb, var(--gold) 20%, transparent)",
-            }}
-          />
-          <span
-            className="absolute rounded-[10px] px-2.5 py-1.5 text-[12px] whitespace-nowrap"
-            style={{
-              // Sits to the left of the end-point dot so it never covers it.
-              right: 18,
-              top: Math.max(0, last.y - 22),
-              background: "var(--ink)",
-              color: "var(--inverted-fg, #fff)",
-              boxShadow: "0 10px 24px rgba(15,18,34,0.25)",
-            }}
-          >
-            <span className="block opacity-70">{labels[labels.length - 1]}</span>
-            <span className="block font-semibold">{lastValueLabel}</span>
-          </span>
-        </>
-      ) : null}
-      <div className="flex justify-between text-[11px] text-ink-tertiary mt-2">
-        {labels.map((l) => (
-          <span key={l}>{l}</span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /* ---------------- Ring gauge ---------------- */
 
 export function Ring({
@@ -249,7 +131,7 @@ export function Ring({
 
 /* ---------------- Channel split bar ---------------- */
 
-const SPLIT_COLORS = ["var(--accent)", "var(--gold)", "var(--sage)", "var(--data-terracotta)", "var(--data-stone)"];
+const SPLIT_COLORS = ["var(--accent)", "var(--gold)", "var(--sage)", "var(--data-stone)", "var(--accent-soft)"];
 
 export function ChannelSplit({ rows }: { rows: { channel: string; pctShare: number }[] }) {
   if (rows.length === 0) return null;
@@ -264,7 +146,7 @@ export function ChannelSplit({ rows }: { rows: { channel: string; pctShare: numb
                 className="w-2 h-2 rounded-[3px] shrink-0"
                 style={{ background: SPLIT_COLORS[i % SPLIT_COLORS.length] }}
               />
-              <span className="truncate">{humanize(r.channel)}</span>
+              <span className="truncate">{r.channel}</span>
             </span>
             <span className="font-medium">{r.pctShare}%</span>
           </div>
@@ -342,7 +224,7 @@ export function NightsGrid({
           {cells[ri].map((k, ci) => (
             <div
               key={days[ci].iso}
-              className="h-[26px] rounded-[6px] flex items-center justify-center font-bold text-ink-inverse"
+              className="h-[32px] rounded-[8px] flex items-center justify-center font-bold text-ink-inverse"
               style={{ background: CELL[k] }}
               title={k === "conflict" ? "Double booking" : undefined}
             >
