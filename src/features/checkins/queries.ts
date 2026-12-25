@@ -57,7 +57,6 @@ export interface GuestIdRecord {
   docType: string;
   fullName: string | null;
   nationality: string | null;
-  documentNumber: string | null;
   expiresAt: string | null;
   confidence: number;
 }
@@ -75,7 +74,6 @@ export async function getGuestIdMap(
       docType: guestIdDocuments.docType,
       fullName: guestIdDocuments.fullName,
       nationality: guestIdDocuments.nationality,
-      documentNumber: guestIdDocuments.documentNumber,
       expiresAt: guestIdDocuments.expiresAt,
       confidence: guestIdDocuments.confidence,
     })
@@ -88,7 +86,6 @@ export async function getGuestIdMap(
       docType: r.docType,
       fullName: r.fullName,
       nationality: r.nationality,
-      documentNumber: r.documentNumber,
       expiresAt: r.expiresAt,
       confidence: Number(r.confidence ?? "0"),
     };

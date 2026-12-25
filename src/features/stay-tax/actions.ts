@@ -13,6 +13,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { baliDate } from "@/features/availability/villa-availability";
+import { openDocumentNumber } from "@/features/checkins/document-number";
 import { encryptForStorage } from "@/features/security-baseline/crypto";
 import { getWorkTools } from "@/features/workspace/tools";
 import { parseMajorToMinor } from "@/lib/development/construction-money/cost-control-pure";
@@ -176,8 +177,12 @@ export async function saveGuestRegistrationAction(input: z.input<typeof guestSch
   if (!b) return no("Booking not found.");
   let number = g.idNumber.replace(/\s+/g, "");
   if (!number && g.useScannedNumber) {
-    const [scan] = await db.select({ n: guestIdDocuments.documentNumber }).from(guestIdDocuments).where(eq(guestIdDocuments.bookingId, b.id)).limit(1);
-    number = scan?.n?.replace(/\s+/g, "") ?? "";
+    const [scan] = await db.select({ documentNumber: guestIdDocuments.documentNumber, documentNumberEncrypted: guestIdDocuments.documentNumberEncrypted }).from(guestIdDocuments).where(eq(guestIdDocuments.bookingId, b.id)).limit(1);
+    try {
+      number = scan ? openDocumentNumber(scan) : "";
+    } catch {
+      return no("The scanned number could not be read. Type it in.");
+    }
   }
   if (number && number.length < 4) return no("The document number is too short.");
   const now = new Date();

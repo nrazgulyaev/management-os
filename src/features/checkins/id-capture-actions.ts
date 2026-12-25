@@ -10,6 +10,7 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import { uploadDocument } from "@/features/storage/storage-service";
 import { recordAuditEvent } from "@/features/audit/services";
+import { sealDocumentNumber } from "./document-number";
 import {
   run as runIdOcr,
   mimeToMediaType,
@@ -83,7 +84,18 @@ export async function captureGuestIdAction(
     ? await runIdOcr({ docType, imageBase64: bytes.toString("base64"), mediaType, organizationId: orgId })
     : { confidence: 0, raw: { error: "unsupported_mime" } as Record<string, unknown> };
 
-  const needsReview = out.confidence < CONFIDENCE_THRESHOLD;
+  // The scan is already stored and the guest is at the desk, so a missing key
+  // costs the number, not the check-in. It is never stored readable.
+  let number = sealDocumentNumber(null);
+  let sealFailed = false;
+  try {
+    number = sealDocumentNumber(out.documentNumber);
+  } catch {
+    sealFailed = true;
+    console.error("[id-capture] document number not saved: it could not be encrypted (SECURITY_ENCRYPTION_SECRET)");
+  }
+
+  const needsReview = sealFailed || out.confidence < CONFIDENCE_THRESHOLD;
   const now = new Date();
 
   // 3) upsert the extraction (one per booking)
@@ -94,7 +106,7 @@ export async function captureGuestIdAction(
     status: needsReview ? "pending_review" : "approved",
     fullName: out.name ?? null,
     nationality: out.nationality ?? null,
-    documentNumber: out.documentNumber ?? null,
+    ...number,
     expiresAt: out.expiresAt ?? null,
     confidence: String(out.confidence),
     raw: out.raw,

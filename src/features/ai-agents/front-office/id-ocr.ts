@@ -82,15 +82,20 @@ export async function run(input: IdOcrInput): Promise<IdOcrOutput> {
       timeoutMs: 30_000,
     });
 
-    const parsed = ExtractSchema.safeParse(JSON.parse(stripFences(resp.content)));
-    if (!parsed.success) {
-      return { confidence: 0, raw: { error: "parse_failed", content: resp.content.slice(0, 500) } };
+    // `raw` is stored as is, so it never carries the answer's text or the document number.
+    let answer: unknown = null;
+    try {
+      answer = JSON.parse(stripFences(resp.content));
+    } catch {
+      // The parser's message quotes the answer; parse_failed below says enough.
     }
-    const d = parsed.data;
+    const parsed = ExtractSchema.safeParse(answer);
+    if (!parsed.success) return { confidence: 0, raw: { error: "parse_failed" } };
+    const { documentNumber, ...d } = parsed.data;
     return {
       name: d.name ?? undefined,
       nationality: d.nationality ?? undefined,
-      documentNumber: d.documentNumber ?? undefined,
+      documentNumber: documentNumber ?? undefined,
       expiresAt: d.expiresAt ?? undefined,
       confidence: d.confidence ?? 0.7,
       raw: { ...d, model: resp.model },

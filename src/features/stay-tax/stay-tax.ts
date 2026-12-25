@@ -143,7 +143,7 @@ export async function registrationOfBooking(organizationId: string, bookingId: s
     })),
     /** What the desk already read from an ID scan. The number itself stays on the server. */
     scan: scan
-      ? { fullName: scan.fullName, nationality: scan.nationality, idType: scan.docType, numberLast4: scan.documentNumber?.slice(-4) ?? null }
+      ? { fullName: scan.fullName, nationality: scan.nationality, idType: scan.docType, numberLast4: scan.documentNumberLast4 ?? scan.documentNumber?.slice(-4) ?? null }
       : null,
     uploadedDocs: uploads.length,
   };

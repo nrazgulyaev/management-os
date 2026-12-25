@@ -169,7 +169,7 @@ export const checkins = pgTable(
  * Guest ID documents (Phase 3: passport OCR). The scan file lives in
  * `documents`; this row holds the id-ocr extraction + the human-in-the-loop
  * review status. confidence < 0.85 stays `pending_review` for manual override.
- * Migration 0119.
+ * Migration 0119. The number is written encrypted (0260).
  */
 export const guestIdDocuments = pgTable(
   "guest_id_documents",
@@ -184,7 +184,10 @@ export const guestIdDocuments = pgTable(
     status: text("status").notNull().default("pending_review"),
     fullName: text("full_name"),
     nationality: text("nationality"),
+    /** Plaintext from before 0260. Never write it; the nightly job empties it. */
     documentNumber: text("document_number"),
+    documentNumberEncrypted: text("document_number_encrypted"),
+    documentNumberLast4: text("document_number_last4"),
     expiresAt: text("expires_at"),
     confidence: numeric("confidence", { precision: 4, scale: 3 }).notNull().default("0"),
     raw: jsonb("raw"),

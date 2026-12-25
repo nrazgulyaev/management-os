@@ -29,7 +29,8 @@ export default async function IdentityRetentionPage() {
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
             How long uploaded ID documents are kept. A daily job deletes the files and marks the
             records deleted. Guest IDs default to 30 days after checkout; buyer and investor IDs
-            are kept until their account is closed unless you set a window.
+            are kept until their account is closed unless you set a window. Document numbers read
+            from a scan at the desk are stored encrypted and deleted with the guest IDs.
           </p>
           {!storageReady ? (
             <p className="text-[13px] text-warning mt-2 max-w-[680px]">
