@@ -7,3 +7,13 @@
  * villas, bookings and crews are. Safe to import from client components.
  */
 export const APP_TIME_ZONE = "Asia/Makassar";
+
+/** Today's date (YYYY-MM-DD) in the display timezone. */
+export function appToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: APP_TIME_ZONE }).format(now);
+}
+
+/** The current year in the display timezone. */
+export function appYear(now: Date = new Date()): number {
+  return Number(appToday(now).slice(0, 4));
+}

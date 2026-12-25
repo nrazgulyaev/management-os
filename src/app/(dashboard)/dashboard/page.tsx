@@ -591,7 +591,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
           {portfolio.length === 0 ? (
             <p className="soft-none">No projects with villas yet.</p>
           ) : (
-            <ul className="folio">
+            <ul className="folio" data-short={money ? undefined : ""}>
               {portfolio.map((p) => (
                 <li key={p.projectId}>
                   <div className="who">

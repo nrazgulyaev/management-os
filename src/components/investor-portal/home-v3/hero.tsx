@@ -17,8 +17,8 @@ interface HeroProps {
 export function HomeHero(p: HeroProps) {
   const tiles: { k: string; v: string }[] = [
     { k: "Committed", v: p.committed > 0n ? usdShort(p.committed) : "—" },
-    { k: "NAV share", v: p.navExposure > 0n ? usdShort(p.navExposure) : "—" },
-    { k: "Distributed", v: p.distributed > 0n ? usdShort(p.distributed) : "—" },
+    { k: "Worth today", v: p.navExposure > 0n ? usdShort(p.navExposure) : "—" },
+    { k: "Received", v: p.distributed > 0n ? usdShort(p.distributed) : "—" },
   ];
   if (p.avgProfitSharePct != null) {
     tiles.push({ k: "Avg profit share", v: `${p.avgProfitSharePct.toFixed(1)}%` });
@@ -49,7 +49,7 @@ export function HomeHero(p: HeroProps) {
           className="tx-glass inline-flex items-center rounded-full px-4 text-[13.5px] font-medium text-white"
           style={{ minHeight: 44 }}
         >
-          Read the Q-brief
+          Quarter report
         </Link>
       </div>
       <div className="flex flex-wrap items-end justify-between gap-5">
@@ -59,8 +59,8 @@ export function HomeHero(p: HeroProps) {
           </div>
           <h1
             id="inv-hero-h"
-            className="tx-serif m-0 mt-1"
-            style={{ fontSize: "clamp(40px,7vw,88px)", lineHeight: 0.98, overflowWrap: "anywhere" }}
+            className="tx-serif m-0 mt-2"
+            style={{ fontSize: "clamp(40px,7vw,88px)", lineHeight: 1.05, overflowWrap: "anywhere" }}
           >
             {p.drawn > 0n ? usdShort(p.drawn) : "$0"} <em>invested</em>
           </h1>
@@ -69,7 +69,7 @@ export function HomeHero(p: HeroProps) {
             {p.insight}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="hero-figs flex flex-wrap gap-2.5">
           {tiles.map((t) => (
             <div key={t.k} className="tx-glass rounded-[16px] px-4 py-3" style={{ minWidth: 112 }}>
               <div className="text-[12px]" style={{ opacity: 0.95 }}>{t.k}</div>

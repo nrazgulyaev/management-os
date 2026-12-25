@@ -46,22 +46,38 @@ const ROW_PX: Record<string, number> = { cleaning: 146, guests: 136, conflicts: 
 const cardPx = (s: { id: string; rows: unknown[] }) =>
   106 + (s.id === "unpaid" ? 76 : 0) + Math.min(s.rows.length, SHOWN) * (ROW_PX[s.id] ?? 79);
 
-/** The split into two columns with the least difference in height, so that no card leaves a hole beside it. */
-function twoColumns<T extends { id: string; rows: unknown[] }>(sections: T[]): { s: T; order: number }[][] {
-  const px = sections.map(cardPx);
+type Placed<T> = { s: T; order: number };
+
+/** The split into two columns with the least difference in height. */
+function bestSplit<T extends { id: string; rows: unknown[] }>(all: Placed<T>[]): { cols: Placed<T>[][]; gap: number } {
+  const px = all.map(({ s }) => cardPx(s));
   const total = px.reduce((sum, h) => sum + h, 0);
   let best = 0;
   let gap = Infinity;
   // At most seven lists, so every split is tried. The first list stays on the left.
-  for (let right = 0; right < 1 << sections.length; right += 2) {
+  for (let right = 0; right < 1 << all.length; right += 2) {
     const height = px.reduce((sum, h, i) => sum + (right & (1 << i) ? h : 0), 0);
     if (Math.abs(total - 2 * height) < gap) {
       gap = Math.abs(total - 2 * height);
       best = right;
     }
   }
+  return { cols: [all.filter((_, i) => !(best & (1 << i))), all.filter((_, i) => best & (1 << i))].filter((c) => c.length > 0), gap };
+}
+
+/** Taller holes than this are visible; one list then takes the whole width. */
+const MAX_GAP = 110;
+
+/** Lists in two columns of equal height; those that would leave a hole beside them go full width. */
+function arrange<T extends { id: string; rows: unknown[] }>(sections: T[]): { cols: Placed<T>[][]; wide: Placed<T>[] } {
   const all = sections.map((s, order) => ({ s, order }));
-  return [all.filter(({ order }) => !(best & (1 << order))), all.filter(({ order }) => best & (1 << order))].filter((c) => c.length > 0);
+  if (all.length < 2) return { cols: [], wide: all };
+  const whole = bestSplit(all);
+  if (whole.gap <= MAX_GAP) return { cols: whole.cols, wide: [] };
+  if (all.length === 2) return { cols: [], wide: all };
+  const tries = all.map((out) => ({ out, ...bestSplit(all.filter((x) => x !== out)) }));
+  const best = tries.reduce((a, b) => (b.gap < a.gap ? b : a));
+  return best.gap < whole.gap ? { cols: best.cols, wide: [best.out] } : { cols: whole.cols, wide: [] };
 }
 
 type Tone = "ok" | "warn" | "danger";
@@ -465,6 +481,7 @@ export function DeskBoard({ desk, access, only }: { desk: Desk; access: DeskAcce
   // Arrivals are photo cards across the page; the rest goes into two columns.
   const arriving = sections.find((s) => s.id === "arrivals" && !quiet.includes(s));
   const busy = sections.filter((s) => !quiet.includes(s) && s !== arriving);
+  const { cols, wide } = arrange(busy);
 
   const card = (s: (typeof sections)[number], order: number) => {
     const Icon = ICON[s.id];
@@ -506,11 +523,14 @@ export function DeskBoard({ desk, access, only }: { desk: Desk; access: DeskAcce
         <p role="alert" className="text-[13px] text-danger">The cleaner list could not be loaded. Reload the page to assign.</p>
       )}
       {arriving && <div className="mb-4">{card(arriving, 0)}</div>}
-      <div className="desk-cols">
-        {twoColumns(busy).map((col, i) => (
-          <div key={i} className="desk-col">{col.map(({ s, order }) => card(s, order))}</div>
-        ))}
-      </div>
+      {cols.length > 0 && (
+        <div className="desk-cols">
+          {cols.map((col, i) => (
+            <div key={i} className="desk-col">{col.map(({ s, order }) => card(s, order))}</div>
+          ))}
+        </div>
+      )}
+      {wide.length > 0 && <div className="desk-col desk-wide">{wide.map(({ s, order }) => card(s, order))}</div>}
       {quiet.length > 0 && (
         <ul className="desk-quiet" aria-label="Nothing to do here">
           {quiet.map((s) => (

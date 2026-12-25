@@ -4,7 +4,6 @@ import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Receipt } from "lucide-react";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { BuyerShell } from "@/components/buyer-portal/buyer-shell";
 import { getDb } from "@/lib/db/client";
@@ -16,7 +15,8 @@ import {
 } from "@/lib/db/schema/payment-processors";
 import { contractGroups, contractMilestones } from "@/lib/db/schema/sales";
 import { villas } from "@/lib/db/schema/projects";
-import { formatMoneyMinor } from "@/lib/money";
+import { SplitBar } from "@/components/portal/portal-blocks";
+import { PaymentDate, usd } from "@/components/buyer-portal/villa-blocks";
 import {
   getBuyerInvoices,
   type BuyerInvoice,
@@ -54,16 +54,17 @@ type VillaLadder = {
   milestones: MilestoneRow[];
 };
 
-const STATUS_PILL: Record<string, string> = {
-  paid: "bg-success-weak text-success border-success/40",
-  partially_paid: "bg-warning-weak text-warning border-warning/40",
-  overdue: "bg-danger-weak text-danger border-danger/40",
-  invoiced: "bg-muted text-ink-secondary border-line-soft",
-  pre_invoiced: "bg-muted text-ink-secondary border-line-soft",
-  pending: "bg-muted text-ink-secondary border-line-soft",
-  waived: "bg-muted text-ink-tertiary border-line-soft",
-  cancelled: "bg-muted text-ink-tertiary border-line-soft",
+const STATUS_LABEL: Record<string, string> = {
+  paid: "Paid",
+  partially_paid: "Partly paid",
+  overdue: "Overdue",
+  invoiced: "Invoiced",
+  waived: "Waived",
+  cancelled: "Cancelled",
 };
+
+/** Money that is asked for now, so its payment buttons are always in view. */
+const DUE_STATUSES = new Set(["invoiced", "partially_paid", "overdue"]);
 
 const PAYABLE_STATUSES = new Set([
   "pending",
@@ -73,18 +74,11 @@ const PAYABLE_STATUSES = new Set([
   "overdue",
 ]);
 
-const INVOICE_PILL: Record<BuyerInvoiceState, string> = {
-  paid: "bg-success-weak text-success border-success/40",
-  due: "bg-warning-weak text-warning border-warning/40",
-  overdue: "bg-danger-weak text-danger border-danger/40",
-  void: "bg-muted text-ink-tertiary border-line-soft line-through",
-};
-
 const INVOICE_LABEL: Record<BuyerInvoiceState, string> = {
   paid: "paid",
-  due: "due",
+  due: "to pay",
   overdue: "overdue",
-  void: "void",
+  void: "cancelled",
 };
 
 export default async function BuyerPaymentsPage() {
@@ -266,7 +260,7 @@ export default async function BuyerPaymentsPage() {
       <PortalHeading
         title="Payments"
         lead={<>Your installment schedule for each villa you are purchasing. Confirm a
-          payment once you have transferred the funds — our team reconciles it
+          payment once you have transferred the money, and our team checks it
           against the contract.</>}
       />
 
@@ -279,166 +273,86 @@ export default async function BuyerPaymentsPage() {
           <EmptyState variant="first-run" title="Your payment schedule has not been issued yet" body="It appears here once your contract milestones are set up." />
         </div>
       ) : (
-        <div className="space-y-6">
-          {ladders.map((ladder) => {
-            const expectedTotal = ladder.milestones.reduce(
-              (sum, m) => sum + m.expectedAmountUsdMinor,
-              0n,
-            );
-            const paidTotal = ladder.milestones.reduce(
-              (sum, m) => sum + m.paidAmountUsdMinor,
-              0n,
-            );
-            return (
-              <section
-                key={ladder.villaId}
-                className="rounded-lg border border-line-soft bg-surface"
-              >
-                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-5 py-4">
-                  <div>
-                    <h3 className="font-display text-lg tracking-wide text-ink">
-                      {ladder.villaLabel}
-                    </h3>
-                    <p className="text-xs text-ink-tertiary capitalize">
-                      {ladder.villaStatus.replace(/_/g, " ")}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-sm font-mono text-ink">
-                      {formatMoneyMinor(paidTotal, "USD")} /{" "}
-                      {formatMoneyMinor(expectedTotal, "USD")}
-                    </div>
-                    <div className="text-xs text-ink-tertiary">paid of total</div>
-                  </div>
-                </header>
-
-                {ladder.milestones.length === 0 ? (
-                  <div className="px-5 py-4 text-sm text-ink-tertiary">
-                    No installments scheduled yet.
-                  </div>
-                ) : (
-                  <ol className="divide-y divide-line-soft">
-                    {ladder.milestones.map((m) => {
-                      const pill =
-                        STATUS_PILL[m.status] ?? STATUS_PILL.pending;
-                      const payable = PAYABLE_STATUSES.has(m.status);
-                      const invoice = invoiceByMilestone.get(m.id);
-                      const receipt = receiptByMilestone.get(m.id);
-                      return (
-                        <li
-                          key={m.id}
-                          className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-xs text-ink-tertiary">
-                                {String(m.sequence).padStart(2, "0")}
-                              </span>
-                              <span className="text-sm text-ink">
-                                {m.name}
-                              </span>
-                              <span
-                                className={`text-[11px] px-2 py-0.5 rounded-full border capitalize ${pill}`}
-                              >
-                                {m.status.replace(/_/g, " ")}
-                              </span>
-                            </div>
-                            <div className="mt-1 text-xs text-ink-tertiary">
-                              {m.expectedDueDate
-                                ? `Due ${showDate(m.expectedDueDate)}`
-                                : "No due date"}
-                              {m.paidAmountUsdMinor > 0n &&
-                                m.status !== "paid" && (
-                                  <>
-                                    {" · "}
-                                    {formatMoneyMinor(
-                                      m.paidAmountUsdMinor,
-                                      "USD",
-                                    )}{" "}
-                                    paid so far
-                                  </>
-                                )}
-                              {m.status === "paid" && m.paidAt && (
-                                <>
-                                  {" · "}paid{" "}
-                                  {showDate(m.paidAt)}
-                                </>
-                              )}
-                            </div>
-                            {invoice && (
-                              <div className="mt-1.5 flex items-center gap-2">
-                                <span className="font-mono text-[11px] text-ink-secondary">
-                                  Invoice {invoice.invoiceNumber}
-                                </span>
-                                <span
-                                  className={`text-[11px] px-2 py-0.5 rounded-full border capitalize ${INVOICE_PILL[invoice.state]}`}
-                                >
-                                  {INVOICE_LABEL[invoice.state]}
-                                </span>
-                                <span className="text-[11px] text-ink-tertiary">
-                                  due {showDate(invoice.dueDate)}
-                                </span>
-                              </div>
-                            )}
-                            {receipt && (
-                              <Link
-                                href="/buyer-portal/documents"
-                                className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-success hover:underline"
-                              >
-                                <Receipt
-                                  className="h-3 w-3"
-                                  strokeWidth={1.75}
-                                />
-                                {receipt.receiptNumber
-                                  ? `Receipt ${receipt.receiptNumber}`
-                                  : "Payment receipt"}{" "}
-                                — view in Documents
-                              </Link>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-4">
-                            <div className="text-right">
-                              <div className="text-sm font-mono text-ink">
-                                {formatMoneyMinor(
-                                  m.expectedAmountUsdMinor,
-                                  "USD",
-                                )}
-                              </div>
-                            </div>
-                            {payable && (
-                              <div className="flex flex-wrap items-center justify-end gap-2">
-                                {m.onlinePayEnabled && (
-                                  <PayOnlineButton
-                                    milestoneId={m.id}
-                                    hasOpenCheckout={m.hasOpenCheckout}
-                                  />
-                                )}
-                                <MarkPaidButton milestoneId={m.id} />
-                              </div>
-                            )}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
-              </section>
-            );
-          })}
-        </div>
+        ladders.map((ladder) => {
+          const expected = ladder.milestones.reduce((sum, m) => sum + m.expectedAmountUsdMinor, 0n);
+          const paid = ladder.milestones.reduce((sum, m) => sum + m.paidAmountUsdMinor, 0n);
+          const left = expected > paid ? expected - paid : 0n;
+          const nextId = ladder.milestones.find((m) => PAYABLE_STATUSES.has(m.status))?.id;
+          return (
+            <section key={ladder.villaId} className="soft-card pay-card">
+              <SplitBar
+                title={ladder.villaLabel}
+                total={usd(expected)}
+                parts={[
+                  { label: "Paid", display: usd(paid), value: Number(paid), tone: "main" },
+                  { label: "Left to pay", display: usd(left), value: Number(left), tone: "rest" },
+                ]}
+              />
+              {ladder.milestones.length === 0 ? (
+                <p className="empty-note">No payments scheduled yet.</p>
+              ) : (
+                <ol className="soft-list">
+                  {ladder.milestones.map((m) => {
+                    const invoice = invoiceByMilestone.get(m.id);
+                    const receipt = receiptByMilestone.get(m.id);
+                    const actions = PAYABLE_STATUSES.has(m.status) && (
+                      <div className="pay-acts">
+                        {m.onlinePayEnabled && <PayOnlineButton milestoneId={m.id} hasOpenCheckout={m.hasOpenCheckout} />}
+                        <MarkPaidButton milestoneId={m.id} />
+                      </div>
+                    );
+                    const isNext = m.id === nextId;
+                    return (
+                      <li key={m.id} data-next={isNext ? "" : undefined}>
+                        <PaymentDate dueDate={m.expectedDueDate} late={m.status === "overdue"} />
+                        <div className="desk-main">
+                          <span className="desk-title">{m.name}</span>
+                          <span className="desk-note">
+                            {m.status === "paid" && m.paidAt
+                              ? `Paid on ${showDate(m.paidAt)}`
+                              : m.expectedDueDate ? `Due ${showDate(m.expectedDueDate)}` : "No due date"}
+                            {m.paidAmountUsdMinor > 0n && m.status !== "paid" && `, ${usd(m.paidAmountUsdMinor)} paid so far`}
+                          </span>
+                          {invoice && (
+                            <span className="desk-note">
+                              Invoice {invoice.invoiceNumber}, {INVOICE_LABEL[invoice.state]}
+                              {invoice.state !== "paid" && invoice.state !== "void" && ` by ${showDate(invoice.dueDate)}`}
+                            </span>
+                          )}
+                          {receipt && (
+                            <Link href="/buyer-portal/documents" className="desk-note underline">
+                              {receipt.receiptNumber ? `Receipt ${receipt.receiptNumber}` : "Payment receipt"}
+                            </Link>
+                          )}
+                          {(isNext || DUE_STATUSES.has(m.status)) ? actions : actions && (
+                            <details className="pay-early"><summary>Pay early</summary>{actions}</details>
+                          )}
+                        </div>
+                        <span className="pay-sum">
+                          <b className="desk-sum">{usd(m.expectedAmountUsdMinor)}</b>
+                          <small>{isNext && !DUE_STATUSES.has(m.status) ? "Next to pay" : (STATUS_LABEL[m.status] ?? "Later")}</small>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </section>
+          );
+        })
       )}
 
-      <p className="text-xs text-ink-tertiary">
+      <p className="text-[13.5px] text-ink-tertiary">
         {onlinePayOrgIds.size > 0 ? (
           <>
             “Pay online” opens a secure checkout (QRIS, e-wallets, bank
-            virtual accounts — processed by Xendit, charged in IDR at your
+            virtual accounts; processed by Xendit, charged in IDR at your
             contract rate). You can also transfer via the instructions in
             your contract and confirm with “Mark as paid”.
           </>
         ) : (
           <>
-            Online payment rails are not enabled for your project yet. For
+            Online payment is not switched on for your project yet. For
             now, please transfer via the instructions in your contract and
             confirm here.
           </>

@@ -2,7 +2,6 @@ import { humanize } from "@/lib/display";
 import "server-only";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { DayCards, DayCardsSkeleton } from "@/components/front-office/day-cards";
 import { WeekBoard } from "@/components/front-office/week-board";
 import { DeskBoard, DeskSkeleton } from "@/components/front-office/desk";
@@ -15,6 +14,8 @@ import { listLowStockItems } from "@/features/inventory/services";
 import { listPurchaseRequests } from "@/features/procurement/services";
 import type { DeskSectionId, RoleHome } from "@/features/workspace/role-home";
 import { baliGreeting, baliToday } from "@/lib/greeting";
+import { formatMoneyMinor } from "@/lib/money";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export async function deskAccess(ctx: CurrentUserContext): Promise<DeskAccess> {
   return {
@@ -159,60 +160,88 @@ function loadStock(ctx: CurrentUserContext) {
 
 async function StockFigures({ stock }: { stock: ReturnType<typeof loadStock> }) {
   const [low, requests] = await stock;
+  const soon = requests?.filter((r) => r.requiredBy && r.requiredBy <= inDays(7)).length;
   return (
     <>
-      <GlassStat label="Running out" value={low?.length ?? "?"} />
-      <GlassStat label="Open requests" value={requests?.length ?? "?"} />
+      <GlassStat label="Running out" value={low?.length ?? "?"} sub="below the minimum" />
+      <GlassStat label="Open requests" value={requests?.length ?? "?"} sub={soon ? `${soon} needed within a week` : "none needed this week"} />
+      <GlassStat label="Waiting for approval" value={requests?.filter((r) => r.status === "submitted").length ?? "?"} sub="sent, not approved yet" />
     </>
   );
 }
 
+const inDays = (n: number) => new Intl.DateTimeFormat("en-CA", { timeZone: APP_TIME_ZONE }).format(Date.now() + n * 86_400_000);
+const count = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
+
+function RequiredBy({ iso }: { iso: string | null }) {
+  if (!iso) return <span className="desk-date" aria-hidden><b>?</b></span>;
+  const [d, m] = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`)).split(" ");
+  return <span className="desk-date" data-tone={iso <= inDays(3) ? "danger" : undefined} aria-hidden><b>{d}</b>{m}</span>;
+}
+
 async function StockLists({ stock }: { stock: ReturnType<typeof loadStock> }) {
   const [low, requests] = await stock;
-  const lists = [
-    {
-      title: "Running out",
-      all: "/dashboard/inventory/items",
-      empty: "Every item is above its minimum.",
-      rows: low?.map((i) => ({ id: i.id, href: `/dashboard/inventory/items/${i.id}`, name: i.name, note: i.sku, state: null })),
-    },
-    {
-      title: "Open purchase requests",
-      all: "/dashboard/procurement/requests",
-      empty: "No request is waiting.",
-      rows: requests?.map((r) => ({
-        id: r.id, href: `/dashboard/procurement/requests/${r.id}`, name: r.title,
-        note: [r.requestedByName, r.requiredBy && `needed by ${r.requiredBy}`].filter(Boolean).join(" · "), state: r.status,
-      })),
-    },
-  ];
+  // The emptiest shelf first.
+  const items = low && [...low].sort((a, b) => a.totalStock / (a.reorderPoint || 1) - b.totalStock / (b.reorderPoint || 1));
+  const byDate = requests && [...requests].sort((a, b) => (a.requiredBy ?? "9999").localeCompare(b.requiredBy ?? "9999"));
+  const failed = <p role="alert" className="soft-none text-danger">This could not be loaded. Reload the page.</p>;
   return (
-    <div className="grid gap-4 items-start xl:grid-cols-2">
-      {lists.map((l) => (
-        <Card key={l.title} padding="none" overflowHidden className="desk-card">
-          <div className="desk-head">
-            <h2>{l.title}</h2>
-            <Link href={l.all}>View all</Link>
+    <div className="bento">
+      <section className="soft-card">
+        <div className="soft-head">
+          <div>
+            <h2>Running <em>out</em></h2>
+            <p>What is left, against the minimum</p>
           </div>
-          {!l.rows ? (
-            <p role="alert" className="desk-empty text-danger">This could not be loaded. Reload the page.</p>
-          ) : l.rows.length === 0 ? (
-            <p className="desk-empty">{l.empty}</p>
-          ) : (
-            <ul>
-              {l.rows.slice(0, 8).map((r) => (
-                <li key={r.id} className="desk-row">
-                  <div>
-                    <Link href={r.href} className="desk-title">{r.name}</Link>
-                    {r.note && <div className="desk-note">{r.note}</div>}
-                  </div>
-                  {r.state && <HandoffBadge tone={r.state === "approved" ? "ok" : "warn"}>{humanize(r.state)}</HandoffBadge>}
+          <Link href="/dashboard/inventory/items">View all</Link>
+        </div>
+        {!items ? failed : items.length === 0 ? (
+          <p className="soft-none">Every item is above its minimum.</p>
+        ) : (
+          <ul className="stock-grid">
+            {items.slice(0, 6).map((i) => {
+              const min = i.reorderPoint ?? 0;
+              const pct = min > 0 ? Math.max(0, Math.min(100, (i.totalStock / min) * 100)) : 0;
+              return (
+                <li key={i.id}>
+                  <Link href={`/dashboard/inventory/items/${i.id}`} data-tone={pct < 35 ? "danger" : undefined}>
+                    <span className="nm"><b>{i.name}</b>{i.categoryName ?? i.sku}</span>
+                    <span className="lv"><b>{count(i.totalStock)}</b> of {count(min)} {i.unit}</span>
+                    <span className="bar" aria-hidden><i style={{ width: `${Math.max(pct, 2)}%` }} /></span>
+                    <span className="od">{i.reorderQuantity ? `Usual order: ${count(i.reorderQuantity)} ${i.unit}` : "No usual order set"}</span>
+                  </Link>
                 </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      ))}
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      <section className="desk-card desk-wide-list">
+        <div className="desk-head">
+          <h2>Open purchase requests</h2>
+          {byDate && <span className="n">{byDate.length}</span>}
+          <Link href="/dashboard/procurement/requests">View all</Link>
+        </div>
+        {!byDate ? <div className="px-[22px] pb-4">{failed}</div> : byDate.length === 0 ? (
+          <p className="soft-none px-[22px] pb-4">No request is waiting.</p>
+        ) : (
+          <ul>
+            {byDate.slice(0, 8).map((r) => (
+              <li key={r.id} className="desk-row" data-link="">
+                <RequiredBy iso={r.requiredBy} />
+                <div className="desk-main">
+                  <div className="desk-title"><Link href={`/dashboard/procurement/requests/${r.id}`}>{r.title}</Link></div>
+                  <div className="desk-note">
+                    <span className="desk-state" data-tone={r.status === "approved" ? "ok" : "warn"}>{humanize(r.status)}</span>
+                    <span>{[r.requestedByName, r.projectName, r.requiredBy ? null : "no date set"].filter(Boolean).join(" · ")}</span>
+                  </div>
+                </div>
+                {r.totalEstimatedMinor !== null && <span className="desk-sum">{formatMoneyMinor(r.totalEstimatedMinor, r.currency ?? "IDR")}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

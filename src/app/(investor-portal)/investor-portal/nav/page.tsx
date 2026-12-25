@@ -1,84 +1,50 @@
-import { showDate } from "@/lib/display";
 import { redirect } from "next/navigation";
-import { SectionHeading, Card } from "@/components/dashboard/primitives";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { PortalHeading } from "@/components/layout/portal-page-header";
+import { NavCard } from "@/components/investor-portal/home-v3/sections";
+import { CardHead, DateTile } from "@/components/portal/portal-blocks";
 import { getCurrentInvestorContext } from "@/features/investor-portal/investor-context";
+import { lastChangePct, usdShort } from "@/features/investor-portal/investor-home-math";
 import { getNavSeries } from "@/features/investor-portal/investor-portal-queries";
+import { showDate } from "@/lib/display";
 
 export const metadata = { title: "NAV history" };
 export const dynamic = "force-dynamic";
-
-function fmtUsd(minor: bigint): string {
-  const v = Number(minor) / 100;
-  if (v >= 1_000_000) return `$${(v / 1_000_000).toFixed(2)}M`;
-  if (v >= 1_000) return `$${(v / 1_000).toFixed(0)}K`;
-  return `$${Math.round(v)}`;
-}
 
 export default async function NavPage() {
   const ctx = await getCurrentInvestorContext();
   if (!ctx) redirect("/dashboard/investors");
   const series = await getNavSeries(ctx.investorId).catch(() => []);
-  const max = Math.max(0, ...series.map((p) => Number(p.totalNavUsdMinor)));
+  const values = series.map((p) => p.totalNavUsdMinor);
 
   return (
-    <div className="flex flex-col gap-10">
-      <SectionHeading
-        title="NAV · your share"
-        subtitle="Quarter-end snapshots of net asset value, weighted by your commitment in each project."
+    <div className="flex flex-col gap-5">
+      <PortalHeading
+        title="Value of your share"
+        lead="Net asset value at the end of each quarter, by the size of your commitment in each project."
       />
-      <Card style={{ padding: 20 }}>
-        <h2 className="portal-h2">
-          Per quarter
-        </h2>
-        {series.length === 0 ? (
-          <p className="empty-note">No NAV snapshots yet.</p>
-        ) : (
-          <>
-            <div className="flex items-end gap-2 h-40">
-              {series.map((p, i) => {
-                const h = max > 0 ? (Number(p.totalNavUsdMinor) / max) * 130 : 0;
-                return (
-                  <div key={p.quarterEndDate} className="flex-1 flex flex-col items-center gap-2">
-                    <span className="text-[10px] font-mono text-ink-tertiary">{fmtUsd(p.totalNavUsdMinor)}</span>
-                    <div className="w-full flex items-end h-full justify-center">
-                      <div
-                        style={{
-                          width: "100%",
-                          height: `${Math.max(h, 2)}px`,
-                          background: i === series.length - 1 ? "var(--terra)" : "var(--forest)",
-                          borderRadius: "3px 3px 0 0",
-                        }}
-                      />
-                    </div>
-                    <span className="text-[10px] font-mono text-ink-tertiary">{p.quarterLabel}</span>
-                  </div>
-                );
-              })}
-            </div>
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Quarter end</TH>
-                  <TH>Period</TH>
-                  <TH className="text-right">Your NAV share</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {[...series].reverse().map((p) => (
-                  <TR key={p.quarterEndDate}>
-                    <TD className="font-mono text-sm">{showDate(p.quarterEndDate)}</TD>
-                    <TD>{p.quarterLabel}</TD>
-                    <TD className="text-right font-mono tabular-nums text-ink">
-                      {fmtUsd(p.totalNavUsdMinor)}
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          </>
-        )}
-      </Card>
+      <NavCard nav={series} navShare={values[values.length - 1] ?? 0n} changePct={lastChangePct(values)} />
+      {series.length > 0 && (
+        <section className="soft-card">
+          <CardHead title={<>Quarter by <em>quarter</em></>} note="The newest first" />
+          <ul className="soft-list pairs">
+            {series
+              .map((p, i) => ({ ...p, change: lastChangePct(values.slice(0, i + 1)) }))
+              .reverse()
+              .map((p) => (
+                <li key={p.quarterEndDate}>
+                  <DateTile iso={p.quarterEndDate} />
+                  <span className="desk-main">
+                    <span className="desk-title">{p.quarterLabel}</span>
+                    <span className="desk-note">
+                      {p.change === null ? `Valued on ${showDate(p.quarterEndDate)}` : `${p.change >= 0 ? "Up" : "Down"} ${Math.abs(p.change).toFixed(1)}% on the quarter before`}
+                    </span>
+                  </span>
+                  <span className="desk-sum">{usdShort(p.totalNavUsdMinor)}</span>
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

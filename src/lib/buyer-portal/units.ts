@@ -1,7 +1,8 @@
 import "server-only";
 
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
+import { mapPoolAll } from "@/lib/db/map-pool";
 import { buyerUnitAssignments, buyerProgressReports } from "@/lib/db/schema/buyers";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { villaPhotos, type VillaPhotoKind } from "@/lib/db/schema/villa-photos";
@@ -77,6 +78,22 @@ export interface BuyerUnitMoney {
   expectedUsdMinor: bigint;
   milestoneCount: number;
   paidMilestoneCount: number;
+  /** Every installment, in the order it falls due. */
+  schedule: BuyerUnitInstallment[];
+}
+
+export interface BuyerUnitInstallment {
+  id: string;
+  name: string;
+  status: string;
+  dueDate: string | null;
+  amountUsdMinor: bigint;
+  paidUsdMinor: bigint;
+}
+
+/** The next installment that still needs money, or null. */
+export function nextInstallment(schedule: BuyerUnitInstallment[]): BuyerUnitInstallment | null {
+  return schedule.find((m) => !["paid", "waived", "cancelled"].includes(m.status)) ?? null;
 }
 
 export interface BuyerUnitDetail {
@@ -270,6 +287,8 @@ export async function loadBuyerUnitDetail(
     .where(
       and(
         eq(buyerProgressReports.projectId, row.projectId),
+        // Never a report about another buyer's unit.
+        or(isNull(buyerProgressReports.unitId), eq(buyerProgressReports.unitId, unitId)),
         eq(buyerProgressReports.status, "published"),
       ),
     )
@@ -310,18 +329,23 @@ export async function loadBuyerUnitDetail(
     expectedUsdMinor: 0n,
     milestoneCount: 0,
     paidMilestoneCount: 0,
+    schedule: [],
   };
 
   if (groups.length > 0) {
     const groupIds = groups.map((g) => g.id);
     const mRows = await db
       .select({
+        id: contractMilestones.id,
+        name: contractMilestones.name,
+        dueDate: contractMilestones.expectedDueDate,
         status: contractMilestones.status,
         expectedAmountUsdMinor: contractMilestones.expectedAmountUsdMinor,
         paidAmountUsdMinor: contractMilestones.paidAmountUsdMinor,
       })
       .from(contractMilestones)
-      .where(inArray(contractMilestones.contractGroupId, groupIds));
+      .where(inArray(contractMilestones.contractGroupId, groupIds))
+      .orderBy(asc(contractMilestones.expectedDueDate), asc(contractMilestones.sequence));
 
     let paid = 0n;
     let expected = 0n;
@@ -337,6 +361,14 @@ export async function loadBuyerUnitDetail(
       expectedUsdMinor: expected,
       milestoneCount: mRows.length,
       paidMilestoneCount: paidCount,
+      schedule: mRows.map((m) => ({
+        id: m.id,
+        name: m.name,
+        status: m.status,
+        dueDate: m.dueDate,
+        amountUsdMinor: m.expectedAmountUsdMinor,
+        paidUsdMinor: m.paidAmountUsdMinor,
+      })),
     };
   }
 
@@ -384,4 +416,20 @@ export async function loadBuyerUnitDetail(
     photos,
     money,
   };
+}
+
+/** Every villa of the buyer that is visible in the portal, oldest first. */
+export async function listBuyerUnits(buyerId: string): Promise<BuyerUnitDetail[]> {
+  const db = getDb();
+  if (!db) return [];
+  const rows = await db
+    .select({ unitId: buyerUnitAssignments.unitId })
+    .from(buyerUnitAssignments)
+    .where(and(eq(buyerUnitAssignments.buyerId, buyerId), eq(buyerUnitAssignments.isVisibleInPortal, true)))
+    .orderBy(asc(buyerUnitAssignments.assignedAt));
+  const units = await mapPoolAll(
+    [...new Set(rows.map((r) => r.unitId))].map((id) => () => loadBuyerUnitDetail(buyerId, id)),
+    2,
+  );
+  return units.filter((u): u is BuyerUnitDetail => u !== null);
 }

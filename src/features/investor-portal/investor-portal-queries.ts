@@ -3,6 +3,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
+import { APP_TIME_ZONE, appToday } from "@/lib/timezone";
 
 /**
  * Sprint INVESTOR-CABINET — Investor portal read aggregates.
@@ -185,7 +186,7 @@ export async function getCapitalLedger(
               (SELECT SUM(committed_amount_usd_minor) FROM capital_commitments
                 WHERE project_id = d.project_id AND status = 'active'))::text AS amount_usd,
              p.name                                   AS project_name,
-             ('Distribution · ' || d.distribution_type) AS narrative
+             ('Distribution · ' || replace(d.distribution_type, '_', ' ')) AS narrative
         FROM distributions d
         JOIN capital_commitments c ON c.project_id = d.project_id AND c.investor_id = ${investorId}::uuid
         LEFT JOIN projects p ON p.id = d.project_id
@@ -392,7 +393,7 @@ export async function getInvestorQuarterNarrative(
   return {
     quarterEndDate: all[0].quarter_end,
     notes: all.map((r) => ({
-      projectName: r.project_name,
+      projectName: r.project_name?.replace(/^\[DEMO\] /, "") ?? null,
       note: (r.snapshot_notes ?? "").trim(),
     })),
   };
@@ -405,6 +406,8 @@ export interface DistributionRecord {
   effectiveDate: string;
   shareUsdMinor: bigint;
   status: string;
+  /** False while the split between investors is not fixed yet: the share is an estimate. */
+  allocated: boolean;
 }
 
 export async function getInvestorDistributions(
@@ -422,6 +425,7 @@ export async function getInvestorDistributions(
     effective_date: string;
     share_usd: string;
     status: string;
+    allocated: boolean;
   }>(sql`
     SELECT d.id::text                              AS id,
            p.name                                   AS project_name,
@@ -433,7 +437,8 @@ export async function getInvestorDistributions(
               (SELECT SUM(committed_amount_usd_minor) FROM capital_commitments
                 WHERE project_id = d.project_id AND status = 'active'))::text
            )                                       AS share_usd,
-           d.status                                 AS status
+           d.status                                 AS status,
+           (a.id IS NOT NULL)                       AS allocated
       FROM distributions d
       JOIN capital_commitments c ON c.project_id = d.project_id
        AND c.investor_id = ${investorId}::uuid
@@ -451,6 +456,7 @@ export async function getInvestorDistributions(
     effective_date: string;
     share_usd: string;
     status: string;
+    allocated: boolean;
   }>(rows).map((r) => ({
     distributionId: r.id,
     projectName: r.project_name?.replace(/^\[DEMO\] /, "") ?? null,
@@ -458,6 +464,56 @@ export async function getInvestorDistributions(
     effectiveDate: r.effective_date,
     shareUsdMinor: BigInt(Math.round(Number(r.share_usd || 0))),
     status: r.status,
+    allocated: r.allocated,
+  }));
+}
+
+export interface UpcomingCall {
+  id: string;
+  projectName: string | null;
+  dueDate: string;
+  amountUsdMinor: bigint;
+  overdue: boolean;
+  /** The page where the investor confirms the transfer, when the call has one. */
+  href: string;
+}
+
+/**
+ * Capital still to be paid in: issued calls with an unpaid remainder, plus
+ * requested drawdowns that are not tied to such a call.
+ */
+export async function getUpcomingCalls(investorId: string): Promise<UpcomingCall[]> {
+  const db = getDb();
+  if (!db) return [];
+  type Row = { id: string; source: string; project_name: string | null; due_date: string; amount: string };
+  const rows = await db.execute<Row>(sql`
+    SELECT a.id::text AS id, 'call' AS source, p.name AS project_name,
+           (c.due_at AT TIME ZONE ${APP_TIME_ZONE})::date::text AS due_date,
+           round((a.allocated_usd - coalesce(a.received_usd, 0)) * 100)::text AS amount
+      FROM capital_call_allocations a
+      JOIN capital_calls c ON c.id = a.call_id
+      LEFT JOIN projects p ON p.id = c.project_id
+     WHERE a.investor_id = ${investorId}::uuid
+       AND c.status IN ('issued', 'partial')
+       AND a.allocated_usd > coalesce(a.received_usd, 0)
+    UNION ALL
+    SELECT d.id::text, 'drawdown', p.name, d.due_date::text, d.amount_usd_minor::text
+      FROM capital_drawdowns d
+      JOIN capital_commitments cc ON cc.id = d.commitment_id
+      LEFT JOIN projects p ON p.id = cc.project_id
+     WHERE cc.investor_id = ${investorId}::uuid
+       AND d.status IN ('requested', 'overdue')
+       AND d.capital_call_allocation_id IS NULL
+     ORDER BY due_date
+  `);
+  const today = appToday();
+  return rowsOf<Row>(rows).map((r) => ({
+    id: r.id,
+    projectName: r.project_name?.replace(/^\[DEMO\] /, "") ?? null,
+    dueDate: r.due_date,
+    amountUsdMinor: BigInt(r.amount),
+    overdue: r.due_date < today,
+    href: r.source === "call" ? `/investor-portal/capital-calls/${r.id}` : "/investor-portal/commitments",
   }));
 }
 
@@ -468,6 +524,11 @@ export interface InvestorConstructionRow {
   siteReportsCount: number;
   qaInspectionsCount: number;
   latestReportDate: string | null;
+  photoUrl: string | null;
+  handoverDate: string | null;
+  /** Mean progress of the work packages; null when there are none. */
+  progressPct: number | null;
+  nextMilestone: { name: string; date: string } | null;
 }
 
 export async function getConstructionProgress(
@@ -482,14 +543,30 @@ export async function getConstructionProgress(
     report_count: string;
     qa_count: string;
     latest_report: string | null;
+    photo_url: string | null;
+    handover: string | null;
+    progress: string | null;
+    next_name: string | null;
+    next_date: string | null;
   }>(sql`
     SELECT p.id::text                AS project_id,
            p.name                     AS project_name,
            (SELECT COUNT(*)::text FROM work_packages WHERE project_id = p.id) AS wp_count,
            (SELECT COUNT(*)::text FROM site_reports WHERE project_id = p.id) AS report_count,
            (SELECT COUNT(*)::text FROM qa_qc_issues WHERE project_id = p.id) AS qa_count,
-           (SELECT MAX(report_date)::text FROM site_reports WHERE project_id = p.id) AS latest_report
+           (SELECT MAX(report_date)::text FROM site_reports WHERE project_id = p.id) AS latest_report,
+           p.hero_image_url           AS photo_url,
+           p.target_handover_date::text AS handover,
+           (SELECT AVG(progress_percentage)::text FROM work_packages
+             WHERE project_id = p.id AND parent_id IS NULL AND status <> 'cancelled') AS progress,
+           nm.name                    AS next_name,
+           nm.target_date::text       AS next_date
       FROM projects p
+      LEFT JOIN LATERAL (
+        SELECT name, target_date FROM milestones
+         WHERE project_id = p.id AND status <> 'done'
+         ORDER BY target_date LIMIT 1
+      ) nm ON true
      WHERE p.id IN (
        SELECT DISTINCT project_id FROM capital_commitments
         WHERE investor_id = ${investorId}::uuid AND status = 'active'
@@ -504,6 +581,11 @@ export async function getConstructionProgress(
     report_count: string;
     qa_count: string;
     latest_report: string | null;
+    photo_url: string | null;
+    handover: string | null;
+    progress: string | null;
+    next_name: string | null;
+    next_date: string | null;
   }>(rows).map((r) => ({
     projectId: r.project_id,
     projectName: r.project_name?.replace(/^\[DEMO\] /, "") ?? "Project",
@@ -511,6 +593,10 @@ export async function getConstructionProgress(
     siteReportsCount: Number(r.report_count || 0),
     qaInspectionsCount: Number(r.qa_count || 0),
     latestReportDate: r.latest_report,
+    photoUrl: r.photo_url,
+    handoverDate: r.handover,
+    progressPct: r.progress === null ? null : Math.round(Number(r.progress)),
+    nextMilestone: r.next_name && r.next_date ? { name: r.next_name, date: r.next_date } : null,
   }));
 }
 

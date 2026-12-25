@@ -39,7 +39,7 @@ export function AgentActivityCard({ activity }: { activity: AgentActivitySummary
       {activity.rows.length === 0 ? (
         <p className="soft-none">Nothing has run in the last 24 hours.</p>
       ) : (
-        <ul className="soft-list">
+        <ul className="soft-list run-list">
           {activity.rows.map((row) => {
             const run = RUN[row.lastStatus] ?? { text: humanize(row.lastStatus), tone: "warn" as const };
             return (
