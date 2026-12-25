@@ -47,7 +47,9 @@ export async function updateExpectedCheckoutTimeAction(
     .limit(1);
   if (!booking) return { ok: false, error: "Booking not found." };
 
-  const at = new Date(parsed.data.expectedCheckoutAt);
+  // The field sends a wall-clock time without an offset; at the desk that is Bali time.
+  const typed = parsed.data.expectedCheckoutAt;
+  const at = new Date(/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?$/.test(typed) ? `${typed}+08:00` : typed);
   await db.insert(bookingStayEvents).values({
     organizationId,
     bookingId: parsed.data.bookingId,

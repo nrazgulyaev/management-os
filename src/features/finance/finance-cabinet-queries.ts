@@ -138,30 +138,6 @@ export async function getFinanceKpis(): Promise<FinanceKpis> {
   };
 }
 
-export interface PayoutQueueRow {
-  id: string;
-  ownerName: string;
-  amountIdrMinor: bigint;
-  method: string;
-  scheduledFor: string;
-  status: "queued" | "scheduled" | "settled";
-}
-
-/** `payout_lines` empty — payouts get generated when statements approve. */
-export async function getPayoutsQueue(): Promise<PayoutQueueRow[]> {
-  return [];
-}
-
-export interface MaterialBridgeNudge {
-  consumedBookingsCount: number;
-  pendingValueIdrMinor: bigint;
-}
-
-/** No `inventory_consumption_events` rows seeded — empty state. */
-export async function getMaterialUsageBridgeNudge(): Promise<MaterialBridgeNudge | null> {
-  return null;
-}
-
 // =============================================================================
 // STATEMENT-1 — Live readers backed by the real owner_statements engine.
 // =============================================================================
@@ -171,13 +147,15 @@ export interface RealStatementRow {
   statementCode: string;
   ownerId: string;
   ownerName: string;
-  villaId: string;
+  villaId: string | null;
   villaCode: string | null;
-  periodMonth: string;
+  periodMonth: string | null;
   monthLabel: string;
   grossIdrMinor: bigint;
   netToOwnerIdrMinor: bigint;
   netToOwnerUsdMinor: bigint;
+  /** Currency of the net and gross amounts; IDR for everything the monthly run makes. */
+  currency: string;
   status: string;
   contentHash: string | null;
   approvedAt: string | null;
@@ -196,12 +174,13 @@ export async function listOwnerStatementsLive(opts?: {
     statement_code: string;
     owner_id: string;
     owner_name: string;
-    villa_id: string;
+    villa_id: string | null;
     villa_code: string | null;
-    period_month: string;
+    period_month: string | null;
     gross_minor: string;
     net_minor: string;
     net_usd_minor: string | null;
+    currency: string | null;
     status: string;
     content_hash: string | null;
     approved_at: string | null;
@@ -218,6 +197,7 @@ export async function listOwnerStatementsLive(opts?: {
            s.gross_revenue_minor::text AS gross_minor,
            s.net_payout_minor::text   AS net_minor,
            s.net_to_owner_usd_minor::text AS net_usd_minor,
+           s.currency                 AS currency,
            s.status                   AS status,
            s.content_hash             AS content_hash,
            s.approved_at::text        AS approved_at,
@@ -235,12 +215,13 @@ export async function listOwnerStatementsLive(opts?: {
     statement_code: string;
     owner_id: string;
     owner_name: string;
-    villa_id: string;
+    villa_id: string | null;
     villa_code: string | null;
-    period_month: string;
+    period_month: string | null;
     gross_minor: string;
     net_minor: string;
     net_usd_minor: string | null;
+    currency: string | null;
     status: string;
     content_hash: string | null;
     approved_at: string | null;
@@ -263,6 +244,7 @@ export async function listOwnerStatementsLive(opts?: {
       grossIdrMinor: BigInt(r.gross_minor ?? "0"),
       netToOwnerIdrMinor: BigInt(r.net_minor ?? "0"),
       netToOwnerUsdMinor: BigInt(r.net_usd_minor ?? "0"),
+      currency: r.currency ?? "IDR",
       status: r.status,
       contentHash: r.content_hash,
       approvedAt: r.approved_at,
@@ -296,12 +278,13 @@ export async function getOwnerStatementDetail(
     statement_code: string;
     owner_id: string;
     owner_name: string;
-    villa_id: string;
+    villa_id: string | null;
     villa_code: string | null;
-    period_month: string;
+    period_month: string | null;
     gross_minor: string;
     net_minor: string;
     net_usd_minor: string | null;
+    currency: string | null;
     status: string;
     content_hash: string | null;
     approved_at: string | null;
@@ -319,6 +302,7 @@ export async function getOwnerStatementDetail(
            s.gross_revenue_minor::text AS gross_minor,
            s.net_payout_minor::text   AS net_minor,
            s.net_to_owner_usd_minor::text AS net_usd_minor,
+           s.currency                 AS currency,
            s.status                   AS status,
            s.content_hash             AS content_hash,
            s.approved_at::text        AS approved_at,
@@ -337,12 +321,13 @@ export async function getOwnerStatementDetail(
     statement_code: string;
     owner_id: string;
     owner_name: string;
-    villa_id: string;
+    villa_id: string | null;
     villa_code: string | null;
-    period_month: string;
+    period_month: string | null;
     gross_minor: string;
     net_minor: string;
     net_usd_minor: string | null;
+    currency: string | null;
     status: string;
     content_hash: string | null;
     approved_at: string | null;
@@ -400,6 +385,7 @@ export async function getOwnerStatementDetail(
     grossIdrMinor: BigInt(sr.gross_minor ?? "0"),
     netToOwnerIdrMinor: BigInt(sr.net_minor ?? "0"),
     netToOwnerUsdMinor: BigInt(sr.net_usd_minor ?? "0"),
+    currency: sr.currency ?? "IDR",
     status: sr.status,
     contentHash: sr.content_hash,
     approvedAt: sr.approved_at,

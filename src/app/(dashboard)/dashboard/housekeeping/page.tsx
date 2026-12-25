@@ -1,415 +1,210 @@
-import { GlassStat } from "@/components/layout/portal-page-header";
-import { StaffHero } from "@/components/dashboard/staff-hero";
 import Link from "next/link";
-import {
-} from "lucide-react";
-import { DashboardKpi } from "@/components/ui/primitives";
-import {
-  HalfDonutGauge,
-  HatchedBarChart,
-  PatrolTimeline,
-  PhotoEvidenceGrid,
-  type HatchedBarDatum,
-  type KpiItem,
-  type PatrolEvent,
-  type PhotoEvidenceItem,
-} from "@/components/award";
-import { HandoffBadge } from "@/components/dashboard/primitives";
+import { FigureStrip, WorkCard, WorkEmpty, WorkLinks } from "@/components/dashboard/work-page";
+import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
+import { PhotoEvidenceGrid, type PhotoEvidenceItem } from "@/components/award";
+import { TaskCard } from "@/components/operations/task-card";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { listOperationTasks } from "@/features/operations/services";
+import { groupTasks, isTaskDone, taskGroup } from "@/features/operations/task-groups";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { loadOperationTaskPhotos } from "@/lib/development/server/operations/task-photo-queries";
 import { loadHousekeepingSchedulerOutputs } from "@/lib/development/server/ai/housekeeping-scheduler-queries";
 import { isAgentEnabledForCurrentOrg } from "@/features/ai-agents/is-agent-enabled-for-org";
-import { APP_TIME_ZONE } from "@/lib/timezone";
+import { baliGreeting, baliToday } from "@/lib/greeting";
+import { baliDate, stayMoment } from "@/lib/stay-dates";
 
 /**
- * Mega-Sprint / Phase 9 — Housekeeping cabinet apex at
- * `/dashboard/housekeeping`. Promotes the prior
- * `/dashboard/operations/housekeeping` sub-page into a real cabinet
- * apex following the Sprint-4 gold standard: HeroGreetingAI shell +
- * KpiRowMixed (emerald-solid hero = today's turnover completion %),
- * Today's-pulse hatched bar (7-day cadence) + completion half-donut,
- * <PatrolTimeline> for the most recent housekeeping events, and a
- * <PhotoEvidenceGrid> placeholder for turnover photos (driven by the
- * existing photo-upload modal on the task detail page). The legacy
- * surface at /dashboard/operations/housekeeping survives as the
- * full-task-list board.
- *
- * AI placeholder ships toward a future `housekeeping-scheduler`
- * agent per the operator decision lock.
+ * Cleaning at a glance: today's villas, who cleans them, the days around
+ * today and the photos the team sent. The full list with filters is at
+ * /dashboard/operations/housekeeping.
  */
 
 export const metadata = { title: "Housekeeping" };
 export const dynamic = "force-dynamic";
 
-function isToday(iso: string | null, now: Date): boolean {
-  if (!iso) return false;
-  return iso.slice(0, 10) === now.toISOString().slice(0, 10);
-}
-
-function isTomorrow(iso: string | null, now: Date): boolean {
-  if (!iso) return false;
-  const t = new Date(now);
-  t.setUTCDate(t.getUTCDate() + 1);
-  return iso.slice(0, 10) === t.toISOString().slice(0, 10);
-}
-
-function bucketLast7Days(
-  scheduledDates: Array<string | null>,
-  today: Date,
-): HatchedBarDatum[] {
-  const counts = new Map<string, number>();
-  for (const iso of scheduledDates) {
-    if (!iso) continue;
-    const k = iso.slice(0, 10);
-    counts.set(k, (counts.get(k) ?? 0) + 1);
-  }
-  const out: HatchedBarDatum[] = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(today);
-    d.setUTCDate(d.getUTCDate() - i);
-    const iso = d.toISOString().slice(0, 10);
-    const n = counts.get(iso) ?? 0;
-    out.push({
-      label: d.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, weekday: "narrow" }),
-      value: Math.max(n, 1),
-      status: n > 0 ? "active" : "inactive",
-      caption: n > 0 ? String(n) : undefined,
-    });
-  }
-  return out;
-}
-
-function statusFor(s: string): "ok" | "warn" | "alert" | "info" | "pending" {
-  switch (s) {
-    case "completed":
-    case "approved":
-      return "ok";
-    case "in_progress":
-      return "info";
-    case "awaiting_approval":
-      return "warn";
-    case "blocked":
-    case "rejected":
-      return "alert";
-    default:
-      return "pending";
-  }
-}
+const LIST = "/dashboard/operations/housekeeping";
+const shift = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const weekday = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
 
 export default async function HousekeepingCabinetPage() {
-  const now = new Date();
-  const me = await getCurrentAppUser();
-
-  const tasks = await listOperationTasks({
-    category: "housekeeping",
-    limit: 200,
-  });
-
-  const todays = tasks.filter((t) => isToday(t.scheduledFor, now));
-  const tomorrowsCount = tasks.filter((t) =>
-    isTomorrow(t.scheduledFor, now),
-  ).length;
-  const completedTodayCount = todays.filter(
-    (t) => t.status === "completed" || t.status === "approved",
-  ).length;
-  const awaitingApprovalCount = tasks.filter(
-    (t) => t.status === "awaiting_approval",
-  ).length;
-  const inProgressCount = tasks.filter(
-    (t) => t.status === "in_progress",
-  ).length;
-  const completionPct =
-    todays.length > 0
-      ? Math.round((completedTodayCount / todays.length) * 100)
-      : 0;
-
-  const kpis: KpiItem[] = [
-    {
-      label: "Today's turnovers",
-      value:
-        todays.length > 0
-          ? `${completedTodayCount}/${todays.length}`
-          : "—",
-      delta:
-        todays.length === 0
-          ? "Nothing scheduled today"
-          : `${completionPct}% complete`,
-      href: "/dashboard/operations/housekeeping",
-    },
-    {
-      label: "Awaiting approval",
-      value: String(awaitingApprovalCount),
-      delta:
-        awaitingApprovalCount === 0
-          ? "Approvals clear"
-          : "Need supervisor review",
-      href: "/dashboard/operations/housekeeping?status=awaiting_approval",
-    },
-    {
-      label: "In progress",
-      value: String(inProgressCount),
-      delta:
-        inProgressCount === 0
-          ? "Idle right now"
-          : "Cleaning underway",
-      href: "/dashboard/operations/housekeeping?status=in_progress",
-    },
-    {
-      label: "Tomorrow's turnovers",
-      value: String(tomorrowsCount),
-      delta:
-        tomorrowsCount === 0
-          ? "Nothing booked yet"
-          : "Plan tonight",
-      href: "/dashboard/operations/housekeeping",
-    },
-  ];
-
-  const dailyCadence = bucketLast7Days(
-    tasks.map((t) => t.scheduledFor),
-    now,
-  );
-
-  const timelineEvents: PatrolEvent[] = tasks
-    .filter((t) => t.completedAt || t.startedAt)
-    .slice(0, 8)
-    .map((t) => ({
-      id: t.id,
-      timestamp: (t.completedAt ?? t.startedAt ?? "").slice(11, 16),
-      status: statusFor(t.status),
-      title: `${t.title} · ${t.villaCode ?? "—"}`,
-      body: t.assignedToName
-        ? `${t.assignedToName} · ${t.status.replaceAll("_", " ")}`
-        : t.status.replaceAll("_", " "),
-      kind: "check",
-      href: `/dashboard/operations/housekeeping/${t.id}`,
-      statusLabel: t.status.replaceAll("_", " "),
-    }));
-
-  // Sprint MD-2.C — Photo evidence aggregator. Scopes to today's
-  // housekeeping tasks (regardless of status) so cleaners can verify
-  // their photo uploads landed without leaving the cabinet apex.
-  const todayTaskIds = todays.map((t) => t.id);
-  const photoItems: PhotoEvidenceItem[] = await loadOperationTaskPhotos(
-    todayTaskIds,
-    12,
-  ).catch(() => []);
-
-  // Sprint MD-5 Phase 5 — housekeeping_scheduler agent outputs.
-  const [schedulerEnabled, schedulerOutputs] = await Promise.all([
-    isAgentEnabledForCurrentOrg("housekeeping_scheduler").catch(
-      () => false,
-    ),
-    loadHousekeepingSchedulerOutputs({ limit: 3 }).catch(() => []),
+  const today = baliDate();
+  const [me, tasks, schedulerEnabled] = await Promise.all([
+    getCurrentAppUser().catch(() => null),
+    listOperationTasks({ category: "housekeeping", limit: 200 }),
+    isAgentEnabledForCurrentOrg("housekeeping_scheduler").catch(() => false),
   ]);
 
+  const byGroup = groupTasks(tasks, today);
+  const late = byGroup.find((g) => g.id === "late")?.tasks ?? [];
+  const todays = byGroup.find((g) => g.id === "today")?.tasks ?? [];
+  const work = [...late, ...todays];
+  const done = todays.filter((t) => isTaskDone(t.status)).length;
+  const running = tasks.filter((t) => t.status === "in_progress").length;
+  const toCheck = tasks.filter((t) => t.status === "needs_review").length;
+  const tomorrow = tasks.filter((t) => taskGroup(t, today) === "tomorrow").length;
+
+  // Three days back, today, three days on.
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const iso = shift(today, i - 3);
+    const of = tasks.filter((t) => t.scheduledFor?.slice(0, 10) === iso && t.status !== "cancelled");
+    return { iso, all: of.length, done: of.filter((t) => isTaskDone(t.status)).length };
+  });
+  const busiest = Math.max(1, ...week.map((d) => d.all));
+
+  // Who has how much of today's work.
+  const team = new Map<string, { all: number; done: number }>();
+  for (const t of work) {
+    const name = t.assignedToName ?? "Nobody yet";
+    const row = team.get(name) ?? { all: 0, done: 0 };
+    team.set(name, { all: row.all + 1, done: row.done + (isTaskDone(t.status) ? 1 : 0) });
+  }
+
+  const todayTaskIds = todays.map((t) => t.id);
+  const [photos, evidence, plans] = await Promise.all([
+    getVillaHeroUrls([...new Set(work.flatMap((t) => (t.villaId ? [t.villaId] : [])))]).catch((): Record<string, string> => ({})),
+    loadOperationTaskPhotos(todayTaskIds, 12).catch((): PhotoEvidenceItem[] => []),
+    schedulerEnabled ? loadHousekeepingSchedulerOutputs({ limit: 3 }).catch(() => []) : [],
+  ]);
+  const firstName = me?.fullName?.trim().split(/\s+/)[0];
+
   return (
-    <div className="flex flex-col gap-8 md:gap-10">
-      <StaffHero
-          photo="villa-courtyard"
-          lead="Cleaning across all villas."
-          actions={[
-            { href: "/dashboard/operations/tasks/new?category=housekeeping", label: "New cleaning task" },
-            { href: "/dashboard/operations/housekeeping?status=awaiting_approval", label: "Check finished work" },
-            { href: "/dashboard/operations", label: "All operations" },
-          ]}
-        >
-          {kpis.map((k) => (
-            <Link key={k.label} href={k.href ?? "#"}>
-              <GlassStat label={k.label} value={k.value} sub={k.delta} />
+    <div className="role-home work">
+      <PortalHeading
+        photo="villa-courtyard"
+        title={firstName ? `${baliGreeting()}, ${firstName}` : baliGreeting()}
+        lead={`${baliToday()}. Cleaning in all villas.`}
+        actions={
+          <>
+            <Link href="/dashboard/operations/tasks/new?category=housekeeping" className="btn btn-primary">
+              New cleaning
             </Link>
-          ))}
-        </StaffHero>
-
-      <div>
-        <h2 className="card-h">Today's pulse</h2>
-        <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-4 md:gap-5">
-          <div className="rounded-3xl border border-line-soft bg-surface shadow-soft-card p-5 md:p-6 flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-ink-tertiary font-medium">
-                Last 7 days
-              </span>
-              <span className="text-xs text-ink-tertiary tabular-nums">
-                {todays.length} scheduled today
-              </span>
-            </div>
-            <HatchedBarChart
-              data={dailyCadence}
-              tone="emerald"
-              height={200}
-            />
-          </div>
-          <HalfDonutGauge
-            variant="emerald"
-            value={completionPct}
-            max={100}
-            label={
-              <>
-                <p className="text-display text-[28px] md:text-[36px] leading-none font-medium text-ink tabular-nums">
-                  {completionPct}%
-                </p>
-                <p className="text-xs text-ink-tertiary mt-1">
-                  Today's completion
-                </p>
-              </>
-            }
-            legend={[
-              { label: `${completedTodayCount} done` },
-              {
-                label: `${todays.length - completedTodayCount} open`,
-                color: "var(--line-strong)",
-              },
-            ]}
-          />
-        </div>
-      </div>
-
-      <div>
-        <div className="label mb-2.5 flex items-center justify-between gap-3">
-          <span>Activity</span>
-          <Link
-            href="/dashboard/operations/housekeeping"
-            className="text-xs text-ink-tertiary hover:underline normal-case"
-          >
-            All tasks</Link>
-        </div>
-        {timelineEvents.length === 0 ? (
-          <div className="rounded-3xl border border-line-soft bg-surface shadow-soft-card p-5 text-sm text-ink-tertiary">
-            Nothing logged yet. Use "New cleaning task" above to start
-            one.
-          </div>
-        ) : (
-          <PatrolTimeline
-            events={timelineEvents}
-            maxVisible={8}
-            moreHref="/dashboard/operations/housekeeping"
-          />
+            <Link href="/dashboard/operations/turnovers" className="btn btn-secondary">
+              Turnover board
+            </Link>
+          </>
+        }
+      >
+        {tasks.length > 0 && (
+          <>
+            <Link href={`${LIST}?status=in_progress`}>
+              <GlassStat label="In progress" value={running} />
+            </Link>
+            <Link href={`${LIST}?status=needs_review`}>
+              <GlassStat label="To check" value={toCheck} />
+            </Link>
+            <Link href={LIST}>
+              <GlassStat label="Tomorrow" value={tomorrow} />
+            </Link>
+          </>
         )}
-      </div>
+      </PortalHeading>
 
-      <div>
-        <h2 className="card-h">Evidence</h2>
-        <PhotoEvidenceGrid
-          items={photoItems}
-          emptyMessage="No turnover photos uploaded today yet. Cleaners can attach photos from the per-task detail page."
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
-          <div>
-            <h2 className="card-h">Inventory</h2>
-            <DashboardKpi
-              label="Open housekeeping tasks"
-              value={String(tasks.length)}
-              status="neutral"
-              drillHref="/dashboard/operations/housekeeping"
-              hint="All categories"
-            />
-          </div>
-        </div>
-
-        <aside className="flex flex-col gap-4">
-          <div>
-            <h2 className="card-h">Quick links</h2>
-            <ul className="grid grid-cols-1 gap-2">
-              {[
-                {
-                  href: "/dashboard/operations",
-                  label: "Operations overview",
-                },
-                {
-                  href: "/dashboard/operations/housekeeping",
-                  label: "Full task board",
-                },
-                {
-                  href: "/dashboard/front-office",
-                  label: "Front office",
-                },
-                {
-                  href: "/dashboard/villas",
-                  label: "Villa directory",
-                },
-              ].map((l) => (
-                <li key={l.href}>
-                  <Link
-                    href={l.href}
-                    className="block rounded-2xl border border-line-soft bg-surface px-4 py-3 text-sm text-ink shadow-soft-card hover:shadow-elevated-card hover:border-line-strong transition-all"
-                  >
-                    {l.label}
-                  </Link>
+      {tasks.length === 0 ? (
+        <WorkEmpty
+          photo="villa-pool-2"
+          title="No cleaning planned yet"
+          actions={
+            <>
+              <Link href="/dashboard/operations/tasks/new?category=housekeeping" className="btn btn-primary">
+                Plan a cleaning
+              </Link>
+              <Link href="/dashboard/operations/turnovers" className="btn btn-secondary">
+                Turnover board
+              </Link>
+            </>
+          }
+        >
+          Plan the first cleaning by hand, or open the turnover board: it lists every villa a guest leaves today. Cleaners then see their work on the phone and send photos when they finish.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{
+              label: "Done today",
+              value: `${done} of ${todays.length}`,
+              share: todays.length > 0 ? done / todays.length : 0,
+              sub: todays.length === 0 ? "Nothing planned for today" : done === todays.length ? "All of today's cleaning is finished" : `${todays.length - done} still to finish`,
+            }}
+          >
+            <ol className="work-week" aria-label="Cleaning by day">
+              {week.map((d) => (
+                <li key={d.iso} data-today={d.iso === today ? "" : undefined}>
+                  <span className="col" aria-hidden>
+                    <i style={{ height: `${(d.all / busiest) * 100}%` }}>
+                      <u style={{ height: d.all > 0 ? `${(d.done / d.all) * 100}%` : 0 }} />
+                    </i>
+                  </span>
+                  <b>{d.all}</b>
+                  <small>{d.iso === today ? "Today" : weekday(d.iso)}</small>
                 </li>
               ))}
-            </ul>
-          </div>
+            </ol>
+          </FigureStrip>
 
-          <div>
-            <h2 className="card-h">AI</h2>
-            {!schedulerEnabled ? (
-              <Link
-                href="/dashboard/settings/ai-agents/housekeeping_scheduler"
-                className="rounded-3xl border border-line-soft bg-gradient-ink-deep text-ink-inverse shadow-soft-card p-6 md:p-7 flex flex-col gap-3 hover:opacity-95 transition-opacity"
-              >
-                <span className="text-[10px]  opacity-70">
-                  Coming soon · Configure key
-                </span>
-                <p className="text-sm leading-relaxed opacity-90">
-                  The housekeeping-scheduler agent ships with a dry-
-                  run default. Wire a provider key to flip it live;
-                  tomorrow's turnover plan + assignment matrix surface
-                  here once it runs.
-                </p>
-                <span className="self-start">
-                  <HandoffBadge tone="soft">Configure provider →</HandoffBadge>
-                </span>
-              </Link>
-            ) : schedulerOutputs.length === 0 ? (
-              <Link
-                href="/dashboard/ai/jobs?agent=housekeeping_scheduler"
-                className="rounded-3xl border border-line-soft bg-gradient-ink-deep text-ink-inverse shadow-soft-card p-6 md:p-7 flex flex-col gap-3 hover:opacity-95 transition-opacity"
-              >
-                <span className="text-[10px]  opacity-70">
-                  No runs yet
-                </span>
-                <p className="text-sm leading-relaxed opacity-90">
-                  Trigger the housekeeping-scheduler to draft
-                  tomorrow's assignment matrix from today's roster +
-                  expected turnovers.
-                </p>
-                <span className="self-start">
-                  <HandoffBadge tone="soft">Run scheduler →</HandoffBadge>
-                </span>
-              </Link>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {schedulerOutputs.map((o) => (
-                  <Link
-                    key={o.id}
-                    href={`/dashboard/ai`}
-                    className="rounded-3xl border border-line-soft bg-gradient-ink-deep text-ink-inverse shadow-soft-card p-5 md:p-6 flex flex-col gap-2 hover:opacity-95 transition-opacity"
-                  >
-                    <span className="text-[10px]  opacity-70">
-                      {new Date(o.createdAt).toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE,
-                        day: "numeric",
-                        month: "short",
-                        hour: "numeric",
-                        minute: "numeric",
-                      })}
-                    </span>
-                    <h4 className="text-sm font-medium line-clamp-2">
-                      {o.title}
-                    </h4>
-                    <p className="text-xs opacity-90 leading-relaxed line-clamp-3">
-                      {o.summary}
-                    </p>
-                  </Link>
-                ))}
-              </div>
+          <div className="work-main">
+            <WorkCard title="Today" count={work.length} aside={<Link href={LIST}>All cleaning tasks</Link>}>
+              {work.length === 0 ? (
+                <p className="empty-note">Nothing is planned for today.</p>
+              ) : (
+                <ul className="stays tasks">
+                  {work.slice(0, 10).map((t) => (
+                    <TaskCard key={t.id} task={t} href={`${LIST}/${t.id}`} photo={t.villaId ? photos[t.villaId] : undefined} showDay={t.scheduledFor?.slice(0, 10) !== today} />
+                  ))}
+                </ul>
+              )}
+            </WorkCard>
+            {team.size > 0 && (
+              <WorkCard title="Who does what">
+                <ul className="work-team">
+                  {[...team].map(([name, w]) => (
+                    <li key={name} data-empty={name === "Nobody yet" ? "" : undefined}>
+                      <span>{name}</span>
+                      <b>
+                        {w.done} of {w.all}
+                      </b>
+                      <i aria-hidden>
+                        {Array.from({ length: w.all }, (_, i) => (
+                          <u key={i} data-on={i < w.done ? "" : undefined} />
+                        ))}
+                      </i>
+                    </li>
+                  ))}
+                </ul>
+              </WorkCard>
             )}
           </div>
-        </aside>
-      </div>
+
+          {evidence.length > 0 && (
+            <WorkCard title="Photos from the villas today" count={evidence.length}>
+              <PhotoEvidenceGrid items={evidence} className="border-0 shadow-none rounded-none" />
+            </WorkCard>
+          )}
+        </>
+      )}
+
+      {plans.length > 0 && (
+        <WorkCard title="Suggested plan for tomorrow" aside={<Link href="/dashboard/ai">All notes</Link>}>
+          <ul className="work-notes">
+            {plans.map((o) => (
+              <li key={o.id}>
+                <h3>{o.title}</h3>
+                <p>{o.summary}</p>
+                <small>{stayMoment(o.createdAt)}</small>
+              </li>
+            ))}
+          </ul>
+        </WorkCard>
+      )}
+
+      <WorkLinks
+        label="More for cleaning"
+        links={[
+          { href: "/dashboard/operations", label: "All operations" },
+          { href: "/dashboard/front-office", label: "Front desk" },
+          { href: "/dashboard/villas", label: "Villas" },
+          { href: "/dashboard/settings/ai-agents/housekeeping_scheduler", label: "Cleaning planner" },
+        ]}
+      />
     </div>
   );
 }

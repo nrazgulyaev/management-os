@@ -120,7 +120,7 @@ export default async function GoLivePage({ params }: { params: Promise<{ villaId
       {messages && direct.isAdmin && (
         <section className="card card-pad mt-4" aria-label="Guest messages">
           <div className="ch-row">
-            <div className="ch-name">
+            <div className="ch-label">
               <h2>Messages</h2>
               <span className="ch-sub">{messages.on ? "On: guest messages and reviews come into the inbox." : "Off: answer guests on the platforms."}</span>
             </div>
@@ -138,7 +138,7 @@ export default async function GoLivePage({ params }: { params: Promise<{ villaId
       {rows.map((c) => (
         <section key={c.connectionId} className="card card-pad mt-4" aria-label={c.name}>
           <div className="ch-row">
-            <div className="ch-name">
+            <div className="ch-label">
               <h2>{c.name}</h2>
               <span className="ch-sub">{c.listingTitle ? `Listing: ${c.listingTitle}` : "No listing chosen yet"}</span>
             </div>

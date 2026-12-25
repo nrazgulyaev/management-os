@@ -1,3 +1,4 @@
+import { ChannelName } from "@/components/channels/channel-mark";
 import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -131,7 +132,7 @@ export default async function ChannelsPage() {
             {prepared.map((v) => (
               <li key={v.villaId} className="card card-pad">
                 <div className="ch-row">
-                  <div className="ch-name">
+                  <div className="ch-label">
                     <strong>{v.name}</strong>
                     <span className="ch-sub">{v.project}</span>
                   </div>
@@ -144,7 +145,7 @@ export default async function ChannelsPage() {
                   {v.channels.length === 0 && <span className="ch-sub">No platform added yet.</span>}
                   {v.channels.map((c) => (
                     <span key={c.connectionId} className="ch-chip">
-                      {c.name} <ChannelStateBadge channel={c} />
+                      <ChannelName name={c.name} /> <ChannelStateBadge channel={c} />
                     </span>
                   ))}
                 </div>
@@ -198,7 +199,7 @@ export default async function ChannelsPage() {
             ) : (
               channels.map((c) => (
                 <TR key={c.id}>
-                  <TD className="text-ink font-medium">{c.name}</TD>
+                  <TD className="text-ink font-medium"><ChannelName name={c.name} /></TD>
                   <TD className="font-mono text-xs text-ink-tertiary">{c.key}</TD>
                   <TD>
                     <Badge tone={typeTone[c.type] ?? "neutral"}>{humanize(c.type)}</Badge>

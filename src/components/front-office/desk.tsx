@@ -1,3 +1,4 @@
+import { ChannelName } from "@/components/channels/channel-mark";
 import Link from "next/link";
 import { ArrowUpRight, CalendarX2, Check, ChevronRight, CreditCard, LogIn, LogOut, MessageCircle, RadioTower, Sparkles, Wallet, type LucideIcon } from "lucide-react";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -231,12 +232,16 @@ export function DeskBoard({ desk, access, only }: { desk: Desk; access: DeskAcce
             <p className="meta">
               {[
                 a.guestsCount > 0 ? `${a.guestsCount} ${a.guestsCount === 1 ? "guest" : "guests"}` : null,
-                a.channelName,
                 a.bookingStatus === "tentative" ? "booking not confirmed yet" : null,
               ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            {a.channelName && (
+              <p className="meta">
+                <ChannelName name={a.channelName} />
+              </p>
+            )}
           </div>
           <GuestTip lines={a.tip} />
           <div className="clean">

@@ -1,5 +1,6 @@
 "use client";
 
+import { ChannelName } from "@/components/channels/channel-mark";
 import { useState, useTransition } from "react";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { retryConnectionSyncAction } from "@/features/channels/manager-actions";
@@ -94,7 +95,7 @@ export function SyncHealth({ rows }: { rows: ConnectionSyncHealth[] }) {
                       {r.unitCode ?? r.connectionId.slice(0, 8)}
                     </div>
                   </td>
-                  <td className="text-ink-2">{CHANNEL_LABELS[r.channel] ?? r.channel}</td>
+                  <td className="text-ink-2"><ChannelName channel={r.channel} name={CHANNEL_LABELS[r.channel] ?? r.channel} /></td>
                   <td>
                     {r.health === "ok" && !r.lastInventorySyncAt && !r.lastReservationSyncAt ? (
                       <HandoffBadge tone="soft">Never synced</HandoffBadge>

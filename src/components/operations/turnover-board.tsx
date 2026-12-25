@@ -1,12 +1,9 @@
 "use client";
 
 /**
- * Phase 2.2 mgmt-04 — TurnoverBoard.
- *
- * 4-column kanban (To do / In progress / Inspection / Done). Uses
- * @dnd-kit/core + @dnd-kit/sortable for drag-between-columns. Disabled
- * on touch / narrow viewports — touch-friendly UX ships with the
- * Field portal in 2.5.
+ * TurnoverBoard: four columns, To do / In progress / To check / Done. A card
+ * moves by dragging it onto a column or another card, or with its button,
+ * which also works on a phone.
  *
  * Compact variant (`compact`) keeps the 4 columns visually but
  * limits each to 4 visible cards with a "+ N more" footer.
@@ -18,7 +15,8 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
-  closestCenter,
+  closestCorners,
+  useDroppable,
   type DragEndEvent,
 } from "@dnd-kit/core";
 import {
@@ -27,13 +25,13 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { StaffChip } from "./staff-chip";
 
 export type TurnoverStatus = "todo" | "in-progress" | "inspection" | "done";
 
 export interface TurnoverCard {
   id: string;
   villaCode: string;
+  photo?: string;
   /** Property-standard checkout time (house default; bookings carry dates only). */
   guestCheckOut: string;
   /** Property-standard check-in time, present only when a same-day arrival exists. */
@@ -66,7 +64,7 @@ export interface TurnoverBoardProps {
 const COLUMNS: { id: TurnoverStatus; label: string }[] = [
   { id: "todo", label: "To do" },
   { id: "in-progress", label: "In progress" },
-  { id: "inspection", label: "Inspection" },
+  { id: "inspection", label: "To check" },
   { id: "done", label: "Done" },
 ];
 
@@ -83,32 +81,33 @@ export function TurnoverBoard({
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
-  function onDragEnd(e: DragEndEvent) {
-    const { active, over } = e;
-    if (!over || active.id === over.id) return;
-    const next = [...items];
-    const fromIdx = next.findIndex((x) => x.id === active.id);
-    const toIdx = next.findIndex((x) => x.id === over.id);
-    if (fromIdx < 0 || toIdx < 0) return;
-    const fromItem = next[fromIdx];
-    const toItem = next[toIdx];
-    const targetStatus = toItem.status;
-    next.splice(fromIdx, 1);
-    const toIdxAfter = next.findIndex((x) => x.id === over.id);
-    next.splice(toIdxAfter, 0, { ...fromItem, status: targetStatus });
-    setItems(next);
-    if (fromItem.status !== targetStatus) onMove?.(fromItem.id, targetStatus);
+  /** Puts a card into a column, before `beforeId` or at the end. */
+  function move(id: string, status: TurnoverStatus, beforeId?: string) {
+    const card = items.find((x) => x.id === id);
+    if (!card || beforeId === id) return;
+    const rest = items.filter((x) => x.id !== id);
+    const at = beforeId ? rest.findIndex((x) => x.id === beforeId) : rest.length;
+    setItems([...rest.slice(0, at), { ...card, status }, ...rest.slice(at)]);
+    if (card.status !== status) onMove?.(id, status);
+  }
+
+  function onDragEnd({ active, over }: DragEndEvent) {
+    if (!over) return;
+    const column = COLUMNS.find((c) => c.id === over.id);
+    const target = items.find((x) => x.id === over.id);
+    if (column) move(String(active.id), column.id);
+    else if (target) move(String(active.id), target.status, target.id);
   }
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+    <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={onDragEnd}>
       <div className={`turnover-board${compact ? " compact" : ""}${className ? ` ${className}` : ""}`}>
         {COLUMNS.map((col) => {
           const cards = items.filter((x) => x.status === col.id);
           const shown = compact ? cards.slice(0, 4) : cards;
           const overflow = cards.length - shown.length;
           return (
-            <div className="tb-col" key={col.id}>
+            <Column id={col.id} key={col.id}>
               <div className="tb-col-head">
                 <span className="tb-col-label">{col.label}</span>
                 <span className="tb-col-count mono">{cards.length}</span>
@@ -121,12 +120,14 @@ export function TurnoverBoard({
                       card={c}
                       cleaners={cleaners}
                       onAssign={onAssign}
+                      onNext={onMove ? move : undefined}
                     />
                   ))}
+                  {cards.length === 0 && <p className="tb-none">{col.id === "done" ? "Nothing finished yet" : "Empty"}</p>}
                   {overflow > 0 && <div className="tb-overflow mono">+{overflow} more</div>}
                 </div>
               </SortableContext>
-            </div>
+            </Column>
           );
         })}
       </div>
@@ -134,55 +135,79 @@ export function TurnoverBoard({
   );
 }
 
+function Column({ id, children }: { id: TurnoverStatus; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id });
+  return (
+    <div ref={setNodeRef} className="tb-col" data-status={id} data-over={isOver ? "" : undefined}>
+      {children}
+    </div>
+  );
+}
+
+const NEXT: Partial<Record<TurnoverStatus, { to: TurnoverStatus; label: string }>> = {
+  todo: { to: "in-progress", label: "Start" },
+  "in-progress": { to: "inspection", label: "Ready to check" },
+  inspection: { to: "done", label: "Mark done" },
+};
+
 function SortableTurnoverCard({
   card,
   cleaners,
   onAssign,
+  onNext,
 }: {
   card: TurnoverCard;
   cleaners?: CleanerOption[];
   onAssign?: (id: string, assigneeId: string | null) => void;
+  onNext?: (id: string, status: TurnoverStatus) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: card.id });
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.6 : 1,
-  };
-  const showPicker = Boolean(cleaners && onAssign);
+  const next = NEXT[card.status];
+  // Opening the list or pressing a button must not start a drag.
+  const still = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation(), onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation() };
   return (
-    <div ref={setNodeRef} style={style} className="tb-card" {...attributes} {...listeners}>
-      <div className="tb-card-head">
-        <span className="villa mono">{card.villaCode}</span>
-        {card.badge && <span className="badge">{card.badge}</span>}
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1 }}
+      className="tb-card"
+      {...attributes}
+      {...listeners}
+    >
+      <div className="shot" style={card.photo ? { backgroundImage: `url(${JSON.stringify(card.photo)})` } : undefined}>
+        {card.badge && <span className="tag">{card.badge === "Same-day" ? "New guest today" : card.badge}</span>}
+        <b>{card.villaCode}</b>
       </div>
-      {/* Property-STANDARD window (house default), not a per-booking time —
-          bookings carry dates only. "std" makes that explicit on the card. */}
-      <div className="tb-card-meta mono" title="Property-standard turnover window">
-        Out {card.guestCheckOut}
-        {card.guestCheckIn && <> In {card.guestCheckIn}</>}
-        <span className="opacity-60"> · std</span>
-      </div>
-      <StaffChip staff={card.assignee ?? null} />
-      {showPicker && (
-        // Stop pointer-down from reaching dnd-kit so opening the select
-        // doesn't start a drag.
-        <div
-          className="tb-card-assign mt-2"
-          onPointerDown={(e) => e.stopPropagation()}
-        >
+      {/* House times from the turnover policy: bookings carry dates only. */}
+      <p className="window">
+        Free from {card.guestCheckOut}
+        {card.guestCheckIn && <>, ready by {card.guestCheckIn}</>}
+      </p>
+      {cleaners && onAssign ? (
+        <div {...still}>
           <select
-            className="w-full rounded border border-line-soft bg-surface px-1.5 py-1 text-xs"
+            className="desk-pick"
+            aria-label={`Cleaner for ${card.villaCode}`}
+            data-empty={card.assignee ? undefined : ""}
             value={card.assignee?.id ?? ""}
-            onChange={(e) => onAssign!(card.id, e.target.value === "" ? null : e.target.value)}
+            onChange={(e) => onAssign(card.id, e.target.value === "" ? null : e.target.value)}
           >
-            <option value="">Unassigned</option>
-            {cleaners!.map((c) => (
+            <option value="">Nobody yet</option>
+            {card.assignee && !cleaners.some((c) => c.id === card.assignee!.id) && <option value={card.assignee.id}>{card.assignee.name}</option>}
+            {cleaners.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} ({c.currentLoad})
               </option>
             ))}
           </select>
+        </div>
+      ) : (
+        <p className="window">{card.assignee?.name ?? "Nobody yet"}</p>
+      )}
+      {next && onNext && (
+        <div {...still}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNext(card.id, next.to)}>
+            {next.label}
+          </button>
         </div>
       )}
     </div>

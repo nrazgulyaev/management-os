@@ -1,4 +1,9 @@
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { occupancy } from "@/features/bookings/occupancy";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { baliDate } from "@/lib/stay-dates";
 import { getNext14NightsTimeline } from "@/features/bookings/bookings-cabinet-queries";
 import { OccupancyCalendar } from "@/components/bookings/occupancy-calendar";
 import { BookingAddButton } from "@/components/bookings/booking-add-button";
@@ -15,17 +20,9 @@ import { ToolSwitch } from "@/components/calendar/tool-switch";
 import { safeQuery } from "@/lib/development/safe-query";
 
 /**
- * Bookings · Calendar — the redesigned occupancy grid (villa × night) on the
- * cabinet design system, brought to parity with the mgmt-p1 prototype
- * (`bookings-calendar.html`).
- *
- * BOOKINGS-CAL-PARITY-1: the window is searchParams-driven —
- *   ?range=7|14|30|month   visible window length (month = calendar month)
- *   ?start=YYYY-MM-DD      window anchor (month mode uses its month)
- * Range chips + Prev / Today / Next are plain links computed server-side.
- * No params keeps the legacy today + 30-nights window, so existing links
- * keep working. Bars link straight to the booking detail and show a hover
- * tooltip (guest · channel · dates · status).
+ * Bookings, calendar: villas down, nights across. The window comes from the
+ * address: ?range=7|14|30|month and ?start=YYYY-MM-DD; without them it is
+ * today and the 30 nights after it.
  */
 
 export const metadata = { title: "Bookings · Calendar" };
@@ -72,7 +69,7 @@ export default async function BookingsCalendarPage({
   const range: RangeKey = RANGE_KEYS.includes(sp.range as RangeKey)
     ? (sp.range as RangeKey)
     : "30";
-  const todayIso = isoOf(new Date());
+  const todayIso = baliDate();
   const startParam =
     sp.start &&
     /^\d{4}-\d{2}-\d{2}$/.test(sp.start) &&
@@ -104,7 +101,7 @@ export default async function BookingsCalendarPage({
   } else {
     nights = Number(range);
     windowStart = anchor;
-    label = `${fmtShort(windowStart)} – ${fmtShort(addDays(windowStart, nights - 1))}`;
+    label = `${fmtShort(windowStart)} to ${fmtShort(addDays(windowStart, nights - 1))}`;
     prevHref = calendarHref(range, addDays(windowStart, -nights));
     nextHref = calendarHref(range, addDays(windowStart, nights));
   }
@@ -119,100 +116,88 @@ export default async function BookingsCalendarPage({
     listGuests().catch(() => []),
   ]);
 
+  const photos = await getVillaHeroUrls(timeline.map((v) => v.villaId)).catch((): Record<string, string> => ({}));
+  const sold = occupancy(timeline, windowStart, nights);
+  const pct = sold.allNights > 0 ? Math.round((sold.takenNights / sold.allNights) * 100) : 0;
+  const freest = sold.freeByNight.reduce((best, n, i) => (n > sold.freeByNight[best]! ? i : best), 0);
+  const fullNights = sold.freeByNight.filter((n) => n === 0).length;
+
   return (
-    <>
-      <div className="page-header" style={{ marginBottom: 0 }}>
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Dashboard</Link> /{" "}
-            <Link href="/dashboard/bookings">Bookings</Link> / <span>Calendar</span>
-          </div>
-          <h1>Calendar</h1>
-        </div>
-        <div className="actions">
-          {hasPermission(ctx, "channels.write") && <ToolSwitch tool="liveCalendar" on label="Try the new calendar" />}
-          <Link href="/dashboard/bookings" className="btn btn-secondary btn-sm">
-            List
-          </Link>
-          <Link href="/dashboard/bookings/new-by-type" className="btn btn-secondary btn-sm">
-            Book by type
-          </Link>
-          <BookingAddButton
-            villas={villaList.map((v) => ({
-              id: v.id,
-              label: `${v.unitCode} · ${v.projectName}`,
-            }))}
-            channels={channelList.map((c) => ({ id: c.id, label: c.name, key: c.key }))}
-            guests={guestList.map((g) => ({ id: g.id, label: g.fullName }))}
-            label="New booking"
-          />
-        </div>
-      </div>
-
-      <div className="mt-[18px] flex items-center gap-4 flex-wrap">
-        <div className="inline-flex flex-wrap max-w-full items-center gap-0.5 bg-cream-deep border border-line rounded-[10px] p-[3px]">
-          {RANGE_KEYS.map((r) => (
-            <Link
-              key={r}
-              href={calendarHref(r, startParam)}
-              className={`px-3.5 py-1.5 rounded-[7px] text-[13px] font-medium transition-colors ${
-                r === range
-                  ? "bg-paper text-ink shadow-soft-card"
-                  : "text-ink-3 hover:text-ink"
-              }`}
-              aria-current={r === range ? "page" : undefined}
-            >
-              {RANGE_LABELS[r]}
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/bookings", label: "Bookings" }}
+        title="Calendar"
+        actions={
+          <>
+            {hasPermission(ctx, "channels.write") && <ToolSwitch tool="liveCalendar" on label="Try the new calendar" />}
+            <Link href="/dashboard/bookings/new-by-type" className="btn btn-secondary btn-sm">
+              Book by type
             </Link>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-1">
-          <Link href={prevHref} className="btn btn-ghost btn-sm" aria-label="Previous window">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="w-[15px] h-[15px]"
-            >
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-          </Link>
-          <span className="display text-[18px] text-ink min-w-0 sm:min-w-[190px] text-center">
-            {label}
-            {range !== "month" && <em className="text-terra text-[15px] ml-1">· {nights}n</em>}
-          </span>
-          <Link href={nextHref} className="btn btn-ghost btn-sm" aria-label="Next window">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="w-[15px] h-[15px]"
-            >
-              <path d="M9 18l6-6-6-6" />
-            </svg>
-          </Link>
-          <Link href={todayHref} className="btn btn-ghost btn-sm">
-            Today
-          </Link>
-        </div>
-      </div>
+            <BookingAddButton
+              villas={villaList.map((v) => ({
+                id: v.id,
+                label: `${v.unitCode} · ${v.projectName}`,
+              }))}
+              channels={channelList.map((c) => ({ id: c.id, label: c.name, key: c.key }))}
+              guests={guestList.map((g) => ({ id: g.id, label: g.fullName }))}
+              label="New booking"
+            />
+          </>
+        }
+      />
 
-      <div className="mt-[14px]">
-        <ConflictNotice conflicts={conflicts} villaLabels={new Map(villaList.map((v) => [v.id, v.unitCode]))} />
-        <OccupancyCalendar
-          timeline={timeline}
-          nights={nights}
-          startIso={windowStart}
-          heading="Occupancy"
-          rangeLabel={range === "month" ? label : `${label} · ${nights} nights`}
-        />
-      </div>
-    </>
+      {timeline.length === 0 ? (
+        <WorkEmpty
+          photo="bali-coast"
+          title="The calendar starts with a villa"
+          actions={
+            <Link href="/dashboard/villas" className="btn btn-primary">
+              Add a villa
+            </Link>
+          }
+        >
+          Every villa gets a line here with its guests, holds and owner stays, and you see at once which nights are still free.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: `Occupancy, ${label}`, value: `${pct}%`, share: pct / 100, sub: `${sold.takenNights} of ${sold.allNights} nights taken` }}
+            rest={[
+              { label: "Free nights", value: sold.allNights - sold.takenNights, sub: "still to sell" },
+              { label: "Arrivals", value: sold.arrivals, sub: "in this period" },
+              fullNights > 0
+                ? { label: "Fully booked", value: fullNights, sub: fullNights === 1 ? "night" : "nights" }
+                : { label: "Quietest night", value: fmtShort(addDays(windowStart, freest)), sub: `${sold.freeByNight[freest]} villas free` },
+            ]}
+          />
+          <ConflictNotice conflicts={conflicts} villaLabels={new Map(villaList.map((v) => [v.id, v.unitCode]))} />
+          <WorkCard
+            title={label}
+            aside={
+              <>
+                <nav className="work-seg" aria-label="Length of the period">
+                  {RANGE_KEYS.map((r) => (
+                    <Link key={r} href={calendarHref(r, startParam)} aria-current={r === range ? "page" : undefined}>
+                      {RANGE_LABELS[r]}
+                    </Link>
+                  ))}
+                </nav>
+                <nav className="work-step" aria-label="Move the period">
+                  <Link href={prevHref} aria-label="Earlier">
+                    <ChevronLeft width={18} height={18} aria-hidden />
+                  </Link>
+                  <Link href={todayHref}>Today</Link>
+                  <Link href={nextHref} aria-label="Later">
+                    <ChevronRight width={18} height={18} aria-hidden />
+                  </Link>
+                </nav>
+              </>
+            }
+          >
+            <OccupancyCalendar timeline={timeline} nights={nights} startIso={windowStart} today={todayIso} photos={photos} />
+          </WorkCard>
+        </>
+      )}
+    </div>
   );
 }

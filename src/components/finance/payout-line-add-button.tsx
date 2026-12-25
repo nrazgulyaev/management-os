@@ -15,9 +15,9 @@ export function PayoutLineAddButton({
 }) {
   return (
     <ModalFirstAddButton
-      label="New line"
-      modalTitle="New payout line"
-      modalDescription="Schedule a wire to an owner. Leave unbatched or attach to a batch."
+      label="New payout"
+      modalTitle="New payout"
+      modalDescription="A transfer to an owner. It can go on its own or in a batch."
       formComponent={PayoutLineForm}
       formProps={{ owners, batches }}
       variant="secondary"

@@ -1,34 +1,33 @@
 import Link from "next/link";
-import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
+import { FigureStrip, StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { OWNER_ANSWER, STATEMENT_STATE, isStatementCancelled, isStatementOut } from "@/components/finance/statement-words";
 import {
   listOwnerStatements,
   listStatementPeriods,
 } from "@/features/finance/services";
+import { showTotals } from "@/features/finance/totals";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { listVillas } from "@/features/villas/services";
 import { listProjects } from "@/features/projects/services";
 import { listOwners } from "@/features/owners/services";
 import { StatementAddButton } from "@/components/finance/statement-add-button";
 import { formatMoneyMinor } from "@/lib/money";
-import { ownerStateMgmtLabel } from "@/features/owner-statements/state-machine";
+import { humanize } from "@/lib/display";
 
 export const metadata = { title: "Owner statements" };
 export const dynamic = "force-dynamic";
 
-/** Mock status → handoff badge tone. Maps the live status enum onto the
- *  mockup's draft → approved → settled palette. */
-const STATUS_TONE: Record<
-  string,
-  { tone?: "warn" | "ok" | "gold" | "info" | "danger"; label: string }
-> = {
-  draft: { tone: "warn", label: "Draft" },
-  issued: { tone: "gold", label: "Issued" },
-  approved: { tone: "info", label: "Approved" },
-  paid: { tone: "ok", label: "Settled" },
-  voided: { label: "Voided" },
-};
+const TABS: { key: string; label: string; has: (status: string) => boolean }[] = [
+  { key: "approve", label: "To approve", has: (s) => STATEMENT_STATE[s]?.words === "To approve" },
+  { key: "send", label: "To send", has: (s) => s === "approved" },
+  { key: "sent", label: "Sent", has: isStatementOut },
+  { key: "disputed", label: "Disputed", has: (s) => s === "disputed" },
+];
 
-export default async function StatementsPage() {
+export default async function StatementsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const sp = await searchParams;
+  const tab = TABS.find((t) => t.key === sp.status);
   const [rows, owners, villas, projects, periods] = await Promise.all([
     listOwnerStatements(),
     listOwners(),
@@ -41,118 +40,107 @@ export default async function StatementsPage() {
   const projectOpts = projects.map((p) => ({ id: p.id, label: p.name }));
   const periodOpts = periods.map((p) => ({ id: p.id, label: p.label }));
 
-  const draftCount = rows.filter((s) => s.status === "draft").length;
-  const approvedCount = rows.filter((s) => s.status === "approved").length;
-  const paidCount = rows.filter((s) => s.status === "paid").length;
-  const onTimePct =
-    rows.length === 0 ? "—" : `${Math.round((paidCount / rows.length) * 100)}%`;
+
+  const of = (key: string) => rows.filter((s) => TABS.find((t) => t.key === key)!.has(s.status)).length;
+  const valid = rows.filter((s) => !isStatementCancelled(s.status));
+  const latest = valid.filter((s) => s.periodId === valid[0]?.periodId);
+  const latestOut = latest.filter((s) => isStatementOut(s.status)).length;
+
+  const shown = tab ? rows.filter((s) => tab.has(s.status)) : rows;
+  // The rows come newest month first.
+  const months = [...new Set(shown.map((s) => s.periodId))].map((id) => shown.filter((s) => s.periodId === id));
+  const photos = await getVillaHeroUrls([...new Set(shown.flatMap((s) => (s.villaId ? [s.villaId] : [])))]).catch(
+    (): Record<string, string> => ({}),
+  );
+
+  const add = <StatementAddButton owners={ownerOpts} villas={villaOpts} projects={projectOpts} periods={periodOpts} />;
 
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Dashboard</Link> /{" "}
-            <Link href="/dashboard/finance">Finance</Link> / <span>Statements</span>
-          </div>
-          <h1>Statements</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Generated from the ledger. Drafts are reproducible — generating again
-            replaces lines but preserves the statement code.
-          </p>
-        </div>
-        <div className="actions">
-          <Link href="/dashboard/finance/statements/annual" className="text-[13px] underline mr-3">
-            Annual owner summary
-          </Link>
-          <StatementAddButton
-            owners={ownerOpts}
-            villas={villaOpts}
-            projects={projectOpts}
-            periods={periodOpts}
-          />
-        </div>
-      </div>
-
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/finance", label: "Finance" }}
+        title="Owner statements"
+        lead="What each owner earned, month by month. A draft can be created again until you approve it."
+        actions={
+          <>
+            <Link href="/dashboard/finance/statements/annual" className="btn btn-secondary btn-sm">
+              Year summary
+            </Link>
+            {add}
+          </>
+        }
+      />
       <DbStatusNotice />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-[18px] mb-[18px]">
-        <Kpi
-          label="Drafts awaiting Director"
-          value={draftCount === 0 ? "—" : String(draftCount)}
-          sub="review then sign off"
-          tone={draftCount > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Approved · awaiting send"
-          value={approvedCount === 0 ? "—" : String(approvedCount)}
-          sub="download PDF + mark sent"
-        />
-        <Kpi
-          label="Statements · total"
-          value={rows.length === 0 ? "—" : String(rows.length)}
-          sub={`${paidCount} settled`}
-        />
-        <Kpi
-          label="On-time settlement"
-          value={onTimePct}
-          sub="SLA: by 5th of month"
-          tone={paidCount > 0 ? "success" : undefined}
-        />
-      </div>
-
-      <Card padding="none" overflowHidden className="mb-[18px]">
-        {rows.length === 0 ? (
-          <p className="empty-note">
-            No statements yet. Generate from the ledger to populate this list.
-          </p>
-        ) : (
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Statement</th>
-                <th scope="col">Owner</th>
-                <th scope="col">Villa</th>
-                <th scope="col">Period</th>
-                <th scope="col" className="num">Net (IDR)</th>
-                <th scope="col">Status</th>
-                <th scope="col">Owner state</th>
-                <th scope="col"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((s) => {
-                const status = STATUS_TONE[s.status] ?? { label: s.status };
-                return (
-                  <tr key={s.id}>
-                    <td>
-                      <Link
-                        href={`/dashboard/finance/statements/${s.id}`}
-                        className="mono text-[12px] text-ink hover:text-terra"
-                      >
-                        {s.statementCode}
-                      </Link>
-                    </td>
-                    <td className="row-title">{s.ownerName}</td>
-                    <td className="mono text-[12px]">{s.villaCode ?? "—"}</td>
-                    <td className="serif text-[14px]">{s.periodLabel}</td>
-                    <td className="num text-terra font-medium">
-                      {formatMoneyMinor(s.netPayoutMinor, s.currency)}
-                    </td>
-                    <td>
-                      <HandoffBadge tone={status.tone}>{status.label}</HandoffBadge>
-                    </td>
-                    <td className="text-ink-3 text-[12px]">
-                      {ownerStateMgmtLabel(s.ownerState)}
-                    </td>
-                    <td className="text-right text-ink-4">→</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </Card>
-    </>
+      {rows.length === 0 ? (
+        <WorkEmpty photo="villa-pool" title="No owner statements yet" actions={add}>
+          A statement collects a month of bookings, fees and expenses for one owner. Create the first one here, or for all owners at once on the Finance page.
+        </WorkEmpty>
+      ) : (
+        <>
+          {latest.length > 0 && (
+            <FigureStrip
+              lead={{
+                label: `Sent for ${latest[0]!.periodLabel}`,
+                value: `${latestOut} of ${latest.length}`,
+                share: latestOut / latest.length,
+                sub: `${showTotals(latest.map((s) => ({ amountMinor: s.netPayoutMinor, currency: s.currency })))} for owners`,
+              }}
+              rest={[
+                { label: "To approve", value: of("approve"), sub: "check and approve", tone: of("approve") > 0 ? "danger" : undefined },
+                { label: "To send", value: of("send"), sub: "approved, not sent yet", tone: of("send") > 0 ? "danger" : undefined },
+                { label: "Disputed", value: of("disputed"), sub: "the owner does not agree", tone: of("disputed") > 0 ? "danger" : undefined },
+              ]}
+            />
+          )}
+          <WorkCard
+            title={tab?.label ?? "By month"}
+            count={shown.length}
+            aside={
+              <nav className="work-seg" aria-label="Which statements to show">
+                <Link href="/dashboard/finance/statements" aria-current={tab ? undefined : "page"}>
+                  All
+                </Link>
+                {TABS.map((t) => (
+                  <Link key={t.key} href={`/dashboard/finance/statements?status=${t.key}`} aria-current={t === tab ? "page" : undefined}>
+                    {t.label}
+                  </Link>
+                ))}
+              </nav>
+            }
+          >
+            {shown.length === 0 && <p className="empty-note">Nothing here right now.</p>}
+            {months.map((list, i) => (
+              // Older months stay folded; their total is in the heading.
+              <details key={list[0]!.periodId} className="work-group" open={i < 2}>
+                <summary>
+                  {list[0]!.periodLabel} <span>{list.length}</span>
+                  <em>
+                    {showTotals(list.filter((s) => !isStatementCancelled(s.status)).map((s) => ({ amountMinor: s.netPayoutMinor, currency: s.currency })))}
+                  </em>
+                </summary>
+                <ul className="stays sheets">
+                  {list.map((s) => {
+                    const state = STATEMENT_STATE[s.status] ?? { tone: "quiet" as const, words: String(humanize(s.status)) };
+                    return (
+                      <li key={s.id}>
+                        <VillaThumb url={s.villaId ? photos[s.villaId] : undefined} code={s.villaCode} />
+                        <div className="who">
+                          <Link href={`/dashboard/finance/statements/${s.id}`}>{s.ownerName}</Link>
+                          <small>{[s.villaCode ?? s.projectName, s.statementCode].filter(Boolean).join(" · ")}</small>
+                        </div>
+                        <StateDot tone={state.tone}>{state.words}</StateDot>
+                        <span className="said">{isStatementOut(s.status) || s.ownerState === "disputed" ? (OWNER_ANSWER[s.ownerState] ?? "") : ""}</span>
+                        <span className="sum">{formatMoneyMinor(s.netPayoutMinor, s.currency)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
+            ))}
+          </WorkCard>
+        </>
+      )}
+    </div>
   );
 }

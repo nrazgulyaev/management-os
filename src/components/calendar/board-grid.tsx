@@ -1,5 +1,6 @@
 "use client";
 
+import { ChannelMark } from "@/components/channels/channel-mark";
 import * as React from "react";
 import { READY_DOT_LABEL, type ReadyDot } from "@/features/readiness/lifecycle";
 import { FLAG, type BoardStay, type BoardVilla } from "@/features/calendar/board-types";
@@ -388,7 +389,12 @@ export const BoardGrid = React.forwardRef<
                     >
                       <span className="lc-stay-text">
                         <strong>{s.label}</strong>
-                        {channel && <small>{channel}</small>}
+                        {channel && (
+                          <small className="ch-label">
+                            <ChannelMark channel={s.channelKey} name={channel} />
+                            {channel}
+                          </small>
+                        )}
                       </span>
                       {s.kind === "booking" && p.canMove && !s.locked && (
                         <span className="lc-stretch" aria-hidden title="Drag to change the check-out" onPointerDown={(e) => startStay(e, s, "checkout")} />

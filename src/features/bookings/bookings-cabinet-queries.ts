@@ -10,6 +10,7 @@ import { bookingChannels, bookings, guests } from "@/lib/db/schema/bookings";
 import { ownerStayRequests } from "@/lib/db/schema/owner-stays";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { requireOrgId } from "@/features/auth/require-org";
+import { baliDate } from "@/lib/stay-dates";
 // SHAPE-FIX-1 / DAILY-DIGEST P0 — rowsOf handles postgres-js Array shape.
 // TODO(DB-SHAPE-CODEMOD-1): adjacent files in this module still pending full sweep.
 
@@ -34,6 +35,7 @@ function usdToIdrMinor(usd: number): bigint {
 export interface BookingsCabinetRow {
   id: string;
   bookingCode: string;
+  villaId: string;
   villaCode: string;
   channelKey: string | null;
   channelName: string | null;
@@ -50,6 +52,8 @@ export interface BookingsCabinetRow {
 export async function listBookingsForCabinet(
   limit = 25,
   villaId?: string,
+  /** "soonest": stays that are not over first, nearest check-in on top; then the past, newest first. */
+  order: "newest" | "soonest" = "newest",
 ): Promise<BookingsCabinetRow[]> {
   const db = getDb();
   if (!db) return [];
@@ -58,8 +62,16 @@ export async function listBookingsForCabinet(
   // /dashboard/villas/[id]. The org predicate stays primary so a forged
   // villaId from another tenant simply matches no rows.
   const villaFilter = villaId ? sql`AND b.villa_id = ${villaId}` : sql``;
+  const today = baliDate();
+  const orderBy =
+    order === "soonest"
+      ? sql`(b.check_out >= ${today}::date AND b.status NOT IN ('cancelled','no_show','checked_out')) DESC,
+            CASE WHEN b.check_out >= ${today}::date AND b.status NOT IN ('cancelled','no_show','checked_out') THEN b.check_in END ASC,
+            b.check_in DESC`
+      : sql`b.check_in DESC`;
   const rows = await db.execute<{
     id: string;
+    villa_id: string;
     booking_code: string;
     villa_code: string;
     channel_key: string | null;
@@ -74,11 +86,12 @@ export async function listBookingsForCabinet(
     children: string;
   }>(sql`
     SELECT b.id::text         AS id,
+           b.villa_id::text    AS villa_id,
            b.booking_code      AS booking_code,
            v.unit_code         AS villa_code,
            bc.key              AS channel_key,
            bc.name             AS channel_name,
-           b.notes             AS guest_name,
+           COALESCE(g.full_name, CASE WHEN b.notes LIKE '[DEMO2] %' THEN b.notes END) AS guest_name,
            b.check_in::text    AS check_in,
            b.check_out::text   AS check_out,
            b.nights::text      AS nights,
@@ -89,13 +102,15 @@ export async function listBookingsForCabinet(
       FROM bookings b
       JOIN villas v ON v.id = b.villa_id
       LEFT JOIN booking_channels bc ON bc.id = b.channel_id
+      LEFT JOIN guests g ON g.id = b.guest_id
      WHERE b.organization_id = ${organizationId}
        ${villaFilter}
-     ORDER BY b.check_in DESC
+     ORDER BY ${orderBy}
      LIMIT ${limit}
   `);
   return rowsOf<{
     id: string;
+    villa_id: string;
     booking_code: string;
     villa_code: string;
     channel_key: string | null;
@@ -111,6 +126,7 @@ export async function listBookingsForCabinet(
   }>(rows).map((r) => ({
     id: r.id,
     bookingCode: r.booking_code,
+    villaId: r.villa_id,
     villaCode: r.villa_code,
     channelKey: r.channel_key,
     channelName: r.channel_name,
@@ -152,6 +168,7 @@ export async function getBookingsKpis(): Promise<BookingsKpis> {
     };
   }
   const organizationId = await requireOrgId();
+  const today = baliDate();
   const rows = await db.execute<{
     bookings_mtd: string;
     revenue_mtd: string;
@@ -166,40 +183,40 @@ export async function getBookingsKpis(): Promise<BookingsKpis> {
     SELECT
       (SELECT COUNT(*)::text FROM bookings
         WHERE organization_id = ${organizationId}
-          AND check_in >= date_trunc('month', CURRENT_DATE)::date
+          AND check_in >= date_trunc('month', ${today}::date)::date
           AND status IN ('confirmed','checked_in','checked_out')) AS bookings_mtd,
       COALESCE((SELECT SUM(${bookingGrossUsdSql(null)})::text FROM bookings
         WHERE organization_id = ${organizationId}
-          AND check_in >= date_trunc('month', CURRENT_DATE)::date
+          AND check_in >= date_trunc('month', ${today}::date)::date
           AND status IN ('confirmed','checked_in','checked_out')), '0') AS revenue_mtd,
       COALESCE((SELECT SUM(nights)::text FROM bookings
         WHERE organization_id = ${organizationId}
-          AND check_in >= date_trunc('month', CURRENT_DATE)::date
+          AND check_in >= date_trunc('month', ${today}::date)::date
           AND status IN ('confirmed','checked_in','checked_out')), '0') AS nights_mtd,
       COALESCE((SELECT AVG(EXTRACT(DAY FROM (check_in::timestamp - created_at)))::text
         FROM bookings
         WHERE organization_id = ${organizationId}
-          AND check_in >= date_trunc('year', CURRENT_DATE)::date
+          AND check_in >= date_trunc('year', ${today}::date)::date
           AND status IN ('confirmed','checked_in','checked_out')), '0') AS lead_time_avg,
       (SELECT COUNT(*)::text FROM bookings
         WHERE organization_id = ${organizationId}
           AND status = 'cancelled'
-          AND check_in >= date_trunc('year', CURRENT_DATE)::date) AS cancellations_ytd,
+          AND check_in >= date_trunc('year', ${today}::date)::date) AS cancellations_ytd,
       (SELECT COUNT(*)::text FROM bookings
         WHERE organization_id = ${organizationId}
-          AND check_in >= date_trunc('year', CURRENT_DATE)::date) AS bookings_ytd,
+          AND check_in >= date_trunc('year', ${today}::date)::date) AS bookings_ytd,
       (SELECT COUNT(*)::text FROM bookings
         WHERE organization_id = ${organizationId}
-          AND check_in = CURRENT_DATE
+          AND check_in = ${today}::date
           AND status IN ('confirmed','checked_in')) AS today_arrivals,
       (SELECT COUNT(*)::text FROM bookings
         WHERE organization_id = ${organizationId}
-          AND check_in <= CURRENT_DATE AND check_out > CURRENT_DATE
+          AND check_in <= ${today}::date AND check_out > ${today}::date
           AND status IN ('confirmed','checked_in')) AS in_stay_tonight,
       COALESCE((SELECT SUM(${bookingGrossUsdSql(null)})::text FROM bookings
         WHERE organization_id = ${organizationId}
-          AND check_in >= CURRENT_DATE - INTERVAL '7 days'
-          AND check_in <= CURRENT_DATE
+          AND check_in >= ${today}::date - INTERVAL '7 days'
+          AND check_in <= ${today}::date
           AND status IN ('confirmed','checked_in','checked_out')), '0') AS gross_7d
   `);
   const r = rowsOf<{
@@ -282,7 +299,7 @@ export async function getNext14NightsTimeline(
   // BOOKINGS-CAL-PARITY-1 — scope villas to the caller's org (via
   // projects.organization_id), matching listBookingsForCabinet above.
   const organizationId = await requireOrgId();
-  const start = startDate ?? new Date().toISOString().slice(0, 10);
+  const start = startDate ?? baliDate();
   const endIso = new Date(new Date(`${start}T00:00:00.000Z`).getTime() + nights * 86_400_000)
     .toISOString()
     .slice(0, 10);

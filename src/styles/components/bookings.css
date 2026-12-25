@@ -1,7 +1,7 @@
 /* =============================================================
    Phase 2.2 mgmt-01 — Bookings cabinet primitives.
 
-   .channel-pill     — 5 brand-tinted variants (airbnb/bcom/agoda/direct/ta)
+   .channel-pill     — platform icon and name
    .row-arriving/.row-departing/.row-instay/.row-cancelled — row-bg overrides
    .arrival-cal      — 7-day grid (today highlighted)
    ============================================================= */
@@ -17,21 +17,6 @@
   border: 1px solid var(--line);
   background: var(--paper, var(--panel));
 }
-[data-product] .channel-pill .dot {
-  width: 6px; height: 6px;
-  border-radius: 999px;
-  display: inline-block;
-}
-[data-product] .channel-pill.airbnb { color: #d9214d; border-color: rgba(217, 33, 77, 0.3); }
-[data-product] .channel-pill.airbnb .dot { background: #d9214d; }
-[data-product] .channel-pill.bcom { color: #003580; border-color: rgba(0, 53, 128, 0.3); }
-[data-product] .channel-pill.bcom .dot { background: #003580; }
-[data-product] .channel-pill.agoda { color: #df4e1f; border-color: rgba(223, 78, 31, 0.3); }
-[data-product] .channel-pill.agoda .dot { background: #df4e1f; }
-[data-product] .channel-pill.direct { color: var(--ink); border-color: var(--ink-3); }
-[data-product] .channel-pill.direct .dot { background: var(--accent); }
-[data-product] .channel-pill.ta { color: #b08a2e; border-color: rgba(176, 138, 46, 0.3); }
-[data-product] .channel-pill.ta .dot { background: #b08a2e; }
 
 /* ---------- Row tones (overrides on table.data tbody tr) ---------- */
 [data-product] table.data tbody tr.row-arriving {
@@ -100,3 +85,34 @@
 [data-product] .arrival-cal .counts .arr { color: var(--ok); }
 [data-product] .arrival-cal .counts .dep { color: var(--warn); }
 
+
+/* ---------- Platform app icons -------------------------------- */
+[data-product] .ch-mark {
+  --s: 20px;
+  flex: none; display: inline-grid; place-items: center; overflow: hidden;
+  width: var(--s); height: var(--s); border-radius: 28%;
+  background: #6f665c; color: #fff; line-height: 1;
+}
+[data-product] .ch-mark svg { display: block; width: 62%; height: auto; }
+[data-product] .ch-mark path[d]:not(.lucide *) { fill: currentColor; }
+[data-product] .ch-mark b { font-family: var(--font-sans); font-size: calc(var(--s) * 0.58); font-weight: 700; }
+[data-product] .ch-mark[data-channel-mark="airbnb"] { background: #ff385c; }
+[data-product] .ch-mark[data-channel-mark="booking"] { background: #fff; color: #003580; }
+[data-product] .ch-mark[data-channel-mark="expedia"] { background: #1e243a; color: #fddb32; }
+[data-product] .ch-mark[data-channel-mark="hotels"] { background: #fff; color: #d32f2f; }
+[data-product] .ch-mark[data-channel-mark="trip"] { background: #287dfa; }
+[data-product] .ch-mark[data-channel-mark="tripadvisor"] { background: #34e0a1; color: #000; }
+[data-product] .ch-mark[data-channel-mark="agoda"] { background: #fff; box-shadow: inset 0 0 0 1px rgba(43, 33, 26, 0.16); }
+[data-product] .ch-mark[data-channel-mark="agoda"] svg { width: 100%; }
+[data-product] .ch-mark[data-channel-mark="vrbo"] { background: #0e214b; }
+[data-product] .ch-mark[data-channel-mark="direct"] { background: var(--t-second, #1d4a38); }
+[data-product] .ch-mark[data-channel-mark="agent"] { background: #a97b2c; }
+[data-product] .ch-label { display: inline-flex; align-items: center; gap: 7px; vertical-align: middle; }
+[data-product] .channel-pill:has(.ch-mark) { gap: 8px; padding: 0; background: none; font-size: 14px; color: var(--t-ink-2, var(--ink-2)); }
+[data-product] .channel-pill .ch-mark { --s: 26px; }
+[data-product] .ch-big .ch-mark { --s: 44px; }
+[data-product] .cw-channel-name .ch-mark { --s: 28px; }
+[data-product] .nt-tip .ch-mark { --s: 18px; margin-right: 7px; vertical-align: -4px; }
+[data-product] :is(.lc-stay-text, .lc-tap) .ch-mark { --s: 15px; }
+[data-product] :is(.lc-stay-text, .lc-tap) .ch-label { gap: 5px; }
+[data-product] .nt-bar .ch-mark { --s: 22px; margin: 0 8px 0 -7px; }

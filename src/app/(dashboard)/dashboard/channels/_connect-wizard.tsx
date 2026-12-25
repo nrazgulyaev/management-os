@@ -1,5 +1,6 @@
 "use client";
 
+import { ChannelName } from "@/components/channels/channel-mark";
 import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -206,7 +207,7 @@ export function ConnectVillaWizardButton({
                             setPlatformKey(p.channel);
                           }}
                         >
-                          <span className="cw-channel-name">{p.name}</span>
+                          <span className="cw-channel-name"><ChannelName channel={p.channel} name={p.name} /></span>
                           <span className="cw-channel-auth mono">{p.connect === "sign_in" ? "sign in" : "property number"}</span>
                         </button>
                       ))}
@@ -229,7 +230,7 @@ export function ConnectVillaWizardButton({
                         className={`cw-channel-btn${channelId === c.id ? " is-on" : ""}`}
                         onClick={() => pickChannel(c)}
                       >
-                        <span className="cw-channel-name">{c.name}</span>
+                        <span className="cw-channel-name"><ChannelName name={c.name} /></span>
                         <span className="cw-channel-auth mono">{humanize(c.type)}</span>
                         {c.connectedCount > 0 && (
                           <span className="cw-channel-tag mono">
