@@ -32,10 +32,20 @@ export interface CleaningPlan {
   villas: VillaPlan[];
   slots: Slot[];
   tasks: PlanTask[];
+  /** Cleanings already finished that day. */
+  finished: Finished[];
   /** Everybody with a line in the plan. */
   cleaners: Cleaner[];
   /** The villas as the planner saw them, to ask it "what if". */
   input: VillaDay[];
+}
+
+export interface Finished {
+  taskId: string;
+  villaId: string;
+  cleanerId: string | null;
+  start: Date;
+  end: Date;
 }
 
 export interface PlanTask extends CleaningTask {
@@ -60,7 +70,7 @@ const guestName = (name: string | null) => {
 export async function loadCleaningPlan(organizationId: string, day = baliDate(), now = new Date()): Promise<CleaningPlan> {
   const db = getDb();
   const clock = { now, opens: baliInstant(day, OPENS), closes: baliInstant(day, CLOSES) };
-  if (!db) return { day, clock, villas: [], slots: [], tasks: [], cleaners: [], input: [] };
+  if (!db) return { day, clock, villas: [], slots: [], tasks: [], finished: [], cleaners: [], input: [] };
   const policy = await getTurnoverPolicy(organizationId);
 
   // The guest's own time beats the villa's house rules, which beat the company's.
@@ -138,7 +148,7 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
 
   const [taskRows, cleanerRows] = await Promise.all([
     db.execute(sql`
-      SELECT o.id::text, o.villa_id::text, o.title, o.status, o.source, o.assigned_to::text, o.started_at, o.due_at, o.estimated_minutes, o.booking_id::text, o.priority,
+      SELECT o.id::text, o.villa_id::text, o.title, o.status, o.source, o.assigned_to::text, o.started_at, coalesce(o.completed_at, o.approved_at) AS ended_at, o.due_at, o.estimated_minutes, o.booking_id::text, o.priority,
              u.full_name AS assignee, EXISTS (SELECT 1 FROM task_checklists c WHERE c.task_id = o.id) AS has_checklist,
              ARRAY(SELECT round(extract(epoch FROM coalesce(x.completed_at, x.approved_at) - x.started_at) / 60)::int FROM operation_tasks x
                     WHERE x.villa_id = o.villa_id AND x.organization_id = ${organizationId} AND x.category = 'housekeeping' AND x.source = 'booking'
@@ -148,10 +158,10 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
         LEFT JOIN bookings b ON b.id = o.booking_id
         LEFT JOIN app_users u ON u.id = o.assigned_to AND u.organization_id = ${organizationId}
        WHERE o.organization_id = ${organizationId} AND o.category = 'housekeeping' AND o.villa_id IS NOT NULL
-         AND o.status IN ('open', 'scheduled', 'in_progress', 'blocked', 'needs_review')
+         AND o.status <> 'cancelled'
          AND coalesce(b.status, '') NOT IN ('cancelled', 'no_show')
          AND (o.scheduled_for = ${day}::date
-              OR (${day === baliDate(now)} AND o.scheduled_for BETWEEN ${day}::date - 7 AND ${day}::date - 1))
+              OR (o.status NOT IN ('completed', 'approved') AND (${day === baliDate(now)} AND o.scheduled_for BETWEEN ${day}::date - 7 AND ${day}::date - 1)))
        ORDER BY o.created_at, o.id`),
     db.execute(sql`
       SELECT u.id::text, u.full_name AS name, bool_or(r.key = 'housekeeper') AS cleans
@@ -159,10 +169,18 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
        WHERE u.organization_id = ${organizationId} AND u.status = 'active' AND r.key IN ('housekeeper', 'housekeeping_supervisor')
        GROUP BY u.id ORDER BY u.full_name, u.id`),
   ]);
-  const raw = rowsOf<{
+  const all = rowsOf<{
     id: string; villa_id: string; title: string; status: string; source: string; assigned_to: string | null; assignee: string | null;
-    started_at: string | null; due_at: string | null; estimated_minutes: number | null; booking_id: string | null; priority: string; has_checklist: boolean; measured: number[] | null;
+    started_at: string | null; ended_at: string | null; due_at: string | null; estimated_minutes: number | null; booking_id: string | null; priority: string; has_checklist: boolean; measured: number[] | null;
   }>(taskRows);
+  const isDone = (t: { status: string }) => t.status === "completed" || t.status === "approved";
+  const raw = all.filter((t) => !isDone(t));
+  const finished = all.flatMap((t): Finished[] => {
+    const end = at(t.ended_at);
+    if (!isDone(t) || !end) return [];
+    const start = at(t.started_at);
+    return [{ taskId: t.id, villaId: t.villa_id, cleanerId: t.assigned_to, start: start && start < end ? start : new Date(end.getTime() - (t.estimated_minutes ?? 60) * 60_000), end }];
+  });
   const tasks = raw.map(
     (t): PlanTask => ({
       id: t.id,
@@ -188,13 +206,14 @@ export async function loadCleaningPlan(organizationId: string, day = baliDate(),
   const input = quietMorning(villas, day);
   const slots = planCleaning(input, tasks, roster, clock);
   const named = new Map<string, string>(roster.map((c) => [c.id, c.name]));
-  for (const t of raw) if (t.assigned_to && !named.has(t.assigned_to)) named.set(t.assigned_to, t.assignee ?? "Someone else");
+  for (const t of all) if (t.assigned_to && !named.has(t.assigned_to)) named.set(t.assigned_to, t.assignee ?? "Someone else");
 
   return {
     day,
     clock,
     tasks,
     slots,
+    finished,
     input,
     cleaners: [...named].map(([id, name]) => ({ id, name })),
     villas: villas.map((v) => ({ ...v, step: nextStep(v, tasks, slots, now) })),
@@ -390,6 +409,27 @@ export async function followBoard(organizationId: string, villaId: string, day: 
     }
   } catch (e) {
     console.warn("[cleaning-plan] task sync failed", e);
+  }
+}
+
+/** A cleaner's problem reaches everybody who can solve it. Never stops the report itself. */
+export async function tellManagers(i: { organizationId: string; taskId: string; key: string; title: string; body: string }) {
+  for (const role of ["housekeeping_supervisor", "operations_manager", "property_manager"]) {
+    try {
+      await queueNotification({
+        organizationId: i.organizationId,
+        channel: "in_app",
+        templateKey: "cleaning_problem",
+        title: i.title,
+        body: i.body,
+        priority: "high",
+        recipientType: "role",
+        payload: { recipientRole: role, taskId: i.taskId, href: `/dashboard/operations/housekeeping/${i.taskId}` },
+        dedupeKey: `cleaning-problem:${i.taskId}:${i.key}:${role}`,
+      });
+    } catch (e) {
+      console.warn("[cleaning-plan] notification failed", e);
+    }
   }
 }
 

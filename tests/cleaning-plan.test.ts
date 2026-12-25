@@ -71,6 +71,8 @@ test("the next step follows what stands in the way", () => {
   assert.equal(step(v, [task("V1")], []), "no_cleaners");
   assert.equal(step(v, [task("V1", 120, { cleanerId: "a" })]), "on_time");
   assert.equal(step(v, [task("V1", 240, { cleanerId: "a" })]), "late");
+  const wait = nextStep(v, [task("V1", 240, { cleanerId: "a" })], planCleaning([v], [task("V1", 240, { cleanerId: "a" })], [wayan], clock("10:00")), at("10:00"));
+  assert.equal(wait.kind === "late" && wait.leaves && hm(wait.leaves), "11:00");
   assert.equal(step(v, [task("V1", 120, { cleanerId: "a", state: "blocked" })]), "stuck");
   assert.equal(step(v, [task("V1", 120, { cleanerId: "a", state: "check" })]), "check");
   const other = villa("V2", null, null);

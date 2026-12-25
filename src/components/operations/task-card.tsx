@@ -36,6 +36,7 @@ export function TaskCard({
   photo,
   showDay = true,
   menu,
+  pick,
 }: {
   task: TaskCardData;
   href: string;
@@ -43,6 +44,8 @@ export function TaskCard({
   /** Off where the heading above already names the day. */
   showDay?: boolean;
   menu?: React.ReactNode;
+  /** Button that chooses the cleaner, in place of the plain name. */
+  pick?: React.ReactNode;
 }) {
   const state = STATUS[task.status] ?? { tone: "quiet" as const, words: String(humanize(task.status)) };
   const urgent = task.priority === "urgent" || task.priority === "high";
@@ -60,7 +63,7 @@ export function TaskCard({
         {task.assignedToName && (
           <i aria-hidden>{initials(task.assignedToName)}</i>
         )}
-        {task.assignedToName ?? "Nobody yet"}
+        {pick ?? task.assignedToName ?? "Nobody yet"}
       </span>
       <StateDot tone={state.tone}>{state.words}</StateDot>
       {menu && <div className="menu">{menu}</div>}

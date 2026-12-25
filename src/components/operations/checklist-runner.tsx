@@ -25,10 +25,13 @@ export function ChecklistRunner({
   checklist,
   canApprove = false,
   variant = "internal",
+  photos = {},
 }: {
   checklist: TaskChecklistRow;
   canApprove?: boolean;
   variant?: "internal" | "field";
+  /** Photos of the lines, by line. */
+  photos?: Record<string, string[]>;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +111,7 @@ export function ChecklistRunner({
                 disabled={isLocked || pending}
                 onChange={update}
                 variant={variant}
+                photos={photos[item.id]}
               />
             ))}
           </section>
@@ -150,11 +154,13 @@ function ItemRow({
   disabled,
   onChange,
   variant,
+  photos = [],
 }: {
   item: TaskChecklistRow["items"][number];
   disabled: boolean;
   onChange: (id: string, status: ItemStatus) => void;
   variant: "internal" | "field";
+  photos?: string[];
 }) {
   const Icon = item.status === "done"
     ? Check
@@ -191,6 +197,13 @@ function ItemRow({
           </div>
           {item.notes && (
             <div className="text-[11px] text-ink-tertiary mt-1">{item.notes}</div>
+          )}
+          {photos.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {photos.map((url, i) => (
+                <a key={url} href={url} target="_blank" rel="noopener noreferrer" aria-label={`${item.label}, photo ${i + 1}`} className="block h-28 w-40 rounded-2xl bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(url)})` }} />
+              ))}
+            </div>
           )}
         </div>
       </div>

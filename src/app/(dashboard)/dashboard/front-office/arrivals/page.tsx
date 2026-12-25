@@ -17,6 +17,9 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { getWorkTools } from "@/features/workspace/tools";
 import { guestIdReadinessForBookings } from "@/lib/identity-docs/core";
+import { cleanerName } from "@/components/operations/cleaning/prepare";
+import { stepWords } from "@/components/operations/cleaning/words";
+import { loadCleaningPlan } from "@/features/operations/cleaning-plan";
 import { GuestIdReview } from "@/components/front-office/guest-id-review";
 
 export const metadata = { title: "Arrivals" };
@@ -59,8 +62,15 @@ export default async function ArrivalsPage({
   const registration = hasPermission(await getCurrentUserContext(), "bookings.write") && (await requireOrgId().then(getWorkTools).catch(() => null))?.stayTax;
 
   const isToday = day === baliDate();
+  // On a past day only the stored state is left.
+  const plan = day < baliDate() ? null : await requireOrgId().then((org) => loadCleaningPlan(org, day));
+  const villaStep = (r: (typeof rows)[number]) => {
+    const v = plan?.villas.find((x) => x.villaId === r.villaId);
+    const w = v && r.bookingStatus !== "checked_in" ? stepWords(v, cleanerName(plan!)) : null;
+    return w ? { value: w.short.replace(/^Villa ready$/, "Ready"), tone: w.tone } : stepOf(READINESS[r.readinessStatus], "Ready");
+  };
   const arrived = rows.filter((r) => r.bookingStatus === "checked_in").length;
-  const ready = rows.filter((r) => r.readinessStatus === "ready").length;
+  const ready = rows.filter((r) => villaStep(r).value === "Ready").length;
   const blocked = rows.filter((r) => ["out_of_order", "maintenance_block"].includes(r.readinessStatus)).length;
   const toReview = rows.filter((r) => checkinMap[r.bookingId] === "submitted").length;
   const requests = rows.filter((r) => r.hasOpenServiceRequest).length;
@@ -140,7 +150,7 @@ export default async function ArrivalsPage({
                     .filter(Boolean)
                     .join(" · ")}
                   steps={[
-                    { label: "Villa", ...stepOf(READINESS[r.readinessStatus], "Not checked yet") },
+                    { label: "Villa", ...villaStep(r) },
                     { label: "Online check-in", ...stepOf(cstatus ? ONLINE[cstatus] : undefined, "Not started") },
                     {
                       label: "Documents",

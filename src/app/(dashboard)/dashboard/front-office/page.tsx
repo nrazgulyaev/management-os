@@ -6,8 +6,14 @@ import {
   listDepartures,
   listInHouseGuests,
   listCheckinCheckoutRequests,
-  type ArrivalRow,
 } from "@/features/front-office/services";
+import { OrderCleaningButton, PlanDayButton } from "@/components/operations/cleaning/buttons";
+import { cleanerName, PrepareVillas, villasToSort } from "@/components/operations/cleaning/prepare";
+import { CleaningTimeline, TimelineKey } from "@/components/operations/cleaning/timeline";
+import { hhmm, stepWords } from "@/components/operations/cleaning/words";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { loadCleaningPlan, villasInstead, type CleaningPlan } from "@/features/operations/cleaning-plan";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { loadFrontOfficeCopilotOutputs } from "@/lib/development/server/ai/front-office-copilot-queries";
 import { isAgentEnabledForCurrentOrg } from "@/features/ai-agents/is-agent-enabled-for-org";
@@ -24,39 +30,37 @@ import { baliDate, nightsBetween, stayDay, stayMoment } from "@/lib/stay-dates";
 export const metadata = { title: "Front office" };
 export const dynamic = "force-dynamic";
 
-const READINESS: Record<string, { tone: Tone; words: string }> = {
-  ready: { tone: "ok", words: "Villa ready" },
-  occupied: { tone: "warn", words: "Villa still occupied" },
-  cleaning: { tone: "warn", words: "Villa being cleaned" },
-  inspection: { tone: "warn", words: "Villa being checked" },
-  dirty: { tone: "danger", words: "Villa not cleaned" },
-  out_of_order: { tone: "danger", words: "Villa out of order" },
-  maintenance_block: { tone: "danger", words: "Villa closed for repairs" },
-};
-const closed = (a: ArrivalRow) => a.readinessStatus === "out_of_order" || a.readinessStatus === "maintenance_block";
-
 export default async function FrontOfficeTodayPage() {
   const now = new Date();
   const today = baliDate(now);
 
-  const [arrivals, departures, inHouse, openRequests, copilotEnabled] = await mapPoolAll([
+  const [arrivals, departures, inHouse, openRequests, copilotEnabled, plan, ctx] = await mapPoolAll([
     () => listArrivals(now, { includeCheckedIn: true }),
     () => listDepartures(now, { desk: true }),
     () => listInHouseGuests(now),
     () => listCheckinCheckoutRequests({ status: "requested", limit: 50 }),
     () => isAgentEnabledForCurrentOrg("front_office_copilot").catch(() => false),
+    async (): Promise<CleaningPlan> => loadCleaningPlan(await requireOrgId(), today, now),
+    () => getCurrentUserContext(),
   ] as const, 4);
   const notes = copilotEnabled ? await loadFrontOfficeCopilotOutputs({ limit: 3 }).catch(() => []) : [];
-  const photos = await getVillaHeroUrls([...new Set([...arrivals, ...departures, ...inHouse].map((r) => r.villaId))]).catch(
+  const canAssign = hasPermission(ctx, "operations.assign");
+  const canOrder = canAssign || hasPermission(ctx, "front_office.write");
+  const toSort = villasToSort(plan);
+  const instead = await requireOrgId().then((org) => villasInstead(org, toSort.flatMap((v) => (v.step.kind === "closed" && v.arriving ? [v.arriving.bookingId] : []))));
+  const photos = await getVillaHeroUrls([...new Set([...arrivals, ...departures, ...inHouse, ...toSort].map((r) => r.villaId))]).catch(
     (): Record<string, string> => ({}),
   );
+  const villa = new Map(plan.villas.map((v) => [v.villaId, v]));
+  const name = cleanerName(plan);
 
   const toCome = arrivals.filter((a) => a.bookingStatus !== "checked_in");
-  const ready = arrivals.filter((a) => a.readinessStatus === "ready").length;
+  const ready = arrivals.filter((a) => a.bookingStatus === "checked_in" || villa.get(a.villaId)?.step.kind === "ready").length;
   const left = departures.filter((d) => d.bookingStatus === "checked_out").length;
   const sameDay = departures.filter((d) => d.nextArrivalBookingId).length;
   const attention =
-    arrivals.filter((a) => closed(a) || a.hasOpenServiceRequest).length +
+    toSort.length +
+    arrivals.filter((a) => a.hasOpenServiceRequest).length +
     inHouse.filter((r) => r.openMaintenanceTickets > 0 || r.openServiceRequests > 0).length;
   const quiet = arrivals.length + departures.length + inHouse.length === 0;
 
@@ -65,7 +69,7 @@ export default async function FrontOfficeTodayPage() {
       <PortalHeading
         photo="villa-pool"
         title="Front desk"
-        lead={`${baliToday()}. ${attention === 0 ? "Nothing stands in the way." : `${attention} ${attention === 1 ? "stay needs" : "stays need"} attention.`}`}
+        lead={`${baliToday()}. ${attention === 0 ? "Nothing stands in the way." : `${attention} ${attention === 1 ? "thing needs" : "things need"} your attention.`}`}
         actions={
           <>
             <Link href="/dashboard/bookings/new" className="btn btn-primary">
@@ -105,6 +109,12 @@ export default async function FrontOfficeTodayPage() {
         </WorkEmpty>
       )}
 
+      {toSort.length > 0 && (
+        <WorkCard title="Villas that need you" count={toSort.length} aside={<Link href="/dashboard/front-office/readiness">All villas of the day</Link>}>
+          <PrepareVillas plan={plan} villas={toSort.slice(0, 3)} photos={photos} instead={instead} canAssign={canAssign} />
+        </WorkCard>
+      )}
+
       {arrivals.length > 0 && (
         <section className="desk-card" data-list="arrivals">
           <div className="desk-head">
@@ -115,7 +125,9 @@ export default async function FrontOfficeTodayPage() {
           <ul>
             {arrivals.slice(0, 8).map((a) => {
               const here = a.bookingStatus === "checked_in";
-              const state = here ? { tone: "ok" as const, words: "Checked in" } : (READINESS[a.readinessStatus] ?? { tone: "warn" as const, words: "Villa not checked yet" });
+              const v = villa.get(a.villaId);
+              const step = v && stepWords(v, name);
+              const state = here || !step ? { tone: "ok" as const, words: "Checked in" } : { tone: step.tone, words: step.short };
               const photo = photos[a.villaId];
               return (
                 <li key={a.bookingId} className="stay-card">
@@ -130,6 +142,7 @@ export default async function FrontOfficeTodayPage() {
                     <h3>
                       <Link href={`/dashboard/bookings/${a.bookingId}`}>{a.guestDisplay}</Link>
                     </h3>
+                    {!here && v?.arriving && <p>{`Arrives at ${hhmm(v.arriving.at)}`}</p>}
                     <div className="clean">
                       <StateDot tone={state.tone}>{state.words}</StateDot>
                       {a.hasOpenServiceRequest && <StateDot tone="warn">Open request</StateDot>}
@@ -140,6 +153,23 @@ export default async function FrontOfficeTodayPage() {
             })}
           </ul>
         </section>
+      )}
+
+      {(plan.slots.length > 0 || plan.finished.length > 0) && (
+        <WorkCard
+          title="Cleaning today"
+          aside={
+            canOrder && (
+              <>
+                <OrderCleaningButton villas={plan.villas.map((v) => ({ id: v.villaId, code: v.villaCode }))} day={today} today={today} />
+                {plan.slots.some((s) => s.kind === "proposed") && <PlanDayButton day={today} />}
+              </>
+            )
+          }
+        >
+          <CleaningTimeline plan={plan} />
+          <TimelineKey plan={plan} />
+        </WorkCard>
       )}
 
       {(inHouse.length > 0 || departures.length > 0) && (

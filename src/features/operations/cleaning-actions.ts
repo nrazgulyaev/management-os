@@ -10,11 +10,13 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { runBookingAutomationForBooking } from "@/features/booking-automation/services";
 import { getDb } from "@/lib/db/client";
 import { isUniqueViolation } from "@/lib/db/errors";
-import { operationTasks } from "@/lib/db/schema/operations";
+import { operationTasks, taskChecklistItems, taskChecklists } from "@/lib/db/schema/operations";
+import { villas } from "@/lib/db/schema/projects";
 import { baliDate } from "@/lib/stay-dates";
 import { anchorsInOrg } from "@/lib/tenancy/ownership";
+import { updateChecklistItemAction, updateOperationTaskStatusAction } from "./actions";
 import { attachCheckoutChecklist } from "./cleaning-checklist";
-import { applyCleaningPlan, loadCleaningPlan, syncBoardAssignee, tellCleaner } from "./cleaning-plan";
+import { applyCleaningPlan, loadCleaningPlan, syncBoardAssignee, tellCleaner, tellManagers } from "./cleaning-plan";
 import { cleanerFits, type CleanerFit } from "./cleaning-plan-pure";
 import { buildTaskCode } from "./codes";
 import { nextDailyCounter } from "./services";
@@ -210,4 +212,54 @@ async function loadForTask(taskId: string) {
   const plan = await loadCleaningPlan(organizationId, row.day && row.day > today ? row.day : today);
   const task = plan.tasks.find((t) => t.id === taskId);
   return task && ["todo", "blocked"].includes(task.state) ? { plan, task } : null;
+}
+
+const problemSchema = z.object({
+  taskId: z.string().uuid(),
+  itemId: z.string().uuid().optional(),
+  reason: z.string().trim().max(120).default(""),
+  text: z.string().trim().max(500).default(""),
+});
+
+/** A cleaner reports a problem from the phone: on one line of the checklist, or one that stops the work. Managers are told at once. */
+export async function reportCleaningProblemAction(input: z.input<typeof problemSchema>): Promise<CleaningResult> {
+  const ctx = await requirePermission("operations.write");
+  const parsed = problemSchema.safeParse(input);
+  const said = parsed.success ? [parsed.data.reason, parsed.data.text].filter(Boolean).join(". ") : "";
+  if (!parsed.success || !said) return { ok: false, error: "Say what is wrong." };
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database is not configured." };
+  const organizationId = await requireOrgId();
+  const me = await getCurrentAppUser();
+  const [task] = await db
+    .select({ id: operationTasks.id, assignedTo: operationTasks.assignedTo, villa: villas.unitCode })
+    .from(operationTasks)
+    .leftJoin(villas, eq(villas.id, operationTasks.villaId))
+    .where(and(eq(operationTasks.id, parsed.data.taskId), eq(operationTasks.organizationId, organizationId)))
+    .limit(1);
+  if (!task || (task.assignedTo !== me?.id && !hasPermission(ctx, "operations.assign"))) return { ok: false, error: "Task not found." };
+
+  const form = new FormData();
+  let where = "";
+  if (parsed.data.itemId) {
+    const [item] = await db
+      .select({ label: taskChecklistItems.label })
+      .from(taskChecklistItems)
+      .innerJoin(taskChecklists, eq(taskChecklists.id, taskChecklistItems.checklistId))
+      .where(and(eq(taskChecklistItems.id, parsed.data.itemId), eq(taskChecklists.taskId, task.id)))
+      .limit(1);
+    if (!item) return { ok: false, error: "Checklist item not found." };
+    where = `${item.label}: `;
+    form.set("itemId", parsed.data.itemId);
+    form.set("status", "failed");
+  } else {
+    form.set("id", task.id);
+    form.set("status", "blocked");
+  }
+  form.set("notes", said);
+  const r = parsed.data.itemId ? await updateChecklistItemAction(null, form) : await updateOperationTaskStatusAction(null, form);
+  if (!r.ok) return { ok: false, error: r.error };
+  await tellManagers({ organizationId, taskId: task.id, key: parsed.data.itemId ?? "stopped", title: `${task.villa ?? "Villa"}: ${parsed.data.itemId ? "problem found while cleaning" : "cleaning has stopped"}`, body: `${me?.fullName ?? "The cleaner"}. ${where}${said}` });
+  refresh();
+  return { ok: true, message: "Sent." };
 }

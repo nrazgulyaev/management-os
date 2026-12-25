@@ -11,6 +11,8 @@ import { FieldProfileMenu } from "@/components/field/field-profile-menu";
 import { ServiceWorkerRegister } from "@/components/development/pwa/service-worker-register";
 import { InstallPrompt } from "@/components/development/pwa/install-prompt";
 import { PhotoSyncStatus } from "@/components/field/photo-sync-status";
+import { LangSwitch } from "@/components/field/lang-switch";
+import { fieldWords, type FieldLang } from "@/features/field/i18n";
 import { OfflineIndicator } from "@/components/development/pwa/offline-indicator";
 
 /**
@@ -34,25 +36,30 @@ export function FieldShell({
   children,
   profile,
   demoMode = false,
+  lang,
 }: {
   children: React.ReactNode;
   profile: FieldProfile;
   /** True only in the no-DB demo mode. Signed-in staff never see the
    *  "Demo" walkthrough tab. */
   demoMode?: boolean;
+  lang: FieldLang;
 }) {
+  const t = fieldWords(lang);
+  const words: Record<string, string> = { "/field": t.today, "/field/inventory": t.stock };
   const pathname = usePathname();
   const navItems = demoMode
     ? fieldNav
     : fieldNav.filter((item) => item.href !== "/field/tasks/demo");
   return (
-    <div data-product="management" data-surface="field" className="field min-h-screen flex flex-col">
+    <div data-product="management" data-surface="field" lang={lang} className="field min-h-screen flex flex-col">
       <ServiceWorkerRegister />
       <header className="field-top sticky top-0 z-30">
         <div className="max-w-[560px] mx-auto flex items-center justify-between px-4 h-16 gap-2">
           <Logo variant="mark" />
           <div className="flex items-center gap-2">
             <OfflineIndicator />
+            <LangSwitch lang={lang} />
             <FieldProfileMenu
               initials={profile.initials}
               name={profile.name}
@@ -83,13 +90,13 @@ export function FieldShell({
                 aria-current={active ? "page" : undefined}
               >
                 {Icon && <Icon className="w-5 h-5" strokeWidth={1.75} />}
-                <span>{item.label}</span>
+                <span>{words[item.href] ?? item.label}</span>
               </Link>
             );
           })}
           <SignOutButton
             variant="item"
-            label="Sign out"
+            label={t.signOut}
             className="field-tab"
           />
         </div>

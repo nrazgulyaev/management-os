@@ -1,210 +1,169 @@
 import Link from "next/link";
-import { Card, HandoffBadge, Kpi } from "@/components/dashboard/primitives";
-import { NoItemsYet } from "@/components/ui/primitives";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { CheckInButton } from "@/components/front-office/check-in-out-buttons";
-import {
-  listArrivalReadiness,
-  summarizeReadiness,
-  type VillaReadinessTone,
-} from "@/features/front-office/readiness-services";
+import { askedDay, DayStep, longDay, shiftDay, StayPanel, type Step } from "@/components/front-office/stay-parts";
+import { OrderCleaningButton, PlanDayButton } from "@/components/operations/cleaning/buttons";
+import { cleanerName } from "@/components/operations/cleaning/prepare";
+import { StepAction } from "@/components/operations/cleaning/step-action";
+import { CleaningTimeline, TimelineKey } from "@/components/operations/cleaning/timeline";
+import { hhmm, stepWords } from "@/components/operations/cleaning/words";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { listArrivalReadiness } from "@/features/front-office/readiness-services";
+import { loadCleaningPlan, villasInstead, type VillaPlan } from "@/features/operations/cleaning-plan";
+import { needsPerson } from "@/features/operations/cleaning-plan-pure";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { baliDate } from "@/lib/stay-dates";
 
-export const metadata = { title: "Arrival readiness · Front office" };
+/**
+ * Every villa that changes hands on the day: when the guest leaves, who cleans
+ * it, when it is ready and what to do where the plan does not work out.
+ */
+
+export const metadata = { title: "Villa readiness" };
 export const dynamic = "force-dynamic";
 
-type FoTone = "ok" | "warn" | "danger" | "gold" | "info" | "ink" | "soft";
+const PATH = "/dashboard/front-office/readiness";
 
-const READINESS_TONES: Record<VillaReadinessTone, FoTone> = {
-  ready: "ok",
-  cleaning: "warn",
-  inspection: "info",
-  dirty: "warn",
-  occupied: "info",
-  out_of_order: "danger",
-  maintenance_block: "danger",
-  unknown: "soft",
-};
+export default async function FrontOfficeReadinessPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+  const today = baliDate();
+  const asked = askedDay((await searchParams).date);
+  // A plan looks forward: there is nothing left to prepare on a past day.
+  const day = asked < today ? today : asked;
+  const [organizationId, ctx] = await Promise.all([requireOrgId(), getCurrentUserContext()]);
+  const [plan, arrivals] = await Promise.all([loadCleaningPlan(organizationId, day), listArrivalReadiness(new Date(`${day}T04:00:00Z`))]);
+  const canAssign = hasPermission(ctx, "operations.assign");
+  const canOrder = canAssign || hasPermission(ctx, "front_office.write");
 
-function readinessLabel(s: VillaReadinessTone): string {
-  return s.replace(/_/g, " ");
-}
+  const rank = (v: VillaPlan) => (needsPerson(v.step) ? 0 : 1);
+  const at = (v: VillaPlan) => (v.arriving && !v.arriving.here ? v.arriving.at.getTime() : Infinity);
+  const villas = plan.villas
+    .filter((v) => v.arriving || v.leaving || plan.tasks.some((t) => t.villaId === v.villaId))
+    .sort((a, b) => rank(a) - rank(b) || at(a) - at(b) || a.villaCode.localeCompare(b.villaCode));
+  const [photos, instead] = await Promise.all([
+    getVillaHeroUrls(villas.map((v) => v.villaId)).catch((): Record<string, string> => ({})),
+    villasInstead(organizationId, villas.flatMap((v) => (v.step.kind === "closed" && v.arriving ? [v.arriving.bookingId] : []))),
+  ]);
+  const byBooking = new Map(arrivals.map((a) => [a.bookingId, a]));
+  const name = cleanerName(plan);
 
-export default async function FrontOfficeReadinessPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ date?: string }>;
-}) {
-  const sp = await searchParams;
-  // Guard against a malformed ?date= query param: new Date("garbage") yields an
-  // Invalid Date whose .toISOString() throws RangeError and crashes the render.
-  const parsedDate = sp.date ? new Date(sp.date) : new Date();
-  const date = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
-  const dateStr = date.toISOString().slice(0, 10);
-
-  const rows = await listArrivalReadiness(date);
-  const summary = summarizeReadiness(rows);
-
-  const blockedRows = rows.filter((r) => r.isBlocked);
-  const cleaningRows = rows.filter(
-    (r) => !r.isBlocked && r.readinessStatus !== "ready",
-  );
-  const readyRows = rows.filter(
-    (r) => !r.isBlocked && r.readinessStatus === "ready",
-  );
+  const coming = villas.filter((v) => v.arriving);
+  const ready = coming.filter((v) => v.step.kind === "ready").length;
+  const toSort = villas.filter((v) => needsPerson(v.step)).length;
+  const late = plan.slots.filter((s) => s.late > 0).length;
+  const busy = plan.slots.filter((s) => s.kind === "doing").length;
+  const free = plan.slots.some((s) => s.kind === "proposed");
 
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/front-office">Front office</Link> / <span>Arrival readiness</span>
-          </div>
-          <h1>Arrival readiness — {dateStr}</h1>
-        </div>
-        <div className="actions">
-          <Link href="/dashboard/front-office" className="btn btn-secondary btn-sm">
-            Front office
-          </Link>
-        </div>
-      </div>
-
-      <p className="mt-3 mb-7 text-[15px] text-ink-3 max-w-[680px]">
-        Pre-arrival prep status across every villa due to receive a guest today.
-        Sorted by blocker urgency so the front desk can clear the worst first.
-      </p>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
-        <Kpi
-          label="Arrivals today"
-          value={String(summary.arrivalsCount)}
-        />
-        <Kpi
-          label="Villas ready"
-          value={String(summary.villasReady)}
-          sub="Clean + inspected + no blocker"
-          tone={summary.villasReady > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="In progress"
-          value={String(summary.villasInProgress)}
-          sub="Cleaning or inspection, no hard blocker"
-          tone={summary.villasInProgress > 0 ? "gold" : undefined}
-        />
-        <Kpi
-          label="Blocked"
-          value={String(summary.villasBlocked)}
-          sub="OOO, maintenance block, or open ticket"
-          tone={summary.villasBlocked > 0 ? "danger" : "success"}
-        />
-      </div>
-
-      {rows.length === 0 ? (
-        <NoItemsYet
-          entityLabel="arrivals"
-          description={`No bookings are scheduled to check in on ${dateStr}. Pick a different date in the URL (e.g. ?date=YYYY-MM-DD) to plan ahead.`}
-        />
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/front-office", label: "Front desk" }}
+        title="Villa readiness"
+        lead={longDay(day)}
+        actions={
+          <>
+            <DayStep path={PATH} day={day} />
+            {canOrder && <OrderCleaningButton villas={plan.villas.map((v) => ({ id: v.villaId, code: v.villaCode }))} day={day} today={today} className="btn btn-secondary btn-sm" />}
+          </>
+        }
+      />
+      {villas.length === 0 ? (
+        <WorkEmpty
+          photo="villa-courtyard"
+          title="No villa changes hands on this day"
+          actions={
+            <Link href={`${PATH}?date=${shiftDay(day, 1)}`} className="btn btn-primary">
+              Look at the next day
+            </Link>
+          }
+        >
+          When a guest leaves or arrives, the villa appears here with the cleaner, the hours and what to do if it is not ready in time.
+        </WorkEmpty>
       ) : (
-        <div className="flex flex-col gap-8">
-          {blockedRows.length > 0 && (
-            <section>
-              <div className="section-heading">
-                <div className="eyebrow label">Action required</div>
-                <h2>Blocked ({blockedRows.length})</h2>
-              </div>
-              <ReadinessTable rows={blockedRows} />
-            </section>
+        <>
+          <FigureStrip
+            lead={{
+              label: "Ready for guests",
+              value: `${ready} of ${coming.length}`,
+              share: coming.length > 0 ? ready / coming.length : 1,
+              sub: coming.length === 0 ? "Nobody arrives" : ready === coming.length ? "Every villa is ready" : `${coming.length - ready} still to prepare`,
+            }}
+            rest={[
+              { label: "Need you", value: toSort, sub: toSort === 0 ? "the plan works out" : "see what to do below", tone: toSort > 0 ? "danger" : undefined },
+              { label: "Being cleaned", value: busy, sub: "right now" },
+              { label: "Late", value: late, sub: late === 0 ? "every villa in time" : "ready after the guest comes", tone: late > 0 ? "danger" : undefined },
+            ]}
+          />
+          {(plan.slots.length > 0 || plan.finished.length > 0) && (
+            <WorkCard title="Cleaners by hour" aside={canOrder && free ? <PlanDayButton day={day} /> : undefined}>
+              <CleaningTimeline plan={plan} />
+              <TimelineKey plan={plan} />
+            </WorkCard>
           )}
-          {cleaningRows.length > 0 && (
-            <section>
-              <div className="section-heading">
-                <div className="eyebrow label">In progress</div>
-                <h2>Cleaning, inspection, or pending tasks ({cleaningRows.length})</h2>
-              </div>
-              <ReadinessTable rows={cleaningRows} />
-            </section>
-          )}
-          {readyRows.length > 0 && (
-            <section>
-              <div className="section-heading">
-                <div className="eyebrow label">Ready</div>
-                <h2>Cleared for check-in ({readyRows.length})</h2>
-              </div>
-              <ReadinessTable rows={readyRows} />
-            </section>
-          )}
-        </div>
+          <ul className="stay-panels">
+            {villas.map((v) => {
+              const words = stepWords(v, name, v.arriving ? instead[v.arriving.bookingId] : undefined);
+              const row = v.arriving ? byBooking.get(v.arriving.bookingId) : undefined;
+              const repairs = row && row.openMaintenanceTickets > 0 ? row.openMaintenanceTickets : 0;
+              const booking = v.arriving ?? v.leaving;
+              return (
+                <StayPanel
+                  key={v.villaId}
+                  photo={photos[v.villaId]}
+                  villa={v.villaCode}
+                  corner={v.arriving ? (v.arriving.here ? "guest is here" : `guest at ${hhmm(v.arriving.at)}`) : undefined}
+                  href={booking?.bookingId ? `/dashboard/bookings/${booking.bookingId}` : "/dashboard/operations/housekeeping"}
+                  guest={v.arriving?.guest ?? (v.leaving ? `${v.leaving.guest} leaves` : "Cleaning")}
+                  meta={
+                    v.arriving
+                      ? [v.guests > 0 ? `${v.guests} ${v.guests === 1 ? "guest" : "guests"}` : null, row?.bookingCode].filter(Boolean).join(" · ")
+                      : v.staying
+                        ? "A guest stays in the villa"
+                        : "Nobody arrives today"
+                  }
+                  steps={stepsOf(v, words.short, words.tone)}
+                  extra={
+                    <>
+                      {needsPerson(v.step) && (
+                        <div className="advice" data-tone={words.tone}>
+                          <b>{words.title}</b>
+                          {words.advice}
+                        </div>
+                      )}
+                      {repairs > 0 && (
+                        <p className="stay-say">
+                          {`${repairs} ${repairs === 1 ? "repair is" : "repairs are"} open in this villa.`} <Link href="/dashboard/operations/maintenance">See repairs</Link>
+                        </p>
+                      )}
+                    </>
+                  }
+                >
+                  {canOrder && <StepAction villa={v} day={day} name={name} canAssign={canAssign} />}
+                  {row && v.step.kind === "ready" && day === today && <CheckInButton bookingId={row.bookingId} bookingStatus={row.bookingStatus} />}
+                </StayPanel>
+              );
+            })}
+          </ul>
+        </>
       )}
-
-      <p className="mt-8 text-xs text-ink-4">
-        Readiness states are written by housekeeping + maintenance flows
-        (operations actions). To change a villa&apos;s readiness, complete the
-        relevant task instead of editing it here.
-      </p>
-    </>
+    </div>
   );
 }
 
-function ReadinessTable({
-  rows,
-}: {
-  rows: Awaited<ReturnType<typeof listArrivalReadiness>>;
-}) {
-  return (
-    <Card padding="none" overflowHidden>
-      <table className="data">
-        <thead>
-          <tr>
-            <th>Booking</th>
-            <th>Villa</th>
-            <th>Guest</th>
-            <th className="num">Pax</th>
-            <th>Readiness</th>
-            <th>Blockers</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.bookingId}>
-              <td className="row-title">
-                <Link
-                  href={`/dashboard/front-office/arrivals?focus=${encodeURIComponent(r.bookingId)}`}
-                  className="hover:underline"
-                >
-                  {r.bookingCode}
-                </Link>
-              </td>
-              <td className="text-ink-2">
-                {r.villaCode ?? "—"}
-                {r.projectName && (
-                  <span className="text-ink-3"> · {r.projectName}</span>
-                )}
-              </td>
-              <td className="text-ink-2">
-                {r.guestDisplay}
-              </td>
-              <td className="num text-ink-3">
-                {r.guestsCount}
-              </td>
-              <td>
-                <HandoffBadge tone={READINESS_TONES[r.readinessStatus]}>
-                  {readinessLabel(r.readinessStatus)}
-                </HandoffBadge>
-              </td>
-              <td className="text-xs text-ink-2">
-                {r.blockerSummary ?? (
-                  <span className="text-ink-3">—</span>
-                )}
-              </td>
-              <td>
-                <CheckInButton
-                  bookingId={r.bookingId}
-                  bookingStatus={r.bookingStatus}
-                />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </Card>
-  );
+function stepsOf(v: VillaPlan, cleaning: string, tone: Step["tone"]): Step[] {
+  const cleaned = v.step.kind === "ready";
+  return [
+    v.leaving?.bookingId
+      ? {
+          label: "Last guest",
+          value: v.leaving.state === "left" ? "Has left" : v.step.kind === "guest_inside" ? "Still inside" : `Leaves at ${hhmm(v.leaving.at)}`,
+          tone: v.leaving.state === "left" ? "ok" : v.step.kind === "guest_inside" ? "danger" : "quiet",
+        }
+      : { label: "Last guest", value: v.staying ? "Stays on" : "Villa is empty", tone: "ok" },
+    { label: "Cleaning", value: cleaned ? "Done" : cleaning, tone: cleaned ? "ok" : tone === "ok" ? "warn" : tone },
+    { label: "Check", value: cleaned ? "Done" : v.step.kind === "check" ? "Waiting for you" : "After cleaning", tone: cleaned ? "ok" : v.step.kind === "check" ? "warn" : "quiet" },
+    v.arriving
+      ? { label: "New guest", value: v.arriving.here ? "Checked in" : `Arrives at ${hhmm(v.arriving.at)}`, tone: v.arriving.here ? "ok" : "quiet" }
+      : { label: "New guest", value: "Nobody today", tone: "quiet" },
+  ];
 }

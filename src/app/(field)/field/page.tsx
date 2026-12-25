@@ -1,20 +1,20 @@
 import Link from "next/link";
-import { Navigation } from "lucide-react";
+import { Check, Navigation, TriangleAlert } from "lucide-react";
 import { TileMap } from "@/components/villas/tile-map";
 import { dayRoute, routeLinks } from "@/features/operations/day-route";
 import { googleDirectionsUrl, type LatLng } from "@/features/villas/geo";
-import { FieldQuickActions } from "@/components/field/field-quick-actions";
-import { MobileTaskCard } from "@/components/ui/primitives";
-import type { MobileTaskStatus } from "@/components/ui/primitives";
 import { listTasksForCurrentStaff, type OperationTaskRow } from "@/features/operations/services";
-import { listCurrentReadiness } from "@/features/readiness/services";
+import { taskHours, VillaVisit } from "@/components/field/villa-visit";
+import { requireOrgId } from "@/features/auth/require-org";
+import { fieldPhrase, fieldWords, type FieldLang } from "@/features/field/i18n";
+import { readFieldLang } from "@/features/field/lang";
+import { loadCleaningPlan } from "@/features/operations/cleaning-plan";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { isDbConfigured } from "@/lib/env";
 import type { WithSource } from "@/features/types";
-import { baliDate } from "@/features/availability/villa-availability";
+import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
 import { getCurrentAppUser } from "@/features/auth/current-user";
-import { sentenceCase } from "@/lib/utils";
-import { baliGreeting, baliToday } from "@/lib/greeting";
-import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
+import { baliGreeting } from "@/lib/greeting";
 
 export const metadata = { title: "Today — Field" };
 export const dynamic = "force-dynamic";
@@ -238,117 +238,132 @@ function isOpenStatus(s: string) {
   return s !== "completed" && s !== "approved" && s !== "cancelled";
 }
 
-function shortDay(iso: string) {
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso));
-}
-
-function toMobileStatus(s: string): MobileTaskStatus {
-  if (s === "completed" || s === "approved") return "complete";
-  if (s === "in_progress") return "in_progress";
-  if (s === "cancelled") return "blocked";
-  return "pending";
-}
-
 export default async function FieldHome() {
   const live = isDbConfigured();
-  const [liveTasks, readinessRows] = await Promise.all([
-    live ? listTasksForCurrentStaff() : Promise.resolve([] as WithSource<OperationTaskRow>[]),
-    live ? listCurrentReadiness() : Promise.resolve([]),
-  ]);
+  const lang = await readFieldLang();
+  const t = fieldWords(lang);
   // Demo tasks only in the no-DB walkthrough mode. A signed-in worker with
   // nothing assigned sees an honest empty day, not invented work.
-  const tasks = live ? liveTasks : demoTasks;
-  const readinessByVilla: Record<string, string> = {};
-  for (const r of readinessRows) readinessByVilla[r.villaId] = r.readinessStatus;
+  const tasks = live ? await listTasksForCurrentStaff() : demoTasks;
 
   const today = baliDate();
-  const overdue = tasks.filter(
-    (t) =>
-      isOpenStatus(t.status) &&
-      t.scheduledFor !== null &&
-      t.scheduledFor < today,
-  );
-  const todayTasks = tasks.filter(
-    (t) => isOpenStatus(t.status) && t.scheduledFor === today,
-  );
-  const upcoming = tasks.filter(
-    (t) =>
-      isOpenStatus(t.status) &&
-      t.scheduledFor !== null &&
-      t.scheduledFor > today,
-  );
-  const closed = tasks.filter((t) => !isOpenStatus(t.status));
+  const open = tasks.filter((x) => isOpenStatus(x.status) && x.status !== "needs_review");
+  const overdue = open.filter((x) => x.scheduledFor !== null && x.scheduledFor < today);
+  const todays = open.filter((x) => x.scheduledFor === today);
+  const upcoming = open.filter((x) => x.scheduledFor !== null && x.scheduledFor > today).sort(byHour);
+  const finished = tasks.filter((x) => !open.includes(x) && x.status !== "cancelled" && (x.scheduledFor === today || (x.completedAt && baliDate(new Date(x.completedAt)) === today)));
 
-  const counts = {
-    overdue: overdue.length,
-    today: todayTasks.length,
-    upcoming: upcoming.length,
-    inProgress: tasks.filter((t) => t.status === "in_progress").length,
-    doneToday: closed.filter((t) => t.completedAt && baliDate(new Date(t.completedAt)) === today).length,
-  };
-
-  const firstName = live ? (await getCurrentAppUser())?.fullName?.split(/\s+/)[0] : null;
+  // What is under way comes first, then what cannot wait, then the hours of the plan.
+  const line = [...overdue, ...todays].sort((a, b) => rank(a) - rank(b) || byHour(a, b));
+  const [lead, ...rest] = line;
+  const [plan, photos, me] = await Promise.all([
+    live && lead ? requireOrgId().then((org) => loadCleaningPlan(org)).catch(() => null) : null,
+    getVillaHeroUrls([...new Set([...line, ...upcoming, ...finished].flatMap((x) => (x.villaId ? [x.villaId] : [])))]).catch((): Record<string, string> => ({})),
+    live ? getCurrentAppUser() : null,
+  ]);
+  const villa = (id: string | null) => plan?.villas.find((v) => v.villaId === id);
+  const firstName = me?.fullName?.split(/\s+/)[0];
+  const greeting = { "Good morning": t.morning, "Good afternoon": t.afternoon, "Good evening": t.evening }[baliGreeting()] ?? t.morning;
+  const card = (x: Task) => <NextCard key={x.id} task={x} lang={lang} photo={x.villaId ? photos[x.villaId] : undefined} today={today} />;
 
   return (
     <div className="flex flex-col gap-6">
-      <PortalHeading
-        photo="villa-courtyard"
-        title={firstName ? `${baliGreeting()}, ${firstName}` : "Today's tasks"}
-        lead={
-          !live
-            ? "Demo mode: sample tasks are shown because no database is connected."
-            : tasks.length > 0
-              ? baliToday()
-              : "No tasks assigned to you yet. New work from your supervisor will appear here."
-        }
-      >
-        <GlassStat label="Overdue" value={counts.overdue} />
-        <GlassStat label="Today" value={counts.today} />
-        <GlassStat label="Done today" value={counts.doneToday} />
-      </PortalHeading>
-
-      <TaskGroup
-        title="Overdue"
-        tone="warning"
-        tasks={overdue}
-        readinessByVilla={readinessByVilla}
-        emptyHint="Nothing overdue."
-      />
-      <TaskGroup
-        title="Today"
-        tone="info"
-        tasks={todayTasks}
-        readinessByVilla={readinessByVilla}
-        emptyHint="Nothing scheduled for today."
-      />
-      <DayMap tasks={[...overdue, ...todayTasks]} />
-      <TaskGroup
-        title="Upcoming"
-        tone="neutral"
-        tasks={upcoming}
-        readinessByVilla={readinessByVilla}
-        emptyHint="No upcoming tasks."
-        collapsedByDefault
-      />
-
-      <div>
-        <h2 className="field-group mb-3">Report</h2>
-        <FieldQuickActions />
-      </div>
-
-      {!live && (
-        <div className="mt-2 p-4 rounded-md border border-dashed border-line-soft bg-muted/30">
-          <span className="text-label">Demo</span>
-          <p className="text-xs text-ink-secondary mt-1 leading-relaxed">
-            The sample task at{" "}
-            <Link href="/field/tasks/demo" className="underline">
-              /field/tasks/demo
-            </Link>{" "}
-            walks through the field UX without a database.
-          </p>
+      <header className="fl-hello">
+        <div>
+          <h1>{firstName ? `${greeting}, ${firstName}` : t.tasksToday}</h1>
+          <p>{fieldDay(today, lang)}</p>
         </div>
+        <span className="fl-count" aria-label={`${finished.length} / ${line.length + finished.length} ${t.done}`}>
+          <b>{finished.length}</b>/{line.length + finished.length}
+          <small>{t.done}</small>
+        </span>
+      </header>
+
+      {lead ? (
+        <article className="fl-lead" style={bg(lead.villaId ? photos[lead.villaId] : undefined)}>
+          <div className="tag">
+            {lead.priority === "urgent" && <em>{t.urgent}</em>}
+            {lead.scheduledFor && lead.scheduledFor < today && <em>{t.late}</em>}
+            <span>{t.now}</span>
+          </div>
+          <h2>{lead.villaCode ?? fieldPhrase(lang, lead.title)}</h2>
+          {lead.villaCode && <p>{fieldPhrase(lang, lead.title)}</p>}
+          <Hours task={lead} />
+          {villa(lead.villaId) && <VillaVisit villa={villa(lead.villaId)!} lang={lang} />}
+          <Link href={hrefOf(lead)} className="fl-big">
+            {lead.status === "in_progress" ? t.goOn : t.open}
+          </Link>
+        </article>
+      ) : (
+        <p className="fl-empty">{finished.length > 0 ? t.allDone : t.noTasks}</p>
       )}
+
+      {rest.length > 0 && (
+        <section>
+          <h2 className="field-group">
+            {t.next} <span>{rest.length}</span>
+          </h2>
+          <div className="fl-list">{rest.map(card)}</div>
+        </section>
+      )}
+      <DayMap tasks={line} />
+      {upcoming.length > 0 && (
+        <section>
+          <h2 className="field-group">
+            {upcoming.every((x) => x.scheduledFor === addDaysIso(today, 1)) ? t.tomorrow : t.later} <span>{upcoming.length}</span>
+          </h2>
+          <div className="fl-list">{upcoming.slice(0, 12).map(card)}</div>
+        </section>
+      )}
+      {finished.length > 0 && (
+        <section>
+          <h2 className="field-group">
+            {t.finished} <span>{finished.length}</span>
+          </h2>
+          <div className="fl-list">{finished.map(card)}</div>
+        </section>
+      )}
+      <Link href="/dashboard/operations/damage-reports/new" className="fl-report">
+        <TriangleAlert aria-hidden />
+        {t.report}
+      </Link>
     </div>
+  );
+}
+
+type Task = WithSource<OperationTaskRow>;
+const rank = (t: Task) => (t.status === "in_progress" ? 0 : t.priority === "urgent" ? 1 : 2);
+const byHour = (a: Task, b: Task) => startOf(a) - startOf(b) || a.id.localeCompare(b.id);
+const startOf = (t: Task) => (t.dueAt ? Date.parse(t.dueAt) - (t.estimatedMinutes ?? 0) * 60_000 : t.scheduledFor ? Date.parse(`${t.scheduledFor}T12:00:00Z`) : Infinity);
+const hrefOf = (t: Task) => (t.source === "db" ? `/field/tasks/${t.id}` : "/field/tasks/demo");
+const bg = (url?: string) => (url ? { backgroundImage: `url(${JSON.stringify(url)})` } : undefined);
+const fieldDay = (iso: string, lang: FieldLang) =>
+  new Intl.DateTimeFormat(lang === "id" ? "id-ID" : "en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+
+function Hours({ task }: { task: Task }) {
+  const h = taskHours(task);
+  return h && <p className="hours">{`${h.start} – ${h.end}`}</p>;
+}
+
+function NextCard({ task, lang, photo, today }: { task: Task; lang: FieldLang; photo?: string; today: string }) {
+  const h = taskHours(task);
+  const done = !isOpenStatus(task.status) || task.status === "needs_review";
+  return (
+    <Link href={hrefOf(task)} className="fl-next" data-done={done ? "" : undefined}>
+      <span className="pic" style={bg(photo)}>
+        {done && <Check aria-hidden />}
+      </span>
+      <span className="txt">
+        <b>{task.villaCode ?? fieldPhrase(lang, task.title)}</b>
+        {task.villaCode && <small>{fieldPhrase(lang, task.title)}</small>}
+      </span>
+      {!done && (
+        <span className="at">
+          {task.scheduledFor && task.scheduledFor !== today && <small>{new Intl.DateTimeFormat(lang === "id" ? "id-ID" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${task.scheduledFor}T00:00:00Z`))}</small>}
+          {h?.start}
+        </span>
+      )}
+    </Link>
   );
 }
 
@@ -395,61 +410,5 @@ function DayMap({ tasks }: { tasks: WithSource<OperationTaskRow>[] }) {
         </p>
       )}
     </section>
-  );
-}
-
-function TaskGroup({
-  title,
-  tone,
-  tasks,
-  readinessByVilla,
-  emptyHint,
-  collapsedByDefault,
-}: {
-  title: string;
-  tone: "warning" | "info" | "neutral";
-  tasks: WithSource<OperationTaskRow>[];
-  readinessByVilla: Record<string, string>;
-  emptyHint: string;
-  collapsedByDefault?: boolean;
-}) {
-  // An empty group says nothing on a phone, except today.
-  if (tasks.length === 0 && title !== "Today") return null;
-
-  return (
-    <details open={!collapsedByDefault} className="group">
-      <summary className="field-group" data-tone={tone}>
-        {title} <span>{tasks.length}</span>
-      </summary>
-      {tasks.length === 0 && <p className="text-[14px] text-ink-tertiary mt-2">{emptyHint}</p>}
-      <div className="flex flex-col gap-2 mt-3">
-        {tasks.map((t) => {
-          const href =
-            t.source === "db" ? `/field/tasks/${t.id}` : "/field/tasks/demo";
-          const readiness = t.villaId ? readinessByVilla[t.villaId] : null;
-          const metaParts: string[] = [];
-          if (t.villaCode) metaParts.push(t.villaCode);
-          if (readiness) metaParts.push(readiness);
-          if (t.source === "mock") metaParts.push("demo");
-          return (
-            <div key={t.id} className="field-task">
-              <MobileTaskCard
-                title={t.title}
-                subtitle={sentenceCase([t.category.replace(/_/g, " "), t.priority !== "normal" && `${t.priority} priority`].filter(Boolean).join(", "))}
-                status={toMobileStatus(t.status)}
-                when={t.scheduledFor ? shortDay(t.scheduledFor) : undefined}
-                meta={metaParts.length > 0 ? metaParts.join(" · ") : undefined}
-                href={href}
-              />
-              {t.coordinates && isOpenStatus(t.status) && (
-                <a href={googleDirectionsUrl(t.coordinates)} target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${t.villaCode ?? "the villa"}`}>
-                  <Navigation className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Directions
-                </a>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </details>
   );
 }

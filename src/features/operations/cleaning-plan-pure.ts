@@ -236,10 +236,11 @@ export type NextStep =
   | { kind: "stuck"; taskId: string }
   | { kind: "give"; taskId: string; cleanerId: string; start: Date; end: Date; late: number }
   | { kind: "swap"; taskId: string; cleanerId: string; end: Date; planned: Date }
-  | { kind: "late"; end: Date; late: number; doing: boolean }
+  | { kind: "late"; taskId: string; end: Date; late: number; doing: boolean; leaves: Date | null }
   | { kind: "check"; taskId: string }
   | { kind: "on_time"; doing: boolean; cleanerId: string | null; start: Date; end: Date };
 
+/** `leaves` on a late step: the last guest goes so late that nobody could start sooner. */
 export function nextStep(v: VillaDay, tasks: CleaningTask[], slots: Slot[], now: Date): NextStep {
   if (v.closed) return { kind: "closed" };
   if (v.leaving?.state === "inside" && now >= v.leaving.at) return { kind: "guest_inside", since: v.leaving.at };
@@ -255,7 +256,7 @@ export function nextStep(v: VillaDay, tasks: CleaningTask[], slots: Slot[], now:
   if (free) return { kind: "give", taskId: free.taskId, cleanerId: free.cleanerId!, start: free.start, end: free.end, late: free.late };
   const slow = last[0];
   if (slow.faster) return { kind: "swap", taskId: slow.taskId, cleanerId: slow.faster.cleanerId, end: slow.faster.end, planned: slow.end };
-  if (slow.late > 0) return { kind: "late", end: slow.end, late: slow.late, doing: slow.kind === "doing" };
+  if (slow.late > 0) return { kind: "late", taskId: slow.taskId, end: slow.end, late: slow.late, doing: slow.kind === "doing", leaves: v.leaving && v.leaving.state !== "left" && slow.start <= v.leaving.at ? v.leaving.at : null };
   return { kind: "on_time", doing: slow.kind === "doing", cleanerId: slow.cleanerId, start: slow.start, end: slow.end };
 }
 

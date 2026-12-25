@@ -15,7 +15,15 @@ import {
   getOperationTaskById,
   getTaskChecklist,
 } from "@/features/operations/services";
-import { listTaskAttachments } from "@/features/attachments/services";
+import { CleanerTask } from "@/components/field/cleaner-task";
+import { taskHours, VillaVisit } from "@/components/field/villa-visit";
+import { requireOrgId } from "@/features/auth/require-org";
+import { fieldPhrase, fieldWords } from "@/features/field/i18n";
+import { readFieldLang } from "@/features/field/lang";
+import { loadCleaningPlan } from "@/features/operations/cleaning-plan";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { baliDate } from "@/lib/stay-dates";
+import { listChecklistPhotos, listTaskAttachments } from "@/features/attachments/services";
 import {
   listInventoryItems,
   listInventoryLocations,
@@ -87,6 +95,8 @@ export default async function FieldTaskDetail({
   const canLogMaterial = hasPermission(ctx, "inventory.write");
 
   const viewerId = (await getCurrentAppUser())?.id;
+  const lang = await readFieldLang();
+  const t = fieldWords(lang);
 
   const [checklist, attachments, materialUsage, items, locations, villaAnchor] =
     await mapPoolAll([
@@ -97,6 +107,68 @@ export default async function FieldTaskDetail({
       () => (canLogMaterial ? listInventoryLocations() : Promise.resolve([])),
       () => getVillaAnchor(task.villaId),
     ] as const, 4);
+
+  if (task.category === "housekeeping") {
+    const [photos, hero, plan] = await Promise.all([
+      listChecklistPhotos(id),
+      task.villaId ? getVillaHeroUrls([task.villaId]).catch((): Record<string, string> => ({})) : ({} as Record<string, string>),
+      task.villaId ? requireOrgId().then((org) => loadCleaningPlan(org, task.scheduledFor && task.scheduledFor > baliDate() ? task.scheduledFor : undefined)).catch(() => null) : null,
+    ]);
+    const villa = plan?.villas.find((v) => v.villaId === task.villaId);
+    const photo = task.villaId ? hero[task.villaId] : undefined;
+    const hours = taskHours(task);
+    const waiting = !["in_progress", "needs_review", "completed", "approved"].includes(task.status);
+    return (
+      <div className="fl-task">
+        <Link href="/field" className="fl-back">
+          <ChevronLeft aria-hidden />
+          {t.today}
+        </Link>
+        <header className="fl-lead" data-slim={waiting ? undefined : ""} style={photo ? { backgroundImage: `url(${JSON.stringify(photo)})` } : undefined}>
+          {task.priority === "urgent" && (
+            <div className="tag">
+              <em>{t.urgent}</em>
+            </div>
+          )}
+          <h1>{task.villaCode ?? fieldPhrase(lang, task.title)}</h1>
+          {task.villaCode && <p>{fieldPhrase(lang, task.title)}</p>}
+          {hours && <p className="hours">{`${hours.start} – ${hours.end}`}</p>}
+          {villa && waiting && <VillaVisit villa={villa} lang={lang} />}
+        </header>
+        {villa?.step.kind === "guest_inside" && waiting && <p className="fl-warn">{t.guestIn}</p>}
+        {task.description && (
+          <p className="fl-note">
+            <b>{t.note}</b>
+            {task.description}
+          </p>
+        )}
+        {task.coordinates && waiting && (
+          <a href={googleDirectionsUrl(task.coordinates)} target="_blank" rel="noopener noreferrer" className="fl-way">
+            <Navigation aria-hidden /> {t.directions}
+          </a>
+        )}
+        {canManage && (
+          <CleanerTask
+            lang={lang}
+            taskId={task.id}
+            viewerId={viewerId}
+            status={task.status}
+            checklistId={checklist?.id ?? null}
+            items={(checklist?.items ?? []).map((i) => ({
+              id: i.id,
+              section: i.section,
+              label: i.label,
+              status: i.status,
+              required: i.isRequired,
+              photo: i.photoRequired,
+              notes: i.notes,
+              photos: photos[i.id] ?? [],
+            }))}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">
