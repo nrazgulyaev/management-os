@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
-import { TaskStatusPill } from "./task-status-pill";
-import { PriorityPill } from "./priority-pill";
+import { StateDot, VillaThumb, type Tone } from "@/components/dashboard/work-page";
+import { humanize } from "@/lib/display";
+import { stayDay } from "@/lib/stay-dates";
 
 export interface TaskCardData {
   id: string;
@@ -16,39 +16,54 @@ export interface TaskCardData {
   assignedToName: string | null;
 }
 
+const STATUS: Record<string, { tone: Tone; words: string }> = {
+  open: { tone: "quiet", words: "Not started" },
+  scheduled: { tone: "quiet", words: "Planned" },
+  in_progress: { tone: "warn", words: "In progress" },
+  blocked: { tone: "danger", words: "Blocked" },
+  needs_review: { tone: "danger", words: "To check" },
+  completed: { tone: "ok", words: "Done" },
+  approved: { tone: "ok", words: "Checked" },
+  cancelled: { tone: "quiet", words: "Cancelled" },
+};
+
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
+
+/** One task as a line of a `.stays.tasks` list. The whole line opens it; the menu stays on top. */
 export function TaskCard({
   task,
   href,
+  photo,
+  showDay = true,
+  menu,
 }: {
   task: TaskCardData;
   href: string;
+  photo?: string;
+  /** Off where the heading above already names the day. */
+  showDay?: boolean;
+  menu?: React.ReactNode;
 }) {
+  const state = STATUS[task.status] ?? { tone: "quiet" as const, words: String(humanize(task.status)) };
+  const urgent = task.priority === "urgent" || task.priority === "high";
   return (
-    <Link
-      href={href}
-      className="rounded-lg border border-line-soft bg-surface p-4 flex items-start justify-between gap-3 hover:border-line-strong transition-colors active:translate-y-[1px]"
-    >
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-mono text-[11px] text-ink-tertiary">{task.taskCode}</span>
-          <PriorityPill priority={task.priority} />
-          {task.scheduledFor && (
-            <span className="text-[11px] text-ink-tertiary tabular-nums">
-              {task.scheduledFor}
-            </span>
-          )}
-        </div>
-        <div className="text-ink font-medium text-sm mt-2">{task.title}</div>
-        <div className="text-xs text-ink-secondary mt-0.5 capitalize">
-          {task.category.replace(/_/g, " ")}
-          {task.villaCode ? ` · ${task.villaCode}` : ""}
-          {task.assignedToName ? ` · ${task.assignedToName}` : ""}
-        </div>
+    <li>
+      <VillaThumb url={photo} code={task.villaCode} />
+      <div className="who">
+        <Link href={href}>{task.title}</Link>
+        <small>
+          {urgent && <b className="hot">{task.priority === "urgent" ? "Urgent" : "High priority"}</b>}
+          {[task.villaCode, showDay && task.scheduledFor ? stayDay(task.scheduledFor) : null, task.taskCode].filter(Boolean).join(" · ")}
+        </small>
       </div>
-      <div className="flex flex-col items-end gap-2 shrink-0">
-        <TaskStatusPill status={task.status} />
-        <ChevronRight className="w-4 h-4 text-ink-tertiary" />
-      </div>
-    </Link>
+      <span className="by" data-empty={task.assignedToName ? undefined : ""}>
+        {task.assignedToName && (
+          <i aria-hidden>{initials(task.assignedToName)}</i>
+        )}
+        {task.assignedToName ?? "Nobody yet"}
+      </span>
+      <StateDot tone={state.tone}>{state.words}</StateDot>
+      {menu && <div className="menu">{menu}</div>}
+    </li>
   );
 }

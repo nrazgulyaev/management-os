@@ -1,4 +1,3 @@
-import "server-only";
 
 /**
  * DONE-DEAD-BUTTONS — shared CSV serialisation for the management cabinet

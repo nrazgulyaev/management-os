@@ -1,9 +1,12 @@
 "use client";
 
+import { stayMoment } from "@/lib/stay-dates";
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { updateExpectedCheckoutTimeAction } from "@/features/front-office/actions";
 import type { ActionResult } from "@/features/projects/actions";
+
+const BALI_OFFSET_MS = 8 * 3_600_000;
 
 /**
  * Inline editor for a departure's expected-checkout time. Backed by
@@ -37,29 +40,29 @@ export function ExpectedCheckoutEditor({
     }
   }, [state, router]);
 
-  // `datetime-local` wants "YYYY-MM-DDTHH:mm". Trim the ISO string to fit.
-  const inputDefault = expectedCheckoutAt ? expectedCheckoutAt.slice(0, 16) : "";
-  const display = expectedCheckoutAt
-    ? expectedCheckoutAt.slice(0, 16).replace("T", " ")
-    : "—";
+  // `datetime-local` wants "YYYY-MM-DDTHH:mm", here in Bali time.
+  const inputDefault = expectedCheckoutAt
+    ? new Date(Date.parse(expectedCheckoutAt) + BALI_OFFSET_MS).toISOString().slice(0, 16)
+    : "";
+  const display = expectedCheckoutAt ? stayMoment(expectedCheckoutAt) : "Not agreed yet";
 
   if (!editing) {
     return (
-      <div className="flex items-center gap-2 justify-end">
-        <span className="num text-ink-3">{display}</span>
+      <div className="flex items-center gap-2">
+        <span className="text-[14px] text-ink-2">{display}</span>
         <button
           type="button"
           onClick={() => setEditing(true)}
           className="btn btn-sm btn-ghost"
         >
-          Edit
+          {expectedCheckoutAt ? "Change" : "Set time"}
         </button>
       </div>
     );
   }
 
   return (
-    <form action={dispatch} className="flex items-center gap-1.5 justify-end">
+    <form action={dispatch} className="flex flex-wrap items-center gap-1.5">
       <input type="hidden" name="bookingId" value={bookingId} />
       {state && !state.ok && state.error && (
         <span className="text-[11px] text-danger mr-1">{state.error}</span>

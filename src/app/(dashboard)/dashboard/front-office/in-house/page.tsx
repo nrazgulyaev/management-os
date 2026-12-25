@@ -1,113 +1,100 @@
-import { showDate } from "@/lib/display";
 import Link from "next/link";
-import { Card, HandoffBadge, Kpi } from "@/components/dashboard/primitives";
+import { FigureStrip, StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { listInHouseGuests } from "@/features/front-office/services";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { listVillas } from "@/features/villas/services";
+import { baliDate, nightsBetween, stayDay } from "@/lib/stay-dates";
 
 export const metadata = { title: "In-house" };
 export const dynamic = "force-dynamic";
 
-export default async function InHousePage() {
-  const rows = await listInHouseGuests(new Date());
+const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-  // KPI roll-ups — derived from the rows already fetched above.
-  const villasOccupied = new Set(rows.map((r) => r.villaId)).size;
-  const openSr = rows.reduce((n, r) => n + r.openServiceRequests, 0);
-  // Maintenance is per-villa (fanned out to each booking in the villa), so sum
-  // it once per distinct villa to avoid double-counting villas with >1 stay.
-  const mtByVilla = new Map<string, number>();
-  for (const r of rows) {
-    if (!mtByVilla.has(r.villaId)) mtByVilla.set(r.villaId, r.openMaintenanceTickets);
-  }
-  const openMt = Array.from(mtByVilla.values()).reduce((n, v) => n + v, 0);
+export default async function InHousePage() {
+  const today = baliDate();
+  const [stays, villas] = await Promise.all([listInHouseGuests(new Date()), listVillas().catch(() => [])]);
+  // Who leaves first stands first.
+  const rows = [...stays].sort((a, b) => a.checkOutDate.localeCompare(b.checkOutDate));
+  const photos = await getVillaHeroUrls(rows.map((r) => r.villaId)).catch((): Record<string, string> => ({}));
+
+  const occupied = new Set(rows.map((r) => r.villaId)).size;
+  const requests = rows.reduce((sum, r) => sum + r.openServiceRequests, 0);
+  // Repairs belong to the villa, so a villa with two stays counts once.
+  const repairs = [...new Map(rows.map((r) => [r.villaId, r.openMaintenanceTickets])).values()].reduce((sum, v) => sum + v, 0);
+  const soon = rows.filter((r) => nightsBetween(today, r.checkOutDate) <= 1).length;
 
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/front-office">Front office</Link> / <span>In-house</span>
-          </div>
-          <h1>In-house guests</h1>
-        </div>
-      </div>
-
-      <p className="mt-3 mb-7 text-[15px] text-ink-3 max-w-[680px]">
-        Stays currently in progress. Counts of open service requests and
-        maintenance tickets help the front desk spot stays at risk.
-      </p>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
-        <Kpi label="Stays in progress" value={String(rows.length)} sub="right now" />
-        <Kpi
-          label="Villas occupied"
-          value={String(villasOccupied)}
-          sub={villasOccupied === 1 ? "villa with guests" : "villas with guests"}
-        />
-        <Kpi
-          label="Open service requests"
-          value={String(openSr)}
-          sub="across in-house stays"
-          tone={openSr > 0 ? "gold" : undefined}
-        />
-        <Kpi
-          label="Open maintenance"
-          value={String(openMt)}
-          sub="tickets on occupied villas"
-          tone={openMt > 0 ? "danger" : "success"}
-        />
-      </div>
-
-      <div className="section-heading">
-        <div className="eyebrow label">Right now</div>
-        <h2>{rows.length} stays</h2>
-      </div>
-
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/front-office", label: "Front desk" }}
+        title="Guests in the house"
+        lead="Who stays now, how far the stay has gone and what is still open for them."
+      />
       {rows.length === 0 ? (
-        <p className="empty m-0 text-sm text-ink-3">No in-house stays.</p>
+        <WorkEmpty
+          photo="villa-pool-2"
+          title="No guests in the house"
+          actions={
+            <Link href="/dashboard/front-office/arrivals" className="btn btn-primary">
+              See arrivals
+            </Link>
+          }
+        >
+          When a guest checks in, the stay appears here with its nights, open requests and repairs in the villa.
+        </WorkEmpty>
       ) : (
-        <Card padding="none" overflowHidden>
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Booking</th>
-                <th>Villa</th>
-                <th>Guest</th>
-                <th>Stay</th>
-                <th className="num">Open SR</th>
-                <th className="num">Open MT</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.bookingId}>
-                  <td className="row-title">{r.bookingCode}</td>
-                  <td className="text-ink-2">{r.villaCode ?? "—"}</td>
-                  <td className="text-ink-2">{r.guestDisplay}</td>
-                  <td className="num text-ink-3">
-                    {showDate(r.checkInDate)} → {showDate(r.checkOutDate)}
-                  </td>
-                  <td className="num">
-                    {r.openServiceRequests > 0 ? (
-                      <HandoffBadge tone="warn">{r.openServiceRequests}</HandoffBadge>
-                    ) : (
-                      <span className="text-ink-3">0</span>
-                    )}
-                  </td>
-                  <td className="num">
-                    {r.openMaintenanceTickets > 0 ? (
-                      <HandoffBadge tone="danger">
-                        {r.openMaintenanceTickets}
-                      </HandoffBadge>
-                    ) : (
-                      <span className="text-ink-3">0</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+        <>
+          <FigureStrip
+            lead={{
+              label: "Villas with guests",
+              value: occupied,
+              share: villas.length > 0 ? occupied / villas.length : undefined,
+              sub: villas.length > 0 ? `of ${villas.length} villas` : undefined,
+            }}
+            rest={[
+              { label: "Leaving by tomorrow", value: soon, sub: soon === 1 ? "stay" : "stays" },
+              { label: "Open requests", value: requests, sub: "from guests staying now", tone: requests > 0 ? "danger" : undefined },
+              { label: "Open repairs", value: repairs, sub: "in occupied villas", tone: repairs > 0 ? "danger" : undefined },
+            ]}
+          />
+          <WorkCard title="Stays" count={rows.length}>
+            <ul className="stays runs">
+              {rows.map((r) => {
+                const total = Math.max(1, nightsBetween(r.checkInDate, r.checkOutDate));
+                const night = Math.min(total, nightsBetween(r.checkInDate, today) + 1);
+                return (
+                  <li key={r.bookingId}>
+                    <VillaThumb url={photos[r.villaId]} code={r.villaCode} />
+                    <div className="who">
+                      <Link href={`/dashboard/bookings/${r.bookingId}`}>{r.guestDisplay}</Link>
+                      <small>
+                        {[r.villaCode, r.bookingCode].filter(Boolean).join(" · ")}
+                      </small>
+                    </div>
+                    <div className="nights">
+                      <span>{stayDay(r.checkInDate)}</span>
+                      <span className="mid">
+                        night {night} of {total}
+                      </span>
+                      <span>{stayDay(r.checkOutDate)}</span>
+                      <i aria-hidden>
+                        {Array.from({ length: total }, (_, i) => (
+                          <u key={i} data-on={i < night ? "" : undefined} />
+                        ))}
+                      </i>
+                    </div>
+                    <div className="open">
+                      {r.openServiceRequests > 0 && <StateDot tone="warn">{n(r.openServiceRequests, "request", "requests")}</StateDot>}
+                      {r.openMaintenanceTickets > 0 && <StateDot tone="danger">{n(r.openMaintenanceTickets, "repair", "repairs")}</StateDot>}
+                      {r.openServiceRequests + r.openMaintenanceTickets === 0 && <StateDot tone="ok">Nothing open</StateDot>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </WorkCard>
+        </>
       )}
-    </>
+    </div>
   );
 }

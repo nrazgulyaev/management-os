@@ -2,20 +2,34 @@ import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { TaskCard } from "@/components/operations/task-card";
 import { TaskAddButton } from "@/components/operations/task-add-button";
+import { FigureStrip, WorkCard, WorkHead } from "@/components/dashboard/work-page";
 import {
   listChecklistTemplates,
   listOperationTasks,
 } from "@/features/operations/services";
+import { groupTasks, isTaskDone, taskGroup } from "@/features/operations/task-groups";
 import { listVillas } from "@/features/villas/services";
 import { listProjects } from "@/features/projects/services";
 import { listAppUsers } from "@/features/auth/users-service";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { OperationsRowActions } from "@/components/dashboard/operations/operations-row-actions";
 import { NoItemsYet } from "@/components/ui/primitives";
+import { baliDate } from "@/lib/stay-dates";
 
 export const metadata = { title: "Operations · Housekeeping" };
 export const dynamic = "force-dynamic";
 
-export default async function HousekeepingPage() {
+/** What the tabs show; the address carries the first word. */
+const TABS: { key: string; label: string; statuses: string[] }[] = [
+  { key: "todo", label: "Not started", statuses: ["open", "scheduled", "blocked"] },
+  { key: "in_progress", label: "In progress", statuses: ["in_progress"] },
+  { key: "needs_review", label: "To check", statuses: ["needs_review"] },
+  { key: "done", label: "Done", statuses: ["completed", "approved"] },
+];
+
+export default async function HousekeepingPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const sp = await searchParams;
+  const tab = TABS.find((t) => t.key === sp.status);
   const [tasks, villas, projects, users, templates] = await Promise.all([
     listOperationTasks({ category: "housekeeping", limit: 200 }),
     listVillas(),
@@ -27,67 +41,134 @@ export default async function HousekeepingPage() {
   const projectOpts = projects.map((p) => ({ id: p.id, label: p.name }));
   const userOpts = users.map((u) => ({ id: u.id, label: `${u.fullName} · ${u.email}` }));
   const templateOpts = templates.map((t) => ({ id: t.id, label: t.name }));
+
+  const today = baliDate();
+  const todays = tasks.filter((t) => taskGroup(t, today) === "today");
+  const done = todays.filter((t) => isTaskDone(t.status)).length;
+  const late = tasks.filter((t) => taskGroup(t, today) === "late").length;
+  const toCheck = tasks.filter((t) => t.status === "needs_review").length;
+  const nobody = tasks.filter((t) => !t.assignedTo && ["late", "today", "tomorrow", "later"].includes(taskGroup(t, today)) && !isTaskDone(t.status)).length;
+
+  const shown = tab ? tasks.filter((t) => tab.statuses.includes(t.status)) : tasks;
+  const groups = groupTasks(shown, today);
+  const photos = await getVillaHeroUrls([...new Set(shown.flatMap((t) => (t.villaId ? [t.villaId] : [])))]).catch(
+    (): Record<string, string> => ({}),
+  );
+
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/operations">Operations</Link> /{" "}
-            <span>Housekeeping</span>
-          </div>
-          <h1>Housekeeping</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Cleaning turnovers, deep cleans, common-area inspections.
-          </p>
-        </div>
-        <div className="actions">
-          <TaskAddButton
-            villas={villaOpts}
-            projects={projectOpts}
-            appUsers={userOpts}
-            templates={templateOpts}
-            defaultCategory="housekeeping"
-            label="New cleaning"
-          />
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/operations", label: "Operations" }}
+        title="Cleaning tasks"
+        lead="Turnovers, deep cleans and checks of the common areas."
+        actions={
+          <>
+            <Link href="/dashboard/operations/turnovers" className="btn btn-secondary btn-sm">
+              Turnover board
+            </Link>
+            <TaskAddButton
+              villas={villaOpts}
+              projects={projectOpts}
+              appUsers={userOpts}
+              templates={templateOpts}
+              defaultCategory="housekeeping"
+              label="New cleaning"
+            />
+          </>
+        }
+      />
       <DbStatusNotice />
-      <div className="flex flex-col gap-2">
-        {tasks.length === 0 ? (
+      {tasks.length > 0 && (
+        <FigureStrip
+          lead={{
+            label: "Done today",
+            value: `${done} of ${todays.length}`,
+            share: todays.length > 0 ? done / todays.length : 0,
+            sub: todays.length === 0 ? "Nothing planned for today" : done === todays.length ? "All of today's cleaning is finished" : `${todays.length - done} still to finish`,
+          }}
+          rest={[
+            { label: "To check", value: toCheck, sub: "finished, waiting for you", tone: toCheck > 0 ? "danger" : undefined },
+            { label: "Without a cleaner", value: nobody, sub: "open tasks", tone: nobody > 0 ? "danger" : undefined },
+            { label: "Late", value: late, sub: "from earlier days", tone: late > 0 ? "danger" : undefined },
+          ]}
+        />
+      )}
+      <WorkCard
+        title={tab?.label ?? "All tasks"}
+        count={shown.length}
+        aside={
+          tasks.length > 0 && (
+            <nav className="work-seg" aria-label="Which tasks to show">
+              <Link href="/dashboard/operations/housekeeping" aria-current={tab ? undefined : "page"}>
+                All
+              </Link>
+              {TABS.map((t) => (
+                <Link key={t.key} href={`/dashboard/operations/housekeeping?status=${t.key}`} aria-current={t === tab ? "page" : undefined}>
+                  {t.label}
+                </Link>
+              ))}
+            </nav>
+          )
+        }
+      >
+        {shown.length === 0 ? (
           <NoItemsYet
-            entityLabel="housekeeping tasks"
-            description="No cleaning, turnover, or inspection tasks logged yet."
+            entityLabel="cleaning tasks"
+            description={tab ? "Nothing here right now." : "Add the first cleaning by hand. Villas that guests leave today are on the turnover board."}
             addHref="/dashboard/operations/tasks/new"
             addLabel="New cleaning"
           />
         ) : (
-          tasks.map((t) => (
-            <div key={t.id} className="relative">
-              <TaskCard
-                task={t}
-                href={`/dashboard/operations/housekeeping/${t.id}`}
-              />
-              <div className="absolute top-3 right-3 z-10">
-                <OperationsRowActions
-                  kind="task"
-                  row={{
-                    id: t.id,
-                    displayName: t.title,
-                    detailHref: `/dashboard/operations/housekeeping/${t.id}`,
-                    values: {
-                      title: t.title,
-                      description: t.description ?? "",
-                      category: t.category,
-                      priority: t.priority,
-                      scheduledFor: t.scheduledFor ?? "",
-                    },
-                  }}
-                />
+          groups.map((g) => {
+            const list = (
+              <ul className="stays tasks">
+                {g.tasks.map((t) => (
+                  <TaskCard
+                    key={t.id}
+                    task={t}
+                    href={`/dashboard/operations/housekeeping/${t.id}`}
+                    photo={t.villaId ? photos[t.villaId] : undefined}
+                    showDay={g.id !== "today" && g.id !== "tomorrow"}
+                    menu={
+                      <OperationsRowActions
+                        kind="task"
+                        row={{
+                          id: t.id,
+                          displayName: t.title,
+                          detailHref: `/dashboard/operations/housekeeping/${t.id}`,
+                          values: {
+                            title: t.title,
+                            description: t.description ?? "",
+                            category: t.category,
+                            priority: t.priority,
+                            scheduledFor: t.scheduledFor ?? "",
+                          },
+                        }}
+                      />
+                    }
+                  />
+                ))}
+              </ul>
+            );
+            // Closed work stays folded, unless it is all there is to see.
+            return g.id === "closed" && groups.length > 1 ? (
+              <details key={g.id} className="work-group">
+                <summary>
+                  {g.title} <span>{g.tasks.length}</span>
+                </summary>
+                {list}
+              </details>
+            ) : (
+              <div key={g.id} className="work-group">
+                <h3>
+                  {g.title} <span>{g.tasks.length}</span>
+                </h3>
+                {list}
               </div>
-            </div>
-          ))
+            );
+          })
         )}
-      </div>
+      </WorkCard>
     </div>
   );
 }

@@ -1,4 +1,8 @@
-import Link from "next/link";
+import { humanize } from "@/lib/display";
+import { WorkCard, WorkHead } from "@/components/dashboard/work-page";
+import { groupTasks } from "@/features/operations/task-groups";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { baliDate } from "@/lib/stay-dates";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { TaskCard } from "@/components/operations/task-card";
 import { TaskAddButton } from "@/components/operations/task-add-button";
@@ -59,40 +63,37 @@ export default async function OperationsTasksList({
     { value: "", label: "All", href: "/dashboard/operations/tasks" },
     ...STATUSES.map((s) => ({
       value: s,
-      label: s.replace(/_/g, " "),
+      label: String(humanize(s)),
       href: `/dashboard/operations/tasks?status=${s}`,
     })),
   ];
   const categoryPills: FilterPillItem[] = CATEGORIES.map((c) => ({
     value: c,
-    label: c.replace(/_/g, " "),
+    label: String(humanize(c)),
     href: `/dashboard/operations/tasks?category=${c}`,
   }));
   const currentStatusKey = sp.status ?? "";
 
+  const groups = groupTasks(tasks, baliDate());
+  const photos = await getVillaHeroUrls([...new Set(tasks.flatMap((t) => (t.villaId ? [t.villaId] : [])))]).catch(
+    (): Record<string, string> => ({}),
+  );
+
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/operations">Operations</Link> /{" "}
-            <span>Tasks</span>
-          </div>
-          <h1>Operations tasks</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            The full task ledger across housekeeping, maintenance, inspections,
-            and guest requests.
-          </p>
-        </div>
-        <div className="actions">
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/operations", label: "Operations" }}
+        title="Tasks"
+        lead="Cleaning, repairs, checks and guest requests in one list."
+        actions={
           <TaskAddButton
             villas={villaOpts}
             projects={projectOpts}
             appUsers={userOpts}
             templates={templateOpts}
           />
-        </div>
-      </div>
+        }
+      />
 
       <DbStatusNotice />
 
@@ -105,7 +106,7 @@ export default async function OperationsTasksList({
         />
       </div>
 
-      <div className="flex flex-col gap-2">
+      <WorkCard title="Tasks" count={tasks.length}>
         {tasks.length === 0 ? (
           <NoItemsYet
             entityLabel="tasks"
@@ -118,31 +119,56 @@ export default async function OperationsTasksList({
             addLabel="New task"
           />
         ) : (
-          tasks.map((t) => (
-            <div key={t.id} className="relative">
-              <TaskCard task={t} href={`/dashboard/operations/tasks/${t.id}`} />
-              <div className="absolute top-3 right-3 z-10">
-                <OperationsRowActions
-                  kind="task"
-                  row={{
-                    id: t.id,
-                    displayName: t.title,
-                    detailHref: `/dashboard/operations/tasks/${t.id}`,
-                    values: {
-                      title: t.title,
-                      description: t.description ?? "",
-                      category: t.category,
-                      priority: t.priority,
-                      scheduledFor: t.scheduledFor ?? "",
-                    },
-                  }}
-                />
+          groups.map((g) => {
+            const list = (
+              <ul className="stays tasks">
+                {g.tasks.map((t) => (
+                  <TaskCard
+                    key={t.id}
+                    task={t}
+                    href={`/dashboard/operations/tasks/${t.id}`}
+                    photo={t.villaId ? photos[t.villaId] : undefined}
+                    showDay={g.id !== "today" && g.id !== "tomorrow"}
+                    menu={
+                      <OperationsRowActions
+                        kind="task"
+                        row={{
+                          id: t.id,
+                          displayName: t.title,
+                          detailHref: `/dashboard/operations/tasks/${t.id}`,
+                          values: {
+                            title: t.title,
+                            description: t.description ?? "",
+                            category: t.category,
+                            priority: t.priority,
+                            scheduledFor: t.scheduledFor ?? "",
+                          },
+                        }}
+                      />
+                    }
+                  />
+                ))}
+              </ul>
+            );
+            // Closed work stays folded, unless it is all there is to see.
+            return g.id === "closed" && groups.length > 1 ? (
+              <details key={g.id} className="work-group">
+                <summary>
+                  {g.title} <span>{g.tasks.length}</span>
+                </summary>
+                {list}
+              </details>
+            ) : (
+              <div key={g.id} className="work-group">
+                <h3>
+                  {g.title} <span>{g.tasks.length}</span>
+                </h3>
+                {list}
               </div>
-            </div>
-          ))
+            );
+          })
         )}
-      </div>
+      </WorkCard>
     </div>
   );
 }
-
