@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { Navigation } from "lucide-react";
+import { TileMap } from "@/components/villas/tile-map";
+import { dayRoute, routeLinks } from "@/features/operations/day-route";
+import { googleDirectionsUrl, type LatLng } from "@/features/villas/geo";
 import { FieldQuickActions } from "@/components/field/field-quick-actions";
 import { MobileTaskCard } from "@/components/ui/primitives";
 import type { MobileTaskStatus } from "@/components/ui/primitives";
@@ -199,6 +203,7 @@ function buildDemoTasks(): WithSource<OperationTaskRow>[] {
     taskSource: "manual",
     villaId: null,
     villaCode: it.villaCode,
+    coordinates: DEMO_PLACES[it.villaCode] ?? null,
     projectId: null,
     projectName: null,
     assignedTo: null,
@@ -218,6 +223,14 @@ function buildDemoTasks(): WithSource<OperationTaskRow>[] {
     };
   });
 }
+
+/** Made-up places around Berawa for the walkthrough without a database. */
+const DEMO_PLACES: Record<string, LatLng> = {
+  "ES-S1": { lat: -8.6611, lng: 115.1389 },
+  "ES-S5": { lat: -8.6623, lng: 115.1401 },
+  "EV-S5": { lat: -8.6502, lng: 115.1475 },
+  "EV-S6": { lat: -8.6538, lng: 115.1322 },
+};
 
 const demoTasks: WithSource<OperationTaskRow>[] = buildDemoTasks();
 
@@ -308,6 +321,7 @@ export default async function FieldHome() {
         readinessByVilla={readinessByVilla}
         emptyHint="Nothing scheduled for today."
       />
+      <DayMap tasks={[...overdue, ...todayTasks]} />
       <TaskGroup
         title="Upcoming"
         tone="neutral"
@@ -335,6 +349,52 @@ export default async function FieldHome() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Today's villas on a map, numbered in the order of the list. */
+function DayMap({ tasks }: { tasks: WithSource<OperationTaskRow>[] }) {
+  const { stops, unplaced } = dayRoute(tasks);
+  if (stops.length === 0) return null;
+  const links = routeLinks(stops);
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="field-group">Map of the day</h2>
+      <TileMap
+        label={`Map with ${stops.length} ${stops.length === 1 ? "villa" : "villas"} for today`}
+        points={stops.map((s) => ({ at: s.at, item: s }))}
+        pin={(here) => (
+          <a href={googleDirectionsUrl(here[0].at)} target="_blank" rel="noopener noreferrer" className="tile-map-label" aria-label={`Directions to ${here.map((s) => `${s.n}, ${s.villaCode ?? "villa"}`).join("; ")}`}>
+            {here.map((s) => s.n).join(", ")}
+          </a>
+        )}
+      />
+      <ol className="field-card m-0 list-none p-0">
+        {stops.map((s) => (
+          <li key={s.n} className="flex items-center gap-3 border-b border-line-soft px-4 py-2 last:border-b-0">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-semibold text-white">{s.n}</span>
+            <span className="min-w-0 flex-1 text-[15px]">
+              <b className="font-medium">{s.villaCode ?? "Villa"}</b>
+              <span className="block truncate text-[13.5px] text-ink-tertiary">{s.tasks.length === 1 ? s.tasks[0].title : `${s.tasks.length} tasks`}</span>
+            </span>
+            <a href={googleDirectionsUrl(s.at)} target="_blank" rel="noopener noreferrer" className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-accent" aria-label={`Directions to ${s.villaCode ?? "the villa"}`}>
+              <Navigation className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+            </a>
+          </li>
+        ))}
+      </ol>
+      {stops.length > 1 &&
+        links.map((href, i) => (
+          <a key={href} href={href} target="_blank" rel="noopener noreferrer" className="btn btn-secondary min-h-[48px] justify-center">
+            {links.length === 1 ? "Open the whole route" : `Open route, part ${i + 1} of ${links.length}`}
+          </a>
+        ))}
+      {unplaced.length > 0 && (
+        <p className="m-0 text-[14px] text-ink-tertiary">
+          Not on the map, because the villa has no location yet: {[...new Set(unplaced.map((t) => t.villaCode ?? t.title))].join(", ")}.
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -372,15 +432,21 @@ function TaskGroup({
           if (readiness) metaParts.push(readiness);
           if (t.source === "mock") metaParts.push("demo");
           return (
-            <MobileTaskCard
-              key={t.id}
-              title={t.title}
-              subtitle={sentenceCase([t.category.replace(/_/g, " "), t.priority !== "normal" && `${t.priority} priority`].filter(Boolean).join(", "))}
-              status={toMobileStatus(t.status)}
-              when={t.scheduledFor ? shortDay(t.scheduledFor) : undefined}
-              meta={metaParts.length > 0 ? metaParts.join(" · ") : undefined}
-              href={href}
-            />
+            <div key={t.id} className="field-task">
+              <MobileTaskCard
+                title={t.title}
+                subtitle={sentenceCase([t.category.replace(/_/g, " "), t.priority !== "normal" && `${t.priority} priority`].filter(Boolean).join(", "))}
+                status={toMobileStatus(t.status)}
+                when={t.scheduledFor ? shortDay(t.scheduledFor) : undefined}
+                meta={metaParts.length > 0 ? metaParts.join(" · ") : undefined}
+                href={href}
+              />
+              {t.coordinates && isOpenStatus(t.status) && (
+                <a href={googleDirectionsUrl(t.coordinates)} target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${t.villaCode ?? "the villa"}`}>
+                  <Navigation className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Directions
+                </a>
+              )}
+            </div>
           );
         })}
       </div>

@@ -1,8 +1,8 @@
 import "server-only";
 
-import { and, eq, inArray, ne, notInArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, notInArray } from "drizzle-orm";
 import { getDb, type DB } from "@/lib/db/client";
-import { villaCalendarBlocks } from "@/lib/db/schema/availability";
+import { villaCalendarBlocks, villaReadinessStates } from "@/lib/db/schema/availability";
 import { bookingChannels, bookings, guests } from "@/lib/db/schema/bookings";
 import { channelVillaLinks } from "@/lib/db/schema/channel-delivery";
 import { channelConnections, channelReservations } from "@/lib/db/schema/channel-manager";
@@ -12,6 +12,7 @@ import { loadOccupancyFacts } from "@/features/availability/occupancy";
 import { baliDate, occupiedRanges, villaNights } from "@/features/availability/villa-availability";
 import { channelNights } from "@/features/dynamic-pricing/quote-pure";
 import { loadVillaPricing } from "@/features/dynamic-pricing/services";
+import { readyDot } from "@/features/readiness/lifecycle";
 import { FLAG, type BoardData, type BoardNights, type BoardStay, type BoardVilla } from "./board-types";
 
 /**
@@ -74,10 +75,19 @@ export async function loadCalendarBoard(input: {
 
   const list = await listBoardVillas(db, organizationId);
   const ids = list.map((v) => v.id);
-  const [facts, pricing] = await Promise.all([
+  const [facts, pricing, states] = await Promise.all([
     loadOccupancyFacts(db, ids, from, to),
     loadVillaPricing(list, organizationId, from, to),
+    ids.length === 0
+      ? []
+      : db
+          .select({ villaId: villaReadinessStates.villaId, status: villaReadinessStates.readinessStatus })
+          .from(villaReadinessStates)
+          .where(and(inArray(villaReadinessStates.villaId, ids), isNull(villaReadinessStates.effectiveTo))),
   ]);
+
+  const state = new Map(states.map((s) => [s.villaId, s.status]));
+  for (const v of list) v.ready = readyDot(state.get(v.id));
 
   const now = new Date();
   const reasons: string[] = [];

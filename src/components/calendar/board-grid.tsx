@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { READY_DOT_LABEL, type ReadyDot } from "@/features/readiness/lifecycle";
 import { FLAG, type BoardStay, type BoardVilla } from "@/features/calendar/board-types";
 import {
   addDaysIso, channelLabel, closureText, dayMonth, daysBetween, dropTarget, isWeekend, longDay, matches, money, monthName,
-  plural, rectangle, shortPrice, stayOn, weekday, type BoardStore, type Filters, type Selection,
+  plural, rectangle, rowLayout, shortPrice, stayOn, weekday, type BoardStore, type Filters, type Group, type Selection,
 } from "./board-math";
 
 /**
@@ -17,6 +18,7 @@ const COL = 64;
 const ROW = 60;
 const HEAD = 56;
 const SIDE = 200;
+const GROUP = 36;
 const EXTRA = 4;
 
 type Cell = { row: number; date: string };
@@ -34,7 +36,10 @@ export const BoardGrid = React.forwardRef<
   GridHandle,
   {
     store: BoardStore;
+    /** Villas in rows; those of folded projects are not here. */
     villas: BoardVilla[];
+    groups: Group[];
+    onFold: (projectId: string) => void;
     byVilla: Map<string, BoardStay[]>;
     start: string;
     totalDays: number;
@@ -51,7 +56,7 @@ export const BoardGrid = React.forwardRef<
     onRefuse: (text: string) => void;
   }
 >(function BoardGrid(p, handle) {
-  const { store, villas, byVilla, start, totalDays, today, selection, onNeed } = p;
+  const { store, villas, groups, byVilla, start, totalDays, today, selection, onNeed } = p;
   const box = React.useRef<HTMLDivElement>(null);
   const [view, setView] = React.useState({ left: Math.max(0, daysBetween(start, today) - 1) * COL, top: 0, width: 1200, height: 700 });
   const [focus, setFocus] = React.useState<Cell>({ row: 0, date: today });
@@ -60,6 +65,7 @@ export const BoardGrid = React.forwardRef<
   const [shift, setShift] = React.useState({ days: 0, rows: 0 });
   const wantFocus = React.useRef(false);
 
+  const layout = React.useMemo(() => rowLayout(villas.length, groups, ROW, GROUP), [villas.length, groups]);
   const row = Math.min(focus.row, Math.max(0, villas.length - 1));
   const x = (date: string) => daysBetween(start, date) * COL;
 
@@ -72,7 +78,10 @@ export const BoardGrid = React.forwardRef<
     () => ({ goTo, focus: () => box.current?.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')?.focus({ preventScroll: true }) }),
     [goTo],
   );
-  React.useLayoutEffect(() => goTo(today), [goTo, today]);
+  // Braces matter: newer browsers return a promise from scrollTo, and React would call it as a clean-up.
+  React.useLayoutEffect(() => {
+    goTo(today);
+  }, [goTo, today]);
 
   // --- what is on screen
   React.useLayoutEffect(() => {
@@ -95,8 +104,8 @@ export const BoardGrid = React.forwardRef<
   }, []);
   const c1 = Math.max(0, Math.floor(view.left / COL) - EXTRA);
   const c2 = Math.min(totalDays, Math.ceil((view.left + view.width - SIDE) / COL) + EXTRA);
-  const r1 = Math.max(0, Math.floor(view.top / ROW) - EXTRA);
-  const r2 = Math.min(villas.length, Math.ceil((view.top + view.height - HEAD) / ROW) + EXTRA);
+  const r1 = Math.max(0, layout.rowAt(view.top) - EXTRA);
+  const r2 = Math.min(villas.length, layout.rowAt(view.top + view.height - HEAD) + 1 + EXTRA);
   const firstDate = addDaysIso(start, c1);
   const lastDate = addDaysIso(start, Math.max(c1, c2 - 1));
   React.useEffect(() => onNeed(firstDate, lastDate), [onNeed, firstDate, lastDate]);
@@ -106,7 +115,7 @@ export const BoardGrid = React.forwardRef<
   const show = (cell: Cell) => {
     const el = box.current!;
     const cx = x(cell.date);
-    const cy = cell.row * ROW;
+    const cy = layout.top(cell.row);
     if (cx < el.scrollLeft) el.scrollLeft = cx;
     else if (cx + COL > el.scrollLeft + el.clientWidth - SIDE) el.scrollLeft = cx + COL - el.clientWidth + SIDE;
     if (cy < el.scrollTop) el.scrollTop = cy;
@@ -123,6 +132,7 @@ export const BoardGrid = React.forwardRef<
 
   const last = addDaysIso(start, totalDays - 1);
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (villas.length === 0 || (e.target as HTMLElement).closest(".lc-fold")) return;
     const steps: Record<string, [number, number]> = {
       ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0],
       PageUp: [-10, 0], PageDown: [10, 0], Home: [0, -7], End: [0, 7],
@@ -161,7 +171,7 @@ export const BoardGrid = React.forwardRef<
   const cellAt = (e: { clientX: number; clientY: number }): Cell => {
     const r = box.current!.getBoundingClientRect();
     const col = Math.floor((e.clientX - r.left - SIDE + box.current!.scrollLeft) / COL);
-    const line = Math.floor((e.clientY - r.top - HEAD + box.current!.scrollTop) / ROW);
+    const line = layout.rowAt(e.clientY - r.top - HEAD + box.current!.scrollTop);
     return {
       row: Math.max(0, Math.min(villas.length - 1, line)),
       date: addDaysIso(start, Math.max(0, Math.min(totalDays - 1, col))),
@@ -270,16 +280,16 @@ export const BoardGrid = React.forwardRef<
       className={`lc-grid${drag?.kind === "stay" && drag.moved ? " is-dragging" : ""}`}
       role="grid"
       aria-label="Calendar: villas in rows, dates in columns"
-      aria-rowcount={villas.length + 1}
+      aria-rowcount={villas.length + groups.length + 1}
       aria-colcount={totalDays + 1}
       aria-multiselectable
       onKeyDown={onKeyDown}
     >
-      <div className="lc-plane" style={{ width: SIDE + totalDays * COL, height: HEAD + villas.length * ROW }}>
+      <div className="lc-plane" style={{ width: SIDE + totalDays * COL, height: HEAD + layout.height }}>
         <div className="lc-head" role="row" aria-rowindex={1}>
           <div className="lc-corner" role="columnheader" aria-colindex={1}>
             <strong>{monthName(addDaysIso(start, Math.min(totalDays - 1, Math.floor(view.left / COL) + 1)))}</strong>
-            <span>{plural(villas.length, "villa")}</span>
+            <span>{plural(groups.length > 0 ? groups.reduce((n, g) => n + g.count, 0) : villas.length, "villa")}</span>
           </div>
           {dates.map((d) => (
             <div
@@ -296,15 +306,31 @@ export const BoardGrid = React.forwardRef<
           ))}
         </div>
 
+        {groups.map((g, i) => (
+          <div key={g.id} role="row" aria-rowindex={g.before + i + 2} className="lc-group" style={{ top: HEAD + layout.groupTop(i), height: GROUP }}>
+            <div role="rowheader" aria-colindex={1}>
+              <button type="button" className="lc-fold" aria-expanded={!g.folded} onClick={() => p.onFold(g.id)}>
+                <span aria-hidden>▾</span>
+                <strong>{g.name}</strong>
+                <small>{plural(g.count, "villa")}</small>
+              </button>
+            </div>
+          </div>
+        ))}
+
         {villas.slice(r1, r2).map((v, i) => {
           const r = r1 + i;
           const stays = byVilla.get(v.id) ?? [];
           return (
-            <div key={v.id} role="row" aria-rowindex={r + 2} className="lc-row" style={{ top: HEAD + r * ROW }}>
+            <div key={v.id} role="row" aria-rowindex={r + 2 + groups.filter((g) => g.before <= r).length} className="lc-row" style={{ top: HEAD + layout.top(r) }}>
               <div role="rowheader" aria-colindex={1} className="lc-villa">
-                <strong title={v.name}>{v.name}</strong>
+                <strong title={v.name}>
+                  <Dot ready={v.ready} />
+                  {v.name}
+                </strong>
                 <span>
-                  {v.project} · {v.bedrooms === 0 ? "studio" : `${v.bedrooms} bd`}
+                  {groups.length === 0 && `${v.project} · `}
+                  {v.bedrooms === 0 ? "studio" : `${v.bedrooms} bd`}
                 </span>
               </div>
               {dates.map((d) => {
@@ -356,7 +382,7 @@ export const BoardGrid = React.forwardRef<
                       data-kind={s.kind}
                       data-status={s.status}
                       data-channel={s.channelKey ?? undefined}
-                      style={{ left, width, top: 8 + (held ? shift.rows * ROW : 0) }}
+                      style={{ left, width, top: 8 + (held ? layout.top(Math.max(0, Math.min(villas.length - 1, r + shift.rows))) - layout.top(r) : 0) }}
                       title={`${s.label} · ${dayMonth(s.from)} to ${dayMonth(s.to)}${s.locked ? `\n${s.locked}` : ""}`}
                       onPointerDown={(e) => startStay(e, s, "move")}
                     >
@@ -377,6 +403,11 @@ export const BoardGrid = React.forwardRef<
     </div>
   );
 });
+
+/** Ready, being cleaned or not, right now. */
+export function Dot({ ready }: { ready?: ReadyDot | null }) {
+  return ready ? <i className="lc-dot" data-ready={ready} role="img" aria-label={READY_DOT_LABEL[ready]} title={READY_DOT_LABEL[ready]} /> : null;
+}
 
 export function CellFace({ n }: { n: NonNullable<ReturnType<BoardStore["night"]>> }) {
   const shut = n.flags & (FLAG.closed | FLAG.closedByRule);

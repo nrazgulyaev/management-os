@@ -19,6 +19,9 @@ const en = {
     bedrooms: (n: number) => (n === 1 ? "1 bedroom" : `${n} bedrooms`),
     upTo: (n: number) => `up to ${n} guests`,
     noPhoto: "No photo yet",
+    map: "Where the villas are",
+    mapNote: "The place on the map is approximate. You get the exact address after booking.",
+    here: (n: number) => `${n} villas`,
   },
   problem: {
     order: "Check-out has to be after check-in.",
@@ -37,6 +40,11 @@ const en = {
     cancellation: "Cancellation",
     policy: { flexible: "Flexible", moderate: "Moderate", firm: "Firm", strict: "Strict", non_refundable: "Non-refundable" } as Record<string, string>,
     askPolicy: "Ask us for the exact cancellation terms before you pay.",
+    freeCancel: (d: string) => `Free cancellation until ${d}`,
+    freeCancelDays: (n: number) => (n === 0 ? "Free cancellation until the day of check-in." : `Free cancellation up to ${n} ${n === 1 ? "day" : "days"} before check-in.`),
+    freeCancelOver: "The free cancellation period for these dates has passed.",
+    noRefund: "Non-refundable: the payment is not returned if you cancel.",
+    payLaterBy: (d: string) => `Pay by ${d}`,
     calendar: "Free dates",
     calendarHintIn: "Tap your arrival day.",
     calendarHintOut: "Now tap your departure day.",
@@ -291,6 +299,9 @@ const ru: SiteText = {
     bedrooms: (n) => `Спален: ${n}`,
     upTo: (n) => `до ${n} гостей`,
     noPhoto: "Фото пока нет",
+    map: "Где находятся виллы",
+    mapNote: "Место на карте примерное. Точный адрес вы получите после бронирования.",
+    here: (n) => `Вилл: ${n}`,
   },
   problem: {
     order: "Выезд должен быть позже заезда.",
@@ -309,6 +320,11 @@ const ru: SiteText = {
     cancellation: "Отмена",
     policy: { flexible: "Гибкая", moderate: "Умеренная", firm: "Жёсткая", strict: "Строгая", non_refundable: "Без возврата" },
     askPolicy: "Уточните точные условия отмены до оплаты.",
+    freeCancel: (d) => `Бесплатная отмена до ${d} включительно`,
+    freeCancelDays: (n) => (n === 0 ? "Бесплатная отмена до дня заезда включительно." : `Бесплатная отмена не позднее чем за ${n} ${ruDays(n)} до заезда.`),
+    freeCancelOver: "Срок бесплатной отмены для этих дат уже прошёл.",
+    noRefund: "Без возврата: при отмене оплата не возвращается.",
+    payLaterBy: (d) => `Оплатить до ${d} включительно`,
     calendar: "Свободные даты",
     calendarHintIn: "Нажмите день заезда.",
     calendarHintOut: "Теперь нажмите день выезда.",
@@ -567,6 +583,9 @@ const id: SiteText = {
     bedrooms: (n) => `${n} kamar tidur`,
     upTo: (n) => `hingga ${n} tamu`,
     noPhoto: "Belum ada foto",
+    map: "Lokasi vila",
+    mapNote: "Lokasi di peta hanya perkiraan. Alamat lengkap diberikan setelah pemesanan.",
+    here: (n) => `${n} vila`,
   },
   problem: {
     order: "Tanggal check-out harus setelah check-in.",
@@ -585,6 +604,11 @@ const id: SiteText = {
     cancellation: "Pembatalan",
     policy: { flexible: "Fleksibel", moderate: "Sedang", firm: "Ketat", strict: "Sangat ketat", non_refundable: "Tanpa pengembalian dana" },
     askPolicy: "Tanyakan ketentuan pembatalan sebelum membayar.",
+    freeCancel: (d) => `Pembatalan gratis sampai ${d}`,
+    freeCancelDays: (n) => (n === 0 ? "Pembatalan gratis sampai hari check-in." : `Pembatalan gratis hingga ${n} hari sebelum check-in.`),
+    freeCancelOver: "Masa pembatalan gratis untuk tanggal ini sudah lewat.",
+    noRefund: "Tanpa pengembalian dana jika Anda membatalkan.",
+    payLaterBy: (d) => `Bayar paling lambat ${d}`,
     calendar: "Tanggal tersedia",
     calendarHintIn: "Ketuk hari kedatangan.",
     calendarHintOut: "Sekarang ketuk hari keberangkatan.",
@@ -822,3 +846,10 @@ const id: SiteText = {
 
 const TEXT: Record<SiteLang, SiteText> = { en, ru, id };
 export const siteText = (lang: SiteLang): SiteText => TEXT[lang];
+
+function ruDays(n: number): string {
+  const ten = n % 10;
+  const hundred = n % 100;
+  if (ten === 1 && hundred !== 11) return "день";
+  return ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14) ? "дня" : "дней";
+}

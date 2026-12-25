@@ -2,6 +2,9 @@ import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge, Kpi } from "@/components/dashboard/primitives";
 import { listArrivals } from "@/features/front-office/services";
+import { listGuestTips } from "@/features/front-office/guest-tips";
+import { GuestTip } from "@/components/front-office/guest-tip";
+import { safeQuery } from "@/lib/development/safe-query";
 import { CheckInButton } from "@/components/front-office/check-in-out-buttons";
 import { CheckinApproveButton } from "@/components/front-office/checkin-approve-button";
 import { getCheckinStatusMap, getGuestIdMap } from "@/features/checkins/queries";
@@ -47,6 +50,7 @@ export default async function ArrivalsPage({
     await requireOrgId(),
     rows.map((r) => r.bookingId),
   );
+  const tips = await safeQuery("arrivals.guestTips", requireOrgId().then((org) => listGuestTips(org, rows.map((r) => r.bookingId))), {} as Record<string, string[]>);
   const dateStr = date.toISOString().slice(0, 10);
   const registration = hasPermission(await getCurrentUserContext(), "bookings.write") && (await requireOrgId().then(getWorkTools).catch(() => null))?.stayTax;
 
@@ -147,7 +151,10 @@ export default async function ArrivalsPage({
                     <td className="text-ink-2">
                       {r.villaCode ?? "—"} · <span className="text-ink-3">{r.projectName ?? ""}</span>
                     </td>
-                    <td className="text-ink-2">{r.guestDisplay}</td>
+                    <td className="text-ink-2">
+                      {r.guestDisplay}
+                      <GuestTip lines={tips[r.bookingId]} />
+                    </td>
                     <td className="num text-ink-3">{r.guestsCount}</td>
                     <td>
                       <HandoffBadge tone={r.bookingStatus === "confirmed" ? "info" : "soft"}>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { ChevronLeft, AlertTriangle } from "lucide-react";
+import { ChevronLeft, AlertTriangle, Navigation } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { TaskStatusPill } from "@/components/operations/task-status-pill";
 import { PriorityPill } from "@/components/operations/priority-pill";
@@ -26,6 +26,7 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { getDb } from "@/lib/db/client";
 import { mapPoolAll } from "@/lib/db/map-pool";
 import { villas } from "@/lib/db/schema/projects";
+import { googleDirectionsUrl } from "@/features/villas/geo";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 
 /** Stage 11.B.1 — minimal villa coordinates lookup for the field
@@ -120,6 +121,11 @@ export default async function FieldTaskDetail({
           {task.category.replace(/_/g, " ")}
           {task.villaCode ? ` · ${task.villaCode}` : ""}
         </p>
+        {task.coordinates && (
+          <a href={googleDirectionsUrl(task.coordinates)} target="_blank" rel="noopener noreferrer" className="btn btn-secondary mt-3 min-h-[48px] w-full justify-center">
+            <Navigation className="w-4 h-4" strokeWidth={1.75} aria-hidden /> Directions to the villa
+          </a>
+        )}
       </div>
 
       {canManage && (

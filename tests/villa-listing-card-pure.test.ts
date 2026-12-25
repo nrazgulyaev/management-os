@@ -5,6 +5,7 @@ import { copyFields, missingEssentials } from "../src/features/villas/listing-ca
 const card = {
   title: "Sea villa", summary: null, description: "By the sea.", amenities: ["Pool"], maxGuests: 4,
   beds: [{ room: "Main", type: "King", count: 1 }], houseRules: null, checkInFrom: "14:00:00", checkOutUntil: null, cancellationPolicy: null,
+  freeCancelDays: null, driverAddress: null,
 };
 
 test("only the title is compared; the rest is never guessed", () => {

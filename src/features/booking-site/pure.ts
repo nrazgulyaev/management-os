@@ -117,5 +117,39 @@ export function priceParts(snapshot: unknown, totalMinor: bigint): { listMinor: 
   return { listMinor: totalMinor + discountMinor, discountMinor, couponCode: typeof s.couponCode === "string" ? s.couponCode : null, offer: s.offer === true };
 }
 
+export interface StayTerms {
+  /** free: until a date. over: that date has passed. none: not refundable. Null = the company has not said. */
+  refund: "free" | "over" | "none" | null;
+  /** The last day, in Bali, to cancel without paying. */
+  freeCancelUntil: string | null;
+  balanceDueOn: string | null;
+}
+
+const daysBefore = (iso: string, days: number) => new Date(Date.parse(iso) - days * DAY).toISOString().slice(0, 10);
+
+/** The company's rules in days, as dates of one stay. */
+export function stayTerms(
+  rules: { cancellationPolicy: string | null; freeCancelDays: number | null; balanceDueDays: number | null },
+  checkIn: string,
+  today: string,
+): StayTerms {
+  const due = rules.balanceDueDays === null ? null : daysBefore(checkIn, rules.balanceDueDays);
+  const balanceDueOn = due && due < today ? today : due;
+  if (rules.cancellationPolicy === "non_refundable") return { refund: "none", freeCancelUntil: null, balanceDueOn };
+  if (rules.freeCancelDays === null) return { refund: null, freeCancelUntil: null, balanceDueOn };
+  const until = daysBefore(checkIn, rules.freeCancelDays);
+  return until < today ? { refund: "over", freeCancelUntil: null, balanceDueOn } : { refund: "free", freeCancelUntil: until, balanceDueOn };
+}
+
+/** The terms a held stay was offered with. A later change of the rules does not touch them. */
+export function heldTerms(snapshot: unknown): StayTerms | null {
+  const t = ((snapshot ?? {}) as { terms?: Partial<StayTerms> }).terms;
+  if (!t) return null;
+  const day = (v: unknown) => (isIsoDate(v) ? v : null);
+  const until = day(t.freeCancelUntil);
+  const refund = t.refund === "free" ? (until ? "free" : null) : t.refund === "over" || t.refund === "none" ? t.refund : null;
+  return { refund, freeCancelUntil: until, balanceDueOn: day(t.balanceDueOn) };
+}
+
 /** Photos in our own storage, which our image service can resize. */
 export const OUR_PHOTO = /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//;

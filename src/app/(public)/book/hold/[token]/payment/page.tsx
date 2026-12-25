@@ -5,7 +5,7 @@ import { Card, Heading, HoldShell, Row, StaySummary } from "@/components/booking
 import { PayButton, WaitingForPayment } from "@/components/booking-site/pay-button";
 import { ActionBar } from "@/components/booking-site/site-shell";
 import { holdPage } from "@/features/booking-site/hold-page";
-import { formatMoment, formatMoney } from "@/features/booking-site/pure";
+import { formatDay, formatMoment, formatMoney } from "@/features/booking-site/pure";
 import { handleGetDepositForHold } from "@/features/direct-booking/public-api";
 import { getStayPayment } from "@/features/direct-booking/stay-payments";
 import type { StayPaymentState } from "@/features/direct-booking/stay-payment-types";
@@ -64,12 +64,12 @@ export default async function HoldPaymentPage({
           </Card>
         )}
         {view.state === "waiting" && <WaitingForPayment lang={lang} />}
-        <StaySummary lang={lang} villa={view.villaName} stay={view} price={ctx.price} />
+        <StaySummary lang={lang} villa={view.villaName} stay={view} price={ctx.price} terms={ctx.terms} />
         {open && (
           <Card>
             <dl className="flex flex-col gap-2">
               <Row label={t.pay.now} value={money(view.dueNowMinor)} />
-              {view.laterMinor !== "0" && <Row label={t.pay.later} value={money(view.laterMinor)} />}
+              {view.laterMinor !== "0" && <Row label={ctx.terms?.balanceDueOn ? t.villa.payLaterBy(formatDay(ctx.terms.balanceDueOn, lang)) : t.pay.later} value={money(view.laterMinor)} />}
             </dl>
             {view.charge && view.currency !== view.charge.currency && (
               <p className="text-xs text-ink-tertiary">{t.pay.charged(money(view.charge.amountMinor, view.charge.currency), view.charge.fxRate)}</p>

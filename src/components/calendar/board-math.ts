@@ -123,6 +123,52 @@ export function rectangle(villas: BoardVilla[], a: { row: number; date: string }
   return { villaIds: villas.slice(r1, r2 + 1).map((v) => v.id), from: d1, to: addDaysIso(d2, 1) };
 }
 
+export interface Group {
+  id: string;
+  name: string;
+  /** Every villa of the project that passes the filters, folded or not. */
+  count: number;
+  folded: boolean;
+  /** Index in `rows` of the first villa below this heading. */
+  before: number;
+}
+
+/** Villas under their projects. A folded project keeps its heading and gives no rows. One project needs no heading. */
+export function groupVillas(villas: BoardVilla[], folded: ReadonlySet<string>): { rows: BoardVilla[]; groups: Group[] } {
+  const byProject = new Map<string, BoardVilla[]>();
+  for (const v of villas) {
+    const list = byProject.get(v.projectId);
+    if (list) list.push(v);
+    else byProject.set(v.projectId, [v]);
+  }
+  if (byProject.size < 2) return { rows: villas, groups: [] };
+  const rows: BoardVilla[] = [];
+  const groups: Group[] = [];
+  for (const [id, list] of byProject) {
+    const isFolded = folded.has(id);
+    groups.push({ id, name: list[0].project, count: list.length, folded: isFolded, before: rows.length });
+    if (!isFolded) rows.push(...list);
+  }
+  return { rows, groups };
+}
+
+/** Heights of rows and headings, measured from the top of the first line. */
+export function rowLayout(rows: number, groups: Group[], rowHeight: number, groupHeight: number) {
+  const headingsAbove = (row: number) => groups.filter((g) => g.before <= row).length;
+  const top = (row: number) => row * rowHeight + headingsAbove(row) * groupHeight;
+  return {
+    height: rows * rowHeight + groups.length * groupHeight,
+    top,
+    groupTop: (index: number) => groups[index].before * rowHeight + index * groupHeight,
+    /** The row at this height; a heading belongs to the row below it. */
+    rowAt: (y: number) => {
+      let row = 0;
+      while (row < rows - 1 && y >= top(row) + rowHeight) row++;
+      return row;
+    },
+  };
+}
+
 /** Where a dragged booking would land. */
 export function dropTarget(stay: BoardStay, how: "move" | "checkout", days: number, villaId: string) {
   if (how === "checkout") {

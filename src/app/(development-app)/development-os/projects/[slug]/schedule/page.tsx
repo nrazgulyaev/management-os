@@ -11,6 +11,10 @@ import {
   listProjectTasks,
   listTaskDependenciesForTasks,
 } from "@/lib/development/server/schedule/schedule-queries";
+import { listKeyDates } from "@/lib/development/server/schedule/key-dates";
+import { KEY_DATE_ROWS } from "@/lib/development/server/schedule/key-dates-pure";
+import { safeQuery } from "@/lib/development/safe-query";
+import { showDate } from "@/lib/display";
 import { GanttChart } from "@/components/development/schedule/gantt-chart";
 import { RecomputeCriticalPathButton } from "@/components/development/schedule/recompute-critical-path-button";
 
@@ -42,7 +46,10 @@ export default async function ProjectSchedulePage({
 
   const tasks = await listProjectTasks({ projectId: project.realProjectId });
   const taskIds = tasks.map((t) => t.id);
-  const deps = await listTaskDependenciesForTasks(taskIds);
+  const [deps, keyDates] = await Promise.all([
+    listTaskDependenciesForTasks(taskIds),
+    safeQuery("schedule.keyDates", listKeyDates(project.realProjectId), null),
+  ]);
 
   const ganttTasks = tasks.map((t) => ({
     id: t.id,
@@ -96,8 +103,35 @@ export default async function ProjectSchedulePage({
 
       <div>
         <h2 className="section-title">Gantt</h2>
-        <GanttChart tasks={ganttTasks} dependencies={deps} />
+        <GanttChart tasks={ganttTasks} dependencies={deps} keyDates={keyDates ?? []} />
       </div>
+
+      {keyDates === null ? (
+        <p className="mt-6 text-sm text-ink-tertiary">Key dates could not be loaded. Reload the page to try again.</p>
+      ) : (
+        keyDates.length > 0 && (
+          <div className="mt-6">
+            <h2 className="section-title">Key dates</h2>
+            <div className="grid gap-6 md:grid-cols-3">
+              {KEY_DATE_ROWS.map((row) => ({ ...row, dates: keyDates.filter((k) => k.kind === row.kind) }))
+                .filter((row) => row.dates.length > 0)
+                .map((row) => (
+                  <div key={row.kind} className="min-w-0">
+                    <h3 className="mb-2 text-sm font-medium">{row.title}</h3>
+                    <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm text-ink-secondary">
+                      {row.dates.map((k, i) => (
+                        <li key={`${k.date}-${i}`} className="break-words">
+                          <span className="text-ink-tertiary">{showDate(k.date)}</span> {k.label}
+                          {k.done && ", done"}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )
+      )}
     </DevelopmentShell>
   );
 }

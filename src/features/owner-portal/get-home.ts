@@ -14,15 +14,20 @@
 
 import "server-only";
 import {
+  bookedWindow,
   monthlyNetSeries,
+  withBooked,
+  type BookedVillaMonth,
   type MonthlyNetPoint,
 } from "@/features/owner-portal/owner-home-math";
 import { unstable_cache } from "next/cache";
-import { and, asc, desc, eq, gte, inArray, or } from "drizzle-orm";
-import { getDb } from "@/lib/db/client";
+import { and, asc, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { getDb, rowsOf } from "@/lib/db/client";
 import { bookings, guests } from "@/lib/db/schema/bookings";
 import { ownerStayRequests } from "@/lib/db/schema/owner-stays";
 import { ownerActivityLog } from "@/lib/db/schema/owner-activity-log";
+import { bookingGrossUsdSql } from "@/lib/money/booking-gross-usd";
+import { resolveOwnerCommissionAsOf } from "@/features/owners/commission-rates";
 import {
   getOwnerDashboardKpis,
   listMyStatements,
@@ -101,6 +106,44 @@ function relativeLabel(at: Date): string {
   const days = Math.floor(hrs / 24);
   if (days < 7) return `${days}d ago`;
   return at.toISOString().slice(0, 10);
+}
+
+/** The statement generator's own default when an owner has no rate. */
+const DEFAULT_COMMISSION = 0.2;
+
+/** The owner's share of booked stays after the management fee, per villa and check-in month. */
+async function readBooked(ownerId: string, months: string[]): Promise<BookedVillaMonth[]> {
+  const db = getDb();
+  if (!db) return [];
+  const rows = rowsOf<{ org_id: string; villa_code: string | null; month_iso: string; share_usd: string }>(
+    await db.execute(sql`
+      SELECT b.organization_id::text AS org_id,
+             v.unit_code AS villa_code,
+             to_char(b.check_in, 'YYYY-MM') AS month_iso,
+             SUM(${bookingGrossUsdSql("b")} * os.share_percent / 100)::text AS share_usd
+        FROM ownership_shares os
+        JOIN villas v ON v.id = os.villa_id
+        JOIN bookings b ON b.villa_id = os.villa_id
+       WHERE os.owner_id = ${ownerId}::uuid
+         AND os.status = 'active'
+         AND b.check_in >= os.starts_on
+         AND (os.ends_on IS NULL OR b.check_in <= os.ends_on)
+         AND b.status IN ('confirmed','checked_in','checked_out')
+         AND b.check_in >= ${`${months[0]}-01`}::date
+         AND b.check_in < (${`${months[months.length - 1]}-01`}::date + interval '1 month')
+       GROUP BY 1, 2, 3
+    `),
+  );
+  const rates = new Map<string, number>();
+  for (const r of rows) {
+    const key = `${r.org_id}|${r.month_iso}`;
+    if (!rates.has(key)) rates.set(key, (await resolveOwnerCommissionAsOf(db, r.org_id, ownerId, `${r.month_iso}-01`)) ?? DEFAULT_COMMISSION);
+  }
+  return rows.map((r) => ({
+    villaCode: r.villa_code,
+    monthIso: r.month_iso,
+    netUsd: Number(r.share_usd) * (1 - rates.get(`${r.org_id}|${r.month_iso}`)!),
+  }));
 }
 
 async function readHome(ownerId: string): Promise<OwnerHome> {
@@ -235,13 +278,19 @@ async function readHome(ownerId: string): Promise<OwnerHome> {
     year: "numeric",
     month: "2-digit",
   }).format(today);
-  const monthlyNet = monthlyNetSeries(
-    statements.map((s) => ({
-      periodMonth: s.periodMonth,
-      netUsd: Number(s.netToOwnerUsdMinor) / 100,
-    })),
+  const booked = await readBooked(ownerId, bookedWindow(endMonthIso)).catch(() => []);
+  const monthlyNet = withBooked(
+    monthlyNetSeries(
+      statements.map((s) => ({
+        periodMonth: s.periodMonth,
+        netUsd: Number(s.netToOwnerUsdMinor) / 100,
+      })),
+      endMonthIso,
+      12,
+    ),
+    booked,
+    statements,
     endMonthIso,
-    12,
   );
 
   return {

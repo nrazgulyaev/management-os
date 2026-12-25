@@ -7,6 +7,7 @@ import type { VillaCleaning } from "@/features/front-office/readiness-services";
 import { formatMoneyMinor } from "@/lib/money";
 import type { DeskSectionId } from "@/features/workspace/role-home";
 import { CleaningButtons, StayButton } from "./desk-actions";
+import { GuestTip } from "./guest-tip";
 
 /** The manager's morning round: one card per question, most urgent first. */
 
@@ -39,11 +40,12 @@ const open = (href: string, label: string) => (
   </Link>
 );
 
-function Row({ title, tone, state, detail, children }: {
+function Row({ title, tone, state, detail, tip, children }: {
   title: string;
   tone: "ok" | "warn" | "danger";
   state: string;
   detail?: React.ReactNode;
+  tip?: string[];
   children: React.ReactNode;
 }) {
   return (
@@ -54,6 +56,7 @@ function Row({ title, tone, state, detail, children }: {
           <HandoffBadge tone={tone}>{state}</HandoffBadge>
           {detail && <span className="min-w-0 break-words">{detail}</span>}
         </div>
+        <GuestTip lines={tip} />
       </div>
       <div className="desk-acts">{children}</div>
     </li>
@@ -94,6 +97,7 @@ export function DeskBoard({ desk, access, only }: { desk: Desk; access: DeskAcce
       <Row
         key={a.bookingId}
         title={`${a.villaCode ?? "Villa"} · ${a.guestDisplay}${a.isVip ? " · VIP" : ""}`}
+        tip={a.tip}
         tone={a.inHouse ? "ok" : a.notReady ? "danger" : c ? "ok" : "warn"}
         state={a.inHouse ? "Checked in" : c ? cleaningWords(c) : "Cleaning status unknown"}
         detail={[

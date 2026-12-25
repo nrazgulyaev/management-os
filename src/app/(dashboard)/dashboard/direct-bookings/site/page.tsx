@@ -68,7 +68,7 @@ export default async function BookingSiteSettingsPage() {
         ) : (
           <SiteSettingsForm
             villas={options}
-            values={site ?? { slug: "", title: "", intro: {}, defaultLanguage: "en", contactEmail: null, contactPhone: null, contactWhatsapp: null, indexing: false, villaIds: [] }}
+            values={site ?? { slug: "", title: "", intro: {}, defaultLanguage: "en", contactEmail: null, contactPhone: null, contactWhatsapp: null, indexing: false, villaIds: [], balanceDueDays: null }}
           />
         )}
       </Card>

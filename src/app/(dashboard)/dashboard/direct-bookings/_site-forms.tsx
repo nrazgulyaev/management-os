@@ -81,6 +81,7 @@ export interface SiteValues {
   contactWhatsapp: string | null;
   indexing: boolean;
   villaIds: string[];
+  balanceDueDays: number | null;
 }
 
 export function SiteSettingsForm({ values, villas }: { values: SiteValues; villas: VillaOption[] }) {
@@ -116,6 +117,9 @@ export function SiteSettingsForm({ values, villas }: { values: SiteValues; villa
         </Field>
         <Field label="WhatsApp" htmlFor="site-wa">
           <Input id="site-wa" name="contactWhatsapp" defaultValue={values.contactWhatsapp ?? ""} />
+        </Field>
+        <Field label="Rest of the price is due, days before check-in" htmlFor="site-balance" help="Guests see the date. Leave empty if you agree it with each guest.">
+          <Input id="site-balance" name="balanceDueDays" type="number" inputMode="numeric" min={0} max={365} defaultValue={values.balanceDueDays ?? ""} />
         </Field>
       </div>
       <VillaChecks legend="Villas on the site" villas={villas} chosen={values.villaIds} />

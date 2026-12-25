@@ -16,6 +16,7 @@ import type { TurnoverSlaState } from "@/features/operations/turnover-sla-pure";
 import { listArrivals, listDepartures } from "./services";
 import { listVillaCleaning, type VillaCleaning } from "./readiness-services";
 import { notReady } from "./desk-pure";
+import { listGuestTips } from "./guest-tips";
 
 /**
  * The manager's morning round on /dashboard. Composes the existing readers; a
@@ -67,6 +68,9 @@ export async function loadDesk(organizationId: string, access: DeskAccess, now =
     3,
   );
 
+  const coming = (arrivals ?? []).filter((a) => a.bookingStatus !== "checked_in").map((a) => a.bookingId);
+  const tips = (await q("guestTips", () => listGuestTips(organizationId, coming))()) ?? {};
+
   const cleaningByVilla = new Map((cleaning ?? []).map((c) => [c.villaId, c]));
   const today = baliDate(now);
   const lateNote = new Map((flags ?? []).filter((f) => f.turnoverDate === today).map((f) => [f.villaId, LATE_WORDS[f.state]]));
@@ -75,7 +79,7 @@ export async function loadDesk(organizationId: string, access: DeskAccess, now =
     .map((a) => {
       const c: VillaCleaning | null = cleaningByVilla.get(a.villaId) ?? null;
       const inHouse = a.bookingStatus === "checked_in";
-      return { ...a, cleaning: c, late: lateNote.get(a.villaId) ?? null, inHouse, notReady: !inHouse && c !== null && notReady(c.state) };
+      return { ...a, tip: tips[a.bookingId], cleaning: c, late: lateNote.get(a.villaId) ?? null, inHouse, notReady: !inHouse && c !== null && notReady(c.state) };
     })
     .sort((a, b) => Number(b.notReady) - Number(a.notReady) || Number(a.inHouse) - Number(b.inHouse) || (a.villaCode ?? "").localeCompare(b.villaCode ?? ""));
 

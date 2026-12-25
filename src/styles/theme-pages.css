@@ -561,6 +561,10 @@
 .desk-row > div:first-child { flex: 1 1 230px; min-width: 0; }
 .desk-title { font-size: 15px; font-weight: 600; color: var(--t-ink); overflow-wrap: anywhere; }
 .desk-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 5px; font-size: 13.5px; color: var(--t-ink-3); }
+.guest-tip { max-width: 62ch; margin-top: 8px; padding-left: 12px; border-left: 2px solid var(--t-line); font-size: 13.5px; line-height: 1.45; color: var(--t-ink-2, var(--t-ink)); overflow-wrap: anywhere; }
+.guest-tip p { margin: 0; }
+.guest-tip small { display: block; margin-top: 2px; font-size: 12px; color: var(--t-ink-4, #706355); }
+td .guest-tip { min-width: 220px; white-space: normal; }
 .desk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .portal-head.photo:has(.glass-row > a) .glass-row { flex: 1 1 100%; }
 @media (max-width: 640px) {
@@ -591,6 +595,9 @@ h2.field-group { cursor: default; }
 .field-group[data-tone="warning"] span { background: var(--t-accent-weak); color: var(--t-accent-deep); }
 .field :is(.mobile-task-card, .field-card) { border: 1px solid var(--t-line); border-radius: 20px; background: var(--t-paper); }
 .field .mobile-task-card { padding: 16px 18px; }
+.field-task:has(> a + a) { border: 1px solid var(--t-line); border-radius: 20px; background: var(--t-paper); overflow: hidden; }
+.field .field-task:has(> a + a) .mobile-task-card { border-width: 0 0 0 4px; border-radius: 0; }
+.field-task > a + a { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-top: 1px solid var(--t-line-soft); font-size: 15px; font-weight: 500; color: var(--t-accent-deep); }
 .field .mobile-task-card h3 { white-space: normal; font-size: 17px; line-height: 1.3; }
 .field-label { font-size: 15px; font-weight: 600; color: var(--t-ink); }
 .field-tabs { position: fixed; inset: auto 0 0; z-index: 30; padding: 0 16px calc(12px + env(safe-area-inset-bottom)); pointer-events: none; }
@@ -635,6 +642,17 @@ h2.field-group { cursor: default; }
 :is(.stay-next, .stay-ask) h2 { margin: 0; font-family: var(--t-display); font-size: 27px; font-weight: 400; line-height: 1.12; }
 :is(.stay-next, .stay-ask) p { margin: 8px 0 18px; font-size: 16px; line-height: 1.5; color: var(--t-ink-3); max-width: 52ch; }
 .stay-next .btn { width: 100%; min-height: 52px; font-size: 16px; }
+.stay-way { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.stay-way .btn { min-height: 52px; padding: 0 12px; }
+.stay-driver { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 0; border-radius: 28px; background: #fff; color: #111; }
+.stay-driver::backdrop { background: rgba(12, 20, 16, 0.72); }
+.stay-driver > div { display: flex; flex-direction: column; gap: 22px; padding: 22px; }
+.stay-driver [lang] { display: flex; flex-direction: column; gap: 14px; font-size: 22px; line-height: 1.35; overflow-wrap: anywhere; }
+.stay-driver strong { font-size: clamp(34px, 9vw, 46px); font-weight: 600; line-height: 1.1; }
+.stay-driver address { font-size: clamp(26px, 7vw, 34px); font-style: normal; line-height: 1.25; white-space: pre-line; }
+.stay-driver a { text-decoration: underline; }
+.stay-driver small { font-size: 14.5px; color: #555; }
+.stay-driver-close { align-self: flex-end; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #f1eee8; }
 .stay-ask { background: var(--t-second-weak); }
 .stay-ask > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .stay-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -820,3 +838,16 @@ a.day-card:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2
 .invite-photo > div { max-width: 460px; }
 .invite-photo h2 { margin: 0 0 10px; font-family: var(--t-display); font-weight: var(--t-display-wt); font-size: 36px; line-height: 1.1; color: #fff; }
 .invite-photo p { margin: 0; font-size: 16px; line-height: 1.55; }
+
+/* ---------- Still map with pins ------------------------------- */
+.tile-map { position: relative; overflow: hidden; isolation: isolate; border-radius: 20px; background: #e8e4da; }
+.tile-map > img { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; }
+.tile-map-pin { position: absolute; transform: translate(-50%, -50%); }
+.tile-map-pin:is(:hover, :focus-within) { z-index: 1; }
+.tile-map-label {
+  display: grid; place-items: center; min-width: 40px; min-height: 40px; padding: 0 12px; border: 2px solid #fff; border-radius: 999px;
+  background: #1d3a2c; color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: 0 3px 10px rgba(12, 32, 22, 0.35);
+}
+.tile-map-label:focus-visible { outline: 3px solid #c4583c; outline-offset: 2px; }
+.tile-map-credit { position: absolute; right: 0; bottom: 0; padding: 2px 8px; border-top-left-radius: 8px; background: rgba(255, 255, 255, 0.88); font-size: 11px; color: #333; }
+.tile-map-note { margin: 8px 0 0; font-size: 13px; color: var(--t-ink-3); }

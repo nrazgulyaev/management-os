@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { SiteShell } from "@/components/booking-site/site-shell";
+import { CancelLine } from "@/components/booking-site/hold-shell";
 import { Photo } from "@/components/booking-site/photo";
 import { requireDb } from "@/lib/db/client";
+import { baliDate } from "@/features/availability/villa-availability";
 import { bookStayAction } from "@/features/booking-site/guest-actions";
 import { siteText } from "@/features/booking-site/i18n";
 import { first, siteBrand, siteMetadata } from "@/features/booking-site/page-helpers";
-import { formatDay, formatMoney, nightsBetween } from "@/features/booking-site/pure";
+import { formatDay, formatMoney, nightsBetween, stayTerms } from "@/features/booking-site/pure";
 import { findOffer, getPublicSite, loadVillas, offerState, payPreview, quoteVillas, siteLang } from "@/features/booking-site/services";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +39,7 @@ export default async function SiteOfferPage({ params, searchParams }: Props) {
   const message =
     state !== "open" ? t.offer[state] : problem ? (t.book[problem as keyof typeof t.book] ?? t.book.failed) : !free ? t.offer.taken : null;
   const pay = state === "open" ? await payPreview(site.organizationId, offer.priceMinor, offer.currency) : null;
+  const terms = state === "open" ? stayTerms({ ...villa, balanceDueDays: site.balanceDueDays }, offer.checkIn, baliDate()) : null;
   const money = (m: bigint) => formatMoney(m, offer.currency, lang);
 
   return (
@@ -57,9 +60,10 @@ export default async function SiteOfferPage({ params, searchParams }: Props) {
           <p className="text-2xl font-medium">{money(offer.priceMinor)}</p>
           {pay && pay.laterMinor > 0n && (
             <p className="text-sm text-ink-secondary">
-              {t.villa.payNow}: {money(pay.nowMinor)} · {t.villa.payLater}: {money(pay.laterMinor)}
+              {t.villa.payNow}: {money(pay.nowMinor)} · {terms?.balanceDueOn ? t.villa.payLaterBy(formatDay(terms.balanceDueOn, lang)) : t.villa.payLater}: {money(pay.laterMinor)}
             </p>
           )}
+          <CancelLine terms={terms} lang={lang} />
           {pay?.converted && <p className="text-xs text-ink-tertiary">{t.villa.charged(formatMoney(pay.chargeMinor, "IDR", lang))}</p>}
           {state === "open" && <p className="text-sm text-ink-tertiary">{t.offer.until(formatDay(offer.expiresOn, lang))}</p>}
         </div>

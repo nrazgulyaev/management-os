@@ -7,6 +7,7 @@ import { getOperationsKpis } from "@/features/operations/operations-cabinet-quer
 import { baliDate } from "@/features/availability/villa-availability";
 import { requireOrgId } from "@/features/auth/require-org";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { yearOnYear, type YearOnYear } from "./year-on-year";
 
 /**
  * PERF (Phase 4): the Overview's heavy revenue/portfolio AGGREGATES are cached
@@ -160,6 +161,63 @@ export async function getPortfolioMetrics(): Promise<PortfolioMetrics> {
     grossMtdIdrMinor: usdToIdrMinor(revenueMtdUsd),
     netToOwnersMtdIdrMinor: usdToIdrMinor(revenueMtdUsd * (1 - OPERATOR_COMMISSION)),
   };
+}
+
+/** The last 30 nights against the same nights a year ago; null when the read fails. */
+export async function getYearOnYear(): Promise<YearOnYear | null> {
+  const orgId = await requireOrgId().catch(() => null);
+  if (!orgId) return null;
+  const row = await unstable_cache(
+    async () => {
+      const db = getDb();
+      if (!db) return null;
+      // Only villas that already had guests before last year's window count, on
+      // both sides: villas added since would look like growth of the old ones.
+      const r = await db.execute(sql`
+        WITH w AS (
+          SELECT 'now' AS k, d - 30 AS a, d AS z FROM (SELECT (now() AT TIME ZONE 'Asia/Makassar')::date AS d) t
+          UNION ALL
+          SELECT 'then', (d - interval '1 year')::date - 30, (d - interval '1 year')::date FROM (SELECT (now() AT TIME ZONE 'Asia/Makassar')::date AS d) t
+        ),
+        open AS (
+          SELECT v.id FROM villas v JOIN projects p ON p.id = v.project_id
+           WHERE p.organization_id = ${orgId} AND v.status NOT IN ('archived','out_of_service')
+        ),
+        old AS (
+          SELECT id FROM open
+           WHERE EXISTS (SELECT 1 FROM bookings b WHERE b.villa_id = open.id AND b.organization_id = ${orgId}
+                            AND b.status IN ('confirmed','checked_in','checked_out')
+                            AND b.check_in <= (SELECT a FROM w WHERE k = 'then'))
+        ),
+        sold AS (
+          SELECT w.k,
+                 LEAST(b.check_out, w.z) - GREATEST(b.check_in, w.a) AS n,
+                 ${GROSS_USD_B} / NULLIF(b.check_out - b.check_in, 0) AS per_night
+            FROM w JOIN bookings b ON b.check_in < w.z AND b.check_out > w.a
+           WHERE b.organization_id = ${orgId}
+             AND b.villa_id IN (SELECT id FROM old)
+             AND b.status IN ('confirmed','checked_in','checked_out')
+        )
+        SELECT (SELECT count(*) FROM open)::text AS villas,
+               (SELECT count(*) FROM old)::text AS compared,
+               COALESCE(SUM(n) FILTER (WHERE k = 'now'), 0)::text AS nights_now,
+               COALESCE(SUM(n) FILTER (WHERE k = 'then'), 0)::text AS nights_then,
+               COALESCE(SUM(n * per_night) FILTER (WHERE k = 'now'), 0)::text AS usd_now,
+               COALESCE(SUM(n * per_night) FILTER (WHERE k = 'then'), 0)::text AS usd_then
+          FROM sold
+      `);
+      return rowsOf<Record<"villas" | "compared" | "nights_now" | "nights_then" | "usd_now" | "usd_then", string>>(r)[0] ?? null;
+    },
+    ["dash", "year-on-year", orgId],
+    { revalidate: KPI_REVALIDATE_SECONDS },
+  )();
+  if (!row) return null;
+  return yearOnYear({
+    villas: Number(row.villas),
+    compared: Number(row.compared),
+    now: { nights: Number(row.nights_now), usd: Number(row.usd_now) },
+    then: { nights: Number(row.nights_then), usd: Number(row.usd_then) },
+  });
 }
 
 export interface ChannelMixRow {

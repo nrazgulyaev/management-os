@@ -19,6 +19,9 @@ export default function StayDemoPage() {
         today="2026-04-23"
         wifiName={DEMO_STAY.wifi.network}
         hasOrders={false}
+        coordinates={DEMO_STAY.coordinates}
+        driverAddress={DEMO_STAY.driverAddress}
+        phone={DEMO_STAY.phone}
       />
     </StayShell>
   );

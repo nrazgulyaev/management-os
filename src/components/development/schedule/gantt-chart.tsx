@@ -1,4 +1,5 @@
 import { showDate } from "@/lib/display";
+import { KEY_DATE_ROWS, type KeyDate, type KeyDateKind } from "@/lib/development/server/schedule/key-dates-pure";
 /**
  * Server-rendered SVG Gantt chart. No external library, no client JS —
  * tasks are rendered as horizontal bars with critical-path highlighting,
@@ -20,6 +21,10 @@ function diffDays(a: Date, b: Date): number {
   return Math.round((b.getTime() - a.getTime()) / MS_PER_DAY);
 }
 
+const MARK_FILL: Record<KeyDateKind, string> = { payment: "#8A6212", approval: "#2F5D7A", handover: "#1E221B" };
+/** Rough width of a label, so that a long name never runs into the next diamond. */
+const CHAR_WIDTH = 6;
+
 export interface GanttTask {
   id: string;
   taskCode: string;
@@ -38,9 +43,11 @@ export interface GanttDependency {
 export function GanttChart({
   tasks,
   dependencies,
+  keyDates = [],
 }: {
   tasks: GanttTask[];
   dependencies: GanttDependency[];
+  keyDates?: KeyDate[];
 }) {
   if (tasks.length === 0) {
     return (
@@ -51,24 +58,28 @@ export function GanttChart({
   }
 
   // Compute project window.
-  const startDates = tasks.map((t) => new Date(t.plannedStart));
-  const finishDates = tasks.map((t) => new Date(t.plannedFinish));
+  const marks = keyDates.map((k) => new Date(k.date));
+  const startDates = [...tasks.map((t) => new Date(t.plannedStart)), ...marks];
+  const finishDates = [...tasks.map((t) => new Date(t.plannedFinish)), ...marks];
   const projectStart = new Date(
     Math.min(...startDates.map((d) => d.getTime())),
   );
   const projectEnd = new Date(
     Math.max(...finishDates.map((d) => d.getTime())),
   );
-  // Pad ±3 days for visual breathing room.
+  // Room for the last label, then ±3 days for visual breathing room.
   projectStart.setDate(projectStart.getDate() - 3);
-  projectEnd.setDate(projectEnd.getDate() + 3);
+  projectEnd.setDate(projectEnd.getDate() + (keyDates.length > 0 ? 20 : 3));
   const totalDays = diffDays(projectStart, projectEnd) + 1;
 
   const today = new Date();
   const todayOffset = diffDays(projectStart, today);
 
   const width = LEFT_PADDING + totalDays * DAY_WIDTH;
-  const height = HEADER_HEIGHT + tasks.length * ROW_HEIGHT;
+  const markRows = KEY_DATE_ROWS.filter((r) => keyDates.some((k) => k.kind === r.kind));
+  // Diamonds sit under the header, above the first task.
+  const top = HEADER_HEIGHT + markRows.length * ROW_HEIGHT;
+  const height = top + tasks.length * ROW_HEIGHT;
 
   // Position lookup for dependency arrows.
   const taskRowIndex = new Map<string, number>();
@@ -79,7 +90,7 @@ export function GanttChart({
     const end = new Date(task.plannedFinish);
     const x = LEFT_PADDING + diffDays(projectStart, start) * DAY_WIDTH;
     const w = (diffDays(start, end) + 1) * DAY_WIDTH;
-    const y = HEADER_HEIGHT + index * ROW_HEIGHT + 4;
+    const y = top + index * ROW_HEIGHT + 4;
     const fill = task.isOnCriticalPath
       ? "#B0512F" // red for critical
       : task.status === "completed"
@@ -138,9 +149,9 @@ export function GanttChart({
     const x1 =
       LEFT_PADDING +
       (diffDays(projectStart, predEnd) + 1) * DAY_WIDTH;
-    const y1 = HEADER_HEIGHT + predIdx * ROW_HEIGHT + ROW_HEIGHT / 2;
+    const y1 = top + predIdx * ROW_HEIGHT + ROW_HEIGHT / 2;
     const x2 = LEFT_PADDING + diffDays(projectStart, succStart) * DAY_WIDTH;
-    const y2 = HEADER_HEIGHT + succIdx * ROW_HEIGHT + ROW_HEIGHT / 2;
+    const y2 = top + succIdx * ROW_HEIGHT + ROW_HEIGHT / 2;
     return (
       <path
         key={key}
@@ -151,6 +162,36 @@ export function GanttChart({
         markerEnd="url(#arrowhead)"
         opacity={0.6}
       />
+    );
+  }
+
+  function markRow(row: (typeof KEY_DATE_ROWS)[number], index: number) {
+    const y = HEADER_HEIGHT + index * ROW_HEIGHT + ROW_HEIGHT / 2;
+    const own = keyDates.filter((k) => k.kind === row.kind);
+    const xOf = (k: KeyDate) => LEFT_PADDING + (diffDays(projectStart, new Date(k.date)) + 0.5) * DAY_WIDTH;
+    return (
+      <g key={row.kind}>
+        <rect y={y - ROW_HEIGHT / 2} width={width} height={ROW_HEIGHT} fill="#FBF7EE" />
+        <text x={4} y={y + 4} fontSize={11} fill="#1E221B" fontWeight="bold">
+          {row.title}
+        </text>
+        {own.map((k, i) => {
+          const x = xOf(k);
+          const room = Math.floor(((own[i + 1] ? xOf(own[i + 1]) - 8 : width) - x - 14) / CHAR_WIDTH);
+          const label = k.label.length <= room ? k.label : room > 5 ? `${k.label.slice(0, room - 1)}…` : "";
+          return (
+            <g key={`${k.date}-${i}`}>
+              <title>{`${showDate(k.date)}: ${k.label}${k.done ? " (done)" : ""}`}</title>
+              <path d={`M ${x} ${y - 7} L ${x + 7} ${y} L ${x} ${y + 7} L ${x - 7} ${y} Z`} fill={k.done ? MARK_FILL[k.kind] : "#FFFFFF"} stroke={MARK_FILL[k.kind]} strokeWidth={2} />
+              {label && (
+                <text x={x + 12} y={y + 4} fontSize={11} fill="#3A3F35">
+                  {label}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </g>
     );
   }
 
@@ -200,13 +241,15 @@ export function GanttChart({
             <rect
               key={`band-${i}`}
               x={LEFT_PADDING}
-              y={HEADER_HEIGHT + i * ROW_HEIGHT}
+              y={top + i * ROW_HEIGHT}
               width={width - LEFT_PADDING}
               height={ROW_HEIGHT}
               fill="#F9F9F5"
             />
           ),
         )}
+
+        {markRows.map((r, i) => markRow(r, i))}
 
         {/* Today line */}
         {todayOffset >= 0 && todayOffset < totalDays && (
@@ -230,10 +273,11 @@ export function GanttChart({
 
       <p className="text-[11px] text-ink-tertiary mt-2">
         Bars: <span className="text-ink-secondary">grey = planned</span>,{" "}
-        <span className="text-info">blue = in progress</span>,{" "}
+        <span className="text-ink-secondary">dark green = in progress</span>,{" "}
         <span className="text-success">green = completed</span>,{" "}
         <span className="text-danger">red = critical path</span>. Vertical
         dashed line marks today.
+        {markRows.length > 0 && " Diamonds are key dates: filled when done, empty while still ahead."}
       </p>
     </div>
   );

@@ -12,7 +12,7 @@ import { getHoldByTokenHash } from "@/features/direct-booking/services";
 import { hashHoldToken } from "@/features/direct-booking/token";
 import { getWorkTools } from "@/features/workspace/tools";
 import { siteText } from "./i18n";
-import { asLang, priceParts, type SiteLang } from "./pure";
+import { asLang, heldTerms, priceParts, type SiteLang } from "./pure";
 
 export const holdPage = cache(async (token: string, asked?: string | string[]) => {
   const db = getDb();
@@ -33,5 +33,6 @@ export const holdPage = cache(async (token: string, asked?: string | string[]) =
     contactWhatsapp: live?.contactWhatsapp ?? null,
     contactEmail: live?.contactEmail ?? (brand.isCustom ? brand.supportEmail : null),
     price: hold ? priceParts(hold.quoteSnapshotJson, hold.totalMinor) : null,
+    terms: hold ? heldTerms(hold.quoteSnapshotJson) : null,
   };
 });

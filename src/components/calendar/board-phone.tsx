@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import type { BoardStay, BoardVilla } from "@/features/calendar/board-types";
-import { CellFace, cellLabel } from "./board-grid";
-import { addDaysIso, channelLabel, dayMonth, daysBetween, isWeekend, longDay, matches, stayOn, weekday, type BoardStore, type Filters, type Selection } from "./board-math";
+import { CellFace, cellLabel, Dot } from "./board-grid";
+import { addDaysIso, channelLabel, dayMonth, daysBetween, isWeekend, longDay, matches, plural, stayOn, weekday, type BoardStore, type Filters, type Group, type Selection } from "./board-math";
 
 const WEEK = 7;
 
@@ -14,6 +14,8 @@ const WEEK = 7;
 export function BoardPhone({
   store,
   villas,
+  groups,
+  onFold,
   byVilla,
   start,
   end,
@@ -26,6 +28,8 @@ export function BoardPhone({
 }: {
   store: BoardStore;
   villas: BoardVilla[];
+  groups: Group[];
+  onFold: (projectId: string) => void;
   byVilla: Map<string, BoardStay[]>;
   start: string;
   end: string;
@@ -75,39 +79,51 @@ export function BoardPhone({
           </span>
         ))}
       </div>
-      <ul>
-        {villas.map((v) => (
-          <li key={v.id}>
-            <h3>
-              {v.name} <small>{v.project}</small>
-            </h3>
-            <div className="lc-ribbon">
-              {dates.map((d, i) => {
-                const stay = stayOn(byVilla.get(v.id), d);
-                const n = store.night(v.id, d);
-                const chosen = !!selection?.villaIds.includes(v.id) && selection.from <= d && d < selection.to;
-                const opens = stay && (stay.from === d || d === dates[0]);
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    className={`lc-tap${stay ? " is-taken" : ""}${chosen ? " is-selected" : ""}${isWeekend(d) ? " is-weekend" : ""}${stay && !matches(stay, filters) ? " is-pale" : ""}${stay && stay.from !== d && d !== dates[0] ? " goes-on" : ""}`}
-                    data-kind={stay?.kind}
-                    data-channel={stay?.channelKey ?? undefined}
-                    aria-pressed={stay ? undefined : chosen}
-                    aria-label={stay ? `${v.name}, ${longDay(d)}: ${stay.label}` : cellLabel(v, d, n, undefined)}
-                    style={opens ? ({ "--span": Math.min(daysBetween(d, stay.to), dates.length - i) } as React.CSSProperties) : undefined}
-                    disabled={!stay && d < today}
-                    onClick={() => (stay && !selection ? onOpenStay(stay) : tap(v, d))}
-                  >
-                    {stay ? opens ? <><strong>{stay.label}</strong><small>{channelLabel(stay)}</small></> : null : n ? <CellFace n={n} /> : "…"}
-                  </button>
-                );
-              })}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {(groups.length > 0 ? groups : [null]).map((g, at) => (
+        <React.Fragment key={g?.id ?? "all"}>
+          {g && (
+            <button type="button" className="lc-fold" aria-expanded={!g.folded} onClick={() => onFold(g.id)}>
+              <span aria-hidden>▾</span>
+              <strong>{g.name}</strong>
+              <small>{plural(g.count, "villa")}</small>
+            </button>
+          )}
+          <ul>
+            {(g ? villas.slice(g.before, groups[at + 1]?.before) : villas).map((v) => (
+              <li key={v.id}>
+                <h3>
+                  <Dot ready={v.ready} />
+                  {v.name} {!g && <small>{v.project}</small>}
+                </h3>
+                <div className="lc-ribbon">
+                  {dates.map((d, i) => {
+                    const stay = stayOn(byVilla.get(v.id), d);
+                    const n = store.night(v.id, d);
+                    const chosen = !!selection?.villaIds.includes(v.id) && selection.from <= d && d < selection.to;
+                    const opens = stay && (stay.from === d || d === dates[0]);
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        className={`lc-tap${stay ? " is-taken" : ""}${chosen ? " is-selected" : ""}${isWeekend(d) ? " is-weekend" : ""}${stay && !matches(stay, filters) ? " is-pale" : ""}${stay && stay.from !== d && d !== dates[0] ? " goes-on" : ""}`}
+                        data-kind={stay?.kind}
+                        data-channel={stay?.channelKey ?? undefined}
+                        aria-pressed={stay ? undefined : chosen}
+                        aria-label={stay ? `${v.name}, ${longDay(d)}: ${stay.label}` : cellLabel(v, d, n, undefined)}
+                        style={opens ? ({ "--span": Math.min(daysBetween(d, stay.to), dates.length - i) } as React.CSSProperties) : undefined}
+                        disabled={!stay && d < today}
+                        onClick={() => (stay && !selection ? onOpenStay(stay) : tap(v, d))}
+                      >
+                        {stay ? opens ? <><strong>{stay.label}</strong><small>{channelLabel(stay)}</small></> : null : n ? <CellFace n={n} /> : "…"}
+                      </button>
+                    );
+                  })}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </React.Fragment>
+      ))}
     </div>
   );
 }

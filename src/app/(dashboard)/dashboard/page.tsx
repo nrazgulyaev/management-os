@@ -27,6 +27,7 @@ import {
 } from "@/components/keystone/cabinet-zero-state";
 import {
   getPortfolioMetrics,
+  getYearOnYear,
   getRevenueByChannel,
   getMonthlyRevenueStrip,
   getOwnersYtdPayouts,
@@ -60,6 +61,7 @@ import {
   PhotoKpi,
   RevenueHero,
 } from "@/components/dashboard/overview-v3/overview-top";
+import { YearOnYearCard } from "@/components/dashboard/year-on-year-card";
 import { lastChangePct } from "@/components/dashboard/overview-charts-math";
 
 /**
@@ -224,7 +226,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
   // failing/timed-out query degrades to empty data instead of stalling
   // the page to the 300s function timeout.
   const todayIso = baliDate();
-  const [live, currentUser, metrics, channels, monthly, owners, portfolio, schedule, nudge, opsHealth, agents, setupCounts, timeline] =
+  const [live, currentUser, metrics, channels, monthly, owners, portfolio, schedule, nudge, opsHealth, agents, setupCounts, timeline, yearly] =
     await mapPoolAll(
       [
         () => getLiveDashboardCounts().catch(() => null),
@@ -240,6 +242,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
         () => getAgentActivity(6).catch(() => null),
         () => getSetupCounts().catch(() => null),
         () => getNext14NightsTimeline(todayIso, 14).catch(() => []),
+        () => (money ? getYearOnYear().catch(() => null) : Promise.resolve(null)),
       ] as const,
       4,
     );
@@ -423,6 +426,12 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
           </>
         )}
       </div>
+
+      {money && (
+        <div className="mb-5">
+          <YearOnYearCard data={yearly} />
+        </div>
+      )}
 
       {/* Rate metrics + occupancy / channel mix */}
       <div className="grid gap-3.5 mb-3.5 items-stretch grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))]">

@@ -1,12 +1,15 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ActionBar, SiteShell } from "@/components/booking-site/site-shell";
+import { CancelLine } from "@/components/booking-site/hold-shell";
 import { Photo } from "@/components/booking-site/photo";
 import { ShareButton } from "@/components/booking-site/share-button";
+import { TileMap } from "@/components/villas/tile-map";
+import { roughly } from "@/features/villas/tile-map-pure";
 import { baliDate } from "@/features/availability/villa-availability";
 import { siteText } from "@/features/booking-site/i18n";
 import { first, jsonLd, langUrl, siteBrand, siteMetadata } from "@/features/booking-site/page-helpers";
-import { formatDay, formatMoney, isIsoDate, nightsBetween, stayProblem } from "@/features/booking-site/pure";
+import { formatDay, formatMoney, isIsoDate, nightsBetween, stayProblem, stayTerms } from "@/features/booking-site/pure";
 import { getPublicSite, listedVillas, searchStays, siteIntro, siteLang, type SiteVilla } from "@/features/booking-site/services";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +43,7 @@ export default async function SiteSearchPage({ params, searchParams }: Props) {
   const nights = dated ? nightsBetween(checkIn, checkOut) : 0;
   const stayQuery = dated ? `in=${checkIn}&out=${checkOut}&guests=${guests}&` : "";
   const query = (l: string) => `${stayQuery}lang=${l}`;
+  const onMap = villas.flatMap((villa, i) => (villa.coordinates ? [{ at: roughly(villa.coordinates), item: { villa, stay: found?.free[i]?.stay } }] : []));
   const hero = villas.find((v) => v.photos.length > 0)?.photos[0];
 
   return (
@@ -124,10 +128,13 @@ export default async function SiteSearchPage({ params, searchParams }: Props) {
                     {villa.summary && <p className="line-clamp-2 text-sm text-ink-secondary">{villa.summary}</p>}
                     <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-2">
                       {stay ? (
-                        <p>
-                          <span className="text-xl font-medium">{formatMoney(stay.totalMinor, stay.currency, lang)}</span>
-                          <span className="block text-xs text-ink-tertiary">{t.search.forStay(nights)}</span>
-                        </p>
+                        <div>
+                          <p>
+                            <span className="text-xl font-medium">{formatMoney(stay.totalMinor, stay.currency, lang)}</span>
+                            <span className="block text-xs text-ink-tertiary">{t.search.forStay(nights)}</span>
+                          </p>
+                          <CancelLine terms={stayTerms({ ...villa, balanceDueDays: site.balanceDueDays }, checkIn, today)} lang={lang} />
+                        </div>
                       ) : (
                         <span />
                       )}
@@ -139,6 +146,29 @@ export default async function SiteSearchPage({ params, searchParams }: Props) {
             );
           })}
         </ul>
+
+        {onMap.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <h2 className="text-display text-2xl font-medium">{t.search.map}</h2>
+            <TileMap
+              label={t.search.map}
+              points={onMap}
+              pin={(here) => {
+                const [{ villa, stay }] = here;
+                return here.length === 1 ? (
+                  <Link href={`/book/${site.slug}/villa/${villa.id}?${query(lang)}`} className="tile-map-label" aria-label={stay ? `${villa.name}, ${formatMoney(stay.totalMinor, stay.currency, lang)}` : villa.name}>
+                    {stay ? formatMoney(stay.totalMinor, stay.currency, lang) : villa.name}
+                  </Link>
+                ) : (
+                  <a href="#villas" className="tile-map-label" aria-label={here.map((h) => h.villa.name).join(", ")}>
+                    {t.search.here(here.length)}
+                  </a>
+                );
+              }}
+            />
+            <p className="tile-map-note">{t.search.mapNote}</p>
+          </section>
+        )}
       </div>
       {!dated && villas.length > 0 && (
         <ActionBar>

@@ -47,6 +47,8 @@ export async function saveSiteAction(_prev: SiteFormState, f: FormData): Promise
   if (!title) return { error: "Give the site a title: your company name is fine." };
   const email = optional(f, "contactEmail", 160);
   if (email && !z.string().email().safeParse(email).success) return { error: "The contact email does not look like an address." };
+  const dueDays = s(f, "balanceDueDays");
+  if (dueDays && !(/^\d{1,3}$/.test(dueDays) && Number(dueDays) <= 365)) return { error: "Days before check-in is a whole number from 0 to 365, or empty." };
   const db = requireDb();
   const [taken] = await db.select({ org: orgBookingSites.organizationId }).from(orgBookingSites).where(and(eq(orgBookingSites.slug, slug), ne(orgBookingSites.organizationId, organizationId))).limit(1);
   const takenMessage = { error: "That address is already used. Choose another." };
@@ -62,6 +64,7 @@ export async function saveSiteAction(_prev: SiteFormState, f: FormData): Promise
     contactWhatsapp: optional(f, "contactWhatsapp", 40),
     indexing: f.get("indexing") === "on",
     villaIds: await ownVillas(organizationId, f),
+    balanceDueDays: dueDays ? Number(dueDays) : null,
     updatedBy: by,
     updatedAt: new Date(),
   };
@@ -78,8 +81,8 @@ export async function saveSiteAction(_prev: SiteFormState, f: FormData): Promise
     action: "booking_site.save",
     entityType: "organization",
     entityId: organizationId,
-    before: before ? { slug: before.slug, indexing: before.indexing, villas: before.villaIds.length } : undefined,
-    after: { slug, indexing: row.indexing, villas: row.villaIds.length },
+    before: before ? { slug: before.slug, indexing: before.indexing, villas: before.villaIds.length, balanceDueDays: before.balanceDueDays } : undefined,
+    after: { slug, indexing: row.indexing, villas: row.villaIds.length, balanceDueDays: row.balanceDueDays },
   });
   revalidatePath(`${PAGE}/site`);
   return { ok: "Saved." };

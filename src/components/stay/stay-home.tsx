@@ -1,7 +1,9 @@
 import * as React from "react";
 import Link from "next/link";
-import { ConciergeBell, Download, Inbox, KeyRound, LifeBuoy, MapPin, ReceiptText, ScrollText, BookOpen, Wifi } from "lucide-react";
+import { ConciergeBell, Download, Inbox, KeyRound, LifeBuoy, MapPin, Navigation, Phone, ReceiptText, ScrollText, BookOpen, Wifi } from "lucide-react";
 import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
+import { DriverCard } from "@/components/stay/driver-card";
+import { formatCoordinates, googleDirectionsUrl, type LatLng } from "@/features/villas/geo";
 import { nightsBetween, stayDay, stayPhase } from "@/lib/stay-dates";
 
 /** First screen of the guest cabinet: the villa, the next step, everything else. */
@@ -18,6 +20,9 @@ export function StayHome({
   today,
   wifiName,
   hasOrders = true,
+  coordinates = null,
+  driverAddress = null,
+  phone = null,
   children,
 }: {
   basePath: string;
@@ -34,6 +39,11 @@ export function StayHome({
   today: string;
   wifiName?: string | null;
   hasOrders?: boolean;
+  /** Where the villa is; without it there are no directions. */
+  coordinates?: LatLng | null;
+  driverAddress?: string | null;
+  /** The villa's team. */
+  phone?: string | null;
   /** Suggestions for this stay. */
   children?: React.ReactNode;
 }) {
@@ -101,6 +111,24 @@ export function StayHome({
         <p>{next.text}</p>
         <Link href={next.href} className="btn btn-primary">{next.label}</Link>
       </section>
+
+      {phase !== "after" && (coordinates || driverAddress || phone) && (
+        <section className="stay-way" aria-label="Getting to the villa">
+          {coordinates && (
+            <a href={googleDirectionsUrl(coordinates)} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
+              <Navigation size={18} aria-hidden="true" /> Directions
+            </a>
+          )}
+          {(driverAddress || coordinates) && (
+            <DriverCard villaName={villaName} address={driverAddress} coordinates={formatCoordinates(coordinates) || null} phone={phone} />
+          )}
+          {phone && (
+            <a href={`tel:${phone}`} className="btn btn-secondary">
+              <Phone size={18} aria-hidden="true" /> Call us
+            </a>
+          )}
+        </section>
+      )}
 
       {children}
 

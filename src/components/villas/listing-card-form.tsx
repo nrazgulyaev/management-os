@@ -6,6 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { saveListingCardAction } from "@/features/villas/listing-card-actions";
 import type { ListingCardValues } from "@/features/villas/listing-card-pure";
@@ -20,6 +21,8 @@ const toForm = (c: ListingCardValues | null) => ({
   checkInFrom: c?.checkInFrom?.slice(0, 5) ?? "",
   checkOutUntil: c?.checkOutUntil?.slice(0, 5) ?? "",
   cancellationPolicy: c?.cancellationPolicy ?? "",
+  freeCancelDays: c?.freeCancelDays?.toString() ?? "",
+  driverAddress: c?.driverAddress ?? "",
 });
 
 export function ListingCardForm({ villaId, card }: { villaId: string; card: ListingCardValues | null }) {
@@ -32,7 +35,7 @@ export function ListingCardForm({ villaId, card }: { villaId: string; card: List
   const bind = (name: keyof typeof values) => ({
     id: `listing-${name}`,
     value: values[name],
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValues((v) => ({ ...v, [name]: e.target.value })),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setValues((v) => ({ ...v, [name]: e.target.value })),
   });
   const setBed = (i: number, patch: Partial<(typeof beds)[number]>) => setBeds((all) => all.map((b, n) => (n === i ? { ...b, ...patch } : b)));
 
@@ -92,8 +95,25 @@ export function ListingCardForm({ villaId, card }: { villaId: string; card: List
       <Field label="House rules" htmlFor="listing-houseRules">
         <Textarea {...bind("houseRules")} className="w-full" rows={4} maxLength={5000} />
       </Field>
-      <Field label="Cancellation policy" htmlFor="listing-cancellationPolicy">
-        <Textarea {...bind("cancellationPolicy")} className="w-full" rows={3} maxLength={2000} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Cancellation policy" htmlFor="listing-cancellationPolicy">
+          <Select {...bind("cancellationPolicy")} className="min-h-11 w-full">
+            <option value="">Not stated</option>
+            <option value="flexible">Flexible</option>
+            <option value="moderate">Moderate</option>
+            <option value="firm">Firm</option>
+            <option value="strict">Strict</option>
+            <option value="non_refundable">Non-refundable</option>
+          </Select>
+        </Field>
+        {values.cancellationPolicy !== "non_refundable" && (
+          <Field label="Free cancellation, days before check-in" htmlFor="listing-freeCancelDays" help="Your booking site shows guests the exact date. Leave empty to promise nothing.">
+            <Input {...bind("freeCancelDays")} className="min-h-11 w-full" type="number" min={0} max={365} inputMode="numeric" />
+          </Field>
+        )}
+      </div>
+      <Field label="Address for a driver" htmlFor="listing-driverAddress" help="In Indonesian, with a landmark. Guests show it to a taxi driver from their cabinet.">
+        <Textarea {...bind("driverAddress")} className="w-full" rows={3} maxLength={400} />
       </Field>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="accent" className="h-11" disabled={pending}>

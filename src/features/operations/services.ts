@@ -19,6 +19,7 @@ import { appUsers } from "@/lib/db/schema/identity";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requireOrgId } from "@/features/auth/require-org";
 import type { WithSource } from "@/features/types";
+import { readCoordinates, type LatLng } from "@/features/villas/geo";
 import { todayYmd } from "./scheduling";
 
 // -----------------------------------------------------------------------------
@@ -38,6 +39,8 @@ export interface OperationTaskRow {
   taskSource: string;
   villaId: string | null;
   villaCode: string | null;
+  /** Where the villa is, when staff typed it in. */
+  coordinates?: LatLng | null;
   projectId: string | null;
   projectName: string | null;
   assignedTo: string | null;
@@ -215,6 +218,7 @@ export async function listOperationTasks(
     .select({
       t: operationTasks,
       villaCode: villas.unitCode,
+      coordinates: villas.coordinates,
       projectName: projectsTable.name,
       assignedName: appUsers.fullName,
     })
@@ -237,6 +241,7 @@ export async function getOperationTaskById(id: string): Promise<WithSource<Opera
     .select({
       t: operationTasks,
       villaCode: villas.unitCode,
+      coordinates: villas.coordinates,
       projectName: projectsTable.name,
       assignedName: appUsers.fullName,
     })
@@ -910,6 +915,7 @@ function buildTaskFilter(f: ListOperationTaskFilters) {
 function mapTaskRow(r: {
   t: typeof operationTasks.$inferSelect;
   villaCode: string | null;
+  coordinates?: unknown;
   projectName: string | null;
   assignedName: string | null;
 }): OperationTaskRow {
@@ -924,6 +930,7 @@ function mapTaskRow(r: {
     taskSource: r.t.source,
     villaId: r.t.villaId,
     villaCode: r.villaCode ?? null,
+    coordinates: readCoordinates(r.coordinates),
     projectId: r.t.projectId,
     projectName: r.projectName ?? null,
     assignedTo: r.t.assignedTo,

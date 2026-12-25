@@ -2,7 +2,7 @@ import * as React from "react";
 import { SiteShell } from "./site-shell";
 import { siteText } from "@/features/booking-site/i18n";
 import type { holdPage } from "@/features/booking-site/hold-page";
-import { formatDay, formatMoney, type SiteLang } from "@/features/booking-site/pure";
+import { formatDay, formatMoney, type SiteLang, type StayTerms } from "@/features/booking-site/pure";
 
 type Ctx = Awaited<ReturnType<typeof holdPage>>;
 
@@ -43,17 +43,30 @@ export function Row({ label, value, strong = false }: { label: string; value: Re
   );
 }
 
+/** Until when cancelling is free. Nothing when the company has not said. */
+export function CancelLine({ terms, lang }: { terms: StayTerms | null; lang: SiteLang }) {
+  const t = siteText(lang).villa;
+  if (!terms?.refund) return null;
+  return terms.refund === "free" ? (
+    <p className="text-sm font-medium text-success">{t.freeCancel(formatDay(terms.freeCancelUntil!, lang))}</p>
+  ) : (
+    <p className="text-sm text-ink-secondary">{terms.refund === "over" ? t.freeCancelOver : t.noRefund}</p>
+  );
+}
+
 /** Villa, dates, guests and the price with any discount. */
 export function StaySummary({
   lang,
   villa,
   stay,
   price,
+  terms,
 }: {
   lang: SiteLang;
   villa: string;
   stay: { checkIn: string; checkOut: string; nights: number; guests: number; currency: string; totalMinor: bigint | string };
   price: Ctx["price"];
+  terms: StayTerms | null;
 }) {
   const t = siteText(lang);
   const money = (m: bigint | string) => formatMoney(m, stay.currency, lang);
@@ -72,6 +85,7 @@ export function StaySummary({
         )}
         <Row strong label={t.pay.total} value={money(stay.totalMinor)} />
       </dl>
+      <CancelLine terms={terms} lang={lang} />
     </Card>
   );
 }

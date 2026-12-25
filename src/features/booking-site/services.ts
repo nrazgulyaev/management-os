@@ -23,6 +23,7 @@ import { onlineCharge } from "@/features/direct-booking/stay-payments";
 import { getWorkTools } from "@/features/workspace/tools";
 import { resolveConnectionSecret } from "@/lib/secure-connection-credentials";
 import { hashHoldToken } from "@/features/direct-booking/token";
+import { readCoordinates, type LatLng } from "@/features/villas/geo";
 import { asLang, couponDiscount, offerEndsAt, type CouponProblem, type SiteLang } from "./pure";
 
 /** The site always sells the direct channel, whatever a request says. */
@@ -70,6 +71,8 @@ export interface SiteVilla {
   checkInFrom: string | null;
   checkOutUntil: string | null;
   cancellationPolicy: string | null;
+  freeCancelDays: number | null;
+  coordinates: LatLng | null;
   photos: Array<{ url: string; caption: string | null }>;
 }
 
@@ -105,6 +108,8 @@ export async function loadVillas(organizationId: string, ids: string[]): Promise
     checkInFrom: card?.checkInFrom?.slice(0, 5) ?? null,
     checkOutUntil: card?.checkOutUntil?.slice(0, 5) ?? null,
     cancellationPolicy: card?.cancellationPolicy ?? null,
+    freeCancelDays: card?.freeCancelDays ?? null,
+    coordinates: readCoordinates(villa.coordinates),
     photos: photos.filter((p) => p.villaId === villa.id).map(({ url, caption }) => ({ url, caption })),
   }));
 }
