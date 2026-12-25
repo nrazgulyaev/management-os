@@ -18,8 +18,8 @@ export interface IdentityStorage {
   createSignedUpload(path: string): Promise<{ signedUrl: string } | null>;
   exists(path: string): Promise<boolean>;
   createSignedView(path: string, expirySeconds: number): Promise<string | null>;
-  /** Deletes objects; resolves the list of paths actually removed/absent. */
-  remove(paths: string[]): Promise<{ ok: boolean; error?: string }>;
+  /** Deletes objects; ok when they are removed or already absent. Desk scans live in another bucket. */
+  remove(paths: string[], bucket?: string): Promise<{ ok: boolean; error?: string }>;
 }
 
 export const VIEW_URL_TTL_SECONDS = 60;
@@ -48,11 +48,11 @@ class SupabaseIdentityStorage implements IdentityStorage {
     if (error || !data) return null;
     return data.signedUrl;
   }
-  async remove(paths: string[]) {
+  async remove(paths: string[], bucket: string = IDENTITY_BUCKET) {
     const admin = getSupabaseAdmin();
     if (!admin) return { ok: false, error: "Storage is not configured." };
     if (paths.length === 0) return { ok: true };
-    const { error } = await admin.storage.from(IDENTITY_BUCKET).remove(paths);
+    const { error } = await admin.storage.from(bucket).remove(paths);
     return error ? { ok: false, error: error.message } : { ok: true };
   }
 }

@@ -21,6 +21,7 @@ import {
   identityDocuments,
   orgIdentityRetention,
 } from "@/lib/db/schema/identity-documents";
+import { documents } from "@/lib/db/schema/documents";
 import { buyers } from "@/lib/db/schema/buyers";
 import { investors } from "@/lib/db/schema/investor-capital";
 import { bookings } from "@/lib/db/schema/bookings";
@@ -853,6 +854,54 @@ async function purgeScannedNumbers(db: Db, organizationId: string, guestCut: str
 }
 
 /**
+ * Photos of IDs taken at the desk are ordinary booking documents, so they go
+ * here: file first, then its record. A file that cannot be deleted keeps its
+ * record and is tried again the next night.
+ */
+async function purgeDeskScans(
+  db: Db,
+  organizationId: string,
+  guestCut: string,
+  storage: IdentityStorage,
+  batchLimit: number,
+): Promise<{ scanned: number; purged: number; failed: number }> {
+  const rows = rowsOf<{ id: string; bucket: string; path: string; booking_id: string }>(
+    await db.execute(sql`
+      select d.id::text as id, d.storage_bucket as bucket, d.storage_path as path, b.id::text as booking_id
+        from documents d
+        join bookings b on b.id = d.entity_id
+       where d.document_type = 'id_document' and d.entity_type = 'booking'
+         and b.organization_id = ${organizationId} and d.organization_id = b.organization_id
+         and d.storage_bucket is not null and d.storage_path <> ''
+         and b.check_out <= ${guestCut}::date
+       order by d.created_at
+       limit ${batchLimit}`),
+  );
+  const out = { scanned: rows.length, purged: 0, failed: 0 };
+  if (!storage.configured) return out;
+  for (const r of rows) {
+    const rm = await storage.remove([r.path], r.bucket).catch(() => ({ ok: false }));
+    if (!rm.ok) {
+      out.failed += 1;
+      continue;
+    }
+    await db.delete(documents).where(and(eq(documents.id, r.id), eq(documents.organizationId, organizationId)));
+    out.purged += 1;
+    await recordAuditEvent({
+      actorUserId: null,
+      organizationId,
+      action: "guest_id_scan.purged",
+      entityType: "booking",
+      entityId: r.booking_id,
+      metadata: { documentId: r.id, reason: "retention" },
+      ipAddress: null,
+      userAgent: "system:identity-retention",
+    });
+  }
+  return out;
+}
+
+/**
  * One org's retention pass. Idempotent: purged rows are excluded, so a re-run
  * finds nothing. Without configured storage it is a DRY RUN: it counts what
  * would be deleted but changes nothing (rows are not marked purged, so a later
@@ -874,6 +923,7 @@ export async function runIdentityRetentionForOrg(
   // Registration numbers and birth dates live in our own table: no storage needed.
   await purgeGuestRegistrations(db, organizationId, guestCut);
   await purgeScannedNumbers(db, organizationId, guestCut);
+  const desk = await purgeDeskScans(db, organizationId, guestCut, storage, batchLimit);
   const due: Array<{ id: string; path: string; subjectType: string; subjectId: string; docType: string }> = [];
   const guestRows = rowsOf<{ id: string; path: string; subject_id: string; doc_type: string }>(
     await db.execute(sql`
@@ -916,8 +966,8 @@ export async function runIdentityRetentionForOrg(
     for (const r of rows) due.push({ id: r.id, path: r.path, subjectType: type, subjectId: r.subjectId, docType: r.docType });
   }
 
-  let purged = 0;
-  let failed = 0;
+  let purged = desk.purged;
+  let failed = desk.failed;
   if (!dryRun) {
     for (const d of due) {
       const rm = await storage.remove([d.path]).catch(() => ({ ok: false }));
@@ -971,6 +1021,6 @@ export async function runIdentityRetentionForOrg(
     markedExpired = exp.length;
   }
 
-  return { scanned: due.length, purged, failed, markedExpired, dryRun };
+  return { scanned: due.length + desk.scanned, purged, failed, markedExpired, dryRun };
 }
 

@@ -112,4 +112,30 @@ await runIdentityRetentionForOrg(getDb()!, A.orgId, new Date(Date.now() + 60 * 8
 r = await row(now);
 check("deleted after it", r.document_number_encrypted === null && r.document_number_last4 === null && r.full_name === "Ann Guest");
 check("deletion is audited without numbers", (await sql`select count(*)::int as n from audit_events where organization_id = ${A.orgId} and action = 'guest_id_number.purged'`)[0].n >= 2 && (await sql`select count(*)::int as n from audit_events where organization_id = ${A.orgId} and audit_events::text ~ '1234567'`)[0].n === 0);
+
+// ── the photos taken at the desk ──
+const gone: string[] = [];
+let refuse = false;
+const store = { configured: true, remove: async (paths: string[], bucket?: string) => { if (refuse) return { ok: false }; gone.push(...paths.map((p) => `${bucket}/${p}`)); return { ok: true }; } } as never;
+const doc = async (org: string, bookingId: string, type: string) =>
+  (await sql`insert into documents (organization_id, title, document_type, entity_type, entity_id, storage_bucket, storage_path) values (${org}, 'T', ${type}, 'booking', ${bookingId}, 'arconique-documents', ${`${type}-${bookingId}`}) returning id`)[0].id as string;
+const left = async (id: string) => (await sql`select count(*)::int as n from documents where id = ${id}`)[0].n === 1;
+const pastB = await booking(B.orgId, "GPB", day(-60), day(-55));
+const due = await doc(A.orgId, past, "id_document");
+await sql`update guest_id_documents set document_id = ${due} where booking_id = ${past}`;
+const contract = await doc(A.orgId, past, "contract");
+const theirs = await doc(B.orgId, pastB, "id_document");
+const recent = (await row(now)).document_id as string;
+const dry = await runIdentityRetentionForOrg(getDb()!, A.orgId, new Date(), nothing);
+check("photo: without storage nothing is deleted", dry.scanned === 1 && dry.purged === 0 && (await left(due)));
+refuse = true;
+const bad = await runIdentityRetentionForOrg(getDb()!, A.orgId, new Date(), store);
+check("photo: a failed deletion keeps the record and is reported", bad.failed === 1 && (await left(due)));
+refuse = false;
+const good = await runIdentityRetentionForOrg(getDb()!, A.orgId, new Date(), store);
+check("photo: deleted after the window, file and record", good.purged === 1 && gone.join() === `arconique-documents/id_document-${past}` && !(await left(due)));
+check("photo: the scan's row stays, without a link", (await row(past)).document_id === null && (await row(past)).full_name === "Old");
+check("photo: a stay inside the window keeps it", !!recent && (await left(recent)));
+check("photo: other booking documents and other companies are untouched", (await left(contract)) && (await left(theirs)));
+check("photo: deletion is audited", (await sql`select count(*)::int as n from audit_events where organization_id = ${A.orgId} and action = 'guest_id_scan.purged'`)[0].n === 1);
 await done();
