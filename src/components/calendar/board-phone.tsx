@@ -1,5 +1,6 @@
 "use client";
 
+import { ChannelMark } from "@/components/channels/channel-mark";
 import * as React from "react";
 import type { BoardStay, BoardVilla } from "@/features/calendar/board-types";
 import { CellFace, cellLabel, Dot } from "./board-grid";
@@ -114,7 +115,7 @@ export function BoardPhone({
                         disabled={!stay && d < today}
                         onClick={() => (stay && !selection ? onOpenStay(stay) : tap(v, d))}
                       >
-                        {stay ? opens ? <><strong>{stay.label}</strong><small>{channelLabel(stay)}</small></> : null : n ? <CellFace n={n} /> : "…"}
+                        {stay ? opens ? <><strong>{stay.label}</strong><small className="ch-label">{channelLabel(stay) && <ChannelMark channel={stay.channelKey} name={channelLabel(stay)} />}{channelLabel(stay)}</small></> : null : n ? <CellFace n={n} /> : "…"}
                       </button>
                     );
                   })}

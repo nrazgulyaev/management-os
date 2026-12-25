@@ -1,3 +1,4 @@
+import { ChannelName } from "@/components/channels/channel-mark";
 import { showMoment } from "@/lib/display";
 import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -82,7 +83,7 @@ export default async function CalendarFeedsPage() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm text-ink font-medium">{f.feedName}</span>
                     <FeedStatusPill status={f.status} />
-                    {f.channelName && <span className="text-[11px] text-ink-tertiary">{f.channelName}</span>}
+                    {f.channelName && <span className="text-[13px] text-ink-tertiary"><ChannelName name={f.channelName} /></span>}
                     <FeedHealthNote feed={f} />
                   </div>
                   <div className="text-[11px] text-ink-tertiary mt-0.5">

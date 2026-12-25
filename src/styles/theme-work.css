@@ -101,7 +101,6 @@
 .desk-state:is(.stays *) { white-space: nowrap; }
 @media (max-width: 1080px) {
   .stays > li { grid-template-columns: 20px 78px minmax(0, 1.3fr) minmax(0, 1fr) auto; }
-  .stays .channel-pill { display: none; }
   .stays .desk-state { grid-area: 1 / 5; justify-self: end; }
   .stays .sum { grid-area: 2 / 5; }
   .stays > li > :is(.pick, .desk-thumb, .who, .when) { grid-row: 1 / span 2; }
@@ -445,3 +444,10 @@ details.work-group > summary:has(em)::after { margin-left: 8px; }
   .stays.pays .do .btn { padding-inline: 14px; }
   .role-home.work .glass-row > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+
+/* No room for a channel column: its icon sits on the corner of the photo. */
+@media (max-width: 1080px) {
+  .work .stays .channel-pill.channel-pill { grid-area: 1 / 2 / span 2; place-self: end; z-index: 1; margin: 0 -5px 2px 0; font-size: 0; pointer-events: none; }
+  .work .stays .channel-pill .ch-mark { box-shadow: 0 0 0 2.5px var(--t-paper); }
+}
+@media (max-width: 640px) { .work .stays .channel-pill.channel-pill { grid-area: 1 / 1 / span 2; } }

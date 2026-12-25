@@ -1,3 +1,4 @@
+import { ChannelMark, ChannelName } from "@/components/channels/channel-mark";
 import { humanize } from "@/lib/display";
 import { sentenceCase } from "@/lib/utils";
 import type { ReactNode } from "react";
@@ -112,15 +113,6 @@ function makeMoney(currency: string) {
 }
 
 /* ------------------------------- pieces ------------------------------- */
-
-function channelPillClass(channelKey: string | null): string {
-  const k = (channelKey ?? "").toLowerCase();
-  if (k.includes("airbnb")) return "airbnb";
-  if (k.includes("booking")) return "bcom";
-  if (k.includes("agoda")) return "agoda";
-  if (k.includes("travel") || k === "ta") return "ta";
-  return "direct";
-}
 
 function ChargeRow({
   type,
@@ -622,8 +614,8 @@ export default async function BookingDetailPage({
   const railPhone = primaryParty?.phone ?? b.guestPhone;
 
   const channelPill = (
-    <span className={`channel-pill ${channelPillClass(b.channelKey)}`}>
-      <span className="dot" />
+    <span className="channel-pill">
+      <ChannelMark channel={b.channelKey} name={b.channelName} />
       {b.channelName ?? "Direct"}
       {b.sourceReference ? ` · ${b.sourceReference}` : ""}
     </span>
@@ -697,7 +689,7 @@ export default async function BookingDetailPage({
     {
       id: "channel",
       eyebrow: "Channel sync",
-      title: b.channelName ?? "Direct",
+      title: <ChannelName channel={b.channelKey} name={b.channelName ?? "Direct"} />,
       body: (
         <span className="text-ink-secondary">
           {(() => {

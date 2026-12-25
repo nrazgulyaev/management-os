@@ -1,5 +1,6 @@
 "use client";
 
+import { ChannelMark } from "@/components/channels/channel-mark";
 import { humanize } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
@@ -138,10 +139,12 @@ export function OccupancyCalendar({
                     };
                     return block.href ? (
                       <Link key={block.id} href={block.href} {...props}>
+                        {block.channel && <ChannelMark channel={block.channel} />}
                         <span>{block.label}</span>
                       </Link>
                     ) : (
                       <div key={block.id} tabIndex={0} {...props}>
+                        {block.channel && <ChannelMark channel={block.channel} />}
                         <span>{block.label}</span>
                       </div>
                     );
@@ -168,6 +171,7 @@ export function OccupancyCalendar({
             {nightsBetween(tip.block.checkIn, tip.block.checkOut) === 1 ? "night" : "nights"}
           </span>
           <small>
+            {tip.block.channel && <ChannelMark channel={tip.block.channel} />}
             {[STATUS_LABEL[tip.block.status ?? ""] ?? "Confirmed", tip.block.channel ? humanize(tip.block.channel) : null, tip.block.code]
               .filter(Boolean)
               .join(" · ")}

@@ -1,3 +1,4 @@
+import { ChannelName } from "@/components/channels/channel-mark";
 import Link from "next/link";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
@@ -163,11 +164,13 @@ export default async function BookingsPage({
                         {[
                           `${b.nights} ${b.nights === 1 ? "night" : "nights"}, to ${stayDay(b.checkOut)}`,
                           b.adults + b.children > 0 ? guests(b.adults + b.children) : null,
-                          b.channelName,
                           b.status === "tentative" ? "not confirmed yet" : null,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
+                      </p>
+                      <p className="meta">
+                        <ChannelName channel={b.channelKey} name={b.channelName ?? "Direct"} />
                       </p>
                     </div>
                   </div>

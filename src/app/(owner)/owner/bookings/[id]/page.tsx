@@ -1,3 +1,4 @@
+import { ChannelName } from "@/components/channels/channel-mark";
 import { showDate } from "@/lib/display";
 import { stayDay } from "@/lib/stay-dates";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
@@ -93,7 +94,7 @@ export default async function OwnerBookingDetail({
           <KV label="Source" value={summary.ownerLabel} />
           <KV
             label="Channel"
-            value={summary.channelLabel ?? "—"}
+            value={summary.channelLabel ? <ChannelName name={summary.channelLabel} /> : "—"}
           />
           <KV label="Guest" value={summary.guestLabel ?? "—"} />
           <KV label="Country" value={summary.guestCountry ?? "—"} />
@@ -148,7 +149,7 @@ export default async function OwnerBookingDetail({
   );
 }
 
-function KV({ label, value }: { label: string; value: string }) {
+function KV({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
       <div className="text-[10px] uppercase tracking-widest text-ink-tertiary">

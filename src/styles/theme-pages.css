@@ -510,7 +510,6 @@
   border: 0; padding: 3px 10px; font-family: var(--font-sans); font-size: 13px; font-weight: 500; letter-spacing: 0;
   background: var(--t-line-soft); color: var(--t-ink-2);
 }
-[data-product] .channel-pill.direct .dot { background: var(--t-accent); }
 
 /* ---------- 15. Type floor ------------------------------------
    Pages carry hundreds of 9 to 11px monospace captions. Nothing the

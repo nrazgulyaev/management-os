@@ -1,5 +1,6 @@
 "use client";
 
+import { ChannelName } from "@/components/channels/channel-mark";
 import { humanize, showDate } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -79,7 +80,7 @@ export function ConflictResolver({ conflicts }: { conflicts: DoubleBookingConfli
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs text-ink">{b.bookingCode}</span>
-                    <HandoffBadge>{b.channelName}</HandoffBadge>
+                    <ChannelName name={b.channelName} />
                   </div>
                   <div className="font-mono text-[11px] text-ink-3">
                     {showDate(b.checkIn)} → {showDate(b.checkOut)}
