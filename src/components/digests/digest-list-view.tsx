@@ -1,4 +1,3 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
 import {
   Kpi,
@@ -7,18 +6,14 @@ import {
   HandoffBadge,
 } from "@/components/dashboard/primitives";
 import type { DigestListRow } from "@/features/digests/queries";
+import { digestExcerpt } from "./digest-excerpt";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
  * DAILY-DIGEST-SPRINT-1 P4.2 — shared digest list view.
  *
- * Used by /dashboard/digests (Mgmt OS). Each route's page.tsx
- * provides the OS-specific shell + back-link target via `basePath`.
- *
- * Redesigned (mgmt-p3 "Availability & Intelligence" cluster) to the
- * agent-digest feed: a `.section-heading`, a 4-up KPI strip, an
- * All/Unread filter, and the `.dig-feed` card list — forest-iconned
- * cards with unread rows lifted onto cream-warm.
+ * Used by the digest lists of both systems. Each page provides the
+ * shell, its own digests and the link prefix (`basePath`).
  */
 
 export interface DigestListViewProps {
@@ -41,32 +36,8 @@ const TYPE_TONE: Record<string, "ok" | "warn" | "danger" | "ink"> = {
   info: "ink",
 };
 
-/** Newest-first relative stamp matching the mock's "today 07:00"
- *  cadence — recent rows read as a clock time, older as a date. */
-function digestStamp(iso: string): string {
-  const then = new Date(iso);
-  const now = new Date();
-  const sameDay =
-    then.getFullYear() === now.getFullYear() &&
-    then.getMonth() === now.getMonth() &&
-    then.getDate() === now.getDate();
-  const time = then.toLocaleTimeString("en-GB", { timeZone: APP_TIME_ZONE,
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  if (sameDay) return `today ${time}`;
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  const isYesterday =
-    then.getFullYear() === yesterday.getFullYear() &&
-    then.getMonth() === yesterday.getMonth() &&
-    then.getDate() === yesterday.getDate();
-  if (isYesterday) return `yest ${time}`;
-  return (
-    then.toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE, day: "numeric", month: "short" }) +
-    ` ${time}`
-  );
-}
+const digestDay = (iso: string, part: Intl.DateTimeFormatOptions) =>
+  new Date(iso).toLocaleDateString("en-GB", { ...part, timeZone: APP_TIME_ZONE });
 
 export function DigestListView({
   digests,
@@ -78,9 +49,9 @@ export function DigestListView({
   return (
     <>
       <SectionHeading
-        eyebrow="Intelligence · agent digests"
+        eyebrow="AI assistants"
         title="Daily digests"
-        subtitle="End-of-day and morning digests from the agent team, written to your notifications. Newest first; unread highlighted."
+        subtitle="A short summary of the day before, newest first."
         actions={
           <div className="flex items-center gap-2">
             <Link
@@ -99,21 +70,14 @@ export function DigestListView({
         }
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-[18px]">
+      <div className="grid grid-cols-2 gap-3 mb-[18px]">
         <Kpi
           label="Unread"
           value={String(unreadCount)}
-          sub="across all agents"
+          sub="to look at"
           tone={unreadCount > 0 ? "accent" : undefined}
         />
         <Kpi label="Total" value={String(totalCount)} sub="digests" />
-        <Kpi
-          label="Read"
-          value={String(Math.max(0, totalCount - unreadCount))}
-          sub="cleared"
-          tone={totalCount - unreadCount > 0 ? "success" : undefined}
-        />
-        <Kpi label="Next brief" value="07:00" sub="daily digest" />
       </div>
 
       {digests.length === 0 ? (
@@ -125,32 +89,25 @@ export function DigestListView({
           </p>
         </Card>
       ) : (
-        <div className="dig-feed">
-          {digests.map((d) => {
-            const unread = !d.readAt;
-            return (
-              <Link
-                key={d.id}
-                href={`${basePath}/${d.id}`}
-                className={`dig-card ${unread ? "is-unread" : "is-read"}`}
-              >
-                <span className="dig-ico" aria-hidden>
-                  {unread ? "✦" : "○"}
-                </span>
-                <div className="dig-body">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="dig-t">{d.title}</span>
-                    <HandoffBadge tone={TYPE_TONE[d.type] ?? "ink"}>
-                      {humanize(d.type)}
-                    </HandoffBadge>
-                  </div>
-                  <div className="dig-m line-clamp-2">{d.bodyPreview}</div>
-                  <div className="dig-d">{digestStamp(d.createdAt)}</div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+        <section className="soft-card">
+          <ul className="soft-list">
+            {digests.map((d) => (
+              <li key={d.id}>
+                <Link href={`${basePath}/${d.id}`}>
+                  <span className="tile date" data-tone={d.readAt ? undefined : "new"} aria-hidden>
+                    <b>{digestDay(d.createdAt, { day: "numeric" })}</b>
+                    <i>{digestDay(d.createdAt, { month: "short" })}</i>
+                  </span>
+                  <span className="t">
+                    <b>{d.title}</b>
+                    <small>{digestExcerpt(d.bodyPreview)}</small>
+                  </span>
+                  {!d.readAt && <HandoffBadge tone={TYPE_TONE[d.type] ?? "ink"}>New</HandoffBadge>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </>
   );

@@ -11,10 +11,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * DAILY-DIGEST-SPRINT-1 P4.2 — Mgmt OS digest list. Mirror at
- * /development-os/digests for Dev OS. Both pages render the same
- * user's notifications (digest type primary, but all types from
- * the new `notifications` table); the routes differ only in OS
- * shell context.
+ * /development-os/agent-digests for Dev OS. Each page lists only the
+ * digests of its own system.
  */
 export default async function MgmtDigestsListPage({
   searchParams,
@@ -30,11 +28,12 @@ export default async function MgmtDigestsListPage({
 
   const [digests, totalCount, unreadCount] = await Promise.all([
     listDigestsForCurrentUser({
+      product: "management",
       limit: 50,
       unreadOnly: filter === "unread",
     }),
-    countDigestsForCurrentUser(),
-    countDigestsForCurrentUser({ unreadOnly: true }),
+    countDigestsForCurrentUser({ product: "management" }),
+    countDigestsForCurrentUser({ product: "management", unreadOnly: true }),
   ]);
 
   return (

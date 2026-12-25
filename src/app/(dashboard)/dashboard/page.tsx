@@ -574,7 +574,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
         <div className={money ? "b6" : undefined}>
           <AgentActivityCard activity={agents ?? { rows: [], activeAgents: 0, costMinorUsd: 0n }} />
         </div>
-        <RecentDigestsTile basePath="/dashboard/digests" />
+        <RecentDigestsTile product="management" basePath="/dashboard/digests" />
 
         <QuickActions />
 

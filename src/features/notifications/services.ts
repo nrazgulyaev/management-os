@@ -1,3 +1,4 @@
+import type { DigestProduct } from "@/features/digests/queries";
 import "server-only";
 
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
@@ -302,7 +303,10 @@ export async function listInAppNotificationsForCurrentUser(opts?: {
   return rows.map(mapInbox);
 }
 
-export async function countUnreadForCurrentUser(): Promise<number> {
+export async function countUnreadForCurrentUser(
+  /** Whose digests count; operational notifications always do. */
+  product: DigestProduct = "management",
+): Promise<number> {
   const db = getDb();
   if (!db) return 0;
   const me = await getCurrentAppUser();
@@ -327,7 +331,7 @@ export async function countUnreadForCurrentUser(): Promise<number> {
   const { countUnreadDigestsForCurrentUser } = await import(
     "@/features/digests/queries"
   );
-  const digestUnread = await countUnreadDigestsForCurrentUser();
+  const digestUnread = await countUnreadDigestsForCurrentUser(product);
 
   return operationalUnread + digestUnread;
 }

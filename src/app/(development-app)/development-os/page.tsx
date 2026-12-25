@@ -492,7 +492,7 @@ export default async function DevelopmentOverviewPage({
           {team.length > 4 && <p className="soft-none mt-2">and {team.length - 4} more</p>}
         </section>
 
-        <RecentDigestsTile basePath="/development-os/agent-digests" photo="/os/villa-courtyard.webp" />
+        <RecentDigestsTile product="development" basePath="/development-os/agent-digests" photo="/os/villa-courtyard.webp" />
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { listRecentDigestsForTile } from "@/features/digests/queries";
+import { listRecentDigestsForTile, type DigestProduct } from "@/features/digests/queries";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 import { digestExcerpt } from "./digest-excerpt";
 
@@ -18,13 +18,15 @@ function whenLabel(at: Date): string {
  * lines, the two before it are short rows, "View all" goes to the list.
  */
 export async function RecentDigestsTile({
+  product,
   basePath,
   photo = "/os/bali-coast.jpg",
 }: {
+  product: DigestProduct;
   basePath: string;
   photo?: string;
 }) {
-  const [latest, ...earlier] = await listRecentDigestsForTile(3);
+  const [latest, ...earlier] = await listRecentDigestsForTile(product);
 
   return (
     <section className="soft-card digest">

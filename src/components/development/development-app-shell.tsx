@@ -63,7 +63,7 @@ export async function DevelopmentAppShell({
   // Wrapped in try/catch so an auth/db blip doesn't break the shell.
   let unreadCount = 0;
   try {
-    unreadCount = await countUnreadForCurrentUser();
+    unreadCount = await countUnreadForCurrentUser("development");
   } catch {
     unreadCount = 0;
   }
