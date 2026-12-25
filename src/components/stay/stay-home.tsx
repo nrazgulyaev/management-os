@@ -23,6 +23,7 @@ export function StayHome({
   coordinates = null,
   driverAddress = null,
   phone = null,
+  checkInState = "todo",
   children,
 }: {
   basePath: string;
@@ -44,20 +45,38 @@ export function StayHome({
   driverAddress?: string | null;
   /** The villa's team. */
   phone?: string | null;
+  /** Online check-in: to do, sent and not approved yet, approved, or the door code can be seen. */
+  checkInState?: "todo" | "sent" | "approved" | "key";
   /** Suggestions for this stay. */
   children?: React.ReactNode;
 }) {
   const phase = stayPhase(checkIn, checkOut, today);
   const wait = nightsBetween(today, checkIn);
   const left = nightsBetween(today, checkOut);
+  const checkInHref = `${basePath}/check-in`;
+  const key = { href: checkInHref, label: "See your door code" };
   const next = {
-    before: {
+    before: checkInState !== "todo" ? {
+      title: wait === 1 ? "You arrive tomorrow" : `${wait} days until you arrive`,
+      text: checkInState === "sent" ? "We have your check-in and are looking at it." : `You are checked in. Your door code appears on ${stayDay(checkIn)}.`,
+      href: checkInHref,
+      label: "Open your check-in",
+    } : {
       title: wait === 1 ? "You arrive tomorrow" : `${wait} days until you arrive`,
       text: "Check in online now and you get the key without paperwork at the door.",
       href: `${basePath}/check-in`,
       label: "Check in online",
     },
-    arrival: {
+    arrival: checkInState === "key" ? {
+      title: "Welcome, the villa is ready",
+      text: "Your door code is waiting for you.",
+      ...key,
+    } : checkInState !== "todo" ? {
+      title: "Welcome, it is arrival day",
+      text: checkInState === "sent" ? "We have your check-in and are looking at it. The door code appears there." : `We are preparing the villa, usually until ${checkInTime}. The door code appears when it is ready.`,
+      href: checkInHref,
+      label: "Open your check-in",
+    } : {
       title: "Welcome, it is arrival day",
       text: `The villa is ready from ${checkInTime}. Finish the online check-in to see your door code.`,
       href: `${basePath}/check-in`,
@@ -100,7 +119,7 @@ export function StayHome({
         photo="villa-pool-2"
         photoUrl={photoUrl}
         title={villaName}
-        lead={[guestName ? `Welcome, ${guestName}` : "Welcome", place].filter(Boolean).join(". ")}
+        lead={[guestName ? `Welcome, ${guestName.replace(/\.$/, "")}` : "Welcome", place].filter(Boolean).join(". ")}
       >
         <GlassStat label="Check-in" value={stayDay(checkIn)} sub={`from ${checkInTime}`} />
         <GlassStat label="Check-out" value={stayDay(checkOut)} sub={`by ${checkOutTime}`} />

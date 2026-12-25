@@ -297,7 +297,7 @@ export default async function BookingGuestStayPage({
         <h2 className="section-title">Smart lock — Stub access code</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           Demo only — no real lock APIs are called. The code is visible to the
-          guest from check-in − 24 h to check-out + 3 h.
+          guest once the check-in is approved, from the arrival day and when the villa is ready.
         </p>
         {lock ? (
           <Card padding="default">
