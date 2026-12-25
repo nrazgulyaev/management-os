@@ -17,7 +17,7 @@ import { notFoundUnlessUuid } from "@/lib/route-params";
 export const metadata: Metadata = { title: "Villa detail · Buyer Portal" };
 export const dynamic = "force-dynamic";
 
-const area = (v: number | null) => (v == null ? null : `${v.toLocaleString("en-US")} m²`);
+const area = (v: number) => `${v.toLocaleString("en-US")} m²`;
 
 export default async function BuyerUnitDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -36,17 +36,26 @@ export default async function BuyerUnitDetailPage({ params }: { params: Promise<
   const built = builtPct(detail);
   const handover = handoverDate(detail);
 
-  const facts: [string, string | null][] = [
-    ["Bedrooms", spec.bedrooms ? String(spec.bedrooms) : null],
-    ["Bathrooms", spec.bathrooms != null ? String(spec.bathrooms) : null],
-    ["Built area", area(spec.builtAreaSqm)],
-    ["Land area", area(spec.landAreaSqm)],
-    ["Pool", area(spec.poolAreaSqm)],
-    ["View", spec.viewType ? humanize(spec.viewType) : null],
-    ["Leasehold until", project.leaseholdUntil ? showDate(project.leaseholdUntil) : null],
-    ["Contract value", money.hasContract ? usd(money.totalContractValueUsdMinor) : null],
-  ];
-  const shown = facts.filter((f): f is [string, string] => f[1] !== null);
+  const inside = gallery.find((p) => p.kind !== "floorplan")?.url ?? project.heroImageUrl ?? hero;
+  const rooms = [
+    spec.bedrooms ? `${spec.bedrooms} ${spec.bedrooms === 1 ? "bedroom" : "bedrooms"}` : null,
+    spec.bathrooms ? `${spec.bathrooms} ${spec.bathrooms === 1 ? "bathroom" : "bathrooms"}` : null,
+  ].filter(Boolean).join(", ");
+  const areas = (
+    [
+      ["Land", spec.landAreaSqm],
+      ["House", spec.builtAreaSqm],
+      ["Pool", spec.poolAreaSqm],
+    ] as [string, number | null][]
+  ).filter((a): a is [string, number] => a[1] != null && a[1] > 0);
+  const largest = Math.max(...areas.map((a) => a[1]), 1);
+  const facts = (
+    [
+      ["View", spec.viewType ? humanize(spec.viewType) : null],
+      ["Contract value", money.hasContract ? usd(money.totalContractValueUsdMinor) : null],
+      ["Leasehold until", project.leaseholdUntil ? showDate(project.leaseholdUntil) : null],
+    ] as [string, string | null][]
+  ).filter((f): f is [string, string] => f[1] !== null);
   const history = [
     `Reserved ${showDate(assignment.assignedAt)}`,
     assignment.contractedAt && `contract signed ${showDate(assignment.contractedAt)}`,
@@ -78,17 +87,31 @@ export default async function BuyerUnitDetailPage({ params }: { params: Promise<
         {latestReport && <div className="b6"><ReportShot report={latestReport} photo={project.heroImageUrl} /></div>}
       </div>
 
-      {shown.length > 0 && (
-        <section className="soft-card">
-          <CardHead title={<>About the <em>villa</em></>} note={project.concept ?? history} href="/buyer-portal/contract" link="Contract" />
-          <dl className="spec-grid">
-            {shown.map(([k, v]) => (
-              <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
-            ))}
-          </dl>
-          {project.concept && <p className="spec-note">{history}</p>}
-        </section>
-      )}
+      <section className="soft-card about-villa">
+        <div className="pic" style={inside ? { backgroundImage: `url(${JSON.stringify(inside)})` } : undefined}>
+          {facts.length > 0 && (
+            <dl className="glass">
+              {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
+          )}
+        </div>
+        <div className="txt">
+          <CardHead title={<>About the <em>villa</em></>} note={history} href="/buyer-portal/contract" link="Contract" />
+          {rooms && <p className="rooms">{rooms}</p>}
+          {areas.length > 0 && (
+            <ul className="areas">
+              {areas.map(([k, v]) => (
+                <li key={k}>
+                  <span>{k}</span>
+                  <b>{area(v)}</b>
+                  <i style={{ width: `${Math.max(4, (v / largest) * 100)}%` }} aria-hidden />
+                </li>
+              ))}
+            </ul>
+          )}
+          {project.concept && <p className="concept">{project.concept}</p>}
+        </div>
+      </section>
 
       {gallery.length > 0 && (
         <section className="portal-section">

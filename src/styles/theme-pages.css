@@ -802,3 +802,37 @@ a.day-card:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2
   :is(.portal-main, .role-home) .portal-head.photo .glass-row > .glass:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .hero-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
 }
+
+/* The cabinet header is one floating glass panel: brand, sections and the person sit on it. */
+.portal-top { padding: 12px clamp(16px, 3vw, 32px) 0; background: none; backdrop-filter: none; pointer-events: none; }
+.portal-bar {
+  max-width: 1256px; padding: 8px 10px 8px 20px; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 26px; pointer-events: auto;
+  background: color-mix(in srgb, var(--t-paper) 84%, transparent); backdrop-filter: blur(20px) saturate(1.3);
+  box-shadow: 0 1px 0 var(--t-line), 0 20px 44px -30px rgba(30, 28, 18, 0.45);
+}
+.portal-nav { padding: 0; border: 0; background: none; }
+.portal-nav a { min-height: 44px; padding: 0 18px; border-radius: 16px; font-size: 14.5px; }
+.portal-nav a.on { background: var(--t-hero); }
+.portal-bar .profile summary { height: 52px; padding: 0 12px 0 6px; border-color: transparent; border-radius: 18px; background: var(--t-accent-weak); }
+.portal-bar .profile summary:hover, .portal-bar .profile[open] summary { border-color: var(--t-accent-fill); }
+.portal-bar .profile summary .ava { width: 40px; height: 40px; border-radius: 13px; font-family: var(--t-display); font-size: 17px; font-weight: 400; }
+.portal-bar .profile summary .name { font-family: var(--t-display); font-size: 18px; font-weight: 400; line-height: 1.15; }
+.portal-bar .profile .chev { color: var(--t-accent); }
+.portal-tabs { gap: 6px; margin-bottom: 20px; border-bottom: 0; }
+.portal-tabs a, .portal-tabs a.on { margin: 0; padding: 0 16px; border: 1px solid transparent; border-radius: 14px; }
+.portal-tabs a:hover { background: color-mix(in srgb, var(--t-paper) 60%, transparent); }
+.portal-tabs a.on { background: var(--t-paper); border-color: var(--t-line); }
+@media (max-width: 1100px) {
+  .portal-bar { padding: 8px 8px 8px 16px; }
+  .portal-nav { margin-left: -8px; width: calc(100% + 8px); border-radius: 16px; }
+}
+@media (max-width: 640px) {
+  .portal-top { padding-inline: 10px; }
+  .portal-bar .profile summary { padding: 0 5px; }
+  .portal-nav a { padding: 0 15px; }
+}
+
+/* Tablet: b8 takes the whole row, so an odd number of halves after it must not leave a hole. */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .portal-main .bento > .b8:first-child ~ :nth-child(even):last-child { grid-column: 1 / -1; }
+}
