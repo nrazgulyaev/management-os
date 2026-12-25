@@ -85,6 +85,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: "/dashboard/operations/maintenance", label: "Maintenance" },
       { href: "/dashboard/operations/inspections", label: "Inspections" },
       { href: "/dashboard/operations/service-requests", label: "Service requests" },
+      { href: "/dashboard/operations/care", label: "Villa care", more: true },
       { href: "/dashboard/operations/preventive", label: "Preventive care", more: true },
       { href: "/dashboard/maintenance-intelligence", label: "Maintenance insights", more: true },
       { href: "/dashboard/maintenance-intelligence/risks", label: "Risk feed", more: true },
