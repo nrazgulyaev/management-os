@@ -7,12 +7,10 @@ import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { OfflineIndicator } from "./pwa/offline-indicator";
 import { InstallPrompt } from "./pwa/install-prompt";
 import { getCurrentUserContext } from "@/features/auth/permissions";
-import { canUseAppSwitcher } from "@/features/auth/products-access";
 import { countUnreadForCurrentUser } from "@/features/notifications/services";
 import { getCurrentOrgTrial } from "@/features/billing/trial-services";
 import { TrialBanner } from "@/components/billing/trial-banner";
 import { PastDueBanner } from "@/components/billing/past-due-banner";
-import { AppSwitcher } from "@/components/layout/app-switcher";
 import { AppMain } from "@/components/layout/app-main";
 import { humaniseRole } from "@/lib/role-display";
 
@@ -65,13 +63,11 @@ export async function DevelopmentAppShell({
   // Wrapped in try/catch so an auth/db blip doesn't break the shell.
   let unreadCount = 0;
   try {
-    unreadCount = await countUnreadForCurrentUser();
+    unreadCount = await countUnreadForCurrentUser("development");
   } catch {
     unreadCount = 0;
   }
 
-  // Only the main admin of a dual-product (mgmt + dev) org gets the switcher.
-  const canSwitch = await canUseAppSwitcher().catch(() => false);
 
   return (
     <div
@@ -92,11 +88,9 @@ export async function DevelopmentAppShell({
           userInitials={userInitials}
           inboxHref="/development-os/agent-digests"
           searchLabel="Search projects, units, buyers, vendors"
+          settingsHref="/development-os/settings"
           actions={
-            <>
-              <CompanySwitcher />
-              {canSwitch ? <AppSwitcher /> : null}
-            </>
+            <CompanySwitcher />
           }
         />
         <div className="px-7 flex justify-end">

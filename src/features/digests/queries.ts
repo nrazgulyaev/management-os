@@ -28,6 +28,23 @@ import { sql } from "drizzle-orm";
 import { getDb, requireDb, rowsOf } from "@/lib/db/client";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 
+/** Management OS and Development OS are separate systems: each shows only its own digests. */
+export type DigestProduct = "management" | "development";
+
+/**
+ * Digests written by a Development OS agent (code ends in `_dev`, as in
+ * isDevOsPlatformAgent) belong to Development OS. Everything else, rows
+ * without a run included, belongs to Management OS.
+ */
+function ofProduct(product: DigestProduct) {
+  const fromDev = sql`EXISTS (
+    SELECT 1 FROM agent_runs run
+      JOIN platform_agent_configs agent ON agent.id = run.agent_id
+     WHERE run.id = notifications.related_run_id
+       AND right(agent.agent_code, 4) = '_dev')`;
+  return product === "development" ? fromDev : sql`NOT ${fromDev}`;
+}
+
 export interface DigestRow {
   id: string;
   title: string;
@@ -51,7 +68,7 @@ export interface DigestListRow {
  * Bell-badge addend. Counts notifications.read_at IS NULL for the
  * current user. Read-only; never throws (returns 0 on error).
  */
-export async function countUnreadDigestsForCurrentUser(): Promise<number> {
+export async function countUnreadDigestsForCurrentUser(product: DigestProduct): Promise<number> {
   try {
     const me = await getCurrentAppUser();
     if (!me) return 0;
@@ -61,6 +78,7 @@ export async function countUnreadDigestsForCurrentUser(): Promise<number> {
         SELECT COUNT(*)::text AS n FROM notifications
          WHERE user_id = ${me.id}::uuid
            AND read_at IS NULL
+           AND ${ofProduct(product)}
       `),
     )[0];
     return Number(r?.n ?? "0");
@@ -76,7 +94,8 @@ export async function countUnreadDigestsForCurrentUser(): Promise<number> {
  * Returns a 200-char body preview suitable for row rendering — the
  * detail page fetches the full body separately.
  */
-export async function listDigestsForCurrentUser(input?: {
+export async function listDigestsForCurrentUser(input: {
+  product: DigestProduct;
   limit?: number;
   offset?: number;
   unreadOnly?: boolean;
@@ -88,9 +107,9 @@ export async function listDigestsForCurrentUser(input?: {
   // boundary.
   const db = getDb();
   if (!db) return [];
-  const limit = input?.limit ?? 20;
-  const offset = input?.offset ?? 0;
-  const unreadOnly = input?.unreadOnly ?? false;
+  const limit = input.limit ?? 20;
+  const offset = input.offset ?? 0;
+  const unreadOnly = input.unreadOnly ?? false;
 
   const rows = rowsOf<{
     id: string;
@@ -109,6 +128,7 @@ export async function listDigestsForCurrentUser(input?: {
              created_at::text           AS created_at
         FROM notifications
        WHERE user_id = ${me.id}::uuid
+         AND ${ofProduct(input.product)}
          ${unreadOnly ? sql`AND read_at IS NULL` : sql``}
        ORDER BY created_at DESC
        LIMIT ${limit}
@@ -130,8 +150,8 @@ export async function listDigestsForCurrentUser(input?: {
  * Compact list for the "Recent digests" dashboard tile — top N
  * notifications (any type) belonging to the current user.
  */
-export async function listRecentDigestsForTile(limit = 3): Promise<DigestListRow[]> {
-  return listDigestsForCurrentUser({ limit, offset: 0 });
+export async function listRecentDigestsForTile(product: DigestProduct, limit = 3): Promise<DigestListRow[]> {
+  return listDigestsForCurrentUser({ product, limit });
 }
 
 /**
@@ -143,6 +163,7 @@ export async function listRecentDigestsForTile(limit = 3): Promise<DigestListRow
  */
 export async function getDigestByIdForCurrentUser(
   id: string,
+  product: DigestProduct,
 ): Promise<DigestRow | null> {
   const me = await getCurrentAppUser();
   if (!me) return null;
@@ -167,6 +188,7 @@ export async function getDigestByIdForCurrentUser(
         FROM notifications
        WHERE id = ${id}::uuid
          AND user_id = ${me.id}::uuid
+         AND ${ofProduct(product)}
        LIMIT 1
     `),
   );
@@ -183,7 +205,8 @@ export async function getDigestByIdForCurrentUser(
   };
 }
 
-export async function countDigestsForCurrentUser(input?: {
+export async function countDigestsForCurrentUser(input: {
+  product: DigestProduct;
   unreadOnly?: boolean;
 }): Promise<number> {
   const me = await getCurrentAppUser();
@@ -197,7 +220,8 @@ export async function countDigestsForCurrentUser(input?: {
     await db.execute(sql`
       SELECT COUNT(*)::text AS n FROM notifications
        WHERE user_id = ${me.id}::uuid
-         ${input?.unreadOnly ? sql`AND read_at IS NULL` : sql``}
+         AND ${ofProduct(input.product)}
+         ${input.unreadOnly ? sql`AND read_at IS NULL` : sql``}
     `),
   )[0];
   return Number(r?.n ?? "0");

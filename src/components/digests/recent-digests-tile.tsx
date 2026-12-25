@@ -1,82 +1,80 @@
 import Link from "next/link";
-import { Inbox } from "lucide-react";
-import { Card } from "@/components/dashboard/primitives";
-import { listRecentDigestsForTile } from "@/features/digests/queries";
+import { ArrowRight } from "lucide-react";
+import { listRecentDigestsForTile, type DigestProduct } from "@/features/digests/queries";
+import { APP_TIME_ZONE } from "@/lib/timezone";
+import { digestExcerpt } from "./digest-excerpt";
 
-/**
- * DAILY-DIGEST-SPRINT-1 P4.4 — "Recent digests" tile for both OS
- * dashboards. Server component; renders the user's last 3 digests
- * + "View all" link to the per-OS digest list.
- */
-export async function RecentDigestsTile({
-  basePath,
-}: {
-  basePath: string;
-}) {
-  const digests = await listRecentDigestsForTile(3);
+const day = (d: Date, options: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-GB", { ...options, timeZone: APP_TIME_ZONE });
 
-  return (
-    <Card className="p-5">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="display text-[16px] font-medium">Recent digests</h3>
-        <Link
-          href={basePath}
-          className="text-xs text-ink-tertiary hover:text-ink"
-        >
-          View all
-        </Link>
-      </div>
-
-      {digests.length === 0 ? (
-        <div className="py-6 text-center">
-          <Inbox
-            className="w-6 h-6 mx-auto text-ink-tertiary mb-2"
-            strokeWidth={1.5}
-          />
-          <p className="text-xs text-ink-tertiary">
-            Your daily digest will appear here each morning.
-          </p>
-        </div>
-      ) : (
-        <ul className="flex flex-col divide-y divide-line-soft -mx-2">
-          {digests.map((d) => (
-            <li key={d.id}>
-              <Link
-                href={`${basePath}/${d.id}`}
-                className="block px-2 py-2 hover:bg-muted/40 rounded-sm"
-              >
-                <div className="flex items-center gap-2">
-                  {!d.readAt && (
-                    <span
-                      className="w-1.5 h-1.5 rounded-full bg-accent shrink-0"
-                      aria-label="unread"
-                    />
-                  )}
-                  <span
-                    className={`text-sm ${d.readAt ? "text-ink-secondary" : "text-ink font-medium"} truncate flex-1`}
-                  >
-                    {d.title}
-                  </span>
-                  <span className="text-[10px] text-ink-tertiary shrink-0">
-                    {timeAgoShort(d.createdAt)}
-                  </span>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
+function whenLabel(at: Date): string {
+  const key = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: APP_TIME_ZONE });
+  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
+  return `${key(at) === key(new Date()) ? "Today" : day(at, { weekday: "long", day: "numeric", month: "long" })}, ${time}`;
 }
 
-function timeAgoShort(iso: string): string {
-  const then = new Date(iso).getTime();
-  const seconds = Math.max(1, Math.floor((Date.now() - then) / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  const mins = Math.floor(seconds / 60);
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.floor(hours / 24)}d`;
+/**
+ * DAILY-DIGEST-SPRINT-1 P4.4 — "Recent digests" for both OS dashboards.
+ * Server component; the newest digest opens on a photo with its first
+ * lines, the two before it are short rows, "View all" goes to the list.
+ */
+export async function RecentDigestsTile({
+  product,
+  basePath,
+  photo = "/os/bali-coast.jpg",
+}: {
+  product: DigestProduct;
+  basePath: string;
+  photo?: string;
+}) {
+  const [latest, ...earlier] = await listRecentDigestsForTile(product);
+
+  return (
+    <section className="soft-card digest">
+      <div className="soft-head">
+        <div>
+          <h2>Morning <em>digest</em></h2>
+          <p>What happened and what to do first</p>
+        </div>
+        <Link href={basePath}>View all</Link>
+      </div>
+      {!latest ? (
+        <p className="soft-none">Your first digest will appear here tomorrow morning.</p>
+      ) : (
+        <>
+          <Link href={`${basePath}/${latest.id}`} className="lead" style={{ "--shot": `url(${photo})` } as React.CSSProperties}>
+            <span className="when">
+              {whenLabel(new Date(latest.createdAt))}
+              {!latest.readAt && <i>New</i>}
+            </span>
+            <span className="note">
+              <b>{latest.title}</b>
+              <span className="x">{digestExcerpt(latest.bodyPreview)}</span>
+              <span className="go">Read the digest <ArrowRight width={16} height={16} aria-hidden /></span>
+            </span>
+          </Link>
+          {earlier.length > 0 && (
+            <ul className="soft-list">
+              {earlier.map((d) => {
+                const at = new Date(d.createdAt);
+                return (
+                  <li key={d.id}>
+                    <Link href={`${basePath}/${d.id}`}>
+                      <span className="tile date" data-tone={d.readAt ? undefined : "new"} aria-hidden>
+                        <b>{day(at, { day: "numeric" })}</b>
+                        <i>{day(at, { month: "short" })}</i>
+                      </span>
+                      <span className="t">
+                        <b>{d.title}</b>
+                        <small>{digestExcerpt(d.bodyPreview)}</small>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
 }

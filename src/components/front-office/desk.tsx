@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowUpRight, CalendarX2, Check, ChevronRight, CreditCard, LogIn, LogOut, MessageCircle, RadioTower, Sparkles, Wallet, type LucideIcon } from "lucide-react";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { formatAge } from "@/features/inbox/inbox-pure";
 import { orderSections } from "@/features/front-office/desk-pure";
@@ -34,32 +35,129 @@ function cleaningWords(c: VillaCleaning): string {
   return `Cleaning ${step[c.status ?? "open"] ?? "not finished"}`;
 }
 
+const ICON: Record<string, LucideIcon> = {
+  arrivals: LogIn, departures: LogOut, cleaning: Sparkles, guests: MessageCircle,
+  channels: RadioTower, conflicts: CalendarX2, payments: CreditCard, unpaid: Wallet,
+};
+
+/** Roughly how tall one row of a list is, in pixels. */
+const ROW_PX: Record<string, number> = { cleaning: 146, guests: 136, conflicts: 150, channels: 100 };
+
+const cardPx = (s: { id: string; rows: unknown[] }) =>
+  106 + (s.id === "unpaid" ? 76 : 0) + Math.min(s.rows.length, SHOWN) * (ROW_PX[s.id] ?? 79);
+
+/** The split into two columns with the least difference in height, so that no card leaves a hole beside it. */
+function twoColumns<T extends { id: string; rows: unknown[] }>(sections: T[]): { s: T; order: number }[][] {
+  const px = sections.map(cardPx);
+  const total = px.reduce((sum, h) => sum + h, 0);
+  let best = 0;
+  let gap = Infinity;
+  // At most seven lists, so every split is tried. The first list stays on the left.
+  for (let right = 0; right < 1 << sections.length; right += 2) {
+    const height = px.reduce((sum, h, i) => sum + (right & (1 << i) ? h : 0), 0);
+    if (Math.abs(total - 2 * height) < gap) {
+      gap = Math.abs(total - 2 * height);
+      best = right;
+    }
+  }
+  const all = sections.map((s, order) => ({ s, order }));
+  return [all.filter(({ order }) => !(best & (1 << order))), all.filter(({ order }) => best & (1 << order))].filter((c) => c.length > 0);
+}
+
+type Tone = "ok" | "warn" | "danger";
+
 const open = (href: string, label: string) => (
   <Link href={href} className="btn btn-secondary btn-sm min-h-[44px] inline-flex items-center">
     {label}
   </Link>
 );
 
-function Row({ title, tone, state, detail, tip, children }: {
+const initials = (name: string) =>
+  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+
+function Avatar({ name }: { name: string }) {
+  return <span className="tile round" aria-hidden>{initials(name)}</span>;
+}
+
+/** The villa's photo; its code when there is none. */
+function Thumb({ url, code }: { url: string | undefined; code: string | null }) {
+  return (
+    <span className="desk-thumb" style={url ? { backgroundImage: `url(${JSON.stringify(url)})` } : undefined} aria-hidden>
+      {!url && (code ?? "")}
+    </span>
+  );
+}
+
+function DateTile({ iso, tone }: { iso: string; tone?: Tone }) {
+  const [d, m] = day(iso).split(" ");
+  return (
+    <span className="desk-date" data-tone={tone} aria-hidden>
+      <b>{d}</b>
+      {m}
+    </span>
+  );
+}
+
+const State = ({ tone, children }: { tone: Tone; children: React.ReactNode }) => (
+  <span className="desk-state" data-tone={tone}>{children}</span>
+);
+
+/** Not started, in progress, waiting for a check. */
+function CleaningSteps({ c, tone }: { c: VillaCleaning; tone: Tone }) {
+  if (c.state !== "pending") return null;
+  const status = (c.status ?? "open").replace("-", "_");
+  const done = status === "in_progress" ? 1 : status === "needs_review" || status === "inspection" ? 2 : 0;
+  return (
+    <span className="desk-steps" data-tone={tone} aria-hidden>
+      {[0, 1, 2].map((i) => <i key={i} data-on={i < done ? "" : undefined} />)}
+    </span>
+  );
+}
+
+/** One line of a list. With `href` the whole line opens it; the buttons stay on top. */
+function Row({ lead, title, href, tone, state, detail, aside, children }: {
+  lead: React.ReactNode;
   title: string;
-  tone: "ok" | "warn" | "danger";
+  href?: string;
+  tone: Tone;
   state: string;
   detail?: React.ReactNode;
-  tip?: string[];
-  children: React.ReactNode;
+  aside?: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   return (
-    <li className="desk-row">
-      <div>
-        <div className="desk-title">{title}</div>
+    <li className="desk-row" data-link={href ? "" : undefined}>
+      {lead}
+      <div className="desk-main">
+        <div className="desk-title">{href ? <Link href={href}>{title}</Link> : title}</div>
         <div className="desk-note">
-          <HandoffBadge tone={tone}>{state}</HandoffBadge>
+          <State tone={tone}>{state}</State>
           {detail && <span className="min-w-0 break-words">{detail}</span>}
         </div>
-        <GuestTip lines={tip} />
       </div>
-      <div className="desk-acts">{children}</div>
+      {aside}
+      {children && <div className="desk-acts">{children}</div>}
+      {href && <ChevronRight className="desk-go" width={18} height={18} aria-hidden />}
     </li>
+  );
+}
+
+/** Two bookings on one time line: where the bars are both filled, they clash. */
+function Clash({ a, b }: { a: { name: string; from: string; to: string }; b: { name: string; from: string; to: string } }) {
+  const at = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+  const start = Math.min(at(a.from), at(b.from));
+  const span = Math.max(at(a.to), at(b.to)) - start || 1;
+  return (
+    <div className="desk-clash">
+      {[a, b].map((x, i) => (
+        <div key={i}>
+          <span className="who">{x.name}<small>{day(x.from)} to {day(x.to)}</small></span>
+          <span className="rail" aria-hidden>
+            <i style={{ left: `${((at(x.from) - start) / span) * 100}%`, width: `${((at(x.to) - at(x.from)) / span) * 100}%` }} />
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -73,61 +171,89 @@ export function DeskBoard({ desk, access, only }: { desk: Desk; access: DeskAcce
     if (c.state === "blocked" || c.state === "flagged") return open("/dashboard/readiness", "Open readiness");
     if (c.state !== "pending") return null;
     return (
-      <>
         <CleaningButtons
           villa={c.villaCode}
           taskId={c.taskId}
           turnoverId={c.turnoverId}
           status={c.status}
           assigneeId={c.assigneeId}
+          assigneeName={c.assigneeName}
           staff={desk.staff}
           canAssign={access.assign}
           canComplete={access.complete}
         />
-        {open(c.taskId ? `/dashboard/operations/tasks/${c.taskId}` : "/dashboard/operations/turnovers", "Open cleaning")}
-      </>
     );
   };
 
-  const cleaner = (c: VillaCleaning) => (c.state === "pending" ? (c.assigneeName ?? "no cleaner assigned") : null);
+  // The cleaner's name is in the picker; without one it is written out.
+  const picker = access.cleaning && access.assign && desk.staff.length > 0;
+  const cleaner = (c: VillaCleaning) =>
+    c.state !== "pending" || (picker && (c.taskId || c.turnoverId)) ? null : (c.assigneeName ?? "no cleaner assigned");
+  const cleaningHref = (c: VillaCleaning) =>
+    access.cleaning && c.state === "pending"
+      ? c.taskId ? `/dashboard/operations/tasks/${c.taskId}` : "/dashboard/operations/turnovers"
+      : undefined;
 
   const arrivals = desk.arrivals.rows.map((a) => {
     const c = a.cleaning;
+    const tone: Tone = a.inHouse ? "ok" : a.notReady ? "danger" : c ? "ok" : "warn";
+    const photo = desk.photos[a.villaId];
+    const words = a.inHouse ? "Checked in" : c ? cleaningWords(c) : "Cleaning status unknown";
+    const cleaningLink = a.notReady && c ? cleaningHref(c) : undefined;
     return (
-      <Row
-        key={a.bookingId}
-        title={`${a.villaCode ?? "Villa"} · ${a.guestDisplay}${a.isVip ? " · VIP" : ""}`}
-        tip={a.tip}
-        tone={a.inHouse ? "ok" : a.notReady ? "danger" : c ? "ok" : "warn"}
-        state={a.inHouse ? "Checked in" : c ? cleaningWords(c) : "Cleaning status unknown"}
-        detail={[
-          a.guestsCount > 0 ? `${a.guestsCount} ${a.guestsCount === 1 ? "guest" : "guests"}` : null,
-          !a.inHouse && desk.checkinTime ? `from ${desk.checkinTime}` : null,
-          a.bookingStatus === "tentative" ? "booking not confirmed yet" : null,
-          a.notReady && c ? cleaner(c) : null,
-          a.notReady ? a.late : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      >
-        {access.checkin && a.bookingStatus === "confirmed" && (
-          <StayButton
-            bookingId={a.bookingId}
-            to="checked_in"
-            who={`${a.guestDisplay}, ${a.villaCode ?? "villa"}`}
-            warning={a.notReady ? "The villa is not marked as clean." : undefined}
-          />
-        )}
-        {open(`/dashboard/bookings/${a.bookingId}`, "Open booking")}
-        {a.notReady && c && cleaningButtons(c)}
-      </Row>
+      <li key={a.bookingId} className="stay-card">
+        <div className="shot" style={photo ? { backgroundImage: `url(${JSON.stringify(photo)})` } : undefined}>
+          {a.isVip && <span className="vip">VIP</span>}
+          <span className="glass">
+            <b>{a.villaCode ?? "Villa"}</b>
+            {!a.inHouse && desk.checkinTime && <span>from {desk.checkinTime}</span>}
+          </span>
+        </div>
+        <div className="body">
+          <div>
+            <h3><Link href={`/dashboard/bookings/${a.bookingId}`}>{a.guestDisplay}</Link></h3>
+            <p className="meta">
+              {[
+                a.guestsCount > 0 ? `${a.guestsCount} ${a.guestsCount === 1 ? "guest" : "guests"}` : null,
+                a.channelName,
+                a.bookingStatus === "tentative" ? "booking not confirmed yet" : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
+          <GuestTip lines={a.tip} />
+          <div className="clean">
+            {c && a.notReady && <CleaningSteps c={c} tone="danger" />}
+            <div className="desk-note">
+              <State tone={tone}>{cleaningLink ? <Link href={cleaningLink}>{words}</Link> : words}</State>
+              {a.notReady && c && [cleaner(c), a.late].filter(Boolean).length > 0 && (
+                <span>{[cleaner(c), a.late].filter(Boolean).join(" · ")}</span>
+              )}
+            </div>
+            {a.notReady && c && <div className="desk-acts">{cleaningButtons(c)}</div>}
+          </div>
+          {access.checkin && a.bookingStatus === "confirmed" && (
+            <div className="go">
+              <StayButton
+                bookingId={a.bookingId}
+                to="checked_in"
+                who={`${a.guestDisplay}, ${a.villaCode ?? "villa"}`}
+                warning={a.notReady ? "The villa is not marked as clean." : undefined}
+              />
+            </div>
+          )}
+        </div>
+      </li>
     );
   });
 
   const departures = desk.departures.rows.map((d) => (
     <Row
       key={d.bookingId}
+      lead={<Thumb url={desk.photos[d.villaId]} code={d.villaCode} />}
       title={`${d.villaCode ?? "Villa"} · ${d.guestDisplay}`}
+      href={`/dashboard/bookings/${d.bookingId}`}
       tone={d.bookingStatus === "checked_out" ? "ok" : d.overdue ? "danger" : "warn"}
       state={
         d.bookingStatus === "checked_out" ? "Checked out"
@@ -142,94 +268,145 @@ export function DeskBoard({ desk, access, only }: { desk: Desk; access: DeskAcce
         .filter(Boolean)
         .join(" · ")}
     >
-      {access.checkin && d.bookingStatus === "checked_in" && (
+      {access.checkin && d.bookingStatus === "checked_in" ? (
         <StayButton bookingId={d.bookingId} to="checked_out" who={`${d.guestDisplay}, ${d.villaCode ?? "villa"}`} />
-      )}
-      {open(`/dashboard/bookings/${d.bookingId}`, "Open booking")}
+      ) : null}
     </Row>
   ));
 
-  const cleaning = desk.cleaning.rows.map((c) => (
-    <Row
-      key={c.villaId}
-      title={c.villaCode}
-      tone={c.arrivalToday ? "danger" : "warn"}
-      state={cleaningWords(c)}
-      detail={[
-        c.arrivalToday ? "guest arrives today" : c.departureToday ? "check-out today" : null,
-        cleaner(c),
-        c.openTasks > 1 ? `${c.openTasks} cleaning tasks open` : null,
-        c.late,
-      ]
-        .filter(Boolean)
-        .join(" · ")}
-    >
-      {cleaningButtons(c)}
-    </Row>
-  ));
+  const cleaning = desk.cleaning.rows.map((c) => {
+    const tone: Tone = c.arrivalToday ? "danger" : "warn";
+    const href = cleaningHref(c);
+    return (
+      <li key={c.villaId} className="clean-row">
+        <Thumb url={desk.photos[c.villaId]} code={c.villaCode} />
+        <div className="desk-main">
+          <div className="top">
+            <h3>{href ? <Link href={href}>{c.villaCode}</Link> : c.villaCode}</h3>
+            <State tone={tone}>{cleaningWords(c)}</State>
+          </div>
+          <CleaningSteps c={c} tone={tone} />
+          <p className="meta">
+            {[
+              c.arrivalToday ? "guest arrives today" : c.departureToday ? "check-out today" : "no guest today",
+              cleaner(c),
+              c.openTasks > 1 ? `${c.openTasks} cleaning tasks open` : null,
+              c.late,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <div className="desk-acts">{cleaningButtons(c)}</div>
+        </div>
+      </li>
+    );
+  });
 
-  const guests = desk.guests.rows.map((g) => (
-    <Row
-      key={g.key}
-      title={[g.villaName, g.personName ?? g.title].filter(Boolean).join(" · ")}
-      tone={(g.slaAgeMs ?? 0) >= 4 * 3_600_000 ? "danger" : "warn"}
-      state={`Waiting ${formatAge(g.slaAgeMs)}`}
-      detail={g.lastMessagePreview}
-    >
-      {open(`/dashboard/inbox?c=${encodeURIComponent(g.key)}`, "Answer")}
-    </Row>
-  ));
+  const guests = desk.guests.rows.map((g) => {
+    const name = g.personName ?? g.title;
+    const long = (g.slaAgeMs ?? 0) >= 4 * 3_600_000;
+    return (
+      <li key={g.key} className="msg-row">
+        <Avatar name={name} />
+        <div className="desk-main">
+          <div className="top">
+            <h3>{name}{g.villaName && <small>{g.villaName}</small>}</h3>
+            <State tone={long ? "danger" : "warn"}>Waiting {formatAge(g.slaAgeMs)}</State>
+          </div>
+          <Link className="bubble" href={`/dashboard/inbox?c=${encodeURIComponent(g.key)}`}>
+            <span>{g.lastMessagePreview || "Open the conversation"}</span>
+            <b>Answer <ArrowUpRight width={15} height={15} aria-hidden /></b>
+          </Link>
+        </div>
+      </li>
+    );
+  });
 
   const channels = desk.channels.rows.map((i) => (
-    <Row key={i.key} title={i.title} tone={i.severity === "critical" ? "danger" : "warn"} state={i.severity === "critical" ? "Urgent" : "Problem"} detail={i.detail}>
-      {open(i.href, "See what to do")}
-    </Row>
+    <Row
+      key={i.key}
+      lead={<span className="tile" data-tone={i.severity === "critical" ? "danger" : "warn"} aria-hidden><RadioTower width={18} height={18} /></span>}
+      title={i.title}
+      href={i.href}
+      tone={i.severity === "critical" ? "danger" : "warn"}
+      state={i.severity === "critical" ? "Urgent" : "Problem"}
+      detail={i.detail}
+    />
   ));
 
   const conflicts = [
     ...desk.conflicts.platform.map((c) => (
-      <Row
-        key={c.id}
-        title={`${c.villaName} · ${c.guest}`}
-        tone="danger"
-        state="Two bookings, same nights"
-        detail={`${c.platform} ${day(c.checkIn)} to ${day(c.checkOut)}${c.against ? ` against ${c.against.guest} (${c.against.code})` : " against blocked nights"}`}
-      >
-        {open(`/dashboard/channels/manager#conflict-${c.id}`, "Decide")}
-      </Row>
+      <li key={c.id} className="clash-row">
+        <div className="top">
+          <h3>{c.villaName}</h3>
+          <State tone="danger">Two bookings, same nights</State>
+        </div>
+        {c.against ? (
+          <Clash
+            a={{ name: `${c.guest}, ${c.platform}`, from: c.checkIn, to: c.checkOut }}
+            b={{ name: `${c.against.guest}, ${c.against.code}`, from: c.against.checkIn, to: c.against.checkOut }}
+          />
+        ) : (
+          <p className="meta">{c.guest}, {c.platform} {day(c.checkIn)} to {day(c.checkOut)} against blocked nights</p>
+        )}
+        <div className="desk-acts">{open(`/dashboard/channels/manager#conflict-${c.id}`, "Decide")}</div>
+      </li>
     )),
     ...desk.conflicts.calendar.map((c) => (
-      <Row key={c.id} title={[c.villaCode, c.bookingCode].filter(Boolean).join(" · ") || "Calendar"} tone="danger" state="Calendar clash" detail={c.description}>
-        {open("/dashboard/integrations/conflicts", "Open conflicts")}
-        {c.bookingId && open(`/dashboard/bookings/${c.bookingId}`, "Open booking")}
-      </Row>
+      <li key={c.id} className="clash-row">
+        <div className="top">
+          <h3>{[c.villaCode, c.bookingCode].filter(Boolean).join(" · ") || "Calendar"}</h3>
+          <State tone="danger">Calendar clash</State>
+        </div>
+        <p className="meta">{c.description}</p>
+        <div className="desk-acts">
+          {open("/dashboard/integrations/conflicts", "Open conflicts")}
+          {c.bookingId && open(`/dashboard/bookings/${c.bookingId}`, "Open booking")}
+        </div>
+      </li>
     )),
   ];
 
   const unpaid = desk.unpaid.rows.map((i) => {
     const checkIn = i.fingerprint.split("|")[1] ?? today;
+    const tone: Tone = i.severity === "critical" || i.severity === "high" ? "danger" : "warn";
     return (
       <Row
         key={i.key}
-        title={[i.villa, i.guest ?? "Guest"].filter(Boolean).join(" · ")}
-        tone={i.severity === "critical" || i.severity === "high" ? "danger" : "warn"}
+        lead={<DateTile iso={checkIn} tone={checkIn <= today ? "danger" : undefined} />}
+        title={i.guest ?? "Guest"}
+        href={`/dashboard/bookings/${i.entityId}`}
+        tone={tone}
         state="Not paid"
-        detail={[
-          access.money && i.moneyMinor !== null ? `${formatMoneyMinor(i.moneyMinor, i.currency ?? "USD")} due` : null,
-          checkIn < today ? `checked in ${day(checkIn)}` : checkIn === today ? "arrives today" : `arrives ${day(checkIn)}`,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      >
-        {open(`/dashboard/bookings/${i.entityId}`, "Open booking")}
-      </Row>
+        detail={[i.villa, checkIn < today ? "already staying" : checkIn === today ? "arrives today" : null].filter(Boolean).join(" · ")}
+        aside={access.money && i.moneyMinor !== null ? <span className="desk-sum">{formatMoneyMinor(i.moneyMinor, i.currency ?? "USD")}</span> : undefined}
+      />
     );
   });
 
+  // One total per currency; amounts are never added across currencies.
+  const owed = new Map<string, bigint>();
+  if (access.money) {
+    for (const i of desk.unpaid.rows) {
+      if (i.moneyMinor !== null) owed.set(i.currency ?? "USD", (owed.get(i.currency ?? "USD") ?? 0n) + BigInt(i.moneyMinor));
+    }
+  }
+  const unpaidTop = owed.size > 0 && (
+    <div className="owed">
+      <span>Still to be paid</span>
+      {[...owed].map(([currency, sum]) => <b key={currency}>{formatMoneyMinor(sum, currency)}</b>)}
+    </div>
+  );
+
   const payments = desk.payments.rows.map((i) => (
-    <Row key={i.key} title={[i.villa, i.title].filter(Boolean).join(" · ")} tone="danger" state={i.detail}>
-      {open(i.href, "See what to do")}
-    </Row>
+    <Row
+      key={i.key}
+      lead={<span className="tile" data-tone="danger" aria-hidden><CreditCard width={18} height={18} /></span>}
+      title={[i.villa, i.title].filter(Boolean).join(" · ")}
+      href={i.href}
+      tone="danger"
+      state={i.detail}
+    />
   ));
 
   const notReadyCount = desk.arrivals.rows.filter((a) => a.notReady).length;
@@ -283,59 +460,77 @@ export function DeskBoard({ desk, access, only }: { desk: Desk; access: DeskAcce
       .sort((a, b) => (only ? only.indexOf(a.id as DeskSectionId) - only.indexOf(b.id as DeskSectionId) : 0)),
   );
 
+  // An empty list takes one line at the end instead of a card.
+  const quiet = sections.filter((s) => s.rows.length === 0 && !s.failed);
+  // Arrivals are photo cards across the page; the rest goes into two columns.
+  const arriving = sections.find((s) => s.id === "arrivals" && !quiet.includes(s));
+  const busy = sections.filter((s) => !quiet.includes(s) && s !== arriving);
+
+  const card = (s: (typeof sections)[number], order: number) => {
+    const Icon = ICON[s.id];
+    const shown = s.id === "arrivals" ? SHOWN + 1 : SHOWN;
+    return (
+      <div key={s.id} id={`desk-${s.id}`} className="desk-card" data-list={s.id} style={{ order }}>
+        <div className="desk-head">
+          <span className="tile" data-tone={s.urgent ? "danger" : undefined} aria-hidden><Icon width={18} height={18} /></span>
+          <h2>{s.title}</h2>
+          <span className="n">{s.rows.length}</span>
+          {s.note && <HandoffBadge tone={s.id === "arrivals" ? "danger" : undefined}>{s.note}</HandoffBadge>}
+          <Link href={s.more} aria-label={`View all: ${s.title}`}>View all</Link>
+        </div>
+        {s.failed && (
+          <p role="alert" className="desk-say text-danger">
+            {s.rows.length > 0 ? "Part of this list could not be loaded." : "This could not be loaded."} Reload the page before you rely on it.
+          </p>
+        )}
+        {s.id === "cleaning" && access.assign && !desk.staffFailed && desk.staff.length === 0 && (
+          <p className="desk-say">
+            No cleaners to assign yet. <Link href="/dashboard/settings/team">Add a housekeeper to the team</Link>
+          </p>
+        )}
+        {s.id === "unpaid" && unpaidTop}
+        <ul>{s.rows.slice(0, shown)}</ul>
+        {s.rows.length > shown && (
+          <details>
+            <summary>Show {s.rows.length - shown} more</summary>
+            <ul>{s.rows.slice(shown)}</ul>
+          </details>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <section aria-label="Today's desk" className="mb-6">
+    <section aria-label="Today's desk" className="mb-4">
       {desk.staffFailed && (
         <p role="alert" className="text-[13px] text-danger">The cleaner list could not be loaded. Reload the page to assign.</p>
       )}
-      <div className="desk-grid grid gap-4 items-start xl:grid-cols-2">
-        {sections.map((s) => (
-          <div key={s.id} id={`desk-${s.id}`} className="scroll-mt-20 min-w-0">
-            <Card padding="none" overflowHidden className="desk-card">
-              <div className="desk-head">
-                <h2>{s.title}</h2>
-                {s.note && <HandoffBadge tone={s.id === "arrivals" ? "danger" : undefined}>{s.note}</HandoffBadge>}
-                <Link href={s.more}>
-                  View all
-                </Link>
-              </div>
-              {s.failed && (
-                <p role="alert" className="px-4 py-3 m-0 border-t border-line-soft text-[13px] text-danger">
-                  {s.rows.length > 0 ? "Part of this list could not be loaded." : "This could not be loaded."} Reload the page before you rely on it.
-                </p>
-              )}
-              {s.id === "cleaning" && access.assign && !desk.staffFailed && desk.staff.length === 0 && (
-                <p className="px-4 pb-3 m-0 text-[13px] text-ink-2">
-                  No cleaners to assign yet.{" "}
-                  <Link href="/dashboard/settings/team" className="inline-flex items-center min-h-[44px] text-accent underline">Add a housekeeper to the team</Link>
-                </p>
-              )}
-              {s.rows.length === 0 ? (
-                !s.failed && <p className="desk-empty">{s.empty}</p>
-              ) : (
-                <>
-                  <ul>{s.rows.slice(0, SHOWN)}</ul>
-                  {s.rows.length > SHOWN && (
-                    <details className="border-t border-line-soft">
-                      <summary className="px-6 min-h-[44px] flex items-center cursor-pointer text-[13px] text-accent">
-                        Show {s.rows.length - SHOWN} more
-                      </summary>
-                      <ul>{s.rows.slice(SHOWN)}</ul>
-                    </details>
-                  )}
-                </>
-              )}
-            </Card>
-          </div>
+      {arriving && <div className="mb-4">{card(arriving, 0)}</div>}
+      <div className="desk-cols">
+        {twoColumns(busy).map((col, i) => (
+          <div key={i} className="desk-col">{col.map(({ s, order }) => card(s, order))}</div>
         ))}
       </div>
+      {quiet.length > 0 && (
+        <ul className="desk-quiet" aria-label="Nothing to do here">
+          {quiet.map((s) => (
+            <li key={s.id} id={`desk-${s.id}`}>
+              <span className="tile" data-tone="ok" aria-hidden><Check width={16} height={16} /></span>
+              <span>
+                <Link href={s.more}>{s.title}</Link>
+                <small>{s.empty}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
 export function DeskSkeleton() {
   return (
-    <section aria-label="Today's desk" aria-busy className="mb-6">
+    <section aria-label="Today's desk" aria-busy className="mb-4">
       <Card className="p-4">
         <p className="m-0 text-[13px] text-ink-2">Loading today&apos;s arrivals, cleaning and messages…</p>
       </Card>

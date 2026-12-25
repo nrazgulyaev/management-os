@@ -13,9 +13,10 @@ type Moment = unknown;
 const DAY = new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, day: "numeric", month: "short", year: "numeric" });
 const TIME = new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
+// Postgres prints a time as "2026-12-25 05:32:46+00"; JavaScript wants a T and "+00:00".
 function parse(value: Moment): Date | null {
   if (!(value instanceof Date) && !(typeof value === "string" && /^\d{4}-\d\d-\d\d/.test(value))) return null;
-  const d = new Date(typeof value === "string" ? value.replace(/^(\d{4}-\d\d-\d\d) (\d)/, "$1T$2") : value);
+  const d = new Date(typeof value === "string" ? value.replace(/^(\d{4}-\d\d-\d\d) (\d)/, "$1T$2").replace(/(T.*[+-]\d\d)$/, "$1:00") : value);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 

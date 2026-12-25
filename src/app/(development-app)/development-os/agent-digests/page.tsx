@@ -16,9 +16,8 @@ export const dynamic = "force-dynamic";
  * Route note: mounted at /development-os/agent-digests (not
  * /development-os/digests) because the latter is the existing
  * Executive Digests surface (human-curated reports). "agent-digests"
- * is intentionally specific to AI-generated daily reports; both
- * Mgmt OS and Dev OS render the same `notifications` rows for the
- * same user — the routes differ only in OS shell context.
+ * is intentionally specific to AI-generated daily reports. Only digests
+ * of Development OS agents are listed here.
  *
  * Asymmetric with Mgmt's `/dashboard/digests`; harmonization would
  * be part of the future DIGEST-INBOX-UNIFY-1 sprint.
@@ -37,11 +36,12 @@ export default async function DevAgentDigestsListPage({
 
   const [digests, totalCount, unreadCount] = await Promise.all([
     listDigestsForCurrentUser({
+      product: "development",
       limit: 50,
       unreadOnly: filter === "unread",
     }),
-    countDigestsForCurrentUser(),
-    countDigestsForCurrentUser({ unreadOnly: true }),
+    countDigestsForCurrentUser({ product: "development" }),
+    countDigestsForCurrentUser({ product: "development", unreadOnly: true }),
   ]);
 
   return (

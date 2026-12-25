@@ -52,7 +52,6 @@
 @import "../styles/components/sales.css";
 @import "../styles/components/investors.css";
 @import "../styles/components/distribution.css";
-@import "../styles/components/workspace.css";
 @import "../styles/components/work-zones.css";
 
 @import "../styles/motion.css";
@@ -67,3 +66,4 @@
 /* Page system 2026-12-24 — headers, captions, actions, cards, tables and the
    shell for every signed-in page. After theme-v2: it reads its --t-* tokens. */
 @import "../styles/theme-pages.css";
+@import "../styles/theme-home.css";

@@ -391,7 +391,7 @@
    into product-scoped, tokenised classes. Reuses the chrome
    `.kpi` / `.card` / `table.data` vocabulary; these cover the
    cluster-only blocks (the day board, the calendar legend, the
-   readiness alert callout and the digest feed).
+   readiness alert callout).
    ============================================================= */
 
 /* Card header — display h3 + right-aligned mono meta. Mockup
@@ -497,63 +497,6 @@
   background: color-mix(in oklab, var(--warn) 6%, var(--paper));
 }
 [data-product="management"] .rd-alert h3 { font-size: 17px; }
-
-/* Digest feed — mockup `.gs-dig` / `.gs-digc`. A stacked list of
-   forest-iconned cards; unread cards lift onto cream-warm. */
-[data-product="management"] .dig-feed {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-[data-product="management"] .dig-card {
-  border: 1px solid var(--line-soft);
-  border-radius: var(--r-card);
-  background: var(--paper);
-  padding: 15px 17px;
-  display: flex;
-  gap: 13px;
-  align-items: flex-start;
-  text-decoration: none;
-  color: var(--ink);
-}
-[data-product="management"] .dig-card:hover { border-color: var(--line-strong); }
-[data-product="management"] .dig-card.is-unread {
-  background: var(--cream-warm);
-  border-color: var(--line);
-}
-[data-product="management"] .dig-card .dig-ico {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  background: var(--forest);
-  color: var(--gold-soft);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-}
-[data-product="management"] .dig-card.is-read .dig-ico {
-  background: var(--cream-deep);
-  color: var(--ink-3);
-}
-[data-product="management"] .dig-card .dig-body { flex: 1; min-width: 0; }
-[data-product="management"] .dig-card .dig-t {
-  font-size: 14px;
-  color: var(--ink);
-  font-weight: 500;
-}
-[data-product="management"] .dig-card .dig-m {
-  font-size: 12.5px;
-  color: var(--ink-3);
-  margin-top: 3px;
-  line-height: 1.45;
-}
-[data-product="management"] .dig-card .dig-d {
-  font-family: var(--mono-font);
-  font-size: 12px;
-  color: var(--ink-4);
-  margin-top: 6px;
-}
 
 /* A channel booking collides with ours: red, with "!" so it isn't colour alone. */
 [data-product="management"] .av-board .av-cell.av-conflict {

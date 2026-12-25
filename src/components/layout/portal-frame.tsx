@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { SignOutButton } from "@/components/auth/sign-out-button";
+import { ProfileMenu, type ProfileLink } from "./profile-menu";
 import { activePortalNav, type PortalSection } from "./portal-frame-math";
 
 export type { PortalNavItem, PortalSection } from "./portal-frame-math";
@@ -18,6 +18,7 @@ export function PortalFrame({
   personName,
   personMeta,
   initials,
+  personLinks,
   sections,
   banner,
   footer,
@@ -27,6 +28,8 @@ export function PortalFrame({
   personName: string;
   personMeta?: string;
   initials: string;
+  /** The person's own pages in the profile menu. */
+  personLinks?: ProfileLink[];
   sections: PortalSection[];
   banner?: React.ReactNode;
   footer?: React.ReactNode;
@@ -52,16 +55,7 @@ export function PortalFrame({
               );
             })}
           </nav>
-          <div className="portal-person">
-            <div className="who">
-              <span className="name">{personName}</span>
-              {personMeta && <span className="meta">{personMeta}</span>}
-            </div>
-            <span className="ava" aria-hidden>
-              {initials}
-            </span>
-            <SignOutButton variant="icon" />
-          </div>
+          <ProfileMenu name={personName} meta={personMeta} initials={initials} links={personLinks} />
         </div>
       </header>
       <main className="portal-main">

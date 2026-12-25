@@ -1,16 +1,15 @@
-import { showDate } from "@/lib/display";
+import { humanize, showDate } from "@/lib/display";
 import { Suspense } from "react";
 import Link from "next/link";
+import { ArrowUpRight, Download, MapPin } from "lucide-react";
 import {
   SectionHeading,
-  Card,
   HandoffBadge,
 } from "@/components/dashboard/primitives";
 import {
   AttentionFeedSection,
   AttentionFeedSkeleton,
 } from "@/components/dashboard/attention-feed-section";
-import { DashboardIcon } from "@/components/dashboard/icons";
 import { RecentDigestsTile } from "@/components/digests/recent-digests-tile";
 import {
   AgentActivityCard,
@@ -44,14 +43,14 @@ import { requireOrgId } from "@/features/auth/require-org";
 import { getWorkTools } from "@/features/workspace/tools";
 import { redirect } from "next/navigation";
 import { baliGreeting } from "@/lib/greeting";
+import { PortalHeading } from "@/components/layout/portal-page-header";
 import { roleHomeFor } from "@/features/workspace/role-home";
-import { deskAccess, RoleHomePage, TodayBoard } from "@/components/dashboard/role-home";
+import { deskAccess, RoleHomePage, TodayBoard, TodayFigures } from "@/components/dashboard/role-home";
 import { loadDesk } from "@/features/front-office/desk";
 import { DeskSwitch } from "@/components/front-office/desk-switch";
 import { getNext14NightsTimeline } from "@/features/bookings/bookings-cabinet-queries";
 import {
   ChannelSplit,
-  KpiTile,
   NightLegend,
   NightsGrid,
   Ring,
@@ -74,7 +73,7 @@ import { lastChangePct } from "@/components/dashboard/overview-charts-math";
  *   - portfolioMetrics    → getPortfolioMetrics()
  *   - revenueByChannel    → getRevenueByChannel()
  *   - monthlyRevenueStrip → getMonthlyRevenueStrip(6)
- *   - mockOwners (top 3)  → getOwnersYtdPayouts(3)
+ *   - mockOwners (top 3)  → getOwnersYtdPayouts(5)
  *   - mockProjects        → getPortfolioProjects()
  *   - TODAY_SCHEDULE      → getTodaySchedule()
  *   - EV-07 nudge band    → getCurrentStatementNudge() (empty until
@@ -175,39 +174,43 @@ export default async function DashboardOverviewPage() {
   const canMoney = hasPermission(ctx, "finance.read");
   const firstName = ctx.appUser?.fullName?.split(/\s+/)[0] ?? "operator";
   return (
-    <>
-      <SectionHeading
-        eyebrow={`${todayBrief()} · GMT+8`}
+    <div className="role-home">
+      <PortalHeading
+        photo="villa-hillside"
         title={
           <>
-            {baliGreeting()}, <em>{firstName}.</em>
+            {baliGreeting()}, <em>{firstName}</em>
           </>
         }
-        subtitle="Your morning round, then the portfolio."
+        lead={`${todayBrief()}. Today first, then the portfolio.`}
         actions={
           <>
             {canMoney && <ExportBrief />}
             {access.checkin && (
-              <Link href="/dashboard/bookings/new" className="btn btn-primary btn-sm">
+              <Link href="/dashboard/bookings/new" className="btn btn-primary">
                 New booking
               </Link>
             )}
           </>
         }
-      />
-      <TodayBoard desk={desk} access={access} cards={["arrivals", "departures", "cleaning", "guests"]} />
+      >
+        <TodayFigures desk={desk} ids={["arrivals", "departures", "cleaning", "guests"]} />
+      </PortalHeading>
+      <div className="mt-4">
+        <TodayBoard desk={desk} access={access} />
+      </div>
       <Suspense fallback={<p className="text-[13px] text-ink-tertiary">Loading the portfolio overview…</p>}>
         <Overview withDesk={{ after: desk }} />
       </Suspense>
       {canSwitch && <DeskSwitch on />}
-    </>
+    </div>
   );
 }
 
 function ExportBrief() {
   return (
-    <a href="/dashboard/export-brief" className="btn btn-secondary btn-sm" download>
-      Export brief <DashboardIcon name="logo" width={13} height={13} />
+    <a href="/dashboard/export-brief" className="btn btn-secondary" download>
+      <Download width={16} height={16} aria-hidden /> Export brief
     </a>
   );
 }
@@ -234,12 +237,12 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
         () => getPortfolioMetrics().catch(() => null),
         () => (money ? getRevenueByChannel(1).catch(() => []) : Promise.resolve([])),
         () => (money ? getMonthlyRevenueStrip(6).catch(() => []) : Promise.resolve([])),
-        () => (money ? getOwnersYtdPayouts(3).catch(() => []) : Promise.resolve([])),
+        () => (money ? getOwnersYtdPayouts(5).catch(() => []) : Promise.resolve([])),
         () => getPortfolioProjects().catch(() => []),
         () => getTodaySchedule().catch(() => []),
         () => (money ? getCurrentStatementNudge().catch(() => null) : Promise.resolve(null)),
         () => getOperationalHealthTiles().catch(() => null),
-        () => getAgentActivity(6).catch(() => null),
+        () => getAgentActivity(5).catch(() => null),
         () => getSetupCounts().catch(() => null),
         () => getNext14NightsTimeline(todayIso, 14).catch(() => []),
         () => (money ? getYearOnYear().catch(() => null) : Promise.resolve(null)),
@@ -314,7 +317,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
     });
   }
 
-  // Cabinet-map badge counts, derived from the same live aggregates the
+  // Notes in the cabinet list, derived from the same live aggregates the
   // KPI strip + ops tiles already read — no extra fetches.
   const cabinetCounts = {
     villas: villaCount,
@@ -324,12 +327,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
     occupancyYtd: metrics?.occupancyYtd ?? 0,
     upcomingCheckIns,
     openMaintenance: opsHealth?.openMaintenance ?? 0,
-    housekeepingTurnovers: turnoversToday,
     ownerStayRequestsPending: opsHealth?.ownerStayRequestsPending ?? 0,
-    // Channel conflicts + reconciliation warnings surface in the attention
-    // feed; the cabinet map mirrors those signals at a glance.
-    channelConflicts: 0,
-    reconciliationWarnings: 0,
   };
 
   return (
@@ -358,169 +356,143 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
         />
       )}
 
-      {/* Tropical hospitality top: revenue hero + attention hero */}
-      <div
-        className={`grid gap-5 items-stretch ${money || !withDesk ? "mb-5" : ""} ${
-          withDesk || !money ? "" : "grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
-        }`}
-      >
+      <div className="bento">
         {money && (
-          <RevenueHero
-            total={monthly.length > 0 ? fmtIdrB(sixMonthTotalMinor) : null}
-            delta={monthlyDelta}
-            bars={monthly.map((m) => ({
-              label: m.monthLabel,
-              value: Number(m.amountIdrMinor),
-              display: `IDR ${fmtIdrB(m.amountIdrMinor)}`,
-            }))}
-            barsAria={`Gross booking revenue by month: ${monthly
-              .map((m) => `${m.monthLabel} IDR ${fmtIdrB(m.amountIdrMinor)}`)
-              .join(", ")}`}
-          />
+          <div className="b8">
+            <RevenueHero
+              total={monthly.length > 0 ? fmtIdrB(sixMonthTotalMinor) : null}
+              delta={monthlyDelta}
+              bars={monthly.map((m) => ({
+                label: m.monthLabel,
+                value: Number(m.amountIdrMinor),
+                display: `IDR ${fmtIdrB(m.amountIdrMinor)}`,
+              }))}
+              barsAria={`Gross booking revenue by month: ${monthly
+                .map((m) => `${m.monthLabel} IDR ${fmtIdrB(m.amountIdrMinor)}`)
+                .join(", ")}`}
+            />
+          </div>
         )}
         {!withDesk && (
-          <AttentionHero
-            pills={[
-              { text: `${arrivalsToday} ${arrivalsToday === 1 ? "arrival" : "arrivals"}` },
-              { text: `${departuresToday} ${departuresToday === 1 ? "departure" : "departures"}` },
-              ...(openMaintenance > 0 ? [{ text: `${openMaintenance} open maintenance`, warm: true }] : []),
-            ]}
-            headline={`${arrivalsToday} ${arrivalsToday === 1 ? "arrival" : "arrivals"}, ${departuresToday} ${
-              departuresToday === 1 ? "departure" : "departures"
-            }, ${turnoversToday} ${turnoversToday === 1 ? "turnover" : "turnovers"} and ${inHouseNow} in-house today.`}
-            items={attentionItems}
-            ctaHref="/dashboard/digests"
-            ctaLabel="Open daily digest"
-          />
+          <div className="b4">
+            <AttentionHero
+              pills={[
+                { text: `${arrivalsToday} ${arrivalsToday === 1 ? "arrival" : "arrivals"}` },
+                { text: `${departuresToday} ${departuresToday === 1 ? "departure" : "departures"}` },
+                ...(openMaintenance > 0 ? [{ text: `${openMaintenance} open maintenance`, warm: true }] : []),
+              ]}
+              headline={`${arrivalsToday} ${arrivalsToday === 1 ? "arrival" : "arrivals"}, ${departuresToday} ${
+                departuresToday === 1 ? "departure" : "departures"
+              }, ${turnoversToday} ${turnoversToday === 1 ? "turnover" : "turnovers"} and ${inHouseNow} in-house today.`}
+              items={attentionItems}
+              ctaHref="/dashboard/digests"
+              ctaLabel="Open daily digest"
+            />
+          </div>
         )}
-      </div>
+        <section className="soft-card b4">
+          <div className="soft-head">
+            <div>
+              <h2>Occupancy</h2>
+              <p>This year</p>
+            </div>
+            <Link href="/dashboard/bookings/calendar">Calendar</Link>
+          </div>
+          <div className="occ">
+            <Ring id="occ" pct={metrics?.occupancyYtd ?? 0} size={168} stroke={12} ariaLabel={`Occupancy year to date ${metrics?.occupancyYtd ?? 0} percent`}>
+              <div className="tx-serif text-[40px] leading-none">{metrics ? `${metrics.occupancyYtd}%` : "—"}</div>
+              <div className="mt-1.5 text-[13px] text-ink-tertiary">of nights sold</div>
+            </Ring>
+            {money &&
+              (channels.length === 0 ? (
+                <p className="soft-none">No bookings this month yet.</p>
+              ) : (
+                <div className="w-full">
+                  <p className="m-0 mb-3 text-[13px] text-ink-tertiary">Where this month&apos;s revenue comes from</p>
+                  <ChannelSplit rows={channels} />
+                </div>
+              ))}
+          </div>
+        </section>
 
-      {/* Photo KPI cards — live portfolio metrics */}
-      <div
-        className={`grid gap-5 mb-5 ${money ? "grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))]" : "grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))]"}`}
-      >
-        <PhotoKpi
-          label="Occupancy YTD"
-          value={metrics ? `${metrics.occupancyYtd}%` : "—"}
-          note={metrics && metrics.occupancyYtd > 0 ? "live · year to date" : "no bookings yet"}
-          image="/os/bali-coast.jpg"
-          href="/dashboard/bookings/calendar"
-        />
         {money && (
           <>
-            <PhotoKpi
-              label="Gross MTD"
-              value={metrics && metrics.grossMtdIdrMinor > 0n ? `IDR ${fmtIdrB(metrics.grossMtdIdrMinor)}` : "—"}
-              note="this month"
-              image="/os/villa-hillside.webp"
-              href="/dashboard/finance"
-              chip={monthlyChange === null ? null : `${monthlyChange > 0 ? "+" : ""}${monthlyChange}%`}
-            />
-            <PhotoKpi
-              label="Net to owners MTD"
-              value={metrics && metrics.netToOwnersMtdIdrMinor > 0n ? `IDR ${fmtIdrB(metrics.netToOwnersMtdIdrMinor)}` : "—"}
-              note="gross × (1 − commission)"
-              image="/os/villa-courtyard.webp"
-              href="/dashboard/owners"
-            />
+            <div className="b4">
+              <PhotoKpi
+                label="Gross this month"
+                value={metrics && metrics.grossMtdIdrMinor > 0n ? `IDR ${fmtIdrB(metrics.grossMtdIdrMinor)}` : "—"}
+                note="Stays that start this month"
+                image="/os/bali-coast.jpg"
+                href="/dashboard/finance"
+                chip={monthlyChange === null ? null : `${monthlyChange > 0 ? "+" : ""}${monthlyChange}%`}
+              />
+            </div>
+            <div className="b4">
+              <PhotoKpi
+                label="Net to owners this month"
+                value={metrics && metrics.netToOwnersMtdIdrMinor > 0n ? `IDR ${fmtIdrB(metrics.netToOwnersMtdIdrMinor)}` : "—"}
+                note="After your management fee"
+                image="/os/villa-courtyard.webp"
+                href="/dashboard/owners"
+              />
+            </div>
+            <div className="b4 figs">
+              <Figure
+                label="Average night (ADR)"
+                value={metrics && metrics.adrIdrMinor > 0n ? `IDR ${fmtIdrM(metrics.adrIdrMinor)}` : "—"}
+                note="Sold nights, this year"
+              />
+              <Figure
+                label="Per available night (RevPAR)"
+                value={metrics && metrics.revparIdrMinor > 0n ? `IDR ${fmtIdrM(metrics.revparIdrMinor)}` : "—"}
+                note="All nights, sold or empty"
+              />
+            </div>
+            <div className="b8">
+              <YearOnYearCard data={yearly} />
+            </div>
           </>
         )}
-      </div>
-
-      {money && (
-        <div className="mb-5">
-          <YearOnYearCard data={yearly} />
+        <div className={money ? "b4 figs two" : "b8 figs two"}>
+          <Figure label="Turnovers" value={opsHealth ? String(turnoversToday) : "—"} note="Today" href="/dashboard/operations/turnovers" />
+          <Figure label="Repairs" value={opsHealth ? String(openMaintenance) : "—"} note="Open" href="/dashboard/operations" />
+          <Figure label="Check-ins" value={String(upcomingCheckIns)} note="Next 14 days" href="/dashboard/front-office" />
+          <Figure label="Owner stays" value={opsHealth ? String(stayRequests) : "—"} note="To decide" href="/dashboard/owner-stays/requests" />
         </div>
-      )}
 
-      {/* Rate metrics + occupancy / channel mix */}
-      <div className="grid gap-3.5 mb-3.5 items-stretch grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))]">
-        {money && (
-          <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] content-start">
-            <KpiTile
-              label="ADR"
-              value={metrics && metrics.adrIdrMinor > 0n ? `IDR ${fmtIdrM(metrics.adrIdrMinor)}` : "—"}
-              sub="average daily rate · YTD"
-            />
-            <KpiTile
-              label="RevPAR"
-              value={metrics && metrics.revparIdrMinor > 0n ? `IDR ${fmtIdrM(metrics.revparIdrMinor)}` : "—"}
-              sub="revenue per available night · YTD"
-              spark={monthlyValues}
-              sparkLabel="Gross revenue, last six months"
-            />
-          </div>
-        )}
-        <Card className="p-5 flex flex-col gap-5">
-          <div className="text-[12px] text-ink-tertiary">{money ? "Occupancy & channel mix" : "Occupancy"}</div>
-          <div className="flex flex-wrap items-center gap-5">
-            <Ring
-              id="occ"
-              pct={metrics?.occupancyYtd ?? 0}
-              ariaLabel={`Occupancy year to date ${metrics?.occupancyYtd ?? 0} percent`}
-            >
-              <div className="text-[26px] font-medium tracking-[-0.03em] leading-none">
-                {metrics ? `${metrics.occupancyYtd}%` : "—"}
-              </div>
-              <div className="text-[11px] text-ink-tertiary mt-1">occupied YTD</div>
-            </Ring>
-            <div className="flex-1 min-w-[min(100%,160px)]">
-              {!money ? (
-                <p className="text-[13px] text-ink-tertiary m-0">Share of nights sold this year.</p>
-              ) : channels.length === 0 ? (
-                <p className="text-[13px] text-ink-tertiary m-0">No bookings this month yet.</p>
-              ) : (
-                <ChannelSplit rows={channels} />
-              )}
-            </div>
-          </div>
-          <Link href="/dashboard/digests" className="inline-flex items-center min-h-[44px] text-[13px] text-accent hover:underline">
-            Daily digest
-          </Link>
-        </Card>
-      </div>
-
-      {/* Cross-cabinet attention queue — streamed behind <Suspense> so a slow
-          feed never blocks the page shell or the post-login redirect. */}
-      <div className="mb-3.5">
-        <Suspense fallback={<AttentionFeedSkeleton />}>
-          <AttentionFeedSection />
-        </Suspense>
-      </div>
-
-      {/* Next 14 nights + today's arrivals / departures */}
-      <div
-        className={`grid grid-cols-1 gap-3.5 mb-3.5 items-start ${withDesk ? "" : "xl:grid-cols-[1.25fr_1fr]"}`}
-      >
-        <Card className="p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <section className="soft-card b8">
+          <div className="soft-head">
             <div>
-              <h2 className="text-[16px] font-medium m-0">Next 14 nights</h2>
-              <div className="text-[12px] text-ink-tertiary mt-0.5">
-                {timeline.length > 8 ? `First 8 of ${timeline.length} villas` : "Booked nights per villa"}
-              </div>
+              <h2>Next <em>14 nights</em></h2>
+              <p>{timeline.length > 8 ? `First 8 of ${timeline.length} villas` : "Booked nights by villa"}</p>
             </div>
-            <NightLegend />
+            <Link href="/dashboard/bookings/calendar">Open calendar</Link>
           </div>
-          <div className="mt-4 overflow-x-auto">
+          <div className="overflow-x-auto">
             {timeline.length === 0 ? (
-              <p className="text-[13px] text-ink-tertiary m-0">No villas configured yet.</p>
+              <p className="soft-none">No villas yet.</p>
             ) : (
               <div className="min-w-[560px]">
                 <NightsGrid timeline={timeline} startIso={todayIso} />
               </div>
             )}
           </div>
-          <Link href="/dashboard/bookings/calendar" className="inline-block mt-3 text-[13px] text-accent hover:underline">
-            Open calendar
-          </Link>
-        </Card>
+          <div className="mt-auto pt-4"><NightLegend /></div>
+        </section>
+        {/* Streamed on its own, so a slow source never blocks the page. */}
+        <div className="b4">
+          <Suspense fallback={<AttentionFeedSkeleton />}>
+            <AttentionFeedSection />
+          </Suspense>
+        </div>
 
         {!withDesk && (
-          <Card padding="none" overflowHidden>
-            <div className="px-5 py-4 flex items-center">
-              <h2 className="text-[16px] font-medium m-0">Arrivals &amp; departures</h2>
-              <span className="ml-auto text-[12px] text-ink-tertiary">Today</span>
+          <section className="soft-card">
+            <div className="soft-head">
+              <div>
+                <h2>Arrivals and departures</h2>
+                <p>Today</p>
+              </div>
             </div>
             {schedule.length === 0 ? (
               <p className="px-5 pb-5 text-[13px] text-ink-tertiary m-0">
@@ -563,154 +535,115 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
                 </tbody>
               </table>
             )}
-          </Card>
+          </section>
         )}
-      </div>
 
-      {/* Operational health — live counts */}
-      <div className="grid grid-cols-2 min-[900px]:grid-cols-4 gap-3 mb-3.5">
-        <KpiTile
-          label="Turnovers today"
-          value={opsHealth ? String(opsHealth.housekeepingTurnoversToday) : "—"}
-          sub="housekeeping"
-        />
-        <KpiTile
-          label="Open maintenance"
-          value={opsHealth ? String(opsHealth.openMaintenance) : "—"}
-          sub="ops cabinet · live"
-        />
-        <KpiTile label="Upcoming check-ins" value={String(upcomingCheckIns)} sub="next 14 days" />
-        <KpiTile
-          label="Owner stay requests"
-          value={opsHealth ? String(opsHealth.ownerStayRequestsPending) : "—"}
-          sub="awaiting decision"
-        />
-      </div>
-
-      {/* Owners · AI agents · quick actions + digests */}
-      <div className={`grid grid-cols-1 md:grid-cols-2 gap-3.5 mb-3.5 items-start ${money ? "xl:grid-cols-3" : ""}`}>
         {money && (
-          <Card className="p-5">
-            <h3 className="text-[16px] font-medium m-0">Owners · YTD payouts</h3>
-            <div className="text-[12px] text-ink-tertiary mt-0.5">USD-equivalent · top {owners.length}</div>
+          <section className="soft-card b6">
+            <div className="soft-head">
+              <div>
+                <h2>Owners</h2>
+                <p>Paid out this year, in US dollars</p>
+              </div>
+              <Link href="/dashboard/owners">View all</Link>
+            </div>
             {owners.length === 0 ? (
-              <p className="mt-3.5 text-[13px] text-ink-tertiary m-0">No owner payouts yet.</p>
+              <p className="soft-none">No owner payouts yet.</p>
             ) : (
-              <ul className="clean mt-3.5">
+              <ul className="soft-list">
                 {owners.map((o) => (
-                  <li key={o.ownerId} className="py-2.5">
-                    <span
-                      aria-hidden="true"
-                      className="w-8 h-8 rounded-full text-white flex items-center justify-center text-[11px] font-semibold shrink-0"
-                      style={{ background: "linear-gradient(135deg, var(--accent), var(--gold))" }}
-                    >
-                      {initialsOf(o.name)}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[13px] font-medium">{o.name}</div>
-                      <div className="text-[11px] text-ink-tertiary">
+                  <li key={o.ownerId}>
+                    <span className="tile round" aria-hidden>{initialsOf(o.name)}</span>
+                    <span className="t">
+                      <b>{o.name}</b>
+                      <small>
                         {o.villasCount} {o.villasCount === 1 ? "villa" : "villas"}
-                        {o.projectName ? ` · ${o.projectName.replace(/^\[DEMO\] /, "")}` : ""}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[13px] font-medium">{fmtUsdK(o.payoutUsdMinor)}</div>
-                      <div className="text-[11px] text-ink-tertiary">{o.yieldPct}% net</div>
-                    </div>
+                        {o.projectName ? `, ${o.projectName.replace(/^\[DEMO\] /, "")}` : ""}
+                      </small>
+                    </span>
+                    <span className="r">
+                      <b>{fmtUsdK(o.payoutUsdMinor)}</b>
+                      <small>{o.yieldPct}% net</small>
+                    </span>
                   </li>
                 ))}
               </ul>
             )}
-          </Card>
+          </section>
         )}
-        <AgentActivityCard activity={agents ?? { rows: [], activeAgents: 0, costMinorUsd: 0n }} />
-        <div className="flex flex-col gap-3.5">
-          <QuickActions />
-          {/* DAILY-DIGEST-SPRINT-1 P4.4 — Recent digests tile. */}
-          <RecentDigestsTile basePath="/dashboard/digests" />
+        <div className={money ? "b6" : undefined}>
+          <AgentActivityCard activity={agents ?? { rows: [], activeAgents: 0, costMinorUsd: 0n }} />
         </div>
-      </div>
+        <RecentDigestsTile product="management" basePath="/dashboard/digests" />
 
-      {/* Portfolio table — live */}
-      <Card padding="none" overflowHidden>
-        <div className="px-5 py-4 flex items-center border-b border-line-soft">
-          <h2 className="display-md">
-            Portfolio · {projectCount} {projectCount === 1 ? "project" : "projects"}
-          </h2>
-          <span className="mono ml-auto text-[11px] text-ink-3">
-            {villaCount} VILLAS · {projectCount}{" "}
-            {projectCount === 1 ? "PROJECT" : "PROJECTS"}
-          </span>
-        </div>
-        {portfolio.length === 0 ? (
-          <p className="empty-note">
-            No villa-style projects yet. Seed a project + villas to populate.
-          </p>
-        ) : (
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Project</th>
-                <th scope="col">Area</th>
-                <th scope="col" className="num">Villas</th>
-                <th scope="col">Model</th>
-                <th scope="col" className="num">Occ. YTD</th>
-                {money && <th scope="col" className="num">ADR (IDR M)</th>}
-                {money && <th scope="col" className="num">YTD revenue</th>}
-              </tr>
-            </thead>
-            <tbody>
+        <QuickActions />
+
+        <section className="soft-card">
+          <div className="soft-head">
+            <div>
+              <h2>Your <em>portfolio</em></h2>
+              <p>
+                {projectCount} {projectCount === 1 ? "project" : "projects"}, {villaCount} {villaCount === 1 ? "villa" : "villas"}
+              </p>
+            </div>
+            <Link href="/dashboard/projects">All projects</Link>
+          </div>
+          {portfolio.length === 0 ? (
+            <p className="soft-none">No projects with villas yet.</p>
+          ) : (
+            <ul className="folio">
               {portfolio.map((p) => (
-                <tr key={p.projectId}>
-                  <td>
-                    <span className="serif text-[15px]">
-                      {p.projectName.replace(/^\[DEMO\] /, "")}
-                    </span>
-                  </td>
-                  <td className="text-ink-3">{p.location}</td>
-                  <td className="num">{p.villasCount}</td>
-                  <td>
-                    <HandoffBadge>{p.managementModel}</HandoffBadge>
-                  </td>
-                  <td className="num">{p.occYtdPct}%</td>
-                  {money && <td className="num">{fmtIdrM(p.adrIdrMinor)}</td>}
+                <li key={p.projectId}>
+                  <div className="who">
+                    <b>{p.projectName.replace(/^\[DEMO\] /, "")}</b>
+                    <small>
+                      <MapPin width={14} height={14} aria-hidden />
+                      {p.location}, {p.villasCount} {p.villasCount === 1 ? "villa" : "villas"}, {String(humanize(p.managementModel)).toLowerCase()}
+                    </small>
+                  </div>
+                  <div className="occ-bar">
+                    <span>Occupancy <b>{p.occYtdPct}%</b></span>
+                    <i aria-hidden><u style={{ width: `${Math.min(100, p.occYtdPct)}%` }} /></i>
+                  </div>
                   {money && (
-                    <td className="num text-ink font-medium">
-                      IDR {fmtIdrB(p.ytdRevenueIdrMinor)}
-                    </td>
+                    <>
+                      <div className="num"><small>Average night</small><b>IDR {fmtIdrM(p.adrIdrMinor)}</b></div>
+                      <div className="num"><small>Revenue this year</small><b>IDR {fmtIdrB(p.ytdRevenueIdrMinor)}</b></div>
+                    </>
                   )}
-                </tr>
+                </li>
               ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+            </ul>
+          )}
+        </section>
 
-      {/* Cabinet map — mgmt-workspace.html §05: every cabinet with live
-          badge counts, the hub at the foot of the operator's first screen. */}
-      <div className="mt-3.5">
         <CabinetMap counts={cabinetCounts} />
-      </div>
 
-      {/* Statement nudge — empty state until STATEMENT-1 ships the schema */}
-      {nudge && money ? (
-        <div className="mt-6 px-5 py-3.5 border border-dashed border-line rounded-xl flex items-center gap-3.5 text-[13px] text-ink-3">
-          <span className="badge badge-gold ">Next</span>
-          <span>
-            Owner statement for{" "}
-            <strong className="text-ink">
-              {nudge.ownerName} · {nudge.villaCode} · {nudge.monthLabel}
-            </strong>{" "}
-            awaits your sign-off before auto-sending on {showDate(nudge.autoSendAt)}.
-          </span>
-          <Link
-            href={`/dashboard/finance/statements/${nudge.statementId}`}
-            className="btn btn-terra btn-sm ml-auto"
-          >
-            Open statement
-          </Link>
-        </div>
-      ) : null}
+        {nudge && money ? (
+          <div className="next-step">
+            <div>
+              <h2>{nudge.ownerName}, <em>{nudge.villaCode}</em></h2>
+              <p>
+                The statement for {nudge.monthLabel} waits for your sign-off. It is sent automatically on {showDate(nudge.autoSendAt)}.
+              </p>
+            </div>
+            <Link href={`/dashboard/finance/statements/${nudge.statementId}`}>
+              Open statement
+            </Link>
+          </div>
+        ) : null}
+      </div>
     </>
   );
+}
+
+function Figure({ label, value, note, href }: { label: string; value: string; note: string; href?: string }) {
+  const body = (
+    <>
+      <span className="k">{label}{href && <ArrowUpRight width={16} height={16} aria-hidden />}</span>
+      <span className="v">{value}</span>
+      <span className="s">{note}</span>
+    </>
+  );
+  return href ? <Link href={href} className="fig">{body}</Link> : <div className="fig">{body}</div>;
 }

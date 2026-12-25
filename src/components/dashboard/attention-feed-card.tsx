@@ -1,102 +1,57 @@
 import Link from "next/link";
-import type {
-  AttentionFeed,
-  AttentionSeverity,
-  AttentionSource,
-} from "@/features/dashboard/attention-feed";
+import { CalendarHeart, Check, CircleAlert, FileText, Landmark, RadioTower, type LucideIcon } from "lucide-react";
+import type { AttentionFeed, AttentionItem, AttentionSource } from "@/features/dashboard/attention-feed";
 
-/** Maps severity → the `.attn-card` urgency edge class (workspace.css). */
-const SEV_CLASS: Record<AttentionSeverity, string> = {
-  critical: "is-critical",
-  high: "is-high",
-  medium: "is-medium",
+const SOURCE: Record<AttentionSource, { icon: LucideIcon; label: string }> = {
+  statement: { icon: FileText, label: "Finance" },
+  sla_breach: { icon: CircleAlert, label: "Operations" },
+  owner_stay: { icon: CalendarHeart, label: "Owner stays" },
+  channel_conflict: { icon: RadioTower, label: "Channels" },
+  capital_call: { icon: Landmark, label: "Capital" },
 };
+const SHOWN = 4;
 
-/** Glyph rendered in the card's icon tile — one per source, mirroring the
- *  mockup's `!` / `$` / `⏱` / `⌕` / `★` cabinet symbols. */
-const SOURCE_GLYPH: Record<AttentionSource, string> = {
-  statement: "$",
-  sla_breach: "!",
-  owner_stay: "⌕",
-  channel_conflict: "⇄",
-  capital_call: "$",
-};
-
-const SOURCE_LABEL: Record<AttentionSource, string> = {
-  statement: "Finance",
-  sla_breach: "Operations",
-  owner_stay: "Owner stays",
-  channel_conflict: "Channels",
-  capital_call: "Capital",
-};
-
-/**
- * Overview "needs attention" feed — the cross-cabinet, urgency-sorted action
- * queue (mgmt-workspace.html §02). Each item renders as an `.attn-card` with
- * a severity-coloured left edge (critical → danger, high → warn, medium →
- * terra), an icon tile, title + meta, source tag and a drill arrow.
- * Purely presentational; data from `getAttentionFeed()`.
- */
-export function AttentionFeedCard({ feed }: { feed: AttentionFeed }) {
+const Row = ({ item }: { item: AttentionItem }) => {
+  const { icon: Icon, label } = SOURCE[item.source];
   return (
-    <section aria-label="Needs attention">
-      <div className="flex items-baseline gap-2.5 mb-3">
-        <h2 className="display-md">
-          {feed.total > 0 ? (
-            <>
-              <em>
-                {feed.total} {feed.total === 1 ? "item" : "items"}
-              </em>{" "}
-              need attention
-            </>
-          ) : (
-            "Needs attention"
-          )}
-        </h2>
-        {feed.total > 0 ? (
-          <span className="mono ml-auto text-[10.5px] text-ink-3">
-            {feed.counts.critical > 0
-              ? `${feed.counts.critical} critical`
-              : `${feed.total} open`}
-          </span>
-        ) : (
-          <span className="mono ml-auto text-[10.5px] text-ink-3">
-            ALL CLEAR
-          </span>
-        )}
-      </div>
+    <li>
+      <Link href={item.href}>
+        <span className="tile" data-tone={item.severity === "critical" ? "danger" : "warn"} aria-hidden><Icon width={17} height={17} /></span>
+        <span className="t">
+          <b>{item.title}</b>
+          <small>{label}. {item.detail}</small>
+        </span>
+      </Link>
+    </li>
+  );
+};
 
-      {feed.items.length === 0 ? (
-        <p className="empty-note card px-5">
-          Nothing needs your attention right now — no disputes, SLA breaches,
-          pending owner-stay requests, channel conflicts, or unpaid capital
-          calls.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-2.5">
-          {feed.items.map((item) => (
-            <Link
-              key={item.key}
-              href={item.href}
-              className={`attn-card ${SEV_CLASS[item.severity]}`}
-            >
-              <span className="attn-ico" aria-hidden>
-                {SOURCE_GLYPH[item.source]}
-              </span>
-              <span className="attn-body">
-                <span className="attn-ti">{item.title}</span>
-                <span className="attn-meta">
-                  <span>{SOURCE_LABEL[item.source]}</span>
-                  <span className="sep">·</span>
-                  <span className="truncate">{item.detail}</span>
-                </span>
-              </span>
-              <span className="attn-arrow" aria-hidden>
-                →
-              </span>
-            </Link>
-          ))}
+/** What waits for a decision across all sections, most urgent first. */
+export function AttentionFeedCard({ feed }: { feed: AttentionFeed }) {
+  const { items, counts, total } = feed;
+  return (
+    <section className="soft-card h-full" aria-label="Needs attention">
+      <div className="soft-head">
+        <div>
+          <h2>Needs <em>attention</em></h2>
+          <p>{total === 0 ? "All clear" : `${total} open${counts.critical > 0 ? `, ${counts.critical} urgent` : ""}`}</p>
         </div>
+      </div>
+      {items.length === 0 ? (
+        <div className="soft-clear">
+          <span className="tile" data-tone="ok" aria-hidden><Check width={18} height={18} /></span>
+          <p>No disputes, late tasks, stay requests, channel conflicts or unpaid capital calls.</p>
+        </div>
+      ) : (
+        <>
+          <ul className="soft-list">{items.slice(0, SHOWN).map((i) => <Row key={i.key} item={i} />)}</ul>
+          {items.length > SHOWN && (
+            <details className="soft-more">
+              <summary>Show {items.length - SHOWN} more</summary>
+              <ul className="soft-list">{items.slice(SHOWN).map((i) => <Row key={i.key} item={i} />)}</ul>
+            </details>
+          )}
+        </>
       )}
     </section>
   );

@@ -121,6 +121,7 @@ export async function getPortfolioMetrics(): Promise<PortfolioMetrics> {
         SELECT SUM(${GROSS_USD_B})::text FROM bookings b, mt
          WHERE b.status IN ('confirmed','checked_in','checked_out')
            AND b.check_in >= mt.month_start
+           AND b.check_in < (mt.month_start + interval '1 month')::date
            AND b.organization_id = ${orgId}
       ), '0') AS revenue_mtd_usd
   `);
@@ -244,6 +245,7 @@ export async function getRevenueByChannel(monthsBack = 1): Promise<ChannelMixRow
          WHERE b.status IN ('confirmed','checked_in','checked_out')
            AND b.organization_id = ${orgId}
            AND b.check_in >= (date_trunc('month', (now() AT TIME ZONE 'Asia/Makassar')::date) - (${monthsBack - 1} || ' months')::interval)::date
+           AND b.check_in < (date_trunc('month', (now() AT TIME ZONE 'Asia/Makassar')::date) + interval '1 month')::date
          GROUP BY 1
          ORDER BY SUM(${GROSS_USD_B}) DESC NULLS LAST
          LIMIT 6
@@ -284,6 +286,7 @@ export async function getMonthlyRevenueStrip(months = 6): Promise<MonthlyRevenue
          WHERE b.status IN ('confirmed','checked_in','checked_out')
            AND b.organization_id = ${orgId}
            AND b.check_in >= (date_trunc('month', (now() AT TIME ZONE 'Asia/Makassar')::date) - (${months - 1} || ' months')::interval)::date
+           AND b.check_in < (date_trunc('month', (now() AT TIME ZONE 'Asia/Makassar')::date) + interval '1 month')::date
          GROUP BY 1
          ORDER BY 1 ASC
       `);

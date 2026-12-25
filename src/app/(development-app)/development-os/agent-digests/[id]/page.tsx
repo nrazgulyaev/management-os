@@ -22,7 +22,7 @@ export default async function DevDigestDetailPage({
   }
   const { id } = await params;
   notFoundUnlessUuid(id);
-  const digest = await getDigestByIdForCurrentUser(id);
+  const digest = await getDigestByIdForCurrentUser(id, "development");
   if (!digest) notFound();
 
   const ctx = await getCurrentUserContext();

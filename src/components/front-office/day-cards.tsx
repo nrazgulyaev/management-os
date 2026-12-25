@@ -12,6 +12,9 @@ export function DayCards({ desk, ids }: { desk: Desk; ids: DeskSectionId[] }) {
           <a key={id} href={`#desk-${id}`} className="day-card">
             <span className="k">{c.label}</span>
             <span className="v">{c.failed && c.total === 0 ? "?" : c.total}</span>
+            <span className="mix" aria-hidden>
+              {c.parts.map((p) => <i key={p.text} data-tone={p.tone} style={{ flex: p.n }} />)}
+            </span>
             <span className="parts">
               {c.failed && c.total === 0 ? (
                 <span className="part">Could not be loaded</span>

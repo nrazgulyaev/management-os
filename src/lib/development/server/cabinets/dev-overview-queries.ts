@@ -87,6 +87,94 @@ export async function getActiveProjectsRollup(): Promise<OverviewProjectRow[]> {
   }));
 }
 
+export interface ProjectProgressRow {
+  projectId: string;
+  location: string;
+  photoUrl: string | null;
+  /** Share of planned working days that is done, 0 to 100. Null: no tasks yet. */
+  donePct: number | null;
+  /** The task in progress that has to finish first. */
+  currentTask: string | null;
+  lateTasks: number;
+  /** Last planned finish in the schedule, else the target handover date. */
+  finish: string | null;
+}
+
+/** How far each building project is, from its schedule. */
+export async function getProjectProgress(): Promise<ProjectProgressRow[]> {
+  const orgId = await requireOrgId();
+  const db = getDb();
+  if (!db) return [];
+  type Raw = {
+    id: string; location: string; photo: string | null; done_pct: string | null; current_task: string | null; late: string; finish: string | null;
+  };
+  const rows = await db.execute<Raw>(sql`
+    SELECT p.id::text AS id, p.location, p.hero_image_url AS photo,
+           t.done_pct::text AS done_pct, t.current_task, COALESCE(t.late, 0)::text AS late,
+           COALESCE(t.finish, p.target_handover_date)::text AS finish
+      FROM projects p
+      LEFT JOIN LATERAL (
+        SELECT round(sum((k.planned_finish - k.planned_start + 1)
+                         * CASE WHEN k.status = 'completed' THEN 100 ELSE COALESCE(k.progress_percentage, 0) END)
+                     / sum(k.planned_finish - k.planned_start + 1)) AS done_pct,
+               (array_agg(k.name ORDER BY k.planned_finish) FILTER (WHERE k.status = 'in_progress'))[1] AS current_task,
+               count(*) FILTER (WHERE k.status <> 'completed' AND k.planned_finish < (now() AT TIME ZONE 'Asia/Makassar')::date) AS late,
+               max(k.planned_finish) AS finish
+          FROM project_tasks k
+          JOIN work_packages w ON w.id = k.work_package_id
+         WHERE w.project_id = p.id AND k.organization_id = ${orgId} AND k.status <> 'cancelled'
+      ) t ON true
+     WHERE p.organization_id = ${orgId}
+       AND p.status IN ('active','planning','under_construction','managed')
+  `);
+  return rowsOf<Raw>(rows).map((r) => ({
+    projectId: r.id,
+    location: r.location,
+    photoUrl: r.photo,
+    donePct: r.done_pct === null ? null : Number(r.done_pct),
+    currentTask: r.current_task,
+    lateTasks: Number(r.late),
+    finish: r.finish,
+  }));
+}
+
+export interface UpcomingTaskRow {
+  taskId: string;
+  name: string;
+  projectName: string;
+  projectSlug: string;
+  /** What happens on `date`. */
+  event: "starts" | "due" | "late";
+  date: string;
+  start: string;
+  finish: string;
+}
+
+/** Unfinished work that starts or has to finish within `days`, late work first. */
+export async function getUpcomingTasks(days = 30, limit = 5): Promise<UpcomingTaskRow[]> {
+  const orgId = await requireOrgId();
+  const db = getDb();
+  if (!db) return [];
+  type Raw = { id: string; name: string; project_name: string; slug: string; event: UpcomingTaskRow["event"]; date: string; start: string; finish: string };
+  const rows = await db.execute<Raw>(sql`
+    WITH today AS (SELECT (now() AT TIME ZONE 'Asia/Makassar')::date AS d)
+    SELECT k.id::text AS id, k.name, p.name AS project_name, p.slug,
+           CASE WHEN k.planned_finish < today.d THEN 'late'
+                WHEN k.status IN ('planned','ready_to_start') AND k.planned_start >= today.d THEN 'starts' ELSE 'due' END AS event,
+           (CASE WHEN k.status IN ('planned','ready_to_start') AND k.planned_start >= today.d THEN k.planned_start ELSE k.planned_finish END)::text AS date,
+           k.planned_start::text AS start, k.planned_finish::text AS finish
+      FROM project_tasks k
+      CROSS JOIN today
+      JOIN work_packages w ON w.id = k.work_package_id
+      JOIN projects p ON p.id = w.project_id AND p.organization_id = ${orgId}
+     WHERE k.organization_id = ${orgId} AND k.status NOT IN ('completed','cancelled')
+       AND (CASE WHEN k.status IN ('planned','ready_to_start') AND k.planned_start >= today.d THEN k.planned_start ELSE k.planned_finish END) <= today.d + ${days}::int
+     ORDER BY date, k.name
+     LIMIT ${limit}
+  `);
+  return rowsOf<Raw>(rows).map((r) => ({ taskId: r.id, name: r.name, projectName: r.project_name, projectSlug: r.slug, event: r.event, date: r.date, start: r.start, finish: r.finish }));
+}
+
 export interface TeamRosterRow {
   userId: string;
   fullName: string;

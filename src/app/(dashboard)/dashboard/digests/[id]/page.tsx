@@ -21,7 +21,7 @@ export default async function MgmtDigestDetailPage({
   }
   const { id } = await params;
   notFoundUnlessUuid(id);
-  const digest = await getDigestByIdForCurrentUser(id);
+  const digest = await getDigestByIdForCurrentUser(id, "management");
   if (!digest) notFound();
 
   // Super_admin gets a deep link to the source run. Resolve the

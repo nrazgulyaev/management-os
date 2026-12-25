@@ -17,27 +17,15 @@ export async function AttentionFeedSection() {
   return <AttentionFeedCard feed={feed} />;
 }
 
-/** Skeleton shown while the feed streams (matches the attn-card layout). */
+/** Shown while the feed streams. */
 export function AttentionFeedSkeleton() {
   return (
-    <section aria-label="Needs attention" aria-busy>
-      <div className="flex items-baseline gap-2.5 mb-3">
-        <h2 className="display-md">Needs attention</h2>
-        <span className="mono ml-auto text-[10.5px] text-ink-3">LOADING…</span>
-      </div>
-      <div className="flex flex-col gap-2.5">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="attn-card is-medium">
-            <span className="attn-ico bg-muted" aria-hidden />
-            <span className="attn-body">
-              <span className="h-3 w-2/3 rounded bg-muted animate-pulse" />
-              <span className="h-2.5 w-1/2 rounded bg-muted animate-pulse" />
-            </span>
-            <span className="attn-arrow" aria-hidden>
-              →
-            </span>
-          </div>
-        ))}
+    <section className="soft-card h-full" aria-label="Needs attention" aria-busy>
+      <div className="soft-head">
+        <div>
+          <h2>Needs <em>attention</em></h2>
+          <p>Loading…</p>
+        </div>
       </div>
     </section>
   );

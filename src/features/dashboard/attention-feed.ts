@@ -1,4 +1,5 @@
 import "server-only";
+import { showDate } from "@/lib/display";
 
 import { unstable_cache } from "next/cache";
 import { sql } from "drizzle-orm";
@@ -107,7 +108,7 @@ async function statementItems(organizationId: string): Promise<AttentionItem[]> 
       source: "statement" as const,
       severity: disputed ? ("critical" as const) : ("high" as const),
       title: disputed ? `Statement disputed · ${r.code}` : `Statement awaiting sign-off · ${r.code}`,
-      detail: disputed ? `Owner raised a dispute — ${who}` : `Past auto-send deadline — ${who}`,
+      detail: disputed ? `Owner raised a dispute: ${who}` : `Past auto-send deadline: ${who}`,
       href: `/dashboard/finance/statements/${r.id}`,
       occurredAt: r.disputed_at ?? r.auto_ack_at,
     };
@@ -147,8 +148,8 @@ async function slaBreachItems(organizationId: string): Promise<AttentionItem[]> 
     source: "sla_breach" as const,
     // p0/p1 tickets are the urgent end of the SLA scale.
     severity: r.severity === "p0" || r.severity === "p1" ? ("critical" as const) : ("high" as const),
-    title: `SLA breach · ${r.code}`,
-    detail: `${r.title.replace(/^\[DEMO\d?\] /, "")}${r.villa_code ? ` · ${r.villa_code}` : ""} · ${r.severity}`,
+    title: `Repair is late · ${r.code}`,
+    detail: `${r.title.replace(/^\[DEMO\d?\] /, "")}${r.villa_code ? ` · ${r.villa_code}` : ""}`,
     href: `/dashboard/operations/maintenance/${r.ticket_id}`,
     occurredAt: r.breached_at,
   }));
@@ -189,7 +190,7 @@ async function ownerStayItems(organizationId: string): Promise<AttentionItem[]> 
     source: "owner_stay" as const,
     severity: "medium" as const,
     title: "Owner-stay request",
-    detail: `${(r.owner_name ?? "Owner").replace(/^\[DEMO\d?\] /, "")}${r.villa_code ? ` · ${r.villa_code}` : ""} · ${r.start}→${r.finish}`,
+    detail: `${(r.owner_name ?? "Owner").replace(/^\[DEMO\d?\] /, "")}${r.villa_code ? ` · ${r.villa_code}` : ""} · ${showDate(r.start)} to ${showDate(r.finish)}`,
     href: `/dashboard/owner-stays/requests/${r.id}`,
     occurredAt: r.created_at,
   }));

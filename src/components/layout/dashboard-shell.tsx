@@ -6,12 +6,10 @@ import { DashboardMobileNav, DashboardSectionTabs, DashboardSidebar } from "@/co
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { countUnreadForCurrentUser } from "@/features/notifications/services";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
-import { canUseAppSwitcher } from "@/features/auth/products-access";
 import { getCurrentOrgTrial } from "@/features/billing/trial-services";
 import { TrialBanner } from "@/components/billing/trial-banner";
 import { PastDueBanner } from "@/components/billing/past-due-banner";
 import { QuickAdd } from "@/components/dashboard/quick-add";
-import { AppSwitcher } from "./app-switcher";
 import { AppMain } from "@/components/layout/app-main";
 import { humaniseRole } from "@/lib/role-display";
 
@@ -37,9 +35,8 @@ const QUICK_ADD = [
  *   - countUnreadForCurrentUser()    → bell badge
  *   - getCurrentOrgTrial()           → TrialBanner above topbar
  *
- * Cross-product navigation lives in `AppSwitcher` (Mgmt ↔ Dev),
- * mounted in the topbar's `actions` slot. Product gating is enforced
- * upstream by `enforceProductAccess("mgmt")` in the layout.
+ * Development OS is a separate system: nothing here links to it. Product
+ * gating is enforced upstream by `enforceProductAccess("mgmt")` in the layout.
  *
  * Below 900px the rail hides and `DashboardMobileNav` takes over.
  *
@@ -68,8 +65,6 @@ export async function DashboardShell({
   const trial: Awaited<ReturnType<typeof getCurrentOrgTrial>> =
     trialRes.status === "fulfilled" ? trialRes.value : null;
 
-  // Only the main admin of a dual-product (mgmt + dev) org gets the switcher.
-  const canSwitch = await canUseAppSwitcher().catch(() => false);
 
   // Stage 10 — pull a display name + role for the topbar user chip.
   // Always safe; falls back to demo values when DB / auth isn't wired.
@@ -109,7 +104,6 @@ export async function DashboardShell({
             <>
               <QuickAdd items={quickAdd} />
               <CompanySwitcher />
-              {canSwitch ? <AppSwitcher /> : null}
             </>
           }
         />

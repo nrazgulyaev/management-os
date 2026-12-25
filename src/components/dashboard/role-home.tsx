@@ -46,6 +46,15 @@ export async function DeskSection({ desk, access, only }: { desk: Promise<Desk>;
   return <DeskBoard desk={data} access={access} only={only} />;
 }
 
+/** Today in figures, on the photo of the page heading. */
+export function TodayFigures({ desk, ids }: { desk: Promise<Desk>; ids: DeskSectionId[] }) {
+  return (
+    <Suspense fallback={<DayCardsSkeleton n={ids.length} />}>
+      <TodayCards desk={desk} ids={ids} />
+    </Suspense>
+  );
+}
+
 async function TodayCards({ desk, ids }: { desk: Promise<Desk>; ids: DeskSectionId[] }) {
   const data = await desk.catch(() => null);
   return data && <DayCards desk={data} ids={ids} />;
@@ -61,13 +70,10 @@ export async function WeekSection({ after }: { after: Promise<unknown> }) {
   return week ? <WeekBoard week={week} /> : <p role="alert" className="mb-6 text-[14px] text-danger">The next 7 days could not be loaded.</p>;
 }
 
-/** Today in figures, then the lists, then the week. */
-export function TodayBoard({ desk, access, cards, only }: { desk: Promise<Desk>; access: DeskAccess; cards: DeskSectionId[]; only?: DeskSectionId[] }) {
+/** Today's lists, then the week. */
+export function TodayBoard({ desk, access, only }: { desk: Promise<Desk>; access: DeskAccess; only?: DeskSectionId[] }) {
   return (
     <>
-      <Suspense fallback={<DayCardsSkeleton n={cards.length} />}>
-        <TodayCards desk={desk} ids={cards} />
-      </Suspense>
       <Suspense fallback={<DeskSkeleton />}>
         <DeskSection desk={desk} access={access} only={only} />
       </Suspense>
@@ -120,6 +126,7 @@ export function RoleHomePage({
           </Link>
         ))}
       >
+        {desk && <TodayFigures desk={desk} ids={visible.slice(0, 4)} />}
         {stock && (
           <Suspense fallback={null}>
             <StockFigures stock={stock} />
@@ -127,7 +134,7 @@ export function RoleHomePage({
         )}
       </PortalHeading>
       <div className="mt-5">
-        {desk && <TodayBoard desk={desk} access={narrow} cards={visible.slice(0, 4)} only={visible} />}
+        {desk && <TodayBoard desk={desk} access={narrow} only={visible} />}
         {stock && (
           <Suspense fallback={<p className="text-[14px] text-ink-tertiary">Loading stock…</p>}>
             <StockLists stock={stock} />

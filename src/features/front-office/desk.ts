@@ -17,6 +17,7 @@ import { listArrivals, listDepartures } from "./services";
 import { listVillaCleaning, type VillaCleaning } from "./readiness-services";
 import { notReady } from "./desk-pure";
 import { listGuestTips } from "./guest-tips";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 
 /**
  * The manager's morning round on /dashboard. Composes the existing readers; a
@@ -69,7 +70,12 @@ export async function loadDesk(organizationId: string, access: DeskAccess, now =
   );
 
   const coming = (arrivals ?? []).filter((a) => a.bookingStatus !== "checked_in").map((a) => a.bookingId);
-  const tips = (await q("guestTips", () => listGuestTips(organizationId, coming))()) ?? {};
+  const villaIds = [...new Set([...(arrivals ?? []), ...(departures ?? []), ...(cleaning ?? [])].map((r) => r.villaId))];
+  const [tipRows, photoRows] = await Promise.all([
+    q("guestTips", () => listGuestTips(organizationId, coming))(),
+    q("photos", () => getVillaHeroUrls(villaIds))(),
+  ]);
+  const tips = tipRows ?? {};
 
   const cleaningByVilla = new Map((cleaning ?? []).map((c) => [c.villaId, c]));
   const today = baliDate(now);
@@ -106,6 +112,8 @@ export async function loadDesk(organizationId: string, access: DeskAccess, now =
 
   return {
     today,
+    /** Villa id to its main photo. A villa without one is absent. */
+    photos: photoRows ?? {},
     checkinTime: policy?.checkinTime ?? null,
     staff: staff ?? [],
     staffFailed: access.assign && staff === null,

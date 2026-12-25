@@ -34,19 +34,19 @@ export const LANDING_ROLE_META: Record<
 > = {
   pm: {
     label: "PM",
-    lens: "Schedule, cost variance and site blockers across the portfolio.",
+    lens: "Risks and cost warnings across your projects.",
   },
   cfo: {
     label: "CFO",
-    lens: "Cash, receivables, payables and burn — cost anomaly leads the feed.",
+    lens: "Cost warnings first, then the open risks.",
   },
   warehouse: {
     label: "Warehouse",
-    lens: "Inbound deliveries, stock alerts and today's inventory movements.",
+    lens: "Stock alerts, deliveries and the latest movements.",
   },
   supervisor: {
     label: "Site supervisor",
-    lens: "Today's site reports, open safety incidents and QA/QC issues.",
+    lens: "Open incidents and the latest site reports.",
   },
 };
 
