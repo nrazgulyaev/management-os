@@ -17,6 +17,7 @@ import {
   expectedCheckoutTimeSchema,
   reviewCheckinCheckoutRequestSchema,
 } from "@/features/availability/schema";
+import { refreshCleaningPlan } from "@/features/operations/cleaning-plan";
 import { canTransitionRequestStatus } from "./transitions";
 import type { ActionResult } from "@/features/projects/actions";
 
@@ -66,6 +67,7 @@ export async function updateExpectedCheckoutTimeAction(
     entityId: parsed.data.bookingId,
     after: { expectedCheckoutAt: at.toISOString() },
   });
+  await refreshCleaningPlan(organizationId);
 
   revalidatePath("/dashboard/front-office");
   revalidatePath("/dashboard/front-office/departures");

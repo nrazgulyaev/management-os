@@ -11,6 +11,8 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { baliDate } from "@/lib/stay-dates";
+import { applyCleaningPlan, followBoard } from "./cleaning-plan";
 
 /**
  * W4 mgmt-04 — turnover board status persistence + manual cleaner assignment.
@@ -89,6 +91,7 @@ export async function updateTurnoverStatusAction(
   if (parsed.data.status === "done" && !before.completedAt) patch.completedAt = now;
 
   await db.update(turnovers).set(patch).where(eq(turnovers.id, parsed.data.id));
+  await followBoard(organizationId, before.villaId, before.turnoverDate, { status: parsed.data.status });
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
@@ -166,6 +169,7 @@ export async function assignTurnoverAction(
       updatedAt: new Date(),
     })
     .where(eq(turnovers.id, parsed.data.id));
+  await followBoard(organizationId, before.villaId, before.turnoverDate, { assigneeId: parsed.data.assigneeUserId });
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
@@ -182,10 +186,9 @@ export async function assignTurnoverAction(
 }
 
 /**
- * One-click "auto-assign": runs the deterministic least-loaded allocator over
- * today's UNASSIGNED turnovers for the caller's org. Manager-triggered (the
- * allocator was built for a 90s cron that was never scheduled; assigning
- * cleaners stays a human decision). Already-assigned cards are untouched.
+ * One-click "auto-assign": gives out today's cleaning tasks by the plan, then
+ * runs the least-loaded allocator over the turnovers that have no task.
+ * Already-assigned cards are untouched.
  */
 export async function autoAssignTurnoversAction(): Promise<
   TurnoverActionResult & { assigned?: number; unassignable?: number }
@@ -194,6 +197,7 @@ export async function autoAssignTurnoversAction(): Promise<
   const organizationId = await requireOrgId();
   const me = await getCurrentAppUser();
   const { run } = await import("@/features/ai-agents/operations/turnover-allocator");
+  const plan = await applyCleaningPlan(organizationId, baliDate(), { actorUserId: me?.id });
   const result = await run({ organizationId });
   if (result.assigned.length > 0) {
     await recordAuditEvent({
@@ -206,5 +210,5 @@ export async function autoAssignTurnoversAction(): Promise<
   }
   revalidatePath("/dashboard/operations/turnovers");
   revalidatePath("/dashboard/operations");
-  return { ok: true, assigned: result.assigned.length, unassignable: result.unassignable.length };
+  return { ok: true, assigned: plan.given + result.assigned.length, unassignable: result.unassignable.length };
 }
