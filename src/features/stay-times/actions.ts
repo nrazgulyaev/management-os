@@ -15,7 +15,8 @@ export async function askStayTimeAction(raw: { bookingId: string; side: "arrival
   if (!(await inboxAccess()).write.includes("thread")) return { ok: false, error: "Your role cannot write to guests." };
   const p = input.safeParse(raw);
   if (!p.success) return { ok: false, error: "Invalid request." };
-  const done = await askStayTime(await requireOrgId(), p.data.bookingId, p.data.side, ctx.appUser?.id ?? null);
+  if (!ctx.appUser) return { ok: false, error: "Sign in again to write to guests." };
+  const done = await askStayTime(await requireOrgId(), p.data.bookingId, p.data.side, ctx.appUser.id);
   if (done.ok) revalidatePath("/dashboard/bookings");
   return done;
 }

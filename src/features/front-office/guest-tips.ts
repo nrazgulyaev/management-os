@@ -27,7 +27,12 @@ export async function listGuestTips(organizationId: string, bookingIds: string[]
              g.preferred_language AS language,
              m.dietary, m.mobility,
              COALESCE(r.special_requests, c.special_requests) AS request,
-             r.arrival_time,
+             COALESCE(
+               (SELECT to_char(e.event_at AT TIME ZONE 'Asia/Makassar', 'HH24:MI') FROM booking_stay_events e
+                 WHERE e.booking_id = ${bookings.id} AND e.event_type = 'expected_arrival_updated'
+                   AND abs((e.event_at AT TIME ZONE 'Asia/Makassar')::date - ${bookings.checkIn}) <= 1
+                 ORDER BY e.created_at DESC LIMIT 1),
+               r.arrival_time) AS arrival_time,
              COALESCE(past.stays, 0)::text AS past_stays,
              past.last_villa,
              past.last_check_out::text AS last_check_out

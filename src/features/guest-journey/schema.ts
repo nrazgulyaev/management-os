@@ -234,14 +234,14 @@ export const RECIPES: readonly Recipe[] = [
   },
   {
     key: "ask_departure",
-    name: "Ask for the departure time",
-    hint: "The day before check-out at 16:00, in the guest's language. Not sent if the time is known. The answer appears next to the booking.",
+    name: "Ask for the departure time and a car",
+    hint: "The day before check-out at 16:00, in the guest's language. Not sent if the time is known. The time appears next to the booking, and a car or anything else the guest orders becomes a request for your concierge.",
     event: "check_out",
     delay: { kind: "clock", days: -1, time: "16:00" },
     action: "send_message",
     config: {
       asks: "departure",
-      text: "Hello {guest_first_name}, what time do you plan to leave {villa_name} on {check_out_date}? Check-out is by {check_out_time}.",
+      text: "Hello {guest_first_name}, what time do you plan to leave {villa_name} on {check_out_date}? Check-out is by {check_out_time}. Would you like us to arrange a car to the airport, or anything else before you go?",
     },
   },
   {
