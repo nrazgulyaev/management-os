@@ -539,7 +539,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
         )}
 
         {money && (
-          <section className="soft-card b4">
+          <section className="soft-card b6">
             <div className="soft-head">
               <div>
                 <h2>Owners</h2>
@@ -571,12 +571,10 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
             )}
           </section>
         )}
-        <div className={money ? "b4" : "b6"}>
+        <div className={money ? "b6" : undefined}>
           <AgentActivityCard activity={agents ?? { rows: [], activeAgents: 0, costMinorUsd: 0n }} />
         </div>
-        <div className={money ? "b4" : "b6"}>
-          <RecentDigestsTile basePath="/dashboard/digests" />
-        </div>
+        <RecentDigestsTile basePath="/dashboard/digests" />
 
         <QuickActions />
 
@@ -623,11 +621,13 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
 
         {nudge && money ? (
           <div className="next-step">
-            <p>
-              Owner statement for <strong>{nudge.ownerName}, {nudge.villaCode}, {nudge.monthLabel}</strong> waits for your sign-off. It is sent
-              automatically on {showDate(nudge.autoSendAt)}.
-            </p>
-            <Link href={`/dashboard/finance/statements/${nudge.statementId}`} className="btn btn-primary">
+            <div>
+              <h2>{nudge.ownerName}, <em>{nudge.villaCode}</em></h2>
+              <p>
+                The statement for {nudge.monthLabel} waits for your sign-off. It is sent automatically on {showDate(nudge.autoSendAt)}.
+              </p>
+            </div>
+            <Link href={`/dashboard/finance/statements/${nudge.statementId}`}>
               Open statement
             </Link>
           </div>

@@ -146,6 +146,8 @@ export interface UpcomingTaskRow {
   /** What happens on `date`. */
   event: "starts" | "due" | "late";
   date: string;
+  start: string;
+  finish: string;
 }
 
 /** Unfinished work that starts or has to finish within `days`, late work first. */
@@ -153,13 +155,14 @@ export async function getUpcomingTasks(days = 30, limit = 5): Promise<UpcomingTa
   const orgId = await requireOrgId();
   const db = getDb();
   if (!db) return [];
-  type Raw = { id: string; name: string; project_name: string; slug: string; event: UpcomingTaskRow["event"]; date: string };
+  type Raw = { id: string; name: string; project_name: string; slug: string; event: UpcomingTaskRow["event"]; date: string; start: string; finish: string };
   const rows = await db.execute<Raw>(sql`
     WITH today AS (SELECT (now() AT TIME ZONE 'Asia/Makassar')::date AS d)
     SELECT k.id::text AS id, k.name, p.name AS project_name, p.slug,
            CASE WHEN k.planned_finish < today.d THEN 'late'
                 WHEN k.status IN ('planned','ready_to_start') AND k.planned_start >= today.d THEN 'starts' ELSE 'due' END AS event,
-           (CASE WHEN k.status IN ('planned','ready_to_start') AND k.planned_start >= today.d THEN k.planned_start ELSE k.planned_finish END)::text AS date
+           (CASE WHEN k.status IN ('planned','ready_to_start') AND k.planned_start >= today.d THEN k.planned_start ELSE k.planned_finish END)::text AS date,
+           k.planned_start::text AS start, k.planned_finish::text AS finish
       FROM project_tasks k
       CROSS JOIN today
       JOIN work_packages w ON w.id = k.work_package_id
@@ -169,7 +172,7 @@ export async function getUpcomingTasks(days = 30, limit = 5): Promise<UpcomingTa
      ORDER BY date, k.name
      LIMIT ${limit}
   `);
-  return rowsOf<Raw>(rows).map((r) => ({ taskId: r.id, name: r.name, projectName: r.project_name, projectSlug: r.slug, event: r.event, date: r.date }));
+  return rowsOf<Raw>(rows).map((r) => ({ taskId: r.id, name: r.name, projectName: r.project_name, projectSlug: r.slug, event: r.event, date: r.date, start: r.start, finish: r.finish }));
 }
 
 export interface TeamRosterRow {

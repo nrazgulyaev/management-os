@@ -95,26 +95,24 @@ export interface CabinetMapCounts {
   ownerStayRequestsPending: number;
 }
 
-const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
-
 export function CabinetMap({ counts: c }: { counts: CabinetMapCounts }) {
-  const groups: { title: string; items: { icon: LucideIcon; name: string; href: string; note: string; attn?: boolean }[] }[] = [
+  const groups: { title: string; items: { icon: LucideIcon; name: string; href: string; note: string; value?: string | number; attn?: boolean }[] }[] = [
     {
       title: "Bookings",
       items: [
-        { icon: BedDouble, name: "Bookings", href: "/dashboard/bookings", note: `${many(c.activeBookings, "guest stay")} now` },
-        { icon: CalendarDays, name: "Calendar", href: "/dashboard/bookings/calendar", note: `${c.occupancyYtd}% occupied this year` },
-        { icon: RadioTower, name: "Channels", href: "/dashboard/channels", note: "Airbnb, Booking.com and others" },
-        { icon: BadgeDollarSign, name: "Rate plans", href: "/dashboard/bookings/rates", note: `Prices for ${many(c.villas, "villa")}` },
+        { icon: BedDouble, name: "Bookings", href: "/dashboard/bookings", value: c.activeBookings, note: c.activeBookings === 1 ? "Guest stay now" : "Guest stays now" },
+        { icon: CalendarDays, name: "Calendar", href: "/dashboard/bookings/calendar", value: `${Math.round(c.occupancyYtd)}%`, note: "Occupied this year" },
+        { icon: RadioTower, name: "Channels", href: "/dashboard/channels", note: "Airbnb, Booking.com" },
+        { icon: BadgeDollarSign, name: "Rate plans", href: "/dashboard/bookings/rates", note: "Prices and seasons" },
       ],
     },
     {
       title: "Every day",
       items: [
-        { icon: KeyRound, name: "Front office", href: "/dashboard/front-office", note: `${many(c.upcomingCheckIns, "arrival")} in 14 days` },
+        { icon: KeyRound, name: "Front office", href: "/dashboard/front-office", value: c.upcomingCheckIns, note: "Arrivals in 14 days" },
         {
           icon: ClipboardList, name: "Operations", href: "/dashboard/operations", attn: c.openMaintenance > 0,
-          note: c.openMaintenance > 0 ? `${many(c.openMaintenance, "repair")} open` : "No open repairs",
+          value: c.openMaintenance, note: "Repairs open",
         },
         { icon: ConciergeBell, name: "Concierge", href: "/dashboard/concierge", note: "Requests from guests" },
         { icon: Boxes, name: "Stock", href: "/dashboard/inventory", note: "Supplies and minimums" },
@@ -123,12 +121,12 @@ export function CabinetMap({ counts: c }: { counts: CabinetMapCounts }) {
     {
       title: "Portfolio",
       items: [
-        { icon: Home, name: "Villas", href: "/dashboard/villas", note: many(c.villas, "villa") },
-        { icon: Building2, name: "Projects", href: "/dashboard/projects", note: many(c.projects, "project") },
-        { icon: Users, name: "Owners", href: "/dashboard/owners", note: many(c.owners, "owner") },
+        { icon: Home, name: "Villas", href: "/dashboard/villas", value: c.villas, note: "Homes you manage" },
+        { icon: Building2, name: "Projects", href: "/dashboard/projects", value: c.projects, note: "Groups of villas" },
+        { icon: Users, name: "Owners", href: "/dashboard/owners", value: c.owners, note: "Villas and payouts" },
         {
           icon: CalendarPlus, name: "Owner stays", href: "/dashboard/owner-stays/requests", attn: c.ownerStayRequestsPending > 0,
-          note: c.ownerStayRequestsPending > 0 ? `${c.ownerStayRequestsPending} waiting for you` : "Nothing waiting",
+          value: c.ownerStayRequestsPending, note: "Waiting for you",
         },
       ],
     },
@@ -145,23 +143,22 @@ export function CabinetMap({ counts: c }: { counts: CabinetMapCounts }) {
   return (
     <section className="soft-card cab-dir">
       <div className="soft-head"><h2>Every <em>cabinet</em></h2></div>
-      <div className="cols">
-        {groups.map((g) => (
-          <div key={g.title}>
-            <h3>{g.title}</h3>
-            <ul>
-              {g.items.map(({ icon: Icon, name, href, note, attn }) => (
-                <li key={name}>
-                  <Link href={href}>
-                    <span className="tile" data-tone={attn ? "danger" : undefined} aria-hidden><Icon width={18} height={18} strokeWidth={1.7} /></span>
-                    <span className="t"><b>{name}</b><small>{note}</small></span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
+      {groups.map((g) => (
+        <div key={g.title} className="row">
+          <h3>{g.title}</h3>
+          <ul>
+            {g.items.map(({ icon: Icon, name, href, note, value, attn }) => (
+              <li key={name}>
+                <Link href={href} data-attn={attn ? "" : undefined}>
+                  <Icon width={21} height={21} strokeWidth={1.6} aria-hidden />
+                  <span className="t"><b>{name}</b><small>{note}</small></span>
+                  {value !== undefined && <span className="v">{value}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }

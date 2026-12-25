@@ -33,6 +33,8 @@ import {
   getSupervisorLandingSnapshot,
   type SupervisorLandingSnapshot,
 } from "@/lib/development/server/workspace/landing-role-views";
+import { CrewChart } from "@/components/development/home/crew-chart";
+import { NextDays } from "@/components/development/home/next-days";
 import { usdCompact } from "@/lib/development/server/workspace/usd-format";
 
 /**
@@ -59,8 +61,6 @@ const ROLE_DISPLAY: Record<string, string> = {
 
 type AttnTone = "urgent" | "warn" | "info";
 
-const TILE_TONE: Record<AttnTone, "danger" | "warn" | undefined> = { urgent: "danger", warn: "warn", info: undefined };
-
 interface HomeFigure {
   label: string;
   value: string;
@@ -71,11 +71,11 @@ interface HomeFigure {
 const count = (n: number | null | undefined) => (n == null ? "—" : String(n));
 
 /** Date square of the lists: "25 / Dec". */
-function DateTile({ iso, tone }: { iso: string; tone?: "danger" | "warn" }) {
+function DateTile({ iso }: { iso: string }) {
   const at = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
   const part = (o: Intl.DateTimeFormatOptions) => at.toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
   return (
-    <span className="tile date" data-tone={tone} aria-hidden>
+    <span className="tile date" aria-hidden>
       <b>{part({ day: "numeric" })}</b>
       <i>{part({ month: "short" })}</i>
     </span>
@@ -97,7 +97,7 @@ export default async function DevelopmentOverviewPage({
     () => getTeamRoster().catch(() => []),
     () => getLatestQsAnomaly().catch(() => null),
     () => getRiskRadar(5).catch(() => []),
-    () => getSiteActivityFeed(6).catch(() => []),
+    () => getSiteActivityFeed(14).catch(() => []),
     () => getDevPortfolioKpis().catch(() => null),
     () => getProjectProgress().catch(() => null),
     () => getUpcomingTasks(30, 5).catch(() => null),
@@ -142,6 +142,8 @@ export default async function DevelopmentOverviewPage({
     icon: LucideIcon;
     title: string;
     meta: string;
+    /** How bad it is, in one word. */
+    level?: string;
     href: string;
   }[] = [];
 
@@ -202,7 +204,8 @@ export default async function DevelopmentOverviewPage({
         tone,
         icon: ShieldAlert,
         title: i.description,
-        meta: [projectName(i.projectCode), `${i.severity} incident`, showDate(i.incidentDate)].filter(Boolean).join(" · "),
+        level: humanize(i.severity),
+        meta: [projectName(i.projectCode), "Incident", showDate(i.incidentDate)].filter(Boolean).join(" · "),
         href: "/development-os/safety",
       });
     }
@@ -242,11 +245,15 @@ export default async function DevelopmentOverviewPage({
         tone,
         icon: TriangleAlert,
         title: r.title,
-        meta: [r.projectName, humanize(r.category), `${r.impact} impact`].filter(Boolean).join(" · "),
+        level: humanize(r.impact),
+        meta: [r.projectName, humanize(r.category)].filter(Boolean).join(" · "),
         href: "/development-os/risk-radar",
       });
     }
   }
+
+  // The worst item opens the list in large type.
+  const lead = attentionItems.find((a) => a.tone === "urgent") ?? attentionItems[0]!;
 
   const figures: HomeFigure[] =
     role === "cfo"
@@ -280,9 +287,6 @@ export default async function DevelopmentOverviewPage({
             ];
 
   const firstName = me?.fullName?.split(/\s+/)[0];
-  const reports = [...siteActivity].reverse();
-  const sites = [...new Set(reports.map((a) => a.projectCode))];
-  const mostWorkers = Math.max(1, ...siteActivity.map((a) => a.workersPresent));
 
   return (
     <div className="role-home dev-home">
@@ -377,16 +381,23 @@ export default async function DevelopmentOverviewPage({
               </p>
             </div>
           ) : (
-            <ul className="soft-list">
-              {attentionItems.slice(0, 5).map((a) => (
-                <li key={a.key}>
-                  <Link href={a.href}>
-                    <span className="tile" data-tone={TILE_TONE[a.tone]} aria-hidden><a.icon width={18} height={18} /></span>
-                    <span className="t"><b>{a.title}</b><small>{a.meta}</small></span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <div className="needs">
+              <Link href={lead.href} className="lead" data-tone={lead.tone}>
+                <span className="k"><lead.icon width={17} height={17} aria-hidden />{lead.level ?? (lead.tone === "urgent" ? "Urgent" : role === "supervisor" ? "Latest report" : "Check first")}</span>
+                <b>{lead.title}</b>
+                <small>{lead.meta}</small>
+              </Link>
+              <ul className="soft-list">
+                {attentionItems.filter((a) => a !== lead).slice(0, 4).map((a) => (
+                  <li key={a.key}>
+                    <Link href={a.href}>
+                      <span className="t"><b>{a.title}</b><small>{a.meta}</small></span>
+                      {a.level ? <span className="chip" data-tone={a.tone}>{a.level}</span> : <a.icon className="ic" width={18} height={18} aria-hidden />}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </section>
 
@@ -402,20 +413,7 @@ export default async function DevelopmentOverviewPage({
             <p className="soft-none">No site reports yet. The first one a supervisor files shows here.</p>
           ) : (
             <div className="site-in">
-              <div className="crew">
-                <p className="key" aria-hidden>
-                  {sites.map((slug, i) => <span key={slug ?? "none"} data-site={i}>{projectName(slug) ?? "No project"}</span>)}
-                </p>
-                <div className="bars" role="img" aria-label={`People at work by report: ${reports.map((a) => `${projectName(a.projectCode) ?? "no project"}, ${showDate(a.occurredAt)}: ${a.workersPresent}`).join("; ")}`}>
-                {reports.map((a, i) => (
-                  <span key={i} data-site={sites.indexOf(a.projectCode)}>
-                    <b>{a.workersPresent}</b>
-                    <i style={{ height: `${Math.max(4, (a.workersPresent / mostWorkers) * 100)}%` }} />
-                    <small>{new Date(`${a.occurredAt.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}</small>
-                  </span>
-                ))}
-                </div>
-              </div>
+              <CrewChart reports={siteActivity.map((a) => ({ site: projectName(a.projectCode) ?? "No project", date: a.occurredAt, workers: a.workersPresent }))} />
               <ul className="soft-list">
                 {siteActivity.slice(0, 4).map((a, i) => (
                   <li key={`${a.occurredAt}-${i}`}>
@@ -444,23 +442,11 @@ export default async function DevelopmentOverviewPage({
           ) : upcoming.length === 0 ? (
             <p className="soft-none">Nothing starts or finishes in the next 30 days.</p>
           ) : (
-            <ul className="soft-list">
-              {upcoming.map((t) => (
-                <li key={t.taskId}>
-                  <Link href={`/development-os/projects/${t.projectSlug}/schedule`}>
-                    <DateTile iso={t.date} tone={t.event === "late" ? "danger" : undefined} />
-                    <span className="t">
-                      <b>{t.name}</b>
-                      <small>{t.event === "late" ? "Should be finished" : t.event === "due" ? "Has to finish" : "Starts"} · {t.projectName}</small>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <NextDays tasks={upcoming} days={30} />
           )}
         </section>
 
-        <section className="assist-card b4">
+        <section className="assist-card b6">
           <span className="tile" aria-hidden><Sparkles width={18} height={18} /></span>
           <h2>Cost <em>assistant</em></h2>
           {latestAnomaly ? (
@@ -480,9 +466,7 @@ export default async function DevelopmentOverviewPage({
           )}
         </section>
 
-        <div className="b4"><RecentDigestsTile basePath="/development-os/agent-digests" /></div>
-
-        <section className="soft-card b4">
+        <section className="soft-card b6">
           <div className="soft-head">
             <div>
               <h2>Team</h2>
@@ -507,6 +491,8 @@ export default async function DevelopmentOverviewPage({
           )}
           {team.length > 4 && <p className="soft-none mt-2">and {team.length - 4} more</p>}
         </section>
+
+        <RecentDigestsTile basePath="/development-os/agent-digests" photo="/os/villa-courtyard.webp" />
       </div>
     </div>
   );
