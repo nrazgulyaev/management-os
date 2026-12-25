@@ -7,6 +7,10 @@ import { CheckOutButton } from "@/components/front-office/check-in-out-buttons";
 import { ExpectedCheckoutEditor } from "@/components/front-office/expected-checkout-editor";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { baliDate, stayDay } from "@/lib/stay-dates";
+import { requireOrgId } from "@/features/auth/require-org";
+import { safeQuery } from "@/lib/development/safe-query";
+import { StayTime, type StayTimeVM } from "@/components/stay-times/stay-time";
+import { openCars, stayTimeViews } from "@/features/stay-times/view";
 
 export const metadata = { title: "Departures" };
 export const dynamic = "force-dynamic";
@@ -31,6 +35,21 @@ export default async function DeparturesPage({
   // Guests who should have left earlier belong to today only.
   const rows = (await listDepartures(new Date(`${day}T04:00:00Z`), { desk: true })).filter((r) => isToday || r.checkOutDate === day);
   const photos = await getVillaHeroUrls(rows.map((r) => r.villaId)).catch((): Record<string, string> => ({}));
+  const org = await requireOrgId();
+  const ids = rows.map((r) => r.bookingId);
+  const [times, cars] = await Promise.all([
+    safeQuery(
+      "departures.stayTimes",
+      stayTimeViews(
+        org,
+        rows
+          .filter((r) => r.bookingStatus !== "checked_out")
+          .map((r) => ({ id: r.bookingId, side: "departure" as const, date: r.checkOutDate, mayAsk: r.checkOutDate >= baliDate() && shiftDay(baliDate(), 1) >= r.checkOutDate })),
+      ),
+      {} as Record<string, StayTimeVM>,
+    ),
+    safeQuery("departures.cars", openCars(org, ids), new Set<string>()),
+  ]);
 
   const left = rows.filter((r) => r.bookingStatus === "checked_out").length;
   const lateAsks = rows.filter((r) => r.lateCheckoutRequestStatus === "requested" || r.lateCheckoutRequestStatus === "reviewing").length;
@@ -83,6 +102,7 @@ export default async function DeparturesPage({
               const gone = r.bookingStatus === "checked_out";
               const late = r.checkOutDate < day;
               const cleaning = r.cleaningTaskStatus ? CLEANING[r.cleaningTaskStatus] : undefined;
+              const time = times[r.bookingId];
               const lateAsk = r.lateCheckoutRequestStatus;
               return (
                 <StayPanel
@@ -120,6 +140,11 @@ export default async function DeparturesPage({
                       <div className="stay-line">
                         <span>Leaves at</span>
                         <ExpectedCheckoutEditor bookingId={r.bookingId} expectedCheckoutAt={r.expectedCheckoutAt} />
+                        {time && (!time.known || time.outside) && (
+                          <StayTime bookingId={r.bookingId} guest={r.guestDisplay} time={time.known ? { ...time, text: "later than the check-out time" } : time} />
+                        )}
+                        {time?.words && <q>{time.words}</q>}
+                        {cars.has(r.bookingId) && <Link href="/dashboard/operations/service-requests">Car asked for</Link>}
                       </div>
                     )
                   }

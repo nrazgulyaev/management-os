@@ -231,7 +231,8 @@ export async function listDepartures(
           eq(bookingStayEvents.eventType, "expected_checkout_updated"),
         ),
       )
-      .orderBy(desc(bookingStayEvents.eventAt));
+      // What was said last counts, also when it moves the time back.
+      .orderBy(desc(bookingStayEvents.createdAt));
     for (const e of events) {
       if (!expectedByBooking[e.bookingId])
         expectedByBooking[e.bookingId] = e.eventAt.toISOString();
