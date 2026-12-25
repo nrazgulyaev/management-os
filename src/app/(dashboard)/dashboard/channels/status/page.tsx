@@ -138,7 +138,7 @@ function VillaCard({ v, companyStopped, canWrite }: { v: VillaStatusRow; company
   return (
     <li className={`card card-pad ch-villa${v.state === "stopped" || companyStopped ? " is-stopped" : ""}`}>
       <div className="ch-row">
-        <div className="ch-name">
+        <div className="ch-label">
           <strong>{v.name}</strong>
           <span className="ch-sub">{v.project}</span>
         </div>
@@ -176,7 +176,7 @@ function VillaCard({ v, companyStopped, canWrite }: { v: VillaStatusRow; company
           <ul className="ch-channels">
             {v.leftovers.map((b) => (
               <li key={b.blockId} className="ch-row">
-                <span className="ch-name">{b.from} to {b.to}</span>
+                <span className="ch-label">{b.from} to {b.to}</span>
                 {canWrite && <OpenNightsButton blockId={b.blockId} dates={`${b.from} to ${b.to}`} villaName={v.name} />}
               </li>
             ))}
@@ -187,7 +187,7 @@ function VillaCard({ v, companyStopped, canWrite }: { v: VillaStatusRow; company
       <ul className="ch-channels">
         {v.channels.map((c) => (
           <li key={c.connectionId} className="ch-row">
-            <div className="ch-name">
+            <div className="ch-label">
               <span>{c.name}</span>
               {c.listingTitle && <span className="ch-sub">{c.listingTitle}</span>}
             </div>

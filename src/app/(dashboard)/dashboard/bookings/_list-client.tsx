@@ -6,6 +6,7 @@
  * be saved as a CSV file.
  */
 
+import { ChannelMark } from "@/components/channels/channel-mark";
 import * as React from "react";
 import Link from "next/link";
 import { FilterBar, type FilterDef } from "@/components/dashboard/filter-bar";
@@ -35,13 +36,13 @@ export interface BookingRowVM {
 /** Rows shown before "Show more". */
 const PAGE = 20;
 
-function channelOf(key: string | null, name: string | null): { cls: string; label: string } {
+function channelOf(key: string | null, name: string | null): { label: string } {
   const k = (key ?? "").toLowerCase();
-  if (k.includes("airbnb")) return { cls: "airbnb", label: "Airbnb" };
-  if (k.includes("booking")) return { cls: "bcom", label: "Booking.com" };
-  if (k.includes("agoda")) return { cls: "agoda", label: "Agoda" };
-  if (k.includes("travel") || k === "ta") return { cls: "ta", label: "Travel agent" };
-  return { cls: "direct", label: k.includes("direct") || !k ? "Direct" : (name ?? "Direct") };
+  if (k.includes("airbnb")) return { label: "Airbnb" };
+  if (k.includes("booking")) return { label: "Booking.com" };
+  if (k.includes("agoda")) return { label: "Agoda" };
+  if (k.includes("travel") || k === "ta") return { label: "Travel agent" };
+  return { label: k.includes("direct") || !k ? "Direct" : (name ?? "Direct") };
 }
 
 type GroupId = "now" | "week" | "later" | "past";
@@ -241,8 +242,8 @@ export function BookingsListClient({
                         </small>
                       )}
                     </div>
-                    <span className={`channel-pill ${channel.cls}`}>
-                      <span className="dot" />
+                    <span className="channel-pill">
+                      <ChannelMark channel={r.channelKey} name={channel.label} />
                       {channel.label}
                     </span>
                     <StateDot tone={at.tone}>{at.label}</StateDot>

@@ -1,3 +1,4 @@
+import { ChannelMark } from "@/components/channels/channel-mark";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -113,11 +114,8 @@ export default async function BookingsSyncPage() {
                     href={`/dashboard/integrations/calendar-feeds/${f.id}`}
                     className="flex flex-wrap items-center gap-x-5 gap-y-2 px-[22px] py-[18px] transition-colors hover:bg-[var(--t-hover)]"
                   >
-                    <span
-                      aria-hidden
-                      className="grid h-11 w-11 flex-none place-items-center rounded-[14px] bg-accent-weak font-display text-[19px] text-accent"
-                    >
-                      {(f.channelName ?? f.feedName).charAt(0).toUpperCase()}
+                    <span className="ch-big">
+                      <ChannelMark channel={f.channelName ?? f.feedName} name={f.channelName ?? f.feedName} />
                     </span>
                     <span className="min-w-0 flex-1 basis-[220px]">
                       <span className="block truncate text-[15px] font-medium text-ink">{f.feedName}</span>

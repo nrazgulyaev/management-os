@@ -1,3 +1,4 @@
+import { ChannelName } from "@/components/channels/channel-mark";
 import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -259,7 +260,7 @@ export default async function OwnerVillaCalendarPage({
                       <span>· {event.guestCountry}</span>
                     )}
                     {event.channelLabel && (
-                      <span>· via {event.channelLabel}</span>
+                      <ChannelName name={event.channelLabel} />
                     )}
                   </div>
                 </div>
