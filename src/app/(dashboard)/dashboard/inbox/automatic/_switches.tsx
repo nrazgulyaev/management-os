@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { setAutoRepliesAction, setTeamLanguageAction, setVillaTopicAction } from "@/features/inbox/guest-actions";
+import { setAutoRepliesAction, setReadStayTimesAction, setTeamLanguageAction, setVillaTopicAction } from "@/features/inbox/guest-actions";
 import { LANGUAGES } from "@/features/inbox/guest-pure";
 
 type Done = { ok: true } | { ok: false; error: string };
@@ -29,6 +29,19 @@ export function MasterSwitch({ on }: { on: boolean }) {
     <div className="flex flex-wrap items-center gap-3">
       <strong>Automatic answers are {on ? "on" : "off"}</strong>
       <button type="button" className={`btn btn-sm min-h-11 ${on ? "btn-secondary" : "btn-accent"}`} disabled={busy} onClick={() => void save(() => setAutoRepliesAction({ on: !on }))}>
+        {on ? "Turn off" : "Turn on"}
+      </button>
+      {alert}
+    </div>
+  );
+}
+
+export function StayTimesSwitch({ on }: { on: boolean }) {
+  const { busy, save, alert } = useSave();
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <strong>Reading times from every guest message is {on ? "on" : "off"}</strong>
+      <button type="button" className={`btn btn-sm min-h-11 ${on ? "btn-secondary" : "btn-accent"}`} disabled={busy} onClick={() => void save(() => setReadStayTimesAction({ on: !on }))}>
         {on ? "Turn off" : "Turn on"}
       </button>
       {alert}

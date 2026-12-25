@@ -258,6 +258,8 @@ export interface Conditions {
 export interface ActionConfig {
   text?: string;
   templateId?: string;
+  /** The message asks for this time: it is not sent once the time is known, and the answer is read. */
+  asks?: "arrival" | "departure";
   title?: string;
   body?: string;
   category?: string;

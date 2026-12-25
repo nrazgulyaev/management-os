@@ -74,7 +74,7 @@
 .stays { margin: 0; padding: 0; list-style: none; }
 .stays > li {
   position: relative; display: grid; align-items: center; gap: 6px 18px; padding: 11px 0; border-top: 1px solid var(--t-line-soft);
-  grid-template-columns: 20px 78px minmax(150px, 1.5fr) minmax(150px, 1.1fr) minmax(112px, 0.7fr) minmax(116px, 0.7fr) 84px;
+  grid-template-columns: 20px 78px minmax(150px, 1.5fr) minmax(150px, 1.1fr) minmax(112px, 0.6fr) minmax(136px, 0.9fr) 84px;
 }
 .stays > li:first-child { border-top: 0; }
 .stays > li:hover { background: linear-gradient(90deg, transparent, var(--t-canvas) 4%, var(--t-canvas) 96%, transparent); }
@@ -99,9 +99,24 @@
 .desk-state[data-tone="quiet"] { font-weight: 500; color: var(--t-ink-3); }
 .desk-state[data-tone="quiet"]::before { background: var(--t-line-strong); }
 .desk-state:is(.stays *) { white-space: nowrap; }
+.stays .state { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+
+/* The hour a guest arrives or leaves, or the button that asks for it. */
+.stay-time { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 13.5px; line-height: 1.35; color: var(--t-ink-3); }
+.stay-time[data-known] { font-weight: 600; color: var(--t-ink); }
+.stay-time[data-outside] { color: var(--t-accent-deep); }
+.stay-time .sure { display: inline-flex; flex-wrap: wrap; gap: 2px 12px; }
+.stay-time button { position: relative; z-index: 1; padding: 4px 0; font-size: 13.5px; font-weight: 600; color: var(--t-accent-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.stay-time .sure button + button { font-weight: 500; color: var(--t-ink-3); }
+.stay-time button:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2px; border-radius: 4px; }
+.stay-time button::before { content: ""; position: absolute; inset: -9px -6px; }
+.stay-time em { flex-basis: 100%; font-style: normal; color: var(--t-accent-deep); }
+.stays .stay-time { padding-left: 17px; }
+.stay-line q { font-size: 14px; font-style: italic; color: var(--t-ink-2); }
+.stay-line > a { margin-left: auto; padding: 0 8px; font-weight: 600; color: var(--t-accent-deep); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 1080px) {
   .stays > li { grid-template-columns: 20px 78px minmax(0, 1.3fr) minmax(0, 1fr) auto; }
-  .stays .desk-state { grid-area: 1 / 5; justify-self: end; }
+  .stays > li > :is(.desk-state, .state) { grid-area: 1 / 5; justify-self: end; }
   .stays .sum { grid-area: 2 / 5; }
   .stays > li > :is(.pick, .desk-thumb, .who, .when) { grid-row: 1 / span 2; }
 }
@@ -119,7 +134,7 @@
   .stays > li > .when { grid-area: 2 / 2; }
   .stays .when small { display: none; }
   .stays .when b { font-size: 14px; font-weight: 500; }
-  .stays .desk-state { grid-area: 3 / 2; justify-self: start; }
+  .stays > li > :is(.desk-state, .state) { grid-area: 3 / 2; justify-self: start; }
   .stays .sum { grid-area: 2 / 3 / span 2; align-self: end; }
 }
 

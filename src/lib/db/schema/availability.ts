@@ -135,6 +135,8 @@ export const bookingStayEvents = pgTable(
       .notNull()
       .defaultNow(),
     notes: text("notes"),
+    /** The guest's message a time was read from, or our question (0261). The foreign key lives in SQL. */
+    sourceMessageId: uuid("source_message_id"),
     createdBy: uuid("created_by").references(() => appUsers.id, {
       onDelete: "set null",
     }),
@@ -147,6 +149,9 @@ export const bookingStayEvents = pgTable(
       t.bookingId,
       sql`${t.eventAt} DESC`,
     ),
+    uniqueIndex("booking_stay_events_source_message_idx")
+      .on(t.sourceMessageId, t.eventType)
+      .where(sql`${t.sourceMessageId} IS NOT NULL`),
     index("booking_stay_events_type_idx").on(t.eventType),
     index("booking_stay_events_organization_idx").on(t.organizationId),
   ],
