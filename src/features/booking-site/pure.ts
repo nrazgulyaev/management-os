@@ -116,3 +116,6 @@ export function priceParts(snapshot: unknown, totalMinor: bigint): { listMinor: 
   const discountMinor = typeof s.discountMinor === "string" ? BigInt(s.discountMinor) : 0n;
   return { listMinor: totalMinor + discountMinor, discountMinor, couponCode: typeof s.couponCode === "string" ? s.couponCode : null, offer: s.offer === true };
 }
+
+/** Photos in our own storage, which our image service can resize. */
+export const OUR_PHOTO = /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//;

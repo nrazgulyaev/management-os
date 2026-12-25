@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ActionBar, SiteShell } from "@/components/booking-site/site-shell";
 import { Photo } from "@/components/booking-site/photo";
+import { ShareButton } from "@/components/booking-site/share-button";
 import { baliDate } from "@/features/availability/villa-availability";
 import { siteText } from "@/features/booking-site/i18n";
 import { first, jsonLd, langUrl, siteBrand, siteMetadata } from "@/features/booking-site/page-helpers";
@@ -16,7 +17,8 @@ export async function generateMetadata({ params, searchParams }: Props) {
   const site = await getPublicSite((await params).site);
   if (!site) return { robots: { index: false } };
   const lang = siteLang(site, (await searchParams).lang);
-  return siteMetadata(site, lang, `/book/${site.slug}`, { title: site.title, description: siteIntro(site, lang) });
+  const image = (await listedVillas(site)).find((v) => v.photos.length > 0)?.photos[0].url;
+  return siteMetadata(site, lang, `/book/${site.slug}`, { title: site.title, description: siteIntro(site, lang), image });
 }
 
 export default async function SiteSearchPage({ params, searchParams }: Props) {
@@ -62,6 +64,11 @@ export default async function SiteSearchPage({ params, searchParams }: Props) {
         <header className="flex flex-col gap-2">
           <h1 className="text-display text-3xl md:text-5xl font-medium break-words">{site.title}</h1>
           {siteIntro(site, lang) && <p className="max-w-[640px] whitespace-pre-line text-ink-secondary">{siteIntro(site, lang)}</p>}
+          {!site.preview && (
+            <div>
+              <ShareButton path={`/book/${site.slug}?${query(lang)}`} title={site.title} lang={lang} />
+            </div>
+          )}
         </header>
 
         <form id="main-search" method="get" className="scroll-mt-4 grid grid-cols-2 gap-3 rounded-2xl border border-line-soft bg-surface p-4 md:grid-cols-[1fr_1fr_120px_auto] md:items-end">
