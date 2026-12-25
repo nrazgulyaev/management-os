@@ -2,24 +2,16 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { DashboardIcon } from "./icons";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 
 /**
  * Sprint _handoff/ Task 5 — Management OS topbar.
  *
- * Client component because it derives breadcrumbs from
- * `usePathname()`. The server-rendered DashboardShell still controls
- * the data: `unreadCount`, `userName`, `userRole`, etc. arrive as
- * plain string props (no functions, no forwardRefs — clean across
- * the RSC boundary).
- *
- * Layout matches the `_handoff/_shared/mgmt-shell.html` prototype:
- * breadcrumb trail → search pill (320px) → action button slot → bell
- * → user chip. Honors the constraint that the existing helpers
- * (`countUnreadForCurrentUser`, `getCurrentUserContext`) keep
- * sourcing the data — this component is just presentation.
+ * Shared by both signed-in products. Search on the left opens the command
+ * palette; the trail of the current page lives in the page header, where it
+ * is a real link. Data (`unreadCount`, `userName`, …) arrives as plain props
+ * from the server shell.
  */
 
 interface TopbarProps {
@@ -38,9 +30,8 @@ interface TopbarProps {
   /** Optional slot in the action area — keeps WorkspaceSwitcher / AI
    *  hub buttons reachable without baking them into this file. */
   actions?: React.ReactNode;
-  /** Override the auto-derived breadcrumb chain — useful for pages
-   *  whose URL doesn't capture the navigation context (e.g. modals). */
-  breadcrumbs?: string[];
+  /** What the search opens on: names of things people look up. */
+  searchLabel?: string;
 }
 
 export function DashboardTopbar({
@@ -50,31 +41,20 @@ export function DashboardTopbar({
   userInitials = "AR",
   inboxHref = "/dashboard/notifications/inbox",
   actions,
-  breadcrumbs,
+  searchLabel = "Search villas, bookings, owners, guests",
 }: TopbarProps) {
-  const pathname = usePathname() ?? "";
-  const trail = breadcrumbs ?? deriveBreadcrumbs(pathname);
   return (
     <header className="topbar">
-      <div className="crumb">
-        {trail.map((label, i) => (
-          <React.Fragment key={`${label}-${i}`}>
-            {i === trail.length - 1 ? <b>{label}</b> : <span>{label}</span>}
-            {i < trail.length - 1 && <span>/</span>}
-          </React.Fragment>
-        ))}
-      </div>
+      <button
+        type="button"
+        className="topbar-find"
+        onClick={() => window.dispatchEvent(new Event("arconique:open-command-palette"))}
+      >
+        <DashboardIcon name="search" width={16} height={16} />
+        <span className="txt">{searchLabel}</span>
+        <span className="kbd">⌘K</span>
+      </button>
       <div className="topbar-right ml-auto flex items-center gap-2.5">
-        <div className="topbar-search hide-mobile">
-          <span className="sx">
-            <DashboardIcon name="search" width={14} height={14} />
-          </span>
-          <input
-            aria-label="Search villas, bookings, owners, guests"
-            placeholder="Search villa, booking, owner, guest…"
-          />
-          <span className="kbd absolute right-2.5 top-1.5">⌘K</span>
-        </div>
         {actions}
         <Link
           href={inboxHref}
@@ -99,37 +79,4 @@ export function DashboardTopbar({
       </div>
     </header>
   );
-}
-
-/** Best-effort breadcrumb extraction from the current pathname.
- *  `/dashboard/finance/expenses` → ["Workspace", "Finance", "Expenses"].
- *  Keeps the trail short — drops UUID-looking segments and decodes
- *  hyphens to spaces with title-case. */
-function deriveBreadcrumbs(pathname: string): string[] {
-  const segments = pathname.split("/").filter(Boolean);
-  if (segments.length === 0) return ["Workspace"];
-  const out: string[] = ["Workspace"];
-  let consumedDashboard = false;
-  for (const seg of segments) {
-    if (!consumedDashboard) {
-      if (seg === "dashboard") {
-        consumedDashboard = true;
-        continue;
-      }
-    }
-    if (looksLikeId(seg)) continue;
-    out.push(titleCase(seg));
-  }
-  return out;
-}
-
-function looksLikeId(s: string): boolean {
-  return /^[0-9a-f]{8}-?[0-9a-f]{4}/.test(s) || /^\d{6,}$/.test(s);
-}
-
-function titleCase(s: string): string {
-  return s
-    .split("-")
-    .map((word) => (word.length ? word[0].toUpperCase() + word.slice(1) : word))
-    .join(" ");
 }

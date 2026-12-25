@@ -65,7 +65,7 @@ export function SiteShell({
                   hrefLang={l}
                   aria-current={l === lang ? "true" : undefined}
                   title={siteText(l).langName}
-                  className={`px-2 py-1 rounded-full text-xs uppercase ${l === lang ? "bg-ink text-ink-inverse" : "text-ink-tertiary hover:text-ink"}`}
+                  className={`px-2 py-1 rounded-full text-xs uppercase ${l === lang ? "bg-accent text-ink-inverse" : "text-ink-tertiary hover:text-ink"}`}
                 >
                   {l}
                 </Link>

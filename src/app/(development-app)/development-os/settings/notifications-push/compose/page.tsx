@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -79,7 +80,7 @@ export default async function ComposePushPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Composer</div>
+        <h2 className="section-title">Composer</h2>
         <Card padding="default">
           <ComposePushForm
             users={users}
@@ -90,9 +91,9 @@ export default async function ComposePushPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Dispatch log ({dispatches.length})
-        </div>
+        </h2>
         {dispatches.length === 0 ? (
           <Card padding="default">
             <EmptyState
@@ -118,15 +119,15 @@ export default async function ComposePushPage() {
                   <tr key={d.id}>
                     <td className="mono text-xs">{d.dispatchCode}</td>
                     <td className="row-title">{d.title}</td>
-                    <td className="text-xs">{d.notificationType}</td>
+                    <td className="text-xs">{humanize(d.notificationType)}</td>
                     <td className="text-xs text-ink-3">{targetLabel(d)}</td>
                     <td>
                       <HandoffBadge tone={STATUS_TONE[d.dispatchStatus] ?? "soft"}>
-                        {d.dispatchStatus}
+                        {humanize(d.dispatchStatus)}
                       </HandoffBadge>
                     </td>
                     <td className="text-xs text-ink-3">
-                      {new Date(d.scheduledAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+                      {showMoment(d.scheduledAt)}
                     </td>
                   </tr>
                 ))}

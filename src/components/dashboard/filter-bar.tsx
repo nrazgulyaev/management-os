@@ -3,10 +3,10 @@
 /**
  * Phase 2.1 PR 2 — FilterBar (template 04).
  *
- * Search input + active-filter chips + "+ Filter" trigger + view
+ * Search input + active-filter chips + "Filter" trigger + view
  * selector. Renders as a single horizontal band beneath the page
  * header. Click an active chip to edit; click ✕ to remove. Click
- * "+ Filter" → open a popover listing available facets to add;
+ * "Filter" → open a popover listing available facets to add;
  * selecting a facet promotes it into a chip with empty values.
  *
  * URL sync — when `urlSync` is true (default), every state change
@@ -279,7 +279,7 @@ function FilterAdd({
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        + Filter
+        Filter
       </button>
       {open && (
         <div className="filter-chip-pop" role="menu">

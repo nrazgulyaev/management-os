@@ -1,3 +1,6 @@
+import { showDate } from "@/lib/display";
+import { stayDay } from "@/lib/stay-dates";
+import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -39,12 +42,9 @@ export default async function BuyerReportDetailPage({
         All reports
       </Link>
 
-      <section>
-        <h2 className="font-display text-2xl tracking-wide text-ink mb-1">
-          {report.nextMilestone ?? "Construction update"}
-        </h2>
-        <p className="text-sm text-ink-secondary">
-          Period {report.reportingPeriodStart} → {report.reportingPeriodEnd}
+      <PortalHeading
+        title={<>{report.nextMilestone ?? "Construction update"}</>}
+        lead={<>{stayDay(report.reportingPeriodStart)} to {stayDay(report.reportingPeriodEnd)}
           {report.currentProgressPercentage != null && (
             <>
               {" · "}
@@ -52,9 +52,8 @@ export default async function BuyerReportDetailPage({
                 {Number(report.currentProgressPercentage).toFixed(0)}% complete
               </span>
             </>
-          )}
-        </p>
-      </section>
+          )}</>}
+      />
 
       {report.worksCompletedSummary && (
         <section className="rounded-lg border border-line-soft bg-surface p-5">
@@ -83,7 +82,7 @@ export default async function BuyerReportDetailPage({
           <h3 className="text-sm font-medium text-ink-secondary mb-1">
             Expected handover
           </h3>
-          <p className="text-sm text-ink">{report.expectedHandoverDate}</p>
+          <p className="text-sm text-ink">{showDate(report.expectedHandoverDate)}</p>
         </section>
       )}
 
@@ -103,18 +102,17 @@ export default async function BuyerReportDetailPage({
           <h3 className="text-sm font-medium text-ink-secondary mb-2">
             From the management team
           </h3>
-          <p className="text-sm text-ink-secondary whitespace-pre-wrap leading-relaxed italic">
+          <p className="text-sm text-ink-secondary whitespace-pre-wrap leading-relaxed">
             {report.managementCommentary}
           </p>
         </section>
       )}
 
-      <p className="text-[11px] text-ink-tertiary text-center pt-4">
-        Published{" "}
-        {report.publishedAt
-          ? new Date(report.publishedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
-          : "—"}
-      </p>
+      {report.publishedAt ? (
+        <p className="text-[14px] text-ink-tertiary pt-4">
+          Published {new Date(report.publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
+        </p>
+      ) : null}
     </BuyerShell>
   );
 }

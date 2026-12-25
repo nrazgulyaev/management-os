@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -88,12 +89,12 @@ export default async function TaxReportsPage({
               <Link href="/development-os">Development OS</Link> /{" "}
               <Link href="/development-os/finance">Finance</Link> / Taxes ID
             </div>
-            <h1>Taxes · e-Faktur / e-Bupot.</h1>
+            <h1>Taxes</h1>
           </div>
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -175,19 +176,9 @@ export default async function TaxReportsPage({
             <Link href="/development-os">Development OS</Link> /{" "}
             <Link href="/development-os/finance">Finance</Link> / Taxes ID
           </div>
-          <h1>
-            Taxes · e-Faktur / e-Bupot.{" "}
-            <span className="text-[var(--amber-ink,var(--amber))]">
-              Filed before the period closes.
-            </span>
-          </h1>
+          <h1>Taxes</h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
-            PPN (VAT) and PPh (withholding) declarations per period, aggregated
-            from classified transactions (USD-normalised). Lifecycle: generate
-            → finalize → file with DJP. Period close is blocked until every
-            declaration with nonzero tax is filed. The monthly
-            dev_os_tax_period_report cron refreshes drafts — filed declarations
-            are never overwritten.
+            VAT and withholding tax for each month, counted from classified payments. Prepare, finalise, then file. A period can be closed only when every tax is filed.
           </p>
         </div>
         <div className="actions">
@@ -195,14 +186,14 @@ export default async function TaxReportsPage({
             href="/development-os/finance/period-close"
             className="btn btn-secondary btn-sm"
           >
-            Period close →
+            Period close
           </Link>
           <Link
             href={`/development-os/finance/tax-reports/bukti-potong?period=${selectedKey}`}
             className="btn btn-secondary btn-sm"
             title="PPh withholding per counterparty — source register for bukti potong (official e-Bupot numbers are issued by DJP/Coretax)"
           >
-            Bukti potong register →
+            Bukti potong register
           </Link>
           <ExportFormatMenu
             periodStart={selected.start}
@@ -293,7 +284,7 @@ export default async function TaxReportsPage({
         {inPeriod.length === 0 ? (
           <EmptyState
             title="No declarations for this period yet"
-            description="Use “Refresh declarations” to aggregate this period from classified transactions, or wait for the monthly dev_os_tax_period_report cron (1st of each month)."
+            description="Press “Refresh declarations” to count this period, or wait until the 1st of the month."
           />
         ) : (
           <table className="data">
@@ -344,7 +335,7 @@ export default async function TaxReportsPage({
                         <HandoffBadge tone="ok">filed</HandoffBadge>
                       ) : (
                         <HandoffBadge tone={STATUS_TONE[r.status] ?? "soft"}>
-                          {r.status}
+                          {humanize(r.status)}
                         </HandoffBadge>
                       )}
                     </td>
@@ -353,7 +344,7 @@ export default async function TaxReportsPage({
                         <span className="mono">
                           {r.djpReference ?? "—"}
                           {r.filedAt &&
-                            ` · ${new Date(r.filedAt).toISOString().slice(0, 10)}`}
+                            ` · ${showDate(r.filedAt)}`}
                         </span>
                       ) : (
                         "—"

@@ -35,26 +35,26 @@ export default function NewDigestPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">New digest</div>
+        <h2 className="section-title">New digest</h2>
         <Card padding="default">
           <GenerateDigestForm />
         </Card>
       </div>
 
       <div>
-        <div className="label mb-2.5">Scheduled generation</div>
+        <h2 className="section-title">Scheduled generation</h2>
         <Card padding="default">
           <p className="text-sm leading-relaxed">
             A monthly digest is also generated automatically by the{" "}
             <code className="bg-muted/40 px-1 rounded">
               dev_os_executive_digest_monthly
             </code>{" "}
-            cron (<code>0 6 1 * *</code>, 1st of each month 06:00 UTC). Run it
+            (<code>0 6 1 * *</code>, 1st of each month 06:00 UTC). Run it
             manually from{" "}
             <Link href="/dashboard/jobs" className="underline">
               Jobs
             </Link>
-            . Idempotent — same-month re-runs will not duplicate.
+            . Running it again in the same month does not create a copy.
           </p>
         </Card>
       </div>

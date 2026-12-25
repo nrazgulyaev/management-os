@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -81,10 +82,10 @@ export default async function InvestorEvidencePage({
         <div className="text-ink-2">
           Investor {s.investorLegalName} ({s.investorCode}) · {s.projectName ?? "Multi-project"} · Committed{" "}
           {money(s.committedAmountMinor, s.committedCurrency)} · Profit share {Number(s.profitSharePercent).toFixed(2)}% · Priority{" "}
-          {s.capitalReturnPriority}
+          {humanize(s.capitalReturnPriority)}
         </div>
         <div className="text-[11px] text-ink-3 break-all">
-          SHA-256 of the frozen terms: <span className="font-mono">{e.documentHash}</span>
+          Fingerprint of the signed terms: <span className="font-mono">{e.documentHash}</span>
         </div>
         <div className="text-[11px]">
           {ev.documentUnchanged ? (
@@ -102,14 +103,14 @@ export default async function InvestorEvidencePage({
         <div><span className="text-ink-3">Expected name:</span> {e.signerName}</div>
         <div><span className="text-ink-3">Email (code delivered here):</span> {e.signerEmail}</div>
         <div><span className="text-ink-3">Typed signature:</span> {e.typedName ?? "—"}</div>
-        <div><span className="text-ink-3">Provider:</span> {e.provider}{e.providerRef ? ` (${e.providerRef})` : ""}</div>
+        <div><span className="text-ink-3">Provider:</span> {humanize(e.provider)}{e.providerRef ? ` (${e.providerRef})` : ""}</div>
         <div><span className="text-ink-3">Sent:</span> {ts(e.sentAt)}</div>
         <div><span className="text-ink-3">First viewed:</span> {ts(e.firstViewedAt)}</div>
         <div><span className="text-ink-3">Code verified:</span> {ts(e.otpVerifiedAt)}</div>
         <div><span className="text-ink-3">Signed:</span> {ts(e.signedAt)}</div>
         <div><span className="text-ink-3">Signing IP:</span> {e.signedIp ?? "—"}</div>
         <div className="break-all"><span className="text-ink-3">Signing user agent:</span> {e.signedUserAgent ?? "—"}</div>
-        {e.voidedReason && <div className="md:col-span-2 text-danger">Closed: {e.voidedReason}</div>}
+        {e.voidedReason && <div className="md:col-span-2 text-danger">Closed: {humanize(e.voidedReason)}</div>}
         {e.consentText && (
           <div className="md:col-span-2 text-xs text-ink-2"><span className="text-ink-3">Consent text shown:</span> {e.consentText}</div>
         )}

@@ -11,6 +11,7 @@
  * into the villa surface.
  */
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -151,7 +152,7 @@ export function RoomStatusBoard({
                         {h.weekday}
                       </div>
                       <div className="text-sm font-mono tabular-nums text-ink mt-0.5">
-                        {h.day}
+                        {showDate(h.day)}
                       </div>
                     </th>
                   );

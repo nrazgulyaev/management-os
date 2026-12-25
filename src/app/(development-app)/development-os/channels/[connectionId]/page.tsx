@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -58,7 +59,7 @@ export default async function ConnectionDetailPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -109,14 +110,14 @@ export default async function ConnectionDetailPage({
       {tab === "overview" && (
         <>
           <div>
-            <div className="label mb-2.5">Snapshot</div>
+            <h2 className="section-title">At a glance</h2>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <Kpi
                 label="Status"
-                value={status}
+                value={humanize(status)}
                 sub={
                   connection.connectedAt
-                    ? `connected ${connection.connectedAt.toISOString().slice(0, 10)}`
+                    ? `connected ${showDate(connection.connectedAt)}`
                     : "not yet connected"
                 }
               />
@@ -124,10 +125,8 @@ export default async function ConnectionDetailPage({
                 label="Last inventory sync"
                 value={
                   connection.lastInventorySyncAt
-                    ? connection.lastInventorySyncAt
-                        .toISOString()
-                        .slice(0, 16)
-                        .replace("T", " ")
+                    ? showMoment(connection.lastInventorySyncAt
+                        )
                     : "—"
                 }
                 sub={connection.lastInventorySyncStatus ?? undefined}
@@ -136,10 +135,8 @@ export default async function ConnectionDetailPage({
                 label="Last reservations pull"
                 value={
                   connection.lastReservationSyncAt
-                    ? connection.lastReservationSyncAt
-                        .toISOString()
-                        .slice(0, 16)
-                        .replace("T", " ")
+                    ? showMoment(connection.lastReservationSyncAt
+                        )
                     : "—"
                 }
                 sub={connection.lastReservationSyncStatus ?? undefined}
@@ -169,18 +166,18 @@ export default async function ConnectionDetailPage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Actions</div>
+            <h2 className="section-title">Actions</h2>
             <Card padding="default">
               <ConnectionActions connectionId={connectionId} status={status} />
             </Card>
           </div>
 
           <div>
-            <div className="label mb-2.5">Recent activity</div>
+            <h2 className="section-title">Recent activity</h2>
             {syncLog.length === 0 ? (
               <EmptyState
                 title="No sync activity yet"
-                description="Triggers: scheduled crons (P1.G) + manual pulls + inbound webhooks."
+                description="Scheduled, manual and incoming updates."
               />
             ) : (
               <Table>
@@ -199,12 +196,12 @@ export default async function ConnectionDetailPage({
                   {syncLog.map((s) => (
                     <TR key={s.id}>
                       <TD className="text-xs">
-                        {s.triggeredAt.toISOString().slice(0, 16).replace("T", " ")}
+                        {showMoment(s.triggeredAt)}
                       </TD>
-                      <TD className="text-xs">{s.syncType}</TD>
-                      <TD className="text-xs">{s.triggerSource}</TD>
+                      <TD className="text-xs">{humanize(s.syncType)}</TD>
+                      <TD className="text-xs">{humanize(s.triggerSource)}</TD>
                       <TD>
-                        <HandoffBadge tone={syncStatusTone(s.status)}>{s.status}</HandoffBadge>
+                        <HandoffBadge tone={syncStatusTone(s.status)}>{humanize(s.status)}</HandoffBadge>
                       </TD>
                       <TDNum>
                         {s.recordsSucceeded}
@@ -225,13 +222,13 @@ export default async function ConnectionDetailPage({
 
       {tab === "rates" && (
         <div>
-          <div className="label mb-2.5">Rate management</div>
+          <h2 className="section-title">Rate management</h2>
           <Card padding="default">
             <Link
               href={`/development-os/channels/${connectionId}/rates`}
               className="btn btn-accent"
             >
-              Open rate calendar →
+              Open rate calendar
             </Link>
             <p className="text-xs text-ink-tertiary mt-3">
               The rate calendar lives on its own page so the month grid
@@ -243,11 +240,11 @@ export default async function ConnectionDetailPage({
 
       {tab === "reservations" && (
         <div>
-          <div className="label mb-2.5">Reservations</div>
+          <h2 className="section-title">Reservations</h2>
           {reservations.length === 0 ? (
             <EmptyState
               title="No reservations yet"
-              description="Reservations arrive via webhooks (P1.G) or the manual pull button on the Overview tab."
+              description="Reservations arrive by themselves, or press Pull on the Overview tab."
             />
           ) : (
             <Table>
@@ -274,8 +271,8 @@ export default async function ConnectionDetailPage({
                     <TD className="text-sm">
                       {r.guestFirstName} {r.guestLastName}
                     </TD>
-                    <TD className="text-xs">{r.checkIn}</TD>
-                    <TD className="text-xs">{r.checkOut}</TD>
+                    <TD className="text-xs">{showDate(r.checkIn)}</TD>
+                    <TD className="text-xs">{showDate(r.checkOut)}</TD>
                     <TD>
                       <HandoffBadge tone="soft">{r.reservationState}</HandoffBadge>
                     </TD>
@@ -289,7 +286,7 @@ export default async function ConnectionDetailPage({
 
       {tab === "settings" && (
         <div>
-          <div className="label mb-2.5">Settings</div>
+          <h2 className="section-title">Settings</h2>
           <Card padding="default">
             <div className="space-y-2">
             {Object.entries(redactedCreds).map(([k, v]) => (
@@ -300,7 +297,7 @@ export default async function ConnectionDetailPage({
             ))}
             {Object.keys(redactedCreds).length === 0 && (
               <p className="text-xs text-ink-tertiary">
-                No credentials configured (DryRun mode).
+                Not connected yet (test mode).
               </p>
             )}
             </div>
@@ -328,7 +325,7 @@ function TabStrip({
             href={`/development-os/channels/${connectionId}?tab=${t}`}
             className={`rounded-md px-3 py-1.5 ${
               isActive
-                ? "bg-ink text-ink-inverse"
+                ? "bg-accent text-ink-inverse"
                 : "border border-line-soft hover:bg-muted/40"
             }`}
             data-testid={`tab-${t}`}

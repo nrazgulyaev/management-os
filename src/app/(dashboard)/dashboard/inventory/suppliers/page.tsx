@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -50,7 +51,7 @@ export default async function SuppliersPage() {
                 <TD className="text-xs text-ink-secondary">{s.email ?? "—"}</TD>
                 <TD className="text-xs text-ink-secondary">{s.phone ?? "—"}</TD>
                 <TD className="text-xs">{s.country ?? "—"}</TD>
-                <TD><HandoffBadge tone={s.status === "active" ? "ok" : "soft"}>{s.status}</HandoffBadge></TD>
+                <TD><HandoffBadge tone={s.status === "active" ? "ok" : "soft"}>{humanize(s.status)}</HandoffBadge></TD>
                 <TD className="text-right">
                   <InventoryRowActions kind="supplier" row={s} />
                 </TD>

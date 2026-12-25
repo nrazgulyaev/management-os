@@ -108,7 +108,7 @@ export function ProjectsList({
               />
               <input
                 type="search"
-                placeholder="Search by name, location, slug…"
+                placeholder="Search by name or location…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="w-full h-9 pl-8 pr-8 rounded-sm border border-line-soft bg-surface text-sm text-ink placeholder:text-ink-tertiary focus:outline-none focus:border-line-strong"

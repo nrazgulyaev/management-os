@@ -125,7 +125,7 @@ export default async function SystemHealthPage() {
   const okCount = counts.length - missing;
   const checklist: Array<{ label: string; ok: boolean; hint?: string }> = [
     { label: "DATABASE_URL", ok: isDbConfigured() },
-    { label: "Supabase auth (URL + anon key)", ok: isSupabaseAuthConfigured() },
+    { label: "Sign-in service", ok: isSupabaseAuthConfigured() },
     { label: "CRON_SECRET", ok: Boolean(env.server.CRON_SECRET) },
     { label: "APP_BASE_URL", ok: Boolean(env.server.APP_BASE_URL) },
     {
@@ -139,7 +139,7 @@ export default async function SystemHealthPage() {
       hint: "Required in production for Wi-Fi password encryption.",
     },
     {
-      label: "Notifications dry-run mode",
+      label: "Notifications in test mode",
       ok: !isNotificationsDryRun(),
       hint: isNotificationsDryRun()
         ? "Currently dry-run. Set NOTIFICATIONS_DRY_RUN=0 to deliver."
@@ -148,7 +148,7 @@ export default async function SystemHealthPage() {
     {
       label: "Backup runbook URL",
       ok: Boolean(backupRunbookUrl()),
-      hint: "Set BACKUP_RUNBOOK_URL to your team's runbook.",
+      hint: "Add a link to your team's backup guide.",
     },
   ];
   return (
@@ -263,7 +263,7 @@ export default async function SystemHealthPage() {
         );
       })}
       <div>
-        <div className="label mb-2.5">Environment</div>
+        <h2 className="section-title">Environment</h2>
         <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft">
           {checklist.map((c) => (
             <li

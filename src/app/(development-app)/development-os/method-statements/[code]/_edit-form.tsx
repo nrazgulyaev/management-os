@@ -251,7 +251,7 @@ export function MethodStatementEditForm({
             <button
               type="submit"
               disabled={pending}
-              className="text-xs px-3 py-1.5 rounded border bg-surface border-ink/30 text-ink hover:bg-muted/50 disabled:opacity-50"
+              className="text-xs px-3 py-1.5 rounded border bg-surface border-accent/30 text-ink hover:bg-muted/50 disabled:opacity-50"
             >
               {pending ? "Saving…" : "Save details"}
             </button>

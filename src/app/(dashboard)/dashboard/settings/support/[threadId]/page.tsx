@@ -5,6 +5,7 @@
  * a thread id from another tenant 404s.
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -53,7 +54,7 @@ export default async function SupportThreadPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to use the support inbox."
+          description="The database is not connected yet."
         />
       </div>
     );
@@ -106,12 +107,12 @@ export default async function SupportThreadPage({
         </div>
         <div className="actions">
           <HandoffBadge tone={HANDOFF_TONE[STATUS_TONE[thread.status] ?? "neutral"]}>
-            {thread.status}
+            {humanize(thread.status)}
           </HandoffBadge>
           <HandoffBadge
             tone={HANDOFF_TONE[PRIORITY_TONE[thread.priority] ?? "neutral"]}
           >
-            {thread.priority}
+            {humanize(thread.priority)}
           </HandoffBadge>
         </div>
       </div>

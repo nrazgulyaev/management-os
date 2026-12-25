@@ -81,7 +81,7 @@ export function LogRevenueStreamForm({
   return (
     <>
       <Button type="button" onClick={() => { setErr(null); setOpen(true); }}>
-        + Log revenue stream
+        Log revenue stream
       </Button>
       {open && (
         <div className="modal-overlay flex items-center justify-center p-4" onClick={() => setOpen(false)}>
@@ -131,12 +131,12 @@ export function LogRevenueStreamForm({
               <L label="Notes" span2>
                 <textarea name="notes" rows={2} className={inputCls} />
               </L>
-              {err && <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{err}</div>}
+              {err && <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-xs text-danger">{err}</div>}
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button type="button" onClick={() => setOpen(false)} disabled={pending}
                   className="text-sm px-3 py-1.5 rounded border border-line-soft bg-surface hover:bg-muted/50 disabled:opacity-50">Cancel</button>
                 <button type="submit" disabled={pending}
-                  className="text-sm px-3 py-1.5 rounded bg-ink text-surface hover:opacity-90 disabled:opacity-50">{pending ? "Saving…" : "Log revenue"}</button>
+                  className="text-sm px-3 py-1.5 rounded bg-accent text-surface hover:opacity-90 disabled:opacity-50">{pending ? "Saving…" : "Log revenue"}</button>
               </div>
             </form>
           </div>

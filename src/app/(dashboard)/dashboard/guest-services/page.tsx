@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -48,17 +49,15 @@ export default async function GuestServicesHub() {
           </div>
           <h1>Guest services</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            The upsell catalog + concierge orders from /stay/[token]/services.
-            Per-villa overrides, quote-required items, internal cost tracking —
-            margin visible to ops only, never the guest.
+            Services and orders of your guests. Internal costs and margin are visible only to your team.
           </p>
         </div>
         <div className="actions">
           <Link href="/dashboard/guest-services/finance-bridge" className="btn btn-secondary btn-sm">
-            Bridge orders →
+            Bridge orders
           </Link>
           <Link href="/dashboard/guest-services/catalog" className="btn btn-accent btn-sm">
-            Catalog →
+            Catalog
           </Link>
         </div>
       </div>
@@ -97,7 +96,7 @@ export default async function GuestServicesHub() {
           href="/dashboard/guest-services/catalog"
           className="text-[12px] text-ink-3 hover:text-ink underline"
         >
-          All services →
+          All services
         </Link>
       </div>
       <div className="card p-0 overflow-hidden mb-[18px]">
@@ -131,7 +130,7 @@ export default async function GuestServicesHub() {
                       </Link>
                     </td>
                     <td className="text-[12px] text-ink-3">{s.categoryName ?? "—"}</td>
-                    <td className="text-[12px] text-ink-3">{s.serviceType}</td>
+                    <td className="text-[12px] text-ink-3">{humanize(s.serviceType)}</td>
                     <td className="num mono text-[12px]">
                       {s.pricingModel === "quote_required"
                         ? "quote"
@@ -139,7 +138,7 @@ export default async function GuestServicesHub() {
                     </td>
                     <td className="num mono text-[12px]">{margin != null ? `${margin}%` : "—"}</td>
                     <td>
-                      <Badge tone={s.status === "active" ? "success" : "neutral"}>{s.status}</Badge>
+                      <Badge tone={s.status === "active" ? "success" : "neutral"}>{humanize(s.status)}</Badge>
                     </td>
                   </tr>
                 );
@@ -188,7 +187,7 @@ export default async function GuestServicesHub() {
                     {formatMinorMoney(o.guestPriceMinor, o.currency)}
                   </td>
                   <td>
-                    <Badge tone={ORDER_TONE[o.status] ?? "neutral"}>{o.status}</Badge>
+                    <Badge tone={ORDER_TONE[o.status] ?? "neutral"}>{humanize(o.status)}</Badge>
                   </td>
                 </tr>
               ))

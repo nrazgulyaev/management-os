@@ -1,16 +1,15 @@
+import { humanize } from "@/lib/display";
+import { GlassStat } from "@/components/layout/portal-page-header";
+import { StaffHero } from "@/components/dashboard/staff-hero";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowUpRight,
-  CalendarPlus,
   Inbox,
-  Sparkles,
 } from "lucide-react";
 import { DashboardKpi, DonutRatioCard } from "@/components/ui/primitives";
 import {
   HatchedBarChart,
-  HeroGreetingAI,
-  KpiRowMixed,
   LeadFunnelChart,
   type FunnelStage,
   type HatchedBarDatum,
@@ -51,13 +50,6 @@ const FUNNEL_ORDER: Array<{ status: string; label: string }> = [
   { status: "contract", label: "Contract" },
 ];
 
-function todayLabel(now: Date): string {
-  const day = now.getDate();
-  const weekday = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, weekday: "short" });
-  const month = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, month: "long" });
-  return `${day} · ${weekday}, ${month}`;
-}
-
 function bucketLast7Days(
   rows: Array<{ isoDate: string; count: number }>,
   today: Date,
@@ -96,7 +88,6 @@ export default async function MarketingStaffCabinetPage() {
   if (__gateRedirect) redirect(__gateRedirect);
 
   const me = await getCurrentAppUser();
-  const firstName = me?.fullName?.trim().split(/\s+/)[0] ?? null;
 
   const data = await safeQuery("marketingCabinet", loadMarketingCabinet(), {
     contentByStatus: {},
@@ -188,72 +179,30 @@ export default async function MarketingStaffCabinetPage() {
   return (
     <DevelopmentShell>
       <div className="flex flex-col gap-8 md:gap-10">
-        <HeroGreetingAI
-          firstName={firstName}
-          role="Marketing Staff · Cabinet"
-          dateLabel={todayLabel(now)}
-          aiPromptPlaceholder="Draft an Instagram caption or reply to inbound."
-          showMyTasksHref="/development-os/marketing/content"
-        />
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
-          {[
-            {
-              href: "/development-os/marketing/content/new",
-              icon: CalendarPlus,
-              label: "Schedule content",
-              caption: `${data.scheduledThisWeekCount} queued this week`,
-            },
-            {
-              href: "/development-os/marketing/content?status=pending_review",
-              icon: Inbox,
-              label: "Approval queue",
-              caption:
-                data.contentApprovalQueueCount > 0
-                  ? `${data.contentApprovalQueueCount} pending`
-                  : "Inbox clear",
-            },
-            {
-              href: "/development-os/ai-agents/marketing-assistant",
-              icon: Sparkles,
-              label: "AI marketing assistant",
-              caption: "Drafts · captions · replies",
-            },
-          ].map(({ href, icon: Icon, label, caption }) => (
-            <Link
-              key={href}
-              href={href}
-              className="rounded-3xl border border-line-soft bg-surface shadow-soft-card px-5 py-4 flex items-center gap-4 hover:bg-muted/40 transition-colors"
-            >
-              <span className="shrink-0 w-10 h-10 rounded-full bg-gradient-coral-soft border border-line-soft inline-flex items-center justify-center">
-                <Icon className="w-4 h-4 text-ink" strokeWidth={1.75} />
-              </span>
-              <span className="flex flex-col min-w-0 flex-1">
-                <span className="text-sm font-medium text-ink truncate">
-                  {label}
-                </span>
-                <span className="text-xs text-ink-tertiary truncate">
-                  {caption}
-                </span>
-              </span>
-              <ArrowUpRight
-                className="w-4 h-4 text-ink-tertiary shrink-0"
-                strokeWidth={1.75}
-              />
+        <StaffHero
+          photo="bali-coast"
+          lead="Content, campaigns and new leads."
+          actions={[
+            { href: "/development-os/marketing/content/new", label: "Plan a post" },
+            { href: "/development-os/marketing/content?status=pending_review", label: "Approve content" },
+            { href: "/development-os/ai-agents/marketing-assistant", label: "Marketing assistant" },
+          ]}
+        >
+          {kpis.map((k) => (
+            <Link key={k.label} href={k.href ?? "#"}>
+              <GlassStat label={k.label} value={k.value} sub={k.delta} />
             </Link>
           ))}
-        </div>
-
-        <KpiRowMixed kpis={kpis} heroTone="coral-solid" />
+        </StaffHero>
 
         <div>
-          <div className="label mb-2.5">Today&rsquo;s pulse — Publish cadence</div>
+          <h2 className="card-h">Publish cadence</h2>
           <p className="text-[13px] text-ink-3 mt-2">
             Pieces published per day across all channels over the last 7 days.
           </p>
           <div className="rounded-3xl border border-line-soft bg-surface shadow-soft-card p-5 md:p-6 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] uppercase tracking-[0.16em] text-ink-tertiary font-medium">
+              <span className="text-[11px] text-ink-tertiary font-medium">
                 Last 7 days
               </span>
               <span className="text-xs text-ink-tertiary tabular-nums">
@@ -271,13 +220,12 @@ export default async function MarketingStaffCabinetPage() {
 
         <div>
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <div className="label">Funnel — Lead pipeline</div>
+            <h2 className="card-h">Lead pipeline</h2>
             <Link
               href="/development-os/sales"
               className="text-xs text-ink-tertiary hover:underline"
             >
-              All leads →
-            </Link>
+              All leads</Link>
           </div>
           <p className="text-[13px] text-ink-3 mt-2">
             Counts by lifecycle stage across all leads. Conversion-% chips
@@ -288,9 +236,7 @@ export default async function MarketingStaffCabinetPage() {
 
         {channelSplit.length > 0 && topChannel && (
           <div>
-            <div className="label mb-2.5">
-              Channels — Channel split (published content)
-            </div>
+            <h2 className="card-h">Channel split (published content)</h2>
             <p className="text-[13px] text-ink-3 mt-2">
               Share of published variants by platform target. Top channel donut
               + per-channel breakdown beneath.
@@ -301,7 +247,7 @@ export default async function MarketingStaffCabinetPage() {
                 numerator={topChannel.publishCount}
                 denominator={topChannelPublishCount}
                 tone={topChannel.tone}
-                caption={`${topChannel.publishCount} of ${topChannelPublishCount} variants on ${topChannel.channel}`}
+                caption={`${topChannel.publishCount} of ${topChannelPublishCount} variants on ${humanize(topChannel.channel)}`}
               />
               <ul className="rounded-3xl border border-line-soft bg-surface shadow-soft-card divide-y divide-line-soft">
                 {channelSplit.map((c) => (
@@ -310,7 +256,7 @@ export default async function MarketingStaffCabinetPage() {
                     className="px-5 py-3 flex items-center justify-between gap-3"
                   >
                     <span className="text-sm font-medium text-ink capitalize">
-                      {c.channel}
+                      {humanize(c.channel)}
                     </span>
                     <span className="text-xs text-ink-secondary font-mono tabular-nums">
                       {c.publishCount} · {c.shareOfTotal}%
@@ -324,15 +270,12 @@ export default async function MarketingStaffCabinetPage() {
 
         <div>
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <div className="label">
-              AI — Marketing assistant — recent drafts
-            </div>
+            <h2 className="card-h">Marketing assistant — recent drafts</h2>
             <Link
               href="/development-os/ai-agents/marketing-assistant"
               className="text-xs text-ink-tertiary hover:underline"
             >
-              Open agent →
-            </Link>
+              Open agent</Link>
           </div>
           <p className="text-[13px] text-ink-3 mt-2">
             Latest content drafts + reply suggestions from the
@@ -340,7 +283,7 @@ export default async function MarketingStaffCabinetPage() {
           </p>
           {data.recentMarketingAssistantOutputs.length === 0 ? (
             <div className="rounded-3xl border border-line-soft bg-gradient-ink-deep text-ink-inverse shadow-soft-card p-6 md:p-7 flex flex-col gap-3">
-              <span className="text-[10px] font-mono uppercase tracking-[0.16em] opacity-70">
+              <span className="text-[10px]  opacity-70">
                 Recent drafts
               </span>
               <p className="text-sm leading-relaxed opacity-90">
@@ -361,7 +304,7 @@ export default async function MarketingStaffCabinetPage() {
                   className="rounded-3xl border border-line-soft bg-surface shadow-soft-card p-5 md:p-6 flex flex-col gap-3 hover:bg-muted/40 transition-colors min-h-[180px]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-ink-tertiary">
+                    <span className="text-[10px]  text-ink-tertiary">
                       {o.outputCode}
                     </span>
                     <ArrowUpRight
@@ -384,7 +327,7 @@ export default async function MarketingStaffCabinetPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
             <div>
-              <div className="label mb-2.5">Breakdown — Content by status</div>
+              <h2 className="card-h">Content by status</h2>
               <p className="text-[13px] text-ink-3 mt-2">
                 Sorted by count descending. Click through to filter the content
                 library.
@@ -416,7 +359,7 @@ export default async function MarketingStaffCabinetPage() {
 
           <aside>
             <div>
-              <div className="label mb-2.5">Pipeline — Content this week</div>
+              <h2 className="card-h">Content this week</h2>
               <p className="text-[13px] text-ink-3 mt-2">
                 Snapshot KPIs for scheduled / published / approval pieces.
               </p>

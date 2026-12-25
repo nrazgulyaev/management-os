@@ -1,3 +1,5 @@
+import { showDate } from "@/lib/display";
+import { stayDay } from "@/lib/stay-dates";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -70,9 +72,8 @@ export default async function OwnerBookingDetail({
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow={`Portfolio · bookings · ${summary.ownerLabel}`}
         title={summary.villaName ?? summary.villaCode ?? "Booking"}
-        subtitle={`${summary.checkIn} → ${summary.checkOut} · ${summary.nights} night${summary.nights === 1 ? "" : "s"}`}
+        subtitle={`${stayDay(summary.checkIn)} to ${stayDay(summary.checkOut)}, ${summary.nights} night${summary.nights === 1 ? "" : "s"}`}
         actions={
           <Badge tone={STATUS_TONES[summary.publicStatus]}>
             {publicStatusLabel(summary.publicStatus)}
@@ -82,7 +83,7 @@ export default async function OwnerBookingDetail({
 
       <section>
         <div className="label">Stay</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="section-title">
           {timeline.headline}
         </h2>
         <p className="text-sm text-ink-secondary leading-relaxed max-w-2xl">
@@ -106,9 +107,8 @@ export default async function OwnerBookingDetail({
             label="Updated"
             value={
               summary.sourceUpdatedAt
-                ? new Date(summary.sourceUpdatedAt)
-                    .toISOString()
-                    .slice(0, 10)
+                ? showDate(new Date(summary.sourceUpdatedAt)
+                    )
                 : "—"
             }
           />
@@ -117,7 +117,7 @@ export default async function OwnerBookingDetail({
 
       <section>
         <div className="label">Revenue transparency</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="section-title">
           How this booking affects your statement
         </h2>
         <div className="rounded-md border border-line-soft bg-muted/30 p-5">
@@ -127,7 +127,7 @@ export default async function OwnerBookingDetail({
               href={summary.statementHref}
               className="text-xs text-ink hover:underline underline-offset-4 mt-3 inline-block"
             >
-              Open the matching statement →
+              Open the matching statement
             </Link>
           )}
         </div>
@@ -144,10 +144,6 @@ export default async function OwnerBookingDetail({
         )}
       </section>
 
-      <p className="text-xs text-ink-tertiary">
-        We never expose guest contact information, hold tokens, payment
-        provider IDs, or finance system identifiers in the owner portal.
-      </p>
     </div>
   );
 }

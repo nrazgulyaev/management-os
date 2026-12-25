@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { notFound } from "next/navigation";
 import { formatMoment } from "@/features/booking-site/pure";
 import Link from "next/link";
@@ -78,7 +79,7 @@ export default async function DepositDetailPage({
         </div>
 
         {isPayable && <div>
-          <div className="label mb-2.5">Actions</div>
+          <h2 className="section-title">Actions</h2>
           <Card padding="default">
             <div className="flex flex-col gap-3">
               {isPayable && <MarkDepositPaidButton id={deposit.id} />}
@@ -89,7 +90,7 @@ export default async function DepositDetailPage({
         </div>}
 
         <div>
-          <div className="label mb-2.5">Timeline</div>
+          <h2 className="section-title">Timeline</h2>
           {events.length === 0 ? (
             <Card padding="default">
               <p className="text-xs text-ink-tertiary m-0">No events yet.</p>
@@ -107,7 +108,7 @@ export default async function DepositDetailPage({
                     </span>
                   </div>
                   <span className="text-xs text-ink-tertiary first-letter:uppercase">
-                    {e.actorType}
+                    {humanize(e.actorType)}
                     {e.message ? ` — ${e.message}` : ""}
                   </span>
                 </li>

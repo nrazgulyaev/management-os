@@ -115,7 +115,7 @@ export function UnifiedInbox({
         aria-label="Threads"
       >
         {threads.length === 0 ? (
-          <li className="p-4 text-sm text-ink-tertiary italic">
+          <li className="p-4 text-sm text-ink-tertiary">
             Inbox is empty.
           </li>
         ) : (
@@ -186,7 +186,7 @@ export function UnifiedInbox({
       </ul>
       <div className="flex-1 flex flex-col min-w-0">
         {!selectedThreadId ? (
-          <div className="flex-1 flex items-center justify-center text-sm text-ink-tertiary italic">
+          <div className="empty-note flex-1 flex items-center justify-center">
             Select a thread
           </div>
         ) : (
@@ -221,7 +221,7 @@ export function UnifiedInbox({
                   </header>
                   <div className="whitespace-pre-wrap text-ink">{m.body}</div>
                   {m.attachment && (
-                    <div className="text-xs text-ink-tertiary mt-1 italic">
+                    <div className="text-xs text-ink-tertiary mt-1">
                       📎 {m.attachment}
                     </div>
                   )}

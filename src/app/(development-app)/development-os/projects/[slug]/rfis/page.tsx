@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -75,7 +76,7 @@ export default async function ProjectRfisPage({
             <h1>RFIs</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -168,7 +169,7 @@ export default async function ProjectRfisPage({
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Inbox</div>
+          <h2 className="section-title">Inbox</h2>
           <Table>
             <THead>
               <TR>
@@ -193,7 +194,7 @@ export default async function ProjectRfisPage({
                     </Link>
                   </TD>
                   <TD className="text-sm max-w-md truncate">{r.question}</TD>
-                  <TD className="text-xs">{r.discipline}</TD>
+                  <TD className="text-xs">{humanize(r.discipline)}</TD>
                   <TD className="text-xs">
                     {r.routedToName ?? (
                       <span className="text-ink-tertiary">Unrouted</span>
@@ -204,11 +205,11 @@ export default async function ProjectRfisPage({
                   </TD>
                   <TD>
                     <HandoffBadge tone={PRIORITY_TONE[r.priority] ?? "soft"}>
-                      {r.priority}
+                      {humanize(r.priority)}
                     </HandoffBadge>
                   </TD>
                   <TD>
-                    <HandoffBadge tone={STATUS_TONE[r.status]}>{r.status}</HandoffBadge>
+                    <HandoffBadge tone={STATUS_TONE[r.status]}>{humanize(r.status)}</HandoffBadge>
                   </TD>
                   <TD className="text-xs">{fmtDate(r.openedAt)}</TD>
                 </TR>

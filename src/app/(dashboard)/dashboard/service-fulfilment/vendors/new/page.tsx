@@ -21,7 +21,7 @@ export default function NewVendorPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Profile</div>
+        <h2 className="section-title">Profile</h2>
         <CreateVendorForm />
       </div>
     </div>

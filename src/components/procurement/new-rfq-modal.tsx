@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { Modal, ModalHeader, ModalBody, ModalFooter, ModalSteps } from "@/components/ui/modal";
 
@@ -113,7 +114,7 @@ export function NewRfqModal({ open, onOpenChange, projects, vendors, onSubmit }:
                   <label key={v.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, padding: "4px 6px", borderRadius: 4 }}>
                     <input type="checkbox" checked={vendorIds.includes(v.id)} onChange={() => toggleVendor(v.id)} />
                     <span style={{ flex: 1 }}>{v.name}</span>
-                    <span className="mono" style={{ color: "var(--ink-3)", fontSize: 11 }}>{v.category}</span>
+                    <span className="mono" style={{ color: "var(--ink-3)", fontSize: 11 }}>{humanize(v.category)}</span>
                   </label>
                 ))
               )}
@@ -131,7 +132,7 @@ export function NewRfqModal({ open, onOpenChange, projects, vendors, onSubmit }:
       <ModalFooter help={step === STEPS.length - 1 ? "⌘ + Enter to issue RFQ" : undefined}>
         {step > 0 && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStep(step - 1)}>
-            ← Back
+            Back
           </button>
         )}
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenChange(false)}>
@@ -144,7 +145,7 @@ export function NewRfqModal({ open, onOpenChange, projects, vendors, onSubmit }:
             onClick={() => setStep(step + 1)}
             disabled={step === 0 && (!projectId || !scope) || (step === 1 && vendorIds.length < 2)}
           >
-            Next →
+            Next
           </button>
         ) : (
           <button type="button" className="btn btn-primary btn-sm" onClick={finish} disabled={!deadline}>

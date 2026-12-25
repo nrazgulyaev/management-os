@@ -82,7 +82,7 @@ export function AllocationOverrideButton({
             <p className="text-xs text-ink-tertiary mb-3">
               {unitCode ?? "unit"} · enter only the buckets you want to override
               (major units). Leave the rest blank to keep the computed value.
-              This flips the allocation to <span className="font-mono">manual_override</span>.
+              This flips the allocation to <span className="font-mono">Manual override</span>.
             </p>
             <form onSubmit={submit} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
@@ -112,7 +112,7 @@ export function AllocationOverrideButton({
                 />
               </label>
               {err && (
-                <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-xs text-danger">
                   {err}
                 </div>
               )}
@@ -128,7 +128,7 @@ export function AllocationOverrideButton({
                 <button
                   type="submit"
                   disabled={pending}
-                  className="text-sm px-3 py-1.5 rounded bg-ink text-surface hover:opacity-90 disabled:opacity-50"
+                  className="text-sm px-3 py-1.5 rounded bg-accent text-surface hover:opacity-90 disabled:opacity-50"
                 >
                   {pending ? "Saving…" : "Apply override"}
                 </button>

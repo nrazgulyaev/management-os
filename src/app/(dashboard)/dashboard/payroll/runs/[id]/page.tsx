@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq, and } from "drizzle-orm";
@@ -84,7 +85,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
 
       {/* Expense lines */}
       <div>
-        <h2 className="display text-[26px] font-normal m-0 mb-3">Posted <em>expense lines</em></h2>
+        <h2 className="display text-[26px] font-normal m-0 mb-3">Posted expenses</h2>
         <Card padding="none" overflowHidden>
           <table className="data">
             <thead>
@@ -99,7 +100,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
               {lines.map((l) => (
                 <tr key={l.id}>
                   <td>{l.description}</td>
-                  <td className="text-[12px]">{l.allocationScope}</td>
+                  <td className="text-[12px]">{humanize(l.allocationScope)}</td>
                   <td className="text-[12px]">
                     <HandoffBadge tone={l.costBearer === "management" ? undefined : "ok"}>
                       {l.costBearer}
@@ -115,7 +116,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
 
       {/* Statutory payslips */}
       <div>
-        <h2 className="display text-[26px] font-normal m-0 mb-1">Statutory <em>payslips</em></h2>
+        <h2 className="display text-[26px] font-normal m-0 mb-1">Payslips</h2>
         <p className="text-[12px] text-ink-3 mt-0 mb-3 max-w-[760px]">
           For staff with BPJS / PPh21 enabled. The posted expense line carries the <strong>total
           employer cost</strong> (gross + employer BPJS). Employee BPJS and PPh21 are withheld from
@@ -124,7 +125,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
         </p>
         {payslips.length === 0 ? (
           <Card>
-            <p className="text-[13px] text-ink-3 italic m-0">
+            <p className="empty-note">
               No statutory payslips for this run. Enable BPJS / PPh21 on salaried staff and turn on
               statutory in{" "}
               <Link href="/dashboard/payroll/settings" className="underline">
@@ -157,7 +158,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
                         {p.prorationNumerator < p.prorationDenominator
                           ? ` · prorated ${p.prorationNumerator}/${p.prorationDenominator} days`
                           : ""}
-                        {p.terCategory ? ` · TER ${p.terCategory}` : ""}
+                        {p.terCategory ? ` · TER ${humanize(p.terCategory)}` : ""}
                       </div>
                       <div className="text-[10px] text-ink-4 mono mt-0.5">
                         JHT {fmtMoney(p.employerJhtMinor, p.currency)} · JKK{" "}

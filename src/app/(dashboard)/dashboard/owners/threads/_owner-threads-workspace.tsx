@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -219,7 +220,7 @@ export function OwnerThreadsWorkspace({ threads }: { threads: OwnerThreadRow[] }
                       {KIND_LABEL[t.kind] ?? t.kind}
                     </span>
                     <span className="ri-tag">
-                      {awaiting ? "Awaiting reply" : t.status}
+                      {awaiting ? "Awaiting reply" : humanize(t.status)}
                     </span>
                   </div>
                 </button>
@@ -260,7 +261,7 @@ export function OwnerThreadsWorkspace({ threads }: { threads: OwnerThreadRow[] }
 
         <div className="ct-stream" ref={streamRef}>
           {!active ? (
-            <div className="m-auto text-center text-[13px] text-ink-3 italic max-w-[340px]">
+            <div className="m-auto text-center text-[13px] text-ink-3 max-w-[340px]">
               Owner conversations land here. Reply as Management, or use AI draft
               to ground a reply in the owner&apos;s statement / payout context.
             </div>
@@ -269,7 +270,7 @@ export function OwnerThreadsWorkspace({ threads }: { threads: OwnerThreadRow[] }
           ) : error && !detail ? (
             <div className="m-auto text-[12px] text-danger">{error}</div>
           ) : !detail || detail.messages.length === 0 ? (
-            <div className="m-auto text-center text-[13px] text-ink-3 italic max-w-[340px]">
+            <div className="empty-note m-auto max-w-[340px]">
               No messages yet in this thread.
             </div>
           ) : (

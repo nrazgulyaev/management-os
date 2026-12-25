@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -394,7 +395,7 @@ export function BulkImportWizard() {
                 <tr className="text-left text-ink-tertiary">
                   <th className="py-2 px-3">Source column</th>
                   <th className="py-2 px-3">Sample</th>
-                  <th className="py-2 px-3">→ Internal field</th>
+                  <th className="py-2 px-3">Internal field</th>
                 </tr>
               </thead>
               <tbody>
@@ -549,7 +550,7 @@ export function BulkImportWizard() {
           description={`Job ${createdJobCode ?? createdJobId.slice(0, 8)} — live status`}
         >
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
-            <Stat label="Status" value={jobStatus?.status ?? "pending"} />
+            <Stat label="Status" value={humanize(jobStatus?.status) ?? "pending"} />
             <Stat label="Total" value={jobStatus?.total ?? "—"} />
             <Stat label="Successful" value={jobStatus?.successful ?? 0} />
             <Stat label="Failed" value={jobStatus?.failed ?? 0} />
@@ -589,7 +590,7 @@ function ProgressStrip({ current }: { current: Step }) {
                 isPast
                   ? "bg-success text-white"
                   : isActive
-                    ? "bg-ink text-white"
+                    ? "bg-accent text-white"
                     : "bg-muted text-ink-tertiary"
               }`}
             >

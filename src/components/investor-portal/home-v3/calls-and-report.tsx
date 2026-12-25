@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import type { CapitalLedgerEvent } from "@/features/investor-portal/investor-portal-queries";
 import { usdShort } from "@/features/investor-portal/investor-home-math";
@@ -23,7 +24,7 @@ export function CapitalCalls({ ledger, undrawn }: { ledger: CapitalLedgerEvent[]
           className="inline-flex items-center text-[14px] font-medium"
           style={{ color: "var(--t-accent)", minHeight: 44 }}
         >
-          All calls →
+          All calls
         </Link>
       </div>
       {calls.length === 0 ? (
@@ -41,7 +42,7 @@ export function CapitalCalls({ ledger, undrawn }: { ledger: CapitalLedgerEvent[]
               <div className="min-w-0">
                 <div className="text-[15px] font-medium">{usdShort(k.amountUsdMinor)}</div>
                 <div className="text-[13px]" style={{ color: "var(--t-ink-3)", overflowWrap: "anywhere" }}>
-                  {k.projectName ?? "—"} · {k.date}
+                  {k.projectName ?? "—"} · {showDate(k.date)}
                 </div>
               </div>
               <span
@@ -96,7 +97,7 @@ export function QuarterReportCard({ insight, quarterLabel }: { insight: string; 
         className="inline-flex items-center rounded-[12px] px-4 text-[14px] font-semibold self-start mt-auto"
         style={{ minHeight: 44, background: "#F4F3EA", color: "#2C3519" }}
       >
-        Read the brief →
+        Read the brief
       </Link>
     </section>
   );

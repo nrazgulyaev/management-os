@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import {
   generateConciergeDraftAction,
@@ -257,12 +258,12 @@ export function ConciergeWorkspace({ sessions }: { sessions: SessionRow[] }) {
                     {s.guestName ?? "Guest"}
                   </div>
                   <div className="ri-preview">
-                    {s.messageCount} message{s.messageCount === 1 ? "" : "s"} · {s.status}
+                    {s.messageCount} message{s.messageCount === 1 ? "" : "s"} · {humanize(s.status)}
                   </div>
                   <div className="ri-foot">
                     <span className="ri-channel">concierge</span>
                     <span className={`ri-tag${urgent ? " is-handoff" : ""}`}>
-                      {s.status === "active" ? "Live" : s.status}
+                      {s.status === "active" ? "Live" : humanize(s.status)}
                     </span>
                   </div>
                 </button>
@@ -281,7 +282,7 @@ export function ConciergeWorkspace({ sessions }: { sessions: SessionRow[] }) {
             </div>
             <div className="ct-head-sub truncate">
               {active
-                ? `Villa ${active.villaCode ?? "—"}${active.language ? ` · ${active.language.toUpperCase()}` : ""} · ${active.status}`
+                ? `Villa ${active.villaCode ?? "—"}${active.language ? ` · ${active.language.toUpperCase()}` : ""} · ${humanize(active.status)}`
                 : "Pick a session on the left to view its transcript"}
             </div>
           </div>
@@ -291,13 +292,13 @@ export function ConciergeWorkspace({ sessions }: { sessions: SessionRow[] }) {
             ) : active.status === "active" ? (
               <HandoffBadge tone="ok">Live</HandoffBadge>
             ) : (
-              <HandoffBadge>{active.status}</HandoffBadge>
+              <HandoffBadge>{humanize(active.status)}</HandoffBadge>
             ))}
         </div>
 
         <div className="ct-stream" ref={streamRef}>
           {!active ? (
-            <div className="m-auto text-center text-[13px] text-ink-3 italic max-w-[340px]">
+            <div className="m-auto text-center text-[13px] text-ink-3 max-w-[340px]">
               Configure WhatsApp / in-stay portal channels on the AI hub to start
               receiving messages — transcripts render here.
             </div>
@@ -306,7 +307,7 @@ export function ConciergeWorkspace({ sessions }: { sessions: SessionRow[] }) {
           ) : error ? (
             <div className="m-auto text-[12px] text-danger">{error}</div>
           ) : messages.length === 0 ? (
-            <div className="m-auto text-center text-[13px] text-ink-3 italic max-w-[340px]">
+            <div className="empty-note m-auto max-w-[340px]">
               No messages yet in this session.
             </div>
           ) : (
@@ -325,7 +326,7 @@ export function ConciergeWorkspace({ sessions }: { sessions: SessionRow[] }) {
                   {m.safetyStatus !== "ok" && (
                     <div className="ct-msg-action">
                       Safety:{" "}
-                      <span className="ct-msg-action-kind">{m.safetyStatus}</span>
+                      <span className="ct-msg-action-kind">{humanize(m.safetyStatus)}</span>
                     </div>
                   )}
                 </div>

@@ -79,7 +79,7 @@ export function HubHeaderActions({ agents }: { agents: HubAgentOption[] }) {
       <Link href="/dashboard/ai/usage" className="btn btn-secondary btn-sm">
         Token usage
       </Link>
-      <ComingSoon note="A cross-agent memory editor (review / correct / forget the facts agents persist) is coming soon.">
+      <ComingSoon note="Editing what assistants remember is coming soon.">
         <span className="btn btn-secondary btn-sm">Memory editor</span>
       </ComingSoon>
       <button
@@ -93,7 +93,7 @@ export function HubHeaderActions({ agents }: { agents: HubAgentOption[] }) {
       <Modal open={open} onOpenChange={setOpen} size="lg">
         <ModalHeader
           title="New conversation"
-          description="A direct console to any agent. Every turn runs through the same runtime, budget gate, and audit log as scheduled runs."
+          description="Talk to any assistant. The same spending limits and history apply."
           onClose={() => setOpen(false)}
         />
         <ModalBody>
@@ -117,7 +117,7 @@ export function HubHeaderActions({ agents }: { agents: HubAgentOption[] }) {
 
           <div className="rounded-md border border-line-soft bg-cream-warm/40 p-3 max-h-[340px] overflow-y-auto">
             {messages.length === 0 && !stream.streaming ? (
-              <p className="m-0 text-[13px] text-ink-3 italic">
+              <p className="m-0 text-[13px] text-ink-3">
                 Ask {activeName} anything about its domain. Read-only allowlist,
                 refusal on closed periods — same guardrails as automated runs.
               </p>

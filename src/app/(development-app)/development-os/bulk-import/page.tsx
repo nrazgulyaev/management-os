@@ -18,9 +18,7 @@ export default function BulkImportPage() {
           </div>
           <h1>Bulk import</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Upload a CSV, XLSX, or JSON file → map its columns to internal
-            fields → preview validation → commit. Background processor handles
-            batching for large files.
+            Upload a CSV, XLSX or JSON file, match its columns, check the preview and import.
           </p>
         </div>
         <div className="actions">

@@ -12,6 +12,7 @@
  *                 the thread still works so coordination notes stay together.
  */
 
+import { humanize } from "@/lib/display";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Send, Link2, Lock, Unlock } from "lucide-react";
@@ -153,7 +154,7 @@ export function CoordinationItemDrawer({
           <span className="flex items-center gap-2">
             <span className="font-mono text-sm">{item.ref}</span>
             <Badge tone="outline">{KIND_LABEL[item.kind]}</Badge>
-            <Badge tone={item.statusTone}>{item.status}</Badge>
+            <Badge tone={item.statusTone}>{humanize(item.status)}</Badge>
           </span>
         }
         description={item.title}

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -74,7 +75,7 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
       </div>
 
       <div className="mb-3"><PunchSyncBanner viewerId={viewerId} /></div>
-      <div className="label mb-2.5">Add snags</div>
+      <h2 className="section-title">Add snags</h2>
       <Card padding="default"><AddPunch opts={opts} viewerId={viewerId} defaultProjectId={f.projectId} defaultVillaId={f.villaId} /></Card>
 
       {units.length > 0 && (
@@ -140,7 +141,7 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
                     </td>
                     <td className="text-[12px]">{r.unit_label ?? "Common areas"}{r.location ? <div className="text-ink-3">{r.location}</div> : null}</td>
                     <td className="text-[12px]">{r.trade.replace(/_/g, " ")}</td>
-                    <td><HandoffBadge tone={PRIO_TONE[r.priority as keyof typeof PRIO_TONE] ?? "soft"}>{r.priority}</HandoffBadge></td>
+                    <td><HandoffBadge tone={PRIO_TONE[r.priority as keyof typeof PRIO_TONE] ?? "soft"}>{humanize(r.priority)}</HandoffBadge></td>
                     <td className="text-[12px]">{r.vendor_name ?? <span className="text-ink-3">-</span>}</td>
                     <td className={`text-[12px] ${late ? "text-danger" : ""}`}>{r.due_date ? formatDate(r.due_date, "short") : "-"}{late ? " (overdue)" : ""}</td>
                     <td>

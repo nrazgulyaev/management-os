@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { StayShellFrame } from "@/components/layout/stay-shell-frame";
+import { StayHeader } from "@/components/stay/stay-ui";
 import { defaultBrand } from "@/lib/branding/branding-pure";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,28 +57,11 @@ export default function StayDemoConciergePage() {
     <StayShellFrame
       brand={defaultBrand()}
       villaName={DEMO_STAY.villaName}
-      dates="25 Apr → 29 Apr · 4 nights"
+      dates="25 Apr → 29 Apr"
       basePath="/stay/demo"
     >
       <div className="flex flex-col gap-8">
-        <Link
-          href="/stay/demo"
-          className="inline-flex items-center gap-1.5 text-xs text-ink-tertiary hover:text-ink"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to your stay
-        </Link>
-
-        <header className="flex flex-col gap-2">
-          <Badge tone="gold">Demo only · canned replies</Badge>
-          <h1 className="text-display text-[28px] md:text-[36px] font-medium text-ink">
-            Concierge
-          </h1>
-          <p className="text-sm text-ink-secondary leading-relaxed max-w-prose">
-            This is a static demo with five canned replies. In production the
-            concierge is powered by Claude with retrieval over your stay
-            context, the villa guide, and the services catalog.
-          </p>
-        </header>
+        <StayHeader title="Concierge" backHref="/stay/demo" lead="Ask about dinner, transport or the villa." />
 
         <section className="rounded-lg border border-line-soft bg-surface flex flex-col">
           <div className="flex flex-col gap-3 p-5 max-h-[420px] overflow-y-auto">

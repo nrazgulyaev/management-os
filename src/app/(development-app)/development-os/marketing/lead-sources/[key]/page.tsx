@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -46,12 +47,12 @@ export default async function LeadSourceDetailPage({
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Configuration</div>
+        <h2 className="section-title">Configuration</h2>
         <Card padding="default">
           <dl className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
             <div>
               <dt className="text-ink-tertiary text-xs">Channel type</dt>
-              <dd>{source.channelType}</dd>
+              <dd>{humanize(source.channelType)}</dd>
             </div>
             <div>
               <dt className="text-ink-tertiary text-xs">Platform</dt>
@@ -73,7 +74,7 @@ export default async function LeadSourceDetailPage({
         </Card>
       </div>
       <div>
-        <div className="label mb-2.5">Leads attributed</div>
+        <h2 className="section-title">Leads attributed</h2>
         <Card padding="default">
           <p className="text-sm">
             <span className="text-3xl font-mono tabular-nums">{leadCount}</span>{" "}

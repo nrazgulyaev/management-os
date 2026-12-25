@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
@@ -157,7 +158,7 @@ export function DocumentsApp({
                 className={cn(
                   "mono inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] uppercase tracking-wide transition-colors",
                   isActive
-                    ? "border-ink bg-ink text-ink-inverse"
+                    ? "border-accent bg-accent text-ink-inverse"
                     : "border-line bg-surface text-ink-tertiary hover:bg-muted/60",
                   t.tone === "warn" && !isActive && t.count > 0 && "text-warning",
                 )}
@@ -394,7 +395,7 @@ function DocRow({
           </span>
         </span>
         <span className="mono hidden text-[10.5px] leading-tight text-ink-tertiary sm:block">
-          {doc.entityType}
+          {humanize(doc.entityType)}
           <span className="block text-ink-secondary">
             {doc.entityId.slice(0, 6)}
           </span>

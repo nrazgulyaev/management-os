@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -106,9 +107,7 @@ export default async function MaterialsPage() {
       </header>
 
       <p className="text-ink-secondary text-sm max-w-3xl leading-relaxed">
-        Vendor POs, deliveries, and on-site consumption. The reconciliation gate
-        ensures po_lines.quantity_delivered always equals the sum of
-        delivery_lines.quantity_received.
+        Orders to suppliers, their deliveries and what was used on site.
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -134,7 +133,7 @@ export default async function MaterialsPage() {
       </div>
 
       {!db ? (
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       ) : list.length === 0 ? (
         <EmptyState
           title="No POs yet"
@@ -174,9 +173,9 @@ export default async function MaterialsPage() {
                       </td>
                       <td className="text-sm">{p.projectName ?? "—"}</td>
                       <td className="row-title">{p.vendorLegalName}</td>
-                      <td className="text-xs">{p.orderDate}</td>
+                      <td className="text-xs">{showDate(p.orderDate)}</td>
                       <td className="text-xs">
-                        {p.expectedDeliveryDate ?? "—"}
+                        {showDate(p.expectedDeliveryDate)}
                       </td>
                       <td className="num">{p.lineCount}</td>
                       <td className="num">

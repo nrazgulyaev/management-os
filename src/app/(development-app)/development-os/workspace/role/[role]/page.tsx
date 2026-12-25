@@ -172,13 +172,13 @@ export default async function WorkspaceRoleViewPage({
             href="/development-os"
             className="btn btn-dark btn-sm"
           >
-            ← Command center
+            Command center
           </Link>
         }
       />
 
       {/* KPI strip — same six portfolio figures, ordered for the role. */}
-      <div className="grid grid-cols-5 gap-3.5 mb-[18px] max-[900px]:grid-cols-3 max-[600px]:grid-cols-2">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5 mb-[18px] max-[900px]:grid-cols-3 max-[600px]:grid-cols-2">
         {framing.kpiOrder.slice(0, 5).map((key) => {
           const v = kpiValue(kpis, key);
           return (
@@ -200,7 +200,7 @@ export default async function WorkspaceRoleViewPage({
             "Nothing needs you"
           ) : (
             <>
-              <em>{attentionItems.length} attention</em> · {framing.label} view
+              Needs your attention <em>· {attentionItems.length}</em>
             </>
           )}
         </h2>
@@ -209,7 +209,7 @@ export default async function WorkspaceRoleViewPage({
         </p>
         {attentionItems.length === 0 ? (
           <Card className="p-5">
-            <p className="text-[13px] text-ink-3 italic m-0">
+            <p className="empty-note">
               No open risks or anomaly runs surfacing for the {framing.label}{" "}
               lens. Items appear here automatically as the risk register and QS
               agents populate.
@@ -258,7 +258,7 @@ export default async function WorkspaceRoleViewPage({
             Other role views
           </h2>
         </div>
-        <div className="grid grid-cols-3 gap-2 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
           {otherRoles.map((r) => (
             <Link
               key={r.role}

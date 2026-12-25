@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { eq } from "drizzle-orm";
@@ -56,16 +57,12 @@ export default async function ProvidersPage() {
           </div>
           <h1>Payment providers</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Provider configuration. Xendit (Indonesia rails — QRIS, e-wallets,
-            virtual accounts) collects buyer installments online and settles them
-            automatically once connected. Stripe webhooks are verified and recorded
-            but do not settle payments yet; Wise + PayPal run in DryRun. Private
-            credentials live encrypted and never surface here.
+            Xendit collects buyer instalments online and marks them as paid. Stripe events are recorded but don&apos;t settle payments yet; Wise and PayPal are in test mode. Your keys are stored encrypted.
           </p>
         </div>
         <div className="actions">
           <Link href="/dashboard/payments/providers/new" className="btn btn-accent btn-sm">
-            + Add connection
+            Add connection
           </Link>
         </div>
       </div>
@@ -94,7 +91,7 @@ export default async function ProvidersPage() {
                 <tr key={c.id}>
                   <td>
                     <Link href={`/dashboard/payments/providers/${c.id}`} className="hover:text-terra">
-                      <Badge tone="outline">{c.provider}</Badge>
+                      <Badge tone="outline">{humanize(c.provider)}</Badge>
                     </Link>
                   </td>
                   <td>
@@ -106,13 +103,13 @@ export default async function ProvidersPage() {
                     </Link>
                   </td>
                   <td>
-                    <Badge tone={c.mode === "live" ? "success" : "neutral"}>{c.mode}</Badge>
+                    <Badge tone={c.mode === "live" ? "success" : "neutral"}>{humanize(c.mode)}</Badge>
                   </td>
                   <td>
-                    <Badge tone={STATUS_TONE[c.status] ?? "neutral"}>{c.status}</Badge>
+                    <Badge tone={STATUS_TONE[c.status] ?? "neutral"}>{humanize(c.status)}</Badge>
                   </td>
                   <td className="mono text-[11px] text-ink-3">
-                    {c.connectedAt ? c.connectedAt.toISOString().slice(0, 10) : "—"}
+                    {c.connectedAt ? showDate(c.connectedAt) : "—"}
                   </td>
                   <td className="text-right">
                     <SettingsRowActions
@@ -154,7 +151,7 @@ export default async function ProvidersPage() {
                 <tr key={p.id}>
                   <td className="mono text-[12px]">{p.providerKey}</td>
                   <td>{p.displayName}</td>
-                  <td className="text-[12px]">{p.mode}</td>
+                  <td className="text-[12px]">{humanize(p.mode)}</td>
                   <td className="text-[12px] text-ink-3">
                     {p.supportedCurrencies?.join(", ") ?? "—"}
                   </td>
@@ -168,7 +165,7 @@ export default async function ProvidersPage() {
                             : "neutral"
                       }
                     >
-                      {p.status}
+                      {humanize(p.status)}
                     </Badge>
                   </td>
                 </tr>

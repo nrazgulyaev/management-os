@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -41,7 +42,7 @@ export default async function CampaignsPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">All campaigns</div>
+        <h2 className="section-title">All campaigns</h2>
         {rows.length === 0 ? (
           <EmptyState
             title="No campaigns yet"
@@ -78,7 +79,7 @@ export default async function CampaignsPage() {
                   <td className="row-title">{c.name}</td>
                   <td className="text-xs">{c.campaignObjective}</td>
                   <td>
-                    <HandoffBadge tone={STATUS_TONE[c.status] ?? "soft"}>{c.status}</HandoffBadge>
+                    <HandoffBadge tone={STATUS_TONE[c.status] ?? "soft"}>{humanize(c.status)}</HandoffBadge>
                   </td>
                   <td className="text-xs text-ink-tertiary">
                     {c.campaignStart} → {c.campaignEnd}

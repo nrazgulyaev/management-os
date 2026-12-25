@@ -11,6 +11,7 @@
  * See src/styles/components/p24-primitives.css for .sb-* classes.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 
@@ -64,7 +65,7 @@ export function StoryboardLog({ days, className }: StoryboardLogProps) {
               <div className="who">
                 <div>
                   <div>{d.author.name}</div>
-                  <span className="role">{d.author.role}</span>
+                  <span className="role">{humanize(d.author.role)}</span>
                 </div>
               </div>
               <div className="weather">

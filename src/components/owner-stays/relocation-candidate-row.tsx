@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -58,7 +59,7 @@ export function RelocationCandidateRow({ candidate }: CandidateProps) {
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <Badge tone={STATUS_TONES[candidate.candidateStatus] ?? "neutral"}>
-            {candidate.candidateStatus}
+            {humanize(candidate.candidateStatus)}
           </Badge>
           <span className="font-mono text-[11px] text-ink-tertiary">
             {candidate.bookingCode ?? candidate.id.slice(0, 8)}

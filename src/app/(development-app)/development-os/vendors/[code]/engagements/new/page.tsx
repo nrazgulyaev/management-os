@@ -38,7 +38,7 @@ export default async function NewEngagementPage({
             <h1>New engagement</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -125,7 +125,7 @@ export default async function NewEngagementPage({
 
       <form action={handleSubmit} className="space-y-4 max-w-3xl">
         <div>
-          <div className="label mb-2.5">Engagement</div>
+          <h2 className="section-title">Engagement</h2>
           <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field label="Project">

@@ -82,7 +82,7 @@ export default async function TierMatrixPage() {
         </div>
         <div className="actions">
           <Link href="/dashboard/owners" className="btn btn-secondary btn-sm">
-            Owners CRM →
+            Owners CRM
           </Link>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Search } from "lucide-react";
@@ -110,10 +111,10 @@ export default async function TransactionsPage({
               <Link href="/development-os">Development OS</Link> /{" "}
               <Link href="/development-os/finance">Finance</Link> / Transactions
             </div>
-            <h1>Transactions &amp; profit.</h1>
+            <h1>Transactions</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -214,10 +215,7 @@ export default async function TransactionsPage({
             <Link href="/development-os">Development OS</Link> /{" "}
             <Link href="/development-os/finance">Finance</Link> / Transactions
           </div>
-          <h1>
-            Transactions &amp; profit.{" "}
-            <span className="text-[var(--amber-ink,var(--amber))]">One signed ledger.</span>
-          </h1>
+          <h1>Transactions</h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
             Actual money movements with income, expense and profit computed
             for the filtered window. Slice by direction, category or project,
@@ -229,7 +227,7 @@ export default async function TransactionsPage({
             href="/development-os/finance/transactions/quick-entry"
             className="btn btn-secondary btn-sm"
           >
-            + Quick entry
+            Quick entry
           </Link>
           <Link
             href="/development-os/finance/transactions/import"
@@ -409,7 +407,7 @@ export default async function TransactionsPage({
                             </Link>
                           </td>
                           <td className="mono text-[12px] text-[var(--ink-3)] whitespace-nowrap">
-                            {t.transactionDate}
+                            {showDate(t.transactionDate)}
                           </td>
                           <td>
                             <span

@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import { brandedPageTitle } from "@/lib/branding/portal-metadata";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
@@ -69,8 +70,7 @@ export default async function PortalRequestsPage() {
         {/* Page header — mono eyebrow + Space Grotesk display title */}
         <header className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-end">
           <div>
-            <div className="label">Requests</div>
-            <h1 className="display mt-1.5 text-[26px] font-medium tracking-[-0.02em] text-ink sm:text-[29px]">
+            <h1 className="portal-title">
               My requests
             </h1>
             <p className="mt-1.5 max-w-2xl text-[13.5px] text-ink-3">
@@ -163,9 +163,9 @@ export default async function PortalRequestsPage() {
                         </span>
                       </div>
                       <div className="mt-0.5 text-xs text-ink-tertiary">
-                        Submitted {new Date(r.submittedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                        Submitted {new Date(r.submittedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
                         {r.preferredExecutionDate
-                          ? ` · preferred ${r.preferredExecutionDate}`
+                          ? ` · preferred ${showDate(r.preferredExecutionDate)}`
                           : ""}
                       </div>
                     </div>
@@ -195,12 +195,12 @@ export default async function PortalRequestsPage() {
                           <span className="font-mono uppercase tracking-[0.08em]">
                             Reason:{" "}
                           </span>
-                          {r.rejectionReason}
+                          {humanize(r.rejectionReason)}
                         </p>
                       )}
                       {r.status === "executed" && r.executedAt && (
                         <p className="text-xs text-success">
-                          Executed {new Date(r.executedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })} —
+                          Executed {showMoment(r.executedAt)} —
                           see your wallet ledger for the resulting movement.
                         </p>
                       )}

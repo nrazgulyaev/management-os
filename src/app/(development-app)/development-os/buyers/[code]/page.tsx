@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -64,7 +65,7 @@ export default async function BuyerDetailPage({
             <h1>Buyer</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -183,7 +184,7 @@ export default async function BuyerDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Identity</div>
+        <h2 className="section-title">Identity</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
             <Field label="Buyer code" value={buyer.buyerCode} mono />
@@ -195,7 +196,7 @@ export default async function BuyerDetailPage({
               label="KYC completed"
               value={
                 buyer.kycCompletedAt
-                  ? new Date(buyer.kycCompletedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
+                  ? showDate(buyer.kycCompletedAt)
                   : "—"
               }
             />
@@ -210,7 +211,7 @@ export default async function BuyerDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Identity documents</div>
+        <h2 className="section-title">Identity documents</h2>
         <Card padding="default">
           <IdentityDocsSection
             subjectType="buyer"
@@ -243,7 +244,7 @@ export default async function BuyerDetailPage({
               label="Invited"
               value={
                 buyer.portalInvitedAt
-                  ? new Date(buyer.portalInvitedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
+                  ? showMoment(buyer.portalInvitedAt)
                   : "—"
               }
             />
@@ -251,7 +252,7 @@ export default async function BuyerDetailPage({
               label="First login"
               value={
                 buyer.portalFirstLoginAt
-                  ? new Date(buyer.portalFirstLoginAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
+                  ? showMoment(buyer.portalFirstLoginAt)
                   : "—"
               }
             />
@@ -259,7 +260,7 @@ export default async function BuyerDetailPage({
               label="Last login"
               value={
                 buyer.portalLastLoginAt
-                  ? new Date(buyer.portalLastLoginAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
+                  ? showMoment(buyer.portalLastLoginAt)
                   : "—"
               }
             />
@@ -312,7 +313,7 @@ export default async function BuyerDetailPage({
                     </TD>
                     <TD>
                       <HandoffBadge tone={ASSIGN_TONE[a.status] ?? "soft"}>
-                        {a.status}
+                        {humanize(a.status)}
                       </HandoffBadge>
                     </TD>
                     <TD className="text-xs">{a.reservationRef ?? "—"}</TD>
@@ -328,7 +329,7 @@ export default async function BuyerDetailPage({
                         "—"
                       )}
                     </TD>
-                    <TD className="text-xs">{a.assignedAt}</TD>
+                    <TD className="text-xs">{showDate(a.assignedAt)}</TD>
                     <TD className="text-xs">
                       {a.isVisibleInPortal ? "yes" : "no"}
                     </TD>
@@ -380,7 +381,7 @@ export default async function BuyerDetailPage({
                   </TD>
                   <TD>
                     <HandoffBadge tone={REPORT_TONE[r.status] ?? "soft"}>
-                      {r.status}
+                      {humanize(r.status)}
                     </HandoffBadge>
                   </TD>
                   <TD>

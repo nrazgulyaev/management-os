@@ -115,9 +115,9 @@ test("10.6.E.1.1 — visibleWorkspaces() filters by both enabledProducts AND isS
   );
 });
 
-test("10.6.E.1.1 — switcher adds 'ink' tone (bg-ink text-ink-inverse) for Platform Admin OS", () => {
+test("10.6.E.1.1 — switcher adds 'ink' tone (bg-accent text-ink-inverse) for Platform Admin OS", () => {
   const src = read(SWITCHER);
-  assert.match(src, /ink: "bg-ink text-ink-inverse"/);
+  assert.match(src, /ink: "bg-accent text-ink-inverse"/);
 });
 
 // ============================================================================

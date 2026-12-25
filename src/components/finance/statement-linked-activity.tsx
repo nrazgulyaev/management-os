@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { Section } from "@/components/ui/section";
 import { Badge } from "@/components/ui/badge";
@@ -37,7 +38,7 @@ export function StatementLinkedActivity({
             <div className="flex flex-col">
               <span className="text-ink">{r.ownerLabel}</span>
               <span className="text-[11px] text-ink-tertiary font-mono tabular-nums">
-                {r.checkIn} → {r.checkOut}
+                {showDate(r.checkIn)} → {showDate(r.checkOut)}
               </span>
             </div>
             <div className="flex items-center gap-3">
@@ -51,7 +52,7 @@ export function StatementLinkedActivity({
                 href={r.href}
                 className="text-xs text-ink hover:underline underline-offset-4"
               >
-                Open →
+                Open
               </Link>
             </div>
           </li>

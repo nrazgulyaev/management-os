@@ -13,6 +13,7 @@
  * the page-level Approve button calls server actions.
  */
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 
 export interface WeeklyReportHero {
@@ -86,7 +87,7 @@ export function WeeklyReportPDF({
               )}
               <figcaption>
                 <span className="wr-hero-caption">{f.caption}</span>
-                <span className="wr-hero-when mono">{f.takenAt}</span>
+                <span className="wr-hero-when mono">{showDate(f.takenAt)}</span>
               </figcaption>
             </figure>
           ))}

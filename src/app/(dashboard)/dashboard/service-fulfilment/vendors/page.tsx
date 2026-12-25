@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { listServiceVendors } from "@/features/service-fulfilment/services";
@@ -28,7 +29,7 @@ export default async function VendorsListPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Registry</div>
+        <h2 className="section-title">Registry</h2>
         {vendors.length === 0 ? (
           <NoItemsYet
             entityLabel="vendors"
@@ -63,7 +64,7 @@ export default async function VendorsListPage() {
                         {v.vendorCode}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-xs capitalize">{v.vendorType}</td>
+                    <td className="px-4 py-3 text-xs capitalize">{humanize(v.vendorType)}</td>
                     <td className="px-4 py-3 text-xs">{v.serviceArea ?? "—"}</td>
                     <td className="px-4 py-3 font-mono text-xs">
                       {v.ratingAverage ?? "—"} ({v.ratingCount})
@@ -78,7 +79,7 @@ export default async function VendorsListPage() {
                               : "soft"
                         }
                       >
-                        {v.status}
+                        {humanize(v.status)}
                       </HandoffBadge>
                     </td>
                     <td className="px-4 py-3 text-right">

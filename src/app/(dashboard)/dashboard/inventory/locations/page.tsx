@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -49,7 +50,7 @@ export default async function LocationsPage() {
                 <TD className="text-xs text-ink-secondary">
                   {l.villaCode ? `Villa ${l.villaCode}` : l.projectName ? `Project ${l.projectName}` : "—"}
                 </TD>
-                <TD><HandoffBadge tone={l.status === "active" ? "ok" : "soft"}>{l.status}</HandoffBadge></TD>
+                <TD><HandoffBadge tone={l.status === "active" ? "ok" : "soft"}>{humanize(l.status)}</HandoffBadge></TD>
                 <TD className="text-right">
                   <InventoryRowActions
                     kind="location"

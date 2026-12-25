@@ -1,5 +1,6 @@
 "use client";
 
+import { showDate, showMoment } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -165,7 +166,7 @@ export function DistributionSuggestionCard({
           )}
         </div>
         <span className="text-[11px] text-ink-tertiary">
-          {new Date(suggestion.generatedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+          {showMoment(suggestion.generatedAt)}
         </span>
       </div>
 
@@ -190,7 +191,7 @@ export function DistributionSuggestionCard({
           <div className="text-[11px] uppercase tracking-wide text-ink-tertiary">
             Effective
           </div>
-          <div className="mt-1">{suggestion.suggestedEffectiveDate}</div>
+          <div className="mt-1">{showDate(suggestion.suggestedEffectiveDate)}</div>
         </div>
       </div>
 

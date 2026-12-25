@@ -41,7 +41,7 @@ export function AssignPmModal({
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 6 }}>
           {candidates.length === 0 ? (
             <span style={{ fontSize: 13, color: "var(--ink-3)" }}>
-              No staff with the project_manager role yet — invite one from Settings first.
+              No project managers yet. Invite one in Settings first.
             </span>
           ) : (
             candidates.map((c) => (

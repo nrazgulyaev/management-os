@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { Kpi, HandoffBadge } from "@/components/dashboard/primitives";
 import {
@@ -129,23 +130,23 @@ function arrivalCard(a: ArrivalRow) {
           : "";
   const badge =
     r === "ready"
-      ? "READY"
+      ? "Ready"
       : r === "blocked"
-        ? "BLOCKED"
+        ? "Blocked"
         : r === "in_progress"
-          ? "PREP"
+          ? "Prep"
           : undefined;
   return (
     <FoCard
       key={a.bookingId}
       href={`/dashboard/bookings/${a.bookingId}`}
       villa={a.villaCode ?? "—"}
-      window={(a.channelName ?? "Direct").toUpperCase()}
+      window={a.channelName ?? "Direct"}
       name={a.guestDisplay}
       meta={`${a.guestsCount} guest${a.guestsCount === 1 ? "" : "s"}${a.projectName ? ` · ${a.projectName}` : ""}`}
       flavour={flavour}
       badge={badge}
-      next={a.hasOpenServiceRequest ? "Guest request ↗" : undefined}
+      next={a.hasOpenServiceRequest ? "Guest request" : undefined}
     />
   );
 }
@@ -155,15 +156,15 @@ function inHouseCard(r: InHouseRow, todayIso: string) {
     r.openMaintenanceTickets > 0 ? "problem" : r.openServiceRequests > 0 ? "flag" : "";
   const badge =
     r.openMaintenanceTickets > 0
-      ? "ISSUE"
+      ? "Issue"
       : r.openServiceRequests > 0
-        ? "REQUEST"
+        ? "Request"
         : undefined;
   const next =
     r.openMaintenanceTickets > 0
-      ? "Maintenance ↗"
+      ? "Maintenance"
       : r.openServiceRequests > 0
-        ? "Concierge ↗"
+        ? "Concierge"
         : undefined;
   return (
     <FoCard
@@ -172,7 +173,7 @@ function inHouseCard(r: InHouseRow, todayIso: string) {
       villa={r.villaCode ?? "—"}
       window={dayOf(r.checkInDate, r.checkOutDate, todayIso)}
       name={r.guestDisplay}
-      meta={`${r.checkInDate} — ${r.checkOutDate}`}
+      meta={`${showDate(r.checkInDate)} — ${showDate(r.checkOutDate)}`}
       flavour={flavour}
       badge={badge}
       next={next}
@@ -194,16 +195,16 @@ function departureCard(d: DepartureRow) {
       villa={d.villaCode ?? "—"}
       window={done ? "done" : hm(d.expectedCheckoutAt)}
       name={d.guestDisplay}
-      meta={`out ${d.checkOutDate}${d.nextArrivalBookingId ? " · same-day turn" : ""}`}
+      meta={`out ${showDate(d.checkOutDate)}${d.nextArrivalBookingId ? " · same-day turn" : ""}`}
       flavour={flavour}
-      badge={done ? "DONE" : latePending ? "LATE?" : undefined}
-      next={d.nextArrivalBookingId ? "Turnover ↗" : undefined}
+      badge={done ? "Done" : latePending ? "Late?" : undefined}
+      next={d.nextArrivalBookingId ? "Turnover" : undefined}
     />
   );
 }
 
 function EmptyCol({ label }: { label: string }) {
-  return <p className="m-0 px-1 py-2 text-[12px] italic text-ink-3">{label}</p>;
+  return <p className="m-0 px-1 py-2 text-[12px] text-ink-3">{label}</p>;
 }
 
 export default async function FrontOfficeTodayPage() {
@@ -266,7 +267,7 @@ export default async function FrontOfficeTodayPage() {
             live · {nowLabel} WITA
           </span>
           <Link href="/dashboard/bookings/new" className="btn btn-primary btn-sm">
-            + Walk-in
+            Walk-in
           </Link>
         </div>
       </div>
@@ -342,7 +343,7 @@ export default async function FrontOfficeTodayPage() {
               href="/dashboard/front-office/arrivals"
               className="tb-col-count mono hover:underline"
             >
-              {arrivals.length} · all →
+              {arrivals.length} · all
             </Link>
           </header>
           <div className="tb-col-body">
@@ -361,7 +362,7 @@ export default async function FrontOfficeTodayPage() {
               href="/dashboard/front-office/in-house"
               className="tb-col-count mono hover:underline"
             >
-              {inHouse.length} · all →
+              {inHouse.length} · all
             </Link>
           </header>
           <div className="tb-col-body">
@@ -380,7 +381,7 @@ export default async function FrontOfficeTodayPage() {
               href="/dashboard/front-office/departures"
               className="tb-col-count mono hover:underline"
             >
-              {departures.length} · all →
+              {departures.length} · all
             </Link>
           </header>
           <div className="tb-col-body">
@@ -396,7 +397,7 @@ export default async function FrontOfficeTodayPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-8">
         <div className="lg:col-span-2">
           <div>
-            <div className="label mb-2.5">Desk tools</div>
+            <h2 className="section-title">Desk tools</h2>
             <h2 className="display text-[26px] font-normal m-0">
               Boards & queues
             </h2>
@@ -434,7 +435,7 @@ export default async function FrontOfficeTodayPage() {
 
         <aside>
           <div>
-            <div className="label mb-2.5">AI</div>
+            <h2 className="section-title">AI</h2>
             <h2 className="display text-[26px] font-normal m-0 mb-4">
               Front-office copilot
             </h2>
@@ -447,8 +448,7 @@ export default async function FrontOfficeTodayPage() {
                   Coming soon · Configure key
                 </span>
                 <p className="text-sm leading-relaxed opacity-90">
-                  The front-office-copilot agent ships dry-run by default. Wire a
-                  provider key to flip it live; outputs surface here.
+                  The front office assistant is in test mode. Connect an AI key and its results appear here.
                 </p>
                 <span className="self-start">
                   <HandoffBadge tone="soft">Configure provider →</HandoffBadge>

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { NoItemsYet } from "@/components/ui/primitives";
@@ -37,10 +38,7 @@ export default async function HealthListPage() {
           </div>
           <h1>Villa health snapshots</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Cached health summaries per villa + period. Owners read these
-            through the same projection at /owner/villas/[id]/health. Use the
-            button below to recompute the current month for every villa with
-            prior history.
+            Condition of each villa by month, as owners see it. Press the button below to update this month.
           </p>
         </div>
         <div className="actions">
@@ -48,7 +46,7 @@ export default async function HealthListPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">History · {snapshots.length} snapshots</div>
+        <h2 className="section-title">History · {snapshots.length} snapshots</h2>
         {snapshots.length === 0 ? (
           <NoItemsYet
             entityLabel="health snapshots"
@@ -76,7 +74,7 @@ export default async function HealthListPage() {
                       {s.villaId.slice(0, 8)}…
                     </td>
                     <td className="mono text-xs">
-                      {s.periodStart} → {s.periodEnd}
+                      {showDate(s.periodStart)} → {showDate(s.periodEnd)}
                     </td>
                     <td className="num mono text-xs">
                       {s.healthScore !== null
@@ -87,7 +85,7 @@ export default async function HealthListPage() {
                       <HandoffBadge
                         tone={STATUS_TONES[s.healthStatus] ?? "soft"}
                       >
-                        {s.healthStatus}
+                        {humanize(s.healthStatus)}
                       </HandoffBadge>
                     </td>
                     <td className="num">

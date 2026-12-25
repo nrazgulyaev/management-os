@@ -8,7 +8,7 @@ export function ImpersonationEndButton() {
     <form method="post" action="/api/platform/impersonation/end">
       <button
         type="submit"
-        className="text-xs font-medium bg-ink text-ink-inverse px-4 py-2 rounded-full hover:bg-ink/90"
+        className="text-xs font-medium bg-accent text-ink-inverse px-4 py-2 rounded-full hover:bg-accent/90"
       >
         Exit customer view
       </button>

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { InvestorCommitmentSnapshot } from "@/lib/esign/envelope-pure";
 
 /** Money from a minor-unit string; `Number(BigInt)/100` is fine for display only. */
@@ -29,11 +30,11 @@ export function InvestorCommitmentSummary({
           <div><dt className="text-ink-3">USD equivalent (at commitment)</dt><dd className="text-ink">{money(s.committedAmountUsdMinor, "USD")}</dd></div>
         )}
         <div><dt className="text-ink-3">Profit share</dt><dd className="text-ink">{Number(s.profitSharePercent).toFixed(2)}%</dd></div>
-        <div><dt className="text-ink-3">Capital return priority</dt><dd className="text-ink">{s.capitalReturnPriority}</dd></div>
+        <div><dt className="text-ink-3">Capital return priority</dt><dd className="text-ink">{humanize(s.capitalReturnPriority)}</dd></div>
         {s.isLandownerJv && <div><dt className="text-ink-3">Structure</dt><dd className="text-ink">Landowner joint venture</dd></div>}
       </dl>
       <p className="text-xs text-ink-3 break-all">
-        Document fingerprint (SHA-256): <span className="font-mono">{fingerprint}</span>
+        Document fingerprint: <span className="font-mono">{fingerprint}</span>
       </p>
       <p className="text-xs text-ink-3">
         These are the terms frozen when the request was sent. If the commitment is changed afterwards, the request is

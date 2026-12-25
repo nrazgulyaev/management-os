@@ -64,7 +64,7 @@ export function HandoffModal({
           <div className="flex items-center gap-3 mt-2">
             <a
               href={`/stay/${token}/requests`}
-              className="h-10 px-4 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90 inline-flex items-center"
+              className="h-10 px-4 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90 inline-flex items-center"
             >
               View my requests
             </a>
@@ -115,7 +115,7 @@ export function HandoffModal({
                 key={p.value}
                 className={`text-xs rounded-md border p-2 cursor-pointer text-center ${
                   priority === p.value
-                    ? "border-ink bg-canvas"
+                    ? "border-accent bg-canvas"
                     : "border-line-soft"
                 }`}
               >
@@ -172,7 +172,7 @@ export function HandoffModal({
           </button>
           <button
             type="submit"
-            className="flex-1 h-11 px-4 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90"
+            className="flex-1 h-11 px-4 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90"
           >
             Send to team
           </button>
@@ -190,7 +190,7 @@ function Backdrop({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-ink/40 backdrop-blur-sm p-3 md:p-6">
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-accent/40 backdrop-blur-sm p-3 md:p-6">
       <div
         className="w-full max-w-lg"
         onClick={(e) => e.stopPropagation()}

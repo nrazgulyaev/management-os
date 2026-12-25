@@ -26,17 +26,13 @@ export default async function ProjectsPage() {
     <div className="flex flex-col gap-10">
       <SectionHeading
         eyebrow="Portfolio · projects"
-        title={
-          <>
-            Estates under <em>management</em>.
-          </>
-        }
+        title="Projects"
         subtitle="Each project carries its own ownership model, allocation rules, and reserve policy. Click through for villas, owners, and the reserve ledger."
         actions={
           <div className="flex gap-2 items-center">
             <SourceBadge source={source} />
             <Link href="/dashboard/projects/new-complex" className="btn btn-secondary btn-sm">
-              + New complex
+              New complex
             </Link>
             <ProjectAddButton />
           </div>

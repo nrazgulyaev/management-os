@@ -25,6 +25,7 @@
  * unchanged so a future polish pass can drop them in.
  */
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 import { useTransition } from "react";
 import Link from "next/link";
@@ -154,7 +155,7 @@ export function QuotationImportWizard({
             </option>
             {prs.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.requestCode} · {p.materialName} · req {p.requiredByDate}
+                {p.requestCode} · {p.materialName} · req {showDate(p.requiredByDate)}
               </option>
             ))}
           </select>
@@ -247,7 +248,7 @@ function TabButton({
       className={cn(
         "inline-flex items-center gap-1.5 px-4 h-8 text-xs font-medium rounded-full transition-colors",
         active
-          ? "bg-ink text-ink-inverse"
+          ? "bg-accent text-ink-inverse"
           : "text-ink-secondary hover:bg-muted/60",
       )}
     >
@@ -296,7 +297,7 @@ function PasteTab({
             type="button"
             onClick={() => setParsed(parsePaste(raw))}
             disabled={raw.trim() === ""}
-            className="inline-flex items-center justify-center rounded-full bg-ink px-4 h-9 text-sm font-medium text-ink-inverse hover:bg-ink/90 disabled:opacity-60"
+            className="inline-flex items-center justify-center rounded-full bg-accent px-4 h-9 text-sm font-medium text-ink-inverse hover:bg-accent/90 disabled:opacity-60"
           >
             Parse + preview
           </button>
@@ -359,9 +360,7 @@ function UploadTab({
           Drop a CSV, XLSX, XLS, or ODS file
         </p>
         <p className="text-xs text-ink-tertiary max-w-md leading-relaxed">
-          First sheet is read; first row is the header. Auto-detected
-          columns: Vendor, Item, Qty, Unit, Price, Lead, Note (case
-          insensitive, EN + RU header conventions).
+          The first sheet is read and its first row is the header. Columns are recognised in English and Russian: supplier, item, quantity, unit, price, lead time, note.
         </p>
         <input
           type="file"
@@ -543,7 +542,7 @@ function PreviewPanel({
             type="button"
             onClick={handleCommit}
             disabled={pending || populated.length === 0 || !prId}
-            className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 h-9 text-sm font-medium text-ink-inverse hover:bg-ink/90 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 h-9 text-sm font-medium text-ink-inverse hover:bg-accent/90 disabled:opacity-60"
           >
             {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             Commit {populated.length} row{populated.length === 1 ? "" : "s"}

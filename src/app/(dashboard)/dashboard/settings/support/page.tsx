@@ -6,6 +6,7 @@
  * /platform/support.
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { count, desc, eq, inArray } from "drizzle-orm";
@@ -54,7 +55,7 @@ export default async function SupportSettingsPage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to use the support inbox."
+          description="The database is not connected yet."
         />
       </div>
     );
@@ -102,7 +103,7 @@ export default async function SupportSettingsPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">New thread</div>
+        <h2 className="section-title">New thread</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           Describe the problem in one thread per topic. Urgent = production
           blocked.
@@ -113,7 +114,7 @@ export default async function SupportSettingsPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Your threads</div>
+        <h2 className="section-title">Your threads</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           {openCount > 0
             ? `${openCount} awaiting resolution. "Pending" means the platform team replied and is waiting on you.`
@@ -151,14 +152,14 @@ export default async function SupportSettingsPage() {
                     <HandoffBadge
                       tone={HANDOFF_TONE[STATUS_TONE[t.status] ?? "neutral"]}
                     >
-                      {t.status}
+                      {humanize(t.status)}
                     </HandoffBadge>
                   </TD>
                   <TD>
                     <HandoffBadge
                       tone={HANDOFF_TONE[PRIORITY_TONE[t.priority] ?? "neutral"]}
                     >
-                      {t.priority}
+                      {humanize(t.priority)}
                     </HandoffBadge>
                   </TD>
                   <TD className="tabular-nums">

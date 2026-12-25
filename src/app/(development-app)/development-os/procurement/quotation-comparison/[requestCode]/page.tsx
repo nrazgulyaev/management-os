@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -34,7 +35,7 @@ export default async function QuotationComparisonPage({
             <h1>Quotation comparison</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -95,7 +96,7 @@ export default async function QuotationComparisonPage({
           <h1>Compare quotations: {request.requestCode}</h1>
           <div className="text-[13px] text-ink-3 mt-1.5">
             {request.materialName} · {request.quantity} {request.unitOfMeasure} ·
-            required by {request.requiredByDate}
+            required by {showDate(request.requiredByDate)}
           </div>
         </div>
         <div className="actions">
@@ -112,7 +113,7 @@ export default async function QuotationComparisonPage({
       {quotations.length === 0 ? (
         <EmptyState
           title="No quotations to compare"
-          description="Add quotations via the addQuotation server action."
+          description="Add quotes from the purchase request."
         />
       ) : (
         <div>
@@ -143,7 +144,7 @@ export default async function QuotationComparisonPage({
                       {vendor?.name ?? q.vendorId.slice(0, 8)}
                     </h4>
                     <Badge tone={isSelected ? "accent" : "neutral"}>
-                      {q.status}
+                      {humanize(q.status)}
                     </Badge>
                   </div>
 

@@ -35,7 +35,7 @@ export function GrantForm({
     <form action={dispatch}>
       <FormShell
         title="Grant owner-portal access"
-        description="Links a Supabase auth user to an owner identity. Audited."
+        description="Connects a sign-in to an owner. Every change is recorded."
         footer={
           <>
             <Button asChild variant="ghost">

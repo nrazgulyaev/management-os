@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import Link from "next/link";
 import { Kpi, Card } from "@/components/dashboard/primitives";
@@ -239,7 +240,7 @@ export default async function BookingsPage({
       </div>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {timeline.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">No villas configured yet.</p>
+          <p className="empty-note">No villas configured yet.</p>
         ) : (
           <div className="overflow-auto">
             <div className="min-w-[1100px]">
@@ -254,7 +255,7 @@ export default async function BookingsPage({
                       className={`text-center py-1.5 ${d.isToday ? "text-terra" : "text-ink-3"}`}
                     >
                       <div className="mono text-[9px] uppercase leading-none">{d.weekday}</div>
-                      <div className="mono text-[11px] leading-tight mt-0.5">{d.day}</div>
+                      <div className="mono text-[11px] leading-tight mt-0.5">{showDate(d.day)}</div>
                     </div>
                   ))}
                 </div>

@@ -2,6 +2,7 @@
  * os.arconique.com "Book a demo" / contact requests (migration 0205).
  * Super-admin gated by the (platform-app) layout; status writes re-check.
  */
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -53,8 +54,8 @@ export default async function DemoRequestsPage() {
               {rows.map((r) => (
                 <TR key={r.id}>
                   <TD className="whitespace-nowrap text-[12.5px]">
-                    {r.createdAt.toISOString().slice(0, 16).replace("T", " ")}
-                    <div className="text-[11px] text-ink-tertiary">{r.kind}</div>
+                    {showMoment(r.createdAt)}
+                    <div className="text-[11px] text-ink-tertiary">{humanize(r.kind)}</div>
                   </TD>
                   <TD>
                     <div className="font-medium">{r.fullName}</div>

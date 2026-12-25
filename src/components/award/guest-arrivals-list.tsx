@@ -219,7 +219,7 @@ export function GuestArrivalsList({
             href={moreHref}
             className="hover:text-ink hover:underline underline-offset-4"
           >
-            {hidden} more arrival{hidden === 1 ? "" : "s"} →
+            {hidden} more arrival{hidden === 1 ? "" : "s"}
           </Link>
         </footer>
       )}

@@ -44,7 +44,7 @@ export default async function ChurnCohortPage() {
         </div>
         <div className="actions">
           <Link href="/dashboard/owners" className="btn btn-secondary btn-sm">
-            Owners CRM →
+            Owners CRM
           </Link>
         </div>
       </div>
@@ -105,7 +105,7 @@ export default async function ChurnCohortPage() {
             <strong className="text-ink">
               {formatMoneyMinor(totalAtRiskLtvMinor, "USD", { compact: true })}
             </strong>{" "}
-            over the projection horizons
+            for the periods owners see
             <br />
             Saving one owner is usually cheaper than onboarding two new ones — open the
             drill-in for the save plan.

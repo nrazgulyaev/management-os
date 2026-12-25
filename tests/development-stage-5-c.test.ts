@@ -848,15 +848,15 @@ test("computeOveragePct: 0 budget but non-zero actual → 100", () => {
 });
 
 test("colorForOverage: critical bucket", () => {
-  assert.equal(colorForOverage(60), "#dc2626");
+  assert.equal(colorForOverage(60), "#B0512F");
 });
 
-test("colorForOverage: under bucket blue", () => {
-  assert.equal(colorForOverage(-30), "#1d4ed8");
+test("colorForOverage: under bucket green", () => {
+  assert.equal(colorForOverage(-30), "#3C4723");
 });
 
 test("colorForOverage: on-budget neutral", () => {
-  assert.equal(colorForOverage(5), "#f1f5f9");
+  assert.equal(colorForOverage(5), "#F2F2EC");
 });
 
 test("computeHeatmapCells: each cell gets fill", () => {

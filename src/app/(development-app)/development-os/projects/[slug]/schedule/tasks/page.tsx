@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -38,7 +39,7 @@ export default async function TaskListPage({
             <h1>Tasks</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -90,7 +91,7 @@ export default async function TaskListPage({
         />
       ) : (
         <div>
-          <div className="label mb-2.5">All</div>
+          <h2 className="section-title">All</h2>
           <Table>
             <THead>
               <TR>
@@ -119,7 +120,7 @@ export default async function TaskListPage({
                   <TD className="text-sm">{t.name}</TD>
                   <TD>
                     <HandoffBadge tone={STATUS_TONE[t.status] ?? "soft"}>
-                      {t.status}
+                      {humanize(t.status)}
                     </HandoffBadge>
                   </TD>
                   <TD>

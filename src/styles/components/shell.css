@@ -43,10 +43,10 @@
 }
 [data-product] .sb-group:last-child { border-bottom: 0; }
 [data-product] .sb-group-title {
-  font-family: var(--mono-font), monospace;
-  text-transform: uppercase;
-  font-size: 9.5px;
-  letter-spacing: 0.18em;
+  font-family: var(--font-sans);
+  text-transform: none;
+  font-size: 12.5px;
+  letter-spacing: 0;
   color: var(--ink-4);
   padding: 10px 18px 6px;
   display: flex;
@@ -86,7 +86,7 @@
 [data-product] .sb-item .sb-badge {
   margin-left: auto;
   font-family: var(--mono-font), monospace;
-  font-size: 10px;
+  font-size: 12px;
   padding: 1px 6px;
   border-radius: 999px;
 }
@@ -183,7 +183,7 @@
 }
 [data-product] .kbd {
   font-family: var(--mono-font), monospace;
-  font-size: 10px;
+  font-size: 12px;
   padding: 1px 6px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -199,7 +199,7 @@
 }
 [data-product="management"] .kpi { background: var(--paper); }
 [data-product="development"] .kpi { background: var(--panel); }
-[data-product] .kpi .label { font-size: 10.5px; }
+[data-product] .kpi .label { font-size: 12px; }
 [data-product] .kpi .v {
   font-family: var(--mono-font), monospace;
   font-size: 26px;
@@ -257,7 +257,7 @@
    mono meta. Shared by every card in the mgmt-p3 cluster. */
 [data-product] .gs-card-h { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
 [data-product] .gs-card-h h3 { margin: 0; font-family: var(--display-font), Georgia, serif; font-weight: 400; font-size: 20px; color: var(--ink); }
-[data-product] .gs-card-h .meta { margin-left: auto; font-family: var(--mono-font), monospace; font-size: 10.5px; color: var(--ink-3); letter-spacing: 0.04em; }
+[data-product] .gs-card-h .meta { margin-left: auto; font-family: var(--mono-font), monospace; font-size: 12px; color: var(--ink-3); letter-spacing: 0.04em; }
 
 /* ============================================================
    mgmt-p3 · Security & System cluster page layouts.
@@ -272,7 +272,7 @@
 /* security hero — forest band with a terra glow + gold-soft em accent */
 [data-product] .gs-hero { background: var(--forest); color: var(--cream-warm); border-radius: var(--r-hero); padding: 24px 26px; margin-bottom: 18px; position: relative; overflow: hidden; }
 [data-product] .gs-hero .glow { position: absolute; inset: 0; background: radial-gradient(55% 60% at 100% 0%, color-mix(in oklab, var(--terra) 45%, transparent), transparent 65%); }
-[data-product] .gs-hero .lab { font-family: var(--mono-font), monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: color-mix(in oklab, var(--cream-warm) 60%, transparent); position: relative; }
+[data-product] .gs-hero .lab { font-family: var(--font-sans); font-size: 12.5px; text-transform: none; letter-spacing: 0; color: color-mix(in oklab, var(--cream-warm) 60%, transparent); position: relative; }
 [data-product] .gs-hero h2 { margin: 8px 0 0; font-family: var(--display-font), Georgia, serif; font-weight: 400; font-size: 28px; position: relative; }
 [data-product] .gs-hero h2 em { font-style: italic; color: var(--gold-soft); }
 
@@ -281,25 +281,25 @@
 [data-product] .gs-bars .b { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 [data-product] .gs-bars .b > i { width: 100%; border-radius: 4px 4px 0 0; background: var(--terra); display: block; }
 [data-product] .gs-bars .b.q > i { background: var(--cream-deep); }
-[data-product] .gs-bars .b span { font-family: var(--mono-font), monospace; font-size: 10px; color: var(--ink-4); }
+[data-product] .gs-bars .b span { font-family: var(--mono-font), monospace; font-size: 12px; color: var(--ink-4); }
 
 /* event timeline — time · dot · title/meta */
 [data-product] .gs-tl { display: flex; flex-direction: column; }
 [data-product] .gs-tl .ev { display: grid; grid-template-columns: 52px 14px 1fr; gap: 10px; padding: 9px 0; align-items: start; }
-[data-product] .gs-tl .ev .t { font-family: var(--mono-font), monospace; font-size: 11px; color: var(--ink-4); }
+[data-product] .gs-tl .ev .t { font-family: var(--mono-font), monospace; font-size: 12px; color: var(--ink-4); }
 [data-product] .gs-tl .ev .d { width: 9px; height: 9px; border-radius: 999px; margin-top: 3px; background: var(--ink-4); }
 [data-product] .gs-tl .ev .d.alert { background: var(--danger); }
 [data-product] .gs-tl .ev .d.warn { background: var(--warn); }
 [data-product] .gs-tl .ev .d.ok { background: var(--ok); }
 [data-product] .gs-tl .ev .ti { font-size: 13px; color: var(--ink); }
-[data-product] .gs-tl .ev .mn { font-family: var(--mono-font), monospace; font-size: 10.5px; color: var(--ink-3); margin-top: 1px; }
+[data-product] .gs-tl .ev .mn { font-family: var(--mono-font), monospace; font-size: 12px; color: var(--ink-3); margin-top: 1px; }
 
 /* config-health grid — Settings env/health status cards */
 [data-product] .gs-cfg { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 [data-product] .gs-cfg .c { border: 1px solid var(--line-soft); border-radius: var(--r-card); background: var(--paper); padding: 14px; display: flex; gap: 12px; align-items: flex-start; }
 [data-product] .gs-cfg .c .ic { width: 32px; height: 32px; border-radius: 8px; background: var(--cream-deep); color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
 [data-product] .gs-cfg .c .nm { font-size: 13.5px; color: var(--ink); display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-[data-product] .gs-cfg .c .hi { font-size: 11px; color: var(--ink-3); margin-top: 4px; line-height: 1.45; }
+[data-product] .gs-cfg .c .hi { font-size: 12px; color: var(--ink-3); margin-top: 4px; line-height: 1.45; }
 
 /* ≤900: collapse the 4-up KPI strip to 2-up, two-col stacks to one */
 @media (max-width: 900px) {
@@ -308,12 +308,7 @@
   [data-product] .gs-cfg { grid-template-columns: 1fr; }
 }
 
-/* Mobile — hide desktop sidebar (HF-12 MobileTabbar takes over).
- *
- * Phase 2.1 PR 1 — reserve 78px at the bottom of `main` for the
- * fixed `.mobile-tabbar` so cabinet content isn't covered. The
- * `.mobile-tabbar` rule itself lives in `components.css`.
- */
+/* Phones: `.phone-tabs` replaces the rail; keep the page clear of it. */
 @media (max-width: 900px) {
   [data-product] .sidebar { display: none; }
   [data-product] .topbar {
@@ -321,174 +316,5 @@
     flex-wrap: wrap;
   }
   [data-product] .topbar-search { width: 100%; order: 99; }
-  [data-product] main { padding-bottom: 78px; }
+  [data-product] main { padding-bottom: 104px; }
 }
-/* ---------- Mobile tabbar (template 01) ---------- */
-[data-product] .mobile-tabbar { display: none; }
-@media (max-width: 900px) {
-  [data-product] .mobile-tabbar {
-    position: fixed;
-    bottom: 0; left: 0; right: 0;
-    height: 78px;
-    padding: 8px 12px 22px;
-    border-top: 1px solid var(--line);
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 0;
-    z-index: 40;
-    backdrop-filter: blur(20px);
-    background: color-mix(in srgb, var(--paper, var(--panel)) 92%, transparent);
-  }
-}
-[data-product] .mobile-tabbar .mt-item {
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 4px;
-  padding: 6px 4px 4px;
-  font-family: var(--sans-font), system-ui, sans-serif;
-  font-size: 10.5px;
-  color: var(--ink-3);
-  text-decoration: none;
-  position: relative;
-  min-height: 48px;
-}
-[data-product] .mobile-tabbar .mt-item .ic {
-  width: 24px; height: 24px;
-  display: inline-flex; align-items: center; justify-content: center;
-  color: var(--ink-3);
-  transition: color 0.15s ease;
-}
-[data-product] .mobile-tabbar .mt-item .lbl {
-  font-size: 10.5px;
-  color: var(--ink-3);
-  transition: color 0.15s ease;
-}
-[data-product] .mobile-tabbar .mt-item:hover .ic,
-[data-product] .mobile-tabbar .mt-item:hover .lbl { color: var(--ink-2); }
-[data-product="management"] .mobile-tabbar .mt-item.on .ic,
-[data-product="management"] .mobile-tabbar .mt-item.on .lbl,
-[data-product="owner"] .mobile-tabbar .mt-item.on .ic,
-[data-product="owner"] .mobile-tabbar .mt-item.on .lbl {
-  color: var(--terra);
-  font-weight: 500;
-}
-[data-product="development"] .mobile-tabbar .mt-item.on .ic,
-[data-product="development"] .mobile-tabbar .mt-item.on .lbl {
-  color: var(--amber-ink, var(--amber));
-  font-weight: 500;
-}
-[data-product] .mobile-tabbar .mt-item.on::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 50%;
-  width: 28px; height: 3px;
-  border-radius: 999px;
-  transform: translateX(-50%);
-}
-[data-product="management"] .mobile-tabbar .mt-item.on::before,
-[data-product="owner"] .mobile-tabbar .mt-item.on::before {
-  background: var(--terra);
-}
-[data-product="development"] .mobile-tabbar .mt-item.on::before {
-  background: var(--amber);
-}
-[data-product] .mobile-tabbar .mt-item .mt-badge {
-  position: absolute;
-  top: 4px; left: calc(50% + 6px);
-  min-width: 16px; height: 16px;
-  padding: 0 4px;
-  border-radius: 999px;
-  font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: 2px solid var(--paper, var(--panel));
-  line-height: 1;
-  color: var(--cream-warm, #fff);
-}
-[data-product="management"] .mobile-tabbar .mt-item .mt-badge,
-[data-product="owner"] .mobile-tabbar .mt-item .mt-badge {
-  background: var(--terra);
-}
-[data-product="development"] .mobile-tabbar .mt-item .mt-badge {
-  background: var(--amber);
-  color: var(--carbon, #14130E);
-}
-
-/* ---------- "More" bottom sheet (template 01) ---------- */
-.more-sheet-overlay {
-  position: fixed; inset: 0; z-index: 60;
-  background: color-mix(in srgb, var(--ink, #14201C) 35%, transparent);
-}
-.more-sheet {
-  position: fixed;
-  left: 0; right: 0; bottom: 0;
-  z-index: 61;
-  max-height: 80vh;
-  overflow-y: auto;
-  background: var(--paper, #FFFCF7);
-  border-top: 1px solid var(--line, #DAD2C0);
-  border-top-left-radius: 22px;
-  border-top-right-radius: 22px;
-  padding: 14px 16px 22px;
-  box-shadow: 0 -20px 50px -20px rgba(20,32,28,0.25);
-}
-.more-sheet-grab {
-  width: 38px; height: 4px;
-  background: var(--line-strong, var(--line, #C2B89E));
-  border-radius: 999px;
-  margin: 0 auto 14px;
-  opacity: 0.55;
-}
-.more-sheet h3 {
-  margin: 0 0 16px;
-  font-family: var(--display-font), Georgia, serif;
-  font-size: 17px;
-  font-weight: 400;
-  color: var(--ink, #14201C);
-}
-[data-product="development"] .more-sheet h3 { font-weight: 500; }
-.more-sheet-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.more-sheet-group-title {
-  font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ink-4, #7E8A85);
-  margin-bottom: 6px;
-}
-.more-sheet-group ul {
-  list-style: none; padding: 0; margin: 0;
-  display: flex; flex-direction: column;
-}
-.more-sheet-group ul li a {
-  display: flex; align-items: center; gap: 8px;
-  padding: 10px 12px;
-  font-family: var(--sans-font), system-ui, sans-serif;
-  font-size: 14px;
-  color: var(--ink-2, #2A3934);
-  text-decoration: none;
-  border-radius: 8px;
-}
-.more-sheet-group ul li a:hover {
-  background: var(--cream-warm, #FAF7F1);
-  color: var(--ink, #14201C);
-}
-.more-sheet-badge {
-  margin-left: auto;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--cream-deep, var(--cream, #ECE5D5));
-  color: var(--ink-3, #4A5A55);
-}
-

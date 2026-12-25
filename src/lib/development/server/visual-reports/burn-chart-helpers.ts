@@ -58,12 +58,12 @@ export function renderBurnChartSvg(
   const padR = 20;
   const padT = 30;
   const padB = 50;
-  const committedColor = opts.committedColor ?? "#f59e0b";
-  const actualColor = opts.actualColor ?? "#dc2626";
-  const budgetColor = opts.budgetLineColor ?? "#0ea5e9";
+  const committedColor = opts.committedColor ?? "#D3A64A";
+  const actualColor = opts.actualColor ?? "#B0512F";
+  const budgetColor = opts.budgetLineColor ?? "#3A3F35";
 
   if (points.length === 0) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#94a3b8">No data</text></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#8B907F">No data</text></svg>`;
   }
 
   const allValues = points
@@ -84,10 +84,10 @@ export function renderBurnChartSvg(
   for (const t of yRange.ticks) {
     const y = yScale(t);
     parts.push(
-      `<line x1="${padL}" x2="${width - padR}" y1="${y}" y2="${y}" stroke="#e2e8f0" stroke-width="1" />`,
+      `<line x1="${padL}" x2="${width - padR}" y1="${y}" y2="${y}" stroke="#E0E1D6" stroke-width="1" />`,
     );
     parts.push(
-      `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${formatAxisLabel(t)}</text>`,
+      `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#62675A">${formatAxisLabel(t)}</text>`,
     );
   }
   // Budget reference line.
@@ -113,7 +113,7 @@ export function renderBurnChartSvg(
       `<rect x="${xActual}" y="${yActualTop}" width="${barW}" height="${Math.max(1, yZero - yActualTop)}" fill="${actualColor}" rx="1" />`,
     );
     parts.push(
-      `<text x="${xCenter}" y="${height - padB + 14}" text-anchor="middle" font-size="11" fill="#475569">${escapeSvg(p.label)}</text>`,
+      `<text x="${xCenter}" y="${height - padB + 14}" text-anchor="middle" font-size="11" fill="#3A3F35">${escapeSvg(p.label)}</text>`,
     );
   });
   parts.push("</svg>");

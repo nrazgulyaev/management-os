@@ -31,7 +31,7 @@ export default async function NewDecisionPage({
             <h1>New decision</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -69,7 +69,7 @@ export default async function NewDecisionPage({
               <>
                 This decision replaces{" "}
                 <span className="mono">{decodeURIComponent(supersedes ?? "")}</span>{" "}
-                — the old one is marked superseded and linked, atomically.
+                — the old one is marked as replaced and linked to it.
               </>
             ) : (
               <>
@@ -90,7 +90,6 @@ export default async function NewDecisionPage({
         </div>
       </div>
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Form</div>
         <Card padding="default">
           <DecisionForm
             projectId={project.realProjectId}

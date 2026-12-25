@@ -39,12 +39,12 @@ const PROVIDER_OPTIONS: Array<{
   {
     key: "wise_payments",
     label: "Wise Payments",
-    description: "Cross-border transfers (DryRun until provider lands)",
+    description: "International transfers (test mode for now)",
   },
   {
     key: "paypal",
     label: "PayPal",
-    description: "Card + wallet (DryRun until provider lands)",
+    description: "Cards and wallets (test mode for now)",
   },
   {
     key: "manual",
@@ -141,7 +141,7 @@ export function ConnectPaymentForm({ organizationId }: FormProps) {
             setStatusMsg(null);
           }}
           disabled={pending}
-          className="w-full rounded border border-stone-300 px-3 py-2 bg-white"
+          className="w-full rounded border border-line-strong px-3 py-2 bg-white"
         >
           {PROVIDER_OPTIONS.map((p) => (
             <option key={p.key} value={p.key}>
@@ -149,7 +149,7 @@ export function ConnectPaymentForm({ organizationId }: FormProps) {
             </option>
           ))}
         </select>
-        <p className="text-xs text-stone-500 mt-1">
+        <p className="text-xs text-ink-tertiary mt-1">
           {PROVIDER_OPTIONS.find((p) => p.key === provider)?.description}
         </p>
       </div>
@@ -157,7 +157,7 @@ export function ConnectPaymentForm({ organizationId }: FormProps) {
       <ProviderFields provider={provider} pending={pending} />
 
       {error && (
-        <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-sm text-danger">
           {error}
         </div>
       )}
@@ -165,10 +165,10 @@ export function ConnectPaymentForm({ organizationId }: FormProps) {
         <div
           className={`rounded border px-3 py-2 text-sm ${
             statusTone === "err"
-              ? "border-red-200 bg-red-50 text-red-700"
+              ? "border-danger/30 bg-danger-weak text-danger"
               : statusTone === "warn"
-                ? "border-amber-200 bg-amber-50 text-amber-700"
-                : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                ? "border-warning/30 bg-warning-weak text-warning"
+                : "border-success/30 bg-success-weak text-success"
           }`}
         >
           {statusMsg}
@@ -178,7 +178,7 @@ export function ConnectPaymentForm({ organizationId }: FormProps) {
       <button
         type="submit"
         disabled={pending}
-        className="px-4 py-2 rounded bg-stone-900 text-white hover:bg-stone-700 disabled:opacity-50"
+        className="px-4 py-2 rounded bg-accent text-white hover:bg-accent-deep disabled:opacity-50"
       >
         {pending ? "Saving…" : "Connect"}
       </button>
@@ -212,7 +212,7 @@ function ProviderFields({
             name="callbackToken"
             label="Callback verification token"
             type="password"
-            placeholder="From Xendit dashboard → Settings → Webhooks"
+            placeholder="In Xendit: Settings → Webhooks"
           />
           <Select
             name="mode"
@@ -222,8 +222,8 @@ function ProviderFields({
               { v: "test", l: "Test (xnd_development_…)" },
             ]}
           />
-          <p className="text-xs text-stone-500">
-            After connecting, point the Xendit invoice webhook to{" "}
+          <p className="text-xs text-ink-tertiary">
+            After connecting, enter this address in Xendit for invoice events:{" "}
             <code>/api/webhooks/xendit</code> on this domain. Inbound
             callbacks are verified against the token above.
           </p>
@@ -250,7 +250,7 @@ function ProviderFields({
           />
           <Field
             name="webhookSecret"
-            label="Webhook signing secret"
+            label="Signing secret"
             type="password"
             placeholder="whsec_…"
           />
@@ -278,7 +278,7 @@ function ProviderFields({
           <Field name="profileId" label="Profile ID" />
           <Field
             name="webhookPublicKey"
-            label="Webhook public key (optional)"
+            label="Public key for events (optional)"
             optional
           />
           <Select
@@ -299,7 +299,7 @@ function ProviderFields({
           <Field name="clientSecret" label="Client secret" type="password" />
           <Field
             name="webhookId"
-            label="Webhook ID (optional)"
+            label="Event link ID (optional)"
             optional
           />
           <Select
@@ -339,14 +339,14 @@ function Field({
     <div>
       <label className="block text-sm font-medium mb-1">
         {label}
-        {!optional && <span className="text-red-500"> *</span>}
+        {!optional && <span className="text-danger"> *</span>}
       </label>
       <input
         name={name}
         type={type}
         required={!optional}
         placeholder={placeholder}
-        className="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm"
+        className="w-full rounded border border-line-strong px-3 py-2 font-mono text-sm"
       />
     </div>
   );
@@ -367,7 +367,7 @@ function Select({
       <select
         name={name}
         required
-        className="w-full rounded border border-stone-300 px-3 py-2 bg-white text-sm"
+        className="w-full rounded border border-line-strong px-3 py-2 bg-white text-sm"
       >
         {options.map((o) => (
           <option key={o.v} value={o.v}>

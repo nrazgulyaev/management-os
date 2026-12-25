@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card } from "@/components/dashboard/primitives";
@@ -42,7 +43,7 @@ export default async function ContentCalendarPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Upcoming</div>
+        <h2 className="section-title">Upcoming</h2>
         {days.length === 0 ? (
           <EmptyState
             title="No scheduled content"
@@ -65,7 +66,7 @@ export default async function ContentCalendarPage() {
                             {c.contentCode}
                           </span>{" "}
                           {c.title}{" "}
-                          <span className="text-xs text-ink-tertiary">({c.contentType})</span>
+                          <span className="text-xs text-ink-tertiary">({humanize(c.contentType)})</span>
                         </Link>
                       </li>
                     ))}

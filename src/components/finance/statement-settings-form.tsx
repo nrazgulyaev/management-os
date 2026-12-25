@@ -346,7 +346,7 @@ function SettingsFields({
         <span className="text-label">Revenue source</span>
         <Field
           label="Gross revenue source"
-          hint="ledger = sum your posted revenue_lines; bookings = derive from bookings + channel fees, like the monthly cron."
+          hint="Ledger adds up your recorded revenue; Bookings counts it from bookings and channel fees."
           error={errs.revenueSource?.[0]}
         >
           <select

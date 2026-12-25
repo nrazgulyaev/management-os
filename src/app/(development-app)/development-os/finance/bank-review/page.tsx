@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, RefreshCw } from "lucide-react";
@@ -56,7 +57,7 @@ export default async function BankReviewPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -105,11 +106,11 @@ export default async function BankReviewPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Active connections</div>
+        <h2 className="section-title">Active connections</h2>
         {connections.length === 0 ? (
           <EmptyState
             title="No bank connections yet"
-            description="Add a connection from /development-os/finance/bank-accounts to start syncing."
+            description="Add a bank connection to start syncing."
           />
         ) : (
           <Table>
@@ -128,15 +129,13 @@ export default async function BankReviewPage({
                 const sync = syncConnectionAction.bind(null, c.id);
                 return (
                   <TR key={c.id}>
-                    <TD className="font-mono text-xs">{c.provider}</TD>
+                    <TD className="font-mono text-xs">{humanize(c.provider)}</TD>
                     <TD>{c.accountName ?? c.externalAccountId}</TD>
                     <TD>{c.currency}</TD>
                     <TD className="text-xs text-ink-secondary">
                       {c.lastSyncedAt
-                        ? new Date(c.lastSyncedAt)
-                            .toISOString()
-                            .slice(0, 16)
-                            .replace("T", " ")
+                        ? showMoment(new Date(c.lastSyncedAt)
+                            )
                         : "—"}
                     </TD>
                     <TD>
@@ -149,7 +148,7 @@ export default async function BankReviewPage({
                               : "soft"
                         }
                       >
-                        {c.status}
+                        {humanize(c.status)}
                       </HandoffBadge>
                       {c.lastSyncError && (
                         <div className="mt-1 text-[11px] text-danger">
@@ -174,7 +173,7 @@ export default async function BankReviewPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Recent transactions</div>
+        <h2 className="section-title">Recent transactions</h2>
         <form
           method="GET"
           action="/development-os/finance/bank-review"
@@ -229,7 +228,7 @@ export default async function BankReviewPage({
                 fd.set("bankTransactionId", t.id);
                 return (
                   <TR key={t.id}>
-                    <TD className="text-xs">{t.transactionDate}</TD>
+                    <TD className="text-xs">{showDate(t.transactionDate)}</TD>
                     <TD>
                       {t.description}
                       {t.isPending && (
@@ -255,7 +254,7 @@ export default async function BankReviewPage({
                                 : "soft"
                         }
                       >
-                        {t.matchStatus}
+                        {humanize(t.matchStatus)}
                       </HandoffBadge>
                     </TD>
                     <TD className="text-right tabular-nums text-xs">

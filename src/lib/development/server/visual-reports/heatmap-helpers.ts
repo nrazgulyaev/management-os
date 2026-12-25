@@ -32,12 +32,12 @@ export function computeOveragePct(cell: HeatmapCell): number {
 
 /** Map overage% to a 5-step diverging palette (under=blue, over=red). */
 export function colorForOverage(pct: number): string {
-  if (pct <= -25) return "#1d4ed8";   // strong under
-  if (pct <= -10) return "#60a5fa";   // mild under
-  if (pct < 10) return "#f1f5f9";     // on budget
-  if (pct < 25) return "#fbbf24";     // mild over
-  if (pct < 50) return "#f97316";     // moderate over
-  return "#dc2626";                    // critical over
+  if (pct <= -25) return "#3C4723";   // strong under
+  if (pct <= -10) return "#A9B88A";   // mild under
+  if (pct < 10) return "#F2F2EC";     // on budget
+  if (pct < 25) return "#E3BE6A";     // mild over
+  if (pct < 50) return "#C27A3E";     // moderate over
+  return "#B0512F";                    // critical over
 }
 
 export function computeHeatmapCells(
@@ -67,7 +67,7 @@ export function renderHeatmapSvg(
 
   const computed = computeHeatmapCells(cells);
   if (computed.length === 0) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width="400" height="200"><text x="200" y="100" text-anchor="middle" fill="#94a3b8">No data</text></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width="400" height="200"><text x="200" y="100" text-anchor="middle" fill="#8B907F">No data</text></svg>`;
   }
   const rows = Array.from(new Set(computed.map((c) => c.rowKey)));
   const cols = Array.from(new Set(computed.map((c) => c.colKey)));
@@ -83,7 +83,7 @@ export function renderHeatmapSvg(
   cols.forEach((c, i) => {
     const x = padL + i * cellSize + cellSize / 2;
     parts.push(
-      `<text x="${x}" y="${padT - 8}" text-anchor="start" font-size="10" fill="#475569" transform="rotate(-45 ${x} ${padT - 8})">${escapeSvg(c)}</text>`,
+      `<text x="${x}" y="${padT - 8}" text-anchor="start" font-size="10" fill="#3A3F35" transform="rotate(-45 ${x} ${padT - 8})">${escapeSvg(c)}</text>`,
     );
   });
 
@@ -91,7 +91,7 @@ export function renderHeatmapSvg(
   rows.forEach((r, i) => {
     const y = padT + i * cellSize + cellSize / 2 + 4;
     parts.push(
-      `<text x="${padL - 6}" y="${y}" text-anchor="end" font-size="11" fill="#475569">${escapeSvg(r)}</text>`,
+      `<text x="${padL - 6}" y="${y}" text-anchor="end" font-size="11" fill="#3A3F35">${escapeSvg(r)}</text>`,
     );
   });
 
@@ -106,7 +106,7 @@ export function renderHeatmapSvg(
     );
     if (Math.abs(c.overagePct) >= 10) {
       parts.push(
-        `<text x="${x + cellSize / 2}" y="${y + cellSize / 2 + 3}" text-anchor="middle" font-size="9" fill="#0f172a">${c.overagePct.toFixed(0)}%</text>`,
+        `<text x="${x + cellSize / 2}" y="${y + cellSize / 2 + 3}" text-anchor="middle" font-size="9" fill="#1E221B">${c.overagePct.toFixed(0)}%</text>`,
       );
     }
   }

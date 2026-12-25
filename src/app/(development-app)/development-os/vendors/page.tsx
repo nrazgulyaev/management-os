@@ -152,12 +152,12 @@ export default async function VendorsPage() {
       <FinanceTabs />
 
       {!db ? (
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       ) : (
         <>
           {metrics && (
             <div>
-              <div className="label mb-2.5">Snapshot</div>
+              <h2 className="section-title">At a glance</h2>
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
                 <Kpi
                   label="Total"
@@ -200,7 +200,7 @@ export default async function VendorsPage() {
           )}
 
           <div>
-            <div className="label mb-2.5">All vendors</div>
+            <h2 className="section-title">All vendors</h2>
             {list.length === 0 ? (
               <NoItemsYet
                 entityLabel="vendors"

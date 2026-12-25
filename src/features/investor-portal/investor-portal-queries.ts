@@ -169,7 +169,7 @@ export async function getCapitalLedger(
              COALESCE(dr.received_at::text, dr.requested_at::text) AS event_date,
              dr.amount_usd_minor::text                AS amount_usd,
              p.name                                   AS project_name,
-             ('Drawdown #' || dr.drawdown_number || ' · ' || dr.trigger_reason) AS narrative
+             ('Drawdown #' || dr.drawdown_number || ' · ' || replace(dr.trigger_reason, '_', ' ')) AS narrative
         FROM capital_drawdowns dr
         JOIN capital_commitments c ON c.id = dr.commitment_id
         LEFT JOIN projects p ON p.id = c.project_id

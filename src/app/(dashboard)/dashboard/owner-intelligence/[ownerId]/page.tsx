@@ -32,8 +32,8 @@ const BAND_TONE: Record<"ok" | "watch" | "flag", string> = {
 
 const BAND_WORD: Record<"ok" | "watch" | "flag", string> = {
   ok: "LOW",
-  watch: "RISING",
-  flag: "HIGH",
+  watch: "Rising",
+  flag: "High",
 };
 
 const MS_PER_YEAR = 365.25 * 24 * 60 * 60 * 1000;
@@ -121,10 +121,10 @@ export default async function OwnerIntelDrillIn({
         </div>
         <div className="actions">
           <Link href={`/dashboard/owners/${ownerId}`} className="btn btn-secondary btn-sm">
-            Owner CRM →
+            Owner CRM
           </Link>
           <Link href="/dashboard/operations" className="btn btn-secondary btn-sm">
-            Open support queue →
+            Open support queue
           </Link>
         </div>
       </div>

@@ -61,7 +61,7 @@ export function RecordReadingForm({
           <Field label="Reading value (units)">
             <input type="number" step="0.01" name="readingValue" className={inputCls} />
           </Field>
-          <Field label="Balance (minor units)">
+          <Field label="Balance (in cents)">
             <input type="number" name="balanceMinor" className={inputCls} />
           </Field>
         </div>

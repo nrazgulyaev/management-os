@@ -32,12 +32,12 @@ export default async function OwnerPayoutEditPage() {
   if (!current) {
     return (
       <div className="flex flex-col gap-6">
-        <SectionHeading eyebrow="Settings · Payout" title="Edit payout method" />
+        <SectionHeading title="Edit payout method" />
         <p className="text-sm text-ink-secondary">
           We couldn&rsquo;t load your payout details right now. Please try again.
         </p>
         <Link href="/owner/preferences" className="btn btn-ghost btn-sm self-start">
-          ← Back to settings
+          Back to settings
         </Link>
       </div>
     );

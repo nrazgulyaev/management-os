@@ -115,7 +115,7 @@ export function NewWaterfallRuleButton({
                     ))}
                   </select>
                 </L>
-                <L label="Parameters (JSON object)" span2>
+                <L label="Settings (JSON)" span2>
                   <textarea
                     name="ruleParametersJson"
                     rows={4}
@@ -134,7 +134,7 @@ export function NewWaterfallRuleButton({
                 </L>
               </div>
               {err && (
-                <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-xs text-danger">
                   {err}
                 </div>
               )}
@@ -150,7 +150,7 @@ export function NewWaterfallRuleButton({
                 <button
                   type="submit"
                   disabled={pending}
-                  className="text-sm px-3 py-1.5 rounded bg-ink text-surface hover:opacity-90 disabled:opacity-50"
+                  className="text-sm px-3 py-1.5 rounded bg-accent text-surface hover:opacity-90 disabled:opacity-50"
                 >
                   {pending ? "Creating…" : "Create rule"}
                 </button>
@@ -261,7 +261,7 @@ export function WaterfallRuleRowControls({
                 className={`${inputCls} font-mono text-xs`}
               />
               {err && (
-                <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-xs text-danger">
                   {err}
                 </div>
               )}
@@ -277,7 +277,7 @@ export function WaterfallRuleRowControls({
                 <button
                   type="submit"
                   disabled={pending}
-                  className="text-sm px-3 py-1.5 rounded bg-ink text-surface hover:opacity-90 disabled:opacity-50"
+                  className="text-sm px-3 py-1.5 rounded bg-accent text-surface hover:opacity-90 disabled:opacity-50"
                 >
                   {pending ? "Saving…" : "Save parameters"}
                 </button>

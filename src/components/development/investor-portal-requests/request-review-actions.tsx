@@ -118,7 +118,7 @@ export function RequestReviewActions({
             ) : (
               <Play className="w-3 h-3 mr-1" />
             )}
-            Execute (atomic wallet movement)
+            Execute (credit the wallets)
           </Button>
         )}
       </div>

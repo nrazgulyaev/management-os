@@ -212,7 +212,7 @@ export function AgentChat({
         <button
           type="submit"
           disabled={busy || !input.trim()}
-          className="rounded-md bg-ink px-4 py-2 text-sm text-ink-inverse hover:bg-ink/90 disabled:opacity-40 inline-flex items-center gap-2"
+          className="rounded-md bg-accent px-4 py-2 text-sm text-ink-inverse hover:bg-accent/90 disabled:opacity-40 inline-flex items-center gap-2"
         >
           {busy ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
@@ -233,7 +233,7 @@ function MessageBubble({ message }: { message: LiveMessage }) {
       <div
         className={`max-w-[80%] rounded-md px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed ${
           isUser
-            ? "bg-ink text-ink-inverse"
+            ? "bg-accent text-ink-inverse"
             : "bg-canvas border border-line-soft text-ink"
         }`}
       >

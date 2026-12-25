@@ -1,7 +1,8 @@
+import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Building, FileText } from "lucide-react";
+import { Building, CreditCard, FileText } from "lucide-react";
 import { BuyerShell } from "@/components/buyer-portal/buyer-shell";
 import { getDb } from "@/lib/db/client";
 import { getBuyerSession } from "@/lib/buyer-portal/session";
@@ -11,6 +12,16 @@ import { listBuyerProgressReports } from "@/lib/buyer-portal/reports";
 
 export const metadata: Metadata = { title: "Dashboard · Buyer Portal" };
 export const dynamic = "force-dynamic";
+
+const QUICK_LINKS = [
+  { href: "/buyer-portal/units", title: "My villas", text: "Status and key dates of each villa", Icon: Building },
+  { href: "/buyer-portal/payments", title: "Payments", text: "Your schedule, invoices and receipts", Icon: CreditCard },
+  { href: "/buyer-portal/documents", title: "Documents", text: "Contract, plans and permits", Icon: FileText },
+];
+
+function shortDate(isoDay: string): string {
+  return new Date(`${isoDay}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
 
 export default async function BuyerDashboard() {
   const session = await getBuyerSession();
@@ -27,50 +38,31 @@ export default async function BuyerDashboard() {
   // No RLS — scope reports to the buyer's own projects (newest 5).
   const reports = await listBuyerProgressReports(buyer.buyerId, 5);
 
+  const latest = reports[0];
+  const progress =
+    latest?.currentProgressPercentage != null ? Math.round(Number(latest.currentProgressPercentage)) : null;
+
   return (
     <BuyerShell buyerName={buyer.displayName} buyerCode={buyer.buyerCode}>
-      <section>
-        <h2 className="font-display text-2xl tracking-wide text-ink mb-1">
-          Welcome back, {buyer.displayName.split(" ")[0]}
-        </h2>
-        <p className="text-sm text-ink-secondary">
-          Track construction progress on your villa(s) and review payment
-          milestones.
-        </p>
-      </section>
+      <PortalHeading
+        photo="project-aerial"
+        title={`Welcome back, ${buyer.displayName.split(" ")[0]}`}
+        lead="Follow the construction of your villa and see what comes next."
+      >
+        <GlassStat label={assignments.length === 1 ? "Your villa" : "Your villas"} value={assignments.length} />
+        {progress !== null && <GlassStat label="Construction complete" value={`${progress}%`} />}
+        {latest && <GlassStat label="Latest report" value={shortDate(latest.reportingPeriodEnd)} />}
+      </PortalHeading>
 
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Link
-          href="/buyer-portal/units"
-          className="rounded-lg border border-line-soft bg-surface p-5 hover:shadow-sm transition"
-        >
-          <Building
-            className="w-5 h-5 text-ink-secondary mb-2"
-            strokeWidth={1.5}
-          />
-          <div className="text-2xl font-display text-ink">
-            {assignments.length}
-          </div>
-          <div className="text-sm text-ink-secondary">
-            {assignments.length === 1 ? "Villa" : "Villas"} assigned to you
-          </div>
-        </Link>
-        <Link
-          href="/buyer-portal/reports"
-          className="rounded-lg border border-line-soft bg-surface p-5 hover:shadow-sm transition"
-        >
-          <FileText
-            className="w-5 h-5 text-ink-secondary mb-2"
-            strokeWidth={1.5}
-          />
-          <div className="text-2xl font-display text-ink">
-            {reports.length}
-          </div>
-          <div className="text-sm text-ink-secondary">
-            Recent published progress {reports.length === 1 ? "report" : "reports"}
-          </div>
-        </Link>
-      </section>
+      <div className="grid gap-4 md:grid-cols-3">
+        {QUICK_LINKS.map(({ href, title, text, Icon }) => (
+          <Link key={href} href={href} className="portal-tile">
+            <Icon className="h-5 w-5" strokeWidth={1.5} />
+            <span className="t">{title}</span>
+            <span className="d">{text}</span>
+          </Link>
+        ))}
+      </div>
 
       {reports.length > 0 && (
         <section>
@@ -99,7 +91,7 @@ export default async function BuyerDashboard() {
                 </div>
                 <Link
                   href={`/buyer-portal/reports/${r.id}`}
-                  className="text-sm text-ink-secondary underline hover:text-ink transition-colors"
+                  className="portal-link"
                 >
                   Read
                 </Link>

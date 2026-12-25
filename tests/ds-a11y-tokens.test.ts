@@ -48,7 +48,7 @@ test("muted ink + status text tokens meet WCAG AA (4.5:1) on their theme backgro
 
 test("every var(--x) used without a fallback in component CSS is defined somewhere", () => {
   const dir = "src/styles/components";
-  const css = [tokens, ...readdirSync(dir).map((f) => readFileSync(join(dir, f), "utf8"))].join("\n");
+  const css = [tokens, readFileSync("src/styles/theme-v2.css", "utf8"), ...readdirSync(dir).map((f) => readFileSync(join(dir, f), "utf8"))].join("\n");
   const defined = new Set([...css.matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)].map((m) => m[1]));
   const used = new Set([...css.matchAll(/var\((--[a-zA-Z0-9-]+)\s*\)/g)].map((m) => m[1]));
   const allowed = (v: string) => v.startsWith("--font-") || v.startsWith("--doc-"); // next/font + /design docs page

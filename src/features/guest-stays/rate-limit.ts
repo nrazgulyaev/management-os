@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { guestStayRateLimits } from "@/lib/db/schema/guest-stay-security";
 import { hashIpForLog } from "./token";
@@ -70,6 +70,10 @@ export async function rateLimitStayTokenAccess(args: {
       windowStart: outcome.state.windowStart,
       requestCount: outcome.state.requestCount,
       blockedUntil: outcome.state.blockedUntil,
+    }).onConflictDoUpdate({
+      // Two pages opened at once: the second one counts, it must not fail.
+      target: [guestStayRateLimits.tokenPrefix, guestStayRateLimits.ipHash],
+      set: { requestCount: sql`${guestStayRateLimits.requestCount} + 1`, updatedAt: now },
     });
   } else {
     await db

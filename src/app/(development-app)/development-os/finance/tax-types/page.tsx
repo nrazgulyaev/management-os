@@ -25,7 +25,7 @@ export default async function TaxTypesPage() {
             <h1>Tax types</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -72,7 +72,7 @@ export default async function TaxTypesPage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Catalog</div>
+          <h2 className="section-title">Full list</h2>
           <Table>
             <THead>
               <TR>

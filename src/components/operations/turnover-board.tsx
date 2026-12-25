@@ -160,7 +160,7 @@ function SortableTurnoverCard({
           bookings carry dates only. "std" makes that explicit on the card. */}
       <div className="tb-card-meta mono" title="Property-standard turnover window">
         Out {card.guestCheckOut}
-        {card.guestCheckIn && <> → In {card.guestCheckIn}</>}
+        {card.guestCheckIn && <> In {card.guestCheckIn}</>}
         <span className="opacity-60"> · std</span>
       </div>
       <StaffChip staff={card.assignee ?? null} />

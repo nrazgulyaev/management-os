@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -107,7 +108,7 @@ export function RoomManager({ room, investors, prospects, linkable }: {
         <div className="flex flex-wrap items-end gap-2">
           <select className={selectCls} value={docId} onChange={(e) => setDocId(e.target.value)}>
             <option value="">Link an existing document</option>
-            {linkable.map((d) => <option key={d.id} value={d.id}>{d.title} ({d.documentType})</option>)}
+            {linkable.map((d) => <option key={d.id} value={d.id}>{d.title} ({humanize(d.documentType)})</option>)}
           </select>
           <select className={selectCls} value={docFolder} onChange={(e) => setDocFolder(e.target.value)}>
             <option value="">No folder</option>
@@ -166,7 +167,7 @@ export function RoomManager({ room, investors, prospects, linkable }: {
               {room.grants.map((g) => (
                 <tr key={g.id}>
                   <td className="row-title">{g.label}{g.status === "active" && g.notOpenedYet ? <> <HandoffBadge tone="amber">not opened yet</HandoffBadge></> : null}</td>
-                  <td>{g.kind}</td><td><HandoffBadge tone={tone(g.status)}>{g.status}</HandoffBadge></td>
+                  <td>{humanize(g.kind)}</td><td><HandoffBadge tone={tone(g.status)}>{humanize(g.status)}</HandoffBadge></td>
                   <td>{room.ndaRequired ? (g.ndaAcceptedAt ? `${g.ndaSignedName} (${dt(g.ndaAcceptedAt)})` : "pending") : "n/a"}</td>
                   <td className="text-right num">{g.opens}</td><td className="text-right num">{g.downloads}</td><td>{dt(g.lastAt)}</td><td>{dt(g.expiresAt)}</td>
                   <td className="text-right whitespace-nowrap">

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, Kpi } from "@/components/dashboard/primitives";
@@ -53,7 +54,7 @@ export default async function MaintenanceTicketDetail({
           </div>
           <h1>{ticket.title}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {ticket.issueCategory} · {ticket.ticketCode}
+            {humanize(ticket.issueCategory)} · {ticket.ticketCode}
           </p>
         </div>
         <div className="actions">
@@ -130,7 +131,7 @@ export default async function MaintenanceTicketDetail({
 
       {canAssign && (
         <div>
-          <div className="label mb-2.5">Assignment</div>
+          <h2 className="section-title">Assignment</h2>
           <Card padding="default">
             <MaintenanceAssignDropdown
               ticketId={ticket.id}
@@ -150,7 +151,7 @@ export default async function MaintenanceTicketDetail({
 
       {ticket.description && (
         <div>
-          <div className="label mb-2.5">Description</div>
+          <h2 className="section-title">Description</h2>
           <Card padding="default">
             <p className="text-sm text-ink-secondary leading-relaxed whitespace-pre-line">
               {ticket.description}

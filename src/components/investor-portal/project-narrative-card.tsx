@@ -112,7 +112,7 @@ export function ProjectNarrativeCard({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 border-t border-line-soft">
+      <div className="grid grid-cols-1 sm:grid-cols-3 border-t border-line-soft">
         {stats.map((s, i) => (
           <div
             key={s.label}

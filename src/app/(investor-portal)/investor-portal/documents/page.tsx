@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { brandedPageTitle } from "@/lib/branding/portal-metadata";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
@@ -86,8 +87,7 @@ export default async function PortalDocumentsPage() {
         {/* Page header — mono eyebrow + Space Grotesk display title */}
         <header className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-end">
           <div>
-            <div className="label">Documents</div>
-            <h1 className="display mt-1.5 text-[26px] font-medium tracking-[-0.02em] text-ink sm:text-[29px]">
+            <h1 className="portal-title">
               {strings.navDocuments}
             </h1>
             <p className="mt-1.5 text-[13.5px] text-ink-3">
@@ -148,8 +148,8 @@ export default async function PortalDocumentsPage() {
                           {d.title}
                         </div>
                         <div className="mt-0.5 truncate text-xs text-ink-tertiary">
-                          {d.documentType} · {d.sourceLabel} ·{" "}
-                          {new Date(d.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                          {humanize(d.documentType)} · {d.sourceLabel} ·{" "}
+                          {new Date(d.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
                         </div>
                       </div>
                       <a

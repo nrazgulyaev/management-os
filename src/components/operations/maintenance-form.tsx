@@ -70,7 +70,7 @@ export function MaintenanceTicketForm({
           <input name="title" required className={inputCls} placeholder="AC unit not cooling — bedroom 2" />
         </Field>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Issue category" required>
             <select name="issueCategory" defaultValue="ac" className={selectCls}>
               <option value="electrical">Electrical</option>
@@ -96,7 +96,7 @@ export function MaintenanceTicketForm({
           </Field>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Villa">
             <select name="villaId" defaultValue="" className={selectCls}>
               <option value="">— None</option>
@@ -119,8 +119,8 @@ export function MaintenanceTicketForm({
           </Field>
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
-          <Field label="Estimated cost (minor units)" hint="e.g. USD 12.34 → 1234">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Field label="Estimated cost (in cents)" hint="e.g. USD 12.34 → 1234">
             <input type="number" name="estimatedCostMinor" min={0} className={inputCls} />
           </Field>
           <Field label="Currency">

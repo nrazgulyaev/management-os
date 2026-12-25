@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { Badge } from "@/components/ui/badge";
 import type { StatementReconciliationWarning } from "@/lib/db/schema/statement-transparency";
 
@@ -36,7 +37,7 @@ export function StatementWarningList({
         <li key={w.id} className="px-4 py-3 flex flex-col gap-1">
           <div className="flex items-center gap-2">
             <Badge tone={SEVERITY_TONES[w.severity] ?? "neutral"}>
-              {w.severity}
+              {humanize(w.severity)}
             </Badge>
             <span className="text-sm text-ink font-medium">
               {audience === "owner"
@@ -45,7 +46,7 @@ export function StatementWarningList({
             </span>
             {audience === "internal" && (
               <Badge tone={w.status === "open" ? "warning" : "neutral"}>
-                {w.status}
+                {humanize(w.status)}
               </Badge>
             )}
           </div>

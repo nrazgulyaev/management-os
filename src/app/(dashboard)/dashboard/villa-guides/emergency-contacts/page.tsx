@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge, Card } from "@/components/dashboard/primitives";
 import { listEmergencyContactsAdmin } from "@/features/villa-guides/services";
@@ -37,13 +38,13 @@ export default async function EmergencyContactsList() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Catalog · {rows.length} contacts</div>
+        <h2 className="section-title">Catalog · {rows.length} contacts</h2>
         {rows.length === 0 ? (
           <NoItemsYet
             entityLabel="emergency contacts"
             description="Add police, ambulance, fire, hospital, and concierge contacts so the guest stay app surfaces them."
             addHref="/dashboard/villa-guides/emergency-contacts/new"
-            addLabel="+ New contact"
+            addLabel="New contact"
           />
         ) : (
           <Card padding="none" overflowHidden>
@@ -64,7 +65,7 @@ export default async function EmergencyContactsList() {
                     <td className="text-ink-3 text-xs">
                       {r.villaCode ?? r.projectName ?? "global"}
                     </td>
-                    <td className="text-ink-3">{r.contactType}</td>
+                    <td className="text-ink-3">{humanize(r.contactType)}</td>
                     <td className="row-title">{r.label}</td>
                     <td className="num">{r.phone ?? "—"}</td>
                     <td>

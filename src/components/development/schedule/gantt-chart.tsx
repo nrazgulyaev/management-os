@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 /**
  * Server-rendered SVG Gantt chart. No external library, no client JS —
  * tasks are rendered as horizontal bars with critical-path highlighting,
@@ -80,26 +81,26 @@ export function GanttChart({
     const w = (diffDays(start, end) + 1) * DAY_WIDTH;
     const y = HEADER_HEIGHT + index * ROW_HEIGHT + 4;
     const fill = task.isOnCriticalPath
-      ? "#dc2626" // red for critical
+      ? "#B0512F" // red for critical
       : task.status === "completed"
-        ? "#059669"
+        ? "#5E7A3A"
         : task.status === "in_progress"
-          ? "#2563eb"
-          : "#6b7280";
+          ? "#4F5D2F"
+          : "#62675A";
     return (
       <g key={task.id}>
         <text
           x={4}
           y={y + 14}
           fontSize={11}
-          fill="#1f2937"
+          fill="#1E221B"
           className="font-mono"
         >
           {task.taskCode.length > 12
             ? task.taskCode.slice(0, 11) + "…"
             : task.taskCode}
         </text>
-        <text x={70} y={y + 14} fontSize={11} fill="#374151">
+        <text x={70} y={y + 14} fontSize={11} fill="#3A3F35">
           {task.name.length > 18 ? task.name.slice(0, 17) + "…" : task.name}
         </text>
         <rect
@@ -116,7 +117,7 @@ export function GanttChart({
             x={x + Math.max(w, 4) + 4}
             y={y + 14}
             fontSize={10}
-            fill="#dc2626"
+            fill="#B0512F"
             fontWeight="bold"
           >
             CP
@@ -145,7 +146,7 @@ export function GanttChart({
         key={key}
         d={`M ${x1} ${y1} L ${x1 + 4} ${y1} L ${x1 + 4} ${y2} L ${x2 - 2} ${y2}`}
         fill="none"
-        stroke="#9ca3af"
+        stroke="#A3A795"
         strokeWidth={1}
         markerEnd="url(#arrowhead)"
         opacity={0.6}
@@ -169,16 +170,16 @@ export function GanttChart({
             refY={3}
             orient="auto"
           >
-            <polygon points="0 0, 6 3, 0 6" fill="#9ca3af" />
+            <polygon points="0 0, 6 3, 0 6" fill="#A3A795" />
           </marker>
         </defs>
         {/* Header */}
-        <rect width={width} height={HEADER_HEIGHT} fill="#f3f4f6" />
+        <rect width={width} height={HEADER_HEIGHT} fill="#F2F2EC" />
         <text
           x={4}
           y={HEADER_HEIGHT - 8}
           fontSize={11}
-          fill="#374151"
+          fill="#3A3F35"
           fontWeight="bold"
         >
           Task
@@ -187,10 +188,10 @@ export function GanttChart({
           x={LEFT_PADDING + 4}
           y={HEADER_HEIGHT - 8}
           fontSize={11}
-          fill="#6b7280"
+          fill="#62675A"
         >
-          {projectStart.toISOString().slice(0, 10)} —{" "}
-          {projectEnd.toISOString().slice(0, 10)} ({totalDays} days)
+          {showDate(projectStart)} —{" "}
+          {showDate(projectEnd)} ({totalDays} days)
         </text>
 
         {/* Row alternating bands */}
@@ -202,7 +203,7 @@ export function GanttChart({
               y={HEADER_HEIGHT + i * ROW_HEIGHT}
               width={width - LEFT_PADDING}
               height={ROW_HEIGHT}
-              fill="#fafafa"
+              fill="#F9F9F5"
             />
           ),
         )}
@@ -214,7 +215,7 @@ export function GanttChart({
             y1={HEADER_HEIGHT - 4}
             x2={LEFT_PADDING + todayOffset * DAY_WIDTH}
             y2={height}
-            stroke="#dc2626"
+            stroke="#B0512F"
             strokeWidth={1}
             strokeDasharray="2 2"
           />
@@ -228,10 +229,10 @@ export function GanttChart({
       </svg>
 
       <p className="text-[11px] text-ink-tertiary mt-2">
-        Bars: <span className="text-stone-700">grey = planned</span>,{" "}
-        <span className="text-blue-700">blue = in progress</span>,{" "}
-        <span className="text-emerald-700">green = completed</span>,{" "}
-        <span className="text-red-700">red = critical path</span>. Vertical
+        Bars: <span className="text-ink-secondary">grey = planned</span>,{" "}
+        <span className="text-info">blue = in progress</span>,{" "}
+        <span className="text-success">green = completed</span>,{" "}
+        <span className="text-danger">red = critical path</span>. Vertical
         dashed line marks today.
       </p>
     </div>

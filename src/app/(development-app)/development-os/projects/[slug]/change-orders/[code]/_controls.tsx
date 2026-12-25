@@ -7,6 +7,7 @@
  * reason. Wires transitionChangeOrderAction.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { transitionChangeOrderAction } from "./_actions";
@@ -84,7 +85,7 @@ export function ChangeOrderControls({
       <span className="text-xs text-ink-tertiary">
         {status === "completed"
           ? "Completed — this change order is closed."
-          : `Terminal status '${status}' — no further transitions.`}
+          : `Terminal status '${humanize(status)}' — no further transitions.`}
       </span>
     );
   }

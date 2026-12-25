@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -72,7 +73,7 @@ export default async function NewSiteReportPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -256,7 +257,7 @@ export default async function NewSiteReportPage({
 
       <form action={handleSubmit} className="space-y-6">
         <div>
-          <div className="label mb-2.5">Step 1 · Basics</div>
+          <h2 className="section-title">Step 1 · Basics</h2>
           <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field label="Project">
@@ -301,7 +302,7 @@ export default async function NewSiteReportPage({
               <input
                 type="text"
                 name="reporterRole"
-                placeholder="site_manager / foreman / etc"
+                placeholder="Site manager, foreman…"
                 className="w-full rounded-md border border-line-soft bg-surface px-3 py-2 text-sm"
               />
             </Field>
@@ -350,7 +351,7 @@ export default async function NewSiteReportPage({
         </div>
 
         <div>
-          <div className="label mb-2.5">Step 2 · Workforce by role</div>
+          <h2 className="section-title">Step 2 · Workforce by role</h2>
           <Card padding="default">
           <div className="space-y-2">
             {[0, 1, 2, 3, 4].map((i) => (
@@ -415,7 +416,7 @@ export default async function NewSiteReportPage({
         </div>
 
         <div>
-          <div className="label mb-2.5">Step 3 · Zones</div>
+          <h2 className="section-title">Step 3 · Zones</h2>
           <Card padding="default">
           {zones.length === 0 ? (
             <div className="space-y-3">
@@ -445,7 +446,7 @@ export default async function NewSiteReportPage({
                       </span>
                       <span className="ml-2 font-medium">{z.zoneName}</span>
                     </div>
-                    <HandoffBadge tone="soft">{z.zoneType}</HandoffBadge>
+                    <HandoffBadge tone="soft">{humanize(z.zoneType)}</HandoffBadge>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <Field label="Activities completed (one per line)">
@@ -504,7 +505,7 @@ export default async function NewSiteReportPage({
         </div>
 
         <div>
-          <div className="label mb-2.5">Step 4 · Summary</div>
+          <h2 className="section-title">Step 4 · Summary</h2>
           <Card padding="default">
           <Field label="Daily summary (free text)" full>
             <textarea

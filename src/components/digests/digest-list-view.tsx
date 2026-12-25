@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import {
   Kpi,
@@ -78,11 +79,7 @@ export function DigestListView({
     <>
       <SectionHeading
         eyebrow="Intelligence · agent digests"
-        title={
-          <>
-            Your <em>morning brief</em>.
-          </>
-        }
+        title="Daily digests"
         subtitle="End-of-day and morning digests from the agent team, written to your notifications. Newest first; unread highlighted."
         actions={
           <div className="flex items-center gap-2">
@@ -116,7 +113,7 @@ export function DigestListView({
           sub="cleared"
           tone={totalCount - unreadCount > 0 ? "success" : undefined}
         />
-        <Kpi label="Next brief" value="07:00" sub="daily-digest cron" />
+        <Kpi label="Next brief" value="07:00" sub="daily digest" />
       </div>
 
       {digests.length === 0 ? (
@@ -144,7 +141,7 @@ export function DigestListView({
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="dig-t">{d.title}</span>
                     <HandoffBadge tone={TYPE_TONE[d.type] ?? "ink"}>
-                      {d.type}
+                      {humanize(d.type)}
                     </HandoffBadge>
                   </div>
                   <div className="dig-m line-clamp-2">{d.bodyPreview}</div>

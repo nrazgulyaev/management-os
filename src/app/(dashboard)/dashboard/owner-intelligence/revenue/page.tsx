@@ -38,8 +38,7 @@ export default async function AdminOwnerRevenueMixPage() {
           </div>
           <h1>Owner revenue source mix</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Direct vs OTA vs other across every owner. Use this view to verify
-            the projection before owners see it.
+            Direct, channel and other bookings for every owner. Check it before owners see it.
           </p>
         </div>
         <div className="actions">
@@ -69,7 +68,7 @@ export default async function AdminOwnerRevenueMixPage() {
         />
       </div>
       <div>
-        <div className="label mb-2.5">Source mix · per source totals</div>
+        <h2 className="section-title">Source mix · per source totals</h2>
         <Card padding="none" overflowHidden>
           <table className="data">
             <thead>

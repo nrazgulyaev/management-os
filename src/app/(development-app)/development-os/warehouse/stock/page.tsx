@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -64,7 +65,7 @@ export default async function WarehouseStockPage({
         <EmptyState
           variant="error"
           title="Database not configured"
-          body="Set DATABASE_URL to load the SKU stock list."
+          body="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -164,7 +165,7 @@ export default async function WarehouseStockPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Reconcile</div>
+        <h2 className="section-title">Reconcile</h2>
         <StockCountPanel
           items={data.rows.map((r) => ({
             itemId: r.itemId,
@@ -178,7 +179,7 @@ export default async function WarehouseStockPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Catalog</div>
+        <h2 className="section-title">Full list</h2>
         <form method="get" className="flex flex-wrap items-end gap-3 mb-4">
           <label className="field">
             <span className="field-label">Search</span>
@@ -262,7 +263,7 @@ export default async function WarehouseStockPage({
                         </Link>
                       </TD>
                       <TD className="text-sm">{r.displayName}</TD>
-                      <TD className="text-xs text-ink-tertiary">{r.category}</TD>
+                      <TD className="text-xs text-ink-tertiary">{humanize(r.category)}</TD>
                       <TD className="text-xs">{r.unitOfMeasure}</TD>
                       <TDNum>{r.onHand.toFixed(2)}</TDNum>
                       <TDNum>{r.reserved.toFixed(2)}</TDNum>

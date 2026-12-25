@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { RunNowButton } from "@/components/jobs/run-now-button";
@@ -33,10 +34,8 @@ export default async function JobsHomePage() {
     <>
       <div className="section-heading flex items-end gap-[18px]">
         <div className="flex-1 min-w-0">
-          <div className="eyebrow label">System · cron workflows</div>
-          <h1>
-            Jobs &amp; <em>runs</em>.
-          </h1>
+          <div className="eyebrow label">System · scheduled jobs</div>
+          <h1>Jobs</h1>
           <p>
             Cron-driven workflows: calendar sync, preventive task generation,
             finance bridge, low-stock alerts. Run any on demand.
@@ -59,7 +58,7 @@ export default async function JobsHomePage() {
         <div className="kpi">
           <div className="label">Definitions</div>
           <div className="v">{defs.length}</div>
-          <div className="sub">cron catalog</div>
+          <div className="sub">All jobs</div>
         </div>
         <div className="kpi">
           <div className="label">Runs · recent</div>
@@ -81,12 +80,11 @@ export default async function JobsHomePage() {
       <div className="card card-pad">
         <div className="gs-card-h">
           <h3>Job definitions</h3>
-          <span className="meta">{defs.length} · CRON</span>
+          <span className="meta">{defs.length} scheduled</span>
         </div>
         {defs.length === 0 ? (
           <p className="text-[13px] text-ink-3 leading-relaxed">
-            No job definitions yet. Click &quot;Seed defaults&quot; to install
-            the standard cron catalog.
+            No jobs yet. Press &quot;Seed defaults&quot; to add the standard ones.
           </p>
         ) : (
           <table className="data">
@@ -149,7 +147,7 @@ export default async function JobsHomePage() {
         <div className="gs-card-h">
           <h3>Recent runs</h3>
           <Link href="/dashboard/jobs/runs" className="meta hover:underline">
-            ALL RUNS →
+            ALL RUNS
           </Link>
         </div>
         {recentRuns.length === 0 ? (
@@ -181,7 +179,7 @@ export default async function JobsHomePage() {
                     </Link>
                   </td>
                   <td>
-                    <span className="badge">{r.triggerType}</span>
+                    <span className="badge">{humanize(r.triggerType)}</span>
                   </td>
                   <td>
                     <JobStatusPill status={r.status} />

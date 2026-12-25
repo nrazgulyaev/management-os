@@ -221,7 +221,7 @@ export function TransactionTaxClassifyCard({
 
         <label className="flex flex-col gap-1 md:col-span-2">
           <span className="text-[11px] uppercase tracking-wide text-ink-tertiary">
-            Tax document UUID (paste from documents library)
+            Tax document ID (copy it from Documents)
           </span>
           <input
             type="text"

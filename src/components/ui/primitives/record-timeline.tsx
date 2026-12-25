@@ -92,7 +92,7 @@ export function RecordTimeline({
 }: RecordTimelineProps) {
   if (activities.length === 0) {
     return (
-      <p className={cn("text-sm text-ink-tertiary italic", className)} data-empty>
+      <p className={cn("empty-note", className)} data-empty>
         {emptyLabel}
       </p>
     );

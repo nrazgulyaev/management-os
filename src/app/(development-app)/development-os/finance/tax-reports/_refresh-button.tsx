@@ -45,7 +45,7 @@ export function RefreshDeclarationsButton({
         type="button"
         className="btn btn-secondary btn-sm"
         disabled={pending}
-        title="Re-aggregate dev_transactions for this period (filed reports are never overwritten)"
+        title="Count this period again (filed reports never change)"
         onClick={go}
       >
         {pending ? "Refreshing…" : "Refresh declarations"}

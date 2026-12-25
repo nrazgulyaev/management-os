@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Kpi } from "@/components/dashboard/primitives";
 import { DevelopmentShell } from "@/components/development/development-shell";
@@ -65,12 +64,6 @@ function fmtMillions(usd: number): string {
   return `$${Math.round(usd)}`;
 }
 
-const HEALTH_LABEL: Record<HealthLevel, string> = {
-  green: "Green",
-  amber: "Amber",
-  red: "Red",
-};
-
 export default async function ProjectsPage() {
   const projects = await getDevelopmentProjects();
 
@@ -122,23 +115,22 @@ export default async function ProjectsPage() {
         <div className="actions">
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild>
-              <Link href="/development-os/projects/create">New project +</Link>
+              <Link href="/development-os/projects/create">New project</Link>
             </Button>
-            <Button asChild variant="ghost">
+            <Button asChild variant="secondary">
               <Link
                 href="/development-os/projects/export"
                 prefetch={false}
               >
-                Export ↓
+                Export
               </Link>
             </Button>
             <Button asChild variant="secondary">
-              <Link href="/development-os/investors">↗ Investor view</Link>
+              <Link href="/development-os/investors">Investor view</Link>
             </Button>
             <Button asChild variant="secondary">
               <Link href="/development-os">
-                <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
-                Command center
+                Home
               </Link>
             </Button>
           </div>
@@ -164,7 +156,7 @@ export default async function ProjectsPage() {
         />
         <Kpi
           label="Schedule health"
-          value={`${healthByLevel.green} ★`}
+          value={`${healthByLevel.green}`}
           sub={`${healthByLevel.amber} amber · ${healthByLevel.red} red`}
           tone={healthByLevel.red > 0 ? "warn" : undefined}
         />
@@ -189,11 +181,11 @@ export default async function ProjectsPage() {
               href={`/development-os/projects/${p.slug}`}
               code={p.slug.toUpperCase().slice(0, 8)}
               name={p.name}
-              phaseLabel={`${p.location} · ${p.units} villas · ${(PHASE_LABEL[p.phase] ?? p.phase).toUpperCase()}`}
+              phaseLabel={`${p.location} · ${p.units} villas · ${PHASE_LABEL[p.phase] ?? p.phase}`}
               schedulePct={p.constructionProgressPct}
               scheduleLabel={`est. ${handover}`}
               health={health}
-              healthReason={`${HEALTH_LABEL[health]} · ${reason}`}
+              healthReason={reason}
               stats={[
                 {
                   label: "Budget",

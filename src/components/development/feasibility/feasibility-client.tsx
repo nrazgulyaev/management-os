@@ -381,7 +381,7 @@ export function FeasibilityEditor({ model }: { model: EditorModel }) {
               <Num label="Units sold / month" value={inputs.sales.unitsPerMonth} onChange={(v) => set("sales", { unitsPerMonth: v })} step={0.25} min={0.01} />
             </div>
             <span className="text-[11.5px] text-ink-3 -mb-1">Buyer payment plan</span>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Num label="At sale" suffix="%" value={inputs.sales.depositPct} onChange={(v) => set("sales", { depositPct: v })} />
               <Num label="During build" suffix="%" value={inputs.sales.duringBuildPct} onChange={(v) => set("sales", { duringBuildPct: v })} />
               <Field label="At handover">
@@ -390,7 +390,7 @@ export function FeasibilityEditor({ model }: { model: EditorModel }) {
                 </div>
               </Field>
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Num label="Agent commission" suffix="%" value={inputs.sales.commissionPct} onChange={(v) => set("sales", { commissionPct: v })} step={0.5} />
               <Num label="Marketing" suffix="% GDV" value={inputs.sales.marketingPct} onChange={(v) => set("sales", { marketingPct: v })} step={0.5} />
               <Num label="Tax on sale" suffix="%" value={inputs.sales.saleTaxPct} onChange={(v) => set("sales", { saleTaxPct: v })} step={0.5} hint="PPh final 2.5%." />
@@ -400,7 +400,7 @@ export function FeasibilityEditor({ model }: { model: EditorModel }) {
 
           <section className="card p-4 flex flex-col gap-3">
             <span className="label">Targets</span>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Num label="Target IRR" suffix="%" value={inputs.targets.targetIrrPct} onChange={(v) => set("targets", { targetIrrPct: v })} />
               <Num label="Target profit on cost" suffix="%" value={inputs.targets.targetProfitOnCostPct} onChange={(v) => set("targets", { targetProfitOnCostPct: v })} />
               <Num label="Discount rate (NPV)" suffix="%" value={inputs.targets.discountRatePct} onChange={(v) => set("targets", { discountRatePct: v })} />
@@ -721,7 +721,7 @@ function CashflowChart({ r }: { r: FeasibilityResult }) {
         <span className="text-[11.5px] text-ink-3 flex items-center gap-3">
           <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 bg-ok/70 rounded-sm" /> Net in</span>
           <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 bg-danger/60 rounded-sm" /> Net out</span>
-          <span className="flex items-center gap-1"><span className="inline-block w-3 h-0.5 bg-ink" /> Cumulative</span>
+          <span className="flex items-center gap-1"><span className="inline-block w-3 h-0.5 bg-accent" /> Cumulative</span>
         </span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto mt-2" role="img" aria-label="Quarterly net cashflow and cumulative cash position">

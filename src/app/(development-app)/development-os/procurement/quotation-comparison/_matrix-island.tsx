@@ -380,7 +380,7 @@ export function QuotationMatrixIsland({
                       ≈ {fmtMinor(r.amountUsdMinor, "USD")}
                     </span>
                   )}
-                  <span className="text-ink-3">→ {r.categoryName}</span>
+                  <span className="text-ink-3">{r.categoryName}</span>
                   {r.alreadySelected && <span className="text-ink-tertiary">already selected — skipped</span>}
                   {r.error && <span className="text-danger">{r.error}</span>}
                 </li>

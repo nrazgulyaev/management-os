@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize, showDate } from "@/lib/display";
 import { useState } from "react";
 import {
   EMPTY_IDENTITY_META,
@@ -134,11 +135,11 @@ export function IdentityUploader({
         <div className="mt-2 text-xs text-ink-2">
           {IDENTITY_DOC_TYPE_LABEL[existing.docType as IdentityDocType] ?? existing.docType}
           {existing.country ? ` · ${existing.country}` : ""}
-          {existing.expiryDate ? ` · expires ${existing.expiryDate}` : ""}
+          {existing.expiryDate ? ` · expires ${showDate(existing.expiryDate)}` : ""}
           {existing.numberMasked ? ` · ${existing.numberMasked}` : ""}
           {existing.fileName ? ` · ${existing.fileName}` : ""}
           {existing.effectiveStatus === "rejected" && existing.reviewReason ? (
-            <div className="mt-1 text-danger">Reason: {existing.reviewReason}</div>
+            <div className="mt-1 text-danger">Reason: {humanize(existing.reviewReason)}</div>
           ) : null}
         </div>
       ) : null}

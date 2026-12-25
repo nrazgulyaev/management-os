@@ -41,7 +41,7 @@
 [data-product] .btn-accent { background: var(--accent); color: var(--on-accent); }
 [data-product] .btn-accent:hover { background: var(--accent-deep); }
 
-[data-product="management"] .btn-primary { background: var(--ink); color: var(--cream-warm); }
+[data-product="management"] .btn-primary { background: var(--accent); color: var(--cream-warm); }
 [data-product="management"] .btn-primary:hover { background: var(--forest); }
 [data-product="management"] .btn-secondary,
 [data-product="owner"] .btn-secondary { background: var(--cream-warm); color: var(--ink); border-color: var(--line); }
@@ -54,7 +54,7 @@
 
 [data-product="development"] .btn-amber { background: var(--amber); color: var(--carbon); }
 [data-product="development"] .btn-amber:hover { background: var(--amber-soft); }
-[data-product="development"] .btn-light { background: var(--ink); color: #fff; }
+[data-product="development"] .btn-light { background: var(--accent); color: #fff; }
 [data-product="development"] .btn-dark { background: var(--bg-3); color: var(--ink); border-color: var(--line-2); }
 [data-product="development"] .btn-dark:hover { background: var(--bg-2); border-color: var(--line-3); }
 [data-product="development"] .btn-secondary { background: var(--bg-3); color: var(--ink); border-color: var(--line-2); }
@@ -98,16 +98,16 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 11px;
-  font-family: var(--mono-font), monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
   border: 1px solid var(--line);
 }
 [data-product="management"] .badge-ok    { background: rgba(79,122,93,0.10); color: var(--ok); border-color: rgba(79,122,93,0.25); }
 [data-product="management"] .badge-warn  { background: rgba(196,88,60,0.10); color: var(--terra); border-color: rgba(196,88,60,0.25); }
 [data-product="management"] .badge-gold  { background: rgba(188,154,92,0.12); color: #8c6f33; border-color: rgba(188,154,92,0.30); }
-[data-product="management"] .badge-ink   { background: var(--ink); color: var(--cream-warm); border-color: var(--ink); }
+[data-product="management"] .badge-ink   { background: var(--accent); color: var(--cream-warm); border-color: var(--ink); }
 /* Mgmt P3 Security & System cluster — accent / danger / info / soft variants
    from cabinets/mgmt-p3 (`.badge-accent` queued notif, `.badge-danger`
    bounced delivery, `.badge-soft` disabled job). Match the handoff
@@ -133,7 +133,7 @@
 }
 [data-product="management"] .chip-dot::before { content:""; width:8px; height:8px; border-radius:999px; background: var(--terra); display: inline-block; }
 [data-product="management"] .chip-glass { background: rgba(255,252,247,0.9); backdrop-filter: blur(10px); }
-[data-product="management"] .chip-ink   { background: var(--ink); color: var(--cream-warm); border-color: transparent; }
+[data-product="management"] .chip-ink   { background: var(--accent); color: var(--cream-warm); border-color: transparent; }
 [data-product="development"] .chip {
   display: inline-flex; align-items: center; gap: 8px;
   padding: 7px 13px; background: var(--bg-2);
@@ -145,9 +145,9 @@
   display: inline-flex; align-items: center; gap: 8px;
   padding: 6px 12px; background: var(--paper-2);
   border: 1px solid var(--line); border-radius: 999px;
-  font-size: 12px; color: var(--ink-2);
-  font-family: var(--mono-font), monospace;
-  letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: 12.5px; color: var(--ink-2);
+  font-family: var(--font-sans);
+  letter-spacing: 0; text-transform: none;
 }
 [data-product="subscription"] .chip-dot::before { content:""; width:6px; height:6px; border-radius:999px; background: var(--terra); display: inline-block; }
 [data-product="subscription"] .chip-ink { background: var(--ink); color: var(--paper); border-color: var(--ink); }
@@ -159,7 +159,7 @@
   border: 0; transition: transform 0.15s ease;
 }
 [data-product] .ra-btn:hover { transform: translateX(2px); }
-[data-product="management"] .ra-btn { background: var(--ink); color: var(--cream-warm); }
+[data-product="management"] .ra-btn { background: var(--accent); color: var(--cream-warm); }
 [data-product="management"] .ra-btn.light { background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
 [data-product="development"] .ra-btn { width: 46px; height: 46px; background: var(--amber); color: var(--carbon); }
 [data-product="development"] .ra-btn:hover { background: var(--amber-soft); }
@@ -188,11 +188,11 @@
   display: inline-flex; align-items: center; justify-content: center;
   color: var(--inverted-fg, var(--cream-warm));
   font-family: var(--sans-font, var(--font-inter)), system-ui, sans-serif;
-  font-size: 11px; font-weight: 500;
+  font-size: 12px; font-weight: 500;
   background: linear-gradient(135deg, var(--gold-soft, var(--amber-soft)), var(--accent));
 }
 [data-product] .avatar-lg { width: 44px; height: 44px; font-size: 14px; }
-[data-product] .avatar-sm { width: 24px; height: 24px; font-size: 10px; }
+[data-product] .avatar-sm { width: 24px; height: 24px; font-size: 12px; }
 [data-product="development"] table.data {
   width: 100%; border-collapse: collapse; font-size: 13px;
 }
@@ -202,9 +202,9 @@
   border-bottom: 1px solid var(--line); vertical-align: middle;
 }
 [data-product="development"] table.data th {
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px; font-weight: 500;
-  text-transform: uppercase; letter-spacing: 0.12em;
+  font-family: var(--font-sans);
+  font-size: 12.5px; font-weight: 500;
+  text-transform: none; letter-spacing: 0;
   color: var(--ink-3); background: var(--bg-2);
   border-bottom: 1px solid var(--line-2);
 }
@@ -244,7 +244,7 @@
   font-size: 14px; vertical-align: middle;
 }
 [data-product="management"] table.guests th {
-  font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em;
+  font-size: 12.5px; text-transform: none; letter-spacing: 0;
   color: var(--ink-3); font-weight: 500; background: var(--cream);
 }
 [data-product="management"] table.guests tbody tr:hover { background: var(--cream); }
@@ -285,11 +285,11 @@ table.data td {
   vertical-align: middle;
 }
 table.data th {
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
   background: var(--cream-warm, var(--bg-2));
   border-bottom: 1px solid var(--line);

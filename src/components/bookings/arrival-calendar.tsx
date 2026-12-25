@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import * as React from "react";
 
 /**
@@ -32,7 +33,7 @@ export function ArrivalCalendar({ days, className }: ArrivalCalendarProps) {
       {days.map((d) => (
         <div key={d.date} className={`day${d.isToday ? " today" : ""}`}>
           <span className="weekday mono">{d.weekday}</span>
-          <span className="num mono">{d.day}</span>
+          <span className="num mono">{showDate(d.day)}</span>
           <div className="counts">
             <span className="arr mono" title="Arrivals">↓ {d.arrivals}</span>
             <span className="dep mono" title="Departures">↑ {d.departures}</span>

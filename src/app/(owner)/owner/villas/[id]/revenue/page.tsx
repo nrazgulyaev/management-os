@@ -33,11 +33,10 @@ export default async function OwnerVillaRevenuePage({
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow={`Portfolio · villas · ${villa.villaName ?? villa.villaCode ?? "Villa"} · revenue`}
         title={`${villa.villaName ?? villa.villaCode ?? "Villa"} — revenue`}
         subtitle="Per-villa direct vs OTA breakdown across the rolling window."
       />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 18 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 18 }}>
         <Kpi label="Gross" value={formatMoneyMinor(metrics.totalGrossMinor, currency)} />
         <Kpi label="Net effect" value={formatMoneyMinor(metrics.totalNetEffectMinor, currency)} tone="success" />
         <Kpi label="Bookings" value={String(metrics.bookingCount)} />
@@ -45,7 +44,7 @@ export default async function OwnerVillaRevenuePage({
       </div>
       <section>
         <div className="label">Source mix</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="section-title">
           Direct vs OTA
         </h2>
         {sourceMix.length === 0 ? (

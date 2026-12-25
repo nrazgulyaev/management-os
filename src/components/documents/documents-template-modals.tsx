@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Modal, ModalHeader, ModalBody, ModalFooter } from "@/components/ui/modal";
@@ -155,7 +156,7 @@ export function GenerateFromTemplateButton({ templates }: { templates: TemplateR
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-medium text-ink">{t.name}</span>
-                          <Badge tone="outline">{t.documentType}</Badge>
+                          <Badge tone="outline">{humanize(t.documentType)}</Badge>
                         </div>
                         {t.description && (
                           <p className="text-xs text-ink-tertiary mt-0.5">{t.description}</p>
@@ -211,7 +212,7 @@ export function GenerateFromTemplateButton({ templates }: { templates: TemplateR
                 <Field
                   label="Entity ID"
                   htmlFor="gen-eid"
-                  help="UUID of the linked record."
+                  help="ID of the linked record."
                 >
                   <Input
                     id="gen-eid"

@@ -1,0 +1,131 @@
+import * as React from "react";
+import Link from "next/link";
+import { ConciergeBell, Download, Inbox, KeyRound, LifeBuoy, MapPin, ReceiptText, ScrollText, BookOpen, Wifi } from "lucide-react";
+import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
+import { nightsBetween, stayDay, stayPhase } from "@/lib/stay-dates";
+
+/** First screen of the guest cabinet: the villa, the next step, everything else. */
+export function StayHome({
+  basePath,
+  villaName,
+  place,
+  guestName,
+  photoUrl,
+  checkIn,
+  checkOut,
+  checkInTime,
+  checkOutTime,
+  today,
+  wifiName,
+  hasOrders = true,
+  children,
+}: {
+  basePath: string;
+  villaName: string;
+  place?: string | null;
+  guestName?: string | null;
+  /** The villa's own photo; a house photo stands in when there is none. */
+  photoUrl?: string | null;
+  checkIn: string;
+  checkOut: string;
+  checkInTime: string;
+  checkOutTime: string;
+  /** Today in Bali, YYYY-MM-DD. */
+  today: string;
+  wifiName?: string | null;
+  hasOrders?: boolean;
+  /** Suggestions for this stay. */
+  children?: React.ReactNode;
+}) {
+  const phase = stayPhase(checkIn, checkOut, today);
+  const wait = nightsBetween(today, checkIn);
+  const left = nightsBetween(today, checkOut);
+  const next = {
+    before: {
+      title: wait === 1 ? "You arrive tomorrow" : `${wait} days until you arrive`,
+      text: "Check in online now and you get the key without paperwork at the door.",
+      href: `${basePath}/check-in`,
+      label: "Check in online",
+    },
+    arrival: {
+      title: "Welcome, it is arrival day",
+      text: `The villa is ready from ${checkInTime}. Finish the online check-in to see your door code.`,
+      href: `${basePath}/check-in`,
+      label: "Check-in and door code",
+    },
+    stay: {
+      title: left === 1 ? "You leave tomorrow" : `${left} nights left`,
+      text: "Breakfast, a massage, a driver or an extra clean: tell us what you need today.",
+      href: `${basePath}/services`,
+      label: "Order a service",
+    },
+    departure: {
+      title: "Check-out is today",
+      text: `Please leave the villa by ${checkOutTime}. We can book a driver to the airport.`,
+      href: `${basePath}/services`,
+      label: "Book a transfer",
+    },
+    after: {
+      title: "Thank you for staying with us",
+      text: "Forgot something at the villa or need a receipt? Write to the concierge.",
+      href: `${basePath}/concierge`,
+      label: "Write to the concierge",
+    },
+  }[phase];
+
+  const tiles = [
+    { href: "/check-in", icon: KeyRound, title: "Door code", text: "Check-in and arrival" },
+    { href: "/wifi", icon: Wifi, title: "Wi-Fi", text: wifiName ?? "Network and password" },
+    { href: "/guide", icon: BookOpen, title: "Villa guide", text: "How everything works" },
+    { href: "/neighborhood", icon: MapPin, title: "Around the villa", text: "Cafes, beaches, transport" },
+    { href: "/house-rules", icon: ScrollText, title: "House rules", text: "Good to know" },
+    { href: "/requests", icon: Inbox, title: "Your requests", text: "What you asked us for" },
+    ...(hasOrders ? [{ href: "/services/orders", icon: ReceiptText, title: "Your orders", text: "Status and times" }] : []),
+    { href: "/offline", icon: Download, title: "Save offline", text: "Print or keep a copy" },
+  ];
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PortalHeading
+        photo="villa-pool-2"
+        photoUrl={photoUrl}
+        title={villaName}
+        lead={[guestName ? `Welcome, ${guestName}` : "Welcome", place].filter(Boolean).join(". ")}
+      >
+        <GlassStat label="Check-in" value={stayDay(checkIn)} sub={`from ${checkInTime}`} />
+        <GlassStat label="Check-out" value={stayDay(checkOut)} sub={`by ${checkOutTime}`} />
+      </PortalHeading>
+
+      <section className="stay-next">
+        <h2>{next.title}</h2>
+        <p>{next.text}</p>
+        <Link href={next.href} className="btn btn-primary">{next.label}</Link>
+      </section>
+
+      {children}
+
+      <nav className="stay-tiles" aria-label="Your stay">
+        {tiles.map((t) => (
+          <Link key={t.href} href={basePath + t.href}>
+            <t.icon size={22} strokeWidth={1.7} aria-hidden="true" />
+            <b>{t.title}</b>
+            <span>{t.text}</span>
+          </Link>
+        ))}
+      </nav>
+
+      <section className="stay-ask">
+        <h2>Need anything else?</h2>
+        <p>Ask about dinner, transport or the villa itself. The concierge answers in the chat.</p>
+        <div>
+          <Link href={`${basePath}/concierge`} className="btn btn-secondary">
+            <ConciergeBell size={18} aria-hidden="true" /> Ask the concierge
+          </Link>
+          <Link href={`${basePath}/emergency`} className="btn stay-help">
+            <LifeBuoy size={18} aria-hidden="true" /> Emergency contacts
+          </Link>
+        </div>
+      </section>
+    </div>
+  );
+}

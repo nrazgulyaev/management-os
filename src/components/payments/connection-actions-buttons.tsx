@@ -57,7 +57,7 @@ export function PaymentConnectionActions({ connectionId, status }: Props) {
 
   if (isArchived) {
     return (
-      <span className="text-xs text-stone-500">
+      <span className="text-xs text-ink-tertiary">
         Connection archived — create a fresh one to reconnect.
       </span>
     );
@@ -70,7 +70,7 @@ export function PaymentConnectionActions({ connectionId, status }: Props) {
           type="button"
           onClick={runTest}
           disabled={pending}
-          className="text-sm px-3 py-1.5 rounded border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-50"
+          className="text-sm px-3 py-1.5 rounded border border-line-strong bg-white hover:bg-muted disabled:opacity-50"
         >
           {pending ? "…" : "Test connection"}
         </button>
@@ -78,7 +78,7 @@ export function PaymentConnectionActions({ connectionId, status }: Props) {
           type="button"
           onClick={() => setConfirmOpen(true)}
           disabled={pending}
-          className="text-sm px-3 py-1.5 rounded border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:opacity-50"
+          className="text-sm px-3 py-1.5 rounded border border-danger/30 bg-white text-danger hover:bg-danger-weak disabled:opacity-50"
         >
           Disconnect
         </button>
@@ -86,10 +86,10 @@ export function PaymentConnectionActions({ connectionId, status }: Props) {
           <span
             className={`text-xs ${
               message.kind === "err"
-                ? "text-red-600"
+                ? "text-danger"
                 : message.kind === "warn"
-                  ? "text-amber-600"
-                  : "text-emerald-700"
+                  ? "text-warning"
+                  : "text-success"
             }`}
           >
             {message.text}
@@ -117,7 +117,7 @@ export function PaymentConnectionActions({ connectionId, status }: Props) {
           });
         }}
         title="Disconnect payment processor?"
-        description="Active payment intents tied to this connection will fail. Webhooks may also stop arriving."
+        description="Open payments on this connection will fail, and payment events may stop arriving."
         confirmLabel="Disconnect"
         tone="destructive"
         warning="Re-connecting requires re-pasting the provider credentials."

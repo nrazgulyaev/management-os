@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
@@ -52,7 +53,7 @@ export default async function QaQcListPage({
             <h1>QA/QC</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -100,9 +101,7 @@ export default async function QaQcListPage({
           </div>
           <h1>QA/QC defect tracking</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Per-villa quality issues. Lifecycle: open → assigned → in_progress →
-            ready_for_reinspection → accepted/rejected → closed. Status
-            transitions are validated by qa-qc-helpers.ts (pure, runtime tested).
+            Quality issues by villa, from opening to acceptance.
           </p>
         </div>
         <div className="actions">
@@ -126,7 +125,7 @@ export default async function QaQcListPage({
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Inbox</div>
+          <h2 className="section-title">Inbox</h2>
           <Table>
             <THead>
               <TR>
@@ -153,20 +152,20 @@ export default async function QaQcListPage({
                   <TD className="text-sm">{i.title}</TD>
                   <TD>
                     <HandoffBadge tone={SEVERITY_TONE[i.severity] ?? "soft"}>
-                      {i.severity}
+                      {humanize(i.severity)}
                     </HandoffBadge>
                   </TD>
                   <TD>
                     <HandoffBadge tone={STATUS_TONE[i.status] ?? "soft"}>
-                      {i.status}
+                      {humanize(i.status)}
                     </HandoffBadge>
                   </TD>
                   <TD className="font-mono text-xs">
                     {i.villaId?.slice(0, 8) ?? "—"}
                   </TD>
-                  <TD className="text-xs">{i.deadlineAt ?? "—"}</TD>
+                  <TD className="text-xs">{showDate(i.deadlineAt)}</TD>
                   <TD className="text-xs">
-                    {new Date(i.reportedAt).toISOString().slice(0, 10)}
+                    {showDate(i.reportedAt)}
                   </TD>
                 </TR>
               ))}

@@ -74,7 +74,7 @@ export function QualityStandardForm() {
             type="text"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            placeholder="wall_finish, tile_alignment, paint_coverage…"
+            placeholder="Wall finish, tile alignment, paint coverage…"
             className="mt-1 block w-full rounded border border-line-soft p-2 text-sm"
             required
           />
@@ -117,7 +117,7 @@ export function QualityStandardForm() {
         <legend className="text-xs uppercase tracking-wide text-ink-tertiary px-1">
           Tolerance specification (optional)
         </legend>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <label className="block text-sm">
             <span className="text-ink-secondary">Dimension</span>
             <input

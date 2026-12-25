@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -65,13 +66,12 @@ export default async function VerificationsPage({
           </div>
           <h1>Verifications</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            One-time codes issued to gate first access to /stay/[token]. Codes
-            expire in 10 minutes; max 5 attempts each.
+            One-time codes for a guest&apos;s first visit. They last 10 minutes and allow 5 attempts.
           </p>
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Recent</div>
+        <h2 className="section-title">Recent</h2>
         <div className="card p-0 overflow-x-auto">
           <table className="data">
             <thead>
@@ -97,10 +97,8 @@ export default async function VerificationsPage({
               {rows.map(({ v, tokenPrefix, bookingCode }) => (
                 <tr key={v.id}>
                   <td className="mono text-[12px] text-ink-3">
-                    {new Date(v.createdAt)
-                      .toISOString()
-                      .slice(0, 16)
-                      .replace("T", " ")}
+                    {showMoment(new Date(v.createdAt)
+                      )}
                   </td>
                   <td className="mono text-[12px]">
                     {tokenPrefix ? `${tokenPrefix}…` : "—"}
@@ -108,23 +106,21 @@ export default async function VerificationsPage({
                   <td className="mono text-[12px]">
                     {bookingCode ?? "—"}
                   </td>
-                  <td className="text-[12px]">{v.channel}</td>
+                  <td className="text-[12px]">{humanize(v.channel)}</td>
                   <td className="text-[12px] text-ink-3">
                     {v.recipientMasked ?? "—"}
                   </td>
                   <td>
                     <HandoffBadge tone={STATUS_TONES[v.status] ?? "soft"}>
-                      {v.status}
+                      {humanize(v.status)}
                     </HandoffBadge>
                   </td>
                   <td className="num text-[12px]">
                     {v.attempts}/{v.maxAttempts}
                   </td>
                   <td className="mono text-[12px] text-ink-3">
-                    {new Date(v.expiresAt)
-                      .toISOString()
-                      .slice(0, 16)
-                      .replace("T", " ")}
+                    {showMoment(new Date(v.expiresAt)
+                      )}
                   </td>
                 </tr>
               ))}

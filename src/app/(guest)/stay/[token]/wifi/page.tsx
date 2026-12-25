@@ -57,7 +57,7 @@ export default async function WifiPage({
         <StayHeader title="Wi-Fi" backHref={`/stay/${token}`} />
 
         {summary.wifi.length === 0 ? (
-          <p className="rounded-[var(--r-md)] border border-dashed border-line-soft bg-muted/40 px-5 py-6 text-sm text-ink-tertiary">
+          <p className="stay-empty">
             Wi-Fi details will appear here closer to your stay.
           </p>
         ) : (

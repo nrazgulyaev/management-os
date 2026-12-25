@@ -95,7 +95,7 @@ export function PrepareStatementsModal({
           </div>
         </div>
         <div className="field-help">
-          Estimated runtime: ~{estimateSeconds}s · agent queued behind any current jobs.
+          About{estimateSeconds}s · agent queued behind any current jobs.
         </div>
       </ModalBody>
       <ModalFooter help="⌘ + Enter to queue">

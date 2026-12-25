@@ -9,7 +9,7 @@ export function localDatabaseUrl() {
   const url = process.env.DATABASE_URL ?? "";
   let parsed;
   try { parsed = new URL(url); } catch { throw new Error("page-walk: DATABASE_URL is required"); }
-  if (!["localhost", "127.0.0.1"].includes(parsed.hostname) || parsed.port !== "54329" || parsed.search) {
+  if (!["localhost", "127.0.0.1"].includes(parsed.hostname) || parsed.port !== (process.env.PAGE_WALK_DB_PORT ?? "54329") || parsed.search) {
     throw new Error("page-walk: refusing — DATABASE_URL must be the local test DB on localhost:54329");
   }
   return url;

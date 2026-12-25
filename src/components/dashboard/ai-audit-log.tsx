@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { Badge } from "@/components/ui/badge";
 
 interface LogEntry {
@@ -98,7 +99,7 @@ export function AIAuditLog() {
                 </span>
               </div>
               <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed">
-                <span className="text-ink-tertiary">{e.action}</span> —{" "}
+                <span className="text-ink-tertiary">{humanize(e.action)}</span> —{" "}
                 {e.details}
               </p>
             </div>

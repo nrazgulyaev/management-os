@@ -135,7 +135,7 @@ export function PhotoCapture({
                   type="button"
                   onClick={() => onPhotoRemove(p.id)}
                   aria-label="Remove photo"
-                  className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-ink/70 text-white flex items-center justify-center"
+                  className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-accent/70 text-white flex items-center justify-center"
                 >
                   <X className="w-3 h-3" />
                 </button>

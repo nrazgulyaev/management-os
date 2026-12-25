@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { Bot, Plus } from "lucide-react";
@@ -181,13 +182,13 @@ export default async function PlatformAgentsListPage() {
                         </Link>
                       </td>
                       <td className="text-[12.5px] text-[var(--ink-3)]">
-                        {r.provider} · {r.model}
+                        {humanize(r.provider)} · {r.model}
                       </td>
                       <td>
                         <span
                           className={`badge ${r.scope === "global" ? "badge-info" : "badge-soft"}`}
                         >
-                          {r.scope}
+                          {humanize(r.scope)}
                         </span>
                       </td>
                       <td className="num">{r.subscriber_count}</td>
@@ -216,12 +217,7 @@ export default async function PlatformAgentsListPage() {
       )}
 
       <p className="ag-foot">
-        Agent definitions live in <code>platform_agent_configs</code>; per-org
-        enablement in <code>org_agent_subscriptions</code>; knowledge base in{" "}
-        <code>agent_knowledge_documents</code> + <code>agent_knowledge_chunks</code>{" "}
-        (pgvector). All API keys are encrypted at rest via Supabase Vault — the
-        raw key never appears in the application database or in logs. Created by
-        migration <code>0109_agent_foundation.sql</code>.
+        API keys are stored encrypted and never shown again after saving.
       </p>
     </div>
   );

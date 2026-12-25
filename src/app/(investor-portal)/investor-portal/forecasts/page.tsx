@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { brandedPageTitle } from "@/lib/branding/portal-metadata";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
@@ -160,8 +161,7 @@ export default async function PortalForecastsPage() {
         {/* Page header — eyebrow + display title */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="label">Forecasts</div>
-            <h1 className="display mt-1.5 text-[26px] font-medium tracking-[-0.02em] text-ink sm:text-[29px]">
+            <h1 className="portal-title">
               Return forecast
             </h1>
             <p className="mt-1 text-[13.5px] text-ink-tertiary">
@@ -289,7 +289,7 @@ export default async function PortalForecastsPage() {
                 As of
               </span>
               <span className="font-mono text-[12px] tabular-nums text-ink-secondary">
-                {new Date(result.asOf).toISOString().slice(0, 10)}
+                {showDate(result.asOf)}
               </span>
             </div>
           </section>
@@ -350,7 +350,7 @@ export default async function PortalForecastsPage() {
         </section>
 
         <p className="text-[12px] leading-relaxed text-ink-tertiary">
-          As of {new Date(result.asOf).toISOString().slice(0, 10)}. Net IRR,
+          As of {showDate(result.asOf)}. Net IRR,
           MOIC and DPI are computed from your actual dated cashflows. The
           distribution forecast uses a rolling average over your completed
           distributions; with ≥4 completed distributions, the highest and

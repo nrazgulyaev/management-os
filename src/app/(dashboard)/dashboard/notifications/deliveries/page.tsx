@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, Kpi } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -118,20 +119,20 @@ export default async function DeliveriesPage({
                     {(r.attemptedAt ?? r.createdAt).slice(0, 16).replace("T", " ")}
                   </td>
                   <td>
-                    <span className="badge">{r.channel}</span>
+                    <span className="badge">{humanize(r.channel)}</span>
                   </td>
                   <td>
                     <span
                       className={`badge ${PROVIDER_BADGES[r.provider] ?? "badge-soft"}`}
                     >
-                      {r.provider}
+                      {humanize(r.provider)}
                     </span>
                   </td>
                   <td>
                     <span
                       className={`badge ${STATUS_BADGES[r.status] ?? "badge-soft"}`}
                     >
-                      {r.status}
+                      {humanize(r.status)}
                     </span>
                   </td>
                   <td className="text-[12px] text-ink-3 truncate max-w-[200px]">

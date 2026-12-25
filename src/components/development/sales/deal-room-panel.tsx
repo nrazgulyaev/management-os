@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, Check, EyeOff, Lock, Plus, RotateCcw } from "lucide-react";
@@ -90,7 +91,7 @@ export function DealRoomPanel({
         </div>
         <div className="flex items-center gap-3 min-w-[180px]">
           <div className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden" aria-hidden>
-            <div className="h-full bg-ink" style={{ width: `${pct}%` }} />
+            <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
           </div>
           <span className="font-mono text-xs text-ink-3 tabular-nums">{pct}%</span>
         </div>
@@ -105,7 +106,7 @@ export function DealRoomPanel({
               onClick={() => setOpen(open === s.key ? null : s.key)}
               aria-expanded={open === s.key}
               className={`w-full text-left rounded-md border px-3 py-2.5 transition-colors ${
-                open === s.key ? "border-ink bg-muted/40" : "border-line-soft hover:border-ink/40"
+                open === s.key ? "border-accent bg-muted/40" : "border-line-soft hover:border-ink/40"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -325,7 +326,7 @@ function ItemRow({
             disabled={!canTick && !(editable && it.done) || pending}
             onClick={() => onToggle(it, !it.done)}
             className={`mt-0.5 w-[18px] h-[18px] shrink-0 rounded border flex items-center justify-center transition-colors ${
-              it.done ? "bg-ink border-ink text-ink-inverse" : "border-line-strong bg-surface"
+              it.done ? "bg-accent border-accent text-ink-inverse" : "border-line-strong bg-surface"
             } disabled:opacity-50`}
           >
             {it.done ? <Check className="w-3 h-3" strokeWidth={2.5} /> : it.lockedReason ? <Lock className="w-2.5 h-2.5 text-ink-3" strokeWidth={2} /> : null}
@@ -345,7 +346,7 @@ function ItemRow({
             {it.label}
             {!manual ? <span className="ml-2 text-[10px] uppercase tracking-wide text-ink-3 no-underline">auto</span> : null}
           </div>
-          {it.lockedReason && !it.done ? <div className="text-[11px] text-ink-3 mt-0.5">{it.lockedReason}</div> : null}
+          {it.lockedReason && !it.done ? <div className="text-[11px] text-ink-3 mt-0.5">{humanize(it.lockedReason)}</div> : null}
           {it.done && it.doneAt ? (
             <div className="text-[11px] text-ink-3 mt-0.5 font-mono">done {formatDate(it.doneAt, "short")}</div>
           ) : null}

@@ -10,6 +10,7 @@
  * Palette-agnostic Layer-B tokens + @/components/ui primitives only.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -171,7 +172,7 @@ export function RecordTasks({
                     <Badge tone="warning">Today</Badge>
                   )}
                   {t.priority !== "normal" && (
-                    <Badge tone={priorityTone(t.priority)}>{t.priority}</Badge>
+                    <Badge tone={priorityTone(t.priority)}>{humanize(t.priority)}</Badge>
                   )}
                 </div>
                 {t.body && (

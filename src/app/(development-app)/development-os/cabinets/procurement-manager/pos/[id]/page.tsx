@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -100,8 +101,8 @@ export default async function PoDetailPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to view purchase order details."
-          action={<Badge tone="warning">DATABASE_URL not set</Badge>}
+          description="The database is not connected yet."
+          action={<Badge tone="warning">The database is not connected yet.</Badge>}
         />
       </DevelopmentShell>
     );
@@ -180,9 +181,9 @@ export default async function PoDetailPage({
           <h1>{po.poCode}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
             {vendor?.name ?? "Vendor"}
-            {project ? ` · ${project.name}` : ""} · Ordered {po.orderDate}
+            {project ? ` · ${project.name}` : ""} · Ordered {showDate(po.orderDate)}
             {po.expectedDeliveryDate
-              ? ` · expected ${po.expectedDeliveryDate}`
+              ? ` · expected ${showDate(po.expectedDeliveryDate)}`
               : ""}
           </p>
         </div>
@@ -198,7 +199,7 @@ export default async function PoDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Terms</div>
+        <h2 className="section-title">Terms</h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Kpi
             label="Total"
@@ -231,12 +232,12 @@ export default async function PoDetailPage({
               po.paymentStatus as MaterialPoPaymentStatus
             ] ?? po.paymentStatus}
           </Badge>
-          <span>Order date: {po.orderDate}</span>
+          <span>Order date: {showDate(po.orderDate)}</span>
           {po.placedAt && (
-            <span>Placed: {po.placedAt.toISOString().slice(0, 10)}</span>
+            <span>Placed: {showDate(po.placedAt)}</span>
           )}
           {po.receivedAt && (
-            <span>Received: {po.receivedAt.toISOString().slice(0, 10)}</span>
+            <span>Received: {showDate(po.receivedAt)}</span>
           )}
         </div>
         {po.notes && (
@@ -247,11 +248,9 @@ export default async function PoDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Lifecycle</div>
+        <h2 className="section-title">Next steps</h2>
         <p className="text-[13px] text-ink-3 mb-3 max-w-[680px]">
-          Drive the procure-to-pay money lifecycle. Mark-paid is MANUAL (PSP
-          deferred — Indonesia rails land at launch); paying records an outflow
-          transaction against this PO and advances its payment status.
+          From order to payment. Payments are recorded by hand; each one is added to the project costs.
         </p>
         <Card padding="default">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -285,7 +284,7 @@ export default async function PoDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Line items</div>
+        <h2 className="section-title">Line items</h2>
         {lines.length === 0 ? (
           <EmptyState
             title="No line items"
@@ -310,7 +309,7 @@ export default async function PoDetailPage({
                   <TD className="font-mono text-xs">{l.lineNumber}</TD>
                   <TD className="text-xs">{l.materialName}</TD>
                   <TD className="text-xs text-ink-secondary">
-                    {l.materialCategory ?? "—"}
+                    {humanize(l.materialCategory) ?? "—"}
                   </TD>
                   <TD className="text-xs">{l.unitOfMeasure}</TD>
                   <TDNum>{Number(l.quantityOrdered).toLocaleString()}</TDNum>
@@ -331,7 +330,7 @@ export default async function PoDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Deliveries</div>
+        <h2 className="section-title">Deliveries</h2>
         {deliveries.length === 0 ? (
           <EmptyState
             title="No deliveries yet"
@@ -351,8 +350,8 @@ export default async function PoDetailPage({
               {deliveries.map((d) => (
                 <TR key={d.id}>
                   <TD className="font-mono text-xs">{d.deliveryCode}</TD>
-                  <TD className="text-xs">{d.deliveryDate}</TD>
-                  <TD className="text-xs">{d.qualityCheckStatus}</TD>
+                  <TD className="text-xs">{showDate(d.deliveryDate)}</TD>
+                  <TD className="text-xs">{humanize(d.qualityCheckStatus)}</TD>
                   <TD className="text-xs text-ink-secondary">
                     {d.notes ?? "—"}
                   </TD>

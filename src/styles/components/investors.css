@@ -12,9 +12,9 @@
   gap: 22px;
 }
 [data-product="development"] .lp-detail .ld-class {
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="development"] .lp-detail .ld-name {
@@ -40,14 +40,14 @@
   border-radius: var(--r-card);
 }
 [data-product="development"] .lp-detail .ld-kpi-label {
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="development"] .lp-detail .ld-kpi-value { font-size: 22px; color: var(--ink); font-feature-settings: "tnum"; }
 [data-product="development"] .lp-detail .ld-section { display: flex; flex-direction: column; gap: 10px; }
-[data-product="development"] .lp-detail .ld-section-title { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+[data-product="development"] .lp-detail .ld-section-title { font-size: 12.5px; letter-spacing: 0; text-transform: none; color: var(--ink-3); }
 
 [data-product] .wf-chart {
   position: relative;
@@ -83,13 +83,13 @@
 [data-product] .wf-chart .wf-bar.wf-start    { background: color-mix(in srgb, var(--accent) 22%, var(--cream-warm, var(--bg-2))); }
 [data-product] .wf-chart .wf-bar.wf-add      { background: color-mix(in srgb, var(--ok) 22%, var(--cream-warm, var(--bg-2))); }
 [data-product] .wf-chart .wf-bar.wf-sub      { background: color-mix(in srgb, var(--warn) 22%, var(--cream-warm, var(--bg-2))); }
-[data-product] .wf-chart .wf-bar.wf-total    { background: var(--ink); color: var(--inverted-fg); }
+[data-product] .wf-chart .wf-bar.wf-total    { background: var(--accent); color: var(--inverted-fg); }
 [data-product] .wf-chart .wf-bar.wf-neutral  { background: var(--cream-warm, var(--bg-2)); }
 [data-product] .wf-chart .wf-value {
   position: absolute;
   top: 6px;
   left: 0; right: 0;
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
   letter-spacing: 0.04em;
 }
@@ -97,10 +97,10 @@
   position: absolute;
   bottom: 10px;
   left: 0; right: 0;
-  font-size: 10px;
+  font-size: 12.5px;
   text-align: center;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product] .wf-chart .wf-bar.wf-total .wf-label { color: rgba(255,255,255,0.7); }
@@ -108,14 +108,14 @@
   position: absolute;
   bottom: -16px;
   left: 0; right: 0;
-  font-size: 9px;
+  font-size: 12px;
   text-align: center;
   color: var(--ink-3);
 }
 [data-product] .wf-chart .wf-unit {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
 }
 
@@ -139,9 +139,9 @@
   border-radius: var(--r-card);
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 12px;
 }
-[data-product="development"] .dist-preview .dp-kpi-label { color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; }
+[data-product="development"] .dist-preview .dp-kpi-label { color: var(--ink-3); text-transform: none; letter-spacing: 0; }
 
 [data-product="development"] .distribution-flow {
   display: flex;
@@ -158,9 +158,9 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   border: 1px solid var(--line-2);
   border-radius: var(--r-pill);
@@ -172,7 +172,7 @@
   padding: 8px 14px;
   border-right: 1px solid var(--line-2);
 }
-[data-product="development"] .distribution-flow .df-steps li.is-on { background: var(--ink); color: var(--inverted-fg); }
+[data-product="development"] .distribution-flow .df-steps li.is-on { background: var(--accent); color: var(--inverted-fg); }
 [data-product="development"] .distribution-flow .df-steps li.is-done { color: var(--ok); }
 [data-product="development"] .distribution-flow .df-foot {
   display: flex;
@@ -181,7 +181,7 @@
   padding-top: 12px;
   border-top: 1px solid var(--line-soft, var(--line-2));
 }
-[data-product="development"] .distribution-flow .df-foot-note { color: var(--warn); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+[data-product="development"] .distribution-flow .df-foot-note { color: var(--warn); font-size: 12.5px; letter-spacing: 0; text-transform: none; }
 
 [data-product] .ccm-preview {
   border: 1px solid var(--line-2, var(--line));
@@ -195,9 +195,9 @@
 [data-product] .ccm-prev-head {
   display: flex;
   justify-content: space-between;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product] .ccm-prev-sum.is-ok { color: var(--ok); }
@@ -231,9 +231,9 @@
   padding: 22px;
 }
 [data-product="development"] .quarterly-composer .qc-period {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="development"] .quarterly-composer .qc-title {
@@ -257,7 +257,7 @@
   background: var(--cream-warm, var(--bg-2));
   border: 1px solid var(--line-2);
   border-radius: var(--r-card);
-  font-size: 11px;
+  font-size: 12px;
 }
 [data-product="development"] .quarterly-composer .qc-foot {
   display: flex;

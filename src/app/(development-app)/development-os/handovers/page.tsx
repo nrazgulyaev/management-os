@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -48,14 +49,14 @@ export default async function DevHandoversPage() {
 
       {isAdmin && (
         <div className="mb-[18px]">
-          <div className="label mb-2.5">New handover</div>
+          <h2 className="section-title">New handover</h2>
           <Card padding="default">
             <NewHandoverForm villas={villas} />
           </Card>
         </div>
       )}
 
-      <div className="label mb-2.5">Sent handovers</div>
+      <h2 className="section-title">Sent handovers</h2>
       {rows.length === 0 ? (
         <Card padding="default">
           <EmptyState title="No handovers yet" description="Handovers you send will appear here." />
@@ -80,11 +81,11 @@ export default async function DevHandoversPage() {
                   <td className="text-[12px]">{r.counterpartyName}</td>
                   <td className="text-[12px]">{ownersSummary(r.payload.owners)}</td>
                   <td>
-                    <HandoffBadge tone={TONE[r.status] ?? "soft"}>{r.status}</HandoffBadge>
+                    <HandoffBadge tone={TONE[r.status] ?? "soft"}>{humanize(r.status)}</HandoffBadge>
                     {r.decisionNote && <div className="text-[11px] text-ink-3 mt-1">{r.decisionNote}</div>}
                   </td>
                   <td className="text-[12px] text-ink-3">
-                    {new Date(r.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                    {showDate(r.createdAt)}
                   </td>
                   <td className="text-right">
                     {isAdmin && r.status === "pending" && <CancelHandoverButton id={r.id} />}

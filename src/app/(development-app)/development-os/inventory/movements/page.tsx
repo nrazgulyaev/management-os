@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -55,7 +56,7 @@ export default async function InventoryMovementsPage({
             <h1>Movements</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -125,9 +126,7 @@ export default async function InventoryMovementsPage({
       </header>
 
       <p className="text-ink-secondary text-sm max-w-3xl leading-relaxed">
-        Append-only stock movement log. Every received, reserved, issued,
-        transferred, used, damaged, etc. event is recorded here. Stock balances
-        are derived (atomic writes via inventory-actions.ts).
+        Everything received, moved, used or written off. Balances are counted from this log.
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -184,10 +183,10 @@ export default async function InventoryMovementsPage({
                   {movements.map((m) => (
                     <tr key={m.id}>
                       <td className="font-mono text-xs">{m.movementCode}</td>
-                      <td className="text-xs">{m.movementDate}</td>
+                      <td className="text-xs">{showDate(m.movementDate)}</td>
                       <td>
                         <HandoffBadge tone={MOVEMENT_TONE[m.movementType]}>
-                          {m.movementType}
+                          {humanize(m.movementType)}
                         </HandoffBadge>
                       </td>
                       <td className="font-mono text-xs">

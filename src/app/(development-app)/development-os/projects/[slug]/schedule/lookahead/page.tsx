@@ -29,7 +29,7 @@ export default async function LookaheadPage({
             <h1>Lookahead</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -69,12 +69,12 @@ export default async function LookaheadPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">14 days</div>
+        <h2 className="section-title">14 days</h2>
         <LookaheadTable rows={twoWeek} />
       </div>
 
       <div>
-        <div className="label mb-2.5">28 days</div>
+        <h2 className="section-title">28 days</h2>
         <LookaheadTable rows={fourWeek} />
       </div>
     </DevelopmentShell>

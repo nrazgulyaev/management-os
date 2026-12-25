@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -120,7 +121,7 @@ export function ConversationPane({
                 <Link href={`/dashboard/bookings/${detail.bookingId}`} className="underline">{detail.bookingCode}</Link>
               )}
               {detail.villaName && <span>{detail.villaName}</span>}
-              {detail.status !== "open" && <HandoffBadge tone="gold">{detail.status}{detail.snoozedUntil ? ` until ${fmt(detail.snoozedUntil)}` : ""}</HandoffBadge>}
+              {detail.status !== "open" && <HandoffBadge tone="gold">{humanize(detail.status)}{detail.snoozedUntil ? ` until ${fmt(detail.snoozedUntil)}` : ""}</HandoffBadge>}
             </div>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -168,7 +169,7 @@ export function ConversationPane({
         </div>
 
         <div className="px-5 py-4 flex flex-col gap-2.5 max-h-[50vh] overflow-y-auto" aria-live="polite">
-          {detail.timeline.length === 0 && <p className="m-0 text-sm text-ink-3 italic">No messages in this conversation yet.</p>}
+          {detail.timeline.length === 0 && <p className="empty-note">No messages in this conversation yet.</p>}
           {detail.timeline.map((e) => {
             if (guest && e.guest) {
               return <GuestMessage key={e.id} entry={e} fromLabel={FROM_LABEL[e.from]} detail={detail} busy={busy} act={run} onTask={setTaskFor} />;
@@ -180,7 +181,7 @@ export function ConversationPane({
                   <span>{e.authorName ? `${FROM_LABEL[e.from]} - ${e.authorName}` : FROM_LABEL[e.from]}</span>
                   <span className="num">{fmt(e.at)}</span>
                   {e.deliveryStatus && e.deliveryStatus !== "sent" && e.deliveryStatus !== "delivered" && e.deliveryStatus !== "read" && (
-                    <span className={e.deliveryStatus === "failed" ? "text-danger" : ""}>{e.deliveryStatus}</span>
+                    <span className={e.deliveryStatus === "failed" ? "text-danger" : ""}>{humanize(e.deliveryStatus)}</span>
                   )}
                 </div>
                 <div className="text-sm whitespace-pre-wrap break-words">{e.text}</div>
@@ -207,7 +208,7 @@ export function ConversationPane({
                 <button
                   type="button"
                   disabled={busy || text.trim() === ""}
-                  className="h-9 rounded-sm bg-ink px-4 text-sm text-white disabled:opacity-50"
+                  className="h-9 rounded-sm bg-accent px-4 text-sm text-white disabled:opacity-50"
                   onClick={async () => { if (await run(() => replyToConversationAction({ kind, id, text }), "Reply sent.")) setText(""); }}
                 >
                   Send via {detail.reply.via}
@@ -216,7 +217,7 @@ export function ConversationPane({
               </div>
             </>
           ) : (
-            <p className="m-0 text-sm text-ink-3 italic">{detail.reply.note ?? "Replies are not available for this conversation."}</p>
+            <p className="m-0 text-sm text-ink-3">{detail.reply.note ?? "Replies are not available for this conversation."}</p>
           )}
           {error && <p className="m-0 text-xs text-danger">{error}</p>}
           {msg && <p className="m-0 text-xs text-ok">{msg}</p>}
@@ -248,7 +249,7 @@ export function ConversationPane({
       {commitTarget ? (
         <CommitmentsPanel {...commitTarget} />
       ) : (
-        <div className="rounded-lg border border-line-soft bg-surface px-5 py-4 text-sm text-ink-3 italic">
+        <div className="rounded-lg border border-line-soft bg-surface px-5 py-4 text-sm text-ink-3">
           Promises to the guest are tracked per booking; this conversation is not linked to a booking.
         </div>
       )}

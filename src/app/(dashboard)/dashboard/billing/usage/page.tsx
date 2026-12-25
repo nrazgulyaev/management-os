@@ -3,6 +3,7 @@
  * plus the features included in the plan. Strictly the caller's own org.
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -20,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 const BAR: Record<string, string> = {
   ok: "bg-ok",
-  warn: "bg-amber-500",
+  warn: "bg-warning",
   full: "bg-danger",
   over: "bg-danger",
 };
@@ -66,7 +67,7 @@ export default async function PlanUsagePage() {
             <div className="flex items-center gap-3 flex-wrap">
               <h3 className="text-lg font-medium m-0">{summary.plan.planName}</h3>
               {summary.plan.status && (
-                <HandoffBadge tone="info">{summary.plan.status}</HandoffBadge>
+                <HandoffBadge tone="info">{humanize(summary.plan.status)}</HandoffBadge>
               )}
               {summary.exempt && (
                 <HandoffBadge tone="gold">Complimentary — no limits apply</HandoffBadge>
@@ -84,7 +85,7 @@ export default async function PlanUsagePage() {
           </Card>
 
           <div>
-            <div className="label mb-2.5">Limits</div>
+            <h2 className="section-title">Limits</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {summary.usage.map((u) => {
                 const lbl = LIMIT_LABELS[u.code];
@@ -135,7 +136,7 @@ export default async function PlanUsagePage() {
           </div>
 
           <div>
-            <div className="label mb-2.5">Included in your plan</div>
+            <h2 className="section-title">Included in your plan</h2>
             <Card padding="default">
               {summary.plan.features.length === 0 ? (
                 <p className="m-0 text-sm text-ink-3">No feature list is defined for this plan.</p>
@@ -145,7 +146,7 @@ export default async function PlanUsagePage() {
                     <li key={f.flagCode} className="flex items-center gap-2">
                       <span className="text-ok">✓</span>
                       <span>{f.displayName}</span>
-                      <span className="text-[11px] text-ink-3">{f.category}</span>
+                      <span className="text-[11px] text-ink-3">{humanize(f.category)}</span>
                     </li>
                   ))}
                 </ul>

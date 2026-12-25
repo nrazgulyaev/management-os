@@ -1,19 +1,13 @@
+import { humanize } from "@/lib/display";
+import { StaffHero } from "@/components/dashboard/staff-hero";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DashboardKpi, NoItemsYet } from "@/components/ui/primitives";
-import { HeroGreetingAI } from "@/components/award";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { loadOwnerCabinet } from "@/lib/development/server/cabinets/owner-cabinet-queries";
 import { safeQuery } from "@/lib/development/safe-query";
 import { APP_TIME_ZONE } from "@/lib/timezone";
-
-function todayLabel(now: Date): string {
-  const day = now.getDate();
-  const weekday = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, weekday: "short" });
-  const month = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, month: "long" });
-  return `${day} · ${weekday}, ${month}`;
-}
 
 /**
  * Stage 10.5.A.1.1 — Owner dashboard (Mgmt OS).
@@ -76,8 +70,8 @@ export default async function OwnerDashboardPage() {
 
   const greetingLine =
     data.villasCount === 0
-      ? "Welcome to Arconique."
-      : `${data.villasCount} villa${data.villasCount === 1 ? "" : "s"} under your watch.`;
+      ? "Welcome"
+      : `${data.villasCount} villa${data.villasCount === 1 ? "" : "s"} in your portfolio`;
   const subline =
     data.villasCount === 0
       ? "Your portfolio will appear here once shares are linked."
@@ -85,16 +79,9 @@ export default async function OwnerDashboardPage() {
 
   return (
     <div className="flex flex-col gap-8 md:gap-10">
-      <HeroGreetingAI
-        firstName={firstName}
-        role="Owner · Overview"
-        dateLabel={todayLabel(new Date())}
-        greetingOverride={greetingLine}
-        subline={subline}
-        hideAiInput
-      />
+      <StaffHero photo="villa-pool" title={greetingLine} lead={subline} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <DashboardKpi
           variant="hero"
           tone="emerald-soft"
@@ -157,14 +144,13 @@ export default async function OwnerDashboardPage() {
         <div className="lg:col-span-2 flex flex-col gap-4">
           <div>
             <div className="flex items-center justify-between mb-2.5">
-              <div className="label">Portfolio</div>
+              <h2 className="card-h">Portfolio</h2>
               {data.villasCount > data.villas.length ? (
                 <Link
                   href="/dashboard/villas"
                   className="text-sm text-info hover:underline"
                 >
-                  View all →
-                </Link>
+                  View all</Link>
               ) : null}
             </div>
             {data.villas.length === 0 ? (
@@ -203,7 +189,7 @@ export default async function OwnerDashboardPage() {
                                   : "soft"
                           }
                         >
-                          {v.healthStatus}
+                          {humanize(v.healthStatus)}
                         </HandoffBadge>
                       )}
                     </div>
@@ -230,8 +216,7 @@ export default async function OwnerDashboardPage() {
                       href={`/dashboard/owner-intelligence/health/${v.villaId}`}
                       className="text-xs text-info hover:underline mt-auto"
                     >
-                      Open villa →
-                    </Link>
+                      Open villa</Link>
                   </li>
                 ))}
               </ul>
@@ -241,7 +226,7 @@ export default async function OwnerDashboardPage() {
 
         <aside className="flex flex-col gap-4">
           <div>
-            <div className="label mb-2.5">Inbox</div>
+            <h2 className="card-h">Inbox</h2>
             {data.alerts.length === 0 ? (
               <div className="rounded-md border border-line-soft bg-surface p-5 text-sm text-ink-secondary">
                 Nothing pending. We&rsquo;ll surface watch-status villas and
@@ -278,13 +263,12 @@ export default async function OwnerDashboardPage() {
                 href="/dashboard/owner-intelligence"
                 className="text-xs text-ink-tertiary hover:underline"
               >
-                Owner intelligence hub →
-              </Link>
+                Owner intelligence hub</Link>
             </div>
           </div>
 
           <div>
-            <div className="label mb-2.5">Quick links</div>
+            <h2 className="card-h">Quick links</h2>
             <ul className="grid grid-cols-1 gap-2">
               <QuickLink
                 href="/dashboard/owner-intelligence/calendar"
@@ -292,7 +276,7 @@ export default async function OwnerDashboardPage() {
               />
               <QuickLink
                 href="/dashboard/owner-intelligence/bookings"
-                label="Booking projection"
+                label="Bookings shown to owners"
               />
               <QuickLink
                 href="/dashboard/owner-intelligence/revenue"

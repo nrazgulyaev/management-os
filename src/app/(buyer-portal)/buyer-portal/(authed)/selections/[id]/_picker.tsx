@@ -91,7 +91,7 @@ export function SelectionPicker({ unitId, categories }: { unitId: string; catego
                       disabled={!editable || pending}
                       onClick={() => run(() => selectUnitOption({ unitId, categoryId: c.id, optionId: o.id }))}
                       className={`w-full text-left rounded-md border p-3 flex gap-3 transition-colors ${
-                        selected ? "border-ink bg-muted" : "border-line-soft hover:bg-muted"
+                        selected ? "border-accent bg-muted" : "border-line-soft hover:bg-muted"
                       } ${!editable ? "cursor-default opacity-90" : ""}`}
                       aria-pressed={selected}
                     >

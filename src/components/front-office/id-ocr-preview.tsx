@@ -11,6 +11,7 @@
  * persists.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 
 export interface OcrPayload {
@@ -67,7 +68,7 @@ export function IdOcrPreview({ ocr, scanUrl, onChange, onOverride, className }: 
           <span className="ocr-conf mono">
             {ocr?.confidence != null ? `OCR ${Math.round((ocr.confidence ?? 0) * 100)}%` : "Pending OCR"}
           </span>
-          <span className="ocr-kind mono">{draft.type ?? "passport"}</span>
+          <span className="ocr-kind mono">{humanize(draft.type) ?? "passport"}</span>
         </header>
         {FIELDS.map((f) => (
           <div className="field" key={f.key}>

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -65,7 +66,7 @@ export default async function InvestorBankClassificationPage({ params }: { param
                   <tr key={r.id}>
                     <td><span className="font-mono">{r.accountMasked}</span> · {r.holderName}</td>
                     <td>{r.bankName} · {r.currency}/{r.country}</td>
-                    <td><HandoffBadge tone={r.status === "approved" ? "ok" : r.status === "pending" ? "warn" : "soft"}>{r.status}</HandoffBadge></td>
+                    <td><HandoffBadge tone={r.status === "approved" ? "ok" : r.status === "pending" ? "warn" : "soft"}>{humanize(r.status)}</HandoffBadge></td>
                     <td>{fmt(r.submittedAt)}</td>
                     <td>{fmt(r.usableFrom)}</td>
                     <td>{r.status === "pending" ? <BankRequestControls requestId={r.id} /> : r.decisionNote ?? ""}</td>

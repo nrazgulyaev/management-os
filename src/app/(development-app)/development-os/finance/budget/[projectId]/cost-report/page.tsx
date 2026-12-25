@@ -28,7 +28,7 @@ export default async function ProjectCostReportPage({
     return (
       <DevelopmentShell>
         <div className="page-header"><div className="left"><h1>Cost report</h1></div></div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }

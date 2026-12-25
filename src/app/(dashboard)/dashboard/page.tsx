@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { Suspense } from "react";
 import Link from "next/link";
 import {
@@ -37,12 +38,14 @@ import {
 } from "@/features/dashboard/dashboard-cabinet-queries";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 import { baliDate } from "@/features/availability/villa-availability";
-import { getCurrentUserContext, hasPermission, type CurrentUserContext } from "@/features/auth/permissions";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getWorkTools } from "@/features/workspace/tools";
-import { inboxAccess } from "@/features/inbox/inbox-access";
-import { loadDesk, type DeskAccess } from "@/features/front-office/desk";
-import { DeskBoard, DeskSkeleton } from "@/components/front-office/desk";
+import { redirect } from "next/navigation";
+import { baliGreeting } from "@/lib/greeting";
+import { roleHomeFor } from "@/features/workspace/role-home";
+import { deskAccess, RoleHomePage, TodayBoard } from "@/components/dashboard/role-home";
+import { loadDesk } from "@/features/front-office/desk";
 import { DeskSwitch } from "@/components/front-office/desk-switch";
 import { getNext14NightsTimeline } from "@/features/bookings/bookings-cabinet-queries";
 import {
@@ -119,15 +122,6 @@ function initialsOf(name: string | null | undefined): string {
   );
 }
 
-function timeOfDayGreeting(): string {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", hourCycle: "h23" }).format(new Date()),
-  );
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
-}
-
 function todayBrief(): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE,
     weekday: "long",
@@ -146,6 +140,21 @@ export default async function DashboardOverviewPage() {
   const ctx = await getCurrentUserContext();
   const organizationId = ctx.mode === "demo" || ctx.isInternal ? await requireOrgId().catch(() => null) : null;
   if (!organizationId) return <Overview />;
+  const home = ctx.mode === "demo" || ctx.isOrgAdmin || ctx.isSuperAdmin ? null : roleHomeFor(ctx.roles);
+  if (home === "field") redirect("/field");
+  if (home) {
+    return (
+      <RoleHomePage home={home} ctx={ctx} organizationId={organizationId} access={await deskAccess(ctx)}>
+        {home.overview
+          ? (after) => (
+              <Suspense fallback={<p className="text-[14px] text-ink-tertiary">Loading the portfolio overview…</p>}>
+                <Overview withDesk={{ after }} />
+              </Suspense>
+            )
+          : undefined}
+      </RoleHomePage>
+    );
+  }
   const tools = await getWorkTools(organizationId).catch(() => ({ managerDesk: false }));
   const canSwitch = hasPermission(ctx, "channels.write");
   // A brand-new company has no morning yet: the overview's setup guide is the useful page.
@@ -169,7 +178,7 @@ export default async function DashboardOverviewPage() {
         eyebrow={`${todayBrief()} · GMT+8`}
         title={
           <>
-            {timeOfDayGreeting()}, <em>{firstName}.</em>
+            {baliGreeting()}, <em>{firstName}.</em>
           </>
         }
         subtitle="Your morning round, then the portfolio."
@@ -178,50 +187,19 @@ export default async function DashboardOverviewPage() {
             {canMoney && <ExportBrief />}
             {access.checkin && (
               <Link href="/dashboard/bookings/new" className="btn btn-primary btn-sm">
-                New booking +
+                New booking
               </Link>
             )}
           </>
         }
       />
-      <Suspense fallback={<DeskSkeleton />}>
-        <DeskSection desk={desk} access={access} />
-      </Suspense>
+      <TodayBoard desk={desk} access={access} cards={["arrivals", "departures", "cleaning", "guests"]} />
       <Suspense fallback={<p className="text-[13px] text-ink-tertiary">Loading the portfolio overview…</p>}>
         <Overview withDesk={{ after: desk }} />
       </Suspense>
       {canSwitch && <DeskSwitch on />}
     </>
   );
-}
-
-async function deskAccess(ctx: CurrentUserContext): Promise<DeskAccess> {
-  return {
-    bookings: hasPermission(ctx, "bookings.read"),
-    checkin: hasPermission(ctx, "bookings.write"),
-    cleaning: hasPermission(ctx, "operations.read"),
-    assign: hasPermission(ctx, "operations.assign"),
-    complete: hasPermission(ctx, "operations.write"),
-    money: hasPermission(ctx, "finance.read") || hasPermission(ctx, "bookings.write"),
-    channels: hasPermission(ctx, "channels.read"),
-    payments: hasPermission(ctx, "direct_booking.deposit.read"),
-    inbox: (await inboxAccess()).read,
-  };
-}
-
-async function DeskSection({ desk, access }: { desk: ReturnType<typeof loadDesk>; access: DeskAccess }) {
-  const data = await desk.catch((e) => {
-    console.error("[dashboard] desk failed", e);
-    return null;
-  });
-  if (!data) {
-    return (
-      <p role="alert" className="mb-6 text-[14px] text-danger">
-        Today&apos;s desk could not be loaded. Reload the page before you rely on it.
-      </p>
-    );
-  }
-  return <DeskBoard desk={data} access={access} />;
 }
 
 function ExportBrief() {
@@ -279,7 +257,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
           eyebrow={`${todayBrief()} · GMT+8`}
           title={
             <>
-              {timeOfDayGreeting()}, <em>{firstName}.</em>
+              {baliGreeting()}, <em>{firstName}.</em>
             </>
           }
           subtitle="Your workspace is brand new. Let's set it up."
@@ -358,7 +336,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
           eyebrow={`${todayBrief()} · GMT+8`}
           title={
             <>
-              {timeOfDayGreeting()}, <em>{firstName}.</em>
+              {baliGreeting()}, <em>{firstName}.</em>
             </>
           }
           subtitle={
@@ -370,7 +348,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
             <>
               {money && <ExportBrief />}
               <Link href="/dashboard/bookings" className="btn btn-primary btn-sm">
-                New booking +
+                New booking
               </Link>
             </>
           }
@@ -488,7 +466,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
             </div>
           </div>
           <Link href="/dashboard/digests" className="inline-flex items-center min-h-[44px] text-[13px] text-accent hover:underline">
-            Daily digest →
+            Daily digest
           </Link>
         </Card>
       </div>
@@ -525,7 +503,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
             )}
           </div>
           <Link href="/dashboard/bookings/calendar" className="inline-block mt-3 text-[13px] text-accent hover:underline">
-            Open calendar →
+            Open calendar
           </Link>
         </Card>
 
@@ -656,7 +634,7 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
           </span>
         </div>
         {portfolio.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No villa-style projects yet. Seed a project + villas to populate.
           </p>
         ) : (
@@ -708,19 +686,19 @@ async function Overview({ withDesk }: { withDesk?: { after: Promise<unknown> } }
       {/* Statement nudge — empty state until STATEMENT-1 ships the schema */}
       {nudge && money ? (
         <div className="mt-6 px-5 py-3.5 border border-dashed border-line rounded-xl flex items-center gap-3.5 text-[13px] text-ink-3">
-          <span className="badge badge-gold text-[9px]">NEXT</span>
+          <span className="badge badge-gold ">Next</span>
           <span>
             Owner statement for{" "}
             <strong className="text-ink">
               {nudge.ownerName} · {nudge.villaCode} · {nudge.monthLabel}
             </strong>{" "}
-            awaits your sign-off before auto-sending on {nudge.autoSendAt}.
+            awaits your sign-off before auto-sending on {showDate(nudge.autoSendAt)}.
           </span>
           <Link
             href={`/dashboard/finance/statements/${nudge.statementId}`}
             className="btn btn-terra btn-sm ml-auto"
           >
-            Open statement →
+            Open statement
           </Link>
         </div>
       ) : null}

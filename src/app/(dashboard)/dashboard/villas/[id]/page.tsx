@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { DetailPageHero } from "@/components/ui/primitives";
@@ -130,7 +131,7 @@ export default async function VillaDetailPage({
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Stat label="Pool area" value={villa.poolAreaSqm ? `${villa.poolAreaSqm} m²` : "—"} />
-        <Stat label="View" value={villa.viewType ?? "—"} />
+        <Stat label="View" value={humanize(villa.viewType) ?? "—"} />
         <Stat
           label="Nightly · USD"
           value={
@@ -169,7 +170,7 @@ export default async function VillaDetailPage({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Open in Google Maps ↗
+                Open in Google Maps
               </a>
               <a
                 className="text-xs underline text-ink hover:text-accent"
@@ -177,7 +178,7 @@ export default async function VillaDetailPage({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Directions ↗
+                Directions
               </a>
             </>
           ) : null}
@@ -217,37 +218,37 @@ export default async function VillaDetailPage({
             className="text-xs underline text-ink hover:text-accent"
             href={`/dashboard/bookings?villa=${villa.id}`}
           >
-            View bookings →
+            View bookings
           </Link>
           <Link
             className="text-xs underline text-ink hover:text-accent"
             href={`/dashboard/villas/${villa.id}/availability`}
           >
-            View availability →
+            View availability
           </Link>
           <Link
             className="text-xs underline text-ink hover:text-accent"
             href="/dashboard/finance/statements"
           >
-            Owner statements →
+            Owner statements
           </Link>
           <Link
             className="text-xs underline text-ink hover:text-accent"
             href="/dashboard/finance/reserves"
           >
-            Reserve ledger →
+            Reserve ledger
           </Link>
           <Link
             className="text-xs underline text-ink hover:text-accent"
             href="/dashboard/documents"
           >
-            Document library →
+            Document library
           </Link>
           <Link
             className="text-xs underline text-ink hover:text-accent"
             href={`/dashboard/projects/${villa.projectSlug}`}
           >
-            Back to project →
+            Back to project
           </Link>
         </div>
       </div>

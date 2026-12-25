@@ -1,3 +1,4 @@
+import { sentenceCase } from "@/lib/utils";
 import * as React from "react";
 import type { TicketPriority } from "@/features/maintenance/sla";
 
@@ -18,7 +19,7 @@ export interface PriorityBadgeProps {
 export function PriorityBadge({ priority, compact, className }: PriorityBadgeProps) {
   return (
     <span className={`priority-badge ${priority.toLowerCase()}${className ? ` ${className}` : ""}`}>
-      {compact ? priority.toUpperCase() : LABEL[priority]}
+      {compact ? sentenceCase(priority) : LABEL[priority]}
     </span>
   );
 }

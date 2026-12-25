@@ -42,7 +42,7 @@ export function ApproveVarianceModal({
             Cost impact: <b style={{ color: "var(--ink)" }}>${impactUsd.toLocaleString()}</b>. The line moves out of the variance queue once approved.
           </p>
           <label style={{ display: "block", fontSize: 12, color: "var(--ink-3)", marginBottom: 4 }}>
-            Reason (logged into variance_reviews)
+            Reason (saved in the history)
           </label>
           <textarea
             className="textarea"

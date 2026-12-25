@@ -64,11 +64,11 @@ export function InventoryItemForm({
         <Field label="Name" required error={errs.name?.[0]}>
           <input name="name" required className={inputCls} placeholder="Bath towel · white · large" />
         </Field>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="SKU"><input name="sku" className={inputCls} placeholder="LIN-TOWEL-WH-L" /></Field>
           <Field label="Barcode"><input name="barcode" className={inputCls} /></Field>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Item type" required>
             <select name="itemType" defaultValue="consumable" className={selectCls}>
               <option value="consumable">Consumable</option>
@@ -85,7 +85,7 @@ export function InventoryItemForm({
           </Field>
           <Field label="Unit"><input name="unit" defaultValue="pcs" className={inputCls} /></Field>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Category">
             <select name="categoryId" defaultValue="" className={selectCls}>
               <option value="">— None</option>
@@ -103,7 +103,7 @@ export function InventoryItemForm({
             </select>
           </Field>
         </div>
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Field label="Reorder point"><input type="number" min={0} step={0.001} name="reorderPoint" className={inputCls} /></Field>
           <Field label="Reorder qty"><input type="number" min={0} step={0.001} name="reorderQuantity" className={inputCls} /></Field>
           <Field label="Owner chargeable">
@@ -113,7 +113,7 @@ export function InventoryItemForm({
             </select>
           </Field>
         </div>
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Field label="Unit cost (minor)"><input type="number" min={0} name="unitCostMinor" className={inputCls} placeholder="USD 12.50 → 1250" /></Field>
           <Field label="Currency"><input name="currency" maxLength={3} className={inputCls + " uppercase"} placeholder="USD" /></Field>
           <Field label="Track serials">

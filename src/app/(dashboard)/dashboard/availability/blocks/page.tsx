@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listVillaCalendarBlocks } from "@/features/availability/services";
@@ -60,7 +61,7 @@ export default async function BlocksListPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Blocks · {blocks.length} rows</div>
+        <h2 className="section-title">Blocks · {blocks.length} rows</h2>
         {blocks.length === 0 ? (
           <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
             No blocks.
@@ -93,7 +94,7 @@ export default async function BlocksListPage({
                     </td>
                     <td>
                       <HandoffBadge tone={b.status === "active" ? "info" : "soft"}>
-                        {b.status}
+                        {humanize(b.status)}
                       </HandoffBadge>
                     </td>
                     <td className="text-right">

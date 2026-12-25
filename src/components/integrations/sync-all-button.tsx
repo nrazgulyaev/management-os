@@ -33,7 +33,7 @@ export function SyncAllButton() {
 
   return (
     <div className="flex items-center gap-3">
-      <Button onClick={onClick} disabled={pending}>
+      <Button variant="secondary" onClick={onClick} disabled={pending}>
         <RefreshCcw className="w-4 h-4" strokeWidth={1.75} />
         Sync all feeds
       </Button>

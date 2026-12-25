@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { Forbidden } from "@/components/ui/state";
@@ -84,7 +85,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     <Link
       key={label}
       href={to}
-      className={`rounded-full border px-3 py-1 text-xs ${tap} ${active ? "border-ink bg-ink text-white" : "border-line-soft text-ink-2"}`}
+      className={`rounded-full border px-3 py-1 text-xs ${tap} ${active ? "border-accent bg-accent text-white" : "border-line-soft text-ink-2"}`}
     >
       {label}
       {n !== undefined && <> <span className="num ml-1">{n}</span></>}
@@ -106,7 +107,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             <HandoffBadge tone="info">{CHANNEL_LABEL[i.channel] ?? i.channel}</HandoffBadge>
             {i.bookingCode && <HandoffBadge tone="soft">{i.bookingCode}</HandoffBadge>}
             {i.villaName && <span className="text-[11px] text-ink-3">{i.villaName}</span>}
-            {i.status !== "open" && <HandoffBadge tone="gold">{i.status}</HandoffBadge>}
+            {i.status !== "open" && <HandoffBadge tone="gold">{humanize(i.status)}</HandoffBadge>}
             {i.needsHuman && <HandoffBadge tone="warn">human requested</HandoffBadge>}
             {i.slaAgeMs !== null && <HandoffBadge tone={SLA_TONE[tone]}>waiting {formatAge(i.slaAgeMs)}</HandoffBadge>}
           </div>
@@ -144,7 +145,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         </div>
       </div>
       <InboxAutoRefresh />
-      {behind && <div className="lg:hidden mb-3"><Link href={href(sp, { c: undefined })} className="btn btn-secondary btn-sm min-h-11">← All conversations</Link></div>}
+      {behind && <div className="lg:hidden mb-3"><Link href={href(sp, { c: undefined })} className="btn btn-secondary btn-sm min-h-11">All conversations</Link></div>}
 
       <div className={`flex flex-wrap gap-2 ${behind}`}>
         {STATUS_TABS.map((t) => chip(t.label, href(sp, { status: t.key === "open" ? undefined : t.key, c: undefined }), status === t.key))}
@@ -174,7 +175,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,420px)_1fr] items-start">
         <Card padding="none" overflowHidden className={behind}>
           {shown.length === 0 ? (
-            <p className="m-0 px-5 py-6 text-sm text-ink-3 italic">
+            <p className="empty-note px-5">
               {all.items.length === 0
                 ? "No conversations yet. They appear here once guests or owners write in through a connected channel, the guest app or the owner portal."
                 : "No conversations match these filters."}
@@ -194,7 +195,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             />
           ) : (
             <Card padding="default">
-              <p className="m-0 text-sm text-ink-3 italic">Select a conversation to read the full timeline and reply.</p>
+              <p className="empty-note">Select a conversation to read the full timeline and reply.</p>
             </Card>
           )}
         </div>

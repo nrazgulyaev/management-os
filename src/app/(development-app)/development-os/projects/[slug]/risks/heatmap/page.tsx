@@ -37,10 +37,10 @@ const IMPACT_SCORE: Record<string, number> = {
 };
 
 function cellColor(score: number): string {
-  if (score >= 16) return "bg-red-200";
-  if (score >= 10) return "bg-amber-200";
-  if (score >= 5) return "bg-yellow-100";
-  return "bg-green-100";
+  if (score >= 16) return "bg-danger-weak";
+  if (score >= 10) return "bg-warning/30";
+  if (score >= 5) return "bg-warning-weak";
+  return "bg-success-weak";
 }
 
 export default async function RiskHeatmapPage({
@@ -58,7 +58,7 @@ export default async function RiskHeatmapPage({
             <h1>Risk heatmap</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -100,7 +100,7 @@ export default async function RiskHeatmapPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Matrix · Probability × Impact</div>
+        <h2 className="section-title">Matrix · Probability × Impact</h2>
         <Card padding="default">
           <div className="overflow-x-auto">
             <table className="border-collapse text-xs">
@@ -131,7 +131,7 @@ export default async function RiskHeatmapPage({
                             score {score}
                           </div>
                           {cell.length === 0 ? (
-                            <div className="text-[11px] text-stone-500">—</div>
+                            <div className="text-[11px] text-ink-tertiary">—</div>
                           ) : (
                             <ul className="space-y-0.5">
                               {cell.slice(0, 3).map((r) => (
@@ -145,7 +145,7 @@ export default async function RiskHeatmapPage({
                                 </li>
                               ))}
                               {cell.length > 3 && (
-                                <li className="text-[10px] text-stone-600">
+                                <li className="text-[10px] text-ink-tertiary">
                                   +{cell.length - 3} more
                                 </li>
                               )}
@@ -160,11 +160,10 @@ export default async function RiskHeatmapPage({
             </table>
           </div>
           <p className="text-[11px] text-ink-tertiary mt-3">
-            Score color bands: <span className="bg-green-100 px-1">1-4</span>{" "}
-            <span className="bg-yellow-100 px-1">5-9</span>{" "}
-            <span className="bg-amber-200 px-1">10-15</span>{" "}
-            <span className="bg-red-200 px-1">16-25</span>. Risks scoring ≥ 15
-            are flagged by the weekly elevation cron.
+            Score color bands: <span className="bg-success-weak px-1">1-4</span>{" "}
+            <span className="bg-warning-weak px-1">5-9</span>{" "}
+            <span className="bg-warning/30 px-1">10-15</span>{" "}
+            <span className="bg-danger-weak px-1">16-25</span>. Risks that score 15 or more are flagged every week.
           </p>
         </Card>
       </div>

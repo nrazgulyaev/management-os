@@ -3,6 +3,7 @@
  * Presentational only: the page loads the data (scoped to the signed-in
  * investor) and passes it in.
  */
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { PortalBadge } from "@/components/investor-portal/portal-primitives";
 import { Ring } from "@/components/dashboard/overview-charts";
@@ -185,7 +186,7 @@ export function InvestorOverview({
               <div className="text-[12px] text-ink-tertiary mt-0.5">Committed vs drawn</div>
             </div>
             <Link href="/investor-portal/capital" className="text-[13px] text-accent hover:underline inline-flex items-center min-h-[44px]">
-              Ledger →
+              Ledger
             </Link>
           </div>
           <div className="flex flex-wrap items-center gap-5">
@@ -215,7 +216,7 @@ export function InvestorOverview({
                 {dists.length} {dists.length === 1 ? "payment" : "payments"} received
               </span>
             </span>
-            <span className="text-[13px] text-accent">View →</span>
+            <span className="text-[13px] text-accent">View</span>
           </Link>
         </div>
       </div>
@@ -230,19 +231,19 @@ export function InvestorOverview({
             </div>
           </div>
           <Link href="/investor-portal/costs" className="text-[13px] text-accent hover:underline inline-flex items-center min-h-[44px]">
-            All costs →
+            All costs
           </Link>
         </div>
         {interest.length === 0 ? (
           <p className="text-[13px] text-ink-tertiary m-0">No project commitments yet.</p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {interest.map((p) => {
+            {interest.map((p, i) => {
               const c = costs.find((x) => x.projectId === p.projectId);
               const bar = c ? costBar(c.totals) : null;
               const own = Math.max(0, Math.min(100, p.ownershipPct));
               return (
-                <div key={p.projectId} className="rounded-[16px] border border-line-soft p-5 flex flex-col gap-4">
+                <div key={`${p.projectId}-${i}`} className="rounded-[16px] border border-line-soft p-5 flex flex-col gap-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="text-[18px] font-medium leading-tight m-0 truncate">{p.projectName}</h3>
@@ -281,12 +282,12 @@ export function InvestorOverview({
                         aria-label={`${p.projectName}: spent ${fmtUsd(c.totals.actual)}, open orders ${fmtUsd(c.totals.committed)}, budget ${fmtUsd(c.totals.budgeted)}`}
                         className="flex h-2.5 rounded-full overflow-hidden bg-inset mt-2"
                       >
-                        <div style={{ width: `${bar.actualPct}%`, background: bar.overBudget ? "var(--danger)" : "var(--ink)" }} />
+                        <div style={{ width: `${bar.actualPct}%`, background: bar.overBudget ? "var(--danger)" : "var(--accent)" }} />
                         <div style={{ width: `${bar.committedPct}%`, background: "var(--gold)" }} />
                       </div>
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-ink-tertiary mt-2">
                         <span className="inline-flex items-center gap-1.5">
-                          <span aria-hidden="true" className="w-2 h-2 rounded-[3px]" style={{ background: bar.overBudget ? "var(--danger)" : "var(--ink)" }} />
+                          <span aria-hidden="true" className="w-2 h-2 rounded-[3px]" style={{ background: bar.overBudget ? "var(--danger)" : "var(--accent)" }} />
                           Spent {fmtUsd(c.totals.actual)}
                         </span>
                         <span className="inline-flex items-center gap-1.5">
@@ -322,20 +323,20 @@ export function InvestorOverview({
               <div className="text-[12px] text-ink-tertiary mt-0.5">Commitments, capital calls and payouts</div>
             </div>
             <Link href="/investor-portal/capital" className="text-[13px] text-accent hover:underline inline-flex items-center min-h-[44px]">
-              Full ledger →
+              Full ledger
             </Link>
           </div>
           {ledger.length === 0 ? (
             <p className="text-[13px] text-ink-tertiary m-0">No capital events recorded yet.</p>
           ) : (
             <ul className="divide-y divide-line-soft m-0 p-0 list-none">
-              {ledger.map((e) => (
-                <li key={`${e.eventType}-${e.id}`} className="py-3 flex items-center gap-3.5">
-                  <PortalBadge tone={EVENT_TONE[e.eventType]}>{e.eventType}</PortalBadge>
+              {ledger.map((e, i) => (
+                <li key={`${e.eventType}-${e.id}-${i}`} className="py-3 flex items-center gap-3.5">
+                  <PortalBadge tone={EVENT_TONE[e.eventType]}>{humanize(e.eventType)}</PortalBadge>
                   <div className="flex-1 min-w-0">
                     <div className="text-[13.5px] truncate">{e.narrative}</div>
                     <div className="text-[11.5px] text-ink-tertiary">
-                      {e.projectName ?? "—"} · {e.date}
+                      {e.projectName ?? "—"} · {showDate(e.date)}
                     </div>
                   </div>
                   <div
@@ -358,19 +359,19 @@ export function InvestorOverview({
               <div className="text-[12px] text-ink-tertiary mt-0.5">Construction activity on your projects</div>
             </div>
             <Link href="/investor-portal/construction" className="text-[13px] text-accent hover:underline inline-flex items-center min-h-[44px]">
-              Full view →
+              Full view
             </Link>
           </div>
           {construction.length === 0 ? (
             <p className="text-[13px] text-ink-tertiary m-0">No construction activity yet.</p>
           ) : (
             <div className="flex flex-col gap-2.5">
-              {construction.map((c) => (
-                <div key={c.projectId} className="rounded-[14px] bg-inset px-4 py-3">
+              {construction.map((c, i) => (
+                <div key={`${c.projectId}-${i}`} className="rounded-[14px] bg-inset px-4 py-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-[13.5px] font-medium truncate">{c.projectName}</span>
                     <span className="text-[11.5px] text-ink-tertiary whitespace-nowrap">
-                      {c.latestReportDate ? `Last report ${c.latestReportDate}` : "No reports yet"}
+                      {c.latestReportDate ? `Last report ${showDate(c.latestReportDate)}` : "No reports yet"}
                     </span>
                   </div>
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-2 mt-2.5">

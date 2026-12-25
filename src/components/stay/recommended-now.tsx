@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useActionState } from "react";
 import {
   clickGuestJourneySuggestionAction,
@@ -64,7 +65,7 @@ function RecommendedRow({
           <span className="text-sm text-ink font-medium">{s.title}</span>
           {(s.priority === "high" || s.priority === "urgent") && (
             <span className="text-[10px] uppercase tracking-widest text-warning">
-              {s.priority}
+              {humanize(s.priority)}
             </span>
           )}
         </div>
@@ -82,7 +83,7 @@ function RecommendedRow({
             <button
               type="submit"
               formAction={clickDispatch}
-              className="h-8 px-3 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+              className="h-8 px-3 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
               onClick={() => {
                 window.location.href = href;
               }}

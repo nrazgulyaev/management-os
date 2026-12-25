@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
@@ -49,7 +50,7 @@ export default async function AgentsInboxPage() {
             <h1>Inbox</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -80,11 +81,11 @@ export default async function AgentsInboxPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">{`${outputs.length} awaiting review`}</div>
+        <h2 className="section-title">{`${outputs.length} awaiting review`}</h2>
         {outputs.length === 0 ? (
           <EmptyState
             title="Inbox empty"
-            description="No agent outputs are awaiting your review. Trigger an analysis from any agent page, or wait for the next scheduled cron run."
+            description="Nothing is waiting for your review. Start an assistant from its page or wait for the next scheduled run."
             action={
               <div className="flex flex-wrap gap-2 justify-center">
                 <Link
@@ -143,11 +144,11 @@ export default async function AgentsInboxPage() {
                     </td>
                     <td>
                       <HandoffBadge tone={STATUS_TONE[o.status] ?? "soft"}>
-                        {o.status}
+                        {humanize(o.status)}
                       </HandoffBadge>
                     </td>
                     <td className="text-xs text-ink-3">
-                      {new Date(o.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                      {showDate(o.createdAt)}
                     </td>
                   </tr>
                 );

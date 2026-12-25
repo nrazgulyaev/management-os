@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { Calendar, MapPin, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -155,7 +156,7 @@ export function LandPlotCard({
                   <span className="font-mono tabular-nums text-ink">
                     {fmtAmount(inst.amount, inst.currency)}
                   </span>
-                  <Badge tone={installmentTone[inst.status]}>{inst.status}</Badge>
+                  <Badge tone={installmentTone[inst.status]}>{humanize(inst.status)}</Badge>
                 </li>
               ))}
             </ul>

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, Kpi } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -50,9 +51,7 @@ export default async function InboxPage({
           </div>
           <h1>Your inbox</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            In-app notifications addressed to you. Email / SMS / WhatsApp ship
-            through Resend / Twilio when those provider env vars are
-            configured.
+            Messages for you in the app. Email, SMS and WhatsApp work once they are connected.
           </p>
         </div>
         <div className="actions">
@@ -60,7 +59,7 @@ export default async function InboxPage({
               inbox. The two systems are intentionally separate today
               (DIGEST-INBOX-UNIFY-1 backlog item). */}
           <Link href="/dashboard/digests" className="btn btn-secondary btn-sm">
-            Daily digests →
+            Daily digests
           </Link>
         </div>
       </div>
@@ -125,12 +124,12 @@ export default async function InboxPage({
                     <span
                       className={`badge ${STATUS_BADGES[r.status] ?? "badge-soft"}`}
                     >
-                      {r.status}
+                      {humanize(r.status)}
                     </span>
                     <span
                       className={`badge ${PRIORITY_BADGES[r.priority] ?? "badge-soft"}`}
                     >
-                      {r.priority}
+                      {humanize(r.priority)}
                     </span>
                     <span className="mono text-[11px] text-ink-4 tabular-nums">
                       {r.createdAt.slice(0, 16).replace("T", " ")}

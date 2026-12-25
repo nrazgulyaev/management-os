@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize, showDate } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
 import { Card } from "@/components/dashboard/primitives";
@@ -138,7 +139,7 @@ export function OccupancyCalendar({
       </div>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {timeline.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">No villas configured yet.</p>
+          <p className="empty-note">No villas configured yet.</p>
         ) : (
           <div className="overflow-auto">
             <div style={{ minWidth: 150 + nights * 64 }}>
@@ -165,7 +166,7 @@ export function OccupancyCalendar({
                             : ""
                         }`}
                       >
-                        {d.day}
+                        {showDate(d.day)}
                       </div>
                     </div>
                   ))}
@@ -270,7 +271,7 @@ export function OccupancyCalendar({
       </Card>
       {tip && (
         <div
-          className="fixed z-50 pointer-events-none rounded-[10px] bg-ink text-cream-warm px-3.5 py-2.5 max-w-[250px] shadow-soft-card"
+          className="fixed z-50 pointer-events-none rounded-[10px] bg-accent text-cream-warm px-3.5 py-2.5 max-w-[250px] shadow-soft-card"
           style={{ left: tip.x, top: tip.y }}
           role="tooltip"
         >
@@ -286,7 +287,7 @@ export function OccupancyCalendar({
           </div>
           <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full mono text-[9.5px] uppercase tracking-wider bg-cream-warm/15">
             {tipStatus}
-            {tip.block.channel ? ` · ${tip.block.channel}` : ""}
+            {tip.block.channel ? ` · ${humanize(tip.block.channel)}` : ""}
           </span>
         </div>
       )}

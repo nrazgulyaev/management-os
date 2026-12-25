@@ -1,3 +1,4 @@
+import { stayDay, stayMoment } from "@/lib/stay-dates";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -77,9 +78,6 @@ export default async function OwnerStayDetail({
     <div className="flex flex-col gap-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-[200px]">
-          <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-tertiary mb-2">
-            Portfolio · stays · {id.slice(0, 8)}
-          </div>
           <h1
             className="display"
             style={{ fontSize: 36, fontWeight: 400, margin: 0, lineHeight: 1.06, letterSpacing: "-0.02em", color: "var(--ink)" }}
@@ -87,12 +85,12 @@ export default async function OwnerStayDetail({
             {request.villaCode ?? "Villa"}
           </h1>
           <p className="text-sm text-ink-secondary mt-2 tabular-nums">
-            {request.requestedStart} → {request.requestedEnd}
+            {stayDay(request.requestedStart)} to {stayDay(request.requestedEnd)}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Link href="/owner/stays" className="btn btn-secondary btn-sm">
-            ← My stays
+            My stays
           </Link>
           {CANCELLABLE.has(request.status) && (
             <OwnerCancelStayButton id={request.id} />
@@ -103,7 +101,7 @@ export default async function OwnerStayDetail({
       {/* Status panel */}
       <section className="flex flex-col gap-4">
         <div className="flex items-baseline gap-3">
-          <h2 className="display" style={{ fontSize: 22, fontWeight: 400, margin: 0, color: "var(--ink)" }}>
+          <h2 className="section-title">
             {PUBLIC_STATUS[request.status] ?? request.status}
           </h2>
           <Badge tone={STATUS_TONES[request.status] ?? "neutral"}>
@@ -157,7 +155,7 @@ export default async function OwnerStayDetail({
 
       {/* Timeline */}
       <section className="flex flex-col gap-4">
-        <h2 className="display" style={{ fontSize: 22, fontWeight: 400, margin: 0, color: "var(--ink)" }}>
+        <h2 className="section-title">
           What&apos;s happened so far
         </h2>
         <ol className="rounded-lg border border-line-soft bg-surface divide-y divide-line-soft overflow-hidden">
@@ -234,7 +232,7 @@ function TimelineItem({
         {detail && <div className="text-xs text-ink-tertiary mt-1">{detail}</div>}
       </div>
       <div className="text-[11px] text-ink-tertiary tabular-nums shrink-0">
-        {at.slice(0, 16).replace("T", " ")}
+        {stayMoment(at)}
       </div>
     </li>
   );

@@ -56,7 +56,7 @@ export function StartEnrolmentButton() {
           )}
           <a
             href="/setup/mfa/verify"
-            className="inline-flex items-center justify-center h-8 px-3 rounded-full bg-ink text-ink-inverse text-xs font-medium self-start"
+            className="inline-flex items-center justify-center h-8 px-3 rounded-full bg-accent text-ink-inverse text-xs font-medium self-start"
           >
             Continue to verify
           </a>

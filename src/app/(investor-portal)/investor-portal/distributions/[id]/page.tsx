@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { brandedPageTitle } from "@/lib/branding/portal-metadata";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
@@ -78,7 +79,7 @@ export default async function PortalDistributionDetailPage({
         backHref="/investor-portal/distributions"
         backLabel={strings.navDistributions}
         title={`${DISTRIBUTION_TYPE_LABEL[distribution.distributionType]} #${distribution.distributionNumber}`}
-        sub={`${distribution.projectName ?? "Company-wide"} · effective ${distribution.effectiveDate}`}
+        sub={`${distribution.projectName ?? "Company-wide"} · effective ${showDate(distribution.effectiveDate)}`}
         badge={
           <PortalBadge
             tone={distribution.status === "completed" ? "success" : "warning"}
@@ -187,7 +188,7 @@ export default async function PortalDistributionDetailPage({
           {myAllocation?.executedAt ? (
             <PortalBreakdownRow
               label="Credited to wallet"
-              value={new Date(myAllocation.executedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+              value={new Date(myAllocation.executedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
             />
           ) : null}
           {myAllocation && myAllocation.status === "executed" ? (

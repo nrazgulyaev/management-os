@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -44,13 +45,13 @@ export default async function ExecutiveDigestArchivePage() {
               <Link href="/development-os">Development OS</Link> /{" "}
               <Link href="/development-os/executive">Executive</Link> / Digests
             </div>
-            <h1>Digest archive.</h1>
+            <h1>Digest archive</h1>
           </div>
         </div>
         <EmptyState
           title="Digest archive runs against the database"
           description="Database connection not configured. Contact support."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       </DevelopmentShell>
     );
@@ -66,9 +67,7 @@ export default async function ExecutiveDigestArchivePage() {
             <Link href="/development-os">Development OS</Link> /{" "}
             <Link href="/development-os/executive">Executive</Link> / Digests
           </div>
-          <h1>
-            Digest <span className="text-[var(--amber-ink,var(--amber))]">archive.</span>
-          </h1>
+          <h1>Digest archive</h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
             Every executive summary on record — auto-drafted per period,
             operator-approved, then distributed. {digests.length} digest
@@ -80,13 +79,13 @@ export default async function ExecutiveDigestArchivePage() {
             href="/development-os/executive"
             className="btn btn-secondary btn-sm"
           >
-            ← Executive
+            Executive
           </Link>
           <Link
             href="/development-os/digests/new"
             className="btn btn-amber btn-sm"
           >
-            + Compose digest
+            Compose digest
           </Link>
         </div>
       </div>
@@ -151,7 +150,7 @@ export default async function ExecutiveDigestArchivePage() {
                     </HandoffBadge>
                   </td>
                   <td className="mono text-[11px] text-[var(--ink-3)]">
-                    {new Date(d.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                    {showDate(d.createdAt)}
                   </td>
                 </tr>
               ))}

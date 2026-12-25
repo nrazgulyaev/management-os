@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import "server-only";
 
 import Link from "next/link";
@@ -132,7 +133,7 @@ export async function QaQcPhotoGallery({
                       )}
                       <div className="flex items-center justify-between gap-2">
                         <div className="text-[10px] text-ink-tertiary">
-                          {new Date(p.uploadedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                          {showDate(p.uploadedAt)}
                         </div>
                         {issueCode && (
                           <QaQcPhotoDeleteButton

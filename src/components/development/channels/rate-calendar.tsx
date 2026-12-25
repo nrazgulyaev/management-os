@@ -252,7 +252,7 @@ export function RateCalendar({
           href={`/development-os/channels/${connectionId}`}
           className="hover:underline text-ink-secondary"
         >
-          ← Back to connection
+          Back to connection
         </Link>
       </div>
     </div>

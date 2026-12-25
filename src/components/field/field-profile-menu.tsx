@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 
 /**
@@ -50,7 +51,7 @@ export function FieldProfileMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="h-11 w-11 rounded-full bg-ink text-ink-inverse text-xs font-medium inline-flex items-center justify-center"
+        className="h-11 w-11 rounded-full bg-[var(--t-hero-2,#17452F)] text-white text-[13px] font-medium inline-flex items-center justify-center"
       >
         {initials}
       </button>
@@ -68,6 +69,12 @@ export function FieldProfileMenu({
             </div>
           )}
           <div className="pt-1">
+            <Link
+              href="/dashboard/operations/tasks"
+              className="flex items-center min-h-[44px] w-full px-3 rounded-sm text-sm text-ink-secondary hover:bg-muted hover:text-ink transition-colors"
+            >
+              Full Management OS
+            </Link>
             <SignOutButton
               variant="item"
               label="Sign out"

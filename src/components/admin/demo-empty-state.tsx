@@ -25,7 +25,7 @@ export function DemoEmptyState({
 }) {
   return (
     <div className="rounded-md border border-dashed border-line-soft bg-muted/20 p-8 flex flex-col items-start gap-3">
-      <div className="w-9 h-9 rounded-md bg-ink/5 inline-flex items-center justify-center">
+      <div className="w-9 h-9 rounded-md bg-accent/5 inline-flex items-center justify-center">
         <Sparkles
           className="w-4 h-4 text-ink-secondary"
           strokeWidth={1.75}

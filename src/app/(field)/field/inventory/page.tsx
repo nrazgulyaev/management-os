@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ItemCard } from "@/components/inventory/item-card";
 import { listInventoryItems } from "@/features/inventory/services";
 
@@ -10,17 +9,11 @@ export default async function FieldInventoryPage() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-tertiary">
-          <Link href="/field" className="hover:text-ink">
-            Field
-          </Link>{" "}
-          / Inventory
-        </div>
-        <h1 className="text-display text-[28px] leading-tight font-medium text-ink mt-2">
+        <h1 className="portal-title">
           Inventory
         </h1>
         <p className="text-sm text-ink-secondary mt-1">
-          Active items and live stock — usage is logged from the task screen.
+          What is in stock now. Log what you use on the task itself.
         </p>
       </div>
       {items.length === 0 ? (

@@ -15,6 +15,7 @@
  *                   project (reuses the existing /change-orders action).
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -74,7 +75,7 @@ export function QsToolbar({ revisions }: { revisions: QsRevisionOption[] }) {
         aria-disabled={!hasRevisions}
         title={hasRevisions ? "Download the latest revision as CSV" : "No BOQ revisions yet"}
       >
-        Export CSV ↓
+        Export CSV
       </a>
       <button
         type="button"
@@ -102,7 +103,7 @@ export function QsToolbar({ revisions }: { revisions: QsRevisionOption[] }) {
         onClick={() => setCoOpen(true)}
         title={hasRevisions ? "Raise a change order" : "No project to attach a change order to"}
       >
-        + Change order
+        Change order
       </button>
 
       {compareOpen && (
@@ -171,7 +172,7 @@ function CompareRevModal({
     <Modal open onOpenChange={(o) => !o && onClose()} size="lg">
       <ModalHeader
         title="Compare BOQ revisions"
-        description="Line-by-line diff keyed on section_code.item_code."
+        description="Changes line by line, matched by section and item code."
         onClose={onClose}
       />
       <ModalBody>
@@ -236,7 +237,7 @@ function CompareRevModal({
               </span>
             </div>
             {changed.length === 0 ? (
-              <p className="text-[13px] text-ink-3 italic m-0">
+              <p className="empty-note">
                 No line-level differences between these revisions.
               </p>
             ) : (
@@ -270,7 +271,7 @@ function CompareRevModal({
                                   : "badge-warn")
                             }
                           >
-                            {r.status}
+                            {humanize(r.status)}
                           </span>
                         </td>
                         <td className="num">
@@ -369,7 +370,7 @@ function ChangeOrderModal({
     <Modal open onOpenChange={(o) => !o && onClose()} size="lg" dirty={busy}>
       <ModalHeader
         title="Raise change order"
-        description="Lands in 'requested' status — approval flow uses the approval_thresholds matrix."
+        description="It is saved as requested and follows your approval limits."
         onClose={onClose}
       />
       <form onSubmit={submit}>

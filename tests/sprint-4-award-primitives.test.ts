@@ -48,40 +48,11 @@ function readBarChart(): string {
   );
 }
 
-const HERO = "src/components/award/hero-greeting-ai.tsx";
-const HERO_INPUT = "src/components/award/hero-greeting-ai-input.tsx";
 const DONUT = "src/components/award/half-donut-gauge.tsx";
 const BAR = "src/components/award/hatched-bar-chart.tsx";
 const KPI = "src/components/award/kpi-row-mixed.tsx";
 const TEAM = "src/components/award/team-row-list.tsx";
 const BARREL = "src/components/award/index.ts";
-
-// ============================================================================
-// HeroGreetingAI
-// ============================================================================
-
-test("sprint-4 — HeroGreetingAI ships with greeting + input island", () => {
-  assert.ok(existsSync(resolve(ROOT, HERO)));
-  const src = read(HERO);
-  assert.match(src, /export function HeroGreetingAI\(/);
-  // Server-component shell — must NOT have "use client" at the top.
-  assert.doesNotMatch(src.split("\n").slice(0, 5).join("\n"), /"use client"/);
-  // Mounts the client island, not raw inputs.
-  assert.match(src, /import \{ HeroAskInput.*HeroAskAction.*\} from "\.\/hero-greeting-ai-input"/);
-  // Greeting copy.
-  assert.match(src, /Hey,/);
-});
-
-test("sprint-4 — HeroGreetingAI input island is a client component using useActionState", () => {
-  assert.ok(existsSync(resolve(ROOT, HERO_INPUT)));
-  const src = read(HERO_INPUT);
-  // "use client" directive present (location varies — header comment
-  // can precede it). The regex matches at line start anywhere in the
-  // file.
-  assert.match(src, /^"use client";/m);
-  assert.match(src, /useActionState/);
-  assert.match(src, /export type HeroAskAction/);
-});
 
 // ============================================================================
 // HalfDonutGauge — pure SVG
@@ -175,10 +146,9 @@ test("sprint-4 — TeamRowList falls back to initials when avatar absent", () =>
 // Barrel
 // ============================================================================
 
-test("sprint-4 — award barrel re-exports all five components", () => {
+test("sprint-4 — award barrel re-exports all four components", () => {
   const src = read(BARREL);
   for (const ex of [
-    "HeroGreetingAI",
     "HalfDonutGauge",
     "HatchedBarChart",
     "KpiRowMixed",

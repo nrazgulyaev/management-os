@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +46,10 @@ export function EntityModal({
   hideHeader?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Contents are drawn on first open and then kept, so a list with a form in
+  // every row does not send hundreds of hidden forms to the browser.
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
 
   // Drive showModal() / close() from the `open` prop.
   useEffect(() => {
@@ -117,7 +121,7 @@ export function EntityModal({
             </button>
           </header>
         )}
-        <div className="overflow-y-auto px-1 md:px-2 py-1">{children}</div>
+        <div className="overflow-y-auto px-1 md:px-2 py-1">{opened ? children : null}</div>
       </div>
     </dialog>
   );

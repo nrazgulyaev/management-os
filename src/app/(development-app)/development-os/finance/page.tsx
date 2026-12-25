@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { eq } from "drizzle-orm";
@@ -36,13 +37,13 @@ export default async function FinancePage() {
             <div className="crumb">
               <Link href="/development-os">Development OS</Link> / Finance
             </div>
-            <h1>Finance.</h1>
+            <h1>Finance</h1>
           </div>
         </div>
         <EmptyState
           title="Finance dashboard runs against the database"
           description="Database connection not configured. Contact support."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       </DevelopmentShell>
     );
@@ -136,10 +137,7 @@ export default async function FinancePage() {
           <div className="crumb">
             <Link href="/development-os">Development OS</Link> / Finance
           </div>
-          <h1>
-            Three-state cost ledger.{" "}
-            <span className="text-[var(--amber-ink,var(--amber))]">One source of truth.</span>
-          </h1>
+          <h1>Finance</h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
             Budget vs committed vs actual + bank balances + self-sustaining
             status. {bankAccounts.length} active accounts ·{" "}
@@ -152,13 +150,13 @@ export default async function FinancePage() {
             href="/development-os/cfo"
             className="btn btn-secondary btn-sm"
           >
-            CFO console →
+            CFO console
           </Link>
           <Link
             href="/development-os/finance/transactions/quick-entry"
             className="btn btn-amber btn-sm"
           >
-            + Journal entry
+            Journal entry
           </Link>
         </div>
       </div>
@@ -301,7 +299,7 @@ export default async function FinancePage() {
             <h3 className="cfo-card-title">FX snapshot</h3>
             {latestFx && (
               <span className="label">
-                {String(latestFx.snapshotDate)} · {latestFx.source}
+                {String(latestFx.snapshotDate)} · {humanize(latestFx.source)}
               </span>
             )}
           </div>
@@ -333,7 +331,7 @@ export default async function FinancePage() {
         {recentTx.length === 0 ? (
           <EmptyState
             title="No transactions yet"
-            description="Use the recordTransaction action to add the first one, or run the seed."
+            description="Record the first payment with the button above."
             action={
               <Link
                 href="/dashboard/jobs"
@@ -360,7 +358,7 @@ export default async function FinancePage() {
               {recentTx.map((t) => (
                 <tr key={t.id}>
                   <td className="mono">{t.transactionCode}</td>
-                  <td className="text-[var(--ink-3)]">{t.transactionDate}</td>
+                  <td className="text-[var(--ink-3)]">{showDate(t.transactionDate)}</td>
                   <td>
                     <HandoffBadge
                       tone={

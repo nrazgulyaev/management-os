@@ -62,7 +62,7 @@ export default async function OwnerVillaDetailPage({
           href="/owner/villas"
           className="vd-eyebrow no-underline hover:text-terra"
         >
-          ← Your villas
+          Your villas
         </Link>
         <h1 className="vd-title">{villa.name}</h1>
       </div>
@@ -91,7 +91,7 @@ export default async function OwnerVillaDetailPage({
           <div className="villa-gallery-head">
             <h2 className="vg-title">Gallery</h2>
             <span className="vg-link">
-              {photos.length} photo{photos.length === 1 ? "" : "s"} · open all →
+              {photos.length} photo{photos.length === 1 ? "" : "s"} · open all
             </span>
           </div>
           <PhotoGrid

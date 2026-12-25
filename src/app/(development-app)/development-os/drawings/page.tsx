@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, Kpi, HandoffBadge } from "@/components/dashboard/primitives";
@@ -20,7 +21,7 @@ export default async function DrawingsListPage() {
   if (!db) {
     return (
       <DevelopmentShell>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -46,9 +47,7 @@ export default async function DrawingsListPage() {
       <div className="flex items-end gap-[18px]">
         <div className="flex-1 min-w-0">
           <div className="label text-amber">Knowledge · revision control</div>
-          <h1 className="display text-[42px] mt-1.5 mb-0 font-medium">
-            Drawings &amp; <em>revisions</em>.
-          </h1>
+          <h1 className="display text-[42px] mt-1.5 mb-0 font-medium">Drawings</h1>
           <p className="mt-2.5 mb-0 text-[15px] leading-[1.55] text-ink-3 max-w-[680px]">
             Each drawing carries multiple revisions (Rev A, B, …). At most one
             revision per drawing is <em>issued-for-construction</em> at any time
@@ -133,9 +132,9 @@ export default async function DrawingsListPage() {
                     <td className="mono text-[11px]">{d.drawingNumber}</td>
                     <td>{d.title}</td>
                     <td>
-                      <HandoffBadge>{d.drawingType}</HandoffBadge>
+                      <HandoffBadge>{humanize(d.drawingType)}</HandoffBadge>
                     </td>
-                    <td className="text-ink-3">{d.drawingPhase ?? "—"}</td>
+                    <td className="text-ink-3">{humanize(d.drawingPhase) ?? "—"}</td>
                     <td className="mono text-[11px] text-ink-3">
                       {projectName.get(d.projectId) ??
                         d.projectId.slice(0, 8)}

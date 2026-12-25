@@ -111,7 +111,7 @@ export function SpecificationEditForm({
           setErr(null);
           setOpen(true);
         }}
-        className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border bg-surface border-ink/30 text-ink hover:bg-muted/50"
+        className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border bg-surface border-accent/30 text-ink hover:bg-muted/50"
       >
         <Pencil className="w-3 h-3" strokeWidth={1.75} />
         Edit details
@@ -149,7 +149,7 @@ export function SpecificationEditForm({
             />
           </label>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label className="block text-sm">
               <span className="text-ink-secondary">Brand</span>
               <input
@@ -257,7 +257,7 @@ export function SpecificationEditForm({
             <button
               type="submit"
               disabled={pending}
-              className="text-xs px-3 py-1.5 rounded border bg-surface border-ink/30 text-ink hover:bg-muted/50 disabled:opacity-50"
+              className="text-xs px-3 py-1.5 rounded border bg-surface border-accent/30 text-ink hover:bg-muted/50 disabled:opacity-50"
             >
               {pending ? "Saving…" : "Save details"}
             </button>

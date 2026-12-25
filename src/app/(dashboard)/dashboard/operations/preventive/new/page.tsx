@@ -28,7 +28,7 @@ export default async function NewPreventivePage() {
           </div>
           <h1>New preventive schedule</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Define a recurring inspection or service. Tasks materialise when the schedule comes due.
+            Set up a repeating inspection or service. Tasks are created when they are due.
           </p>
         </div>
       </div>

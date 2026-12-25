@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -93,21 +94,17 @@ export default async function SessionsPage({
                     <Badge
                       tone={s.status === "active" ? "success" : "neutral"}
                     >
-                      {s.status}
+                      {humanize(s.status)}
                     </Badge>
                   </td>
                   <td className="mono text-[11px] text-ink-4 tabular-nums">
-                    {new Date(s.startedAt)
-                      .toISOString()
-                      .slice(0, 16)
-                      .replace("T", " ")}
+                    {showMoment(new Date(s.startedAt)
+                      )}
                   </td>
                   <td className="mono text-[11px] text-ink-4 tabular-nums">
                     {s.lastMessageAt
-                      ? new Date(s.lastMessageAt)
-                          .toISOString()
-                          .slice(0, 16)
-                          .replace("T", " ")
+                      ? showMoment(new Date(s.lastMessageAt)
+                          )
                       : "—"}
                   </td>
                   <td className="num mono text-[12px] tabular-nums">{s.messageCount}</td>

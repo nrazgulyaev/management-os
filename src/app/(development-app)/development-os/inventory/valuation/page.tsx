@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -71,7 +72,7 @@ export default async function InventoryValuationPage({
     return (
       <DevelopmentShell>
         {head}
-        <EmptyState variant="error" title="Database not configured" body="Set DATABASE_URL." />
+        <EmptyState variant="error" title="Database not configured" body="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -161,7 +162,7 @@ export default async function InventoryValuationPage({
                 <TD className="row-title">{r.sku}</TD>
                 <TD>{r.itemName}</TD>
                 <TD>
-                  {r.locationCode} <span className="text-ink-3">({r.locationType})</span>
+                  {r.locationCode} <span className="text-ink-3">({humanize(r.locationType)})</span>
                 </TD>
                 <TDNum>{r.qty} {r.unit}</TDNum>
                 <TDNum>{r.wacPerUnitMinor == null ? "—" : usd(BigInt(Math.round(r.wacPerUnitMinor)))}</TDNum>
@@ -225,7 +226,7 @@ export default async function InventoryValuationPage({
           <TBody>
             {costRows.map((r) => (
               <TR key={`${r.movementId}:${r.leg}`}>
-                <TD>{r.date}</TD>
+                <TD>{showDate(r.date)}</TD>
                 <TD>{r.code}</TD>
                 <TD>{r.type.replace(/_/g, " ")}</TD>
                 <TD>{r.sku}</TD>

@@ -10,6 +10,7 @@
  * banner reads its blocking-flag IDs from evaluateTaxExportGate().
  */
 
+import { humanize, showDate } from "@/lib/display";
 import * as React from "react";
 
 export type RegistryDocType = "passport" | "kitas" | "ktp";
@@ -69,8 +70,8 @@ export function RegistryTable({ rows, onSelect, className }: RegistryTableProps)
               <td className="mono">
                 {r.documents.map((d, i) => (
                   <span key={i} className={`rt-doc rt-doc-${d.type}`}>
-                    {d.type}
-                    {d.expiresAt && <span className="rt-doc-expires"> · exp {d.expiresAt}</span>}
+                    {humanize(d.type)}
+                    {d.expiresAt && <span className="rt-doc-expires"> · exp {showDate(d.expiresAt)}</span>}
                   </span>
                 ))}
               </td>

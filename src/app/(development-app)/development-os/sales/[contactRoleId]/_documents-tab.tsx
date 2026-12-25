@@ -12,6 +12,7 @@
  * scoped `documents` row is created. No new authority is added here.
  */
 
+import { humanize, showDate } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -79,13 +80,13 @@ export function LeadDocumentsTab({
               <div className="min-w-0 flex-1">
                 <div className="text-sm text-ink truncate">{d.title}</div>
                 <div className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-ink-tertiary mt-0.5">
-                  {d.documentType}
+                  {humanize(d.documentType)}
                   {sizeLabel(d.sizeBytes) ? ` · ${sizeLabel(d.sizeBytes)}` : ""}
-                  {` · ${new Date(d.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}`}
+                  {` · ${showDate(d.createdAt)}`}
                 </div>
               </div>
               <HandoffBadge tone={d.visibility === "internal" || d.visibility === "operator_only" ? "soft" : "info"}>
-                {d.visibility}
+                {humanize(d.visibility)}
               </HandoffBadge>
               <DocViewButton documentId={d.id} hasFile={d.hasFile} />
             </div>

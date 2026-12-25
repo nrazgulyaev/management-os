@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -99,9 +100,9 @@ export default async function BulkImportJobDetailPage({
           </div>
           <h1>{job.jobCode}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {job.entityType.replace(/_/g, " ")} · {job.sourceType}
+            {job.entityType.replace(/_/g, " ")} · {humanize(job.sourceType)}
             {job.sourceFilename ? ` · ${job.sourceFilename}` : ""} · started{" "}
-            {new Date(job.initiatedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+            {showMoment(job.initiatedAt)}
           </p>
         </div>
         <div className="actions">
@@ -119,7 +120,7 @@ export default async function BulkImportJobDetailPage({
         <div className="label mb-2.5 flex items-center gap-2">
           Summary
           <HandoffBadge tone={STATUS_TONE[job.status] ?? "soft"}>
-            {job.status}
+            {humanize(job.status)}
           </HandoffBadge>
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -135,7 +136,7 @@ export default async function BulkImportJobDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">{errors.length} row error(s)</div>
+        <h2 className="section-title">{errors.length} row errors</h2>
         {errors.length === 0 ? (
           <EmptyState
             title="No row errors"

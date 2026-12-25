@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -29,7 +30,6 @@ export default async function OwnerVillaTimelinePage({
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow={`Portfolio · villas · ${villa.villaName ?? villa.villaCode ?? id} · timeline`}
         title={`${villa.villaName ?? villa.villaCode ?? "Villa"} timeline`}
         subtitle={`Operational events between ${from} and ${to}.`}
       />
@@ -41,7 +41,7 @@ export default async function OwnerVillaTimelinePage({
       </Link>
       <section>
         <div className="label">Activity</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="section-title">
           {events.length} events
         </h2>
         {events.length === 0 ? (
@@ -57,7 +57,7 @@ export default async function OwnerVillaTimelinePage({
               >
                 <div className="flex flex-col gap-0.5">
                   <span className="font-mono text-[11px] text-ink-tertiary">
-                    {event.eventDate}
+                    {showDate(event.eventDate)}
                   </span>
                   <span className="text-sm text-ink">{event.title}</span>
                 </div>

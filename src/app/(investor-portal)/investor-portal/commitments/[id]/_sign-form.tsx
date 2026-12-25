@@ -61,7 +61,7 @@ export function SignCommitmentForm({
           type="button"
           disabled={busy || !consent || name.trim().length < 2}
           onClick={() => void onSign()}
-          className="rounded-sm bg-carbon px-4 py-2 text-sm text-ink-inverse disabled:opacity-50"
+          className="rounded-sm bg-accent px-4 py-2 text-sm text-ink-inverse disabled:opacity-50"
         >
           {busy ? "Signing…" : "Sign with typed name"}
         </button>

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -45,7 +46,7 @@ export default async function PeriodDetailPage({
           </div>
           <h1>{period.label}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {period.periodStart} → {period.periodEnd}
+            {showDate(period.periodStart)} → {showDate(period.periodEnd)}
           </p>
         </div>
         <div className="actions">
@@ -68,7 +69,7 @@ export default async function PeriodDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Statements</div>
+        <h2 className="section-title">Statements</h2>
         <div className="mb-2.5">
           <div className="text-[14px] text-ink font-medium">
             Owner statements · {statementsForPeriod.length}
@@ -95,7 +96,7 @@ export default async function PeriodDetailPage({
                     <div className="text-[11px] text-ink-tertiary mt-0.5">{s.statementCode}</div>
                   </div>
                   <HandoffBadge tone={s.status === "paid" ? "ok" : s.status === "draft" ? "soft" : "info"}>
-                    {s.status}
+                    {humanize(s.status)}
                   </HandoffBadge>
                 </div>
               ))}

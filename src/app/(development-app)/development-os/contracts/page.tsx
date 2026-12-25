@@ -78,9 +78,7 @@ export default async function ContractsPage() {
     <DevelopmentShell>
       <div className="section-heading">
         <div className="eyebrow label">Sales · contract groups</div>
-        <h1>
-          One group per <em>buyer-villa</em> pair.
-        </h1>
+        <h1>Contracts</h1>
         <p>
           Off-plan groups carry three child contracts — leasehold, construction
           management, service fee. When all are signed the lead becomes a buyer

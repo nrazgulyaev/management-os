@@ -10,6 +10,7 @@ import {
   type OwnerBookingSourceType,
 } from "@/features/owner-bookings/calendar-pure";
 import { formatMoneyMinor } from "@/lib/money";
+import { stayDay } from "@/lib/stay-dates";
 
 export const metadata = { title: "My bookings" };
 export const dynamic = "force-dynamic";
@@ -72,19 +73,9 @@ export default async function OwnerBookingsPage({
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow="Portfolio · bookings"
         title="My bookings"
-        subtitle="Owner-safe view of every booking, hold, and owner stay across your villas. Guest names are masked; emails, phones, and provider IDs never appear here."
+        subtitle="Every stay at your villas, with its source and what it brings you. Guest names are shortened to protect their privacy."
       />
-      <p className="text-[11px] text-ink-tertiary leading-relaxed max-w-3xl">
-        Each row is a stay. Source describes where it came from —{" "}
-        <span className="text-ink-secondary">direct</span> = booked via
-        {brandName}, <span className="text-ink-secondary">OTA</span> = via
-        Booking.com / Airbnb / similar,{" "}
-        <span className="text-ink-secondary">owner</span> = you or someone
-        you authorised. Pending direct bookings remain visible until the
-        deposit clears or the hold expires.
-      </p>
       <div className="flex flex-wrap gap-3">
         <FilterGroup
           name="source"
@@ -108,14 +99,13 @@ export default async function OwnerBookingsPage({
         )
       ) : (
         <section>
-          <div className="label">Bookings</div>
-          <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+          <h2 className="section-title">
             {summaries.length} stay{summaries.length === 1 ? "" : "s"}
           </h2>
           <div className="rounded-md border border-line-soft bg-surface overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-canvas/50 text-left">
-                <tr className="text-[11px] uppercase tracking-widest text-ink-tertiary">
+              <thead className="text-left">
+                <tr className="text-[11px] text-ink-tertiary">
                   <th className="px-4 py-3">Villa</th>
                   <th className="px-4 py-3">Dates</th>
                   <th className="px-4 py-3">Source</th>
@@ -136,8 +126,8 @@ export default async function OwnerBookingsPage({
                         {s.projectName ?? ""}
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono tabular-nums text-xs">
-                      {s.checkIn} → {s.checkOut}
+                    <td className="px-4 py-3 tabular-nums">
+                      {stayDay(s.checkIn)} to {stayDay(s.checkOut)}
                       <div className="text-[11px] text-ink-tertiary">
                         {s.nights} night{s.nights === 1 ? "" : "s"}
                       </div>
@@ -156,7 +146,7 @@ export default async function OwnerBookingsPage({
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-xs font-mono tabular-nums">
+                    <td className="px-4 py-3 tabular-nums">
                       <RevenueCell s={s} />
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -164,7 +154,7 @@ export default async function OwnerBookingsPage({
                         href={`/owner/bookings/${s.id}`}
                         className="text-xs text-ink hover:underline underline-offset-4"
                       >
-                        Open →
+                        Open
                       </Link>
                     </td>
                   </tr>
@@ -175,8 +165,8 @@ export default async function OwnerBookingsPage({
         </section>
       )}
       <p className="text-xs text-ink-tertiary">
-        Direct bookings are marked separately so you can see channel mix at a
-        glance. Refer to your owner statements for the canonical revenue figures.
+        Direct bookings are made through {brandName}. The amounts you are paid are always
+        the ones in your statements.
       </p>
     </div>
   );
@@ -210,7 +200,7 @@ function RevenueCell({
           href={s.statementHref}
           className="block text-[11px] text-ink hover:underline underline-offset-4 mt-0.5"
         >
-          Open statement →
+          Open statement
         </Link>
       </span>
     );
@@ -248,7 +238,7 @@ function FilterGroup({
           href={`/owner/bookings?${name}=${o.key}`}
           className={`h-8 px-3 inline-flex items-center rounded-full text-xs ${
             current === o.key
-              ? "bg-ink text-ink-inverse"
+              ? "bg-accent text-ink-inverse"
               : "border border-line-soft text-ink-secondary hover:border-line-strong"
           }`}
         >

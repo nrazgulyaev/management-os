@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { Card, Kpi } from "@/components/dashboard/primitives";
 import { TableEmpty } from "@/components/ui/table-empty";
@@ -31,9 +32,7 @@ export default async function JobLocksAdminPage() {
           </div>
           <h1>Job locks</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            One row per job_key — only one cron worker holds the lock at a
-            time. Stale locks (expired without release) are picked up by the
-            next worker; force-release here if a job is stuck.
+            Each job runs once at a time. If one is stuck, release it here.
           </p>
         </div>
         <div className="actions">
@@ -102,7 +101,7 @@ export default async function JobLocksAdminPage() {
                               : "badge-soft"
                         }`}
                       >
-                        {stale ? "stale" : l.status}
+                        {stale ? "stale" : humanize(l.status)}
                       </span>
                     </td>
                     <td className="mono text-[11px] text-ink-4">
@@ -116,15 +115,13 @@ export default async function JobLocksAdminPage() {
                     </td>
                     <td className="mono text-[11px] text-ink-4">
                       {expiresAt instanceof Date
-                        ? expiresAt.toISOString().slice(0, 16).replace("T", " ")
+                        ? showMoment(expiresAt)
                         : ""}
                     </td>
                     <td className="mono text-[11px] text-ink-4">
                       {l.releasedAt instanceof Date
-                        ? l.releasedAt
-                            .toISOString()
-                            .slice(0, 16)
-                            .replace("T", " ")
+                        ? showMoment(l.releasedAt
+                            )
                         : "—"}
                     </td>
                     <td>

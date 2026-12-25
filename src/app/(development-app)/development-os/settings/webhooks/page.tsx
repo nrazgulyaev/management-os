@@ -1,3 +1,4 @@
+import { showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -10,7 +11,7 @@ import { WebhookModalForm } from "@/components/development/platform/webhook-moda
 import { WebhookRowActions } from "./_row-actions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
-export const metadata: Metadata = { title: "Webhooks · Settings" };
+export const metadata: Metadata = { title: "Event links · Settings" };
 export const dynamic = "force-dynamic";
 
 export default async function WebhooksPage() {
@@ -28,9 +29,9 @@ export default async function WebhooksPage() {
           <div className="crumb">
             <Link href="/development-os">Development OS</Link> /{" "}
             <Link href="/development-os/settings">Settings</Link> /{" "}
-            <span>Webhooks</span>
+            <span>Event links</span>
           </div>
-          <h1>Webhook subscriptions</h1>
+          <h1>Event links</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
             Outbound HTTP notifications. Each delivery is HMAC-SHA256 signed
             (Stripe-style header). Subscriptions auto-disable after 10
@@ -43,12 +44,12 @@ export default async function WebhooksPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">{`${subs.length} subscription(s)`}</div>
+        <h2 className="section-title">{`${subs.length} subscriptions`}</h2>
         {subs.length === 0 ? (
           <Card padding="default">
             <EmptyState
-              title="No webhook subscriptions"
-              description="Use “Subscribe webhook” above to register an endpoint."
+              title="No event links yet"
+              description="Use “Add event link” above to send events to another system."
             />
           </Card>
         ) : (
@@ -80,7 +81,7 @@ export default async function WebhooksPage() {
                     </td>
                     <td className="text-[12px] text-ink-3">
                       {s.lastSuccessfulDeliveryAt
-                        ? new Date(s.lastSuccessfulDeliveryAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
+                        ? showMoment(s.lastSuccessfulDeliveryAt)
                         : "never"}
                     </td>
                     <td>

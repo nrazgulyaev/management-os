@@ -48,7 +48,7 @@ export function SectionHeading({
   return (
     // Mobile: actions wrap under the title and the display size is clamped —
     // on a phone the side-by-side layout squeezed the h1 to one word per line.
-    <div className="flex flex-wrap items-end gap-[18px] mb-[22px]">
+    <div className="section-heading flex flex-wrap items-end gap-[18px] mb-[22px]">
       <div className="flex-1 min-w-[min(100%,280px)]">
         {eyebrow && <div className="label">{eyebrow}</div>}
         <h1 className="display text-[clamp(28px,7vw,42px)] leading-[1.08] mt-1.5 mb-0 font-normal [overflow-wrap:anywhere]">

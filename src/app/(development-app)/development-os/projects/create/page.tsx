@@ -43,7 +43,6 @@ export default function NewProjectPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Form</div>
         <Card padding="default">
           <NewProjectClient />
         </Card>

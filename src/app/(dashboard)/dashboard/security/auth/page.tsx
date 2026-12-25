@@ -74,7 +74,7 @@ export default async function AuthSecurityHubPage() {
         </p>
       )}
 
-      <div className="label mb-2.5">Manage · jump to</div>
+      <h2 className="section-title">Manage · jump to</h2>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <JumpCard
           href="/dashboard/security/login-attempts"
@@ -94,10 +94,7 @@ export default async function AuthSecurityHubPage() {
       </div>
 
       <p className="mt-[18px] text-[11px] text-ink-4 leading-relaxed max-w-[680px]">
-        Sign-in is currently routed through Supabase Auth. Login throttling
-        records every server-side attempt; full enforcement on the sign-in
-        path completes when the auth callback proxies through a dedicated
-        server action.
+        All sign-in attempts are recorded, and repeated failures are slowed down.
       </p>
     </>
   );

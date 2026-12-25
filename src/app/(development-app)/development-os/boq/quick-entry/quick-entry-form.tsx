@@ -225,7 +225,7 @@ export function BoqQuickEntryForm({
         rows={[]}
         emptyRows={20}
         onCommit={handleCommit}
-        caption="Type or paste BoQ line items. Lines are inserted into the matching section_code within the picked BoQ document."
+        caption="Type or paste lines from your spreadsheet. Each line goes to the section with the same code."
       />
 
       <div className="card p-5 md:p-6 flex flex-col gap-3">

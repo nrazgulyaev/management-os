@@ -48,7 +48,7 @@ export function PreventiveScheduleForm({
     <form action={dispatch}>
       <FormShell
         title="New preventive schedule"
-        description="Recurring inspections and services. The runtime mints a new task each time the schedule comes due."
+        description="Repeating inspections and services. A new task is created each time one is due."
         footer={
           <>
             {onCancel ? (
@@ -74,7 +74,7 @@ export function PreventiveScheduleForm({
           <input name="name" required className={inputCls} placeholder="Pool service — weekly" />
         </Field>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Category" required>
             <input name="category" defaultValue="maintenance" required className={inputCls} />
           </Field>
@@ -88,7 +88,7 @@ export function PreventiveScheduleForm({
           </Field>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Villa" error={errs.villaId?.[0]}>
             <select name="villaId" defaultValue="" className={selectCls}>
               <option value="">— None</option>
@@ -111,7 +111,7 @@ export function PreventiveScheduleForm({
           </Field>
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Field label="Frequency" required>
             <select name="frequency" defaultValue="weekly" className={selectCls}>
               <option value="daily">Daily</option>
@@ -131,7 +131,7 @@ export function PreventiveScheduleForm({
           </Field>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Checklist template">
             <select name="checklistTemplateId" defaultValue="" className={selectCls}>
               <option value="">— None</option>

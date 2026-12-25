@@ -35,7 +35,7 @@ export function SelfPreferenceForm() {
             Saved.
           </div>
         )}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Channel" required>
             <select name="channel" defaultValue="in_app" className={selectCls}>
               <option value="in_app">In-app</option>
@@ -59,7 +59,7 @@ export function SelfPreferenceForm() {
             </select>
           </Field>
         </div>
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Field label="Enabled">
             <select name="enabled" defaultValue="true" className={selectCls}>
               <option value="true">On</option>

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -36,7 +37,7 @@ export default async function ProjectDecisionsPage({
             <h1>Decisions</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -93,7 +94,7 @@ export default async function ProjectDecisionsPage({
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Log</div>
+          <h2 className="section-title">Log</h2>
           <Table>
             <THead>
               <TR>
@@ -116,13 +117,13 @@ export default async function ProjectDecisionsPage({
                     </Link>
                   </TD>
                   <TD className="text-sm">{d.title}</TD>
-                  <TD className="text-xs">{d.category ?? "—"}</TD>
+                  <TD className="text-xs">{humanize(d.category) ?? "—"}</TD>
                   <TD>
                     <HandoffBadge tone={STATUS_TONE[d.status] ?? "soft"}>
-                      {d.status}
+                      {humanize(d.status)}
                     </HandoffBadge>
                   </TD>
-                  <TD className="text-xs">{d.decisionDate}</TD>
+                  <TD className="text-xs">{showDate(d.decisionDate)}</TD>
                 </TR>
               ))}
             </TBody>

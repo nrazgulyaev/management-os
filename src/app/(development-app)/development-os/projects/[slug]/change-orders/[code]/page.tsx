@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -48,7 +49,7 @@ export default async function ChangeOrderDetailPage({
             <h1>Change order</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -128,11 +129,11 @@ export default async function ChangeOrderDetailPage({
       </div>
 
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <Card padding="default">
           <div className="mb-3">
             <HandoffBadge tone={STATUS_TONE[co.status] ?? "soft"}>
-              {co.status}
+              {humanize(co.status)}
             </HandoffBadge>
           </div>
           <ChangeOrderControls
@@ -150,7 +151,7 @@ export default async function ChangeOrderDetailPage({
       </div>
 
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Budget &amp; commitment effect</div>
+        <h2 className="section-title">Budget &amp; commitment effect</h2>
         <Card padding="default">
           <ChangeOrderBudgetPanel
             changeOrderId={co.id}
@@ -172,7 +173,7 @@ export default async function ChangeOrderDetailPage({
       </div>
 
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Impact</div>
+        <h2 className="section-title">Impact</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
             <Field
@@ -183,7 +184,7 @@ export default async function ChangeOrderDetailPage({
               label="Schedule impact"
               value={`${co.scheduleImpactDays >= 0 ? "+" : ""}${co.scheduleImpactDays} day${co.scheduleImpactDays === 1 ? "" : "s"}`}
             />
-            <Field label="Requested at" value={co.requestedAt} />
+            <Field label="Requested at" value={showDate(co.requestedAt)} />
           </div>
           <p className="text-[11px] text-ink-tertiary mt-2">
             Negative impact = downgrade (saves money / shortens timeline). Both
@@ -193,7 +194,7 @@ export default async function ChangeOrderDetailPage({
       </div>
 
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Scope</div>
+        <h2 className="section-title">Scope</h2>
         <Card padding="default">
           <p className="text-sm text-ink whitespace-pre-wrap leading-relaxed">
             {co.scopeChangeDescription}
@@ -203,14 +204,14 @@ export default async function ChangeOrderDetailPage({
 
       {co.approvedBy && (
         <div className="mt-[18px]">
-          <div className="label mb-2.5">Approval</div>
+          <h2 className="section-title">Approval</h2>
           <Card padding="default">
             <div className="grid grid-cols-2 gap-3 text-sm">
               <Field label="Approved by" value={co.approvedBy.slice(0, 8)} mono />
               <Field
                 label="Approved at"
                 value={
-                  co.approvedAt ? new Date(co.approvedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"
+                  co.approvedAt ? showMoment(co.approvedAt) : "—"
                 }
               />
             </div>
@@ -225,10 +226,10 @@ export default async function ChangeOrderDetailPage({
 
       {co.rejectionReason && (
         <div className="mt-[18px]">
-          <div className="label mb-2.5">Rejection</div>
+          <h2 className="section-title">Rejection</h2>
           <Card padding="default">
             <p className="text-sm text-danger whitespace-pre-wrap">
-              {co.rejectionReason}
+              {humanize(co.rejectionReason)}
             </p>
           </Card>
         </div>

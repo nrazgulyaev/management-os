@@ -49,12 +49,12 @@
   color: var(--ink);
 }
 [data-product] .zone-meta {
-  font-family: var(--mono-font, ui-monospace), monospace;
-  font-size: 10.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   color: var(--ink-4, var(--ink-3));
   margin-top: 3px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 [data-product] .zone-progress {
@@ -72,14 +72,14 @@
 }
 [data-product] .zone-slider:disabled { opacity: 0.45; cursor: not-allowed; }
 [data-product] .zone-progress-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   white-space: nowrap;
 }
 [data-product] .zone-progress-error {
   flex-basis: 100%;
   margin: 0;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--danger);
 }
 
@@ -100,7 +100,7 @@
 [data-product] .zone-actions-error {
   flex-basis: 100%;
   margin: 0;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--danger);
   text-align: right;
 }
@@ -125,7 +125,7 @@
 [data-product] .ms-editor-item .milestone-row { border-bottom: 0; }
 [data-product] .ms-editor-dep {
   font-family: var(--mono-font, ui-monospace), monospace;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--steel, var(--info, #3d5a7a));
   padding: 0 14px 10px 44px;
   margin-top: -4px;

@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -39,7 +40,7 @@ export default async function InvestorRequestDetailPage({
             <h1>Investor request</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -74,15 +75,14 @@ export default async function InvestorRequestDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Header</div>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-            <Field label="Type" value={req.requestType} />
+            <Field label="Type" value={humanize(req.requestType)} />
             <Field
               label="Amount"
               value={`$${(Number(req.requestedAmountMinor) / 100).toLocaleString()} ${req.currency}`}
             />
-            <Field label="Status" value={req.status} />
+            <Field label="Status" value={humanize(req.status)} />
             <Field
               label="Investor"
               value={req.investorLegalName ?? req.investorId.slice(0, 8)}
@@ -121,15 +121,15 @@ export default async function InvestorRequestDetailPage({
             />
             <Field
               label="Submitted"
-              value={new Date(req.submittedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+              value={showMoment(req.submittedAt)}
             />
             <Field
               label="Reviewed"
-              value={req.reviewedAt ? new Date(req.reviewedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"}
+              value={req.reviewedAt ? showMoment(req.reviewedAt) : "—"}
             />
             <Field
               label="Executed"
-              value={req.executedAt ? new Date(req.executedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"}
+              value={req.executedAt ? showMoment(req.executedAt) : "—"}
             />
             <Field
               label="Wallet movement"
@@ -138,7 +138,7 @@ export default async function InvestorRequestDetailPage({
             />
             <Field
               label="Preferred date"
-              value={req.preferredExecutionDate ?? "—"}
+              value={showDate(req.preferredExecutionDate)}
             />
           </div>
         </Card>
@@ -146,7 +146,7 @@ export default async function InvestorRequestDetailPage({
 
       {req.investorNotes && (
         <div>
-          <div className="label mb-2.5">Investor notes</div>
+          <h2 className="section-title">Investor notes</h2>
           <Card padding="default">
             <p className="text-sm text-ink-secondary whitespace-pre-wrap">
               {req.investorNotes}
@@ -157,7 +157,7 @@ export default async function InvestorRequestDetailPage({
 
       {req.approvalNotes && (
         <div>
-          <div className="label mb-2.5">Approval</div>
+          <h2 className="section-title">Approval</h2>
           <Card padding="default">
             <p className="text-sm text-ink-secondary whitespace-pre-wrap">
               {req.approvalNotes}
@@ -168,27 +168,26 @@ export default async function InvestorRequestDetailPage({
 
       {req.rejectionReason && (
         <div>
-          <div className="label mb-2.5">Rejection</div>
+          <h2 className="section-title">Rejection</h2>
           <Card padding="default">
             <p className="text-sm text-danger whitespace-pre-wrap">
-              {req.rejectionReason}
+              {humanize(req.rejectionReason)}
             </p>
           </Card>
         </div>
       )}
 
       <div>
-        <div className="label mb-2.5">HITL</div>
+        <h2 className="section-title">Approval</h2>
         <Card padding="default">
           <HandoffBadge tone={STATUS_TONE[req.status] ?? "soft"}>
-            {req.status}
+            {humanize(req.status)}
           </HandoffBadge>
           <div className="mt-4">
             <RequestReviewActions requestId={req.id} status={req.status} />
           </div>
           <p className="text-[11px] text-ink-tertiary mt-3">
-            Approval is necessary but not sufficient — execution writes the
-            wallet_movement atomically and links it back to this request.
+            Approving does not move money. The money moves when you press Execute.
           </p>
         </Card>
       </div>

@@ -6,6 +6,7 @@
  * (`*` does not grant them). Key management needs `integrations.write`.
  */
 
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -69,7 +70,7 @@ export default async function PartnerApiPage() {
       </div>
 
       <Card padding="default">
-        <div className="label mb-2.5">Endpoints</div>
+        <h2 className="section-title">Endpoints</h2>
         <p className="text-[13px] text-ink-3 mb-3">
           Base URL <code className="mono text-xs">{base}</code>. Send <code className="mono text-xs">Authorization: Bearer &lt;key&gt;</code>.
           Create a key with the scope <code className="mono text-xs">partner:read</code> and/or <code className="mono text-xs">partner:inquiry</code>
@@ -83,9 +84,9 @@ export default async function PartnerApiPage() {
           <tbody>
             {ENDPOINTS.map((e) => (
               <tr key={e.method + e.path}>
-                <td className="mono text-xs">{e.method}</td>
+                <td className="mono text-xs">{humanize(e.method)}</td>
                 <td className="mono text-xs">{e.path}</td>
-                <td className="mono text-xs">{e.scope}</td>
+                <td className="mono text-xs">{humanize(e.scope)}</td>
                 <td className="text-xs text-ink-2">{e.what}</td>
               </tr>
             ))}
@@ -94,7 +95,7 @@ export default async function PartnerApiPage() {
       </Card>
 
       <Card padding="default">
-        <div className="label mb-2.5">Example</div>
+        <h2 className="section-title">Example</h2>
         <pre className="mono text-xs overflow-x-auto whitespace-pre-wrap">{`curl "${base}/quote?villa_id=<id>&check_in=2027-03-01&check_out=2027-03-05&guests=2" \\
   -H "Authorization: Bearer $KEY"
 
@@ -109,7 +110,7 @@ curl -X POST "${base}/inquiries" \\
       </Card>
 
       <div>
-        <div className="label mb-2.5">{partnerKeys.length} partner key(s)</div>
+        <h2 className="section-title">{partnerKeys.length} partner keys</h2>
         {!canManage ? (
           <Card padding="default">
             <EmptyState title="Admins only" description="Ask a director or operations manager to create a partner key." />
@@ -136,7 +137,7 @@ curl -X POST "${base}/inquiries" \\
                     <td className="text-xs text-ink-3">{(k.scopes ?? []).join(", ")}</td>
                     <td className="num mono text-xs">{k.rateLimitPerMinute}</td>
                     <td className="text-xs text-ink-3">
-                      {k.lastUsedAt ? new Date(k.lastUsedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "never"}
+                      {k.lastUsedAt ? showMoment(k.lastUsedAt) : "never"}
                     </td>
                     <td><HandoffBadge tone={k.isActive ? "ok" : "soft"}>{k.isActive ? "active" : "revoked"}</HandoffBadge></td>
                     <td className="text-right">{k.isActive ? <ApiKeyRevokeButton keyId={k.id} /> : <span className="text-xs text-ink-3">—</span>}</td>

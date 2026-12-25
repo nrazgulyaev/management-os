@@ -24,7 +24,7 @@ export default async function QaQcCreatePage() {
             <h1>New QA/QC issue</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -66,7 +66,6 @@ export default async function QaQcCreatePage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Form</div>
         <Card padding="default">
           <QaQcCreateForm
             projects={projectRows}

@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -138,7 +139,7 @@ export function InventoryMovementForm({
       <label className="block text-sm">
         <span className="text-ink-secondary">
           Quantity (
-          {items.find((i) => i.id === itemId)?.unitOfMeasure ?? "—"})
+          {humanize(items.find((i) => i.id === itemId)?.unitOfMeasure) ?? "—"})
         </span>
         <input
           type="number"
@@ -166,7 +167,7 @@ export function InventoryMovementForm({
               <option value="">— None —</option>
               {locations.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {l.locationCode} ({l.locationType})
+                  {l.locationCode} ({humanize(l.locationType)})
                 </option>
               ))}
             </select>
@@ -186,7 +187,7 @@ export function InventoryMovementForm({
               <option value="">— None —</option>
               {locations.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {l.locationCode} ({l.locationType})
+                  {l.locationCode} ({humanize(l.locationType)})
                 </option>
               ))}
             </select>

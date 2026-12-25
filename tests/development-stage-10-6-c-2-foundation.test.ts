@@ -55,9 +55,9 @@ test("10.6.C.2.0 — FilterPills supports both Link href + onClick + non-clickab
   assert.match(src, /<span[\s\S]{0,80}cursor-default/);
 });
 
-test("10.6.C.2.0 — FilterPills active pill uses bg-ink + text-ink-inverse", () => {
+test("10.6.C.2.0 — FilterPills active pill uses bg-accent + text-ink-inverse", () => {
   const src = read(PILLS);
-  assert.match(src, /isActive[\s\S]{0,80}bg-ink text-ink-inverse/);
+  assert.match(src, /isActive[\s\S]{0,80}bg-accent text-ink-inverse/);
 });
 
 test("10.6.C.2.0 — FilterPills renders rounded-full pills (reference shape)", () => {

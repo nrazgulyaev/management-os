@@ -5,7 +5,7 @@
  * columns from migration 0129) had no operator UI. This is the index:
  * every flag with its owner + lifecycle bucket (GA / beta / internal /
  * kill / archived) + rollout %, a per-flag kill switch, a rollout bump,
- * and a "+ New flag" form. Gated to super_admin by the (platform-app)
+ * and a "New flag" form. Gated to super_admin by the (platform-app)
  * layout; every write is audit-logged (action prefix `platform.*`) so it
  * surfaces in /platform/audit.
  *
@@ -13,6 +13,7 @@
  * see followups in the PR body).
  */
 
+import { humanize } from "@/lib/display";
 import { isPlatformViewerContext } from "@/features/auth/require-super-admin";
 import type { Metadata } from "next";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
@@ -161,7 +162,7 @@ export default async function FeatureFlagsPage({
                     </div>
                   </TD>
                   <TD>
-                    <Badge tone="outline">{f.category}</Badge>
+                    <Badge tone="outline">{humanize(f.category)}</Badge>
                   </TD>
                   <TD className="text-sm">
                     {f.owner ? (

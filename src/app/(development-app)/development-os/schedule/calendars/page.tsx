@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -22,8 +23,7 @@ export default async function CalendarsPage() {
           </div>
           <h1>Working calendars</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Working week + holidays per project / vendor / company. Pre-seeded
-            with COMPANY_DEFAULT and BALI_STANDARD.
+            Working week and holidays for each project, contractor or company.
           </p>
         </div>
         <div className="actions">
@@ -36,7 +36,7 @@ export default async function CalendarsPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">{`${rows.length} calendar(s)`}</div>
+        <h2 className="section-title">{`${rows.length} calendars`}</h2>
         {rows.length === 0 ? (
           <EmptyState title="No calendars" description="Run migrations to seed defaults." />
         ) : (
@@ -65,7 +65,7 @@ export default async function CalendarsPage() {
                       </Link>
                     </td>
                     <td className="row-title">{c.name}</td>
-                    <td className="text-xs">{c.scope}</td>
+                    <td className="text-xs">{humanize(c.scope)}</td>
                     <td className="mono text-xs">
                       [{(c.workingDaysOfWeek ?? []).join(",")}]
                     </td>

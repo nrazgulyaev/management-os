@@ -2,7 +2,7 @@
  * Platform-admin feature-flags cabinet — client controls.
  *
  * Three client surfaces over the super-admin server actions:
- *   - <NewFlagButton>      "+ New flag" → EntityModal form
+ *   - <NewFlagButton>      "New flag" → EntityModal form
  *   - <KillSwitchToggle>   per-row kill switch (flip is_active)
  *   - <RolloutControl>     per-row rollout bump (set 0..100)
  *

@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessForbidden } from "@/components/auth/access-forbidden";
@@ -56,7 +57,7 @@ export default async function BookingRegistrationPage({ params }: { params: Prom
           </div>
           <h1>Guest registration</h1>
           <p className="text-[13px] text-ink-3 mt-2">
-            {b.villa ?? "Villa"} · {b.checkIn} to {b.checkOut} · {guests.length} recorded{party ? ` of ${party} booked` : ""}
+            {b.villa ?? "Villa"} · {showDate(b.checkIn)} to {showDate(b.checkOut)} · {guests.length} recorded{party ? ` of ${party} booked` : ""}
           </p>
         </div>
       </div>

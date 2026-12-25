@@ -57,7 +57,7 @@ export function RequestLifecycle({ status, brandName }: { status: string; brandN
                   done
                     ? "bg-success text-white"
                     : active
-                      ? "bg-ink text-ink-inverse"
+                      ? "bg-accent text-ink-inverse"
                       : "bg-muted text-ink-tertiary",
                 ].join(" ")}
               >

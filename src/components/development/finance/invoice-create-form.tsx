@@ -252,7 +252,7 @@ export function InvoiceCreateForm({
               ))}
             </select>
           </Field>
-          <Field label="Buyer contact ID (UUID)">
+          <Field label="Buyer ID">
             <input
               type="text"
               value={buyerContactId}
@@ -261,12 +261,12 @@ export function InvoiceCreateForm({
               className="rounded border border-line-soft p-1.5 text-xs w-full font-mono"
             />
           </Field>
-          <Field label="Investor ID (UUID)">
+          <Field label="Investor ID">
             <input
               type="text"
               value={investorId}
               onChange={(e) => setInvestorId(e.target.value)}
-              placeholder="optional — required for investor_call"
+              placeholder="optional, needed for a capital call"
               className="rounded border border-line-soft p-1.5 text-xs w-full font-mono"
             />
           </Field>
@@ -528,7 +528,7 @@ export function InvoiceCreateForm({
         </div>
       </Fieldset>
 
-      <div className="rounded-md border border-line-soft bg-muted/30 p-3 grid grid-cols-3 gap-3 text-sm">
+      <div className="rounded-md border border-line-soft bg-muted/30 p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
         <div>
           <span className="text-[11px] text-ink-tertiary">Subtotal</span>
           <div className="font-medium">

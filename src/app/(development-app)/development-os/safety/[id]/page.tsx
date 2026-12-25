@@ -1,3 +1,4 @@
+import { showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -47,7 +48,7 @@ export default async function SafetyIncidentDetailPage({
             <h1>Safety incident</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -66,7 +67,7 @@ export default async function SafetyIncidentDetailPage({
           </div>
           <h1>
             {SAFETY_CATEGORY_LABEL[incident.category]} incident ·{" "}
-            {incident.incidentDate}
+            {showDate(incident.incidentDate)}
           </h1>
           <div className="flex items-center gap-2 mt-2">
             <HandoffBadge
@@ -99,7 +100,7 @@ export default async function SafetyIncidentDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <Card padding="default">
           <SafetyStatusControl id={incident.id} status={incident.status} />
           {incident.resolutionNotes && (
@@ -116,14 +117,14 @@ export default async function SafetyIncidentDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Description</div>
+        <h2 className="section-title">Description</h2>
         <Card padding="default">
           <p className="text-sm whitespace-pre-wrap m-0">{incident.description}</p>
         </Card>
       </div>
 
       <div>
-        <div className="label mb-2.5">Immediate actions taken</div>
+        <h2 className="section-title">Immediate actions taken</h2>
         <Card padding="default">
           {incident.immediateActionsTaken ? (
             <p className="text-sm whitespace-pre-wrap m-0">
@@ -138,7 +139,7 @@ export default async function SafetyIncidentDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Authority reporting</div>
+        <h2 className="section-title">Authority reporting</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
             <Field
@@ -159,7 +160,7 @@ export default async function SafetyIncidentDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Context</div>
+        <h2 className="section-title">Context</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
             <Field label="Project" value={incident.projectName ?? incident.projectId.slice(0, 8)} />
@@ -183,7 +184,7 @@ export default async function SafetyIncidentDetailPage({
               label="Resolved at"
               value={
                 incident.resolvedAt
-                  ? new Date(incident.resolvedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
+                  ? showMoment(incident.resolvedAt)
                   : "—"
               }
             />
@@ -192,7 +193,7 @@ export default async function SafetyIncidentDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Evidence</div>
+        <h2 className="section-title">Evidence</h2>
         <Card padding="default">
           <div className="space-y-4">
             <SafetyEvidenceGallery

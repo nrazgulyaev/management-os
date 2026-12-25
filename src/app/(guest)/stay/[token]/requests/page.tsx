@@ -1,3 +1,5 @@
+import { humanize } from "@/lib/display";
+import { stayMoment } from "@/lib/stay-dates";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -93,7 +95,7 @@ export default async function RequestsPage({
             </span>
           )}
           <Badge tone={PRIORITY_TONES[r.priority] ?? "neutral"}>
-            {r.priority}
+            {humanize(r.priority)}
           </Badge>
         </div>
         {r.latestVisibleReply && (
@@ -104,15 +106,12 @@ export default async function RequestsPage({
         <div className="flex items-center justify-between text-[10px] text-ink-tertiary tabular-nums">
           <span>
             Sent{" "}
-            {new Date(r.createdAt).toISOString().slice(0, 16).replace("T", " ")}
+            {stayMoment(r.createdAt)}
           </span>
           {r.lastUpdateAt && r.lastUpdateAt !== r.createdAt && (
             <span>
               Updated{" "}
-              {new Date(r.lastUpdateAt)
-                .toISOString()
-                .slice(0, 16)
-                .replace("T", " ")}
+              {stayMoment(r.lastUpdateAt)}
             </span>
           )}
         </div>
@@ -139,7 +138,7 @@ export default async function RequestsPage({
 
         <Link
           href={`${basePath}/concierge`}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-terra text-[#fff] text-[15px] font-semibold px-[22px] py-[15px] shadow-[0_6px_18px_rgba(196,88,60,0.28)]"
+          className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-accent text-[#fff] text-[15px] font-semibold px-[22px] py-[15px]"
         >
           <Plus className="w-[18px] h-[18px]" strokeWidth={2.4} />
           New request

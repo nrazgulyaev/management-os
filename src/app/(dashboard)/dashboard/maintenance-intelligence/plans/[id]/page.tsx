@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -46,7 +47,7 @@ export default async function PlanDetail({
           </div>
           <h1>{plan.planName}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`${plan.villaCode ?? "villa"} · ${plan.templateCategory ?? "category"} · ${plan.frequency}`}
+            {`${plan.villaCode ?? "villa"} · ${humanize(plan.templateCategory) ?? "category"} · ${plan.frequency}`}
           </p>
         </div>
         <div className="actions">
@@ -55,17 +56,17 @@ export default async function PlanDetail({
       </div>
 
       <div>
-        <div className="label mb-2.5">Plan</div>
+        <h2 className="section-title">Plan</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
             <Field label="Status">
               <HandoffBadge tone={STATUS_TONES[plan.status] ?? "soft"}>
-                {plan.status}
+                {humanize(plan.status)}
               </HandoffBadge>
             </Field>
             <Field label="Frequency" value={`${plan.frequency}${plan.intervalDays ? ` · ${plan.intervalDays}d` : ""}`} />
             <Field label="Duration" value={`${plan.durationMinutes} min`} />
-            <Field label="Priority" value={plan.priority} />
+            <Field label="Priority" value={humanize(plan.priority)} />
             <Field label="Disruption" value={plan.guestDisruptionLevel} />
             <Field label="Requires villa empty" value={plan.requiresVillaEmpty ? "yes" : "no"} />
             <Field
@@ -85,11 +86,11 @@ export default async function PlanDetail({
       </div>
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Suggestions · {suggestions.length} window{suggestions.length === 1 ? "" : "s"}
-        </div>
+        </h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Scored windows that respect calendar blocks, the plan's disruption rules, and the project's clustering limit. Top suggestion can be accepted to materialise an operation_task.
+          Best times for the work, around bookings and the plan&apos;s rules. Accept one to create the task.
         </p>
         {suggestions.length === 0 ? (
           <p className="rounded-3xl border border-dashed border-line-soft bg-muted/20 px-7 py-8 text-sm text-ink-tertiary">

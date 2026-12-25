@@ -47,7 +47,7 @@ export default async function InvestorEsignPage({ params }: { params: Promise<{ 
       pageTitle="Sign subscription"
     >
       <Link href="/investor-portal/commitments" className="text-xs text-ink-3 hover:underline">
-        ← Back to commitments
+        Back to commitments
       </Link>
       {!res.ok || !snap ? (
         <PortalCard>

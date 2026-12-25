@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import {
   fmtMinorUsd,
   type InvestorStatement,
@@ -85,7 +86,7 @@ export function CapitalStatementView({
               <tr><td>{st.from}</td><td>Opening balance</td><Num v={sec.openingBalance} /></tr>
               {sec.lines.map((l) => (
                 <tr key={l.key}>
-                  <td>{l.date}</td>
+                  <td>{showDate(l.date)}</td>
                   <td>{l.description}{l.cashEffect === BigInt(0) && l.category !== "hold" ? <span className="text-ink-3"> (non-cash bucket)</span> : null}</td>
                   <Num v={l.cashEffect} />
                 </tr>

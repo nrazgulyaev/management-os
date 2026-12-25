@@ -119,7 +119,7 @@ export function UpdateEditor({
             key={l}
             type="button"
             onClick={() => setLang(l)}
-            className={`rounded-md border px-3 py-1.5 text-[13px] ${lang === l ? "border-ink bg-ink text-white" : "border-line-soft text-ink-2"}`}
+            className={`rounded-md border px-3 py-1.5 text-[13px] ${lang === l ? "border-accent bg-accent text-white" : "border-line-soft text-ink-2"}`}
           >
             {LANG_LABEL[l]}
           </button>

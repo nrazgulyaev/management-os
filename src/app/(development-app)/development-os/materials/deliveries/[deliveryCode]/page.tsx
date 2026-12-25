@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -38,7 +39,7 @@ export default async function MaterialDeliveryDetailPage({
             <h1>Delivery</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -65,7 +66,7 @@ export default async function MaterialDeliveryDetailPage({
           <div className="page-header-meta">
             <span>vendor {delivery.vendorLegalName}</span>
             <span>·</span>
-            <span>received {delivery.deliveryDate}</span>
+            <span>received {showDate(delivery.deliveryDate)}</span>
             <span>·</span>
             <span>
               PO{" "}
@@ -158,7 +159,7 @@ export default async function MaterialDeliveryDetailPage({
                             </HandoffBadge>
                           </td>
                           <td className="text-xs text-ink-secondary">
-                            {l.rejectionReason ?? "—"}
+                            {humanize(l.rejectionReason) ?? "—"}
                           </td>
                         </tr>
                       ))}
@@ -207,7 +208,7 @@ export default async function MaterialDeliveryDetailPage({
                 <div className="flex justify-between gap-4 py-2 border-b border-line-soft text-sm">
                   <dt className="label">Delivered</dt>
                   <dd className="font-mono text-xs text-ink">
-                    {delivery.deliveryDate}
+                    {showDate(delivery.deliveryDate)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4 py-2 items-center text-sm">

@@ -26,7 +26,7 @@ export function RecomputeCriticalPathButton({ projectId }: { projectId: string }
       {state && (
         <span
           role="status"
-          className={`text-xs ${state.ok ? "text-ink-3" : "text-[color:var(--danger,#b42318)]"}`}
+          className={`text-xs ${state.ok ? "text-ink-3" : "text-[color:var(--danger,#A8341C)]"}`}
         >
           {state.ok ? state.message : state.error}
         </span>

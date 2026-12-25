@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -91,10 +92,10 @@ export default async function UtilityAccountDetail({
           <div className="crumb">
             <Link href="/dashboard/utilities">Utilities</Link> /{" "}
             <Link href="/dashboard/utilities/accounts">Accounts</Link> /{" "}
-            <span>{account.utilityType}</span>
+            <span>{humanize(account.utilityType)}</span>
           </div>
           <h1>
-            {account.utilityType} ·{" "}
+            {humanize(account.utilityType)} ·{" "}
             {account.villaCode ?? account.projectName ?? ""}
             {spike && (
               <em
@@ -109,7 +110,7 @@ export default async function UtilityAccountDetail({
               </em>
             )}
             {account.status !== "active" && (
-              <em className="text-terra italic"> · {account.status}</em>
+              <em className="text-terra italic"> · {humanize(account.status)}</em>
             )}
           </h1>
           <p className="page-header-meta">
@@ -218,7 +219,7 @@ export default async function UtilityAccountDetail({
                           {r.readingAt.slice(0, 16).replace("T", " ")}
                         </td>
                         <td className="text-[12px] text-ink-2">
-                          {r.readingType}
+                          {humanize(r.readingType)}
                         </td>
                         <td className="num">{r.readingValue ?? "—"}</td>
                         <td className="num">
@@ -228,7 +229,7 @@ export default async function UtilityAccountDetail({
                           )}
                         </td>
                         <td className="mono text-[10px] text-ink-4">
-                          {r.source}
+                          {humanize(r.source)}
                         </td>
                       </tr>
                     ))
@@ -268,10 +269,10 @@ export default async function UtilityAccountDetail({
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <HandoffBadge tone={REMINDER_TONES[r.status] ?? "soft"}>
-                          {r.status}
+                          {humanize(r.status)}
                         </HandoffBadge>
                         <span className="mono text-[11px] text-ink-3 tabular-nums">
-                          due {r.dueDate}
+                          due {showDate(r.dueDate)}
                         </span>
                         <span className="text-[12.5px] text-ink-2 tabular-nums">
                           {formatBalanceLabel(r.amountMinor, r.currency)}
@@ -307,7 +308,7 @@ export default async function UtilityAccountDetail({
             <dl className="flex flex-col">
               <KvRow label="Status">
                 <HandoffBadge tone={account.status === "active" ? "ok" : "soft"}>
-                  {account.status}
+                  {humanize(account.status)}
                 </HandoffBadge>
               </KvRow>
               <KvRow label="Provider">

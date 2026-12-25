@@ -13,7 +13,7 @@ export function RebuildAllProjectionsButton() {
   const [state, action] = useFormState(rebuildOwnerBookingSummariesAction, null);
   return (
     <form action={action}>
-      <Pending label="Rebuild all owner projections" busyLabel="Rebuilding…" />
+      <Pending label="Update what all owners see" busyLabel="Rebuilding…" />
       {state && state.ok && (
         <p className="text-[11px] text-success mt-1">
           Rebuilt {state.summaries ?? 0} summaries across{" "}

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge, Card } from "@/components/dashboard/primitives";
 import { listGuideSectionsAdmin } from "@/features/villa-guides/services";
@@ -28,8 +29,7 @@ export default async function SectionsList() {
           </div>
           <h1>Guide sections</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Sections shown on /stay/[token]. The villa-scoped row wins when both
-            villa- and project-scoped rows exist for the same key.
+            What guests see about the villa. A villa&apos;s own section replaces the project one.
           </p>
         </div>
         <div className="actions">
@@ -37,13 +37,13 @@ export default async function SectionsList() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Catalog · {rows.length} sections</div>
+        <h2 className="section-title">Catalog · {rows.length} sections</h2>
         {rows.length === 0 ? (
           <NoItemsYet
             entityLabel="sections"
-            description="Sections show up on the guest stay app at /stay/[token] — add your first one."
+            description="Sections appear in the guest cabinet. Add your first one."
             addHref="/dashboard/villa-guides/sections/new"
-            addLabel="+ New section"
+            addLabel="New section"
           />
         ) : (
           <Card padding="none" overflowHidden>
@@ -79,7 +79,7 @@ export default async function SectionsList() {
                     </td>
                     <td>
                       <HandoffBadge tone={r.status === "active" ? "ok" : "soft"}>
-                        {r.status}
+                        {humanize(r.status)}
                       </HandoffBadge>
                     </td>
                     <td className="text-right">

@@ -283,7 +283,7 @@ export function ResidualUnitControls({
                   setManualRows([...manualRows, { party: "arconique", percentage: "" }])
                 }
               >
-                + Add share
+                Add share
               </button>
             </div>
           ) : (
@@ -359,7 +359,7 @@ export function ResidualUnitControls({
                   ])
                 }
               >
-                + Add investor
+                Add investor
               </button>
             </div>
           )}

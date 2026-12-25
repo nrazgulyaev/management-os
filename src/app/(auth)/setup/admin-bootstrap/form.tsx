@@ -90,7 +90,7 @@ export function BootstrapForm({
         <span className="field-label">
           {requireSecret
             ? "ADMIN_BOOTSTRAP_SECRET"
-            : "ADMIN_BOOTSTRAP_SECRET (optional)"}
+            : "Setup secret (optional)"}
         </span>
         <div className="auth-field-wrap">
           <KeyRound

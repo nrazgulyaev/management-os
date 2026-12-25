@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Card, Kpi, SectionHeading } from "@/components/dashboard/primitives";
@@ -69,26 +70,22 @@ export default async function PaymentsHub() {
   return (
     <>
       <SectionHeading
-        eyebrow="Payments · providers + webhooks"
-        title={
-          <>
-            Deposits &amp; <em>envelopes</em>.
-          </>
-        }
-        subtitle="Provider configuration and idempotent webhook events. Today the manual stub records deposits as pending; admins flip them to paid to gate conversion."
+        eyebrow="Payments"
+        title="Payments"
+        subtitle="Payment providers and the events they send. Today deposits are confirmed by hand before a booking is created."
         actions={
           <>
             <Link
               href="/dashboard/payments/webhooks"
               className="btn btn-secondary btn-sm"
             >
-              Webhooks →
+              Payment events
             </Link>
             <Link
               href="/dashboard/payments/providers/new"
               className="btn btn-accent btn-sm"
             >
-              + Add connection
+              Add connection
             </Link>
           </>
         }
@@ -122,8 +119,8 @@ export default async function PaymentsHub() {
         {/* Webhook envelopes */}
         <Card padding="none" overflowHidden>
           <div className="dist-card-h px-5 pt-[18px]">
-            <h3>Webhook envelopes</h3>
-            <span className="meta">Idempotent · recent</span>
+            <h3>Payment events</h3>
+            <span className="meta">Most recent</span>
           </div>
           <table className="data">
             <thead>
@@ -137,19 +134,18 @@ export default async function PaymentsHub() {
             </thead>
             <tbody>
               {webhooks.length === 0 ? (
-                <TableEmpty colSpan={5}>No webhook events yet. Live providers post idempotent envelopes
-                    here; the manual stub never writes.</TableEmpty>
+                <TableEmpty colSpan={5}>No payment events yet. Connected providers send them here.</TableEmpty>
               ) : (
                 webhooks.map((e) => (
                   <tr key={e.id}>
-                    <td className="mono text-[12px]">{e.eventType}</td>
+                    <td className="mono text-[12px]">{humanize(e.eventType)}</td>
                     <td className="mono text-[12px]">{e.providerKey}</td>
                     <td className="mono text-[11px] text-ink-3">{e.externalEventId ?? "—"}</td>
                     <td className="mono text-[11px] text-ink-3 whitespace-nowrap">
                       {fmtTime(e.createdAt)}
                     </td>
                     <td>
-                      <Badge tone={WEBHOOK_TONE[e.status] ?? "neutral"}>{e.status}</Badge>
+                      <Badge tone={WEBHOOK_TONE[e.status] ?? "neutral"}>{humanize(e.status)}</Badge>
                     </td>
                   </tr>
                 ))
@@ -166,13 +162,12 @@ export default async function PaymentsHub() {
               href="/dashboard/payments/providers"
               className="meta hover:text-ink"
             >
-              Manage →
+              Manage
             </Link>
           </div>
           {providers.length === 0 ? (
             <p className="text-[13px] text-ink-3 mt-0">
-              No providers configured. Wire Stripe, Xendit or the manual stub to
-              start collecting payments.
+              No providers yet. Connect Stripe or Xendit, or record payments by hand.
             </p>
           ) : (
             <div className="dist-prov-list">
@@ -184,8 +179,8 @@ export default async function PaymentsHub() {
                   <span className="dist-prov-body">
                     <span className="dist-prov-name">{p.displayName}</span>
                     <span className="dist-prov-sub">
-                      {p.status === "active" ? "Active" : p.status} ·{" "}
-                      {p.mode}
+                      {p.status === "active" ? "Active" : humanize(p.status)} ·{" "}
+                      {humanize(p.mode)}
                     </span>
                   </span>
                   <Badge tone={PROVIDER_TONE[p.status] ?? "neutral"}>
@@ -201,7 +196,7 @@ export default async function PaymentsHub() {
       <p className="text-[11px] text-ink-4 mt-6 max-w-[720px]">
         Private credentials live in <code>config_private_encrypted</code> and
         never surface in any UI. Public config is in{" "}
-        <code>config_public_json</code>. Webhooks are idempotent via{" "}
+        <code>config_public_json</code>. Repeats are skipped by{" "}
         <code>UNIQUE (provider_key, external_event_id)</code>.
       </p>
     </>

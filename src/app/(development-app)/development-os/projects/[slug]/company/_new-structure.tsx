@@ -136,7 +136,7 @@ export function NewStructure({
         onClick={() => setOpen(true)}
         className="btn btn-dark btn-sm"
       >
-        + New structure
+        New structure
       </button>
     );
   }
@@ -227,7 +227,7 @@ export function NewStructure({
             onClick={() => setRows((rs) => [...rs, blankRow()])}
             className="btn btn-secondary btn-sm"
           >
-            + Add shareholder
+            Add shareholder
           </button>
         </div>
         <div className="space-y-2">

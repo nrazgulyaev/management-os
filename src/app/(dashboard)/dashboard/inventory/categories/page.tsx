@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -47,7 +48,7 @@ export default async function CategoriesPage() {
                 <TD className="font-mono text-xs">{c.key}</TD>
                 <TD>{c.defaultUnit}</TD>
                 <TD>{c.isConsumable ? "Yes" : "No"}</TD>
-                <TD><HandoffBadge tone={c.status === "active" ? "ok" : "soft"}>{c.status}</HandoffBadge></TD>
+                <TD><HandoffBadge tone={c.status === "active" ? "ok" : "soft"}>{humanize(c.status)}</HandoffBadge></TD>
                 <TD className="text-right">
                   <InventoryRowActions
                     kind="category"

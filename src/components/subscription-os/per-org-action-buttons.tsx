@@ -359,8 +359,7 @@ function CancelForm({
         />
       </label>
       <p className="text-xs text-ink-tertiary">
-        This moves the subscription to <strong>cancelling</strong>. The cron
-        will finalise to <strong>cancelled</strong> at the end of the current
+        This moves the subscription to <strong>cancelling</strong>. It will be finalised as <strong>cancelled</strong> at the end of the current
         period.
       </p>
       {err && <p className="text-xs text-danger">{err}</p>}

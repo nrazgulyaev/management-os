@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,6 +9,7 @@ import { DevelopmentShell } from "@/components/development/development-shell";
 import { getDb } from "@/lib/db/client";
 import { getWhatsappMessage } from "@/lib/development/server/whatsapp-actions";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { DataView } from "@/components/ui/data-view";
 
 export const metadata: Metadata = {
   title: "WhatsApp message · Development OS",
@@ -30,7 +32,7 @@ export default async function WhatsappMessageDetailPage({
             <h1>WhatsApp message</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -65,25 +67,24 @@ export default async function WhatsappMessageDetailPage({
       </div>
 
       <div className="mb-[18px]">
-        <div className="label mb-2.5">Header</div>
         <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-            <Field label="Provider" value={msg.provider} />
+            <Field label="Provider" value={humanize(msg.provider)} />
             <Field label="External SID" value={msg.externalMessageSid ?? "—"} />
             <Field label="From" value={msg.fromPhone} />
             <Field label="To" value={msg.toPhone} />
-            <Field label="Type" value={msg.messageType} />
-            <Field label="Status" value={msg.status} />
+            <Field label="Type" value={humanize(msg.messageType)} />
+            <Field label="Status" value={humanize(msg.status)} />
             <Field
               label="Occurred at"
-              value={msg.occurredAt.toISOString().slice(0, 19).replace("T", " ")}
+              value={showMoment(msg.occurredAt)}
             />
             <Field
               label="Status updated"
-              value={msg.statusUpdatedAt.toISOString().slice(0, 19).replace("T", " ")}
+              value={showMoment(msg.statusUpdatedAt)}
             />
             {msg.failureReason && (
-              <Field label="Failure reason" value={msg.failureReason} />
+              <Field label="Failure reason" value={humanize(msg.failureReason)} />
             )}
           </div>
         </Card>
@@ -91,7 +92,7 @@ export default async function WhatsappMessageDetailPage({
 
       {msg.body && (
         <div className="mb-[18px]">
-          <div className="label mb-2.5">Body</div>
+          <h2 className="section-title">Body</h2>
           <Card padding="default">
             <div className="whitespace-pre-wrap text-sm">{msg.body}</div>
           </Card>
@@ -100,13 +101,13 @@ export default async function WhatsappMessageDetailPage({
 
       {msg.voiceTranscript && (
         <div className="mb-[18px]">
-          <div className="label mb-2.5">Voice</div>
+          <h2 className="section-title">Voice</h2>
           <Card padding="default">
             <p className="whitespace-pre-wrap text-sm">{msg.voiceTranscript}</p>
             <p className="text-[11px] text-ink-tertiary mt-2">
               Language: {msg.voiceTranscriptLanguage ?? "?"}
               {msg.voiceTranscribedAt
-                ? ` · Transcribed ${msg.voiceTranscribedAt.toISOString().slice(0, 19).replace("T", " ")}`
+                ? ` · Transcribed ${showMoment(msg.voiceTranscribedAt)}`
                 : ""}
             </p>
           </Card>
@@ -115,7 +116,7 @@ export default async function WhatsappMessageDetailPage({
 
       {msg.mediaUrls && msg.mediaUrls.length > 0 && (
         <div className="mb-[18px]">
-          <div className="label mb-2.5">Media</div>
+          <h2 className="section-title">Media</h2>
           <Card padding="default">
             <ul className="space-y-1 text-xs">
               {msg.mediaUrls.map((u, i) => (
@@ -137,12 +138,10 @@ export default async function WhatsappMessageDetailPage({
 
       {msg.templateName && (
         <div className="mb-[18px]">
-          <div className="label mb-2.5">Template</div>
+          <h2 className="section-title">Template</h2>
           <Card padding="default">
             {msg.templateVariables != null && (
-              <pre className="text-xs bg-muted/30 p-3 rounded overflow-x-auto whitespace-pre-wrap break-all">
-                {JSON.stringify(msg.templateVariables, null, 2)}
-              </pre>
+              <DataView value={msg.templateVariables} />
             )}
           </Card>
         </div>
@@ -150,7 +149,7 @@ export default async function WhatsappMessageDetailPage({
 
       {(msg.createdSiteReportId || msg.createdInvestorQaId || msg.deliveryLogId) && (
         <div className="mb-[18px]">
-          <div className="label mb-2.5">Linked</div>
+          <h2 className="section-title">Linked</h2>
           <Card padding="default">
             <ul className="text-sm space-y-1">
               {msg.createdSiteReportId && (
@@ -184,11 +183,9 @@ export default async function WhatsappMessageDetailPage({
 
       {msg.webhookRawPayload != null && (
         <div className="mb-[18px]">
-          <div className="label mb-2.5">Audit</div>
+          <h2 className="section-title">Audit</h2>
           <Card padding="default">
-            <pre className="text-xs bg-muted/30 p-3 rounded overflow-x-auto whitespace-pre-wrap break-all">
-              {JSON.stringify(msg.webhookRawPayload, null, 2)}
-            </pre>
+            <DataView value={msg.webhookRawPayload} />
             <p className="text-[11px] text-ink-tertiary mt-2">
               Signature verified:{" "}
               {msg.webhookSignatureVerified === true

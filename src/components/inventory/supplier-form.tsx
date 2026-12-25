@@ -38,7 +38,7 @@ export function SupplierForm({ cancelHref }: { cancelHref: string }) {
         <Field label="Name" required error={errs.name?.[0]}>
           <input name="name" required className={inputCls} placeholder="Bali Linen Co." />
         </Field>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Type">
             <select name="supplierType" defaultValue="general" className={selectCls}>
               <option value="general">General</option>
@@ -56,15 +56,15 @@ export function SupplierForm({ cancelHref }: { cancelHref: string }) {
           </Field>
           <Field label="Country"><input name="country" className={inputCls} /></Field>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Contact name"><input name="contactName" className={inputCls} /></Field>
           <Field label="Email"><input type="email" name="email" className={inputCls} /></Field>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Phone"><input name="phone" className={inputCls} /></Field>
           <Field label="WhatsApp"><input name="whatsapp" className={inputCls} /></Field>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Currency"><input name="currency" maxLength={3} className={inputCls + " uppercase"} placeholder="USD" /></Field>
           <Field label="Payment terms"><input name="paymentTerms" className={inputCls} placeholder="Net 30" /></Field>
         </div>

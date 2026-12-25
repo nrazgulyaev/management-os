@@ -273,7 +273,7 @@ function StepEditor({
   const [sid, setSid] = useState(step?.whatsappContentSid ?? "");
   const unknown = unknownPlaceholders(`${subject} ${body}`);
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-ink/30 bg-muted/30 p-4">
+    <div className="flex flex-col gap-3 rounded-md border border-accent/30 bg-muted/30 p-4">
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Channel">
           <select className={`${selectCls} w-[140px]`} value={channel} onChange={(e) => setChannel(e.target.value as "whatsapp" | "email")}>
@@ -623,7 +623,7 @@ export function LeadNurturePanel({
               </Button>
             </div>
           ) : sequences.length === 0 ? (
-            <Link href="/development-os/sales/nurture" className="text-[12px] text-ink underline underline-offset-2">Create a follow-up sequence →</Link>
+            <Link href="/development-os/sales/nurture" className="text-[12px] text-ink underline underline-offset-2">Create a follow-up sequence</Link>
           ) : null}
           {enrollments.some((e) => e.status !== "active") ? (
             <div className="text-[11px] text-ink-3">

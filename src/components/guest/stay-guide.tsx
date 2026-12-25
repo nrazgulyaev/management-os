@@ -60,7 +60,7 @@ export function StayGuide() {
               type="button"
               className="mt-auto text-sm text-ink underline-offset-4 hover:underline self-start"
             >
-              {c.cta} →
+              {c.cta}
             </button>
           </article>
         );

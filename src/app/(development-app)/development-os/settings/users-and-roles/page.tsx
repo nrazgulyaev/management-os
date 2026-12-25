@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
@@ -45,7 +46,7 @@ export default async function UsersAndRolesAdminPage() {
             <h1>Users &amp; roles</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -129,7 +130,7 @@ export default async function UsersAndRolesAdminPage() {
         </div>
       )}
       <div>
-        <div className="label mb-2.5">Active grants</div>
+        <h2 className="section-title">Active grants</h2>
         {rows.length === 0 ? (
           <Card padding="default">
             <EmptyState
@@ -155,12 +156,12 @@ export default async function UsersAndRolesAdminPage() {
                   <tr key={r.role_id}>
                     <td className="row-title">{r.user_email}</td>
                     <td className="mono text-[12px]">{r.role_key}</td>
-                    <td className="text-[12px]">{r.scope}</td>
+                    <td className="text-[12px]">{humanize(r.scope)}</td>
                     <td>
                       {r.is_primary && <HandoffBadge tone="ok">primary</HandoffBadge>}
                     </td>
                     <td className="text-[12px] text-ink-3">
-                      {new Date(r.granted_at).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                      {showDate(r.granted_at)}
                     </td>
                     <td className="text-right">
                       <RevokeRoleButton roleId={r.role_id} />

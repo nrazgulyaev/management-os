@@ -54,7 +54,7 @@ export function NoItemsYet({
     (addHref ? (
       <Link
         href={addHref}
-        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90"
+        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90"
       >
         <Plus className="w-4 h-4" />
         {addLabel ?? `Add ${entityLabel.replace(/s$/, "")}`}
@@ -143,7 +143,7 @@ export function ConfigurationRequired({
       action={
         <Link
           href={ctaHref}
-          className="inline-flex items-center px-4 py-2 rounded-sm bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90"
+          className="inline-flex items-center px-4 py-2 rounded-sm bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90"
         >
           {ctaLabel}
         </Link>

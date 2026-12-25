@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -50,7 +51,7 @@ export default async function DamageReportsPage() {
               <li key={r.id} className="p-5 flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <HandoffBadge tone="soft">{r.severity}</HandoffBadge>
+                    <HandoffBadge tone="soft">{humanize(r.severity)}</HandoffBadge>
                     <HandoffBadge tone="ink">{r.status.replace(/_/g, " ")}</HandoffBadge>
                     {r.ownerChargeable && <HandoffBadge tone="warn">Owner chargeable</HandoffBadge>}
                     {r.guestChargeable && <HandoffBadge tone="danger">Guest chargeable</HandoffBadge>}

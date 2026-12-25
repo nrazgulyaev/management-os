@@ -24,7 +24,7 @@ export default async function NewPurchaseRequestPage() {
             <h1>New purchase request</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }

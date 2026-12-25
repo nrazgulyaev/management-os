@@ -1,6 +1,6 @@
+import { StaffHero } from "@/components/dashboard/staff-hero";
 import Link from "next/link";
 import {
-  SectionHeading,
   Card,
   HandoffBadge,
 } from "@/components/dashboard/primitives";
@@ -79,26 +79,15 @@ export default async function QsPage() {
 
   return (
     <>
-      <SectionHeading
-        eyebrow="QS · variance review queue"
-        title={
-          <>
-            Variance review ·{" "}
-            <span className="text-amber">QS sign-off queue.</span>
-          </>
-        }
-        subtitle="Lines crossing 5% drift surface here for QS approval. Per-project BOQ tables live under /development-os/projects/<slug>/boq; import a new revision via the wizard."
-        actions={
-          <>
-            <Link href="/development-os/cabinets/qs/import" className="btn btn-amber btn-sm">
-              + Import BOQ
-            </Link>
-            <Link href="/development-os/boq" className="btn btn-dark btn-sm">
-              Open full BOQ
-            </Link>
-            <Link href="/development-os/boq/quick-entry" className="btn btn-dark btn-sm">
-              Quick entry
-            </Link>
+      <StaffHero
+        photo="project-aerial"
+        lead={"Cost lines that moved more than 5% wait for your approval here."}
+        actions={[
+          { href: "/development-os/cabinets/qs/import", label: "Import a cost plan" },
+          { href: "/development-os/boq", label: "Full cost plan" },
+          { href: "/development-os/boq/quick-entry", label: "Quick entry" },
+        ]}
+        extraActions={
             <QsToolbar
               revisions={revisions.map((r) => ({
                 documentId: r.documentId,
@@ -109,14 +98,13 @@ export default async function QsPage() {
                 currency: r.currency,
               }))}
             />
-          </>
         }
       />
 
       {/* WP rollup strip — live boq_sections subtotal_minor */}
       {wpRollup.length === 0 ? (
         <Card className="p-5 mb-[18px]">
-          <p className="text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No work-package sections yet. Create or import a BOQ to see the
             rollup strip here.
           </p>
@@ -125,7 +113,7 @@ export default async function QsPage() {
         <div
           className="grid gap-0 border border-line rounded-[14px] overflow-hidden mb-[18px]"
           style={{
-            gridTemplateColumns: `repeat(${Math.min(wpRollup.length, 6)}, 1fr)`,
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))",
           }}
         >
           {wpRollup.slice(0, 6).map((wp, i, arr) => (
@@ -243,10 +231,8 @@ export default async function QsPage() {
           </Link>
         </div>
         {varianceLines.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
-            No actuals recorded against BOQ lines yet. As deliveries and
-            installs post to boq_actuals, the variance-detector agent rolls
-            them up here and flags any line crossing 5% drift for QS sign-off.
+          <p className="empty-note">
+            No actual costs yet. As deliveries are recorded, lines that differ from the plan by more than 5% appear here for sign-off.
           </p>
         ) : (
           <div className="p-4 flex flex-col gap-2.5">
@@ -299,7 +285,7 @@ export default async function QsPage() {
       </h2>
       <Card padding="none" overflowHidden>
         {rfqMatrix.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic">
+          <p className="empty-note">
             No active RFQs. Quotations land here when vendors respond to an open
             purchase request.
           </p>

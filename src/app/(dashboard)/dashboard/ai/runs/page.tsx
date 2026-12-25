@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { listAssistantRuns } from "@/features/ai/operations-copilot/service";
@@ -55,7 +56,7 @@ export default async function AIRunsPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Runs</div>
+        <h2 className="section-title">Runs</h2>
         {runs.length === 0 ? (
           <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
             No runs yet.
@@ -83,7 +84,7 @@ export default async function AIRunsPage({
                     <td className="row-title">{r.assistantKey}</td>
                     <td>
                       <HandoffBadge tone={STATUS_TONES[r.status] ?? "soft"}>
-                        {r.status}
+                        {humanize(r.status)}
                       </HandoffBadge>
                     </td>
                     <td className="text-ink-tertiary text-xs">
@@ -100,7 +101,7 @@ export default async function AIRunsPage({
                         href={`/dashboard/ai/runs/${r.id}`}
                         className="text-xs text-ink hover:underline underline-offset-4"
                       >
-                        Detail →
+                        Detail
                       </Link>
                     </td>
                   </tr>

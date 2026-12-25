@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -67,7 +68,7 @@ export default async function GlobalQuotationsListPage() {
             <h1>Quotations</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -83,9 +84,7 @@ export default async function GlobalQuotationsListPage() {
           </div>
           <h1>Quotations</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Procurement manager&apos;s global view across all purchase requests.
-            Side-by-side comparison happens at
-            /procurement/quotation-comparison/[requestCode].
+            All supplier quotes across purchase requests. Open a request to compare them side by side.
           </p>
         </div>
         <div className="actions">
@@ -115,7 +114,7 @@ export default async function GlobalQuotationsListPage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Catalog</div>
+          <h2 className="section-title">Full list</h2>
           <table className="data">
             <thead>
               <tr>
@@ -145,11 +144,11 @@ export default async function GlobalQuotationsListPage() {
                     {(Number(q.totalAmountMinor) / 100).toLocaleString()}{" "}
                     {q.currency}
                   </td>
-                  <td className="text-xs">{q.validityUntil ?? "—"}</td>
-                  <td className="text-xs">{q.deliveryEstimatedDate ?? "—"}</td>
+                  <td className="text-xs">{showDate(q.validityUntil)}</td>
+                  <td className="text-xs">{showDate(q.deliveryEstimatedDate)}</td>
                   <td>
                     <HandoffBadge tone={STATUS_TONE[q.status] ?? "soft"}>
-                      {q.status}
+                      {humanize(q.status)}
                     </HandoffBadge>
                   </td>
                 </tr>

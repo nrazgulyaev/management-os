@@ -50,7 +50,7 @@ export function AdminQueueNotificationForm({
       <input type="hidden" name="holdId" value={holdId} />
       <input
         name="notificationKey"
-        placeholder="notification_key (e.g. concierge_message)"
+        placeholder="Notification (e.g. concierge_message)"
         className="rounded-md border border-line-soft bg-surface px-3 py-2 text-sm"
         defaultValue="concierge_message"
         required

@@ -93,19 +93,16 @@ export default async function ReinvestPage() {
         <header>
           <Link
             href="/investor-portal/dashboard"
-            className="mb-3 inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-tertiary transition-colors hover:text-ink"
+            className="mb-3 inline-flex items-center gap-1 text-[13px] text-ink-tertiary transition-colors hover:text-ink"
           >
             <ArrowLeft className="h-3 w-3" strokeWidth={1.75} />
             {strings.navDashboard}
           </Link>
-          <div className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-ink-4">
-            Wallet
-          </div>
-          <h1 className="mt-1.5 font-display text-[29px] font-medium leading-none tracking-[-0.02em] text-ink">
+          <h1 className="portal-title mt-2">
             Reinvest
           </h1>
           <p className="mt-1.5 text-[13.5px] text-ink-3">
-            Move cash from one of your existing commitments into another
+            Move cash from one of your existing commitments into another{" "}
             {brandName} project. Operator review + execution required.
           </p>
         </header>

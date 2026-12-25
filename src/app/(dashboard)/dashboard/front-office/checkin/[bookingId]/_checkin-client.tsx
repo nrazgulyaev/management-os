@@ -1,5 +1,6 @@
 "use client";
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { IdOcrPreview, type OcrPayload } from "@/components/front-office/id-ocr-preview";
@@ -123,7 +124,7 @@ export function CheckinClient({
           <div className="rounded-[var(--r-md)] border border-line-soft bg-cream-warm p-3 text-sm">
             <div className="font-medium text-ink">{booking.guestName}</div>
             <div className="text-ink-3">
-              {booking.villaName} · {booking.checkIn} → {booking.checkOut} · {booking.pax}
+              {booking.villaName} · {showDate(booking.checkIn)} → {showDate(booking.checkOut)} · {booking.pax}
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm">

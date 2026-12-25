@@ -45,7 +45,7 @@ export function AddGuestButton({ bookingId }: { bookingId: string }) {
         className="btn btn-secondary btn-sm"
         onClick={() => setOpen(true)}
       >
-        + Add guest
+        Add guest
       </button>
       <Modal open={open} onOpenChange={handleOpen} size="md">
         <ModalHeader

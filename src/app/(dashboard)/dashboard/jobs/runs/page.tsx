@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, Kpi } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -44,7 +45,7 @@ export default async function JobRunsPage({
           </div>
           <h1>Job runs</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Every cron + manual run with status, duration, summary.
+            Every run with its result and duration.
           </p>
         </div>
         <div className="actions">
@@ -122,7 +123,7 @@ export default async function JobRunsPage({
                     </Link>
                   </td>
                   <td>
-                    <span className="badge">{r.triggerType}</span>
+                    <span className="badge">{humanize(r.triggerType)}</span>
                   </td>
                   <td>
                     <JobStatusPill status={r.status} />

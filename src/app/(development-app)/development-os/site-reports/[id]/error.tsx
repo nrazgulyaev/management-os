@@ -43,7 +43,7 @@ export default function SiteReportDetailError({
       <div className="flex items-center gap-2 mt-2">
         <button
           onClick={reset}
-          className="rounded-md bg-ink px-4 py-2 text-sm text-ink-inverse hover:bg-ink/90"
+          className="rounded-md bg-accent px-4 py-2 text-sm text-ink-inverse hover:bg-accent/90"
         >
           Try again
         </button>

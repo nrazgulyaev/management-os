@@ -104,7 +104,7 @@ export function WifiForm({
               className={inputCls}
             />
           </Field>
-          <Field label="Password — encrypted at rest (AES-256-GCM)">
+          <Field label="Password (stored encrypted)">
             <input
               type="password"
               name="displayPassword"

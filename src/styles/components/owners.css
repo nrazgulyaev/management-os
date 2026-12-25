@@ -15,10 +15,10 @@
   display: inline-flex; align-items: center; gap: 6px;
   padding: 2px 9px 2px 5px;
   border-radius: var(--r-pill, 999px);
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 [data-product] .tier-ring .ring {
   width: 12px; height: 12px;
@@ -53,10 +53,10 @@
   display: inline-flex; align-items: center; gap: 6px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   border: 1px solid transparent;
 }
 [data-product] .risk-pill .dot {
@@ -103,10 +103,10 @@
 [data-product] .portal-dot.invited .dot { background: var(--gold, var(--warn)); }
 [data-product] .portal-dot.not-invited .dot { background: var(--line-strong, var(--line)); }
 [data-product] .portal-dot .lbl {
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 /* Mock colours the label to match the dot for active/invited. */
@@ -140,10 +140,10 @@
   border-color: color-mix(in oklab, var(--gold, var(--warn)) 30%, transparent);
 }
 [data-product] .insight-card .ic-eyebrow {
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--accent);
   display: inline-flex; align-items: center; gap: 6px;
 }
@@ -164,10 +164,10 @@
 }
 [data-product] .insight-card .ic-meta {
   margin-top: 10px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-4);
 }
 [data-product] .insight-card .ic-actions {
@@ -188,7 +188,7 @@
 [data-product] .villa-mini:hover { border-color: var(--ink-2); }
 [data-product] .villa-mini .vm-code {
   font-family: var(--mono-font), monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink);
   font-weight: 500;
 }
@@ -196,7 +196,7 @@
 [data-product] .villa-mini .vm-name { font-size: 13px; color: var(--ink); }
 [data-product] .villa-mini .vm-meta {
   font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.06em;
   margin-top: 1px;
@@ -210,11 +210,11 @@
   color: var(--ink);
 }
 [data-product] .villa-mini .vm-stat .label {
-  font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   color: var(--ink-3);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 /* =============================================================
@@ -290,28 +290,28 @@
 [data-product] .oi-risk-row .nm .meta {
   display: block;
   font-family: var(--mono-font), monospace;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-4, var(--ink-3));
   margin-top: 1px;
   font-weight: 400;
   letter-spacing: 0.04em;
 }
 [data-product] .oi-risk-row .grade {
-  font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   padding: 2px 0;
   border-radius: 3px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   text-align: center;
 }
-[data-product] .oi-risk-row .grade.a { background: var(--ink); color: var(--cream-warm, var(--paper)); }
+[data-product] .oi-risk-row .grade.a { background: var(--accent); color: var(--cream-warm, var(--paper)); }
 [data-product] .oi-risk-row .grade.b { background: color-mix(in oklab, var(--terra, var(--accent)) 18%, transparent); color: var(--terra, var(--accent)); }
 [data-product] .oi-risk-row .grade.c { background: var(--cream-deep, var(--bg-3)); color: var(--ink-3); }
 [data-product] .oi-risk-row .grade.d { background: color-mix(in oklab, var(--danger, var(--warn)) 16%, transparent); color: var(--danger, var(--warn)); }
 [data-product] .oi-risk-row .risk {
   font-family: var(--mono-font), monospace;
-  font-size: 11px;
+  font-size: 12px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -320,9 +320,9 @@
 [data-product] .oi-risk-row .risk.low  { color: var(--ok); }
 [data-product] .oi-risk-row .risk .sub {
   display: block;
-  font-size: 9.5px;
+  font-size: 12.5px;
   color: var(--ink-4, var(--ink-3));
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 

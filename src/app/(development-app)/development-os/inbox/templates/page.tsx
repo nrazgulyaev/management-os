@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -25,7 +26,7 @@ export default async function TemplatesPage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -63,17 +64,15 @@ export default async function TemplatesPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Create template</div>
+        <h2 className="section-title">Create template</h2>
         <p className="text-[13px] text-ink-3 mt-0 mb-2.5 max-w-[680px]">
-          Channels: comma-separated (whatsapp, telegram, instagram,
-          facebook_messenger, email, sms). Content per channel: JSON object
-          keyed by channel. The code is lower-cased automatically.
+          Channels separated by commas (whatsapp, telegram, instagram, facebook_messenger, email, sms), with the text for each channel. The code is saved in lower case.
         </p>
         <TemplateCreateForm />
       </div>
 
       <div>
-        <div className="label mb-2.5">Existing templates</div>
+        <h2 className="section-title">Existing templates</h2>
         {templates.length === 0 ? (
           <EmptyState
             title="No templates yet"
@@ -109,7 +108,7 @@ export default async function TemplatesPage() {
                         <HandoffBadge
                           tone={t.status === "active" ? "ok" : "soft"}
                         >
-                          {t.status}
+                          {humanize(t.status)}
                         </HandoffBadge>
                       </td>
                       <td className="text-right">

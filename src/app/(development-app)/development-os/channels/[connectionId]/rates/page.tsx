@@ -33,7 +33,7 @@ export default async function RateManagementPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -86,7 +86,7 @@ export default async function RateManagementPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Calendar</div>
+        <h2 className="section-title">Calendar</h2>
         <RateCalendar
           connectionId={connectionId}
           channelLabel={CHANNEL_LABELS[channel]}

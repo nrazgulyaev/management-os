@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
@@ -114,14 +115,14 @@ export default async function DistributionsPage({
         <EmptyState
           title="Distributions need the database"
           description="Database connection not configured. Contact support."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       )}
 
       {db && (
         <>
           <div>
-            <div className="label mb-2.5">Snapshot</div>
+            <h2 className="section-title">At a glance</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <Kpi
                 label="Pending execution"
@@ -199,9 +200,9 @@ export default async function DistributionsPage({
               )}
             </form>
 
-            <div className="label mb-2.5">
+            <h2 className="section-title">
               All distributions · {filtered.length} shown
-            </div>
+            </h2>
             {distributions.length === 0 ? (
               <EmptyState
                 title="No distributions yet"
@@ -261,9 +262,9 @@ export default async function DistributionsPage({
                         {d.triggerReason.replace(/_/g, " ")}
                       </TD>
                       <TD className="text-xs">
-                        {new Date(d.declaredAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                        {showDate(d.declaredAt)}
                       </TD>
-                      <TD className="text-xs">{d.effectiveDate}</TD>
+                      <TD className="text-xs">{showDate(d.effectiveDate)}</TD>
                       <TDNum>{d.allocationCount}</TDNum>
                       <TD>
                         <HandoffBadge

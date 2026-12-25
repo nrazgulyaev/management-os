@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -64,7 +65,7 @@ export default async function DisputeThreadPage({
           <Field label="Reason" value={t.reasonLabel} />
         </div>
         <div className="mt-4 flex items-center gap-2">
-          <HandoffBadge tone={resolved ? "soft" : "gold"}>{t.threadStatus}</HandoffBadge>
+          <HandoffBadge tone={resolved ? "soft" : "gold"}>{humanize(t.threadStatus)}</HandoffBadge>
           <span className="text-xs text-ink-tertiary">
             Owner-state: {t.ownerState}
             {!resolved && " · payout paused"}
@@ -77,7 +78,7 @@ export default async function DisputeThreadPage({
         <h3 className="text-sm font-medium text-ink mb-3">Conversation</h3>
         <div className="flex flex-col gap-3">
           {t.messages.length === 0 ? (
-            <p className="text-sm text-ink-tertiary italic">No messages yet.</p>
+            <p className="empty-note">No messages yet.</p>
           ) : (
             t.messages.map((m) => {
               const mine = m.actorKind === "mgmt_staff";

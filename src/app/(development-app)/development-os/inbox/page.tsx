@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -113,7 +114,7 @@ export default async function MessagingInboxPage({
         />
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </>
     );
@@ -141,11 +142,7 @@ export default async function MessagingInboxPage({
     <>
       <SectionHeading
         eyebrow="growth · omnichannel messaging"
-        title={
-          <>
-            Every conversation, <span className="text-amber italic">one view</span>.
-          </>
-        }
+        title="Inbox"
         subtitle="WhatsApp, Telegram, Instagram, Messenger, Email and SMS in a single thread list. Templates and auto-response rules from the side actions."
         actions={
           <>
@@ -187,7 +184,7 @@ export default async function MessagingInboxPage({
         />
         <Kpi
           label="Status filter"
-          value={status ? status : "all"}
+          value={status ? humanize(status) : "all"}
           sub={unreadOnly ? "unread only" : "all threads"}
         />
       </div>
@@ -201,7 +198,7 @@ export default async function MessagingInboxPage({
           className={
             "chip" +
             (!channel
-              ? " bg-carbon text-[var(--inverted-fg)] border-[var(--carbon)]"
+              ? " bg-accent text-[var(--inverted-fg)] border-[var(--carbon)]"
               : "")
           }
         >
@@ -215,7 +212,7 @@ export default async function MessagingInboxPage({
             className={
               "chip" +
               (channel === c
-                ? " bg-carbon text-[var(--inverted-fg)] border-[var(--carbon)]"
+                ? " bg-accent text-[var(--inverted-fg)] border-[var(--carbon)]"
                 : "")
             }
           >
@@ -233,7 +230,7 @@ export default async function MessagingInboxPage({
           className={
             "chip" +
             (unreadOnly
-              ? " bg-carbon text-[var(--inverted-fg)] border-[var(--carbon)]"
+              ? " bg-accent text-[var(--inverted-fg)] border-[var(--carbon)]"
               : "")
           }
         >
@@ -243,7 +240,7 @@ export default async function MessagingInboxPage({
         <form
           method="GET"
           action="/development-os/inbox"
-          className="ml-auto flex items-center gap-2"
+          className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0"
           data-testid="messaging-inbox-filter-form"
         >
           {channel && <input type="hidden" name="channel" value={channel} />}
@@ -288,7 +285,7 @@ export default async function MessagingInboxPage({
         {threads.length === 0 ? (
           <EmptyState
             title="No conversations yet"
-            description="Threads appear when a connected channel receives a message. Connect WhatsApp in Settings → WhatsApp, then point the provider's webhook at /api/webhooks/messaging/whatsapp. Clear filters to widen the view."
+            description="Conversations appear when a connected channel receives a message. Connect WhatsApp in Settings, or clear the filters to see more."
           />
         ) : (
           <div>
@@ -317,12 +314,10 @@ export default async function MessagingInboxPage({
                         ? CHANNEL_LABELS[t.primaryChannel as MessagingChannel] ??
                           t.primaryChannel
                         : "—"}{" "}
-                      · {t.status} · {t.totalMessages} msg
+                      · {humanize(t.status)} · {t.totalMessages} msg
                       {t.lastMessageAt
-                        ? ` · ${new Date(t.lastMessageAt)
-                            .toISOString()
-                            .slice(0, 16)
-                            .replace("T", " ")}`
+                        ? ` · ${showMoment(new Date(t.lastMessageAt)
+                            )}`
                         : ""}
                     </span>
                   </span>

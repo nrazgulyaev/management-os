@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -50,7 +51,7 @@ export default async function InvestorRequestsInboxPage({
             <h1>Investor requests</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -125,9 +126,9 @@ export default async function InvestorRequestsInboxPage({
               );
             })}
           </div>
-          <div className="label mb-2.5">
+          <h2 className="section-title">
             Inbox · {visible.length} shown
-          </div>
+          </h2>
           {visible.length === 0 ? (
             <EmptyState
               title="Nothing in this view"
@@ -156,7 +157,7 @@ export default async function InvestorRequestsInboxPage({
                       {r.requestCode}
                     </Link>
                   </td>
-                  <td className="text-xs">{r.requestType}</td>
+                  <td className="text-xs">{humanize(r.requestType)}</td>
                   <td className="text-xs">
                     {r.investorCode ? (
                       <Link
@@ -177,11 +178,11 @@ export default async function InvestorRequestsInboxPage({
                   </td>
                   <td>
                     <HandoffBadge tone={STATUS_TONE[r.status] ?? "soft"}>
-                      {r.status}
+                      {humanize(r.status)}
                     </HandoffBadge>
                   </td>
                   <td className="text-xs">
-                    {new Date(r.submittedAt).toISOString().slice(0, 16).replace("T", " ")}
+                    {showMoment(r.submittedAt)}
                   </td>
                 </tr>
               ))}

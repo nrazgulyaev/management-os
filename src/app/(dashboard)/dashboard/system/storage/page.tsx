@@ -26,15 +26,13 @@ export default async function StorageOverviewPage() {
           </div>
           <h1>Storage health overview</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Every Supabase Storage bucket the app uses ({buckets.length}), its
-            expected privacy, and whether it actually exists in Supabase right
-            now.
+            Every storage folder the app uses ({buckets.length}), whether it should be private, and whether it exists right now.
           </p>
         </div>
       </div>
 
       <div>
-        <div className="label mb-2.5">Bucket inventory</div>
+        <h2 className="section-title">Bucket inventory</h2>
         {health.ok ? (
           <p className="text-[13px] mb-2.5 max-w-[680px]">
             {health.missing.length === 0 && health.misconfigured.length === 0 ? (
@@ -62,7 +60,7 @@ export default async function StorageOverviewPage() {
           <THead>
             <TR>
               <TH>Bucket</TH>
-              <TH>In Supabase</TH>
+              <TH>Exists</TH>
               <TH>Privacy</TH>
               <TH>Used by</TH>
               <TH>Max size</TH>
@@ -99,7 +97,7 @@ export default async function StorageOverviewPage() {
                 </TD>
                 <TD>
                   {b.hasCleanupCron ? (
-                    <HandoffBadge tone="ok">cron</HandoffBadge>
+                    <HandoffBadge tone="ok">Scheduled job</HandoffBadge>
                   ) : (
                     <HandoffBadge tone="soft">manual</HandoffBadge>
                   )}
@@ -132,7 +130,7 @@ export default async function StorageOverviewPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Operator runbook</div>
+        <h2 className="section-title">Operator runbook</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           When a bucket is misconfigured, follow these steps.
         </p>
@@ -156,9 +154,8 @@ export default async function StorageOverviewPage() {
             <code className="font-mono text-xs">guest-request-attachments</code>.
           </li>
           <li>
-            For <code className="font-mono text-xs">task-attachments</code>,
-            verify in Supabase Studio → Storage that the bucket is{" "}
-            <strong>private</strong> and that the RLS policies on{" "}
+            For <code className="font-mono text-xs">task-attachments</code>, check in Supabase, Storage, that the folder is{" "}
+            <strong>private</strong> and that its access rules{" "}
             <code className="font-mono text-xs">storage.objects</code> only
             allow the service role to read/write.
           </li>
@@ -170,7 +167,7 @@ export default async function StorageOverviewPage() {
             >
               /dashboard/system/deployment
             </Link>{" "}
-            for the broader env + production-gate readiness signal.
+            for all settings needed before release.
           </li>
         </ol>
       </div>

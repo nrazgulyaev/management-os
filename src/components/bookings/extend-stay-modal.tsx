@@ -1,5 +1,6 @@
 "use client";
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 import { Modal, ModalHeader, ModalBody, ModalFooter } from "@/components/ui/modal";
 
@@ -62,7 +63,7 @@ export function ExtendStayModal({ open, onOpenChange, booking, onSubmit }: Exten
         }
         glyphTone="accent"
         title="Extend stay"
-        description={booking ? `${booking.code} · currently checking out ${booking.checkOut}` : ""}
+        description={booking ? `${booking.code} · currently checking out ${showDate(booking.checkOut)}` : ""}
         onClose={() => onOpenChange(false)}
       />
       <ModalBody>

@@ -183,7 +183,7 @@ export function PatrolTimeline({
             href={moreHref}
             className="hover:text-ink hover:underline underline-offset-4"
           >
-            {hidden} more event{hidden === 1 ? "" : "s"} →
+            {hidden} more event{hidden === 1 ? "" : "s"}
           </Link>
         </footer>
       )}

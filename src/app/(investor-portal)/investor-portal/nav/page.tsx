@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { redirect } from "next/navigation";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -23,17 +24,15 @@ export default async function NavPage() {
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow="Investor portal · NAV"
         title="NAV · your share"
         subtitle="Quarter-end snapshots of net asset value, weighted by your commitment in each project."
       />
       <Card style={{ padding: 20 }}>
-        <div className="label">Trend</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="portal-h2">
           Per quarter
         </h2>
         {series.length === 0 ? (
-          <p className="text-sm text-ink-tertiary italic">No NAV snapshots yet.</p>
+          <p className="empty-note">No NAV snapshots yet.</p>
         ) : (
           <>
             <div className="flex items-end gap-2 h-40">
@@ -68,7 +67,7 @@ export default async function NavPage() {
               <TBody>
                 {[...series].reverse().map((p) => (
                   <TR key={p.quarterEndDate}>
-                    <TD className="font-mono text-sm">{p.quarterEndDate}</TD>
+                    <TD className="font-mono text-sm">{showDate(p.quarterEndDate)}</TD>
                     <TD>{p.quarterLabel}</TD>
                     <TD className="text-right font-mono tabular-nums text-ink">
                       {fmtUsd(p.totalNavUsdMinor)}

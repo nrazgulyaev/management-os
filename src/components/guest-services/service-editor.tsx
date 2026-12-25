@@ -148,7 +148,7 @@ export function ServiceEditorForm({
         />
       </Field>
 
-      <Field label="Base price (minor units, e.g. 5000 = $50.00)">
+      <Field label="Base price (in cents, 5000 = $50.00)">
         <input
           name="basePriceMinor"
           type="number"
@@ -293,7 +293,7 @@ export function ServiceEditorForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-10 px-5 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90 transition-colors"
+          className="h-10 px-5 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90 transition-colors"
         >
           {service ? "Save changes" : "Create service"}
         </button>

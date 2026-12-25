@@ -35,7 +35,7 @@ export default async function SalesFunnelPage() {
       </div>
       {stages.length === 0 ? (
         <div>
-          <div className="label mb-2.5">Funnel</div>
+          <h2 className="section-title">Funnel</h2>
           <EmptyState
             title="No active leads yet"
             description="Add leads to the Sales pipeline to populate the funnel."
@@ -44,13 +44,13 @@ export default async function SalesFunnelPage() {
       ) : (
         <>
           <div>
-            <div className="label mb-2.5">Funnel</div>
+            <h2 className="section-title">Funnel</h2>
             <Card padding="default" className="overflow-x-auto">
               <div dangerouslySetInnerHTML={{ __html: svg }} />
             </Card>
           </div>
           <div className="mt-[18px]">
-            <div className="label mb-2.5">Conversion table</div>
+            <h2 className="section-title">Conversion table</h2>
             <Card padding="none" overflowHidden>
               <table className="data">
                 <thead>

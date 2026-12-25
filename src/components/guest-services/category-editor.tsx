@@ -75,7 +75,7 @@ export function CategoryEditorForm({
       <div className="md:col-span-2 flex items-center gap-3 mt-2">
         <button
           type="submit"
-          className="h-10 px-5 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90 transition-colors"
+          className="h-10 px-5 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90 transition-colors"
         >
           {category ? "Save changes" : "Create category"}
         </button>

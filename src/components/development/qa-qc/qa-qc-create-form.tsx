@@ -79,13 +79,13 @@ export function QaQcCreateForm({
     label: string;
     tone: string;
   }> = [
-    { value: "low", label: "Low", tone: "bg-stone-200 text-stone-700" },
-    { value: "medium", label: "Medium", tone: "bg-blue-200 text-blue-900" },
-    { value: "high", label: "High", tone: "bg-amber-200 text-amber-900" },
+    { value: "low", label: "Low", tone: "bg-muted text-ink-secondary" },
+    { value: "medium", label: "Medium", tone: "bg-info-weak text-info" },
+    { value: "high", label: "High", tone: "bg-warning-weak text-warning" },
     {
       value: "critical",
       label: "Critical",
-      tone: "bg-red-200 text-red-900",
+      tone: "bg-danger-weak text-danger",
     },
   ];
 
@@ -177,7 +177,7 @@ export function QaQcCreateForm({
               onClick={() => setSeverity(b.value)}
               className={`min-h-[44px] rounded text-sm font-medium ${b.tone} ${
                 severity === b.value
-                  ? "ring-2 ring-offset-2 ring-stone-900"
+                  ? "ring-2 ring-offset-2 ring-accent"
                   : ""
               }`}
             >

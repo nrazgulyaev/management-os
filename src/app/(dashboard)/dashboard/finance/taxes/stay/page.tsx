@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { AccessForbidden } from "@/components/auth/access-forbidden";
 import { Card } from "@/components/dashboard/primitives";
@@ -78,7 +79,7 @@ export default async function StayTaxPage({ searchParams }: { searchParams: Prom
       {header}
       <p className="m-0 text-[13px] text-ink-2">
         Rules confirmed by {settings.confirmedByName ?? "an adviser"}
-        {settings.confirmedOn ? ` on ${settings.confirmedOn}` : ""}.{" "}
+        {settings.confirmedOn ? ` on ${showDate(settings.confirmedOn)}` : ""}.{" "}
         <Link href="/dashboard/front-office/registration" className="text-accent underline">
           Guest registration
         </Link>

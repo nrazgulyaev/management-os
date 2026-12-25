@@ -129,7 +129,7 @@ export default async function CampaignDetailPage({
               prefetch={false}
               className="btn btn-dark btn-sm"
             >
-              ← Back
+              Back
             </Link>
           </>
         }
@@ -218,7 +218,7 @@ export default async function CampaignDetailPage({
               impressions · {chronological.length} period(s)
             </div>
             {bars.length === 0 ? (
-              <p className="text-[13px] italic text-ink-tertiary py-6 text-center m-0">
+              <p className="empty-note">
                 No cost data with impressions yet.
               </p>
             ) : (

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -140,7 +141,7 @@ export function QueueRow({
       <span className="hidden md:block font-mono text-[11px] text-ink-4">
         {wait}
       </span>
-      <div className="hidden md:block">{status}</div>
+      <div className="hidden md:block">{humanize(status)}</div>
       <span className="hidden md:block font-mono tabular-nums text-[13px] text-ink text-right">
         {amount}
       </span>

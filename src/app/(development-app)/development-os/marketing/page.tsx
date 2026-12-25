@@ -127,12 +127,7 @@ export default async function DevMarketingPage() {
     <>
       <SectionHeading
         eyebrow="workspace / marketing"
-        title={
-          <>
-            Leads, campaigns, content.{" "}
-            <span className="text-amber">One pipeline.</span>
-          </>
-        }
+        title="Marketing"
         subtitle={`${data.leadsThisWeek} leads this week · ${data.activeCampaignsCount} live campaigns · ${data.contentApprovalQueueCount} awaiting review`}
         actions={
           <>
@@ -141,14 +136,14 @@ export default async function DevMarketingPage() {
               prefetch={false}
               className="btn btn-dark btn-sm"
             >
-              + Content
+              Content
             </Link>
             <Link
               href="/development-os/marketing/leads/export"
               prefetch={false}
               className="btn btn-dark btn-sm"
             >
-              Export leads ↓
+              Export leads
             </Link>
             <NewCampaignButton />
           </>
@@ -201,7 +196,7 @@ export default async function DevMarketingPage() {
           </h2>
           <div className="bg-surface border border-line-soft rounded-[14px] px-[18px] py-3.5">
             {funnelRows.length === 0 ? (
-              <p className="text-[13px] italic text-ink-tertiary py-7 text-center m-0">
+              <p className="empty-note">
                 No leads in the funnel yet.
               </p>
             ) : (
@@ -242,13 +237,13 @@ export default async function DevMarketingPage() {
             <span className="text-amber italic">· {activeCampaigns.length}</span>
           </h2>
           {activeCampaigns.length === 0 ? (
-            <div className="bg-surface border border-line-soft rounded-[10px] px-3.5 py-3 text-[13px] text-ink-tertiary italic">
+            <div className="bg-surface border border-line-soft rounded-[10px] px-3.5 py-3 text-[13px] text-ink-tertiary">
               No active campaigns.{" "}
               <Link
                 href="/development-os/marketing/campaigns"
                 className="text-amber not-italic"
               >
-                Manage campaigns →
+                Manage campaigns
               </Link>
             </div>
           ) : (
@@ -309,7 +304,7 @@ export default async function DevMarketingPage() {
           </h2>
           <div className="bg-surface border border-line-soft rounded-[14px] px-4 py-3">
             {sourceAttribution.length === 0 ? (
-              <p className="text-[13px] italic text-ink-tertiary py-7 text-center m-0">
+              <p className="empty-note">
                 No attributed leads or booked spend yet.
               </p>
             ) : (
@@ -357,7 +352,7 @@ export default async function DevMarketingPage() {
             Content pipeline{" "}
             <span className="text-amber italic">· {contentTotal}</span>
           </h2>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {lanes.map((lane) => (
               <div
                 key={lane.label}
@@ -370,7 +365,7 @@ export default async function DevMarketingPage() {
                   </span>
                 </div>
                 {lane.count === 0 ? (
-                  <div className="text-[11px] text-ink-tertiary italic">
+                  <div className="empty-note">
                     Empty
                   </div>
                 ) : (
@@ -389,7 +384,7 @@ export default async function DevMarketingPage() {
               href="/development-os/marketing/content"
               className="font-mono text-[10.5px] text-amber uppercase tracking-[0.12em]"
             >
-              Open pipeline →
+              Open pipeline
             </Link>
           </div>
         </div>

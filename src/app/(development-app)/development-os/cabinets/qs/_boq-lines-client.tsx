@@ -119,7 +119,7 @@ export function QsBoqLinesEditor({
                 : "Create a BOQ revision with at least one section first"
             }
           >
-            + New estimate line
+            New estimate line
           </button>
           <Link href="/development-os/boq" className="btn btn-dark btn-sm">
             Filter / full BOQ
@@ -134,7 +134,7 @@ export function QsBoqLinesEditor({
       )}
 
       {lines.length === 0 && !adding ? (
-        <p className="p-5 text-[13px] text-ink-3 italic">
+        <p className="empty-note">
           No BOQ items yet for this org. Import a BOQ XLSX or add an estimate
           line to populate.
         </p>

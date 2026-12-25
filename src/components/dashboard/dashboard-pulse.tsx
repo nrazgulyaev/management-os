@@ -112,7 +112,7 @@ export function DashboardPulse() {
 
         <div className="rounded-lg bg-accent-weak/60 border border-accent/15 p-5 flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-sm bg-ink text-ink-inverse inline-flex items-center justify-center">
+            <div className="w-7 h-7 rounded-sm bg-accent text-ink-inverse inline-flex items-center justify-center">
               <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
             </div>
             <div>

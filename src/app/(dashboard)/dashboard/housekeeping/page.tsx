@@ -1,16 +1,12 @@
+import { GlassStat } from "@/components/layout/portal-page-header";
+import { StaffHero } from "@/components/dashboard/staff-hero";
 import Link from "next/link";
 import {
-  ArrowUpRight,
-  CheckSquare,
-  Plus,
-  Sparkles,
 } from "lucide-react";
 import { DashboardKpi } from "@/components/ui/primitives";
 import {
   HalfDonutGauge,
   HatchedBarChart,
-  HeroGreetingAI,
-  KpiRowMixed,
   PatrolTimeline,
   PhotoEvidenceGrid,
   type HatchedBarDatum,
@@ -45,13 +41,6 @@ import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata = { title: "Housekeeping" };
 export const dynamic = "force-dynamic";
-
-function todayLabel(now: Date): string {
-  const day = now.getDate();
-  const weekday = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, weekday: "short" });
-  const month = now.toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE, month: "long" });
-  return `${day} · ${weekday}, ${month}`;
-}
 
 function isToday(iso: string | null, now: Date): boolean {
   if (!iso) return false;
@@ -111,7 +100,6 @@ function statusFor(s: string): "ok" | "warn" | "alert" | "info" | "pending" {
 export default async function HousekeepingCabinetPage() {
   const now = new Date();
   const me = await getCurrentAppUser();
-  const firstName = me?.fullName?.trim().split(/\s+/)[0] ?? null;
 
   const tasks = await listOperationTasks({
     category: "housekeeping",
@@ -218,70 +206,28 @@ export default async function HousekeepingCabinetPage() {
 
   return (
     <div className="flex flex-col gap-8 md:gap-10">
-      <HeroGreetingAI
-        firstName={firstName}
-        role="Housekeeping · Cabinet"
-        dateLabel={todayLabel(now)}
-        aiPromptPlaceholder="Housekeeping-scheduler — coming soon."
-        showMyTasksHref="/dashboard/operations/housekeeping"
-      />
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
-        {[
-          {
-            href: "/dashboard/operations/tasks/new?category=housekeeping",
-            icon: Plus,
-            label: "New cleaning task",
-            caption: "Single villa · checklist",
-          },
-          {
-            href: "/dashboard/operations/housekeeping?status=awaiting_approval",
-            icon: CheckSquare,
-            label: "Review completed work",
-            caption:
-              awaitingApprovalCount > 0
-                ? `${awaitingApprovalCount} awaiting`
-                : "Inbox clear",
-          },
-          {
-            href: "/dashboard/operations",
-            icon: Sparkles,
-            label: "Operations overview",
-            caption: "Cross-team daily picture",
-          },
-        ].map(({ href, icon: Icon, label, caption }) => (
-          <Link
-            key={href}
-            href={href}
-            className="rounded-3xl border border-line-soft bg-surface shadow-soft-card px-5 py-4 flex items-center gap-4 hover:bg-muted/40 transition-colors"
-          >
-            <span className="shrink-0 w-10 h-10 rounded-full bg-gradient-emerald-soft border border-line-soft inline-flex items-center justify-center">
-              <Icon className="w-4 h-4 text-ink" strokeWidth={1.75} />
-            </span>
-            <span className="flex flex-col min-w-0 flex-1">
-              <span className="text-sm font-medium text-ink truncate">
-                {label}
-              </span>
-              <span className="text-xs text-ink-tertiary truncate">
-                {caption}
-              </span>
-            </span>
-            <ArrowUpRight
-              className="w-4 h-4 text-ink-tertiary shrink-0"
-              strokeWidth={1.75}
-            />
-          </Link>
-        ))}
-      </div>
-
-      <KpiRowMixed kpis={kpis} heroTone="emerald-solid" />
+      <StaffHero
+          photo="villa-courtyard"
+          lead="Cleaning across all villas."
+          actions={[
+            { href: "/dashboard/operations/tasks/new?category=housekeeping", label: "New cleaning task" },
+            { href: "/dashboard/operations/housekeeping?status=awaiting_approval", label: "Check finished work" },
+            { href: "/dashboard/operations", label: "All operations" },
+          ]}
+        >
+          {kpis.map((k) => (
+            <Link key={k.label} href={k.href ?? "#"}>
+              <GlassStat label={k.label} value={k.value} sub={k.delta} />
+            </Link>
+          ))}
+        </StaffHero>
 
       <div>
-        <div className="label mb-2.5">Today's pulse</div>
+        <h2 className="card-h">Today's pulse</h2>
         <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-4 md:gap-5">
           <div className="rounded-3xl border border-line-soft bg-surface shadow-soft-card p-5 md:p-6 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] uppercase tracking-[0.16em] text-ink-tertiary font-medium">
+              <span className="text-[11px] text-ink-tertiary font-medium">
                 Last 7 days
               </span>
               <span className="text-xs text-ink-tertiary tabular-nums">
@@ -326,8 +272,7 @@ export default async function HousekeepingCabinetPage() {
             href="/dashboard/operations/housekeeping"
             className="text-xs text-ink-tertiary hover:underline normal-case"
           >
-            All tasks →
-          </Link>
+            All tasks</Link>
         </div>
         {timelineEvents.length === 0 ? (
           <div className="rounded-3xl border border-line-soft bg-surface shadow-soft-card p-5 text-sm text-ink-tertiary">
@@ -344,7 +289,7 @@ export default async function HousekeepingCabinetPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Evidence</div>
+        <h2 className="card-h">Evidence</h2>
         <PhotoEvidenceGrid
           items={photoItems}
           emptyMessage="No turnover photos uploaded today yet. Cleaners can attach photos from the per-task detail page."
@@ -354,7 +299,7 @@ export default async function HousekeepingCabinetPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
           <div>
-            <div className="label mb-2.5">Inventory</div>
+            <h2 className="card-h">Inventory</h2>
             <DashboardKpi
               label="Open housekeeping tasks"
               value={String(tasks.length)}
@@ -367,7 +312,7 @@ export default async function HousekeepingCabinetPage() {
 
         <aside className="flex flex-col gap-4">
           <div>
-            <div className="label mb-2.5">Quick links</div>
+            <h2 className="card-h">Quick links</h2>
             <ul className="grid grid-cols-1 gap-2">
               {[
                 {
@@ -392,7 +337,7 @@ export default async function HousekeepingCabinetPage() {
                     href={l.href}
                     className="block rounded-2xl border border-line-soft bg-surface px-4 py-3 text-sm text-ink shadow-soft-card hover:shadow-elevated-card hover:border-line-strong transition-all"
                   >
-                    {l.label} <span aria-hidden>→</span>
+                    {l.label}
                   </Link>
                 </li>
               ))}
@@ -400,13 +345,13 @@ export default async function HousekeepingCabinetPage() {
           </div>
 
           <div>
-            <div className="label mb-2.5">AI</div>
+            <h2 className="card-h">AI</h2>
             {!schedulerEnabled ? (
               <Link
                 href="/dashboard/settings/ai-agents/housekeeping_scheduler"
                 className="rounded-3xl border border-line-soft bg-gradient-ink-deep text-ink-inverse shadow-soft-card p-6 md:p-7 flex flex-col gap-3 hover:opacity-95 transition-opacity"
               >
-                <span className="text-[10px] font-mono uppercase tracking-[0.16em] opacity-70">
+                <span className="text-[10px]  opacity-70">
                   Coming soon · Configure key
                 </span>
                 <p className="text-sm leading-relaxed opacity-90">
@@ -424,7 +369,7 @@ export default async function HousekeepingCabinetPage() {
                 href="/dashboard/ai/jobs?agent=housekeeping_scheduler"
                 className="rounded-3xl border border-line-soft bg-gradient-ink-deep text-ink-inverse shadow-soft-card p-6 md:p-7 flex flex-col gap-3 hover:opacity-95 transition-opacity"
               >
-                <span className="text-[10px] font-mono uppercase tracking-[0.16em] opacity-70">
+                <span className="text-[10px]  opacity-70">
                   No runs yet
                 </span>
                 <p className="text-sm leading-relaxed opacity-90">
@@ -444,7 +389,7 @@ export default async function HousekeepingCabinetPage() {
                     href={`/dashboard/ai`}
                     className="rounded-3xl border border-line-soft bg-gradient-ink-deep text-ink-inverse shadow-soft-card p-5 md:p-6 flex flex-col gap-2 hover:opacity-95 transition-opacity"
                   >
-                    <span className="text-[10px] font-mono uppercase tracking-[0.16em] opacity-70">
+                    <span className="text-[10px]  opacity-70">
                       {new Date(o.createdAt).toLocaleDateString("en-US", { timeZone: APP_TIME_ZONE,
                         day: "numeric",
                         month: "short",

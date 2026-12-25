@@ -184,7 +184,7 @@ export function PhotoUploadZone({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="rounded-md bg-stone-900 px-3 py-1.5 text-xs text-white hover:bg-stone-700"
+            className="rounded-md bg-accent px-3 py-1.5 text-xs text-white hover:bg-accent-deep"
           >
             Select files
           </button>
@@ -230,7 +230,7 @@ export function PhotoUploadZone({
             <button
               type="button"
               onClick={uploadAll}
-              className="rounded-md bg-stone-900 px-3 py-1.5 text-xs text-white hover:bg-stone-700"
+              className="rounded-md bg-accent px-3 py-1.5 text-xs text-white hover:bg-accent-deep"
             >
               Upload {pendingCount} pending
             </button>

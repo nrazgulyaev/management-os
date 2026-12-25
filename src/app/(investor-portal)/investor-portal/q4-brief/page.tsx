@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { redirect } from "next/navigation";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
 import { getCurrentInvestorContext } from "@/features/investor-portal/investor-context";
@@ -40,18 +41,16 @@ export default async function QuarterBriefPage() {
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow="Investor portal · quarter brief"
         title="Quarter brief"
         subtitle={
           latestNav
-            ? `Snapshot for the quarter ending ${latestNav.quarterEndDate}.`
+            ? `Snapshot for the quarter ending ${showDate(latestNav.quarterEndDate)}.`
             : "Quarter brief surfaces here once NAV snapshots are published."
         }
       />
 
       <Card style={{ padding: 20 }}>
-        <div className="label">Headline</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="portal-h2">
           Net asset value
         </h2>
         {latestNav ? (
@@ -73,25 +72,24 @@ export default async function QuarterBriefPage() {
             </div>
           </div>
         ) : (
-          <p className="text-sm text-ink-tertiary italic">No NAV snapshots yet.</p>
+          <p className="empty-note">No NAV snapshots yet.</p>
         )}
       </Card>
 
       <section>
-        <div className="label">Distributions</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="portal-h2">
           YTD {fmtUsd(ytdDist)}
         </h2>
         {dists.length === 0 ? (
-          <p className="text-sm text-ink-tertiary italic">No distributions yet.</p>
+          <p className="empty-note">No distributions yet.</p>
         ) : (
           <ul className="divide-y divide-line-soft rounded-md border border-line-soft bg-surface">
-            {dists.map((d) => (
-              <li key={d.distributionId} className="p-4 flex items-center gap-4">
+            {dists.map((d, i) => (
+              <li key={`${d.distributionId}-${i}`} className="p-4 flex items-center gap-4">
                 <div className="flex-1 min-w-0">
                   <div className="text-sm text-ink font-medium">{d.projectName ?? "—"}</div>
                   <div className="text-[11px] text-ink-tertiary">
-                    {d.distributionType.replace(/_/g, " ")} · {d.effectiveDate}
+                    {d.distributionType.replace(/_/g, " ")} · {showDate(d.effectiveDate)}
                   </div>
                 </div>
                 <div className="text-sm font-mono tabular-nums text-terra">

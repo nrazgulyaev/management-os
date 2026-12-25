@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { AreaSignal } from "@/lib/market-signal/server/market-signal";
 import type { BaliArea } from "@/lib/market-signal/areas-pure";
 
@@ -29,7 +30,7 @@ export function MarketSignalCard(props: {
         </p>
       ) : !enabled ? (
         <p className="text-[13px] text-ink-3 mt-3">
-          Not connected. An administrator can enable the optional market-signal feed by setting MARKET_MAP_MCP_URL.
+          Not connected. Your administrator can turn on this optional market data.
         </p>
       ) : !signal ? (
         <p className="text-[13px] text-ink-3 mt-3">No snapshot stored for {area} yet. The feed refreshes daily.</p>
@@ -46,7 +47,7 @@ export function MarketSignalCard(props: {
             </tbody>
           </table>
           <p className="text-[11px] text-ink-3 mt-2">
-            Fetched {signal.fetchedOn}. Rental (long-stay) demand and asking rents scraped from public Telegram groups
+            Fetched {showDate(signal.fetchedOn)}. Rental (long-stay) demand and asking rents scraped from public Telegram groups
             via Market Map: not sale prices, not transactions, may be stale. Use as a signal only.
           </p>
         </>

@@ -173,7 +173,7 @@ export function TemplateModalForm({
             <Field
               label="Template key"
               required
-              hint="snake_case identifier, immutable once registered"
+              hint="Short name in lower case; can't be changed later"
             >
               <input
                 name="templateKey"

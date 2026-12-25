@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -280,7 +281,7 @@ export function ProjectSalesUnified({
         {upcomingMilestones.length === 0 ? (
           <EmptyState
             title="No milestones due soon"
-            description="Milestones with `expected_due_date` within 30 days appear here."
+            description="Milestones due in the next 30 days appear here."
           />
         ) : (
           <CompactTable>
@@ -368,7 +369,7 @@ export function ProjectSalesUnified({
                   </Td>
                   <Td>
                     <Badge tone={invoiceTone[inv.status] ?? "neutral"}>
-                      {inv.status}
+                      {humanize(inv.status)}
                     </Badge>
                   </Td>
                 </tr>

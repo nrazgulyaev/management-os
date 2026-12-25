@@ -113,7 +113,7 @@ export default async function PurchaseOrdersPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Filter</div>
+        <h2 className="section-title">Filter</h2>
         <div className="flex flex-wrap gap-2 mb-4">
           {STATUS_FILTERS.map((f) => {
             const isActive = statusFilter === f.value;
@@ -127,7 +127,7 @@ export default async function PurchaseOrdersPage({
                 className={
                   "inline-flex items-center px-3 py-1.5 rounded-full text-xs border transition-colors " +
                   (isActive
-                    ? "bg-ink text-ink-inverse border-ink"
+                    ? "bg-accent text-ink-inverse border-accent"
                     : "border-line-soft text-ink-secondary hover:border-line-strong")
                 }
               >

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -38,7 +39,7 @@ export default async function ResidualUnitDetailPage({
             <h1>Residual unit</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -70,8 +71,8 @@ export default async function ResidualUnitDetailPage({
           </div>
           <h1>Residual unit</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {unit.status} · valued {fmtUsd(unit.activeValuationMinor)} (
-            {unit.activeValuationMethod})
+            {humanize(unit.status)} · valued {fmtUsd(unit.activeValuationMinor)} (
+            {humanize(unit.activeValuationMethod)})
           </p>
           {unit.notes && (
             <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
@@ -96,7 +97,7 @@ export default async function ResidualUnitDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Valuations</div>
+        <h2 className="section-title">Valuations</h2>
         <Card padding="none" overflowHidden>
           <table className="data">
             <thead>
@@ -131,13 +132,13 @@ export default async function ResidualUnitDetailPage({
           </table>
         </Card>
         <p className="text-[11px] text-ink-tertiary mt-2">
-          Active method: {unit.activeValuationMethod} · snapshot{" "}
-          {fmtUsd(unit.activeValuationMinor)} as of {unit.activeValuationDate}
+          Active method: {humanize(unit.activeValuationMethod)} · snapshot{" "}
+          {fmtUsd(unit.activeValuationMinor)} as of {showDate(unit.activeValuationDate)}
         </p>
       </div>
 
       <div>
-        <div className="label mb-2.5">Ownership</div>
+        <h2 className="section-title">Ownership</h2>
         <p className="text-[13px] text-ink-3 mb-2.5">
           Shares ({shares.length}) — sum check {sumPct.toFixed(2)}%
         </p>
@@ -172,7 +173,7 @@ export default async function ResidualUnitDetailPage({
                     </td>
                     <td className="num">{Number(s.ownershipPercentage).toFixed(2)}%</td>
                     <td className="num">{fmtUsd(s.economicClaimMinor)}</td>
-                    <td className="text-xs">{s.settlementMethod}</td>
+                    <td className="text-xs">{humanize(s.settlementMethod)}</td>
                     <td>
                       {s.isApproved ? (
                         <HandoffBadge tone="ok">approved</HandoffBadge>
@@ -187,7 +188,7 @@ export default async function ResidualUnitDetailPage({
           </Card>
         )}
         <p className="text-[11px] text-ink-tertiary mt-2">
-          DB trigger enforces ownership sums to exactly 100% per unit at COMMIT.
+          The shares of a unit must add up to exactly 100%.
         </p>
       </div>
     </DevelopmentShell>

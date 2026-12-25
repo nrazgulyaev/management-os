@@ -157,13 +157,13 @@ export default async function CommitmentsLedgerPage() {
         <EmptyState
           title="Commitments need the database"
           description="Database connection not configured. Contact support."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       )}
 
       {db && (
         <div>
-          <div className="label mb-2.5">All commitments</div>
+          <h2 className="section-title">All commitments</h2>
           {rows.length === 0 ? (
             <EmptyState
               title="No commitments yet"

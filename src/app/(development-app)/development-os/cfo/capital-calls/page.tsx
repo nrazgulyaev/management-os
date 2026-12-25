@@ -42,7 +42,7 @@ export default async function CapitalCallsListPage() {
         </div>
         <div className="actions">
           <Link href="/development-os/cfo" className="btn btn-secondary btn-sm">
-            ← CFO console
+            CFO console
           </Link>
         </div>
       </div>

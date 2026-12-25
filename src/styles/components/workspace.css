@@ -83,7 +83,7 @@
 [data-product="management"] .attn-card .attn-meta,
 [data-product="owner"] .attn-card .attn-meta {
   font-family: var(--mono-font), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   display: flex;
   align-items: center;
@@ -97,9 +97,9 @@
   padding: 1px 6px;
   border-radius: var(--r-xs, 4px);
   background: var(--cream-deep);
-  font-size: 9.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 [data-product="management"] .attn-card.is-critical .attn-tag,
 [data-product="owner"] .attn-card.is-critical .attn-tag {
@@ -129,10 +129,10 @@
 }
 [data-product="management"] .today-tile .l,
 [data-product="owner"] .today-tile .l {
-  font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="management"] .today-tile .v,
@@ -151,7 +151,7 @@
 [data-product="management"] .today-tile .ctx,
 [data-product="owner"] .today-tile .ctx {
   font-family: var(--mono-font), monospace;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-4);
   margin-top: 3px;
 }
@@ -189,14 +189,14 @@
 }
 [data-product="management"] .agent-row .agent-meta,
 [data-product="owner"] .agent-row .agent-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   margin-top: 2px;
 }
 [data-product="management"] .agent-row .ct,
 [data-product="owner"] .agent-row .ct {
   font-family: var(--mono-font), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-2);
 }
 
@@ -262,10 +262,10 @@
 [data-product="owner"] .cm-card:hover { border-color: var(--line-strong); transform: translateY(-1px); }
 [data-product="management"] .cm-card .grp,
 [data-product="owner"] .cm-card .grp {
-  font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-4);
 }
 [data-product="management"] .cm-card .nm,
@@ -277,7 +277,7 @@
 [data-product="management"] .cm-card .cm-ctx,
 [data-product="owner"] .cm-card .cm-ctx {
   font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-3);
   margin-top: 2px;
 }

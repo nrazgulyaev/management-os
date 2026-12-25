@@ -1,3 +1,5 @@
+import { humanize, showDate } from "@/lib/display";
+import { sentenceCase } from "@/lib/utils";
 import { StatusPill, statusLabel } from "@/components/ui/status-pill";
 import {
   statusBoardSummary,
@@ -106,7 +108,7 @@ export function OperationsBoard() {
                     <div className="flex flex-col gap-0.5">
                       <span className="text-ink text-sm">{t.villa}</span>
                       <span className="text-[11px] text-ink-tertiary tabular-nums">
-                        {t.scheduledAt}
+                        {showDate(t.scheduledAt)}
                       </span>
                     </div>
                   </TD>
@@ -168,9 +170,9 @@ export function OperationsBoard() {
                               : "neutral"
                         }
                       >
-                        {t.priority.toUpperCase()}
+                        {sentenceCase(t.priority)}
                       </Badge>
-                      <Badge tone="outline">{t.category}</Badge>
+                      <Badge tone="outline">{humanize(t.category)}</Badge>
                     </div>
                     <p className="text-sm text-ink mt-2">{t.title}</p>
                   </div>

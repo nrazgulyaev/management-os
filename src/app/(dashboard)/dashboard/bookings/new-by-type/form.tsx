@@ -91,7 +91,7 @@ export function NewByTypeForm({
         <div className="card p-5 flex flex-col gap-3">
           <h2 className="display text-[20px] font-normal">Villa type</h2>
           {available.length === 0 ? (
-            <p className="text-sm text-ink-tertiary italic">
+            <p className="empty-note">
               No villa type has a free villa for those dates. Try other dates.
             </p>
           ) : (

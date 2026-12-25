@@ -180,8 +180,7 @@ export function RiskForm({
           <Badge tone={scoreTone(previewScore)}>{previewScore}</Badge>
         </div>
         <p className="text-[11px] text-ink-tertiary mt-1">
-          DB recomputes this from `probability` × `impact` as a GENERATED
-          STORED column — preview here is informational only.
+          The score is probability × impact.
         </p>
       </div>
 

@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -78,7 +79,7 @@ export default async function OrderDetailPage({
                 {order.guestCount ?? "—"}
               </Pair>
               <Pair label="Date">
-                {order.requestedDate ?? "—"}
+                {showDate(order.requestedDate)}
                 {order.requestedTime && ` · ${order.requestedTime}`}
               </Pair>
               <Pair label="Currency">{order.currency}</Pair>
@@ -132,10 +133,10 @@ export default async function OrderDetailPage({
                   className="px-4 py-3 grid grid-cols-[120px_1fr_140px] gap-4 text-xs"
                 >
                   <span className="mono text-ink-4">
-                    {new Date(e.createdAt).toISOString().slice(0, 16).replace("T", " ")}
+                    {showMoment(e.createdAt)}
                   </span>
                   <span>
-                    <span className="font-medium">{e.eventType}</span>
+                    <span className="font-medium">{humanize(e.eventType)}</span>
                     {e.message && (
                       <span className="text-ink-3 ml-2">{e.message}</span>
                     )}
@@ -189,7 +190,7 @@ export default async function OrderDetailPage({
                           : "info"
                   }
                 >
-                  {order.financeBridgeStatus}
+                  {humanize(order.financeBridgeStatus)}
                 </Badge>
               </div>
               {financeLink && (
@@ -232,13 +233,13 @@ export default async function OrderDetailPage({
                   <span className="mono text-xs">
                     {fulfilment.fulfilmentCode}
                   </span>
-                  <Badge tone="neutral">{fulfilment.status}</Badge>
+                  <Badge tone="neutral">{humanize(fulfilment.status)}</Badge>
                 </div>
                 <Link
                   href={`/dashboard/service-fulfilment/fulfilments/${fulfilment.id}`}
                   className="text-xs hover:text-terra underline underline-offset-4"
                 >
-                  Open fulfilment →
+                  Open fulfilment
                 </Link>
               </div>
             ) : (

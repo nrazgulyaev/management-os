@@ -50,7 +50,7 @@
 [data-product] .lc-cell:focus-visible { outline: 2px solid var(--terra); outline-offset: -2px; z-index: 3; }
 [data-product] .lc-price { font-size: 13px; }
 [data-product] .lc-price.is-typed, [data-product] .lc-notes .is-typed { font-weight: 700; color: var(--terra); }
-[data-product] .lc-notes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 5px; font-size: 11px; line-height: 1.2; color: var(--ink-3); }
+[data-product] .lc-notes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 5px; font-size: 12px; line-height: 1.2; color: var(--ink-3); }
 [data-product] .lc-mark { color: var(--warn); }
 [data-product] .lc-wait { width: 28px; height: 6px; border-radius: 3px; background: var(--line); }
 
@@ -64,7 +64,7 @@
 [data-product] .lc-stay-text { position: sticky; left: 200px; display: flex; flex-direction: column; min-width: 0; max-width: 100%; padding: 0 10px; line-height: 1.25; }
 [data-product] .lc-stay-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-product] .lc-stay strong { font-size: 13px; font-weight: 600; }
-[data-product] .lc-stay small { font-size: 11px; color: var(--ink-2); }
+[data-product] .lc-stay small { font-size: 12px; color: var(--ink-2); }
 [data-product] .lc-stay.is-pale { opacity: 0.35; }
 [data-product] .lc-stay.is-held { z-index: 3; opacity: 0.85; box-shadow: var(--shadow-raised); cursor: grabbing; }
 [data-product] .lc-stretch { position: absolute; right: 0; top: 0; bottom: 0; width: 10px; cursor: ew-resize; border-right: 3px double var(--edge); }
@@ -122,7 +122,7 @@
 [data-product] .lc-week input { position: absolute; inset: 0; width: 100%; opacity: 0; }
 [data-product] .lc-week label:focus-within { outline: 2px solid var(--terra); border-radius: 10px; }
 [data-product] .lc-weekdays, [data-product] .lc-ribbon { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-[data-product] .lc-weekdays { position: sticky; top: 0; z-index: 3; padding: 6px 0; background: var(--canvas); text-align: center; font-size: 11px; color: var(--ink-3); }
+[data-product] .lc-weekdays { position: sticky; top: 0; z-index: 3; padding: 6px 0; background: var(--canvas); text-align: center; font-size: 12px; color: var(--ink-3); }
 [data-product] .lc-weekdays strong { display: block; font-size: 14px; color: var(--ink); }
 [data-product] .lc-weekdays .is-today strong { color: var(--terra); }
 [data-product] .lc-phone li { margin-bottom: 12px; }

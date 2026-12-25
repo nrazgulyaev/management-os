@@ -30,7 +30,7 @@ export default async function NewTaskPage({
             <h1>New task</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -65,7 +65,7 @@ export default async function NewTaskPage({
               <Link
                 href={`/development-os/projects/${slug}/work-packages/new`}
               >
-                + Work package
+                Work package
               </Link>
             </Button>
           }
@@ -87,8 +87,7 @@ export default async function NewTaskPage({
           </div>
           <h1>New task</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Optional dependency picker creates a single FS/SS/FF/SF edge with lag
-            days. Cycle detection runs server-side — refuses cyclic graphs.
+            You can link this task to another one and set a delay in days.
           </p>
         </div>
         <div className="actions">
@@ -101,7 +100,6 @@ export default async function NewTaskPage({
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Form</div>
         <Card padding="default">
           <TaskForm
             workPackages={packages.map((p) => ({

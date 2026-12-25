@@ -83,7 +83,7 @@ export function RevealSecretButton({
         type="button"
         onClick={reveal}
         disabled={isPending}
-        className="h-10 px-4 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90 disabled:opacity-50"
+        className="h-10 px-4 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90 disabled:opacity-50"
       >
         {isPending
           ? "Loading…"

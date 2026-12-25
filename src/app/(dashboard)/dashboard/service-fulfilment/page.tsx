@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Card, Kpi, SectionHeading } from "@/components/dashboard/primitives";
@@ -76,11 +77,7 @@ export default async function ServiceFulfilmentHub() {
     <>
       <SectionHeading
         eyebrow="Service fulfilment · vendor dispatch"
-        title={
-          <>
-            Request to <em>margin</em>.
-          </>
-        }
+        title="Guest service orders"
         subtitle="Triage guest requests, dispatch vendors, track ETAs, capture invoices + ratings, bridge to finance — without leaking guest contact or owner finance to vendors."
         actions={<BridgePendingButton />}
       />
@@ -175,7 +172,7 @@ export default async function ServiceFulfilmentHub() {
           href="/dashboard/service-fulfilment/vendors"
           className="text-[12px] text-ink-3 hover:text-ink underline"
         >
-          All vendors →
+          All vendors
         </Link>
       </div>
       <Card padding="none" overflowHidden className="mb-[18px]">
@@ -205,15 +202,15 @@ export default async function ServiceFulfilmentHub() {
                     </Link>
                   </td>
                   <td>
-                    <Badge tone="outline">{v.vendorType}</Badge>
+                    <Badge tone="outline">{humanize(v.vendorType)}</Badge>
                   </td>
                   <td className="num mono text-[12px]">
                     {v.ratingAverage != null ? Number(v.ratingAverage).toFixed(1) : "—"}
                   </td>
                   <td className="num mono text-[12px]">{v.ratingCount}</td>
-                  <td className="text-[12px] text-ink-3">{v.preferredChannel ?? "—"}</td>
+                  <td className="text-[12px] text-ink-3">{humanize(v.preferredChannel) ?? "—"}</td>
                   <td>
-                    <Badge tone={v.status === "active" ? "success" : "neutral"}>{v.status}</Badge>
+                    <Badge tone={v.status === "active" ? "success" : "neutral"}>{humanize(v.status)}</Badge>
                   </td>
                 </tr>
               ))

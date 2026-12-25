@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -95,8 +96,7 @@ export default async function AccountSecurityPage() {
           </div>
           <h1>Account security</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Personal security center for {me.email}. Org-wide MFA + login
-            monitoring lives at /dashboard/security (admin only).
+            Personal security center for {me.email}. Sign-in monitoring for the whole company is in Security (administrators only).
           </p>
         </div>
         <div className="actions">
@@ -104,7 +104,7 @@ export default async function AccountSecurityPage() {
             href="/dashboard/settings"
             className="btn btn-secondary btn-sm"
           >
-            ← Settings
+            Settings
           </Link>
         </div>
       </div>
@@ -199,7 +199,7 @@ export default async function AccountSecurityPage() {
             href="/setup/mfa/verify"
             className="text-xs text-ink hover:underline underline-offset-4"
           >
-            Continue verification →
+            Continue verification
           </Link>
           {mfa.factorId && <DisableMfaButton factorId={mfa.factorId} />}
         </div>
@@ -218,8 +218,7 @@ export default async function AccountSecurityPage() {
         Active sessions
       </h2>
       <p className="text-[12px] text-ink-3 mb-3.5">
-        Supabase Auth tracks every refresh-token. We can&apos;t list other
-        devices individually here, but you can sign them all out at once.
+        We can&apos;t list your other devices here, but you can sign out of all of them at once.
       </p>
       <div className="card card-pad mb-[18px] flex flex-col gap-3">
         <div className="text-sm flex flex-col gap-1">
@@ -327,7 +326,7 @@ export default async function AccountSecurityPage() {
                         e.severity as SecurityEventSeverity,
                       )}
                     >
-                      {e.severity}
+                      {humanize(e.severity)}
                     </Badge>
                   </td>
                   <td className="mono text-[11px] text-ink-3">

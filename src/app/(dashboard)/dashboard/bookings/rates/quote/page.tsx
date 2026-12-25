@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listVillas } from "@/features/villas/services";
@@ -54,7 +55,7 @@ export default async function QuoteTesterPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Inputs</div>
+        <h2 className="section-title">Inputs</h2>
         <Card padding="default">
           <form className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
             <label className="flex flex-col gap-1 text-sm">
@@ -102,7 +103,7 @@ export default async function QuoteTesterPage({
 
       {result && (
         <div>
-          <div className="label mb-2.5">Response</div>
+          <h2 className="section-title">Response</h2>
           <Card padding="default">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
               <Field label="ok" value={String(result.ok)} />
@@ -149,11 +150,11 @@ export default async function QuoteTesterPage({
                 <tbody>
                   {result.nightlyBreakdown.map((n) => (
                     <tr key={n.date}>
-                      <td className="mono">{n.date}</td>
+                      <td className="mono">{showDate(n.date)}</td>
                       <td className="num">
                         {n.amountFormatted} {result.currency}
                       </td>
-                      <td className="text-ink-tertiary text-xs">{n.source}</td>
+                      <td className="text-ink-tertiary text-xs">{humanize(n.source)}</td>
                     </tr>
                   ))}
                 </tbody>

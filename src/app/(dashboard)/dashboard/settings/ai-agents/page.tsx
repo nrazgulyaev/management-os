@@ -13,6 +13,7 @@
  *   - Project memory → /development-os/ai-agents/memory (Stage 7.0)
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { eq } from "drizzle-orm";
@@ -72,7 +73,7 @@ export default async function AiAgentSettingsPage() {
     return (
       <>
         <AiAgentsHeader />
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </>
     );
   }
@@ -202,7 +203,7 @@ export default async function AiAgentSettingsPage() {
                       <span className="text-ink-3">
                         <Badge tone="neutral">Not in plan</Badge>
                         <span className="block mt-1 text-[10px]">
-                          ({r.planReason ?? "unknown"})
+                          ({humanize(r.planReason) ?? "unknown"})
                         </span>
                       </span>
                     )}
@@ -260,7 +261,7 @@ export default async function AiAgentSettingsPage() {
             href="/development-os/settings/whatsapp"
             className="btn btn-secondary btn-sm shrink-0"
           >
-            Open →
+            Open
           </a>
         </li>
         <li className="card card-pad flex items-center justify-between gap-4">
@@ -276,7 +277,7 @@ export default async function AiAgentSettingsPage() {
             href="/development-os/ai-agents/memory"
             className="btn btn-secondary btn-sm shrink-0"
           >
-            Open →
+            Open
           </a>
         </li>
       </ul>

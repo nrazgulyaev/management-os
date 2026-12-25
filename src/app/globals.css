@@ -54,11 +54,6 @@
 @import "../styles/components/distribution.css";
 @import "../styles/components/workspace.css";
 @import "../styles/components/work-zones.css";
-/* platform.css carries the [data-product="platform"] dark-console chrome
-   gap-fills; it must come after primitives/shell/modal so its equal-
-   specificity product rules win the source-order tie-break when the
-   /platform group is nested inside another product host. */
-@import "../styles/components/platform.css";
 
 @import "../styles/motion.css";
 @import "../styles/mobile.css";
@@ -68,3 +63,7 @@
    it re-points product tokens for management / owner / development.
    Delete this line to roll the redesign back. */
 @import "../styles/theme-v2.css";
+
+/* Page system 2026-12-24 — headers, captions, actions, cards, tables and the
+   shell for every signed-in page. After theme-v2: it reads its --t-* tokens. */
+@import "../styles/theme-pages.css";

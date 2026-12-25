@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -38,7 +39,7 @@ export default async function DigestsListPage() {
             <h1>Executive digests</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -58,7 +59,7 @@ export default async function DigestsListPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">{`${digests.length} digest${digests.length === 1 ? "" : "s"}`}</div>
+        <h2 className="section-title">{`${digests.length} digest${digests.length === 1 ? "" : "s"}`}</h2>
         {digests.length === 0 ? (
           <EmptyState
             title="No digests yet"
@@ -89,15 +90,15 @@ export default async function DigestsListPage() {
                     </Link>
                   </td>
                   <td className="row-title">{d.periodLabel}</td>
-                  <td className="text-xs">{d.digestType}</td>
+                  <td className="text-xs">{humanize(d.digestType)}</td>
                   <td>
                     <HandoffBadge tone={STATUS_TONE[d.status] ?? "soft"}>
-                      {d.status}
+                      {humanize(d.status)}
                     </HandoffBadge>
                   </td>
                   <td className="text-xs">{d.aiGenerated ? "✓" : "—"}</td>
                   <td className="text-xs text-ink-tertiary">
-                    {new Date(d.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                    {showDate(d.createdAt)}
                   </td>
                 </tr>
               ))}

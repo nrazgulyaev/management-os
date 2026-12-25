@@ -39,7 +39,7 @@ export function AddBudgetLineButton({
   projects,
   categories,
   defaultProjectId,
-  label = "+ Add / edit budget line",
+  label = "Add / edit budget line",
 }: {
   projects: BudgetProjectOption[];
   categories: BudgetCategoryOption[];

@@ -79,9 +79,9 @@ export default async function TransparencyStatementDetail({
         fallbackBullets={fallbackExplanation.bullets}
       />
       <div>
-        <div className="label mb-2.5">Source groups</div>
+        <h2 className="section-title">Source groups</h2>
         <p className="text-[13px] text-ink-3 mb-3 max-w-[680px]">
-          The same breakdown the owner sees on /owner/statements/[id].
+          The same breakdown the owner sees in their statement.
         </p>
         <StatementSourceBreakdown
           groups={groups}
@@ -91,7 +91,7 @@ export default async function TransparencyStatementDetail({
       </div>
       <AdminSourceTraceCard groupLines={groupLines} />
       <div>
-        <div className="label mb-2.5">Warnings</div>
+        <h2 className="section-title">Warnings</h2>
         <p className="text-[13px] text-ink-3 mb-3 max-w-[680px]">
           {`${allWarnings.length} total · ${recon.open} open`} · All warnings
           (open / acknowledged / resolved / dismissed).

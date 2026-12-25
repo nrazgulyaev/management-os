@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -35,12 +36,7 @@ export default async function LeadSourcesPage() {
     <>
       <SectionHeading
         eyebrow="workspace / marketing / lead-sources"
-        title={
-          <>
-            Lead sources.{" "}
-            <span className="text-amber">Every channel, registered.</span>
-          </>
-        }
+        title="Lead sources"
         subtitle={`${sources.length} channel(s) tagging inbound enquiries. Pre-seeded with 14 defaults; add custom channels as needed.`}
         actions={
           <>
@@ -50,7 +46,7 @@ export default async function LeadSourcesPage() {
               prefetch={false}
               className="btn btn-ghost btn-sm"
             >
-              ← Marketing
+              Marketing
             </Link>
           </>
         }
@@ -120,7 +116,7 @@ export default async function LeadSourcesPage() {
                     {s.displayName}
                   </td>
                   <td className="px-3 py-2.5 text-[12px] text-ink-secondary">
-                    {s.channelType}
+                    {humanize(s.channelType)}
                   </td>
                   <td className="px-3 py-2.5 text-[12px] text-ink-secondary">
                     {s.platform ?? "—"}

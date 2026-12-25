@@ -67,7 +67,7 @@ export function NewLeadDrawer({
   return (
     <div className="fixed inset-0 z-50">
       <div
-        className="absolute inset-0 bg-ink/30 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-accent/30 backdrop-blur-[2px]"
         onClick={() => onOpenChange(false)}
         aria-hidden
       />

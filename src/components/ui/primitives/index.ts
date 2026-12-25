@@ -108,8 +108,6 @@ export type {
 } from "./modal-first-add-button";
 
 // Stage 10.6.C.1 — cabinet greeting block (reference doctor-portal pattern).
-export { CabinetGreetingBlock } from "./cabinet-greeting-block";
-export type { CabinetGreetingBlockProps } from "./cabinet-greeting-block";
 
 // Stage 10.6.C.2 — list page modernization primitives.
 export { FilterPills } from "./filter-pills";
@@ -187,8 +185,6 @@ export type {
   ConcentricBubblesRing,
 } from "./concentric-bubbles";
 
-export { HeroGreet } from "./hero-greet";
-export type { HeroGreetProps } from "./hero-greet";
 
 export { FilterBar } from "./filter-bar";
 export type { FilterBarProps, FilterBarOption } from "./filter-bar";

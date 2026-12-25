@@ -57,10 +57,10 @@ export function BrandLogo({
         <img src={brand.logoUrl} alt="" className="h-8 w-auto max-w-[160px] object-contain" />
       ) : null}
       <span className="flex flex-col leading-none">
-        <span className="text-display text-[15px] tracking-[0.02em] font-medium">
+        <span className="text-display text-[19px]">
           {brand.displayName}
         </span>
-        <span className="text-[9px] tracking-[0.22em] uppercase text-ink-tertiary mt-0.5">
+        <span className="mt-1 text-[12.5px] text-ink-tertiary">
           {subtitle}
         </span>
       </span>
@@ -74,7 +74,7 @@ export function BrandFooter({ brand }: { brand?: OrgBrand | null }) {
   return (
     <footer
       data-testid="brand-footer"
-      className="mx-auto max-w-[1240px] px-6 md:px-8 py-6 text-[11px] text-ink-tertiary"
+      className="mx-auto flex w-full max-w-[1320px] flex-wrap gap-x-5 gap-y-1 px-[clamp(16px,3vw,32px)] py-6 text-[13px] text-ink-tertiary"
     >
       {footerLines(brand).map((l) => (
         <div key={l}>{l}</div>

@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge, Kpi } from "@/components/dashboard/primitives";
 import { listInHouseGuests } from "@/features/front-office/services";
@@ -83,7 +84,7 @@ export default async function InHousePage() {
                   <td className="text-ink-2">{r.villaCode ?? "—"}</td>
                   <td className="text-ink-2">{r.guestDisplay}</td>
                   <td className="num text-ink-3">
-                    {r.checkInDate} → {r.checkOutDate}
+                    {showDate(r.checkInDate)} → {showDate(r.checkOutDate)}
                   </td>
                   <td className="num">
                     {r.openServiceRequests > 0 ? (

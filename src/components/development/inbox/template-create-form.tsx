@@ -52,7 +52,7 @@ export function TemplateCreateForm() {
       <Field label="Variables (comma-separated)">
         <input type="text" name="variables" placeholder="guest_name,villa_name" className={inputCls} />
       </Field>
-      <Field label="Content per channel (JSON)" className="md:col-span-2">
+      <Field label="Text for each channel (JSON)" className="md:col-span-2">
         <textarea
           name="contentPerChannel"
           required

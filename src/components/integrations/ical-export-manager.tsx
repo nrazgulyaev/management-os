@@ -1,5 +1,6 @@
 "use client";
 
+import { showMoment } from "@/lib/display";
 import * as React from "react";
 import { Copy, RefreshCw, Ban, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -115,7 +116,7 @@ export function IcalExportManager({ rows }: { rows: IcalExportRow[] }) {
                       {r.accessCount > 0
                         ? `${r.accessCount} fetch${r.accessCount === 1 ? "" : "es"}${
                             r.lastAccessedAt
-                              ? `, last ${new Date(r.lastAccessedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}`
+                              ? `, last ${showMoment(r.lastAccessedAt)}`
                               : ""
                           }`
                         : "never fetched yet"}

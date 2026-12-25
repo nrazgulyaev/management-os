@@ -93,7 +93,7 @@ export function RiskStatusActions({
             type="button"
             disabled={pending}
             onClick={() => run(advanceTo)}
-            className="text-[11px] px-2 py-0.5 rounded border bg-surface border-ink/30 text-ink hover:bg-muted/50 disabled:opacity-50"
+            className="text-[11px] px-2 py-0.5 rounded border bg-surface border-accent/30 text-ink hover:bg-muted/50 disabled:opacity-50"
           >
             {pending ? "…" : ADVANCE_LABEL[status] ?? "Advance"}
           </button>
@@ -135,7 +135,7 @@ export function RiskStatusActions({
               type="button"
               disabled={pending}
               onClick={() => run(closing, reason)}
-              className="text-[11px] px-2 py-0.5 rounded border bg-surface border-ink/30 text-ink hover:bg-muted/50 disabled:opacity-50"
+              className="text-[11px] px-2 py-0.5 rounded border bg-surface border-accent/30 text-ink hover:bg-muted/50 disabled:opacity-50"
             >
               {pending ? "…" : "Confirm close"}
             </button>

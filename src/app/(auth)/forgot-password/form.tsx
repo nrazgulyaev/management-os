@@ -71,8 +71,7 @@ export function ForgotPasswordForm({ supabaseReady }: { supabaseReady: boolean }
       <Submit disabled={!supabaseReady} />
       {!supabaseReady && (
         <p className="field-help leading-relaxed">
-          Password recovery becomes active once Supabase env vars are
-          configured (see <code className="font-mono">.env.example</code>).
+          Password recovery is not set up yet (see <code className="font-mono">.env.example</code>).
         </p>
       )}
     </form>

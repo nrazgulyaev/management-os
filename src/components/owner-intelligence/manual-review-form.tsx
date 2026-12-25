@@ -158,11 +158,11 @@ export function ManualReviewForm({
           </Field>
         </div>
 
-        <Field label="Booking ID" hint="Optional — link to a booking (UUID).">
+        <Field label="Booking ID" hint="Optional: booking ID.">
           <input
             name="bookingId"
             className={inputCls}
-            placeholder="Optional booking UUID"
+            placeholder="Booking ID (optional)"
           />
         </Field>
 

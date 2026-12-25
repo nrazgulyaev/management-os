@@ -24,7 +24,7 @@ export default async function StocktakePage() {
             <h1>Stocktake</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -58,9 +58,7 @@ export default async function StocktakePage() {
           </div>
           <h1>Stocktake + low-stock alerts</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Items at or below their reorder point. Daily cron
-            `dev_os_inventory_low_stock_alert` notifies procurement when these
-            grow.
+            Items at or below their reorder point. Purchasing is notified every day.
           </p>
         </div>
         <div className="actions">
@@ -75,7 +73,7 @@ export default async function StocktakePage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Cycle count</div>
+        <h2 className="section-title">Cycle count</h2>
         <p className="text-[13px] text-ink-3 mb-3 max-w-[680px]">
           Physically count a SKU and submit the result. Each adjustment posts an
           audited inventory movement and re-syncs on-hand against the system.
@@ -99,7 +97,7 @@ export default async function StocktakePage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Reorder</div>
+          <h2 className="section-title">Reorder</h2>
           <Table>
             <THead>
               <TR>

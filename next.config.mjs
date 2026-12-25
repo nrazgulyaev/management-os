@@ -148,6 +148,8 @@ const OS_SITE_REDIRECTS = [
 ].map(([source, destination]) => ({ source, destination, permanent: true }));
 
 const nextConfig = {
+  // The page walk keeps a production build and a dev server side by side.
+  distDir: process.env.PAGE_WALK_DIST_DIR || ".next",
   reactStrictMode: true,
   // Villa photos uploaded to our storage go through the image service (booking site).
   images: { remotePatterns: [{ protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" }] },

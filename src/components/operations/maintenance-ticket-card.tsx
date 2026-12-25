@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { ChevronRight, Wrench } from "lucide-react";
 import { MaintenanceStatusPill } from "./task-status-pill";
@@ -34,7 +35,7 @@ export function MaintenanceTicketCard({
           <span className="font-mono text-[11px] text-ink-tertiary">{ticket.ticketCode}</span>
           <PriorityPill priority={ticket.severity} />
           <span className="text-[11px] text-ink-tertiary capitalize">
-            {ticket.issueCategory}
+            {humanize(ticket.issueCategory)}
           </span>
         </div>
         <div className="mt-1.5">

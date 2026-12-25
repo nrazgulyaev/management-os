@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StayShell } from "@/components/layout/stay-shell";
+import { StayHeader } from "@/components/stay/stay-ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
@@ -23,32 +24,11 @@ export default async function StayDemoServiceDetailPage({
   return (
     <StayShell
       villaName={DEMO_STAY.villaName}
-      dates="25 Apr → 29 Apr · 4 nights"
+      dates="25 Apr → 29 Apr"
       basePath="/stay/demo"
     >
       <div className="flex flex-col gap-8">
-        <Link
-          href="/stay/demo/services"
-          className="inline-flex items-center gap-1.5 text-xs text-ink-tertiary hover:text-ink"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to services
-        </Link>
-
-        <header className="flex flex-col gap-2">
-          <Badge tone="gold">Demo only · no order will be created</Badge>
-          <h1 className="text-display text-[28px] md:text-[36px] font-medium text-ink">
-            {service.name}
-          </h1>
-          <p className="text-sm text-ink-secondary leading-relaxed max-w-prose">
-            {service.description}
-          </p>
-          <div className="mt-2 inline-flex items-center gap-2 text-sm">
-            <span className="text-label">From</span>
-            <span className="font-mono tabular-nums text-ink">
-              {service.priceLabel}
-            </span>
-          </div>
-        </header>
+        <StayHeader title={service.name} backHref="/stay/demo/services" lead={`${service.description} From ${service.priceLabel}.`} />
 
         <form
           action="/stay/demo/services"
@@ -99,11 +79,6 @@ export default async function StayDemoServiceDetailPage({
             </label>
           </div>
 
-          <div className="rounded-md border border-amber-200 bg-amber-50/60 px-5 py-3 text-xs text-amber-900 leading-relaxed">
-            <strong>Demo only.</strong> Submitting this form does not send a
-            request. The button is disabled to prevent confusion. In
-            production this creates a real <code className="font-mono">guest_service_orders</code> row and notifies the concierge.
-          </div>
 
           <div className="flex justify-end">
             <Button type="button" disabled>

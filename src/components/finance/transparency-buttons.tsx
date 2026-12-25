@@ -90,7 +90,7 @@ export function RebuildOwnerTransparencyForm() {
     <form action={action} className="flex items-center gap-2">
       <input
         name="ownerId"
-        placeholder="Owner UUID"
+        placeholder="Owner ID"
         className="rounded-md border border-line-soft bg-surface px-3 py-2 text-sm font-mono w-72"
         required
       />

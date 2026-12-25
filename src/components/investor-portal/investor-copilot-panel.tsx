@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { Sparkles } from "lucide-react";
 import {
@@ -89,7 +90,7 @@ export async function InvestorCopilotPanel({
                   {o.outputCode}
                 </span>
                 <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-ink-tertiary">
-                  · {o.status}
+                  · {humanize(o.status)}
                 </span>
                 {o.createdAt && (
                   <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-ink-tertiary tabular-nums">

@@ -55,7 +55,7 @@ export function GoogleWorkspaceActions({
     <div className="flex items-center gap-2 flex-wrap">
       <a
         href="/api/oauth/google-workspace/start"
-        className="inline-block text-sm px-4 py-2 rounded bg-stone-900 text-white hover:bg-stone-700"
+        className="inline-block text-sm px-4 py-2 rounded bg-accent text-white hover:bg-accent-deep"
       >
         {connectionId ? "Reconnect Google" : "Connect Google Workspace"}
       </a>
@@ -64,12 +64,12 @@ export function GoogleWorkspaceActions({
           type="button"
           onClick={onDisconnect}
           disabled={pending}
-          className="text-sm px-3 py-2 rounded border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50"
+          className="text-sm px-3 py-2 rounded border border-danger/30 text-danger hover:bg-danger-weak disabled:opacity-50"
         >
           {pending ? "…" : "Disconnect"}
         </button>
       )}
-      {error && <span className="text-xs text-red-600 ml-2">{error}</span>}
+      {error && <span className="text-xs text-danger ml-2">{error}</span>}
     </div>
   );
 }

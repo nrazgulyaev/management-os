@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -62,7 +63,7 @@ export default async function CountDetailPage({
       <DbStatusNotice />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi label="Status" value={<HandoffBadge tone={STATUS_TONES[count.status]}>{count.status}</HandoffBadge>} />
+        <Kpi label="Status" value={<HandoffBadge tone={STATUS_TONES[count.status]}>{humanize(count.status)}</HandoffBadge>} />
         <Kpi label="Lines" value={String(count.lines.length)} />
         <Kpi
           label="Counted at"
@@ -76,7 +77,7 @@ export default async function CountDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Lines</div>
+        <h2 className="section-title">Lines</h2>
         {count.lines.length === 0 ? (
           <p className="text-sm text-ink-tertiary">
             No items at this location yet — add stock first.
@@ -133,7 +134,7 @@ export default async function CountDetailPage({
 
       {count.notes && (
         <div>
-          <div className="label mb-2.5">Notes</div>
+          <h2 className="section-title">Notes</h2>
           <Card padding="default">
             <p className="text-sm text-ink-secondary leading-relaxed whitespace-pre-line">
               {count.notes}

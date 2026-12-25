@@ -24,6 +24,7 @@
  * prop is preserved.
  */
 
+import { humanize } from "@/lib/display";
 import "server-only";
 
 import Link from "next/link";
@@ -94,7 +95,7 @@ function TrustTierBadge({ status }: { status: string }) {
     <span className="inline-flex items-center gap-1.5">
       <span className={`badge ${TIER_BADGE[tier]}`}>{TIER_LABEL[tier]}</span>
       <span className="mono text-[10px] uppercase tracking-[0.14em] text-ink-4">
-        {status}
+        {humanize(status)}
       </span>
     </span>
   );
@@ -118,7 +119,7 @@ export async function ConnectedIntegrations() {
         />
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to manage live integration connections."
+          description="The database is not connected yet."
         />
       </section>
     );
@@ -181,7 +182,7 @@ export async function ConnectedIntegrations() {
                       href={`/development-os/channels/${c.id}`}
                       className="hover:text-terra"
                     >
-                      {c.channel}
+                      {humanize(c.channel)}
                     </Link>
                   </td>
                   <td className="text-[12px] text-ink-3">
@@ -218,7 +219,7 @@ export async function ConnectedIntegrations() {
                       href={`/development-os/banking/${b.id}`}
                       className="hover:text-terra"
                     >
-                      {b.provider}
+                      {humanize(b.provider)}
                     </Link>
                   </td>
                   <td className="text-[12px] text-ink-3">
@@ -257,7 +258,7 @@ export async function ConnectedIntegrations() {
                       href={`/development-os/marketing/connections/${m.id}`}
                       className="hover:text-terra"
                     >
-                      {m.provider}
+                      {humanize(m.provider)}
                     </Link>
                   </td>
                   <td className="text-[12px] text-ink-3">

@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize, showMoment } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { Check, X, Files, RefreshCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/development/server/document-extraction-actions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 import { errorText } from "@/lib/errors/user-error-pure";
+import { DataView } from "@/components/ui/data-view";
 
 /**
  * HITL review panel for an `ai_document_extractions` row. For receipts
@@ -138,7 +140,7 @@ export function ExtractionReviewPanel({
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <Badge tone={STATUS_TONE[extraction.status]}>
-          {extraction.status}
+          {humanize(extraction.status)}
         </Badge>
         {extraction.detectedQuality && (
           <Badge
@@ -171,9 +173,7 @@ export function ExtractionReviewPanel({
         <h5 className="text-xs uppercase tracking-wide text-ink-tertiary">
           Raw extracted fields
         </h5>
-        <pre className="text-xs bg-muted/30 p-2 rounded overflow-x-auto whitespace-pre-wrap break-all">
-          {JSON.stringify(extraction.extractedData, null, 2)}
-        </pre>
+        <DataView value={extraction.extractedData} />
       </div>
 
       {isTransactionType && !isFinal && (
@@ -435,13 +435,13 @@ export function ExtractionReviewPanel({
       {isFinal && (
         <div className="text-[11px] text-ink-tertiary border-t border-line-soft pt-2">
           {extraction.reviewedAt
-            ? `Reviewed ${new Date(extraction.reviewedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}`
+            ? `Reviewed ${showMoment(extraction.reviewedAt)}`
             : "Final state"}
           {extraction.createdTransactionId
             ? ` — linked to transaction ${extraction.createdTransactionId.slice(0, 8)}`
             : ""}
           {extraction.rejectionReason
-            ? ` — rejection reason: ${extraction.rejectionReason}`
+            ? ` — rejection reason: ${humanize(extraction.rejectionReason)}`
             : ""}
         </div>
       )}

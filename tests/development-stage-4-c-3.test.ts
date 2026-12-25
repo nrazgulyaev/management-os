@@ -289,7 +289,7 @@ test("Risk heatmap renders P × I matrix table", () => {
   assert.match(src, /PROBABILITIES/);
   assert.match(src, /IMPACTS/);
   // Color bands.
-  assert.match(src, /bg-red-200|bg-amber-200|bg-yellow-100|bg-green-100/);
+  assert.match(src, /bg-danger-weak[\s\S]*bg-warning-weak[\s\S]*bg-success-weak/);
 });
 
 test("RiskForm shows live preview of risk_score (P × I) before submission", () => {

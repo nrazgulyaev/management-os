@@ -63,9 +63,7 @@ export default async function InvoicesPage() {
     <DevelopmentShell>
       <div className="section-heading">
         <div className="eyebrow label">Sales · milestone invoices</div>
-        <h1>
-          Issued against <em>milestones</em>.
-        </h1>
+        <h1>Buyer invoices</h1>
         <p>
           Invoices fire on a contract milestone&apos;s pre-invoice or due-date
           trigger. Generate, download, send or void each one from its row.
@@ -80,7 +78,7 @@ export default async function InvoicesPage() {
           contract groups so the existing per-milestone issue flow is reachable.
         */}
         <Link href="/development-os/contracts" className="btn btn-accent btn-sm">
-          + Issue invoice
+          Issue invoice
         </Link>
         <Link href="/development-os" className="btn btn-dark btn-sm">
           <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />

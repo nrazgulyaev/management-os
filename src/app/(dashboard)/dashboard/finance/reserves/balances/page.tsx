@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { Table, THead, TBody, TR, TH, TD, TDNum } from "@/components/ui/table";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -65,7 +66,7 @@ export default async function ReserveBalancesPage() {
                   {!r.villaId && !r.projectId && !r.ownerId ? "Unscoped" : null}
                 </TD>
                 <TD>
-                  <HandoffBadge tone="soft">{r.reserveType}</HandoffBadge>
+                  <HandoffBadge tone="soft">{humanize(r.reserveType)}</HandoffBadge>
                 </TD>
                 <TD className="text-xs text-ink-tertiary font-mono tabular-nums">
                   {r.currency}
@@ -77,7 +78,7 @@ export default async function ReserveBalancesPage() {
                   {formatMoneyMinor(r.balanceMinor, r.currency)}
                 </TDNum>
                 <TD className="text-xs text-ink-tertiary tabular-nums">
-                  {r.lastMovementDate ?? "—"}
+                  {showDate(r.lastMovementDate)}
                 </TD>
               </TR>
             ))

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -42,7 +43,7 @@ export default async function ProjectPermitsPage({
             <h1>Permits</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -95,7 +96,7 @@ export default async function ProjectPermitsPage({
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Catalog</div>
+          <h2 className="section-title">Full list</h2>
           <Table>
             <THead>
               <TR>
@@ -112,7 +113,7 @@ export default async function ProjectPermitsPage({
             <TBody>
               {permits.map((p) => (
                 <TR key={p.id}>
-                  <TD className="text-xs">{p.permitType}</TD>
+                  <TD className="text-xs">{humanize(p.permitType)}</TD>
                   <TD className="text-sm">
                     <Link
                       href={`/development-os/projects/${slug}/permits/${p.id}`}
@@ -123,14 +124,14 @@ export default async function ProjectPermitsPage({
                   </TD>
                   <TD>
                     <HandoffBadge tone={STATUS_TONE[p.status] ?? "soft"}>
-                      {p.status}
+                      {humanize(p.status)}
                     </HandoffBadge>
                   </TD>
                   <TD className="text-xs font-mono">{p.permitNumber ?? "—"}</TD>
                   <TD className="text-xs">{p.issuingAuthority ?? "—"}</TD>
-                  <TD className="text-xs">{p.submittedAt ?? "—"}</TD>
-                  <TD className="text-xs">{p.receivedAt ?? "—"}</TD>
-                  <TD className="text-xs">{p.expiresAt ?? "—"}</TD>
+                  <TD className="text-xs">{showDate(p.submittedAt)}</TD>
+                  <TD className="text-xs">{showDate(p.receivedAt)}</TD>
+                  <TD className="text-xs">{showDate(p.expiresAt)}</TD>
                 </TR>
               ))}
             </TBody>

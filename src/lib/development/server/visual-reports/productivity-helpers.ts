@@ -48,7 +48,7 @@ export function renderProductivitySvg(
   const padB = 50;
 
   if (rows.length === 0) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#94a3b8">No data</text></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#8B907F">No data</text></svg>`;
   }
 
   const { roles, monthsTotalUtilized, monthsIdle } = computeProductivitySeries(rows);
@@ -63,7 +63,7 @@ export function renderProductivitySvg(
   const yScale = (v: number) =>
     padT + (1 - (v - yRange.min) / (yRange.max - yRange.min || 1)) * usableH;
 
-  const palette = ["#2563eb", "#16a34a", "#f59e0b", "#7c3aed", "#ec4899", "#0891b2"];
+  const palette = ["#4F5D2F", "#6F8F3F", "#D3A64A", "#A65A3A", "#A3A795", "#8FA376"];
 
   const parts: string[] = [];
   parts.push(
@@ -72,10 +72,10 @@ export function renderProductivitySvg(
   for (const t of yRange.ticks) {
     const y = yScale(t);
     parts.push(
-      `<line x1="${padL}" x2="${width - padR}" y1="${y}" y2="${y}" stroke="#e2e8f0" stroke-width="1" />`,
+      `<line x1="${padL}" x2="${width - padR}" y1="${y}" y2="${y}" stroke="#E0E1D6" stroke-width="1" />`,
     );
     parts.push(
-      `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${formatAxisLabel(t * 100)}h</text>`,
+      `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#62675A">${formatAxisLabel(t * 100)}h</text>`,
     );
   }
   rows.forEach((r, i) => {
@@ -95,10 +95,10 @@ export function renderProductivitySvg(
     const idleH = ((monthsIdle[i]) / (yRange.max - yRange.min || 1)) * usableH;
     runBottom -= idleH;
     parts.push(
-      `<rect x="${x0}" y="${runBottom}" width="${barW}" height="${Math.max(1, idleH)}" fill="#e2e8f0" stroke-dasharray="2 2" />`,
+      `<rect x="${x0}" y="${runBottom}" width="${barW}" height="${Math.max(1, idleH)}" fill="#E0E1D6" stroke-dasharray="2 2" />`,
     );
     parts.push(
-      `<text x="${x0 + barW / 2}" y="${height - padB + 14}" text-anchor="middle" font-size="11" fill="#475569">${escapeSvg(r.monthLabel)}</text>`,
+      `<text x="${x0 + barW / 2}" y="${height - padB + 14}" text-anchor="middle" font-size="11" fill="#3A3F35">${escapeSvg(r.monthLabel)}</text>`,
     );
   });
   // legend
@@ -108,7 +108,7 @@ export function renderProductivitySvg(
       `<rect x="${x}" y="6" width="10" height="10" fill="${palette[ri % palette.length]}" />`,
     );
     parts.push(
-      `<text x="${x + 14}" y="15" font-size="10" fill="#475569">${escapeSvg(role)}</text>`,
+      `<text x="${x + 14}" y="15" font-size="10" fill="#3A3F35">${escapeSvg(role)}</text>`,
     );
   });
   parts.push("</svg>");

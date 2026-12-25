@@ -43,7 +43,7 @@ export default async function TakeoffPage() {
         <DegradedState
           kind="db"
           title="Takeoff workbench unavailable"
-          message="The database is not configured in this environment, so persisted takeoffs and BOQ targets cannot load. Configure DATABASE_URL to use the workbench."
+          message="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -88,12 +88,7 @@ export default async function TakeoffPage() {
           Measure a plan → cost the work
         </h2>
         <p className="text-sm text-ink-3 mb-4 max-w-2xl leading-relaxed">
-          Pick the drawing revision you are measuring against, load its
-          floor-plan or elevation, calibrate the scale once (two points a known
-          distance apart), then draw area polygons, length polylines, or counts.
-          Each measurement persists against that revision, costs to a BOQ line
-          (quantity × rate), and can be edited, re-costed, or pushed into a BOQ
-          section. A newer revision flags older takeoffs as stale.
+          Pick a drawing revision, load the plan image and set the scale with two points. Then measure areas, lengths or counts and send them to the BOQ. If a newer revision appears, older measurements are marked as outdated.
         </p>
       </div>
       <TakeoffWorkbench

@@ -66,13 +66,13 @@ export function SignupForm({
           <p className="field-error">{fieldErrors.organizationName}</p>
         )}
         <p className="field-help">
-          We&apos;ll generate a slug from this. You can rename later.
+          We&apos;ll make a short address from this. You can rename it later.
         </p>
       </label>
 
       <fieldset className="field">
         <legend className="field-label mb-1.5">Product</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <ProductRadio
             value="mgmt"
             current={product}
@@ -205,7 +205,7 @@ function ProductRadio({
       className={
         "rounded-[10px] border px-3 py-3 text-left transition-colors " +
         (active
-          ? "border-ink bg-muted/40"
+          ? "border-accent bg-muted/40"
           : "border-line-soft bg-surface hover:border-line-strong")
       }
       aria-pressed={active}

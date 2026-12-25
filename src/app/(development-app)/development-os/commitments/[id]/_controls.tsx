@@ -244,7 +244,7 @@ export function CommitmentLifecycleControls({
               <button
                 type="submit"
                 disabled={pending}
-                className="text-sm px-3 py-1.5 rounded bg-ink text-surface hover:opacity-90 disabled:opacity-50"
+                className="text-sm px-3 py-1.5 rounded bg-accent text-surface hover:opacity-90 disabled:opacity-50"
               >
                 {pending ? "Saving…" : "Save terms"}
               </button>
@@ -423,7 +423,7 @@ export function RequestDrawdownControl({
               <button
                 type="submit"
                 disabled={pending}
-                className="text-sm px-3 py-1.5 rounded bg-ink text-surface hover:opacity-90 disabled:opacity-50"
+                className="text-sm px-3 py-1.5 rounded bg-accent text-surface hover:opacity-90 disabled:opacity-50"
               >
                 {pending ? "Requesting…" : "Request call"}
               </button>
@@ -569,7 +569,7 @@ export function DrawdownRowControls({
               <button
                 type="submit"
                 disabled={pending}
-                className="text-sm px-3 py-1.5 rounded bg-ink text-surface hover:opacity-90 disabled:opacity-50"
+                className="text-sm px-3 py-1.5 rounded bg-accent text-surface hover:opacity-90 disabled:opacity-50"
               >
                 {pending ? "Confirming…" : "Confirm receipt"}
               </button>

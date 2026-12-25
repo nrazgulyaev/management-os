@@ -39,7 +39,7 @@ export function VipToggle({
       aria-pressed={isVip}
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
         isVip
-          ? "border-amber-300 bg-amber-50 text-amber-700"
+          ? "border-warning/30 bg-warning-weak text-warning"
           : "border-line-soft text-ink-tertiary hover:text-ink"
       } disabled:opacity-50`}
     >

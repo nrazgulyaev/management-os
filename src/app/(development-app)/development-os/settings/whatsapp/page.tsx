@@ -117,7 +117,7 @@ export default async function WhatsappSetupPage() {
           : `${approvedTemplateCount} approved`,
     },
     {
-      label: "Webhook URL configured in Twilio Console",
+      label: "Address for incoming messages, set in Twilio",
       ok: false, // We can't detect this server-side; mark as manual.
       hint: `Configure ${expectedWebhookUrl} in Twilio's WhatsApp settings`,
     },
@@ -134,8 +134,7 @@ export default async function WhatsappSetupPage() {
           </div>
           <h1>WhatsApp setup</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Operational configuration for the WhatsApp provider, webhook
-            endpoint, and template approvals.
+            Connect WhatsApp and check which message templates are approved.
           </p>
         </div>
         <div className="actions">
@@ -149,7 +148,7 @@ export default async function WhatsappSetupPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Provider configuration</div>
+        <h2 className="section-title">Provider configuration</h2>
         <Card padding="default" className="space-y-2 text-sm">
           <div className="flex items-center gap-2">
             <HandoffBadge tone={health.healthy ? "ok" : "warn"}>
@@ -161,32 +160,26 @@ export default async function WhatsappSetupPage() {
             {health.details ?? "No additional details"}
           </p>
           <p className="text-xs text-ink-tertiary">
-            <strong>Switch provider via env:</strong> set{" "}
+            <strong>To change the provider:</strong> set{" "}
             <code>WHATSAPP_PROVIDER=twilio</code> +{" "}
             <code>TWILIO_ACCOUNT_SID</code> +{" "}
             <code>TWILIO_AUTH_TOKEN</code> +{" "}
             <code>TWILIO_WHATSAPP_FROM_NUMBER</code>. Set{" "}
-            <code>WHATSAPP_REQUIRE_REAL_PROVIDER=1</code> in production to
-            refuse the DryRun fallback.
+            <code>WHATSAPP_REQUIRE_REAL_PROVIDER=1</code> so that messages are never silently skipped.
           </p>
         </Card>
       </div>
 
       {orgId && (
         <div>
-          <div className="label mb-2.5">Per-org credentials</div>
+          <h2 className="section-title">Per-org credentials</h2>
           <p className="text-[13px] text-ink-3 mt-2 mb-2.5 max-w-[680px]">
-            Saves Twilio credentials encrypted to oauth_connections and drives
-            the runtime: outbound sends + the test message use these per-org
-            credentials, falling back to env only when none are saved.
+            Your Twilio details are stored encrypted and used for every WhatsApp message this company sends or receives.
           </p>
           <Card padding="default">
             {hasSavedCreds ? (
-              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 mb-4">
-                <strong>Live:</strong> this organization&apos;s saved Twilio
-                credentials (encrypted at rest) drive outbound WhatsApp and
-                verify inbound messages for the unified inbox. Point the Twilio
-                number&apos;s incoming-message webhook at{" "}
+              <div className="rounded-md border border-success/30 bg-success-weak px-4 py-3 text-sm text-success mb-4">
+                <strong>Live:</strong> this company&apos;s Twilio account sends and receives WhatsApp messages in the shared inbox. In Twilio, set the address for incoming messages to{" "}
                 <code className="font-mono text-xs">/api/webhooks/messaging/whatsapp</code>.
                 Use <em>Disconnect</em> to remove them.
               </div>
@@ -206,11 +199,11 @@ export default async function WhatsappSetupPage() {
       )}
 
       <div>
-        <div className="label mb-2.5">Webhook configuration</div>
+        <h2 className="section-title">Incoming messages</h2>
         <Card padding="default" className="space-y-2 text-sm">
           <div>
             <span className="text-[11px] uppercase tracking-wide text-ink-tertiary">
-              Expected webhook URL
+              Address to enter in Twilio
             </span>
             <div className="font-mono text-sm break-all mt-1 bg-muted/30 p-2 rounded">
               {expectedWebhookUrl}
@@ -230,7 +223,7 @@ export default async function WhatsappSetupPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Operational checklist</div>
+        <h2 className="section-title">Operational checklist</h2>
         <Card padding="default">
           <ul className="space-y-2">
             {checklist.map((item, i) => (
@@ -255,7 +248,7 @@ export default async function WhatsappSetupPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Production deployment</div>
+        <h2 className="section-title">Production deployment</h2>
         <Card padding="default" className="text-sm space-y-2">
           <ol className="list-decimal list-inside space-y-1 text-ink-secondary">
             <li>
@@ -272,7 +265,7 @@ export default async function WhatsappSetupPage() {
               <code>TWILIO_WHATSAPP_FROM_NUMBER</code> env vars on Vercel.
             </li>
             <li>
-              Configure webhook URL above in Twilio Console.
+              Enter the address above in Twilio.
             </li>
             <li>
               Submit message templates for approval (24-48h Meta review).

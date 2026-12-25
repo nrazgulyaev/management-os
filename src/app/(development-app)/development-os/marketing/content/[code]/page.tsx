@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -39,7 +40,7 @@ export default async function ContentPieceDetailPage({
           </div>
           <h1>{piece.title}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {piece.contentType}
+            {humanize(piece.contentType)}
           </p>
         </div>
         <div className="actions">
@@ -53,10 +54,10 @@ export default async function ContentPieceDetailPage({
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <Card padding="default">
           <div className="flex flex-col gap-2">
-            <HandoffBadge tone="info">{piece.status}</HandoffBadge>
+            <HandoffBadge tone="info">{humanize(piece.status)}</HandoffBadge>
             {me?.id ? (
               <ContentStatusControl
                 contentCode={piece.contentCode}
@@ -73,14 +74,14 @@ export default async function ContentPieceDetailPage({
         </Card>
       </div>
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Brief</div>
+        <h2 className="section-title">Brief</h2>
         <Card padding="default">
           <p className="text-sm whitespace-pre-wrap leading-relaxed">{piece.contentBrief}</p>
         </Card>
       </div>
       {piece.caption && (
         <div className="mt-[18px]">
-          <div className="label mb-2.5">Caption</div>
+          <h2 className="section-title">Caption</h2>
           <Card padding="default">
             <p className="text-sm whitespace-pre-wrap leading-relaxed">{piece.caption}</p>
           </Card>
@@ -88,7 +89,7 @@ export default async function ContentPieceDetailPage({
       )}
       {piece.hashtags && piece.hashtags.length > 0 && (
         <div className="mt-[18px]">
-          <div className="label mb-2.5">Hashtags</div>
+          <h2 className="section-title">Hashtags</h2>
           <Card padding="default">
             <p className="text-sm font-mono">
               {piece.hashtags.map((h) => `#${h}`).join(" ")}
@@ -97,7 +98,7 @@ export default async function ContentPieceDetailPage({
         </div>
       )}
       <div className="mt-[18px]">
-        <div className="label mb-2.5">{`${variants.length} variant(s)`}</div>
+        <h2 className="section-title">{`${variants.length} variants`}</h2>
         <Card padding="default">
           {variants.length === 0 ? (
             <p className="text-sm text-ink-tertiary mb-3">No variants yet.</p>
@@ -106,8 +107,8 @@ export default async function ContentPieceDetailPage({
               {variants.map((v) => (
                 <li key={v.id} className="border-b border-line-soft pb-1">
                   <span className="font-medium">{v.variantLabel}</span>{" "}
-                  <HandoffBadge tone="soft">{v.variantType}</HandoffBadge>{" "}
-                  <HandoffBadge tone="info">{v.variantStatus}</HandoffBadge>
+                  <HandoffBadge tone="soft">{humanize(v.variantType)}</HandoffBadge>{" "}
+                  <HandoffBadge tone="info">{humanize(v.variantStatus)}</HandoffBadge>
                 </li>
               ))}
             </ul>

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
@@ -27,7 +28,7 @@ export default async function AutoResponsesPage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -50,10 +51,7 @@ export default async function AutoResponsesPage() {
             </span>
           </div>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Triggered automations for inbound messages. Keyword + first_message +
-            after_hours fire inline as messages arrive; no_response_timeout +
-            after_hours boundary fire from the messaging_auto_response_evaluator
-            cron (every minute).
+            Automatic replies to new messages: by keyword, on first contact, outside working hours, or when nobody has answered in time.
           </p>
         </div>
         <div className="actions">
@@ -65,10 +63,10 @@ export default async function AutoResponsesPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Create rule</div>
+        <h2 className="section-title">Create rule</h2>
         <p className="text-[13px] text-ink-3 mt-0 mb-2.5 max-w-[680px]">
           {
-            'trigger_config + action_config are JSON. Examples: keyword -> {"keywords":["price","booking"],"matchType":"any"}; after_hours -> {"timezone":"Asia/Jakarta","startHour":18,"endHour":9}; no_response_timeout -> {"thresholdMinutes":120}.'
+            "Settings are written as short code. Examples: keyword -> {\"keywords\":[\"price\",\"booking\"],\"matchType\":\"any\"}; outside working hours -> {\"timezone\":\"Asia/Makassar\",\"startHour\":18,\"endHour\":9}; no reply -> {\"thresholdMinutes\":120}."
           }
         </p>
         <form
@@ -100,12 +98,12 @@ export default async function AutoResponsesPage() {
           <Field label="Trigger type">
             <select name="triggerType" required className={inputCls}>
               <option value="keyword">keyword</option>
-              <option value="first_message">first_message</option>
-              <option value="after_hours">after_hours</option>
-              <option value="no_response_timeout">no_response_timeout</option>
+              <option value="first_message">First message</option>
+              <option value="after_hours">Outside working hours</option>
+              <option value="no_response_timeout">No reply in time</option>
             </select>
           </Field>
-          <Field label="Trigger config (JSON)" className="md:col-span-2">
+          <Field label="When it fires (settings)" className="md:col-span-2">
             <textarea
               name="triggerConfig"
               required
@@ -116,13 +114,13 @@ export default async function AutoResponsesPage() {
           </Field>
           <Field label="Action type">
             <select name="actionType" required className={inputCls}>
-              <option value="send_template">send_template</option>
-              <option value="send_text">send_text</option>
-              <option value="assign_to_user">assign_to_user</option>
-              <option value="add_tag">add_tag</option>
+              <option value="send_template">Send a template</option>
+              <option value="send_text">Send a text</option>
+              <option value="assign_to_user">Assign to a person</option>
+              <option value="add_tag">Add a tag</option>
             </select>
           </Field>
-          <Field label="Action config (JSON)">
+          <Field label="What it does (settings)">
             <textarea
               name="actionConfig"
               required
@@ -158,7 +156,7 @@ export default async function AutoResponsesPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Existing rules</div>
+        <h2 className="section-title">Existing rules</h2>
         {rules.length === 0 ? (
           <EmptyState
             title="No rules configured"
@@ -189,12 +187,12 @@ export default async function AutoResponsesPage() {
                   return (
                     <tr key={r.id}>
                       <td className="row-title">{r.name}</td>
-                      <td className="text-xs font-mono">{r.triggerType}</td>
-                      <td className="text-xs font-mono">{r.actionType}</td>
+                      <td className="text-xs font-mono">{humanize(r.triggerType)}</td>
+                      <td className="text-xs font-mono">{humanize(r.actionType)}</td>
                       <td className="text-xs">
                         {(r.channels as string[]).join(", ")}
                       </td>
-                      <td className="num">{r.priority}</td>
+                      <td className="num">{humanize(r.priority)}</td>
                       <td className="num">{r.triggerCount}</td>
                       <td>
                         <HandoffBadge tone={r.isActive ? "ok" : "soft"}>

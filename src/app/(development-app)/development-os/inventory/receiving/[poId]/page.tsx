@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -112,9 +113,9 @@ export default async function ReceivingPoDetailPage({
         <HandoffBadge tone={PO_STATUS_TONE[po.status] ?? "soft"}>
           {MATERIAL_PO_STATUS_LABEL[po.status] ?? po.status}
         </HandoffBadge>
-        <HandoffBadge tone="soft">Ordered {po.orderDate}</HandoffBadge>
+        <HandoffBadge tone="soft">Ordered {showDate(po.orderDate)}</HandoffBadge>
         {po.expectedDeliveryDate && (
-          <HandoffBadge tone="soft">ETA {po.expectedDeliveryDate}</HandoffBadge>
+          <HandoffBadge tone="soft">ETA {showDate(po.expectedDeliveryDate)}</HandoffBadge>
         )}
         <HandoffBadge tone={outstandingQty > 0 ? "warn" : "ok"}>
           {outstandingQty.toFixed(2)} outstanding
@@ -125,7 +126,7 @@ export default async function ReceivingPoDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">QC chain</div>
+        <h2 className="section-title">QC chain</h2>
         {po.lines.length === 0 ? (
           <EmptyState title="No lines on this PO" description="Nothing to receive." />
         ) : (
@@ -151,7 +152,7 @@ export default async function ReceivingPoDetailPage({
                     <TD className="text-xs text-ink-tertiary">{l.lineNumber}</TD>
                     <TD className="text-sm">{l.materialName}</TD>
                     <TD className="text-xs text-ink-secondary">
-                      {l.materialCategory ?? "—"}
+                      {humanize(l.materialCategory) ?? "—"}
                     </TD>
                     <TD className="text-xs">{l.unitOfMeasure}</TD>
                     <TDNum>{ordered.toFixed(2)}</TDNum>
@@ -171,7 +172,7 @@ export default async function ReceivingPoDetailPage({
 
       {po.deliveries.length > 0 && (
         <div>
-          <div className="label mb-2.5">Deliveries</div>
+          <h2 className="section-title">Deliveries</h2>
           <Table>
             <THead>
               <TR>
@@ -184,7 +185,7 @@ export default async function ReceivingPoDetailPage({
               {po.deliveries.map((d) => (
                 <TR key={d.id}>
                   <TD className="font-mono text-xs">{d.deliveryCode}</TD>
-                  <TD className="text-xs">{d.deliveryDate}</TD>
+                  <TD className="text-xs">{showDate(d.deliveryDate)}</TD>
                   <TD>
                     <HandoffBadge tone={QC_TONE[d.qualityCheckStatus] ?? "soft"}>
                       {MATERIAL_QUALITY_LABEL[d.qualityCheckStatus] ??
@@ -199,7 +200,7 @@ export default async function ReceivingPoDetailPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Decision</div>
+        <h2 className="section-title">Decision</h2>
         <ReceivingDecisionPanel
           poId={po.id}
           poCode={po.poCode}
@@ -212,7 +213,7 @@ export default async function ReceivingPoDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">History</div>
+        <h2 className="section-title">History</h2>
         {holds.length === 0 ? (
           <EmptyState
             title="No decisions yet"
@@ -244,7 +245,7 @@ export default async function ReceivingPoDetailPage({
                     <HandoffBadge
                       tone={LEGACY_TO_HANDOFF[RECEIVING_HOLD_STATUS_TONE[h.status]]}
                     >
-                      {h.status}
+                      {humanize(h.status)}
                     </HandoffBadge>
                   </TD>
                   <TDNum>{Number(h.quantityAccepted).toFixed(2)}</TDNum>
@@ -253,7 +254,7 @@ export default async function ReceivingPoDetailPage({
                     {h.reason}
                   </TD>
                   <TD className="text-xs text-ink-tertiary">
-                    {new Date(h.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+                    {showMoment(h.createdAt)}
                   </TD>
                 </TR>
               ))}

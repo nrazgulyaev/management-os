@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft} from "lucide-react";
@@ -57,7 +58,7 @@ export default async function WhatsappDashboardPage() {
             </p>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -104,9 +105,7 @@ export default async function WhatsappDashboardPage() {
           </div>
           <h1>WhatsApp messages</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Site staff sends voice/text/photo via WhatsApp; the AI agent
-            classifies intent and routes to a HITL draft. Outbound goes through
-            approved templates only.
+            Site staff write, call or send photos by WhatsApp. AI sorts the messages and drafts a reply for you to check.
           </p>
         </div>
         <div className="actions">
@@ -136,7 +135,7 @@ export default async function WhatsappDashboardPage() {
       </div>
 
       <div className="mb-[18px]">
-        <div className="label mb-2.5">Snapshot</div>
+        <h2 className="section-title">At a glance</h2>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           <Kpi label="Inbound" value={String(inboundCount)} />
           <Kpi label="Outbound" value={String(outboundCount)} />
@@ -161,7 +160,7 @@ export default async function WhatsappDashboardPage() {
       </div>
 
       <div className="mb-[18px]">
-        <div className="label mb-2.5">Recent</div>
+        <h2 className="section-title">Recent</h2>
         {recent.length === 0 ? (
           <EmptyState
             title="No WhatsApp messages yet"
@@ -186,10 +185,8 @@ export default async function WhatsappDashboardPage() {
                 {recent.map((m) => (
                   <tr key={m.id}>
                     <td className="text-xs whitespace-nowrap">
-                      {m.occurredAt
-                        .toISOString()
-                        .slice(0, 19)
-                        .replace("T", " ")}
+                      {showMoment(m.occurredAt
+                        )}
                     </td>
                     <td>
                       <HandoffBadge
@@ -200,7 +197,7 @@ export default async function WhatsappDashboardPage() {
                     </td>
                     <td className="mono text-[11px]">{m.fromPhone}</td>
                     <td className="mono text-[11px]">{m.toPhone}</td>
-                    <td className="text-xs">{m.messageType}</td>
+                    <td className="text-xs">{humanize(m.messageType)}</td>
                     <td className="text-xs max-w-md truncate">
                       <Link
                         href={`/development-os/whatsapp/messages/${m.id}`}
@@ -224,7 +221,7 @@ export default async function WhatsappDashboardPage() {
                     </td>
                     <td>
                       <HandoffBadge tone={STATUS_TONE[m.status] ?? "soft"}>
-                        {m.status}
+                        {humanize(m.status)}
                       </HandoffBadge>
                     </td>
                   </tr>

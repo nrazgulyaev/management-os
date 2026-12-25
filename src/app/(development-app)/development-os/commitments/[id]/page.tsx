@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -83,8 +84,8 @@ export default async function CommitmentDetailPage({
         </header>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to view commitment details."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          description="The database is not connected yet."
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       </DevelopmentShell>
     );
@@ -160,7 +161,7 @@ export default async function CommitmentDetailPage({
             {commitment.signedAt && (
               <>
                 <span>·</span>
-                <span>signed {commitment.signedAt}</span>
+                <span>signed {showDate(commitment.signedAt)}</span>
               </>
             )}
           </div>
@@ -229,7 +230,7 @@ export default async function CommitmentDetailPage({
           <StatCard
             label="Profit share"
             value={`${Number(commitment.profitSharePercent).toFixed(2)}%`}
-            hint={`Priority ${commitment.capitalReturnPriority}`}
+            hint={`Priority ${humanize(commitment.capitalReturnPriority)}`}
           />
           <StatCard
             label="Drawn"
@@ -286,12 +287,12 @@ export default async function CommitmentDetailPage({
                         {formatUsdMinor(BigInt(d.amountUsdMinor))}
                       </td>
                       <td className="font-mono text-[11px]">
-                        {new Date(d.requestedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                        {showDate(d.requestedAt)}
                       </td>
-                      <td className="font-mono text-[11px]">{d.dueDate}</td>
+                      <td className="font-mono text-[11px]">{showDate(d.dueDate)}</td>
                       <td className="font-mono text-[11px]">
                         {d.receivedAt
-                          ? new Date(d.receivedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
+                          ? showDate(d.receivedAt)
                           : "—"}
                       </td>
                       <td className="text-ink-3 text-xs">
@@ -386,7 +387,7 @@ export default async function CommitmentDetailPage({
                       {walletBundle.recentTransactions.map((t) => (
                         <tr key={t.id}>
                           <td className="font-mono text-[11px]">
-                            {new Date(t.occurredAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+                            {showMoment(t.occurredAt)}
                           </td>
                           <td className="text-ink-3 text-xs">
                             {WALLET_TX_TYPE_LABEL[t.transactionType]}

@@ -87,7 +87,7 @@ export default async function OwnerThreadsPage() {
             title={
               aiReady
                 ? "AI drafts are live (Anthropic configured)."
-                : "AI drafts unavailable — set ANTHROPIC_API_KEY and AI_DRY_RUN=0 to enable. You can still reply manually."
+                : "AI drafts are off. You can still reply by hand."
             }
           >
             AI draft · {aiReady ? "ready" : "off"}

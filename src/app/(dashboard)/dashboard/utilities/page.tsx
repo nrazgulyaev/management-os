@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -73,10 +74,10 @@ export default async function UtilitiesHub() {
             By type
           </Link>
           <Link href="/dashboard/utilities/readings" className="btn btn-secondary btn-sm">
-            Readings →
+            Readings
           </Link>
           <Link href="/dashboard/utilities/accounts" className="btn btn-accent btn-sm">
-            All accounts →
+            All accounts
           </Link>
         </div>
       </div>
@@ -110,7 +111,7 @@ export default async function UtilitiesHub() {
           href="/dashboard/utilities/payments"
           className="text-[12px] text-ink-3 hover:text-ink underline"
         >
-          Payments →
+          Payments
         </Link>
       </div>
       <div className="card p-0 overflow-hidden mb-[18px]">
@@ -133,7 +134,7 @@ export default async function UtilitiesHub() {
                 <tr key={a.id}>
                   <td className="mono text-[12px]">{a.accountNumber ?? a.providerName ?? "—"}</td>
                   <td>
-                    <Badge tone="outline">{a.utilityType}</Badge>
+                    <Badge tone="outline">{humanize(a.utilityType)}</Badge>
                     {a.tokenMeter && <span className="ml-1.5 text-[10px] text-ink-4">token</span>}
                   </td>
                   <td className="mono text-[12px] text-ink-3">
@@ -144,7 +145,7 @@ export default async function UtilitiesHub() {
                     {money(a.averageMonthlyCostMinor, a.currency)}
                   </td>
                   <td>
-                    <Badge tone={a.status === "active" ? "success" : "neutral"}>{a.status}</Badge>
+                    <Badge tone={a.status === "active" ? "success" : "neutral"}>{humanize(a.status)}</Badge>
                   </td>
                 </tr>
               ))
@@ -179,11 +180,11 @@ export default async function UtilitiesHub() {
                     {fmtDateTime(r.readingAt)}
                   </td>
                   <td className="mono">{r.villaCode ?? "—"}</td>
-                  <td className="text-[12px] text-ink-3">{r.readingType}</td>
+                  <td className="text-[12px] text-ink-3">{humanize(r.readingType)}</td>
                   <td className="num mono text-[12px]">{r.readingValue ?? "—"}</td>
                   <td className="num mono text-[12px]">{money(r.balanceMinor, r.currency)}</td>
                   <td>
-                    <Badge tone="outline">{r.source}</Badge>
+                    <Badge tone="outline">{humanize(r.source)}</Badge>
                   </td>
                 </tr>
               ))

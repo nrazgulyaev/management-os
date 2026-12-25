@@ -75,7 +75,7 @@ export default async function OwnerStayRequestDetail({
       </div>
 
       <div>
-        <div className="label mb-2.5">Status · Request</div>
+        <h2 className="section-title">Status · Request</h2>
         <Card padding="default" className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
           <Field label="Status">
             <HandoffBadge tone={STATUS_TONES[request.status] ?? "soft"}>
@@ -130,11 +130,9 @@ export default async function OwnerStayRequestDetail({
       </div>
 
       <div>
-        <div className="label mb-2.5">Lifecycle · Complete + finance bridge</div>
+        <h2 className="section-title">Lifecycle · Complete + finance bridge</h2>
         <p className="text-[13px] text-ink-3 mt-2 mb-2.5 max-w-[680px]">
-          Mark the stay completed once the owner has checked out, then bridge it
-          into finance. The bridge is idempotent — re-running never duplicates
-          rows.
+          Mark the stay completed after checkout, then send it to finance. Sending it twice does not create copies.
         </p>
         <Card padding="default" className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
           <Field label="Completed at">
@@ -162,7 +160,7 @@ export default async function OwnerStayRequestDetail({
       </div>
 
       <div>
-        <div className="label mb-2.5">Timeline · {timeline.length} events</div>
+        <h2 className="section-title">Timeline · {timeline.length} events</h2>
         {timeline.length === 0 ? (
           <p className="text-[13px] text-ink-3">No transitions recorded yet.</p>
         ) : (
@@ -187,10 +185,10 @@ export default async function OwnerStayRequestDetail({
       </div>
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Relocation · {candidates.length} candidate
           {candidates.length === 1 ? "" : "s"}
-        </div>
+        </h2>
         <p className="text-[13px] text-ink-3 mt-2 mb-2.5 max-w-[680px]">
           {request.relocationRequired
             ? "Approving the owner stay requires relocating overlapping guest bookings. Approve and apply candidates, then approve the owner stay."
@@ -198,7 +196,7 @@ export default async function OwnerStayRequestDetail({
         </p>
         {candidates.length === 0 ? (
           <Card padding="default">
-            <p className="text-[13px] text-ink-3 italic m-0">
+            <p className="empty-note">
               No candidates discovered yet.
             </p>
           </Card>

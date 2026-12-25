@@ -130,7 +130,7 @@ export function CaptureConsole({
   return (
     <div className="max-w-[760px] mx-auto">
       {/* Carbon LIVE-CAPTURE topbar */}
-      <div className="flex items-center gap-3 rounded-t-[16px] bg-carbon px-5 py-3.5 text-white">
+      <div className="flex items-center gap-3 rounded-t-[16px] bg-accent px-5 py-3.5 text-white">
         <div className="min-w-0">
           <div className="display text-[16px] font-semibold leading-tight truncate">
             {projectLabel ?? "On-site capture"}
@@ -187,7 +187,7 @@ export function CaptureConsole({
             Active zone
           </div>
           {zones.length === 0 ? (
-            <p className="m-0 text-[12.5px] italic text-ink-3">
+            <p className="empty-note">
               No zones configured — captures file without a zone tag.
             </p>
           ) : (
@@ -202,7 +202,7 @@ export function CaptureConsole({
                     className={
                       "rounded-[999px] border px-3.5 py-2.5 text-[13px] transition-colors " +
                       (active
-                        ? "border-carbon bg-carbon text-white"
+                        ? "border-carbon bg-accent text-white"
                         : "border-line-2 bg-bg-2 text-ink-3 hover:border-line-3")
                     }
                   >
@@ -219,7 +219,7 @@ export function CaptureConsole({
           <div className="label text-[10px] tracking-[0.14em] text-ink-4 mb-2">
             Capture
           </div>
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <button
               type="button"
               className="group flex flex-col items-center gap-1.5 rounded-[14px] border border-line-2 bg-bg-2 px-2 py-4 text-[13px] font-medium text-ink hover:border-amber disabled:opacity-50"
@@ -416,7 +416,7 @@ export function CaptureConsole({
                       </p>
                     )}
                     {f.frameType === "voice" && f.transcriptText && (
-                      <p className="m-0 mt-0.5 text-[12.5px] italic text-ink-3">
+                      <p className="m-0 mt-0.5 text-[12.5px] text-ink-3">
                         {f.transcriptText}
                       </p>
                     )}
@@ -482,7 +482,7 @@ export function CaptureConsole({
 
         {/* AI daily digest band */}
         {digestFrame && (
-          <div className="rounded-[16px] bg-carbon p-5 text-white">
+          <div className="rounded-[16px] bg-accent p-5 text-white">
             <div className="mono mb-2.5 text-[10.5px] tracking-[0.14em] text-amber">
               Daily digest · compiled by AI
             </div>

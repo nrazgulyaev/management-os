@@ -75,7 +75,7 @@ export function DrillDownPanel({
         type="button"
         aria-label="Close panel"
         onClick={onClose}
-        className="flex-1 bg-ink/40 backdrop-blur-[2px] cursor-default"
+        className="flex-1 bg-accent/40 backdrop-blur-[2px] cursor-default"
       />
       <aside
         className={cn(

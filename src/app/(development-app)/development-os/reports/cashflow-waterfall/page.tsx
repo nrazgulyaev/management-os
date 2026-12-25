@@ -33,7 +33,7 @@ export default async function CashflowWaterfallPage() {
             <h1>Cashflow waterfall</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -62,7 +62,7 @@ export default async function CashflowWaterfallPage() {
     const end = proj[proj.length - 1].cumulativeCash;
     bars = [
       { label: "Start", amountMinor: start, kind: "starting" },
-      { label: "+ Inflow", amountMinor: totalInflow, kind: "in" },
+      { label: "Inflow", amountMinor: totalInflow, kind: "in" },
       { label: "− Outflow", amountMinor: totalOutflow, kind: "out" },
       { label: "End", amountMinor: end, kind: "ending" },
     ];
@@ -87,7 +87,7 @@ export default async function CashflowWaterfallPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Chart</div>
+        <h2 className="section-title">Chart</h2>
         {bars.length === 0 ? (
           <EmptyState
             title="No active forecast"
@@ -101,7 +101,7 @@ export default async function CashflowWaterfallPage() {
       </div>
       {steps.length > 0 && (
         <div className="mt-[18px]">
-          <div className="label mb-2.5">Underlying steps</div>
+          <h2 className="section-title">Underlying steps</h2>
           <Card padding="none" overflowHidden>
             <table className="data">
               <thead>

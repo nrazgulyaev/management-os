@@ -150,7 +150,7 @@ export default async function NewVendorPage({
 
       <form action={handleSubmit} className="space-y-6 max-w-3xl">
         <div>
-          <div className="label mb-2.5">Identity</div>
+          <h2 className="section-title">Identity</h2>
           <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field label="Vendor code">
@@ -202,7 +202,7 @@ export default async function NewVendorPage({
         </div>
 
         <div>
-          <div className="label mb-2.5">Contact</div>
+          <h2 className="section-title">Contact</h2>
           <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field label="Email">
@@ -240,7 +240,7 @@ export default async function NewVendorPage({
         </div>
 
         <div>
-          <div className="label mb-2.5">Compliance + banking</div>
+          <h2 className="section-title">Compliance + banking</h2>
           <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field label="Tax ID (NPWP)">

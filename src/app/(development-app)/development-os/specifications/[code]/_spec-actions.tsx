@@ -130,7 +130,7 @@ export function SpecificationLifecycleActions({
             setErr(null);
             setShowModal(true);
           }}
-          className="text-[11px] px-2 py-0.5 rounded border bg-surface border-ink/30 text-ink hover:bg-muted/50 disabled:opacity-50"
+          className="text-[11px] px-2 py-0.5 rounded border bg-surface border-accent/30 text-ink hover:bg-muted/50 disabled:opacity-50"
         >
           Supersede
         </button>
@@ -203,7 +203,7 @@ export function SpecificationLifecycleActions({
                   required
                 />
               </label>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="block text-sm">
                   <span className="text-ink-secondary">Brand</span>
                   <input
@@ -237,7 +237,7 @@ export function SpecificationLifecycleActions({
                 <button
                   type="submit"
                   disabled={pending}
-                  className="text-xs px-3 py-1.5 rounded border bg-surface border-ink/30 text-ink hover:bg-muted/50 disabled:opacity-50"
+                  className="text-xs px-3 py-1.5 rounded border bg-surface border-accent/30 text-ink hover:bg-muted/50 disabled:opacity-50"
                 >
                   {pending ? "Superseding…" : "Create & supersede"}
                 </button>

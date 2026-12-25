@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Kpi } from "@/components/dashboard/primitives";
 import {
@@ -59,7 +60,7 @@ export default async function TransparencyHub() {
         .
       </p>
       <div>
-        <div className="label mb-2.5">Manage</div>
+        <h2 className="section-title">Manage</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <Card
             href="/dashboard/finance/transparency/statements"
@@ -79,7 +80,7 @@ export default async function TransparencyHub() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Recent</div>
+        <h2 className="section-title">Recent</h2>
         <table className="data">
           <thead>
             <tr>
@@ -96,7 +97,7 @@ export default async function TransparencyHub() {
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className="mono text-[12px]">{r.statementCode}</td>
-                <td className="text-[12px] capitalize">{r.status}</td>
+                <td className="text-[12px] capitalize">{humanize(r.status)}</td>
                 <td>
                   <TransparencyStatusBadge status={r.reconciliationStatus} />
                 </td>
@@ -117,7 +118,7 @@ export default async function TransparencyHub() {
                     href={`/dashboard/finance/transparency/statements/${r.id}`}
                     className="text-[12px] text-ink hover:text-terra"
                   >
-                    Open →
+                    Open
                   </Link>
                 </td>
               </tr>

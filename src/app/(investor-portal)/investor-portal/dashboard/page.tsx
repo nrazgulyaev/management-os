@@ -1,3 +1,4 @@
+import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
 import { brandedPageTitle } from "@/lib/branding/portal-metadata";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
@@ -17,7 +18,6 @@ import {
 import {
   AreaChartCard,
   DistributionWaterfall,
-  InvestorHeroGreetingAI,
   type WaterfallStage,
 } from "@/components/award";
 import {
@@ -186,41 +186,18 @@ export default async function DashboardPage() {
     >
       <div className="flex flex-col gap-8 md:gap-10">
         <KycPromptBanner investorId={session.investorId} />
-        <InvestorHeroGreetingAI
-          investorName={data.legalName}
-          investorCode={session.investorCode}
-          dateLabel={formatDateForInvestor(
-            new Date(),
-            session.reportingLanguage,
-          )}
-          greetingOverride={strings.welcomeBack(data.legalName)}
-          subline={`${data.activeCommitmentCount}/${data.commitmentCount} active commitments · reporting in ${data.primaryCurrency}`}
-          aiPromptPlaceholder="What changed in my position this quarter?"
-          askHref="#investor-copilot"
-        />
+        <PortalHeading
+          photo="villa-hillside"
+          title={strings.welcomeBack(data.legalName)}
+          lead={`${data.activeCommitmentCount} of ${data.commitmentCount} commitments are active. Amounts are in ${data.primaryCurrency}.`}
+        >
+          <GlassStat label="Committed" value={compactUsd(committed)} />
+          <GlassStat label="Net asset value" value={compactUsd(navUsd)} />
+          <GlassStat label="Net IRR" value={netIrrLabel} />
+          <GlassStat label="MOIC" value={moicLabel} />
+        </PortalHeading>
 
         <FundAnalyticsStrip currency={data.primaryCurrency} />
-
-        {/* Portfolio-totals dark band — Overview variant B headline. */}
-        <section className="rounded-[18px] border border-carbon bg-carbon p-[22px] text-ink-inverse shadow-soft-card">
-          <div className="grid grid-cols-2 gap-y-6 sm:grid-cols-4 sm:gap-y-0">
-            {[
-              { label: "Committed", value: compactUsd(committed) },
-              { label: "Current NAV", value: compactUsd(navUsd) },
-              { label: "Net IRR", value: netIrrLabel },
-              { label: "MOIC", value: moicLabel },
-            ].map((kpi) => (
-              <div key={kpi.label}>
-                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-inverse/50">
-                  {kpi.label}
-                </div>
-                <div className="mt-2 font-display text-[30px] font-medium leading-none tracking-[-0.02em] tabular-nums text-white">
-                  {kpi.value}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
 
         <DistributionWaterfall
           stages={stages}
@@ -240,7 +217,7 @@ export default async function DashboardPage() {
             heading="Distribution waterfall"
             accessory={
               economicsTerms ? (
-                <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-ink-tertiary">
+                <span className="text-[10px] text-ink-tertiary">
                   {economicsTerms.prefReturnPct}% pref ·{" "}
                   {economicsTerms.carrySplitPct}% carry
                 </span>
@@ -255,7 +232,7 @@ export default async function DashboardPage() {
                 Distribution waterfall
               </h3>
               {economicsTerms && (
-                <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-ink-tertiary">
+                <span className="text-[10px] text-ink-tertiary">
                   {economicsTerms.prefReturnPct}% pref ·{" "}
                   {economicsTerms.carrySplitPct}% carry
                 </span>

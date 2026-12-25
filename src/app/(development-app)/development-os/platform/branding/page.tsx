@@ -39,8 +39,7 @@ export default async function BrandingPage() {
           </div>
           <h1>White-label branding</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Per-organization logo, favicon, primary/accent colors. Hex inputs
-            are validated server-side to defend against CSS injection.
+            Logo, icon and colours for each company.
           </p>
         </div>
       </div>
@@ -50,7 +49,7 @@ export default async function BrandingPage() {
           <Card padding="default">
             <EmptyState
               title="No organizations"
-              description="Seed at least ARCONIQUE_DEFAULT."
+              description="Add at least one default brand."
             />
           </Card>
         </div>
@@ -60,9 +59,9 @@ export default async function BrandingPage() {
           const css = renderBrandingCss(cfg);
           return (
             <div key={o.id}>
-              <div className="label mb-2.5">
+              <h2 className="section-title">
                 {o.organizationCode} · {o.name}
-              </div>
+              </h2>
               <Card padding="default">
                 <BrandingForm
                   organizationCode={o.organizationCode}

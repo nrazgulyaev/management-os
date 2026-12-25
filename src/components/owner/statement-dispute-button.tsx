@@ -27,7 +27,7 @@ export function StatementDisputeButton({
   if (alreadyDisputed) {
     return (
       <span className="inline-flex items-center gap-2 text-sm text-ink-tertiary">
-        <span className="badge badge-gold text-[9px]">DISPUTE OPEN</span>
+        <span className="badge badge-gold text-[9px]">Dispute open</span>
         A dispute is in progress — see your inbox.
       </span>
     );

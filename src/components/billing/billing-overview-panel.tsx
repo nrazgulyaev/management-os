@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { TableEmpty } from "@/components/ui/table-empty";
@@ -75,7 +76,7 @@ export function BillingOverviewPanel({
             <div><dt className="label">Billing cycle</dt><dd>{sub.billingCycle}</dd></div>
             <div>
               <dt className="label">Status</dt>
-              <dd><HandoffBadge tone={STATUS_TONE[sub.status] ?? "soft"}>{pastDue ? "past due" : sub.status}</HandoffBadge></dd>
+              <dd><HandoffBadge tone={STATUS_TONE[sub.status] ?? "soft"}>{pastDue ? "past due" : humanize(sub.status)}</HandoffBadge></dd>
             </div>
             <div>
               <dt className="label">{nextLabel}</dt>
@@ -122,7 +123,7 @@ export function BillingOverviewPanel({
                   <td className="num">{money(i.status === "paid" ? i.amountPaidMinor : i.amountDueMinor, i.currency)}</td>
                   <td>
                     <HandoffBadge tone={i.status === "paid" ? "ok" : i.status === "open" ? "warn" : "soft"}>
-                      {i.status}
+                      {humanize(i.status)}
                     </HandoffBadge>
                   </td>
                   <td className="text-right">

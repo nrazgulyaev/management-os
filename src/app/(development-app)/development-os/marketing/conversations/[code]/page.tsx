@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -54,33 +55,33 @@ export default async function ConversationDetailPage({
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <Card padding="default">
           <div className="flex flex-wrap gap-2">
             <HandoffBadge tone="info">
-              outcome: {thread.outcome ?? "active"}
+              outcome: {humanize(thread.outcome) ?? "active"}
             </HandoffBadge>
             <HandoffBadge tone={thread.consentToAnalyze ? "ok" : "soft"}>
               consent: {thread.consentToAnalyze ? "yes" : "no"}
             </HandoffBadge>
-            <HandoffBadge tone="soft">AI: {thread.aiAnalysisStatus}</HandoffBadge>
+            <HandoffBadge tone="soft">AI: {humanize(thread.aiAnalysisStatus)}</HandoffBadge>
           </div>
         </Card>
       </div>
       <div>
-        <div className="label mb-2.5">Period</div>
+        <h2 className="section-title">Period</h2>
         <Card padding="default">
           <p className="text-sm">
-            Started: {new Date(thread.conversationStartAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+            Started: {showMoment(thread.conversationStartAt)}
             <br />
-            Last message: {new Date(thread.lastMessageAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+            Last message: {showMoment(thread.lastMessageAt)}
             <br />
             Messages: {thread.totalMessageCount} across {(thread.channelTypes ?? []).join(", ")}
           </p>
         </Card>
       </div>
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Transcript</div>
+        <h2 className="section-title">Transcript</h2>
         <Card padding="default">
           {messages.length === 0 ? (
             <EmptyState
@@ -108,10 +109,10 @@ export default async function ConversationDetailPage({
                           {outbound ? "Us" : (m.senderName ?? "Prospect")}
                         </span>
                         <span className="text-[11px] opacity-60">
-                          {m.channelType}
+                          {humanize(m.channelType)}
                         </span>
                         <span className="text-[11px] opacity-60">
-                          {new Date(m.occurredAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+                          {showMoment(m.occurredAt)}
                         </span>
                       </div>
                       <p className="text-sm whitespace-pre-wrap break-words">
@@ -130,7 +131,7 @@ export default async function ConversationDetailPage({
         </Card>
       </div>
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Privacy & AI</div>
+        <h2 className="section-title">Privacy & AI</h2>
         <Card padding="default">
           {me?.id ? (
             <ConsentControl

@@ -71,12 +71,8 @@ export default async function VillasPage({
     <div className="flex flex-col gap-10">
       <SectionHeading
         eyebrow="Portfolio · villas"
-        title={
-          <>
-            Every <em>villa</em> we run.
-          </>
-        }
-        subtitle="Status mirrors the operations board. Nightly rate reflects the active dynamic-pricing curve; owner-visible flags gate what each owner sees."
+        title="Villas"
+        subtitle="All villas with their status, nightly rate and what owners can see."
         actions={<SourceBadge source={source} />}
       />
 
@@ -98,7 +94,6 @@ export default async function VillasPage({
         <Card padding="lg">
           <div className="pf-card-h">
             <h3>All villas · {villas.length}</h3>
-            <span className="meta">SOURCE · LIVE</span>
             {/* GET filter — server-side status/project narrowing via the URL,
                 deep-linkable like the other list pages. Submit with Apply;
                 Clear resets to the unfiltered list. */}

@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -54,13 +55,13 @@ export default async function PeriodsPage() {
                   </Link>
                 </TD>
                 <TD className="text-sm text-ink-tertiary tabular-nums">
-                  {p.periodStart} → {p.periodEnd}
+                  {showDate(p.periodStart)} → {showDate(p.periodEnd)}
                 </TD>
                 <TD>
                   <PeriodPill status={p.status} />
                 </TD>
                 <TD className="text-xs text-ink-tertiary tabular-nums">
-                  {p.closedAt ? new Date(p.closedAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE }) : "—"}
+                  {p.closedAt ? showDate(p.closedAt) : "—"}
                 </TD>
               </TR>
             ))

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -56,10 +57,7 @@ export default async function OrdersPage({
           </div>
           <h1>Orders</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Inbound guest service requests. Move them through requested →
-            confirmed → scheduled → fulfilled. Fulfilment auto-bridges to
-            revenue_lines (skipping if guest_price = 0 or the period is
-            locked).
+            Orders from guests, from request to completion. Completed orders are added to revenue, unless they are free or the period is closed.
           </p>
         </div>
       </div>
@@ -119,7 +117,7 @@ export default async function OrdersPage({
                   <td>
                     <div className="font-medium">{o.serviceName ?? "—"}</div>
                     <div className="text-[11px] text-ink-4">
-                      {o.serviceType ?? ""}
+                      {humanize(o.serviceType) ?? ""}
                     </div>
                   </td>
                   <td className="text-[12px] text-ink-3">
@@ -131,7 +129,7 @@ export default async function OrdersPage({
                     )}
                   </td>
                   <td className="text-[12px] text-ink-3">
-                    {o.requestedDate ?? "—"}
+                    {showDate(o.requestedDate)}
                     {o.requestedTime && ` ${o.requestedTime}`}
                   </td>
                   <td>
@@ -143,7 +141,7 @@ export default async function OrdersPage({
                     {formatMinorMoney(o.guestPriceMinor, o.currency)}
                   </td>
                   <td className="text-[11px] text-ink-4">
-                    {o.financeBridgeStatus}
+                    {humanize(o.financeBridgeStatus)}
                   </td>
                   <td className="num">
                     <Link

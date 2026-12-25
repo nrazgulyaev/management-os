@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -41,7 +42,7 @@ export default async function ProjectCompanyStructuresPage({
             <h1>Company structure</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -67,9 +68,7 @@ export default async function ProjectCompanyStructuresPage({
           </div>
           <h1>SPV / company structure</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Per-project company structures (SPV / JV / partnership). Only one is
-            active at a time. Shareholder ownership %s sum to exactly 100% per
-            structure (DB trigger).
+            Companies that own this project. One structure is active at a time, and the shares must add up to 100%.
           </p>
         </div>
         <div className="actions">
@@ -94,7 +93,7 @@ export default async function ProjectCompanyStructuresPage({
         />
       ) : (
         <div className="mt-[18px]">
-          <div className="label mb-2.5">Catalog</div>
+          <h2 className="section-title">Full list</h2>
           <Table>
             <THead>
               <TR>
@@ -118,12 +117,12 @@ export default async function ProjectCompanyStructuresPage({
                       {s.structureLabel}
                     </Link>
                   </TD>
-                  <TD className="text-xs">{s.structureType}</TD>
+                  <TD className="text-xs">{humanize(s.structureType)}</TD>
                   <TD className="text-xs">{s.companyName ?? "—"}</TD>
                   <TD className="text-xs">{s.country ?? "—"}</TD>
                   <TD>
                     <HandoffBadge tone={STATUS_TONE[s.registrationStatus] ?? "soft"}>
-                      {s.registrationStatus}
+                      {humanize(s.registrationStatus)}
                     </HandoffBadge>
                   </TD>
                   <TD className="text-xs">{s.effectiveFrom}</TD>

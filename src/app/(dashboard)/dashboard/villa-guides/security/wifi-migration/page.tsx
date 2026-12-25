@@ -46,9 +46,7 @@ export default async function WifiMigrationStatusPage() {
           </div>
           <h1>WiFi credential migration</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Audit + status view for the AES-256-GCM rollout of villa WiFi
-            passwords. The migration tool itself lives one click away — this page
-            tracks progress + past runs.
+            Progress of encrypting villa Wi-Fi passwords, and past runs.
           </p>
         </div>
         <div className="actions">
@@ -91,13 +89,13 @@ export default async function WifiMigrationStatusPage() {
         <div className="text-sm">
           <div className="font-medium text-ink">
             {kmsReady
-              ? "KMS key configured (STAY_LINK_KMS_SECRET active)"
-              : "KMS key not configured — using dev fallback"}
+              ? "Encryption key is set"
+              : "Encryption key is not set, a test key is used"}
           </div>
           <p className="text-xs text-ink-secondary mt-1 leading-relaxed">
             {kmsReady
-              ? "New encryptions use AES-256-GCM under STAY_LINK_KMS_SECRET v1. Migration sweeps are safe to run."
-              : "STAY_LINK_KMS_SECRET is missing from this environment. The migration helper uses a dev fallback key — DO NOT run a sweep in production until the secret is set."}
+              ? "New passwords are encrypted. It is safe to run the tool."
+              : "The encryption key is not set, so a test key is used. Don't run this on the live site until it is set."}
           </p>
         </div>
       </div>
@@ -112,13 +110,13 @@ export default async function WifiMigrationStatusPage() {
           label="Encrypted"
           value={String(counts.encryptedCount)}
           tone={counts.encryptedCount > 0 ? "success" : undefined}
-          sub="Under AES-256-GCM (password_ciphertext)"
+          sub="Encrypted"
         />
         <Kpi
           label="Plaintext (legacy)"
           value={String(counts.legacyPlaintextCount)}
           tone={counts.legacyPlaintextCount > 0 ? "danger" : "success"}
-          sub="display_password column populated"
+          sub="Still plain text"
         />
         <Kpi
           label="Migrated · 30d"
@@ -132,20 +130,17 @@ export default async function WifiMigrationStatusPage() {
           <span className="font-medium text-ink">
             {counts.legacyEncryptedColumnCount}
           </span>{" "}
-          row(s) still carry the v9E `password_encrypted` column without a
-          v9G `password_ciphertext`. Re-run the migration sweep to convert.
+          network(s) use the old encryption. Run the tool again to update them.
         </div>
       )}
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Pending · {pending.length} row{pending.length === 1 ? "" : "s"} awaiting
           migration
-        </div>
+        </h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Networks with a legacy plaintext or v9E ciphertext but no v9G
-          AES-256-GCM ciphertext. Each is converted in-place by the migration
-          tool — idempotent.
+          Networks with a plain or old-style password. The tool converts them in place.
         </p>
         {pending.length === 0 ? (
           <NoItemsYet
@@ -175,11 +170,11 @@ export default async function WifiMigrationStatusPage() {
                     <td className="row-title">{r.networkName}</td>
                     <td>
                       {r.hasDisplayPlaintext && (
-                        <HandoffBadge tone="danger">display_password</HandoffBadge>
+                        <HandoffBadge tone="danger">plain text</HandoffBadge>
                       )}
                       {r.hasLegacyEncryptedCol && (
                         <HandoffBadge tone="warn">
-                          password_encrypted (v9E)
+                          old encryption
                         </HandoffBadge>
                       )}
                     </td>
@@ -192,12 +187,11 @@ export default async function WifiMigrationStatusPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">
+        <h2 className="section-title">
           Audit log · Recent migration events ({events.length})
-        </div>
+        </h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Each successful row encryption emits a `wifi_password_migrated`
-          security event. Last 50 entries shown.
+          Each converted password is recorded here. The last 50 are shown.
         </p>
         {events.length === 0 ? (
           <NoItemsYet
@@ -256,8 +250,7 @@ export default async function WifiMigrationStatusPage() {
         >
           open the migration tool
         </Link>
-        . Sweeps are idempotent — already-encrypted rows are skipped, never
-        re-encrypted.
+        . Already encrypted passwords are skipped.
       </p>
     </div>
   );

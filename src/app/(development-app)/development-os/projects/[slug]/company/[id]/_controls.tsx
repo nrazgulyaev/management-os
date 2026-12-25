@@ -141,7 +141,7 @@ export function AddShareholder({
         onClick={() => setOpen(true)}
         className="btn btn-secondary btn-sm"
       >
-        + Add shareholder
+        Add shareholder
       </button>
     );
   }
@@ -326,7 +326,7 @@ export function EditShareholderOwnership({
       <button
         type="submit"
         disabled={pending}
-        className="text-[11px] px-2 py-0.5 rounded border border-ink/30 bg-surface hover:bg-muted/50 disabled:opacity-50"
+        className="text-[11px] px-2 py-0.5 rounded border border-accent/30 bg-surface hover:bg-muted/50 disabled:opacity-50"
       >
         {pending ? "…" : "Save"}
       </button>

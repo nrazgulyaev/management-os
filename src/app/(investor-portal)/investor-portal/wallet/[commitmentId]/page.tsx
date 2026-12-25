@@ -70,14 +70,11 @@ export default async function PortalWalletPage({
         <header>
           <Link
             href={`/investor-portal/commitments/${commitment.id}`}
-            className="mb-3 inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-tertiary transition-colors hover:text-ink"
+            className="mb-3 inline-flex items-center gap-1 text-[13px] text-ink-tertiary transition-colors hover:text-ink"
           >
             <ArrowLeft className="h-3 w-3" /> {commitment.commitmentCode}
           </Link>
-          <div className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-ink-4">
-            Wallet
-          </div>
-          <h1 className="mt-1.5 font-display text-[29px] font-medium leading-none tracking-[-0.02em] text-ink">
+          <h1 className="portal-title mt-2">
             {strings.navWallet}
           </h1>
           <p className="mt-1.5 text-[13.5px] text-ink-3">
@@ -211,7 +208,7 @@ export default async function PortalWalletPage({
                           className="border-b border-line-soft transition-colors last:border-b-0 hover:bg-bg-3"
                         >
                           <td className="px-4 py-3.5 text-[13px] font-semibold text-ink">
-                            {new Date(t.occurredAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                            {new Date(t.occurredAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
                           </td>
                           <td className="px-4 py-3.5 text-[13.5px] text-ink-2">
                             {WALLET_TX_TYPE_LABEL[t.transactionType]}
@@ -277,7 +274,7 @@ export default async function PortalWalletPage({
                     <div className="mt-0.5 font-mono text-xs tabular-nums text-ink-tertiary">
                       {formatUsdMinor(BigInt(r.requestedAmountMinor))}{" "}
                       {r.currency} ·{" "}
-                      {new Date(r.submittedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                      {new Date(r.submittedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
                     </div>
                   </div>
                   <RequestStatusBadge status={r.status} />

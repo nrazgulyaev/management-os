@@ -72,7 +72,7 @@ export function AssignmentEditor({
     <div className="flex flex-col gap-2.5">
       <input type="hidden" name="assignments" value={JSON.stringify(payload)} />
       {rows.length === 0 ? (
-        <p className="text-[12px] text-ink-3 italic m-0">
+        <p className="empty-note">
           No assignments. Salaried staff fall back to the allocation scope below; per-villa-fixed
           staff need at least one assignment to post anything.
         </p>
@@ -148,10 +148,10 @@ export function AssignmentEditor({
       )}
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => addRow("villa")} className="btn btn-ghost btn-sm">
-          + Villa
+          Villa
         </button>
         <button type="button" onClick={() => addRow("project")} className="btn btn-ghost btn-sm">
-          + Project
+          Project
         </button>
         {weightRelevant ? (
           <span className="text-[11px] text-ink-4">

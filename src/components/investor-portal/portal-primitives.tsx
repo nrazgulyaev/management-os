@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PortalHeading } from "@/components/layout/portal-page-header";
 
 /**
  * Investor-portal inner-view primitives — pixel-matched to the LP mock
@@ -51,26 +53,19 @@ export function PortalBadge({
 
 /* ── Page header (eyebrow + Space-Grotesk h2 + sub) ───────────────────── */
 export function PortalPageHeader({
-  eyebrow,
   title,
   sub,
   actions,
 }: {
-  eyebrow: string;
+  /** Kept for callers; the section tabs above the title already say it. */
+  eyebrow?: string;
   title: string;
   sub?: string;
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-[22px] flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <div className="label">{eyebrow}</div>
-        <h2 className="display mt-1.5 text-[26px] font-medium tracking-[-0.02em] text-ink sm:text-[29px]">
-          {title}
-        </h2>
-        {sub ? <p className="mt-1.5 text-[13.5px] text-ink-3">{sub}</p> : null}
-      </div>
-      {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+    <div className="mb-7">
+      <PortalHeading title={title} lead={sub} actions={actions} />
     </div>
   );
 }
@@ -93,15 +88,13 @@ export function PortalDetailHeader({
     <div className="mb-[22px]">
       <Link
         href={backHref}
-        className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-ink-4 transition-colors hover:text-amber-deep"
+        className="text-[13px] text-ink-3 transition-colors hover:text-amber-deep"
       >
         ‹ {backLabel}
       </Link>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="display text-[26px] font-medium tracking-[-0.02em] text-ink sm:text-[29px]">
-            {title}
-          </h2>
+          <h1 className="portal-title">{title}</h1>
           {sub ? <p className="mt-1.5 text-[13.5px] text-ink-3">{sub}</p> : null}
         </div>
         {badge}
@@ -124,7 +117,7 @@ export function PortalCard({
     pad === "lg" ? "p-7" : pad === "none" ? "" : "p-[22px]";
   return (
     <div
-      className={`rounded-[18px] border border-line bg-panel shadow-soft-card ${padCls} ${className}`}
+      className={`rounded-[24px] border border-line bg-panel shadow-soft-card ${padCls} ${className}`}
     >
       {children}
     </div>
@@ -167,9 +160,9 @@ export function PortalKpi({
 }) {
   const shell =
     tone === "amber"
-      ? "border-transparent bg-gradient-to-br from-amber to-amber-deep text-white"
+      ? "border-transparent bg-[image:var(--t-hero)] text-white"
       : tone === "dark"
-        ? "border-carbon bg-carbon text-ink-inverse"
+        ? "border-transparent bg-[image:var(--t-hero)] text-ink-inverse"
         : "border-line bg-panel";
   const labelCls =
     tone === "default" ? "text-ink-4" : "text-white/70";
@@ -177,15 +170,15 @@ export function PortalKpi({
   const hintCls = tone === "default" ? "text-ink-3" : "text-white/70";
   return (
     <div
-      className={`rounded-[14px] border px-5 py-[18px] shadow-soft-card ${shell}`}
+      className={`flex min-h-[132px] flex-col rounded-[24px] border px-[22px] py-5 shadow-soft-card ${shell}`}
     >
       <div
-        className={`font-mono text-[10px] uppercase tracking-[0.14em] ${labelCls}`}
+        className={`text-[13px] font-medium ${labelCls}`}
       >
         {label}
       </div>
       <div
-        className={`tnum mt-2 font-display text-[32px] font-medium leading-none tracking-[-0.02em] ${valueCls}`}
+        className={`tnum mt-auto pt-3 font-display text-[34px] font-medium leading-none tracking-[-0.02em] ${valueCls}`}
       >
         {value}
       </div>
@@ -211,7 +204,7 @@ export function PortalAlert({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-[18px] bg-gradient-to-br from-carbon-2 to-carbon px-5 py-[18px] text-ink-inverse shadow-soft-card">
+    <div className="flex flex-wrap items-center gap-4 rounded-[24px] bg-[image:var(--t-hero)] px-5 py-[18px] text-ink-inverse shadow-soft-card">
       <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-amber/20 text-amber-soft">
         {icon}
       </span>
@@ -235,7 +228,7 @@ export function PortalTableCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-[18px] border border-line bg-panel shadow-soft-card">
+    <div className="overflow-hidden rounded-[24px] border border-line bg-panel shadow-soft-card">
       {title ? (
         <div className="flex items-baseline justify-between gap-3 px-[22px] pb-2 pt-[22px]">
           <h3 className="font-display text-[17px] font-medium tracking-[-0.01em] text-ink">
@@ -258,7 +251,7 @@ export function PortalTh({
 }) {
   return (
     <th
-      className={`border-b border-line px-4 pb-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-ink-3 ${
+      className={`border-b border-line px-4 pb-2.5 text-[13px] font-medium text-ink-3 ${
         align === "right" ? "text-right" : "text-left"
       }`}
     >
@@ -322,13 +315,8 @@ export function PortalEmpty({
   body?: string;
 }) {
   return (
-    <div className="rounded-[18px] border border-dashed border-line bg-panel px-6 py-10 text-center">
-      <p className="text-sm font-medium text-ink-secondary">{title}</p>
-      {body ? (
-        <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-ink-tertiary">
-          {body}
-        </p>
-      ) : null}
+    <div className="card">
+      <EmptyState variant="first-run" title={title} body={body} />
     </div>
   );
 }

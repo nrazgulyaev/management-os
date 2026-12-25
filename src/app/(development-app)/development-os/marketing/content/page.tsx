@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SectionHeading } from "@/components/dashboard/primitives";
@@ -61,7 +62,7 @@ export default async function ContentPipelinePage() {
             prefetch={false}
             className="btn btn-amber btn-sm"
           >
-            + Content
+            Content
           </Link>
         }
       />
@@ -111,7 +112,7 @@ export default async function ContentPipelinePage() {
                         {c.title}
                       </strong>
                       <span className="font-mono text-[9.5px] text-ink-tertiary">
-                        {c.contentType}
+                        {humanize(c.contentType)}
                       </span>
                     </Link>
                     {me?.id && (
@@ -124,7 +125,7 @@ export default async function ContentPipelinePage() {
                   </div>
                 ))}
                 {byStatus[col.status].length === 0 && (
-                  <div className="text-[11px] text-ink-tertiary italic">
+                  <div className="empty-note">
                     Empty
                   </div>
                 )}

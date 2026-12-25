@@ -25,7 +25,7 @@ export default async function FinanceBridgePage() {
           </div>
           <h1>Finance bridge</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Bridge completed fulfilments into revenue + expense lines. Idempotent: re-running on a bridged row is a no-op.
+            Add completed services to revenue and expenses. Nothing is added twice.
           </p>
         </div>
         <div className="actions">
@@ -33,7 +33,7 @@ export default async function FinanceBridgePage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Completed</div>
+        <h2 className="section-title">Completed</h2>
         <div className="rounded-md border border-line-soft bg-surface overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-canvas/50 text-left">
@@ -83,10 +83,8 @@ export default async function FinanceBridgePage() {
           </table>
         </div>
         <p className="mt-3 text-xs text-ink-tertiary">
-          Bridge writes a `revenue_lines` row for the guest price and an
-          `expense_lines` row for the internal cost (when both are positive).
-          Period locks block the bridge with status{" "}
-          <HandoffBadge tone="soft">skipped_locked_period</HandoffBadge>.
+          The guest price is added to revenue and the internal cost to expenses. If the period is closed, the order gets the status{" "}
+          <HandoffBadge tone="soft">skipped, period closed</HandoffBadge>.
         </p>
       </div>
     </div>

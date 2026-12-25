@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { RecentDigestsTile } from "@/components/digests/recent-digests-tile";
 import {
@@ -264,18 +265,18 @@ export default async function DevelopmentOverviewPage({
       <SectionHeading
         eyebrow={
           projectCount === 0
-            ? "Command center"
-            : `Command center · ${projectCount} ${projectCount === 1 ? "project" : "projects"}`
+            ? "Home"
+            : `Home · ${projectCount} ${projectCount === 1 ? "project" : "projects"}`
         }
         title={
           <>
-            {projectCount === 0 ? "No projects yet." : `${projectCount} project${projectCount === 1 ? "" : "s"} in motion.`}{" "}
+            {projectCount === 0 ? "No projects yet." : `${projectCount} project${projectCount === 1 ? "" : "s"}`}{" "}
             {projectCount > 0 && (
-              <em>{attentionItems.length} need you.</em>
+              <em>· {attentionItems.length} need you</em>
             )}
           </>
         }
-        subtitle="Live counts from the active projects table. Risk radar and site activity feeds populate as project data accumulates."
+        subtitle="Your projects, what needs you today and the latest from the sites."
         actions={
           <>
             <Link
@@ -284,18 +285,11 @@ export default async function DevelopmentOverviewPage({
             >
               Role views
             </Link>
-            <button
-              className="btn btn-dark btn-sm opacity-55 cursor-not-allowed"
-              disabled
-              title="Coming soon"
-            >
-              Daily digest PDF ↓
-            </button>
             <Link
               href="/development-os/projects/create"
               className="btn btn-amber btn-sm"
             >
-              New project +
+              New project
             </Link>
           </>
         }
@@ -500,7 +494,7 @@ export default async function DevelopmentOverviewPage({
           <Kpi
             label="Open risks"
             value={kpis && kpis.openRisks > 0 ? String(kpis.openRisks) : "—"}
-            sub="project_risks register"
+            sub="in the risk register"
             tone={kpis && kpis.openRisks > 0 ? "warn" : undefined}
           />
           <Kpi
@@ -512,7 +506,7 @@ export default async function DevelopmentOverviewPage({
       )}
 
       {/* Main grid — mock `.main-grid` (1.5fr attention feed · 1fr rail). */}
-      <div className="grid grid-cols-[1.5fr_1fr] gap-[18px] mb-[18px] max-[900px]:grid-cols-1">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-[18px] mb-[18px] max-[900px]:grid-cols-1">
         {/* Attention feed — composed from live risks + latest anomaly. */}
         <div>
           <h2 className="display text-[22px] font-normal text-ink m-0 mb-1">
@@ -520,8 +514,7 @@ export default async function DevelopmentOverviewPage({
               "Nothing needs you"
             ) : (
               <>
-                <em>{attentionItems.length} attention</em> ·{" "}
-                {LANDING_ROLE_META[role].label} view
+                Needs your attention <em>· {attentionItems.length}</em>
               </>
             )}
           </h2>
@@ -530,7 +523,7 @@ export default async function DevelopmentOverviewPage({
           </p>
           {attentionItems.length === 0 ? (
             <Card className="p-5">
-              <p className="text-[13px] text-ink-3 italic m-0">
+              <p className="text-[13px] text-ink-3 m-0">
                 {role === "warehouse"
                   ? "No stock alerts, inbound POs or recent movements. Items surface here as inventory activity accumulates."
                   : role === "supervisor"
@@ -579,7 +572,7 @@ export default async function DevelopmentOverviewPage({
               Site activity · recent
             </h3>
             {siteActivity.length === 0 ? (
-              <p className="mt-3.5 text-[13px] text-ink-3 italic">
+              <p className="empty-note mt-3.5">
                 No site reports yet. Daily activity surfaces here once
                 supervisors file their first log.
               </p>
@@ -587,8 +580,8 @@ export default async function DevelopmentOverviewPage({
               <ul className="clean mt-3.5">
                 {siteActivity.map((a, i) => (
                   <li key={`${a.occurredAt}-${i}`}>
-                    <span className="mono text-[10px] text-ink-3 w-16">
-                      {a.occurredAt}
+                    <span className="mono text-[10px] text-ink-3 w-20 shrink-0 whitespace-nowrap">
+                      {showDate(a.occurredAt)}
                     </span>
                     <div className="flex-1">
                       <div className="text-[12.5px] font-medium text-ink">
@@ -612,15 +605,12 @@ export default async function DevelopmentOverviewPage({
           <Card className="corner-marks p-4 border-amber">
             <h3 className="display text-[18px] font-normal text-ink m-0 mb-2.5 flex items-baseline">
               <em>AI agents</em>
-              <span className="ml-auto mono text-[10px] text-ink-3">
-                qs-cost-analyst
-              </span>
             </h3>
             {latestAnomaly ? (
               <>
                 <div className="label text-amber">
                   {latestAnomaly.outputCode} ·{" "}
-                  {new Date(latestAnomaly.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+                  {showMoment(latestAnomaly.createdAt)}
                 </div>
                 <p className="mt-2 mb-3.5 text-[14px] leading-[1.55] text-ink">
                   <strong>{latestAnomaly.title}</strong>
@@ -631,13 +621,13 @@ export default async function DevelopmentOverviewPage({
                   href="/development-os/ai-agents/qs-cost-analyst"
                   className="btn btn-amber btn-sm"
                 >
-                  Open run →
+                  Open run
                 </Link>
               </>
             ) : (
               <>
                 <p className="mt-2 mb-3.5 text-[14px] leading-[1.55] text-ink">
-                  No anomaly runs yet — the qs-cost-analyst agent surfaces here
+                  No checks yet. The cost assistant writes here
                   the first time it catches a BOQ line outside its baseline.
                 </p>
                 <Link
@@ -668,7 +658,7 @@ export default async function DevelopmentOverviewPage({
           )}
         </div>
         {projectCount === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic">
+          <p className="empty-note">
             No active projects. Create one to start the portfolio rollup.
           </p>
         ) : (
@@ -699,7 +689,7 @@ export default async function DevelopmentOverviewPage({
                     <HandoffBadge>{STAGE_BADGE[p.status] ?? p.status}</HandoffBadge>
                   </td>
                   <td>
-                    <HandoffBadge>{p.managementStatus}</HandoffBadge>
+                    <HandoffBadge>{humanize(p.managementStatus)}</HandoffBadge>
                   </td>
                 </tr>
               ))}
@@ -716,11 +706,11 @@ export default async function DevelopmentOverviewPage({
           </h2>
         </div>
         {team.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic">
+          <p className="empty-note">
             No active team members. Invite users to populate the roster.
           </p>
         ) : (
-          <div className="grid grid-cols-4 gap-3.5 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
             {team.map((p) => (
               <div
                 key={p.userId}

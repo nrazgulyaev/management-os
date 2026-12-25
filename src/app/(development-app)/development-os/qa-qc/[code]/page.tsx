@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -55,7 +56,7 @@ export default async function QaQcDetailPage({
             <h1>QA/QC issue</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -70,7 +71,7 @@ export default async function QaQcDetailPage({
           <div className="crumb">
             <Link href="/development-os">Development OS</Link> /{" "}
             <Link href="/development-os/qa-qc">QA/QC</Link> /{" "}
-            <span>{issue.issueCode}</span> · {issue.severity} severity
+            <span>{issue.issueCode}</span> · {humanize(issue.severity)} severity
           </div>
           <h1>{issue.title}</h1>
           {issue.description && (
@@ -97,18 +98,18 @@ export default async function QaQcDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <Card padding="default">
           <div className="flex items-center gap-2 mb-3">
             <HandoffBadge tone={STATUS_TONE[issue.status] ?? "soft"}>
-              {issue.status}
+              {humanize(issue.status)}
             </HandoffBadge>
             <HandoffBadge tone={SEVERITY_TONE[issue.severity] ?? "soft"}>
-              {issue.severity}
+              {humanize(issue.severity)}
             </HandoffBadge>
             {issue.deadlineAt && (
               <span className="text-xs text-ink-tertiary">
-                Deadline {issue.deadlineAt}
+                Deadline {showDate(issue.deadlineAt)}
               </span>
             )}
           </div>
@@ -120,7 +121,7 @@ export default async function QaQcDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Details</div>
+        <h2 className="section-title">Details</h2>
         <Card padding="default">
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
           <Field label="Project" value={issue.projectId.slice(0, 8)} mono />
@@ -143,18 +144,18 @@ export default async function QaQcDetailPage({
           />
           <Field
             label="Reported at"
-            value={new Date(issue.reportedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+            value={showMoment(issue.reportedAt)}
           />
           <Field
             label="Resolved at"
             value={
-              issue.resolvedAt ? new Date(issue.resolvedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"
+              issue.resolvedAt ? showMoment(issue.resolvedAt) : "—"
             }
           />
           <Field
             label="Closed at"
             value={
-              issue.closedAt ? new Date(issue.closedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : "—"
+              issue.closedAt ? showMoment(issue.closedAt) : "—"
             }
           />
         </div>
@@ -162,12 +163,11 @@ export default async function QaQcDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Inspections</div>
+        <h2 className="section-title">Inspections</h2>
         {inspections.length === 0 ? (
           <Card padding="default">
             <p className="text-sm text-ink-tertiary m-0">
-              No inspections yet. Once the contractor marks the issue
-              'ready_for_reinspection', record an inspection from the action above.
+              No inspections yet. When the contractor marks the issue ready for reinspection, record the result with the button above.
             </p>
           </Card>
         ) : (
@@ -186,7 +186,7 @@ export default async function QaQcDetailPage({
               {inspections.map((i) => (
                 <TR key={i.id}>
                   <TD>{i.inspectionNumber}</TD>
-                  <TD className="text-xs">{i.inspectionDate}</TD>
+                  <TD className="text-xs">{showDate(i.inspectionDate)}</TD>
                   <TD className="font-mono text-xs">
                     {i.inspectorId.slice(0, 8)}
                   </TD>
@@ -209,7 +209,7 @@ export default async function QaQcDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Photos</div>
+        <h2 className="section-title">Photos</h2>
         <Card padding="default">
           <div className="space-y-4">
             <QaQcPhotoGallery
@@ -234,7 +234,7 @@ export default async function QaQcDetailPage({
 
       {issue.notes && (
         <div>
-          <div className="label mb-2.5">Notes</div>
+          <h2 className="section-title">Notes</h2>
           <Card padding="default">
             <p className="text-sm text-ink-secondary whitespace-pre-wrap m-0">
               {issue.notes}

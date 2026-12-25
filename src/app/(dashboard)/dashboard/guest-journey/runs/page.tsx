@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -41,8 +42,7 @@ export default async function JourneyRunsPage({
           </div>
           <h1>Journey run log</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Each row is one (booking, rule) pair. Idempotent — re-runs are
-            no-ops on the unique index.
+            One row per booking and rule. Nothing is sent twice.
           </p>
         </div>
       </div>
@@ -97,8 +97,7 @@ export default async function JourneyRunsPage({
           <tbody>
             {runs.length === 0 ? (
               <TableEmpty colSpan={6}>
-                No runs yet — generate suggestions for a booking or run the
-                cron.
+                No runs yet. Create suggestions for a booking or wait for the next run.
               </TableEmpty>
             ) : (
               runs.map(({ run, rule, bookingCode }) => (
@@ -115,10 +114,10 @@ export default async function JourneyRunsPage({
                     )}
                   </td>
                   <td className="mono text-[11px] text-ink-3">
-                    {run.scheduledFor?.toISOString() ?? "—"}
+                    {showMoment(run.scheduledFor)}
                   </td>
                   <td className="mono text-[11px] text-ink-3">
-                    {run.executedAt?.toISOString() ?? "—"}
+                    {showMoment(run.executedAt)}
                   </td>
                   <td>
                     <Badge
@@ -132,7 +131,7 @@ export default async function JourneyRunsPage({
                               : "neutral"
                       }
                     >
-                      {run.status}
+                      {humanize(run.status)}
                     </Badge>
                   </td>
                   <td className="text-[12px] text-ink-4">

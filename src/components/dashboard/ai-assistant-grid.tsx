@@ -8,7 +8,7 @@ const toneBgClass: Record<string, string> = {
   sage: "bg-success-weak text-success",
   stone: "bg-muted text-ink-secondary",
   terracotta: "bg-danger-weak text-danger",
-  ink: "bg-ink text-ink-inverse",
+  ink: "bg-accent text-ink-inverse",
 };
 
 // Per-assistant scope rules. Mirrors docs/AI_ASSISTANTS_STRATEGY.md.
@@ -179,7 +179,7 @@ export function AIAssistantGrid() {
                 <div className="text-[10px] uppercase tracking-widest text-ink-tertiary">
                   Example prompt
                 </div>
-                <p className="text-sm text-ink italic mt-1.5 leading-relaxed">
+                <p className="text-sm text-ink mt-1.5 leading-relaxed">
                   "{a.examplePrompt}"
                 </p>
               </div>

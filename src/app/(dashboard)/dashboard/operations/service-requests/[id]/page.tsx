@@ -58,7 +58,7 @@ export default async function ServiceRequestDetail({
       </div>
       {sr.message && (
         <div>
-          <div className="label mb-2.5">Message</div>
+          <h2 className="section-title">Message</h2>
           <Card padding="default">
             <p className="text-sm text-ink-secondary leading-relaxed whitespace-pre-line">
               {sr.message}

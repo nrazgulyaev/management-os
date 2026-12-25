@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
 import { VendorScore } from "./vendor-score";
@@ -45,7 +46,7 @@ export function VendorCard({
         <span className="vc-name">{name}</span>
         <VendorScore score={score} />
       </div>
-      <div className="vc-cat mono">{category}</div>
+      <div className="vc-cat mono">{humanize(category)}</div>
       <div className="vc-stats">
         <div className="vc-stat">
           <span className="value mono">{openPos}</span>

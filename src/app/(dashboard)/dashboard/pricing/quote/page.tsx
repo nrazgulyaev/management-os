@@ -57,7 +57,7 @@ export default async function PricingQuoteTesterPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Inputs</div>
+        <h2 className="section-title">Inputs</h2>
         <Card padding="default">
           <form className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 text-xs text-ink-3">
@@ -117,12 +117,12 @@ export default async function PricingQuoteTesterPage({
 
       {result && (
         <div>
-          <div className="label mb-2.5">
+          <h2 className="section-title">
             Result ·{" "}
             {result.stay.available
               ? "Available"
               : `Unavailable — ${result.stay.reason}`}
-          </div>
+          </h2>
           <Card padding="default">
             <div className="flex flex-col gap-3 text-sm">
               <div className="flex items-center gap-3">

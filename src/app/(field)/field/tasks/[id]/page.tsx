@@ -101,7 +101,7 @@ export default async function FieldTaskDetail({
     <div className="flex flex-col gap-5">
       <Link
         href="/field"
-        className="inline-flex items-center gap-1 text-xs text-ink-tertiary hover:text-ink"
+        className="inline-flex items-center gap-1 min-h-[44px] text-[14px] text-ink-tertiary hover:text-ink"
       >
         <ChevronLeft className="w-3.5 h-3.5" strokeWidth={1.75} />
         Today
@@ -109,12 +109,11 @@ export default async function FieldTaskDetail({
 
       <div>
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-mono text-[11px] text-ink-tertiary">{task.taskCode}</span>
           <PriorityPill priority={task.priority} />
           <TaskStatusPill status={task.status} />
           {task.scheduledFor && <Badge tone="outline">{task.scheduledFor}</Badge>}
         </div>
-        <h1 className="text-display text-[24px] leading-tight font-medium text-ink mt-2">
+        <h1 className="portal-title mt-3">
           {task.title}
         </h1>
         <p className="text-sm text-ink-secondary mt-1 capitalize">
@@ -133,8 +132,8 @@ export default async function FieldTaskDetail({
       )}
 
       {task.description && (
-        <section className="rounded-lg border border-line-soft bg-surface p-4">
-          <span className="text-label">Brief</span>
+        <section className="field-card p-4">
+          <span className="field-label">Brief</span>
           <p className="text-sm text-ink mt-2 whitespace-pre-line leading-relaxed">
             {task.description}
           </p>
@@ -163,9 +162,9 @@ export default async function FieldTaskDetail({
         />
       )}
 
-      <section className="rounded-lg border border-line-soft bg-surface p-4 flex flex-col gap-3">
+      <section className="field-card p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-label">Photo evidence</span>
+          <span className="field-label">Photo evidence</span>
           {canUpload && (
             <AttachmentUploader target="task" targetId={task.id} variant="field" />
           )}
@@ -177,9 +176,9 @@ export default async function FieldTaskDetail({
       </section>
 
       {canLogMaterial && (
-        <section className="rounded-lg border border-line-soft bg-surface p-4 flex flex-col gap-3">
+        <section className="field-card p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <span className="text-label">Materials used</span>
+            <span className="field-label">Materials used</span>
             <MaterialUsageForm
               taskId={task.id}
               items={items.map((i) => ({
@@ -215,7 +214,7 @@ export default async function FieldTaskDetail({
 
       <Link
         href={`/dashboard/operations/damage-reports/new?taskId=${task.id}${task.villaId ? `&villaId=${task.villaId}` : ""}`}
-        className="rounded-md border border-line-soft bg-surface px-4 py-3 flex items-center justify-between text-sm text-ink hover:border-line-strong"
+        className="field-card px-4 min-h-[56px] flex items-center justify-between text-[15px] text-ink"
       >
         <span className="inline-flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 text-warning" strokeWidth={1.75} />

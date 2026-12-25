@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { Card, Kpi } from "@/components/dashboard/primitives";
 import { TableEmpty } from "@/components/ui/table-empty";
@@ -95,23 +96,23 @@ export default async function MfaFactorsAdminPage() {
                     <span
                       className={`badge ${STATUS_BADGES[f.status] ?? "badge-warn"}`}
                     >
-                      {f.status}
+                      {humanize(f.status)}
                     </span>
                   </td>
                   <td className="text-[12px]">{f.issuer}</td>
                   <td className="mono text-[11px] text-ink-4">
                     {f.verifiedAt instanceof Date
-                      ? f.verifiedAt.toISOString().slice(0, 16).replace("T", " ")
+                      ? showMoment(f.verifiedAt)
                       : "—"}
                   </td>
                   <td className="mono text-[11px] text-ink-4">
                     {f.lastUsedAt instanceof Date
-                      ? f.lastUsedAt.toISOString().slice(0, 16).replace("T", " ")
+                      ? showMoment(f.lastUsedAt)
                       : "—"}
                   </td>
                   <td className="mono text-[11px] text-ink-4">
                     {f.createdAt instanceof Date
-                      ? f.createdAt.toISOString().slice(0, 10)
+                      ? showDate(f.createdAt)
                       : "—"}
                   </td>
                   <td>

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -29,7 +30,7 @@ export default async function ChecklistsPage() {
       </div>
       <DbStatusNotice />
       <div>
-        <div className="label mb-2.5">Library</div>
+        <h2 className="section-title">Library</h2>
         <Card padding="none" overflowHidden>
           {templates.length === 0 ? (
             <p className="p-6 text-sm text-ink-tertiary">
@@ -44,7 +45,7 @@ export default async function ChecklistsPage() {
                     <div className="text-sm text-ink font-medium">{t.name}</div>
                     <div className="text-xs text-ink-tertiary mt-0.5">
                       {t.category.replace(/_/g, " ")}
-                      {t.villaType ? ` · ${t.villaType}` : ""} · {t.itemCount} items
+                      {t.villaType ? ` · ${humanize(t.villaType)}` : ""} · {t.itemCount} items
                     </div>
                     {t.description && (
                       <p className="text-xs text-ink-secondary mt-2 max-w-xl">

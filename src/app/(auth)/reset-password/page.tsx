@@ -54,7 +54,7 @@ export default async function ResetPasswordPage({
 
       {!supabaseReady ? (
         <p className="auth-sub">
-          Password recovery becomes active once Supabase auth is configured.
+          Password recovery is not set up yet.
         </p>
       ) : user ? (
         <>

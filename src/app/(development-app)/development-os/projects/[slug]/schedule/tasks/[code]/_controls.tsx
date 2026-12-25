@@ -349,7 +349,7 @@ export function AddDependencyControl({
         onClick={() => setOpen(true)}
         className="btn btn-secondary btn-sm"
       >
-        + Add dependency
+        Add dependency
       </button>
     );
   }

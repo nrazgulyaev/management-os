@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import { Section } from "@/components/ui/section";
 import { SectionPill, type StatementSection } from "@/components/finance/section-pill";
 import { Card } from "@/components/dashboard/primitives";
@@ -53,7 +54,7 @@ export function StatementDetail({
           section-pill per line, terra net-to-owner footer row. */}
       <Card padding="none" overflowHidden>
         {ordered.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No allocated lines for this statement. Try regenerating from the
             source ledger.
           </p>
@@ -76,7 +77,7 @@ export function StatementDetail({
                       <SectionPill kind={LINE_SECTION[line.lineType] ?? "shared"} />
                     </td>
                     <td className="font-medium">{line.description}</td>
-                    <td className="mono text-[11px] text-ink-3">{line.category}</td>
+                    <td className="mono text-[11px] text-ink-3">{humanize(line.category)}</td>
                     <td className={"num " + (positive ? "text-ok" : "text-ink-2")}>
                       {formatMoneyMinor(line.amountMinor, line.currency)}
                     </td>
@@ -90,7 +91,7 @@ export function StatementDetail({
                   </span>
                 </td>
                 <td className="mono text-[11px] text-ink-3">
-                  {statement.periodStart} → {statement.periodEnd}
+                  {showDate(statement.periodStart)} → {showDate(statement.periodEnd)}
                 </td>
                 <td className="num">
                   <span className="stmt-foot-value">
@@ -106,7 +107,7 @@ export function StatementDetail({
       {(statement.occupancyRate !== null ||
         statement.adrMinor !== null ||
         statement.revparMinor !== null) && (
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Stat
             label="Occupancy"
             value={statement.occupancyRate !== null ? `${(statement.occupancyRate * 100).toFixed(1)}%` : "—"}

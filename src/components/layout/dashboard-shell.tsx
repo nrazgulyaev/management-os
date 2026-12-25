@@ -2,17 +2,29 @@ import * as React from "react";
 import { BillingGraceBanner } from "@/components/layout/billing-grace-banner";
 import { DemoReadOnlyBanner } from "@/components/layout/demo-read-only-banner";
 import { CompanySwitcher } from "@/components/layout/company-switcher";
-import { DashboardSidebar } from "@/components/dashboard/sidebar";
+import { DashboardMobileNav, DashboardSectionTabs, DashboardSidebar } from "@/components/dashboard/sidebar";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { countUnreadForCurrentUser } from "@/features/notifications/services";
-import { getCurrentUserContext } from "@/features/auth/permissions";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { canUseAppSwitcher } from "@/features/auth/products-access";
 import { getCurrentOrgTrial } from "@/features/billing/trial-services";
 import { TrialBanner } from "@/components/billing/trial-banner";
 import { PastDueBanner } from "@/components/billing/past-due-banner";
-import { MobileTabbar } from "@/components/dashboard/mobile-tabbar";
+import { QuickAdd } from "@/components/dashboard/quick-add";
 import { AppSwitcher } from "./app-switcher";
+import { AppMain } from "@/components/layout/app-main";
 import { humaniseRole } from "@/lib/role-display";
+
+/** What the Add button offers, with the permission each form asks for. */
+const QUICK_ADD = [
+  { href: "/dashboard/bookings/new", label: "Booking", permission: "bookings.write" },
+  { href: "/dashboard/operations/tasks/new", label: "Task", permission: "operations.write" },
+  { href: "/dashboard/guests/new", label: "Guest", permission: "guests.write" },
+  { href: "/dashboard/finance/expenses/new", label: "Expense", permission: "finance.write" },
+  { href: "/dashboard/procurement/requests/new", label: "Purchase request", permission: "procurement.write" },
+  { href: "/dashboard/villas/new", label: "Villa", permission: "villas.write" },
+  { href: "/dashboard/owners/new", label: "Owner", permission: "owners.write" },
+];
 
 /**
  * Sprint _handoff/ Task 5 — Mgmt OS dashboard shell.
@@ -29,8 +41,7 @@ import { humaniseRole } from "@/lib/role-display";
  * mounted in the topbar's `actions` slot. Product gating is enforced
  * upstream by `enforceProductAccess("mgmt")` in the layout.
  *
- * HF-12 MobileTabbar stays mounted unchanged — desktop sidebar hides
- * at ≤ 900px (CSS in globals.css) and MobileTabbar takes over.
+ * Below 900px the rail hides and `DashboardMobileNav` takes over.
  *
  * The wrapper element sets `data-product="management"` so the new
  * product-scoped CSS variables + classes (`.sidebar`, `.sb-item`,
@@ -65,8 +76,10 @@ export async function DashboardShell({
   let userName = "Operator";
   let userRole = "Manager";
   let userInitials = "AR";
+  let quickAdd: { href: string; label: string }[] = [];
   if (ctxRes.status === "fulfilled") {
     const ctx = ctxRes.value;
+    quickAdd = QUICK_ADD.filter((i) => hasPermission(ctx, i.permission)).map(({ href, label }) => ({ href, label }));
     if (ctx.appUser?.fullName) {
       userName = ctx.appUser.fullName;
       userInitials = computeInitials(ctx.appUser.fullName);
@@ -94,29 +107,16 @@ export async function DashboardShell({
           userInitials={userInitials}
           actions={
             <>
+              <QuickAdd items={quickAdd} />
               <CompanySwitcher />
               {canSwitch ? <AppSwitcher /> : null}
             </>
           }
         />
-        <main
-          style={{
-            flex: 1,
-            padding: "24px 28px 96px",
-            maxWidth: 1480,
-            width: "100%",
-          }}
-        >
-          {children}
-        </main>
+        <DashboardSectionTabs />
+        <AppMain>{children}</AppMain>
       </div>
-      {/* HF-12 — desktop sidebar hides ≤ 900px, MobileTabbar takes
-          over. Phase 2.1 PR 1 swapped the floating-pill primitive for
-          the template-01 bottom-bar component (5 slots + More sheet).
-          Tabs + sheet read from `MGMT_PRIMARY_MOBILE_TABS` +
-          `MGMT_DASHBOARD_NAV` so config stays the single source of
-          truth. */}
-      <MobileTabbar />
+      <DashboardMobileNav />
     </div>
   );
 }

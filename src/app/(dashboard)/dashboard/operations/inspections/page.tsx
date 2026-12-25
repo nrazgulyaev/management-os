@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -55,7 +56,7 @@ export default async function InspectionsPage() {
           <ul className="divide-y divide-line-soft">
             {awaiting.map((a) => (
               <li key={a.turnoverId} className="p-4 flex items-center justify-between gap-3">
-                <div className="text-[14px] text-ink">{a.villaCode} <span className="text-ink-3">· {a.turnoverDate}</span></div>
+                <div className="text-[14px] text-ink">{a.villaCode} <span className="text-ink-3">· {showDate(a.turnoverDate)}</span></div>
                 {a.openInspectionId
                   ? <Link className="btn btn-secondary btn-sm" href={`/dashboard/operations/inspections/${a.openInspectionId}`}>Continue</Link>
                   : <StartInspectionButton turnoverId={a.turnoverId} />}

@@ -100,7 +100,7 @@ export default async function EditWifiPage({
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Edit · Network details</div>
+        <h2 className="section-title">Edit · Network details</h2>
         <WifiForm
           villas={villas.map((v) => ({
             id: v.id,

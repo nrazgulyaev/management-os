@@ -14,10 +14,10 @@
   display: inline-flex; align-items: center; gap: 6px;
   padding: 2px 6px;
   border-radius: 999px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   border: 1px solid transparent;
 }
 [data-product] .health-pill .dot {
@@ -65,15 +65,15 @@
   font-size: 12px;
 }
 [data-product] .progress-bar .caption {
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
 }
 [data-product] .progress-bar .lbl {
   font-family: var(--mono-font), monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink);
 }
 [data-product] .progress-bar .track {
@@ -104,15 +104,15 @@
   line-height: 1;
 }
 [data-product] .num-kpi .label {
-  font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
 }
 [data-product] .num-kpi .sub {
   font-family: var(--sans-font), system-ui, sans-serif;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product] .num-kpi.tone-accent .value {
@@ -160,7 +160,7 @@
 [data-product] .milestone-row .name { color: var(--ink); font-weight: 500; }
 [data-product] .milestone-row .meta {
   font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.06em;
   margin-top: 2px;
@@ -175,10 +175,10 @@
   padding-left: 8px;
 }
 [data-product] .milestone-row .status-pill {
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--line);
@@ -255,7 +255,7 @@
   display: inline-flex; align-items: center; justify-content: center;
   color: #fff;
   font-family: var(--mono-font), monospace;
-  font-size: 11px; font-weight: 500; letter-spacing: 0.06em;
+  font-size: 12px; font-weight: 500; letter-spacing: 0.06em;
   flex-shrink: 0;
 }
 [data-product="management"] .project-card .proj-thumb,
@@ -275,18 +275,18 @@
 }
 [data-product="development"] .project-card .proj-name { font-weight: 500; }
 [data-product] .project-card .proj-sub {
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   color: var(--ink-3);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   margin-top: 3px;
 }
 [data-product] .project-card .proj-progress { width: 140px; }
-[data-product] .project-card .proj-progress .progress-bar-row { font-size: 10px; }
+[data-product] .project-card .proj-progress .progress-bar-row { font-size: 12px; }
 [data-product] .project-card .proj-progress .caption,
 [data-product] .project-card .proj-progress .lbl {
-  font-size: 10px; letter-spacing: 0.08em; color: var(--ink-3);
+  font-size: 12px; letter-spacing: 0.08em; color: var(--ink-3);
 }
 [data-product] .project-card .proj-stats {
   display: flex; align-items: center; gap: 14px;
@@ -342,9 +342,9 @@
   align-items: center;
   gap: 6px;
   margin-left: auto;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product] .po-panel-body { padding: 6px 18px; }
@@ -368,7 +368,7 @@
   display: inline-flex; align-items: center; justify-content: center;
   border: 1.5px solid var(--line-2, var(--line));
   color: transparent;
-  font-size: 10px;
+  font-size: 12px;
 }
 [data-product="development"] .po-panel-body .ms-check.next {
   border-color: var(--amber);
@@ -414,9 +414,9 @@
   padding: 14px 16px;
 }
 [data-product] .po-rail-label {
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   margin-bottom: 6px;
 }

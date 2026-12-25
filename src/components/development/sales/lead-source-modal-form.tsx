@@ -83,7 +83,7 @@ export function LeadSourceModalForm() {
             </div>
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <Field label="Source key" required hint="snake_case identifier">
+            <Field label="Source key" required hint="short name in lower case">
               <input
                 name="sourceKey"
                 required

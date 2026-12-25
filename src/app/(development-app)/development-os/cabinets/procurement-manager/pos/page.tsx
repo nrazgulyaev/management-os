@@ -62,8 +62,8 @@ export default async function PoListPage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to view purchase orders."
-          action={<Badge tone="warning">DATABASE_URL not set</Badge>}
+          description="The database is not connected yet."
+          action={<Badge tone="warning">The database is not connected yet.</Badge>}
         />
       </DevelopmentShell>
     );
@@ -167,7 +167,7 @@ export default async function PoListPage() {
                     href={`/development-os/cabinets/procurement-manager/pos/${p.id}`}
                     className="text-xs text-accent hover:underline"
                   >
-                    Open →
+                    Open
                   </Link>
                 </TD>
               </TR>

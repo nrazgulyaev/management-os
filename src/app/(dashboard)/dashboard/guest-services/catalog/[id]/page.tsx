@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -61,7 +62,7 @@ export default async function EditServicePage({
                   : "neutral"
             }
           >
-            {service.status}
+            {humanize(service.status)}
           </Badge>
         </div>
       </div>

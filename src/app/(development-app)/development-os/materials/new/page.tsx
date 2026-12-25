@@ -39,7 +39,7 @@ export default async function NewMaterialPoPage({
             <h1>New PO</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -158,7 +158,6 @@ export default async function NewMaterialPoPage({
 
       <form action={handleSubmit} className="space-y-4 max-w-4xl">
         <div>
-          <div className="label mb-2.5">Header</div>
           <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Field label="PO code">
@@ -258,7 +257,7 @@ export default async function NewMaterialPoPage({
         </div>
 
         <div>
-          <div className="label mb-2.5">Lines</div>
+          <h2 className="section-title">Lines</h2>
           <Card padding="default">
           <div className="space-y-2">
             {Array.from({ length: MAX_LINES }, (_, i) => i).map((i) => (
@@ -335,8 +334,7 @@ export default async function NewMaterialPoPage({
             ))}
           </div>
           <p className="text-xs text-ink-tertiary mt-2">
-            Empty lines are skipped. Server computes the PO total from the
-            sum of (unit_price × quantity).
+            Empty lines are skipped. The order total is counted from price and quantity.
           </p>
           </Card>
         </div>

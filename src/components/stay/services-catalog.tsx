@@ -144,7 +144,7 @@ function ServiceCard({
         <span className="text-xs font-mono tabular-nums text-ink">
           {priceLabel}
         </span>
-        <span className="text-[11px] text-ink-tertiary">Request →</span>
+        <span className="text-[11px] text-ink-tertiary">Request</span>
       </div>
     </button>
   );
@@ -191,7 +191,7 @@ function ServiceModal({
           </p>
           <button
             onClick={onClose}
-            className="mt-4 h-10 px-4 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90"
+            className="mt-4 h-10 px-4 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90"
           >
             Close
           </button>
@@ -240,7 +240,7 @@ function ServiceModal({
                   key={o.id}
                   className={`flex items-center justify-between gap-3 rounded-md border p-3 cursor-pointer ${
                     o.id === optionId
-                      ? "border-ink bg-canvas"
+                      ? "border-accent bg-canvas"
                       : "border-line-soft"
                   }`}
                 >
@@ -366,7 +366,7 @@ function ServiceModal({
           </button>
           <button
             type="submit"
-            className="flex-1 h-11 px-4 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90"
+            className="flex-1 h-11 px-4 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90"
           >
             Send request
           </button>
@@ -384,7 +384,7 @@ function Backdrop({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-ink/40 backdrop-blur-sm p-3 md:p-6">
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-accent/40 backdrop-blur-sm p-3 md:p-6">
       <div className="w-full max-w-lg" onClick={(e) => e.stopPropagation()}>
         {children}
       </div>

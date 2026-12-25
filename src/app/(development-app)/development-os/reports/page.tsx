@@ -84,7 +84,7 @@ export default async function VisualReportsIndexPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">All reports</div>
+        <h2 className="section-title">All reports</h2>
         <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {REPORTS.map((r) => (
             <li

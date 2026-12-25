@@ -1,4 +1,5 @@
 "use client";
+import { sentenceCase } from "@/lib/utils";
 
 /**
  * Phase 2.1 PR 4 — AgentMessage (template 07 · transcript row).
@@ -78,7 +79,7 @@ export function AgentMessage({
                 <>
                   {" "}
                   · ROUTED TO HUMAN — REASON:{" "}
-                  <b style={{ color: "var(--warn)" }}>{routedReason.toUpperCase()}</b>
+                  <b style={{ color: "var(--warn)" }}>{sentenceCase(routedReason)}</b>
                 </>
               )}
             </>

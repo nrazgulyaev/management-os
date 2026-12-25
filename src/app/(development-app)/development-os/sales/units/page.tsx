@@ -67,7 +67,7 @@ export default async function UnitBoardPage({
         <div className="flex flex-wrap gap-2 mb-5">
           <Link
             href="/development-os/sales/units"
-            className={`text-[12px] px-2.5 py-1 rounded-full border ${projectId ? "border-line-soft text-ink-3" : "border-ink text-ink"}`}
+            className={`text-[12px] px-2.5 py-1 rounded-full border ${projectId ? "border-line-soft text-ink-3" : "border-accent text-ink"}`}
           >
             All projects
           </Link>
@@ -75,7 +75,7 @@ export default async function UnitBoardPage({
             <Link
               key={p.id}
               href={`/development-os/sales/units?project=${p.id}`}
-              className={`text-[12px] px-2.5 py-1 rounded-full border ${projectId === p.id ? "border-ink text-ink" : "border-line-soft text-ink-3"}`}
+              className={`text-[12px] px-2.5 py-1 rounded-full border ${projectId === p.id ? "border-accent text-ink" : "border-line-soft text-ink-3"}`}
             >
               {p.name} · {p.units}
             </Link>

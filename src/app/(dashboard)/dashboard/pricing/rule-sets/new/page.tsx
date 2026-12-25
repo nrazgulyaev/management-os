@@ -37,7 +37,7 @@ export default function NewRuleSetPage() {
             </li>
             <li>Within a tier, the lowest priority number wins.</li>
             <li>
-              Rates are minor units: <span className="font-mono text-[11.5px]">50000</span> ={" "}
+              Rates are entered in cents: <span className="font-mono text-[11.5px]">50000</span> ={" "}
               <span className="font-mono text-[11.5px]">500.00</span> in the set currency.
             </li>
             <li>

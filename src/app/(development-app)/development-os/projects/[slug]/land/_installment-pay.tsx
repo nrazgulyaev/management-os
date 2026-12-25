@@ -99,7 +99,7 @@ export function InstallmentPay({
         type="button"
         onClick={submit}
         disabled={pending}
-        className="text-[11px] px-2 py-0.5 rounded border border-ink/30 bg-surface hover:bg-muted/50 disabled:opacity-50"
+        className="text-[11px] px-2 py-0.5 rounded border border-accent/30 bg-surface hover:bg-muted/50 disabled:opacity-50"
       >
         {pending ? "…" : "Confirm"}
       </button>

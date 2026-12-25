@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -54,17 +55,15 @@ export default async function SystemCabinetPage() {
           </div>
           <h1>System</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Background jobs, locks and retry queues, deployment-gate readiness,
-            environment validation and storage. Every cron, every locked job,
-            every breath.
+            Scheduled jobs, release checks, settings and storage.
           </p>
         </div>
         <div className="actions">
           <Link href="/dashboard/system/health" className="btn btn-secondary btn-sm">
-            System health →
+            System health
           </Link>
           <Link href="/dashboard/system/deployment" className="btn btn-accent btn-sm">
-            Deployment readiness →
+            Deployment readiness
           </Link>
         </div>
       </div>
@@ -85,13 +84,13 @@ export default async function SystemCabinetPage() {
         <Kpi
           label="Deployment gates"
           value={`${gatesPassed}/${gates.results.length}`}
-          sub={gates.ok ? `${gates.mode} · passing` : `${gates.mode} · blocked`}
+          sub={gates.ok ? `${humanize(gates.mode)} · passing` : `${humanize(gates.mode)} · blocked`}
           tone={gates.ok ? "success" : "accent"}
         />
         <Kpi
           label="Env readiness"
           value={envReport.ok ? "OK" : `${envReport.fatalCount} fatal`}
-          sub={`${envReport.warningCount} warn · ${envReport.mode}`}
+          sub={`${envReport.warningCount} warn · ${humanize(envReport.mode)}`}
           tone={envReport.ok ? "success" : "accent"}
         />
         <Kpi
@@ -113,7 +112,7 @@ export default async function SystemCabinetPage() {
           href="/dashboard/jobs/runs"
           className="text-[12px] text-ink-3 hover:text-ink underline"
         >
-          All runs →
+          All runs
         </Link>
       </div>
       <div className="card p-0 overflow-hidden mb-[18px]">
@@ -144,7 +143,7 @@ export default async function SystemCabinetPage() {
                     </Link>
                   </td>
                   <td>
-                    <Badge tone="outline">{r.triggerType}</Badge>
+                    <Badge tone="outline">{humanize(r.triggerType)}</Badge>
                   </td>
                   <td>
                     <JobStatusPill status={r.status} />
@@ -162,7 +161,7 @@ export default async function SystemCabinetPage() {
 
       {/* Deployment gates detail */}
       <h2 className="display text-[22px] font-normal mt-8 mb-3.5">
-        Deployment gates · <em>{gates.mode}</em>
+        Deployment gates · <em>{humanize(gates.mode)}</em>
       </h2>
       <div className="card p-0 overflow-hidden mb-[18px]">
         <table className="data">
@@ -188,7 +187,7 @@ export default async function SystemCabinetPage() {
                           : "neutral"
                     }
                   >
-                    {g.severity}
+                    {humanize(g.severity)}
                   </Badge>
                 </td>
                 <td>
@@ -204,7 +203,7 @@ export default async function SystemCabinetPage() {
       {/* Related surfaces */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-8">
         {[
-          { href: "/dashboard/system/health", title: "System health", detail: "DB, row counts, env" },
+          { href: "/dashboard/system/health", title: "System health", detail: "Database and settings" },
           { href: "/dashboard/system/deployment", title: "Deployment", detail: "Readiness gates + runbook" },
           { href: "/dashboard/system/storage", title: "Storage", detail: `${buckets.length} buckets` },
           { href: "/dashboard/jobs/runs", title: "Job runs", detail: `${runs.length} on file` },

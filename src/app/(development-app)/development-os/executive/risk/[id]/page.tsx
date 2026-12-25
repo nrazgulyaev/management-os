@@ -1,3 +1,5 @@
+import { humanize, showDate } from "@/lib/display";
+import { sentenceCase } from "@/lib/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,6 +12,7 @@ import {
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { ExecutiveRiskActions } from "./_risk-actions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
+import { DataView } from "@/components/ui/data-view";
 
 /**
  * Dev OS Executive cabinet — single-risk investigation.
@@ -81,11 +84,11 @@ export default async function ExecutiveRiskDetailPage({
           <h1>
             {alert.title}{" "}
             <span className="text-[var(--danger)]">
-              · {alert.severity.toUpperCase()}
+              · {sentenceCase(alert.severity)}
             </span>
           </h1>
           <p className="mt-2 mb-0 mono text-[11px] text-[var(--ink-3)] uppercase tracking-[0.08em]">
-            severity {alert.severity} · status{" "}
+            severity {humanize(alert.severity)} · status{" "}
             {alert.status.replace(/_/g, " ")} · detected{" "}
             {daysAgo(alert.detectedAt)} ·{" "}
             {alert.alertCategory.replace(/_/g, " ")}
@@ -96,13 +99,13 @@ export default async function ExecutiveRiskDetailPage({
             href={`/development-os/risk-radar/${alert.alertCode}`}
             className="btn btn-secondary btn-sm"
           >
-            Mitigation toolkit →
+            Mitigation toolkit
           </Link>
           <Link
             href="/development-os/executive"
             className="btn btn-secondary btn-sm"
           >
-            ← Executive
+            Executive
           </Link>
         </div>
       </div>
@@ -114,7 +117,7 @@ export default async function ExecutiveRiskDetailPage({
             <div className="cfo-card-head">
               <h3 className="cfo-card-title">Risk profile</h3>
               <HandoffBadge tone={severityTone(alert.severity)}>
-                {alert.severity}
+                {humanize(alert.severity)}
               </HandoffBadge>
             </div>
             <div className="mt-1">
@@ -191,12 +194,12 @@ export default async function ExecutiveRiskDetailPage({
                         </Link>
                         <div className="mono text-[10px] text-[var(--ink-3)]">
                           {s.alertCode} ·{" "}
-                          {new Date(s.detectedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                          {showDate(s.detectedAt)}
                         </div>
                       </td>
                       <td>
                         <HandoffBadge tone={severityTone(s.severity)}>
-                          {s.severity}
+                          {humanize(s.severity)}
                         </HandoffBadge>
                       </td>
                       <td>
@@ -241,9 +244,7 @@ export default async function ExecutiveRiskDetailPage({
                 <KvRow
                   k="affects"
                   v={
-                    <pre className="mono text-[10.5px] whitespace-pre-wrap m-0">
-                      {JSON.stringify(alert.affectedEntities, null, 2)}
-                    </pre>
+                    <DataView value={alert.affectedEntities} />
                   }
                 />
               )}
@@ -251,9 +252,7 @@ export default async function ExecutiveRiskDetailPage({
                 <KvRow
                   k="data"
                   v={
-                    <pre className="mono text-[10.5px] whitespace-pre-wrap m-0">
-                      {JSON.stringify(alert.supportingData, null, 2)}
-                    </pre>
+                    <DataView value={alert.supportingData} />
                   }
                 />
               )}

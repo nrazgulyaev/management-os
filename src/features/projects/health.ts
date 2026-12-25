@@ -66,10 +66,10 @@ export function computeHealth({
   const overall = worseOf(schedule, budget);
   const reason =
     overall === "green"
-      ? "On track — schedule + budget both green"
+      ? "On track"
       : overall === schedule
-        ? `Schedule slip ${worst}d`
-        : `Budget burn ${burn.toFixed(0)}%`;
+        ? `${worst} days late`
+        : `${burn.toFixed(0)}% of budget spent`;
 
   return {
     schedule,

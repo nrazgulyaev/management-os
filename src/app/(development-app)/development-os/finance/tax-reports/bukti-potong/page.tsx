@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -76,12 +77,12 @@ export default async function BuktiPotongPage({
         <div className="page-header">
           <div className="left">
             {crumb}
-            <h1>Bukti potong · PPh withholding register.</h1>
+            <h1>Withholding tax register</h1>
           </div>
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -133,7 +134,7 @@ export default async function BuktiPotongPage({
               href={`/development-os/finance/tax-reports/bukti-potong?period=${selectedKey}`}
               className="btn btn-secondary btn-sm"
             >
-              ← Register
+              Register
             </Link>
             <PrintButton />
           </div>
@@ -177,7 +178,7 @@ export default async function BuktiPotongPage({
               <tbody>
                 {detail.lines.map((l) => (
                   <tr key={l.transactionCode}>
-                    <td>{l.transactionDate}</td>
+                    <td>{showDate(l.transactionDate)}</td>
                     <td className="mono">{l.transactionCode}</td>
                     <td>{l.description}</td>
                     <td>{l.taxTypeName || "—"}</td>
@@ -228,10 +229,7 @@ export default async function BuktiPotongPage({
       <div className="page-header">
         <div className="left">
           {crumb}
-          <h1>
-            Bukti potong · PPh withholding register.{" "}
-            <span className="text-[var(--amber-ink,var(--amber))]">Per counterparty.</span>
-          </h1>
+          <h1>Withholding tax register</h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
             {DRAFT_NOTE}. Grouped from PPh-classified transactions
             (USD-normalised, all directions — exactly what the e-Bupot
@@ -244,7 +242,7 @@ export default async function BuktiPotongPage({
             href={`/development-os/finance/tax-reports?period=${selectedKey}`}
             className="btn btn-secondary btn-sm"
           >
-            ← Declarations
+            Declarations
           </Link>
         </div>
       </div>
@@ -334,7 +332,7 @@ export default async function BuktiPotongPage({
                       href={`?period=${selectedKey}&counterparty=${encodeURIComponent(r.counterpartyName)}`}
                       className="btn btn-secondary btn-sm"
                     >
-                      Printable draft →
+                      Printable draft
                     </Link>
                   </td>
                 </tr>

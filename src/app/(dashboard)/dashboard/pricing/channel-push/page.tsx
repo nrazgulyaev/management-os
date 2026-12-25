@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import {
@@ -71,13 +72,13 @@ export default async function ChannelPushPage() {
             {events.map((e) => (
               <tr key={e.id}>
                 <td className="font-mono text-[11px]">{e.eventCode}</td>
-                <td className="text-[12.5px]">{e.eventType}</td>
+                <td className="text-[12.5px]">{humanize(e.eventType)}</td>
                 <td className="text-[12.5px]">{e.channelKey}</td>
                 <td className="font-mono text-[11px]">
                   {e.dateStart} → {e.dateEnd}
                 </td>
                 <td>
-                  <HandoffBadge tone={eventTone(e.status)}>{e.status === "simulated" ? "Preview, not sent" : e.status}</HandoffBadge>
+                  <HandoffBadge tone={eventTone(e.status)}>{e.status === "simulated" ? "Preview, not sent" : humanize(e.status)}</HandoffBadge>
                 </td>
               </tr>
             ))}

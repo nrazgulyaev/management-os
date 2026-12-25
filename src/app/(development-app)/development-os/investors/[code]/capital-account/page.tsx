@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -73,7 +74,7 @@ export default async function CapitalAccountPage({
             <h1>Capital account</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -145,11 +146,7 @@ export default async function CapitalAccountPage({
           <div className="label">{`${account.wallets.length} wallet${account.wallets.length === 1 ? "" : "s"}`}</div>
           <h1>Capital account</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            One account across this investor&apos;s wallets, built from both
-            wallet ledgers — drawdowns &amp; distributions and capital-account
-            movements. Economic = cash + hold + reinvestment + pending
-            distribution + residual inventory. Live; stored balances are
-            re-verified nightly (dev_os_wallet_recompute) or with Recompute.
+            All money of this investor in one place: cash, held, reinvested, waiting to be paid, and unsold units. Balances are checked every night.
           </p>
         </div>
         <div className="actions">
@@ -225,7 +222,7 @@ export default async function CapitalAccountPage({
               <tbody>
                 {ledgerTx.map((t) => (
                   <tr key={t.id}>
-                    <td className="text-xs">{new Date(t.occurredAt).toISOString().slice(0, 10)}</td>
+                    <td className="text-xs">{showDate(t.occurredAt)}</td>
                     <td className="text-xs">{t.transactionType.replace(/_/g, " ")}</td>
                     <td className="num">{fmtUsd(t.amountUsdMinor)}</td>
                     <td className="text-xs text-ink-3">{t.description ?? "—"}</td>
@@ -262,10 +259,8 @@ export default async function CapitalAccountPage({
                 {movements.map((m) => (
                   <tr key={m.id}>
                     <td className="font-mono text-[11px]">
-                      {new Date(m.effectedAt)
-                        .toISOString()
-                        .slice(0, 16)
-                        .replace("T", " ")}
+                      {showMoment(new Date(m.effectedAt)
+                        )}
                     </td>
                     <td>
                       <span
@@ -274,7 +269,7 @@ export default async function CapitalAccountPage({
                           (MOVEMENT_BADGE[m.movementType] ?? "badge-soft")
                         }
                       >
-                        {m.movementType}
+                        {humanize(m.movementType)}
                       </span>
                     </td>
                     <td className="text-xs">{m.affectsBalance}</td>
@@ -287,7 +282,7 @@ export default async function CapitalAccountPage({
                       {Number(m.amountMinor) >= 0 ? "+" : ""}
                       {fmtUsd(m.amountMinor)}
                     </td>
-                    <td className="text-xs">{m.status}</td>
+                    <td className="text-xs">{humanize(m.status)}</td>
                     <td className="max-w-[280px] truncate text-xs">
                       {m.reason ?? "—"}
                     </td>
@@ -337,7 +332,7 @@ export default async function CapitalAccountPage({
                         {Number(r.ownershipPercentage).toFixed(2)}%
                       </td>
                       <td className="num">{fmtUsd(r.economicClaimMinor)}</td>
-                      <td className="text-xs">{r.settlementMethod}</td>
+                      <td className="text-xs">{humanize(r.settlementMethod)}</td>
                       <td>
                         {r.isApproved ? (
                           <span className="badge badge-ok">approved</span>

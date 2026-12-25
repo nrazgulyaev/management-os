@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -31,7 +32,7 @@ export default async function GuestMessageThreadPage({
             <Link href="/dashboard/direct-bookings/messages">Messages</Link> /{" "}
             <span>{threadId.slice(0, 8)}</span>
           </div>
-          <h1>Thread · {thread.status}</h1>
+          <h1>Thread · {humanize(thread.status)}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
             {thread.requestId
               ? `Linked to request ${thread.requestId.slice(0, 8)}`
@@ -77,15 +78,15 @@ export default async function GuestMessageThreadPage({
               href={`/dashboard/direct-bookings/requests/${thread.requestId}`}
               className="underline"
             >
-              Open the linked request →
+              Open the linked request
             </Link>
           </p>
         )}
         <div>
-          <div className="label mb-2.5">
+          <h2 className="section-title">
             Conversation · {messages.length} message
             {messages.length === 1 ? "" : "s"}
-          </div>
+          </h2>
           {messages.length === 0 ? (
             <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
               No messages yet.
@@ -104,11 +105,11 @@ export default async function GuestMessageThreadPage({
                             : "info"
                       }
                     >
-                      {m.authorType}
+                      {humanize(m.authorType)}
                     </HandoffBadge>
                     <span>
                       {m.createdAt instanceof Date
-                        ? m.createdAt.toISOString().slice(0, 16).replace("T", " ")
+                        ? showMoment(m.createdAt)
                         : (m.createdAt as unknown as string)}
                     </span>
                     {m.visibility === "internal_only" && (
@@ -133,7 +134,7 @@ export default async function GuestMessageThreadPage({
         </div>
         {thread.status === "open" && (
           <div>
-            <div className="label mb-2.5">Reply</div>
+            <h2 className="section-title">Reply</h2>
             <AdminReplyForm threadId={thread.id} />
           </div>
         )}

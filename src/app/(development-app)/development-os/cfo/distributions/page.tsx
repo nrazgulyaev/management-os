@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -84,10 +85,10 @@ export default async function CfoDistributionsPage() {
             href="/development-os/distributions/new"
             className="btn btn-primary btn-sm"
           >
-            + Declare distribution
+            Declare distribution
           </Link>
           <Link href="/development-os/cfo" className="btn btn-secondary btn-sm">
-            ← CFO console
+            CFO console
           </Link>
         </div>
       </div>
@@ -158,9 +159,9 @@ export default async function CfoDistributionsPage() {
                   {d.triggerReason.replace(/_/g, " ")}
                 </td>
                 <td className="text-[12px]">
-                  {new Date(d.declaredAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                  {showDate(d.declaredAt)}
                 </td>
-                <td className="text-[12px]">{d.effectiveDate}</td>
+                <td className="text-[12px]">{showDate(d.effectiveDate)}</td>
                 <td className="num mono">{d.allocationCount}</td>
                 <td>
                   <span className={statusBadgeClass(d.status)}>

@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
@@ -52,8 +53,7 @@ export default async function BulkImportJobsPage() {
           </div>
           <h1>Bulk import jobs</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Every CSV/XLSX/JSON import this organization has run. Click a job for
-            the per-row error log.
+            All files your company has imported. Open one to see rows with errors.
           </p>
         </div>
         <div className="actions">
@@ -75,7 +75,7 @@ export default async function BulkImportJobsPage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">All jobs</div>
+          <h2 className="section-title">All jobs</h2>
           <Table>
             <THead>
               <TR>
@@ -102,20 +102,20 @@ export default async function BulkImportJobsPage() {
                     </Link>
                   </TD>
                   <TD>{j.entityType.replace(/_/g, " ")}</TD>
-                  <TD className="text-xs">{j.sourceType}</TD>
+                  <TD className="text-xs">{humanize(j.sourceType)}</TD>
                   <TD className="text-xs text-ink-tertiary truncate max-w-[200px]">
                     {j.sourceFilename ?? "—"}
                   </TD>
                   <TD>
                     <HandoffBadge tone={STATUS_TONE[j.status] ?? "soft"}>
-                      {j.status}
+                      {humanize(j.status)}
                     </HandoffBadge>
                   </TD>
                   <TDNum>{j.totalRows ?? "—"}</TDNum>
                   <TDNum>{j.successfulRows}</TDNum>
                   <TDNum>{j.failedRows}</TDNum>
                   <TD className="text-xs text-ink-tertiary">
-                    {new Date(j.initiatedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+                    {showMoment(j.initiatedAt)}
                   </TD>
                 </TR>
               ))}

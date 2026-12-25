@@ -36,7 +36,6 @@ export default async function OwnerVillasPage() {
   return (
     <div className="flex flex-col gap-6">
       <SectionHeading
-        eyebrow="Your villas"
         title="Your portfolio"
         subtitle={
           villas.length === 0
@@ -47,7 +46,7 @@ export default async function OwnerVillasPage() {
 
       {villas.length === 0 ? (
         <div className="rounded-[14px] border border-dashed border-line-strong p-8">
-          <p className="text-sm text-ink-tertiary italic">
+          <p className="text-sm text-ink-tertiary">
             Your ownership shares are configured by your operator. If something
             is missing, reach out via your inbox.
           </p>

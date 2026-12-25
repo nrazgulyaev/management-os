@@ -96,11 +96,11 @@ export default async function CapitalCallsPage() {
                 title={`Due: ${formatUsdMinor(outstandingMinor)}`}
                 sub={`${nextDue.ref}${
                   nextDue.projectName ? ` · ${nextDue.projectName}` : ""
-                } · due ${new Date(nextDue.dueAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}`}
+                } · due ${new Date(nextDue.dueAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}`}
                 actions={
                   <Link
                     href={`/investor-portal/capital-calls/${nextDue.allocationId}`}
-                    className="inline-flex items-center justify-center rounded-lg bg-amber px-[18px] py-2.5 text-[13.5px] font-semibold text-white transition-[filter] hover:brightness-105"
+                    className="inline-flex items-center justify-center rounded-full bg-white px-[18px] py-2.5 text-[14px] font-semibold text-ink"
                   >
                     Pay now
                   </Link>
@@ -124,7 +124,7 @@ export default async function CapitalCallsPage() {
             <PortalKpi
               label="Next due"
               value={
-                nextDue ? new Date(nextDue.dueAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE }) : "—"
+                nextDue ? new Date(nextDue.dueAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE }) : "—"
               }
               hint={nextDue?.projectName ?? "Nothing outstanding"}
             />
@@ -206,7 +206,7 @@ function Section({
                   {formatUsdMinor(BigInt(c.allocatedUsdMinor))}
                 </td>
                 <td className="px-4 py-3.5">
-                  {new Date(c.dueAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                  {new Date(c.dueAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
                 </td>
                 <td className="px-4 py-3.5">
                   <PortalBadge tone={badge.tone}>{badge.label}</PortalBadge>

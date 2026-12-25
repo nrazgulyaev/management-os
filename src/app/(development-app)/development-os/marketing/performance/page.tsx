@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -61,12 +62,7 @@ export default async function RepPerformancePage() {
     <>
       <SectionHeading
         eyebrow="workspace / marketing / performance"
-        title={
-          <>
-            Rep performance.{" "}
-            <span className="text-amber">Per manager, per period.</span>
-          </>
-        }
+        title="Sales performance"
         subtitle={`${reps.length} rep(s) tracked · ${totalLeads} leads handled · ${totalReservations} reservations secured`}
         actions={
           <>
@@ -82,7 +78,7 @@ export default async function RepPerformancePage() {
               prefetch={false}
               className="btn btn-ghost btn-sm"
             >
-              ← Marketing
+              Marketing
             </Link>
           </>
         }
@@ -116,7 +112,7 @@ export default async function RepPerformancePage() {
         <EmptyState
           variant="first-run"
           title="No performance snapshots yet"
-          body="The weekly Mon 04:00 cron populates manager performance from conversation threads. Run it manually from Jobs to seed."
+          body="Figures are collected every Monday at 04:00 from sales conversations. You can also start it from Jobs."
           actions={
             <Link
               href="/dashboard/jobs"
@@ -147,7 +143,7 @@ export default async function RepPerformancePage() {
                     <span className="display text-[16px] text-ink">
                       {r.managerName}
                     </span>
-                    <HandoffBadge tone="soft">{r.periodType}</HandoffBadge>
+                    <HandoffBadge tone="soft">{humanize(r.periodType)}</HandoffBadge>
                     <span className="ml-auto font-mono text-[10.5px] text-ink-tertiary whitespace-nowrap">
                       {fmtPeriod(r.firstPeriodStart)} →{" "}
                       {fmtPeriod(r.lastPeriodEnd)} · {r.snapshotCount} period(s)
@@ -254,7 +250,7 @@ export default async function RepPerformancePage() {
                       </td>
                       <td className="px-3 py-2.5 font-mono text-[10.5px] text-ink-tertiary whitespace-nowrap">
                         {fmtPeriod(m.periodStart)} → {fmtPeriod(m.periodEnd)}
-                        <span className="block text-[9px]">{m.periodType}</span>
+                        <span className="block text-[9px]">{humanize(m.periodType)}</span>
                       </td>
                       <td className="px-3 py-2.5 text-right font-mono text-[11.5px] text-ink tabular-nums">
                         {m.totalLeadsAssigned}

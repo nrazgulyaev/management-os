@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import {
   Kpi,
   SectionHeading,
@@ -67,12 +68,8 @@ export default async function ReadinessPage() {
   return (
     <>
       <SectionHeading
-        eyebrow="Front office · append-only timeline"
-        title={
-          <>
-            Is the villa <em>ready</em>?
-          </>
-        }
+        eyebrow="Front office · what happened"
+        title="Villa readiness"
         subtitle="The current state per villa. Setting a new state closes the previous one — full history lives on the villa detail page."
       />
 
@@ -96,7 +93,7 @@ export default async function ReadinessPage() {
                   <td className="row-title">{a.villaCode ?? "—"}</td>
                   <td>
                     <HandoffBadge tone={TONES[a.readinessStatus] ?? "warn"}>
-                      {a.readinessStatus}
+                      {humanize(a.readinessStatus)}
                     </HandoffBadge>
                   </td>
                 </tr>
@@ -131,10 +128,10 @@ export default async function ReadinessPage() {
       <Card padding="default" className="mb-[18px]">
         <div className="av-card-h">
           <h3>Current state · {tracked} villas</h3>
-          <span className="meta">APPEND-ONLY</span>
+          <span className="meta">Full log</span>
         </div>
         {current.length === 0 ? (
-          <p className="text-[13px] text-ink-3 italic m-0 py-4">
+          <p className="empty-note">
             No readiness rows yet. Use the form below to set the first state.
           </p>
         ) : (
@@ -155,7 +152,7 @@ export default async function ReadinessPage() {
                   <td className="text-[13px] text-ink-3">{c.projectName ?? "—"}</td>
                   <td>
                     <HandoffBadge tone={TONES[c.readinessStatus] ?? "ink"}>
-                      {c.readinessStatus}
+                      {humanize(c.readinessStatus)}
                     </HandoffBadge>
                   </td>
                   <td className="mono text-[11px] text-ink-3">

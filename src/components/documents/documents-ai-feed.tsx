@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -166,9 +167,7 @@ export function DocumentAiFeedModal({
           <>
             {!state.envReady && (
               <p className="rounded-md border border-warning/40 bg-warning-weak/40 px-4 py-3 text-[13px] text-ink-secondary">
-                Document ingestion is paused — the platform embedding key
-                (OPENAI_API_KEY) isn&apos;t configured yet. Existing knowledge
-                stays available and can still be removed.
+                Adding documents is paused until an AI key is set up. Existing knowledge still works and can be removed.
               </p>
             )}
 
@@ -184,7 +183,7 @@ export function DocumentAiFeedModal({
                   {extractable
                     ? "PDF, DOCX and text files are read in full."
                     : doc.hasFile
-                      ? `This file type (${doc.mimeType ?? "unknown"}) can't be read in full yet — the agent gets a metadata card (title, category, link, dates).`
+                      ? `This file type (${humanize(doc.mimeType) ?? "unknown"}) can't be read in full yet — the agent gets a metadata card (title, category, link, dates).`
                       : "No file is attached — the agent gets a metadata card (title, category, link, dates)."}
                 </p>
 

@@ -13,6 +13,7 @@
  * _revision-actions.tsx.
  */
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { transitionMethodStatement } from "@/lib/development/server/method-statements/method-statement-actions";
@@ -69,7 +70,7 @@ export function MethodStatementStatusActions({
   if (next.length === 0) {
     return (
       <span className="text-ink-tertiary text-xs">
-        {status} is terminal — no further transitions.
+        {humanize(status)} is terminal — no further transitions.
       </span>
     );
   }
@@ -95,7 +96,7 @@ export function MethodStatementStatusActions({
         const cls = m.danger
           ? "border-danger/40 text-danger hover:bg-danger/5"
           : m.primary
-            ? "border-ink/30 text-ink hover:bg-muted/50"
+            ? "border-accent/30 text-ink hover:bg-muted/50"
             : "border-line-soft text-ink-secondary hover:bg-muted/40";
         return (
           <button

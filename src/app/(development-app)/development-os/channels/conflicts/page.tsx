@@ -1,3 +1,4 @@
+import { showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
@@ -24,7 +25,7 @@ export default async function ChannelConflictsPage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -66,7 +67,7 @@ export default async function ChannelConflictsPage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Pending</div>
+          <h2 className="section-title">Pending</h2>
           <div className="space-y-3">
             {conflicts.map((c) => (
               <article
@@ -84,10 +85,10 @@ export default async function ChannelConflictsPage() {
                       <HandoffBadge tone="soft">{CHANNEL_LABELS[c.channel]}</HandoffBadge>
                     </div>
                     <div className="text-xs text-ink-secondary mt-1">
-                      {c.checkIn} → {c.checkOut}
+                      {showDate(c.checkIn)} → {showDate(c.checkOut)}
                     </div>
                     <div className="text-[11px] text-ink-tertiary mt-0.5">
-                      Received {c.receivedAt.toISOString().slice(0, 16).replace("T", " ")}
+                      Received {showMoment(c.receivedAt)}
                     </div>
                   </div>
                   <Link
@@ -95,7 +96,7 @@ export default async function ChannelConflictsPage() {
                     className="text-xs text-ink-secondary hover:underline"
                     data-testid={`conflict-detail-link-${c.id}`}
                   >
-                    View detail →
+                    View detail
                   </Link>
                 </div>
                 <div className="mt-3">

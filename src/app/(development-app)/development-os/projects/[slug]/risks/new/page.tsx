@@ -28,7 +28,7 @@ export default async function NewRiskPage({
             <h1>New risk</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -62,7 +62,6 @@ export default async function NewRiskPage({
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Form</div>
         <Card padding="default">
           <RiskForm
             projectId={project.realProjectId}

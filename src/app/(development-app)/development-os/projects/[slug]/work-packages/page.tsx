@@ -58,7 +58,7 @@ export default async function ProjectWorkPackagesPage({
             <h1>Work zones</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -136,10 +136,7 @@ export default async function ProjectWorkPackagesPage({
       </header>
 
       <p className="text-ink-3 text-sm max-w-3xl -mt-4 leading-relaxed">
-        Cut the project into work zones (work packages), drag progress 0–100,
-        and block/unblock with one click. Zone codes auto-increment per
-        project; status and progress feed budget categories, purchase
-        requests, invoices, and QA/QC via FK links.
+        Split the project into work zones, update their progress and block or unblock them with one click.
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-[18px]">

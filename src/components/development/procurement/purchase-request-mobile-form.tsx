@@ -244,7 +244,7 @@ export function PurchaseRequestMobileForm({
               </select>
             </Field>
           </div>
-          <Field label="Preferred supplier ID (UUID, optional)">
+          <Field label="Preferred supplier ID (optional)">
             <input
               type="text"
               value={preferredSupplierId}

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Card, Kpi, SectionHeading } from "@/components/dashboard/primitives";
@@ -50,11 +51,7 @@ export default async function IntegrationsHomePage() {
     <>
       <SectionHeading
         eyebrow="Integrations · channel calendar sync"
-        title={
-          <>
-            Feeds &amp; <em>conflicts</em>.
-          </>
-        }
+        title="Calendar feeds"
         subtitle="Booking-channel iCal feeds, sync runs, double-book conflicts, and automation rules — one health surface for every connected channel."
         actions={
           <>
@@ -63,7 +60,7 @@ export default async function IntegrationsHomePage() {
               href="/dashboard/integrations/calendar-feeds"
               className="btn btn-accent btn-sm"
             >
-              + Feed →
+              Feed
             </Link>
           </>
         }
@@ -169,12 +166,12 @@ export default async function IntegrationsHomePage() {
                   >
                     <span className="dist-prov-body">
                       <span className="dist-prov-name">
-                        {c.conflictType} · {c.villaCode ?? "—"}
+                        {humanize(c.conflictType)} · {c.villaCode ?? "—"}
                       </span>
                       <span className="dist-prov-sub">{c.description}</span>
                     </span>
                     <Badge tone={c.severity === "critical" ? "danger" : "warning"}>
-                      {c.status}
+                      {humanize(c.status)}
                     </Badge>
                   </div>
                 ))}
@@ -215,10 +212,10 @@ export default async function IntegrationsHomePage() {
                 <tr key={r.id}>
                   <td className="row-title">{r.ruleName}</td>
                   <td className="mono text-[11px] text-ink-3">{r.triggerEvent}</td>
-                  <td className="text-[12px] text-ink-3">{r.taskCategory} task</td>
+                  <td className="text-[12px] text-ink-3">{humanize(r.taskCategory)} task</td>
                   <td>
                     <Badge tone={r.status === "active" ? "success" : "neutral"}>
-                      {r.status}
+                      {humanize(r.status)}
                     </Badge>
                   </td>
                 </tr>

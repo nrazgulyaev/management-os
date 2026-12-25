@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import { DevelopmentShell } from "@/components/development/development-shell";
 import { PrintButton } from "@/components/development/punch-list/punch-client";
@@ -46,7 +47,7 @@ export default async function PunchPrintPage({ searchParams }: { searchParams: P
                   <td className="text-[12px]">{[r.unit_label, r.location].filter(Boolean).join(" / ") || "Common areas"}</td>
                   <td className="text-[12px]">{r.trade.replace(/_/g, " ")}</td>
                   <td className="text-[12px]">{r.description}</td>
-                  <td className="text-[12px]">{r.priority}</td>
+                  <td className="text-[12px]">{humanize(r.priority)}</td>
                   <td className="text-[12px]">{r.due_date ? formatDate(r.due_date, "short") : "-"}{isOverdue(r.due_date, r.status, today) ? " (overdue)" : ""}</td>
                   <td className="text-[12px]">[ ]</td>
                 </tr>

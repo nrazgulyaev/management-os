@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { listTransparencyStatementRows } from "@/features/statement-transparency/services";
 import { TransparencyStatusBadge } from "@/components/finance/transparency-status-badge";
@@ -24,7 +25,7 @@ export default async function TransparencyStatementsTable() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">{`Statements · ${rows.length} rows`}</div>
+        <h2 className="section-title">{`Statements · ${rows.length} rows`}</h2>
         <table className="data">
           <thead>
             <tr>
@@ -45,7 +46,7 @@ export default async function TransparencyStatementsTable() {
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className="mono text-[12px]">{r.statementCode}</td>
-                <td className="text-[12px] capitalize">{r.status}</td>
+                <td className="text-[12px] capitalize">{humanize(r.status)}</td>
                 <td className="text-[12px]">{r.currency}</td>
                 <td>
                   <TransparencyStatusBadge status={r.reconciliationStatus} />
@@ -75,7 +76,7 @@ export default async function TransparencyStatementsTable() {
                     href={`/dashboard/finance/transparency/statements/${r.id}`}
                     className="text-[12px] text-ink hover:text-terra"
                   >
-                    Open →
+                    Open
                   </Link>
                 </td>
               </tr>

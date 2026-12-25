@@ -31,7 +31,7 @@ export default async function CorporateEventsPage() {
             <h1>Corporate events</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -76,7 +76,7 @@ export default async function CorporateEventsPage() {
 
       {Object.keys(summary.byType).length > 0 && (
         <div>
-          <div className="label mb-2.5">Summary</div>
+          <h2 className="section-title">Summary</h2>
           <Card padding="default">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {Object.entries(summary.byType).map(([type, data]) => (
@@ -99,11 +99,11 @@ export default async function CorporateEventsPage() {
       )}
 
       <div>
-        <div className="label mb-2.5">Events</div>
+        <h2 className="section-title">Events</h2>
         {events.length === 0 ? (
           <EmptyState
             title="No corporate events"
-            description="Use the recordCorporateEvent action to add the first."
+            description="Add the first one with the button above."
           />
         ) : (
           <Table>

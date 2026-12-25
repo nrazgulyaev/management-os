@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import { redirect } from "next/navigation";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -44,22 +45,17 @@ export default async function InvestorCostsPage() {
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow="Investor portal · costs"
         title="Project costs"
         subtitle="Every cost booked to the projects you've committed capital to: budget, open purchase orders and actual spend by category, plus each payment. Amounts in USD at the exchange rate on the payment date."
       />
       {projects.length === 0 ? (
-        <Card style={{ padding: 24 }}>
-          <p style={{ fontSize: 14, color: "var(--ink-3)", fontStyle: "italic", margin: 0 }}>
-            No projects yet. Costs appear here once your capital commitment is linked to a project.
-          </p>
-        </Card>
+        <Card><p className="empty-note">No projects yet. Costs appear here once your capital commitment is linked to a project.</p></Card>
       ) : (
-        projects.map((p) => {
+        projects.map((p, i) => {
           const remaining = p.totals.budgeted - p.totals.actual - p.totals.committed;
           return (
-            <section key={p.projectId} className="flex flex-col gap-4">
-              <h2 className="display" style={{ fontSize: 22, margin: 0, fontWeight: 500 }}>
+            <section key={`${p.projectId}-${i}`} className="flex flex-col gap-4">
+              <h2 className="portal-h2 !mb-0">
                 {p.projectName}
               </h2>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -127,7 +123,7 @@ export default async function InvestorCostsPage() {
                   <TBody>
                     {p.transactions.map((t) => (
                       <TR key={t.id}>
-                        <TD className="font-mono text-sm">{t.date}</TD>
+                        <TD className="font-mono text-sm">{showDate(t.date)}</TD>
                         <TD>{t.categoryName ?? "—"}</TD>
                         <TD>{t.counterparty ?? "—"}</TD>
                         <TD>{t.description}</TD>
@@ -139,7 +135,7 @@ export default async function InvestorCostsPage() {
                 </Table>
               )}
               {p.transactionsTruncated && (
-                <p style={{ fontSize: 11, color: "var(--ink-3)", fontStyle: "italic" }}>
+                <p className="text-[13px] text-ink-tertiary mt-3.5">
                   Showing the latest 500 payments.
                 </p>
               )}

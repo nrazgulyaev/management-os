@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { listVendorInvoices } from "@/features/service-fulfilment/services";
@@ -24,7 +25,7 @@ export default async function VendorInvoicesPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Tracking</div>
+        <h2 className="section-title">Tracking</h2>
         <div className="rounded-md border border-line-soft bg-surface overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-canvas/50 text-left">
@@ -58,7 +59,7 @@ export default async function VendorInvoicesPage() {
                   <td className="px-4 py-3 font-mono text-xs">
                     {formatFulfilmentAmountForAdmin(inv.amountMinor, inv.currency)}
                   </td>
-                  <td className="px-4 py-3 text-xs">{inv.dueDate ?? "—"}</td>
+                  <td className="px-4 py-3 text-xs">{showDate(inv.dueDate)}</td>
                   <td className="px-4 py-3">
                     <HandoffBadge
                       tone={
@@ -71,7 +72,7 @@ export default async function VendorInvoicesPage() {
                               : "soft"
                       }
                     >
-                      {inv.invoiceStatus}
+                      {humanize(inv.invoiceStatus)}
                     </HandoffBadge>
                   </td>
                   <td className="px-4 py-3">

@@ -37,7 +37,7 @@ export default async function ProcurementDelaysPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Suppliers (best first)</div>
+        <h2 className="section-title">Suppliers (best first)</h2>
         {ranked.length === 0 ? (
           <EmptyState
             title="No purchase orders yet"

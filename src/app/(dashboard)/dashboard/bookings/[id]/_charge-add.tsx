@@ -45,7 +45,7 @@ export function AddChargeButton({
           setOpen(true);
         }}
       >
-        + Add charge
+        Add charge
       </button>
       <Modal open={open} onOpenChange={setOpen} size="md">
         <ModalHeader
@@ -90,7 +90,7 @@ export function AddChargeButton({
               </div>
               <div className="field">
                 <label className="field-label">Note (optional)</label>
-                <input className="input" name="note" maxLength={40} placeholder="BASE" />
+                <input className="input" name="note" maxLength={40} placeholder="Base" />
               </div>
             </div>
           </form>

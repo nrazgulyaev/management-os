@@ -56,20 +56,18 @@ export default async function OwnerStaysOverview() {
           </div>
           <h1>Owner stays</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Owners welcome — quietly, fairly. Free-night quota, peak-season rules,
-            relocation suggestions, transparent compensation. Approved stays
-            materialise as owner_stay calendar blocks (not rental revenue).
+            Free nights, high-season rules, other villa suggestions and clear compensation. Approved stays block the dates and don&apos;t count as rental income.
           </p>
         </div>
         <div className="actions">
           <Link href="/dashboard/owner-stays/equivalence-groups" className="btn btn-secondary btn-sm">
-            Equivalence groups →
+            Equivalence groups
           </Link>
           <Link href="/dashboard/owner-stays/policies" className="btn btn-secondary btn-sm">
-            Policies →
+            Policies
           </Link>
           <Link href="/dashboard/owner-stays/requests" className="btn btn-accent btn-sm">
-            Requests →
+            Requests
           </Link>
         </div>
       </div>
@@ -104,7 +102,7 @@ export default async function OwnerStaysOverview() {
           href="/dashboard/owner-stays/requests"
           className="text-[12px] text-ink-3 hover:text-ink underline"
         >
-          All requests →
+          All requests
         </Link>
       </div>
       <div className="card p-0 overflow-hidden mb-[18px]">
@@ -160,7 +158,7 @@ export default async function OwnerStaysOverview() {
         <div className="card p-5">
           <h3 className="display-sm">Policies · {policies.length} active</h3>
           {policies.length === 0 ? (
-            <p className="text-[13px] text-ink-3 italic mt-3">No active policies.</p>
+            <p className="empty-note mt-3">No active policies.</p>
           ) : (
             <ul className="clean p-0 mt-3">
               {policies.slice(0, 6).map((p) => (

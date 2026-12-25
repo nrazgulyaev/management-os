@@ -1,3 +1,5 @@
+import { showDate } from "@/lib/display";
+import { PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -46,16 +48,12 @@ export default async function BuyerUnitsPage() {
 
   return (
     <BuyerShell buyerName={buyer.displayName} buyerCode={buyer.buyerCode}>
-      <section>
-        <h2 className="font-display text-2xl tracking-wide text-ink mb-1">
-          My villas
-        </h2>
-        <p className="text-sm text-ink-secondary">
-          {assignments.length === 0
+      <PortalHeading
+        title="My villas"
+        lead={<>{assignments.length === 0
             ? "No villas assigned yet."
-            : `${assignments.length} villa${assignments.length === 1 ? "" : "s"} reserved/contracted in your name.`}
-        </p>
-      </section>
+            : `${assignments.length} villa${assignments.length === 1 ? "" : "s"} reserved/contracted in your name.`}</>}
+      />
 
       <ul className="space-y-3">
         {assignments.map((a) => {
@@ -77,15 +75,15 @@ export default async function BuyerUnitsPage() {
               </div>
               <Link
                 href={`/buyer-portal/units/${a.unitId}`}
-                className="text-sm text-ink-secondary underline hover:text-ink transition-colors"
+                className="portal-link"
               >
                 Details
               </Link>
             </div>
             <div className="text-xs text-ink-tertiary">
-              Assigned {a.assignedAt}
-              {a.contractedAt && ` · contracted ${a.contractedAt}`}
-              {a.handedOverAt && ` · handed over ${a.handedOverAt}`}
+              Assigned {showDate(a.assignedAt)}
+              {a.contractedAt && ` · contracted ${showDate(a.contractedAt)}`}
+              {a.handedOverAt && ` · handed over ${showDate(a.handedOverAt)}`}
             </div>
           </li>
           );

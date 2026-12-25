@@ -133,7 +133,7 @@ export function ConnectMarketingForm({ organizationId }: FormProps) {
             setStatusMsg(null);
           }}
           disabled={pending}
-          className="w-full rounded border border-stone-300 px-3 py-2 bg-white"
+          className="w-full rounded-xl border border-line px-3 py-2 bg-surface"
         >
           {PROVIDER_OPTIONS.map((p) => (
             <option key={p.key} value={p.key}>
@@ -141,7 +141,7 @@ export function ConnectMarketingForm({ organizationId }: FormProps) {
             </option>
           ))}
         </select>
-        <p className="text-xs text-stone-500 mt-1">
+        <p className="text-xs text-ink-3 mt-1">
           {PROVIDER_OPTIONS.find((p) => p.key === provider)?.description}
         </p>
       </div>
@@ -149,18 +149,18 @@ export function ConnectMarketingForm({ organizationId }: FormProps) {
       <ProviderFields provider={provider} pending={pending} />
 
       {error && (
-        <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
           {error}
         </div>
       )}
       {statusMsg && (
         <div
-          className={`rounded border px-3 py-2 text-sm ${
+          className={`rounded-xl border px-3 py-2 text-sm ${
             statusTone === "err"
-              ? "border-red-200 bg-red-50 text-red-700"
+              ? "border-danger/30 bg-danger/10 text-danger"
               : statusTone === "warn"
-                ? "border-amber-200 bg-amber-50 text-amber-700"
-                : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                ? "border-warning/30 bg-warning/10 text-warning"
+                : "border-success/30 bg-success/10 text-success"
           }`}
         >
           {statusMsg}
@@ -171,13 +171,12 @@ export function ConnectMarketingForm({ organizationId }: FormProps) {
         <button
           type="submit"
           disabled={pending}
-          className="px-4 py-2 rounded bg-stone-900 text-white hover:bg-stone-700 disabled:opacity-50"
+          className="btn btn-primary"
         >
           {pending ? "Saving…" : "Connect"}
         </button>
-        <p className="text-xs text-stone-500">
-          Credentials persist on this organization. Encryption-at-rest
-          rolls in via the next service-layer pass.
+        <p className="text-xs text-ink-3">
+          Your keys are stored encrypted and used only for this company.
         </p>
       </div>
     </form>
@@ -290,14 +289,14 @@ function Field({
     <div>
       <label className="block text-sm font-medium mb-1">
         {label}
-        {!optional && <span className="text-red-500"> *</span>}
+        {!optional && <span className="text-danger"> *</span>}
       </label>
       <input
         name={name}
         type={type}
         required={!optional}
         placeholder={placeholder}
-        className="w-full rounded border border-stone-300 px-3 py-2 font-mono text-sm"
+        className="w-full rounded-xl border border-line px-3 py-2 font-mono text-sm"
       />
     </div>
   );

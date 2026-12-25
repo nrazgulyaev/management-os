@@ -87,7 +87,7 @@ export function ServiceRequestForm({
           <input name="title" required className={inputCls} placeholder="Extra towels for villa A2" />
         </Field>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Type" error={errs.requestType?.[0]}>
             <select name="requestType" defaultValue="other" className={selectCls}>
               {REQUEST_TYPES.map((t) => (
@@ -107,7 +107,7 @@ export function ServiceRequestForm({
           </Field>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Villa">
             <select name="villaId" defaultValue={defaultVillaId ?? ""} className={selectCls}>
               <option value="">— None</option>

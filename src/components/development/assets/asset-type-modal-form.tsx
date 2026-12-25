@@ -136,7 +136,7 @@ export function AssetTypeModalForm({
             <Field
               label="Type key"
               required={!isEdit}
-              hint={isEdit ? "Immutable — used as the FK lookup key" : "lowercase snake_case"}
+              hint={isEdit ? "Can't be changed later" : "lower case, words joined with _"}
             >
               <input
                 name="typeKey"

@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -35,7 +36,7 @@ export default async function WhatsappPhoneNumbersPage() {
             <h1>WhatsApp phones</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -75,7 +76,7 @@ export default async function WhatsappPhoneNumbersPage() {
       </div>
 
       <div className="mb-[18px]">
-        <div className="label mb-2.5">Registry</div>
+        <h2 className="section-title">Registry</h2>
         {phones.length === 0 ? (
           <EmptyState
             title="No phones registered"
@@ -106,22 +107,20 @@ export default async function WhatsappPhoneNumbersPage() {
                     <td className="text-sm">{p.displayName ?? "—"}</td>
                     <td>
                       <HandoffBadge tone={TYPE_TONE[p.numberType] ?? "soft"}>
-                        {p.numberType}
+                        {humanize(p.numberType)}
                       </HandoffBadge>
                     </td>
                     <td className="text-xs">
                       {p.resolvedEntityType
-                        ? `${p.resolvedEntityType} ${p.resolvedEntityId?.slice(0, 8) ?? ""}`
+                        ? `${humanize(p.resolvedEntityType)} ${p.resolvedEntityId?.slice(0, 8) ?? ""}`
                         : "—"}
                     </td>
-                    <td className="text-xs text-ink-secondary">{p.provider}</td>
+                    <td className="text-xs text-ink-secondary">{humanize(p.provider)}</td>
                     <td className="text-xs">{p.isVerified ? "✓" : "—"}</td>
                     <td className="text-xs">
                       {p.lastMessageAt
-                        ? p.lastMessageAt
-                            .toISOString()
-                            .slice(0, 16)
-                            .replace("T", " ")
+                        ? showMoment(p.lastMessageAt
+                            )
                         : "—"}
                     </td>
                     <td className="num">{p.totalMessagesReceived}</td>

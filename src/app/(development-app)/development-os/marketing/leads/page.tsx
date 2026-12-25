@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { and, eq } from "drizzle-orm";
 import { SectionHeading, Kpi, HandoffBadge } from "@/components/dashboard/primitives";
@@ -13,7 +14,7 @@ import { formatMoneyMinor } from "@/lib/money";
 import { NewLeadModal, type Option } from "./_new-lead-modal";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
-/** Org-scoped option lists for the "+ Lead" capture modal. Mirrors the
+/** Org-scoped option lists for the "Lead" capture modal. Mirrors the
  *  sales `new` page loaders; fails soft to empty lists. */
 async function loadLeadFormOptions(): Promise<{
   projects: Option[];
@@ -115,12 +116,7 @@ export default async function MarketingLeadsPage() {
     <>
       <SectionHeading
         eyebrow="workspace / marketing / leads"
-        title={
-          <>
-            Leads by source.{" "}
-            <span className="text-amber">Every inbound, attributed.</span>
-          </>
-        }
+        title="Leads by source"
         subtitle={`${totalLeads} attributed leads across ${sources.length} source(s) · ${totalReservations} reached reservation`}
         actions={
           <div className="flex items-center gap-2">
@@ -133,7 +129,7 @@ export default async function MarketingLeadsPage() {
               prefetch={false}
               className="btn btn-secondary btn-sm"
             >
-              Export leads ↓
+              Export leads
             </Link>
           </div>
         }
@@ -204,7 +200,7 @@ export default async function MarketingLeadsPage() {
                           {s.isPaid ? "paid" : "organic"}
                         </HandoffBadge>
                         <span className="font-mono text-[10px] text-ink-tertiary">
-                          {s.channelType} · {pct}%
+                          {humanize(s.channelType)} · {pct}%
                         </span>
                       </div>
                     </div>
@@ -279,7 +275,7 @@ export default async function MarketingLeadsPage() {
                       </td>
                       <td className="px-3 py-2.5">
                         <HandoffBadge tone={lifecycleTone(l.lifecycleStatus)}>
-                          {l.lifecycleStatus}
+                          {humanize(l.lifecycleStatus)}
                         </HandoffBadge>
                       </td>
                       <td className="px-3 py-2.5 text-right font-mono text-[11.5px] text-ink-secondary tabular-nums">

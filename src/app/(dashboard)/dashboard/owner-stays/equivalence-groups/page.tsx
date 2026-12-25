@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import {
   listEquivalenceGroups,
@@ -34,9 +35,7 @@ export default async function EquivalenceGroupsPage() {
           </div>
           <h1>Villa equivalence groups</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Groups of swap-comparable villas. Used by the relocation engine: a
-            booking can only be relocated to a villa in the same group with
-            same-or-better quality_rank.
+            Villas that can replace each other. A guest can be moved only to a villa of the same group and equal or better quality.
           </p>
         </div>
         <div className="actions">
@@ -55,7 +54,7 @@ export default async function EquivalenceGroupsPage() {
           <div key={g.id} className="flex flex-col gap-4">
             <div className="flex items-end gap-3">
               <div className="flex-1 min-w-0">
-                <div className="label mb-2.5">{g.projectName ?? "global"}</div>
+                <h2 className="section-title">{g.projectName ?? "global"}</h2>
                 <h2 className="serif text-[22px] m-0">{g.name}</h2>
               </div>
               <OwnersRowActions
@@ -89,7 +88,7 @@ export default async function EquivalenceGroupsPage() {
                       <td className="num">{m.qualityRank}</td>
                       <td>
                         <HandoffBadge tone={m.villaStatus === "active" ? "ok" : "soft"}>
-                          {m.villaStatus ?? "—"}
+                          {humanize(m.villaStatus) ?? "—"}
                         </HandoffBadge>
                       </td>
                       <td className="text-ink-3 text-xs">{m.notes ?? "—"}</td>
@@ -106,7 +105,7 @@ export default async function EquivalenceGroupsPage() {
                             <input type="hidden" name="id" value={m.id} />
                             <button
                               type="submit"
-                              className="text-xs text-red-600 hover:underline"
+                              className="text-xs text-danger hover:underline"
                             >
                               Remove
                             </button>

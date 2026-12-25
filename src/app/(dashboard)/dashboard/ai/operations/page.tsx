@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { OperationsCopilotRefreshButton } from "@/components/ai/operations-copilot-refresh-button";
@@ -45,8 +46,8 @@ export default async function AIOperationsPage() {
         </HandoffBadge>
         <span className="text-ink-secondary">
           {aiActive
-            ? "ANTHROPIC_API_KEY is set and AI_DRY_RUN=0 — model calls are live."
-            : "AI is disabled. Showing deterministic fallback derived from the operations snapshot."}
+            ? "AI is connected and live."
+            : "AI is off. This summary is taken directly from today's operations."}
         </span>
         <div className="ml-auto">
           <OperationsCopilotRefreshButton />
@@ -55,7 +56,7 @@ export default async function AIOperationsPage() {
 
       {latest ? (
         <div>
-          <div className="label mb-2.5">Latest</div>
+          <h2 className="section-title">Latest</h2>
           <div className="rounded-md border border-line-soft bg-surface p-5 md:p-6">
             <div className="text-[14px] text-ink mb-1">{latest.title}</div>
             <div className="text-[12px] text-ink-3 mb-3">
@@ -70,7 +71,7 @@ export default async function AIOperationsPage() {
                   href={`/dashboard/ai/runs/${latest.runId}`}
                   className="text-xs text-ink-tertiary hover:text-ink underline-offset-4 hover:underline"
                 >
-                  View run detail →
+                  View run detail
                 </Link>
               )}
             </div>
@@ -92,7 +93,7 @@ export default async function AIOperationsPage() {
       )}
 
       <div>
-        <div className="label mb-2.5">History</div>
+        <h2 className="section-title">History</h2>
         {history.length <= 1 ? (
           <p className="text-sm text-ink-tertiary">
             History will populate as briefings are generated.
@@ -110,7 +111,7 @@ export default async function AIOperationsPage() {
                       <HandoffBadge tone={RISK_TONES[s.riskLevel] ?? "soft"}>
                         {s.riskLevel}
                       </HandoffBadge>
-                      <HandoffBadge tone="soft">{s.status}</HandoffBadge>
+                      <HandoffBadge tone="soft">{humanize(s.status)}</HandoffBadge>
                       <span className="text-[11px] text-ink-tertiary tabular-nums">
                         {s.createdAt.slice(0, 16).replace("T", " ")}
                       </span>
@@ -122,7 +123,7 @@ export default async function AIOperationsPage() {
                       href={`/dashboard/ai/runs/${s.runId}`}
                       className="text-xs text-ink-tertiary hover:text-ink underline-offset-4 hover:underline"
                     >
-                      Run →
+                      Run
                     </Link>
                   )}
                 </li>
@@ -161,7 +162,7 @@ function Column({
               )}
               {it.source && (
                 <div className="text-[10px] text-ink-tertiary uppercase tracking-widest mt-0.5">
-                  {it.source}
+                  {humanize(it.source)}
                 </div>
               )}
             </li>

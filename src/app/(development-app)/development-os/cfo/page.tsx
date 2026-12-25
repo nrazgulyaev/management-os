@@ -90,10 +90,7 @@ export default async function DevCfoPage() {
       <div className="page-header">
         <div className="left">
           <div className="crumb">Finance · P&amp;L and ledger</div>
-          <h1>
-            P&amp;L · cash · AR/AP.{" "}
-            <span className="text-[var(--amber-ink,var(--amber))]">One source of truth.</span>
-          </h1>
+          <h1>Company finances</h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
             Tax assistant categorises every transaction, splits VAT, drafts
             journal entries. Closed periods locked. Per-project + roll-up views.
@@ -105,13 +102,13 @@ export default async function DevCfoPage() {
             className="btn btn-dark btn-sm"
             title="Coretax / CSV exports + filing"
           >
-            Tax pack ↓
+            Tax pack
           </Link>
           <Link
             href="/development-os/finance/transactions/quick-entry"
             className="btn btn-amber btn-sm"
           >
-            + Journal entry
+            Journal entry
           </Link>
         </div>
       </div>
@@ -154,13 +151,13 @@ export default async function DevCfoPage() {
           <span className="label">USD · live</span>
           <span className="actions">
             <Link href="/development-os/cashflow-forecast" className="btn btn-secondary btn-sm">
-              Cashflow forecast →
+              Cashflow forecast
             </Link>
             <Link href="/development-os/cfo/capital-calls" className="btn btn-secondary btn-sm">
-              Capital calls →
+              Capital calls
             </Link>
             <Link href="/development-os/cfo/distributions" className="btn btn-secondary btn-sm">
-              Distributions →
+              Distributions
             </Link>
           </span>
         </div>
@@ -216,7 +213,7 @@ export default async function DevCfoPage() {
           <h3 className="cfo-card-title">Net cash flow · 6 weeks</h3>
           <div className="label">USD · weekly inflow − outflow</div>
           {cash.length === 0 ? (
-            <p className="mt-[14px] text-[13px] text-[var(--ink-3)] italic">
+            <p className="empty-note mt-[14px] text-[var(--ink-3)]">
               No transactions in the window yet.
             </p>
           ) : (

@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -98,7 +99,7 @@ export default async function WarehouseMovementsLogPage({
         <EmptyState
           variant="error"
           title="Database not configured"
-          body="Set DATABASE_URL to load the movements log."
+          body="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -188,9 +189,7 @@ export default async function WarehouseMovementsLogPage({
       </header>
 
       <p className="text-ink-secondary text-sm max-w-3xl leading-relaxed">
-        Append-only stock movement log, org-scoped. Every receipt, issue,
-        adjustment, and transfer is recorded here as an immutable audit row.
-        Filter by type, item, or date range.
+        Every receipt, issue, adjustment and transfer. Filter by type, item or date.
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -321,7 +320,7 @@ export default async function WarehouseMovementsLogPage({
                   {movements.map((m) => (
                     <tr key={m.id}>
                       <td className="font-mono text-xs">{m.movementCode}</td>
-                      <td className="text-xs">{m.movementDate}</td>
+                      <td className="text-xs">{showDate(m.movementDate)}</td>
                       <td>
                         <HandoffBadge tone={MOVEMENT_TONE[m.movementType]}>
                           {m.movementType.replaceAll("_", " ")}

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listAdminThreads } from "@/features/direct-booking/guest-messages";
@@ -36,7 +37,7 @@ export default async function GuestMessagesInboxPage({
             href={`/dashboard/direct-bookings/messages?status=${s}`}
             className={`h-8 px-3 inline-flex items-center rounded-full text-xs ${
               status === s
-                ? "bg-ink text-ink-inverse"
+                ? "bg-accent text-ink-inverse"
                 : "border border-line-soft text-ink-secondary hover:border-line-strong"
             }`}
           >
@@ -46,10 +47,10 @@ export default async function GuestMessagesInboxPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">
-          Threads · {threads.length} {status} thread
+        <h2 className="section-title">
+          Threads · {threads.length} {humanize(status)} thread
           {threads.length === 1 ? "" : "s"}
-        </div>
+        </h2>
         {threads.length === 0 ? (
           <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-8 text-sm text-ink-tertiary">
             No threads in this state.
@@ -93,7 +94,7 @@ export default async function GuestMessagesInboxPage({
                               : "warn"
                         }
                       >
-                        {t.status}
+                        {humanize(t.status)}
                       </HandoffBadge>
                     </td>
                     <td className="text-xs">
@@ -119,7 +120,7 @@ export default async function GuestMessagesInboxPage({
                         href={`/dashboard/direct-bookings/messages/${t.id}`}
                         className="text-xs text-ink hover:underline underline-offset-4"
                       >
-                        Open →
+                        Open
                       </Link>
                     </td>
                   </tr>

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { brandedPageTitle } from "@/lib/branding/portal-metadata";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
@@ -86,10 +87,7 @@ export default async function PortalProfilePage({
       <div className="flex flex-col gap-5">
         {/* Page header — mono eyebrow + Space Grotesk display title */}
         <header>
-          <div className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-ink-4">
-            Account
-          </div>
-          <h1 className="mt-1.5 font-display text-[29px] font-medium leading-none tracking-[-0.02em] text-ink">
+          <h1 className="portal-title mt-2">
             {strings.navProfile}
           </h1>
           <p className="mt-1.5 text-[13.5px] text-ink-3">
@@ -115,7 +113,7 @@ export default async function PortalProfilePage({
               Investor record
             </h3>
             <span className="rounded-full border border-line-strong bg-canvas px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-2">
-              {profile.status}
+              {humanize(profile.status)}
             </span>
           </div>
           <dl className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
@@ -151,7 +149,7 @@ export default async function PortalProfilePage({
             )}
             <Field
               label="Onboarded"
-              value={new Date(profile.onboardedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+              value={new Date(profile.onboardedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })}
             />
           </dl>
         </section>
@@ -230,9 +228,7 @@ export default async function PortalProfilePage({
             </div>
           </form>
           <p className="mt-2.5 text-xs text-ink-tertiary">
-            Routed through Supabase Auth — your session must be valid. Other
-            legal-detail changes (name, currency, contact info) require contact
-            with your {brandName} account manager.
+            You need to be signed in. To change your name, currency or contacts, write to your {brandName} account manager.
           </p>
         </section>
       </div>

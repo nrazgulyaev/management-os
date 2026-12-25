@@ -1,7 +1,8 @@
+import { humanize, showDate } from "@/lib/display";
+import { GlassStat } from "@/components/layout/portal-page-header";
+import { StaffHero } from "@/components/dashboard/staff-hero";
 import * as React from "react";
 import {
-  Kpi,
-  SectionHeading,
   Card,
   HandoffBadge,
 } from "@/components/dashboard/primitives";
@@ -68,20 +69,18 @@ export default async function SiteSupervisorPage() {
 
   return (
     <>
-      <SectionHeading
-        eyebrow="Site supervisor · daily report"
-        title={
-          <>
-            Today&apos;s <span className="text-amber">jobsite log.</span>
-          </>
-        }
-        subtitle="Mobile field-capture: crew counter, active-zone chips, Photo / Incident / Voice capture, and an AI daily summary to the director. Read-only diary, QA and safety panels follow below."
-        actions={
-          <a href="#field-capture" className="btn btn-amber btn-sm">
-            Open field capture
-          </a>
-        }
-      />
+      <StaffHero
+        photo="project-aerial"
+        lead={"Write today's report, add photos and report problems from the site."}
+        actions={[
+          { href: "#field-capture", label: "Write today's report" },
+        ]}
+      >
+        <GlassStat label="Reports today" value={todaysReportCount} sub={undefined} />
+        <GlassStat label="Photos today" value={todaysPhotoCount} sub={undefined} />
+        <GlassStat label="Quality checks" value={inspections.length} sub={inspections.length === 0 ? undefined : `${inspections.filter((q) => q.result === "passed").length} passed`} />
+        <GlassStat label="Safety incidents" value={incidents.length} sub={incidents.length === 0 ? undefined : `${incidents.filter((s) => s.status !== "closed" && s.status !== "resolved").length} open`} />
+      </StaffHero>
 
       {/* Field-capture WRITE workflow (migration 0127). Mobile-first. */}
       <div id="field-capture" className="mb-[22px]">
@@ -92,58 +91,19 @@ export default async function SiteSupervisorPage() {
         />
       </div>
 
-      <div className="grid grid-cols-5 gap-3 mb-[18px]">
-        <Kpi
-          label="Reports · today"
-          value={todaysReportCount === 0 ? "—" : String(todaysReportCount)}
-          sub={todaysReportCount === 0 ? "none filed yet" : "filed for today"}
-        />
-        <Kpi
-          label="Reports · recent"
-          value={reports.length === 0 ? "—" : String(reports.length)}
-          sub="across all projects"
-        />
-        <Kpi
-          label="Photos · today"
-          value={todaysPhotoCount === 0 ? "—" : String(todaysPhotoCount)}
-          sub={todaysPhotoCount === 0 ? "none captured yet" : "all geo-tagged"}
-          tone={todaysPhotoCount > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="QA checks · recent"
-          value={inspections.length === 0 ? "—" : String(inspections.length)}
-          sub={
-            inspections.length === 0
-              ? "none logged yet"
-              : `${inspections.filter((q) => q.result === "passed").length} passed`
-          }
-          tone={inspections.length > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Safety incidents"
-          value={incidents.length === 0 ? "0" : String(incidents.length)}
-          sub={
-            incidents.length === 0
-              ? "none recorded"
-              : `${incidents.filter((s) => s.status !== "closed" && s.status !== "resolved").length} open`
-          }
-          tone={incidents.length === 0 ? "success" : "danger"}
-        />
-      </div>
-
       {/* Daily report timeline — live site_reports */}
       <Card className="p-6 mb-[18px]">
         <div className="flex items-baseline">
-          <h2 className="display text-[22px] font-medium m-0">
+          <h2 className="card-h">
             Daily reports · {reports.length === 0 ? "none yet" : `last ${reports.length}`}
           </h2>
           <span className="mono ml-auto text-[11px] text-ink-3">
-            {new Date().toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+            {showDate(new Date())}
           </span>
         </div>
 
         {reports.length === 0 ? (
-          <p className="mt-[18px] text-[13px] text-ink-3 italic">
+          <p className="empty-note mt-[18px]">
             No site reports filed yet. Reports surface here once supervisors
             submit their first daily log.
           </p>
@@ -152,7 +112,7 @@ export default async function SiteSupervisorPage() {
             {reports.map((r) => (
               <React.Fragment key={r.id}>
                 <div className="mono text-[11px] text-ink-3 pt-1">
-                  {r.reportDate}
+                  {showDate(r.reportDate)}
                 </div>
                 <div className="px-3.5 py-2.5 border border-line rounded-[10px] bg-bg-3">
                   <div className="text-[14px] font-medium">
@@ -161,7 +121,7 @@ export default async function SiteSupervisorPage() {
                   </div>
                   <div className="text-[12px] text-ink-3 mt-0.5">
                     {r.reporterName ?? "—"}
-                    {r.reporterRole ? ` · ${r.reporterRole}` : ""}
+                    {r.reporterRole ? ` · ${humanize(r.reporterRole)}` : ""}
                     {r.workersPresent > 0 ? ` · ${r.workersPresent} workers` : ""}
                     {r.weatherConditions ? (
                       <>
@@ -180,19 +140,19 @@ export default async function SiteSupervisorPage() {
 
       {/* Photo evidence — live site_report_photos */}
       <Card className="p-5 mb-[18px]">
-        <h3 className="display text-[18px] font-medium m-0">
+        <h3 className="card-h">
           Photo evidence · recent
         </h3>
         <div className="label mt-1">
           Auto-uploaded · geo-tagged · linked to checklist items
         </div>
         {photos.length === 0 ? (
-          <p className="mt-3.5 text-[13px] text-ink-3 italic">
+          <p className="empty-note mt-3.5">
             No photos yet. Captures appear here once site reports include
             geo-tagged uploads.
           </p>
         ) : (
-          <div className="mt-3.5 grid grid-cols-5 gap-2.5">
+          <div className="mt-3.5 grid grid-cols-2 lg:grid-cols-5 gap-2.5">
             {photos.map((p) => (
               <div
                 key={p.id}
@@ -213,7 +173,7 @@ export default async function SiteSupervisorPage() {
       {/* Voice notes — live from voice_notes (DEMO-3) */}
       <Card padding="none" overflowHidden className="mb-[18px]">
         <div className="px-[22px] py-3.5 border-b border-line">
-          <h2 className="display text-[20px] font-medium m-0">
+          <h2 className="card-h">
             Voice notes · transcribed
           </h2>
           <div className="label label-amber mt-1">
@@ -221,7 +181,7 @@ export default async function SiteSupervisorPage() {
           </div>
         </div>
         {voiceNotes.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No voice notes yet. Supervisors capture audio in the field and the
             AI transcribes — entries appear here.
           </p>
@@ -242,7 +202,7 @@ export default async function SiteSupervisorPage() {
                     {new Date(n.createdAt).toLocaleString("en-GB", { timeZone: APP_TIME_ZONE, dateStyle: "short", timeStyle: "short" })}
                   </span>
                 </div>
-                <p className="display m-0 italic text-[13px] text-ink">
+                <p className="display m-0 text-[13px] text-ink">
                   &quot;{n.transcriptText ?? "—"}&quot;
                 </p>
               </li>
@@ -260,7 +220,7 @@ export default async function SiteSupervisorPage() {
             </h2>
           </div>
           {inspections.length === 0 ? (
-            <p className="p-5 text-[13px] text-ink-3 italic m-0">
+            <p className="empty-note">
               No QA inspections logged yet.
             </p>
           ) : (
@@ -279,7 +239,7 @@ export default async function SiteSupervisorPage() {
                   <tr key={q.id}>
                     <td className="max-w-[220px] text-[12px]">{q.issueTitle}</td>
                     <td className="mono">{q.villaCode ?? "—"}</td>
-                    <td className="mono">{q.inspectionDate}</td>
+                    <td className="mono">{showDate(q.inspectionDate)}</td>
                     <td className="num">{q.inspectionNumber}</td>
                     <td>
                       <HandoffBadge tone={q.result === "passed" ? "ok" : q.result === "failed" ? "danger" : "warn"}>
@@ -300,7 +260,7 @@ export default async function SiteSupervisorPage() {
             </h2>
           </div>
           {incidents.length === 0 ? (
-            <p className="p-5 text-[13px] text-ink-3 italic m-0">
+            <p className="empty-note">
               No safety incidents recorded.
             </p>
           ) : (
@@ -317,10 +277,10 @@ export default async function SiteSupervisorPage() {
                     <div className="flex items-center gap-2 mb-1">
                       <HandoffBadge tone={sevTone}>{s.severity.replace(/_/g, " ")}</HandoffBadge>
                       <span className="mono text-[10px] text-ink-3">
-                        {s.category} · {s.incidentDate}
+                        {humanize(s.category)} · {showDate(s.incidentDate)}
                       </span>
                       <span className="ml-auto">
-                        <HandoffBadge>{s.status}</HandoffBadge>
+                        <HandoffBadge>{humanize(s.status)}</HandoffBadge>
                       </span>
                     </div>
                     <p className="m-0 text-[12.5px] text-ink-2 leading-[1.4]">

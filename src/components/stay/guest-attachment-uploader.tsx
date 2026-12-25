@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import {
   createGuestReplyAttachmentUploadAction,
@@ -195,7 +196,7 @@ export function GuestAttachmentUploader({
                         : "text-ink-tertiary"
                   }`}
                 >
-                  {f.status}
+                  {humanize(f.status)}
                 </span>
                 <button
                   type="button"

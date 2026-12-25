@@ -26,7 +26,7 @@ export function ValidateBucketButton() {
             }
           });
         }}
-        className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90 disabled:opacity-50"
+        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90 disabled:opacity-50"
       >
         {isPending ? "Checking…" : "Validate bucket"}
       </button>

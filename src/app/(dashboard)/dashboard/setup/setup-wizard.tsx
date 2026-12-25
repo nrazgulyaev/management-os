@@ -278,7 +278,7 @@ function StepRail({
                   isDone
                     ? "bg-success/15 text-success"
                     : isActive
-                      ? "bg-ink text-ink-inverse"
+                      ? "bg-accent text-ink-inverse"
                       : "bg-muted text-ink-secondary",
                 )}
               >

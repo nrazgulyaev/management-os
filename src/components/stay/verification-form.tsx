@@ -71,7 +71,7 @@ export function VerificationForm({
           )}
           <button
             type="submit"
-            className="h-12 px-5 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90 transition-colors"
+            className="h-12 px-5 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90 transition-colors"
           >
             Verify
           </button>

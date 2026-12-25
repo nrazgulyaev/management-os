@@ -107,7 +107,7 @@ export function CostCategoryModalForm({
             <Field
               label="Code"
               required
-              hint="UPPER_SNAKE_CASE; used as the stable lookup key"
+              hint="Capital letters; used to find the record"
             >
               <input
                 name="categoryCode"

@@ -1,3 +1,4 @@
+import { showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
@@ -56,7 +57,7 @@ export default async function ChannelInboxPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -84,9 +85,7 @@ export default async function ChannelInboxPage({
           </div>
           <h1>Channel inbox</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Every reservation pulled or webhook-pushed from any connected
-            channel. Filter by channel + state + date range; click a row for the
-            unified detail view.
+            Reservations from every connected channel. Filter by channel, status or date, and open a row for details.
           </p>
         </div>
         <div className="actions">
@@ -183,7 +182,7 @@ export default async function ChannelInboxPage({
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Inbox</div>
+          <h2 className="section-title">Inbox</h2>
           <Table>
             <THead>
               <TR>
@@ -229,8 +228,8 @@ export default async function ChannelInboxPage({
                       {r.villaCode}
                     </div>
                   </TD>
-                  <TD className="text-xs">{r.checkIn}</TD>
-                  <TD className="text-xs">{r.checkOut}</TD>
+                  <TD className="text-xs">{showDate(r.checkIn)}</TD>
+                  <TD className="text-xs">{showDate(r.checkOut)}</TD>
                   <TD>
                     <div className="flex items-center gap-1.5">
                       <HandoffBadge tone={stateTone(r.reservationState)}>
@@ -247,7 +246,7 @@ export default async function ChannelInboxPage({
                     </div>
                   </TD>
                   <TD className="text-xs">
-                    {r.receivedAt.toISOString().slice(0, 16).replace("T", " ")}
+                    {showMoment(r.receivedAt)}
                   </TD>
                 </TR>
               ))}

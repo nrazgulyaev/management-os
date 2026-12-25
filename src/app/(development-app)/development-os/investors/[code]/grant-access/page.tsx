@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -53,8 +54,8 @@ export default async function GrantAccessPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to manage portal access."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          description="The database is not connected yet."
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       </DevelopmentShell>
     );
@@ -152,9 +153,7 @@ export default async function GrantAccessPage({
           </div>
           <h1>Portal access — {investor.legalName}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Onboard this investor to the read-only portal. Grants create a
-            Supabase auth user (when service key is configured) and link the
-            app_users row to the investor.
+            Give this investor read-only access to their cabinet.
           </p>
         </div>
         <div className="actions">
@@ -174,37 +173,36 @@ export default async function GrantAccessPage({
         </div>
       )}
       {sp.success && (
-        <div className="rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        <div className="rounded-md border border-success/30 bg-success-weak px-4 py-3 text-sm text-success">
           <strong>OK:</strong> {sp.success}
         </div>
       )}
 
       {!adminConfigured && (
-        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div className="rounded-md border border-warning/30 bg-warning-weak px-4 py-3 text-sm text-warning">
           <strong>DRY-RUN mode</strong> — <code>SUPABASE_SERVICE_ROLE_KEY</code>{" "}
           is not set. The grant flow will create the <code>app_users</code>{" "}
-          mapping but cannot create the Supabase auth user. After granting,
-          create the auth user via the Supabase Dashboard and update{" "}
+          link, but can&apos;t create the sign-in. After granting access, create the sign-in in Supabase and update{" "}
           <code>app_users.auth_user_id</code> manually.
         </div>
       )}
 
       {access.hasAccess ? (
         <div>
-          <div className="label mb-2.5">Status</div>
+          <h2 className="section-title">Status</h2>
           <Card padding="default">
             <div className="rounded-lg border border-line-soft bg-surface p-4 text-sm">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <Field label="Email" value={access.email ?? "—"} mono />
                 <Field label="App user ID" value={access.appUserId ?? "—"} mono />
-                <Field label="Status" value={access.status ?? "—"} />
+                <Field label="Status" value={humanize(access.status) ?? "—"} />
                 <Field
                   label="Auth user linked"
                   value={access.authUserId ? "Yes" : "Not yet"}
                 />
               </div>
               <div className="mt-2 text-xs text-ink-tertiary">
-                Granted at {access.grantedAt}
+                Granted at {showDate(access.grantedAt)}
               </div>
             </div>
 
@@ -214,13 +212,11 @@ export default async function GrantAccessPage({
               </div>
             )}
 
-            <div className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+            <div className="mt-4 rounded-md border border-warning/30 bg-warning-weak p-4 text-sm text-warning">
               <h3 className="font-medium mb-2">Revoke portal access</h3>
               <p className="text-xs mb-3">
                 Sets <code>investor_id = NULL</code>, sets{" "}
-                <code>status = &quot;suspended&quot;</code>, and (if admin SDK is
-                configured) bans the Supabase auth user. The audit trail
-                persists in <code>dev_notification_delivery_log</code>.
+                <code>status = &quot;suspended&quot;</code>, and blocks the sign-in. The history stays in <code>dev_notification_delivery_log</code>.
               </p>
               <form action={handleRevoke} className="flex items-center gap-2">
                 <input
@@ -240,7 +236,7 @@ export default async function GrantAccessPage({
         </div>
       ) : (
         <div>
-          <div className="label mb-2.5">Grant</div>
+          <h2 className="section-title">Grant</h2>
           <Card padding="default">
           <GrantAccessForm
             action={handleGrant}
@@ -262,8 +258,7 @@ export default async function GrantAccessPage({
                 <code>role = investor_viewer</code>.
               </li>
               <li>
-                If <code>SUPABASE_SERVICE_ROLE_KEY</code> is set: creates the
-                Supabase auth user and links{" "}
+                If <code>SUPABASE_SERVICE_ROLE_KEY</code> is set: creates the sign-in and links{" "}
                 <code>auth_user_id</code>.
               </li>
               <li>

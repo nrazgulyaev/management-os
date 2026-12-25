@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -39,7 +40,7 @@ export default async function QualityStandardDetailPage({
             <h1>Quality standard</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -105,14 +106,14 @@ export default async function QualityStandardDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Acceptance</div>
+        <h2 className="section-title">Acceptance</h2>
         <Card padding="default">
           <p className="text-sm whitespace-pre-wrap leading-relaxed">
             {q.acceptanceCriteria}
           </p>
           {q.measurementMethod && (
             <p className="text-xs text-ink-tertiary mt-3">
-              Measurement method: {q.measurementMethod}
+              Measurement method: {humanize(q.measurementMethod)}
             </p>
           )}
         </Card>
@@ -120,9 +121,9 @@ export default async function QualityStandardDetailPage({
 
       {tolerance && (
         <div>
-          <div className="label mb-2.5">Tolerance</div>
+          <h2 className="section-title">Tolerance</h2>
           <Card padding="default">
-            <div className="rounded border border-line-soft p-3 text-sm grid grid-cols-3 gap-3">
+            <div className="rounded border border-line-soft p-3 text-sm grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <div className="text-[11px] uppercase tracking-wide text-ink-tertiary">
                   Dimension
@@ -151,7 +152,7 @@ export default async function QualityStandardDetailPage({
       {q.industryStandardsReference &&
         q.industryStandardsReference.length > 0 && (
           <div>
-            <div className="label mb-2.5">References</div>
+            <h2 className="section-title">References</h2>
             <Card padding="default">
               <ul className="flex flex-wrap gap-2">
                 {q.industryStandardsReference.map((s, i) => (
@@ -165,7 +166,7 @@ export default async function QualityStandardDetailPage({
         )}
 
       <div>
-        <div className="label mb-2.5">Photo refs</div>
+        <h2 className="section-title">Photo refs</h2>
         <Card padding="default">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>

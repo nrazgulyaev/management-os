@@ -142,7 +142,7 @@ export function NewComplexForm() {
 
         <div>
           <button type="button" onClick={addType} className="btn btn-secondary btn-sm">
-            + Add villa type
+            Add villa type
           </button>
         </div>
       </div>

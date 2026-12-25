@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -35,7 +36,7 @@ export default async function DrawingDistributionPage({
             <h1>Drawing distribution</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -99,7 +100,7 @@ export default async function DrawingDistributionPage({
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Log</div>
+          <h2 className="section-title">Log</h2>
           <Table>
             <THead>
               <TR>
@@ -117,21 +118,17 @@ export default async function DrawingDistributionPage({
                   <TD className="font-mono text-xs">Rev {d.revisionLabel}</TD>
                   <TD className="font-mono text-xs">{d.vendorId.slice(0, 8)}</TD>
                   <TD className="text-xs">
-                    {new Date(d.distributedAt)
-                      .toISOString()
-                      .slice(0, 16)
-                      .replace("T", " ")}
+                    {showMoment(new Date(d.distributedAt)
+                      )}
                   </TD>
                   <TD>
-                    <HandoffBadge tone="soft">{d.distributionMethod}</HandoffBadge>
+                    <HandoffBadge tone="soft">{humanize(d.distributionMethod)}</HandoffBadge>
                   </TD>
                   <TD className="text-xs">
                     {d.acknowledgedAt ? (
                       <span>
-                        {new Date(d.acknowledgedAt)
-                          .toISOString()
-                          .slice(0, 16)
-                          .replace("T", " ")}
+                        {showMoment(new Date(d.acknowledgedAt)
+                          )}
                         {d.acknowledgedByName ? (
                           <span className="text-ink-3">
                             {" "}

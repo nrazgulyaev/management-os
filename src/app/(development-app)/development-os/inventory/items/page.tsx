@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -26,7 +27,7 @@ export default async function InventoryItemsPage() {
             <h1>Warehouse stock items</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -81,8 +82,7 @@ export default async function InventoryItemsPage() {
       </header>
 
       <p className="text-ink-secondary text-sm max-w-3xl leading-relaxed">
-        SKU catalog. Stock balances are tracked per (item × location). Reorder
-        points trigger the daily low-stock alert cron.
+        All stock items. You get a notice when an item falls to its reorder point.
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -149,7 +149,7 @@ export default async function InventoryItemsPage() {
                         </Link>
                       </td>
                       <td className="row-title">{i.displayName}</td>
-                      <td className="text-xs text-ink-tertiary">{i.category}</td>
+                      <td className="text-xs text-ink-tertiary">{humanize(i.category)}</td>
                       <td className="text-xs">{i.unitOfMeasure}</td>
                       <td className="num">
                         {i.reorderPoint != null

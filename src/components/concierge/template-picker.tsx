@@ -9,6 +9,7 @@
  * current stay context.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 
 export interface ConciergeTemplate {
@@ -76,7 +77,7 @@ export function TemplatePicker({ templates, context, onInsert, className }: Temp
                 }}
               >
                 <span className="tp-title">{t.title}</span>
-                <span className="tp-cat-tag mono">{t.category}</span>
+                <span className="tp-cat-tag mono">{humanize(t.category)}</span>
               </button>
             ))}
           </div>

@@ -51,14 +51,14 @@ export default async function SecurityHub() {
           value={kmsReady ? "Active" : "Dev fallback"}
           sub={
             kmsReady
-              ? "STAY_LINK_KMS_SECRET set"
-              : "Set STAY_LINK_KMS_SECRET before production"
+              ? "Encryption key is set"
+              : "Set the encryption key before going live"
           }
         />
         <Kpi label="Last 25 events" value={String(recent.length)} />
       </div>
       <div>
-        <div className="label mb-2.5">Surfaces</div>
+        <h2 className="section-title">Surfaces</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <Card
             href="/dashboard/guest-stays/security/events"

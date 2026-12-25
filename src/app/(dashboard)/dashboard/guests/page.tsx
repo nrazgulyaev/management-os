@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card } from "@/components/dashboard/primitives";
 import { Badge } from "@/components/ui/badge";
@@ -50,7 +51,7 @@ export default async function GuestsPage() {
 
       <Card padding="none" overflowHidden>
         {guests.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">No guests yet.</p>
+          <p className="empty-note">No guests yet.</p>
         ) : (
           <table className="data">
             <thead>
@@ -83,7 +84,7 @@ export default async function GuestsPage() {
                     {canManage && g.source === "db" ? (
                       <VipToggle guestId={g.id} initial={g.isVip} />
                     ) : g.isVip ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-amber-700">
+                      <span className="inline-flex items-center gap-1 text-xs text-warning">
                         <Star className="size-3.5" fill="currentColor" strokeWidth={1.75} />
                         VIP
                       </span>
@@ -93,7 +94,7 @@ export default async function GuestsPage() {
                   </td>
                   <td>
                     <Badge tone={STATUS_TONE[g.status] ?? "outline"}>
-                      {g.status}
+                      {humanize(g.status)}
                     </Badge>
                   </td>
                   {canManage && (

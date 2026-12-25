@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import { Plus, X } from "lucide-react";
@@ -161,7 +162,7 @@ function RulesTab({
       {rules.length === 0 ? (
         <div className="rounded-md border border-dashed border-line-soft bg-muted/30 px-6 py-10 text-center">
           <p className="text-sm text-ink-secondary">
-            No notification rules yet. Click "+ New rule" to create one.
+            No notification rules yet. Click "New rule" to create one.
           </p>
         </div>
       ) : (
@@ -258,8 +259,7 @@ function TemplatesTab({ templates }: { templates: NotificationTemplateData[] }) 
     return (
       <div className="rounded-md border border-dashed border-line-soft bg-muted/30 px-6 py-10 text-center">
         <p className="text-sm text-ink-secondary">
-          No templates yet. The base seed (notification_templates) ships
-          two: <code className="font-mono text-xs">milestone_due_reminder</code>{" "}
+          No templates yet. Two come ready to use: <code className="font-mono text-xs">milestone_due_reminder</code>{" "}
           and <code className="font-mono text-xs">reservation_expiring</code>.
         </p>
       </div>
@@ -310,8 +310,7 @@ function DeliveryTab({
     return (
       <div className="rounded-md border border-dashed border-line-soft bg-muted/30 px-6 py-10 text-center">
         <p className="text-sm text-ink-secondary">
-          No deliveries logged yet. Once the cron worker runs, dispatched
-          messages appear here.
+          No messages sent yet. They appear here after the first one.
         </p>
       </div>
     );
@@ -340,7 +339,7 @@ function DeliveryTab({
               </td>
               <td className="px-4 py-2.5">
                 <Badge tone={ACTIVE_CHANNELS.includes(d.channel) ? "accent" : "gold"}>
-                  {d.channel}
+                  {humanize(d.channel)}
                 </Badge>
               </td>
               <td className="px-4 py-2.5 text-ink-secondary truncate max-w-[180px]">
@@ -351,11 +350,11 @@ function DeliveryTab({
               </td>
               <td className="px-4 py-2.5">
                 <Badge tone={statusTone[d.status] ?? "neutral"}>
-                  {d.status}
+                  {humanize(d.status)}
                 </Badge>
               </td>
               <td className="px-4 py-2.5 text-[11px] text-ink-tertiary truncate max-w-[200px]">
-                {d.errorReason ?? "—"}
+                {humanize(d.errorReason) ?? "—"}
               </td>
             </tr>
           ))}
@@ -495,7 +494,7 @@ function RuleDrawer({
   return (
     <div className="fixed inset-0 z-50">
       <div
-        className="absolute inset-0 bg-ink/30 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-accent/30 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden
       />
@@ -553,7 +552,7 @@ function RuleDrawer({
 
           <Field
             name="recipientRoleKey"
-            label="Recipient role key (if specific_role)"
+            label="Role of the recipient"
             defaultValue={rule?.recipientRoleKey ?? ""}
           />
 

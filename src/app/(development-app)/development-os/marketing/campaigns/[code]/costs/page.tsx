@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -89,7 +90,7 @@ export default async function CampaignCostsPage({
               prefetch={false}
               className="btn btn-dark btn-sm"
             >
-              ← Campaign
+              Campaign
             </Link>
           </>
         }
@@ -171,7 +172,7 @@ export default async function CampaignCostsPage({
                   className="border-b border-line-soft last:border-b-0 hover:bg-cream-warm"
                 >
                   <td className="px-4 py-2.5 font-mono text-[10.5px] text-ink whitespace-nowrap">
-                    {c.periodStart} → {c.periodEnd}
+                    {showDate(c.periodStart)} → {showDate(c.periodEnd)}
                   </td>
                   <td className="px-3 py-2.5 text-[12px] text-ink-secondary">
                     {c.sourceKey}

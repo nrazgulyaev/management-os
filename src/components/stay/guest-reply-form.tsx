@@ -54,7 +54,7 @@ export function GuestReplyForm({
       {!replyId ? (
         <button
           type="submit"
-          className="self-start h-10 px-4 rounded-full bg-ink text-ink-inverse text-sm font-medium hover:bg-ink/90"
+          className="self-start h-10 px-4 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90"
         >
           Send to team
         </button>

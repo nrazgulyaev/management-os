@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -54,7 +55,7 @@ export default async function VendorDetailPage({
           </div>
           <h1>{vendor.displayName}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {vendor.vendorType} · {vendor.serviceArea ?? "—"}
+            {humanize(vendor.vendorType)} · {vendor.serviceArea ?? "—"}
           </p>
         </div>
         <div className="actions">
@@ -68,7 +69,7 @@ export default async function VendorDetailPage({
                     : "soft"
               }
             >
-              {vendor.status}
+              {humanize(vendor.status)}
             </HandoffBadge>
             {vendor.status !== "paused" && (
               <VendorStatusButton id={vendor.id} action="pause" />
@@ -112,7 +113,7 @@ export default async function VendorDetailPage({
                     </div>
                     <div className="flex items-center gap-3">
                       <HandoffBadge tone={link.status === "active" ? "ok" : "soft"}>
-                        {link.status}
+                        {humanize(link.status)}
                       </HandoffBadge>
                       {link.status === "active" && (
                         <PauseVendorServiceButton
@@ -128,7 +129,7 @@ export default async function VendorDetailPage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Recent fulfilments</div>
+            <h2 className="section-title">Recent fulfilments</h2>
             <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft">
               {fulfilments.map(({ fulfilment: f, service }) => (
                 <li key={f.id} className="px-4 py-3 flex items-center justify-between">
@@ -138,14 +139,14 @@ export default async function VendorDetailPage({
                   >
                     {f.fulfilmentCode} · {service?.name ?? "—"}
                   </Link>
-                  <HandoffBadge tone="soft">{f.status}</HandoffBadge>
+                  <HandoffBadge tone="soft">{humanize(f.status)}</HandoffBadge>
                 </li>
               ))}
             </ul>
           </div>
 
           <div>
-            <div className="label mb-2.5">Recent invoices</div>
+            <h2 className="section-title">Recent invoices</h2>
             {invoices.length === 0 ? (
               <p className="text-xs text-ink-tertiary">No invoices yet.</p>
             ) : (
@@ -157,7 +158,7 @@ export default async function VendorDetailPage({
                       {" "}
                       {formatFulfilmentAmountForAdmin(invoice.amountMinor, invoice.currency)}
                     </span>
-                    <HandoffBadge tone="soft">{invoice.invoiceStatus}</HandoffBadge>
+                    <HandoffBadge tone="soft">{humanize(invoice.invoiceStatus)}</HandoffBadge>
                   </li>
                 ))}
               </ul>
@@ -167,7 +168,7 @@ export default async function VendorDetailPage({
 
         <aside className="flex flex-col gap-6">
           <div>
-            <div className="label mb-2.5">Ratings</div>
+            <h2 className="section-title">Ratings</h2>
             <Card padding="default">
               <div className="text-2xl text-ink font-medium">
                 {vendor.ratingAverage ?? "—"}
@@ -193,7 +194,7 @@ export default async function VendorDetailPage({
           </div>
 
           <div>
-            <div className="label mb-2.5">Contact</div>
+            <h2 className="section-title">Contact</h2>
             <Card padding="default">
               <dl className="text-xs text-ink-tertiary flex flex-col gap-1">
                 <div>
@@ -206,7 +207,7 @@ export default async function VendorDetailPage({
                   <dt className="inline text-ink">Email:</dt> {vendor.contactEmail ?? "—"}
                 </div>
                 <div>
-                  <dt className="inline text-ink">Channel:</dt> {vendor.preferredChannel ?? "—"}
+                  <dt className="inline text-ink">Channel:</dt> {humanize(vendor.preferredChannel) ?? "—"}
                 </div>
               </dl>
             </Card>

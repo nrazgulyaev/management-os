@@ -32,7 +32,7 @@ export default async function ProjectSchedulePage({
             <h1>Schedule</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -68,9 +68,7 @@ export default async function ProjectSchedulePage({
           </div>
           <h1>Schedule (Gantt)</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Red bars are on the critical path. It is recomputed whenever tasks
-            or dependencies change, nightly by dev_os_critical_path_recompute,
-            or on demand with “Recompute critical path”.
+            Red bars are on the critical path. It updates when tasks change and every night.
           </p>
         </div>
         <div className="actions">
@@ -97,7 +95,7 @@ export default async function ProjectSchedulePage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Gantt</div>
+        <h2 className="section-title">Gantt</h2>
         <GanttChart tasks={ganttTasks} dependencies={deps} />
       </div>
     </DevelopmentShell>

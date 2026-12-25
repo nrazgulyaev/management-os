@@ -1,3 +1,5 @@
+import { humanize } from "@/lib/display";
+import { sentenceCase } from "@/lib/utils";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -59,8 +61,7 @@ export const dynamic = "force-dynamic";
 
 function dateShort(iso: string): string {
   return new Date(iso + "T00:00:00Z")
-    .toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" })
-    .toUpperCase();
+    .toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
 }
 function dateLong(iso: string): string {
   return new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", {
@@ -140,7 +141,7 @@ function ChargeRow({
     <tr>
       <td className="px-5 py-3 w-[92px] align-middle">
         <span className="inline-flex items-center rounded-md border border-line-soft bg-muted/40 px-2 py-0.5 font-mono text-[10px] tracking-wide text-ink-secondary uppercase">
-          {type}
+          {humanize(type)}
         </span>
       </td>
       <td className="px-2 py-3 text-ink-secondary">{desc}</td>
@@ -179,7 +180,7 @@ function chargesPanel(b: BookingDetail, realLines: BookingChargeLine[]) {
   if (realLines.length > 0) {
     // Real itemised ledger (booking_charges).
     lines = realLines.map((l) => ({
-      type: l.chargeType.toUpperCase(),
+      type: sentenceCase(l.chargeType),
       desc: l.description,
       amount: l.amount,
       sign: l.amount < 0 ? "−" : "+",
@@ -192,16 +193,16 @@ function chargesPanel(b: BookingDetail, realLines: BookingChargeLine[]) {
     // Derived from the flat fee columns when no ledger rows exist.
     lines = [
       {
-        type: "NIGHTLY",
+        type: "Nightly",
         desc: `${b.nights} night${b.nights === 1 ? "" : "s"} × ${m.compact(b.grossAmount / Math.max(1, b.nights))}`,
         amount: b.grossAmount,
         sign: "+",
-        note: "BASE",
+        note: "Base",
       },
     ];
     if (b.cleaningFeeAmount > 0)
       lines.push({
-        type: "SERVICE",
+        type: "Service",
         desc: "Turnover cleaning",
         amount: b.cleaningFeeAmount,
         sign: "+",
@@ -300,7 +301,7 @@ function settlementPanel(b: BookingDetail, payment: BookingPaymentRow | null) {
         <span className="text-label">Settlement</span>
         {(payment || b.statement) && (
           <Badge tone={statusTone}>
-            {(payment?.status ?? b.statement?.status ?? "").toUpperCase()}
+            {sentenceCase(payment?.status ?? b.statement?.status ?? "")}
           </Badge>
         )}
       </div>
@@ -323,7 +324,7 @@ function settlementPanel(b: BookingDetail, payment: BookingPaymentRow | null) {
         {b.statement ? (
           <Row k="Settles into">
             <span className="font-mono text-terra">{b.statement.code}</span>
-            <span className="text-ink-tertiary"> · owner statement · {b.statement.status}</span>
+            <span className="text-ink-tertiary"> · owner statement · {humanize(b.statement.status)}</span>
           </Row>
         ) : !payment ? (
           <p className="text-[13px] text-ink-secondary leading-relaxed">
@@ -374,7 +375,7 @@ function paymentsPanel(
         </span>
         <div className="flex items-center gap-3">
           <Badge tone={paidStatusTone(status)}>
-            {status.replace(/_/g, " ").toUpperCase()}
+            {sentenceCase(status)}
           </Badge>
           <AddPaymentButton
             bookingId={bookingId}
@@ -384,7 +385,7 @@ function paymentsPanel(
         </div>
       </div>
 
-      <div className="px-5 py-4 grid grid-cols-3 gap-4 border-b border-line-soft">
+      <div className="px-5 py-4 grid grid-cols-1 sm:grid-cols-3 gap-4 border-b border-line-soft">
         <div>
           <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-tertiary">
             Gross due
@@ -411,7 +412,7 @@ function paymentsPanel(
 
       {lines.length === 0 ? (
         <p className="px-5 py-4 text-[13px] text-ink-secondary leading-relaxed">
-          No payments recorded yet — use <span className="text-ink font-medium">+ Add payment</span>{" "}
+          No payments recorded yet — use <span className="text-ink font-medium">Add payment</span>{" "}
           to log cash, a transfer, or a manual card receipt.
         </p>
       ) : (
@@ -435,7 +436,7 @@ function paymentsPanel(
                     </span>
                     {refunded && (
                       <span className="ml-2 font-mono text-[10px] uppercase tracking-wide text-ink-tertiary">
-                        {p.status}
+                        {humanize(p.status)}
                       </span>
                     )}
                   </td>
@@ -522,7 +523,7 @@ function buildTimeline(
       title: auditTitle(a),
       detail: auditDetail(a),
       when: a.createdAt,
-      source: a.actorName ? `by ${a.actorName}` : "SYSTEM",
+      source: a.actorName ? `by ${a.actorName}` : "System",
       kind: (a.actorName ? "manual" : "system") as TimelineKind,
       dot: auditDot(a.action),
     })),
@@ -531,7 +532,7 @@ function buildTimeline(
       title: `${r.ruleName ?? "Automation"} · ${r.runStatus}`,
       detail: r.reason,
       when: r.createdAt,
-      source: "AUTOMATED",
+      source: "Automated",
       kind: "automated" as TimelineKind,
       dot: "var(--info, #3b6ea5)",
     })),
@@ -550,14 +551,14 @@ function docKind(d: DocumentRow): { ext: string; tone: string } {
     return { ext: "PNG", tone: "text-info" };
   if (mime.includes("jpe") || name.match(/\.jpe?g$/))
     return { ext: "JPG", tone: "text-info" };
-  return { ext: "FILE", tone: "text-ink-tertiary" };
+  return { ext: "File", tone: "text-ink-tertiary" };
 }
 function docBadge(d: WithSource<DocumentRow>): { label: string; tone: "success" | "neutral" | "info" } {
-  if (d.signedAt) return { label: "SIGNED", tone: "success" };
+  if (d.signedAt) return { label: "Signed", tone: "success" };
   if (d.documentType === "kyc") return { label: "VERIFIED", tone: "success" };
   if (["invoice", "receipt", "statement"].includes(d.documentType))
-    return { label: "AUTO", tone: "neutral" };
-  return { label: d.documentType.toUpperCase(), tone: "neutral" };
+    return { label: "Auto", tone: "neutral" };
+  return { label: sentenceCase(d.documentType), tone: "neutral" };
 }
 
 /* -------------------------------- page -------------------------------- */
@@ -623,7 +624,7 @@ export default async function BookingDetailPage({
   const channelPill = (
     <span className={`channel-pill ${channelPillClass(b.channelKey)}`}>
       <span className="dot" />
-      {(b.channelName ?? "Direct").toUpperCase()}
+      {b.channelName ?? "Direct"}
       {b.sourceReference ? ` · ${b.sourceReference}` : ""}
     </span>
   );
@@ -736,16 +737,16 @@ export default async function BookingDetailPage({
       href: "/dashboard/guests",
       title: <>{railGuestName}</>,
       meta: primaryParty?.ownerVillaCode
-        ? `OWNER OF ${primaryParty.ownerVillaCode}`
+        ? `Owner of ${primaryParty.ownerVillaCode}`
         : selfOwner && b.villaCode
-          ? `OWNER OF ${b.villaCode}`
-          : "PRIMARY GUEST",
+          ? `Owner of ${b.villaCode}`
+          : "Primary guest",
     },
     {
       id: "villa-r",
       href: `/dashboard/villas/${b.villaId}`,
       title: <>{b.villaName ?? b.villaCode ?? "Villa"}</>,
-      meta: `OPEN ${b.villaCode ?? "VILLA"}`,
+      meta: `Open ${b.villaCode ?? "villa"}`,
     },
   ];
   if (b.statement)
@@ -753,7 +754,7 @@ export default async function BookingDetailPage({
       id: "stmt-r",
       href: "/dashboard/finance",
       title: <>{b.statement.code}</>,
-      meta: `OWNER STATEMENT · ${b.statement.status.toUpperCase()}`,
+      meta: `Owner statement · ${sentenceCase(b.statement.status)}`,
     });
 
   /* -------- panels -------- */
@@ -784,7 +785,7 @@ export default async function BookingDetailPage({
             {latestRun ? (
               <span className="inline-flex items-center gap-2">
                 <Badge tone={latestRun.runStatus === "created" ? "success" : "neutral"}>
-                  {latestRun.runStatus}
+                  {humanize(latestRun.runStatus)}
                 </Badge>
                 <span className="text-ink-secondary">{latestRun.reason ?? "—"}</span>
               </span>
@@ -888,7 +889,7 @@ export default async function BookingDetailPage({
 
       {adultCards.length === 0 && partyChildren.length === 0 ? (
         <div className="rounded-lg border border-line-soft bg-surface p-5 text-sm text-ink-secondary">
-          No named guest yet — use <span className="text-ink font-medium">+ Add guest</span>.
+          No named guest yet — use <span className="text-ink font-medium">Add guest</span>.
         </div>
       ) : (
         <>
@@ -902,7 +903,7 @@ export default async function BookingDetailPage({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-display text-[17px] text-ink">{g.name}</span>
-                      {g.isPrimary && <Badge tone="neutral">PRIMARY</Badge>}
+                      {g.isPrimary && <Badge tone="neutral">Primary</Badge>}
                     </div>
                     <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-tertiary mt-0.5">
                       Adult · {g.roleLabel}
@@ -918,7 +919,7 @@ export default async function BookingDetailPage({
                     {g.idType ? (
                       <span className="inline-flex items-center gap-2">
                         <Badge tone={g.idVerified ? "success" : "neutral"}>
-                          {g.idType.toUpperCase()}
+                          {sentenceCase(g.idType)}
                           {g.idVerified ? " VERIFIED" : ""}
                         </Badge>
                         {g.idLast4 && (
@@ -1008,14 +1009,14 @@ export default async function BookingDetailPage({
       </div>
 
       {docs.length === 0 ? (
-        <p className="text-sm text-ink-tertiary italic">No documents on this booking yet.</p>
+        <p className="empty-note">No documents on this booking yet.</p>
       ) : (
         <div className="rounded-lg border border-line-soft bg-surface overflow-hidden">
           {docs.map((d) => {
             const kind = docKind(d);
             const badge = docBadge(d);
             const size = sizeLabel(d.sizeBytes);
-            const verb = d.signedAt ? "SIGNED" : "ADDED";
+            const verb = d.signedAt ? "Signed" : "Added";
             const when = dateShort((d.signedAt ?? d.createdAt).slice(0, 10));
             return (
               <div
@@ -1107,7 +1108,7 @@ export default async function BookingDetailPage({
             <ExtendStayButton bookingId={b.id} checkIn={b.checkIn} checkOut={b.checkOut} />
             {seesMoney && <AddChargeButton bookingId={b.id} currency={b.currency} />}
             <Link className="btn btn-secondary btn-sm" href={`/dashboard/bookings/${b.id}/guest-stay`}>
-              Guest stay →
+              Guest stay
             </Link>
           </div>
         }

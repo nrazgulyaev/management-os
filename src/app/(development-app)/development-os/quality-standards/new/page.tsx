@@ -37,7 +37,6 @@ export default async function NewQualityStandardPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Form</div>
         <Card padding="default">
           <QualityStandardForm />
         </Card>

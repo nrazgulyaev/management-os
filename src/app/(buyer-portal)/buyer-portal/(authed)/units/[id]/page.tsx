@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -115,7 +116,7 @@ export default async function BuyerUnitDetailPage({
 
       {/* Identity hero */}
       <section className="overflow-hidden rounded-lg border border-line-soft bg-surface">
-        <div className="relative aspect-[16/7] bg-muted">
+        <div className={heroUrl ? "relative aspect-[16/7] bg-muted" : "relative h-[140px] bg-[image:var(--t-hero)] text-white"}>
           {heroUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <Image
@@ -128,7 +129,7 @@ export default async function BuyerUnitDetailPage({
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center">
-              <span className="font-mono text-sm text-ink-tertiary">
+              <span className="font-display text-2xl">
                 {unit.unitCode}
               </span>
             </div>
@@ -140,9 +141,9 @@ export default async function BuyerUnitDetailPage({
               <div className="font-mono text-xs text-ink-tertiary">
                 {unit.unitCode}
               </div>
-              <h2 className="font-display text-2xl tracking-wide text-ink">
+              <h1 className="portal-title">
                 {unit.label}
-              </h2>
+              </h1>
               <div className="mt-1 inline-flex items-center gap-1.5 text-sm text-ink-secondary">
                 <MapPin className="h-4 w-4" strokeWidth={1.5} />
                 {project.name} · {project.location}
@@ -216,11 +217,11 @@ export default async function BuyerUnitDetailPage({
 
         {project.targetHandoverDate && (
           <p className="text-xs text-ink-tertiary">
-            Target handover {project.targetHandoverDate}
+            Target handover {showDate(project.targetHandoverDate)}
             {latestReport?.expectedHandoverDate &&
               latestReport.expectedHandoverDate !==
                 project.targetHandoverDate &&
-              ` · currently expecting ${latestReport.expectedHandoverDate}`}
+              ` · currently expecting ${showDate(latestReport.expectedHandoverDate)}`}
           </p>
         )}
 
@@ -422,11 +423,11 @@ export default async function BuyerUnitDetailPage({
       </section>
 
       <p className="text-[11px] text-ink-tertiary">
-        Reserved {detail.assignment.assignedAt}
+        Reserved {showDate(detail.assignment.assignedAt)}
         {detail.assignment.contractedAt &&
-          ` · contracted ${detail.assignment.contractedAt}`}
+          ` · contracted ${showDate(detail.assignment.contractedAt)}`}
         {detail.assignment.handedOverAt &&
-          ` · handed over ${detail.assignment.handedOverAt}`}
+          ` · handed over ${showDate(detail.assignment.handedOverAt)}`}
       </p>
     </BuyerShell>
   );

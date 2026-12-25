@@ -23,9 +23,7 @@ export default async function WifiMigratePage() {
           </div>
           <h1>Migrate Wi-Fi to encrypted</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Sweeps every villa_wifi_credentials row with a legacy
-            display_password and converts it to AES-256-GCM ciphertext under the
-            active key. Idempotent — safe to re-run.
+            Encrypts every Wi-Fi password that is still stored as plain text. Safe to run again.
           </p>
         </div>
         <div className="actions">
@@ -40,20 +38,16 @@ export default async function WifiMigratePage() {
       </div>
       {!kmsReady && (
         <div className="rounded-md border border-warning/40 bg-warning-weak/30 p-4 text-xs text-ink-secondary">
-          STAY_LINK_KMS_SECRET is not configured. The migration uses a dev
-          fallback key — DO NOT run this in production until the secret is
-          set.
+          The encryption key is not set. Don&apos;t run this on the live site until it is.
         </div>
       )}
       <div>
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <h2 className="serif text-[18px] mt-0 mb-1.5 font-normal">
           {legacy.length} legacy row{legacy.length === 1 ? "" : "s"} pending
         </h2>
         <p className="text-[13px] text-ink-3 mt-0 mb-3 max-w-[680px]">
-          The list shows networks still on plaintext. Once migrated, the row's
-          `display_password` column is cleared and `password_ciphertext` carries
-          the value under key v1.
+          Networks whose password is still plain text. After encryption the plain text is removed.
         </p>
         {legacy.length === 0 ? (
           <Card padding="default">
@@ -83,7 +77,7 @@ export default async function WifiMigratePage() {
         )}
       </div>
       <div>
-        <div className="label mb-2.5">Run</div>
+        <h2 className="section-title">Run</h2>
         <WifiMigrateButton kmsReady={kmsReady} />
       </div>
     </div>

@@ -23,7 +23,7 @@ export default async function NewBoqPage() {
             <h1>New BOQ</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }

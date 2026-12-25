@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -46,15 +47,10 @@ export default async function AuditPage() {
     <>
       <div className="section-heading flex items-end gap-[18px]">
         <div className="flex-1 min-w-0">
-          <div className="eyebrow label">System · append-only record</div>
-          <h1>
-            Every <em>mutation</em>, traced.
-          </h1>
+          <div className="eyebrow label">Company history</div>
+          <h1>Activity log</h1>
           <p>
-            Append-only record of meaningful changes across projects, villas,
-            owners, bookings, channels, guests, shares and documents — every
-            server action, finance write and AI invocation. 200 most recent
-            shown.
+            Every important change to projects, villas, owners, bookings, channels, guests and documents. The latest 200 are shown.
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
@@ -147,10 +143,10 @@ export default async function AuditPage() {
                       )}
                     </td>
                     <td>
-                      <span className={`badge ${badgeClass}`.trim()}>{e.action}</span>
+                      <span className={`badge ${badgeClass}`.trim()}>{humanize(e.action)}</span>
                     </td>
                     <td className="text-[13px] text-ink-2">
-                      {e.entityType}
+                      {humanize(e.entityType)}
                       {e.entityId && (
                         <span className="ml-2 mono text-[11px] text-ink-4">
                           {e.entityId.slice(0, 8)}…

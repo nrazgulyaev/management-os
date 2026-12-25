@@ -1,3 +1,4 @@
+import { sentenceCase } from "@/lib/utils";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -72,9 +73,9 @@ export default async function OwnerStatementDetail({
   const ownerState = disputeState.ownerState as OwnerStatementState;
   const terminalAckLabel =
     ownerState === "acknowledged"
-      ? "ACKNOWLEDGED"
+      ? "Acknowledged"
       : ownerState === "auto_acknowledged"
-        ? "AUTO-ACKED"
+        ? "Auto-acknowledged"
         : undefined;
 
   // ---- View model (FC-OWNER-STATEMENTS §3) ----
@@ -88,7 +89,7 @@ export default async function OwnerStatementDetail({
     statement.occupancyRate == null
       ? null
       : Math.round(statement.occupancyRate > 1 ? statement.occupancyRate : statement.occupancyRate * 100);
-  const metaText = `${lines.length} LINES · ${statement.status.toUpperCase()}`;
+  const metaText = `${lines.length} ${lines.length === 1 ? "line" : "lines"} · ${sentenceCase(statement.status)}`;
   const awaiting = ownerState === "pending" || ownerState === "viewed";
 
   return (
@@ -97,7 +98,7 @@ export default async function OwnerStatementDetail({
       <MarkStatementViewed statementId={statement.id} />
 
       {/* Narrative header band */}
-      <div className="px-7 md:px-9 pt-7 pb-5 border-b border-line-soft bg-cream-warm">
+      <div className="pb-7">
         <div className="font-mono text-[11px] text-ink-tertiary tracking-[0.12em] uppercase mb-2">
           <Link href="/owner/statements" className="text-ink-tertiary no-underline hover:text-ink">
             Statements
@@ -115,7 +116,7 @@ export default async function OwnerStatementDetail({
         </p>
       </div>
 
-      <div className="px-7 md:px-9 py-6 flex flex-col gap-[18px]">
+      <div className="flex flex-col gap-[18px]">
         <NetHero
           periodLabel={`Net to you · ${statement.periodLabel}`}
           valueText={heroValue}

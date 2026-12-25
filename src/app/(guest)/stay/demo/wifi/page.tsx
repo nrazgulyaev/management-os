@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { StayShell } from "@/components/layout/stay-shell";
+import { StayHeader } from "@/components/stay/stay-ui";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Wifi } from "lucide-react";
 import { DEMO_STAY } from "@/features/demo-data/stay-demo-content";
@@ -10,26 +11,11 @@ export default function StayDemoWifiPage() {
   return (
     <StayShell
       villaName={DEMO_STAY.villaName}
-      dates="25 Apr → 29 Apr · 4 nights"
+      dates="25 Apr → 29 Apr"
       basePath="/stay/demo"
     >
       <div className="flex flex-col gap-8">
-        <Link
-          href="/stay/demo"
-          className="inline-flex items-center gap-1.5 text-xs text-ink-tertiary hover:text-ink"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to your stay
-        </Link>
-
-        <header className="flex flex-col gap-2">
-          <Badge tone="gold">Demo only</Badge>
-          <h1 className="text-display text-[28px] md:text-[36px] font-medium text-ink">
-            Wi-Fi
-          </h1>
-          <p className="text-sm text-ink-secondary leading-relaxed max-w-prose">
-            Tap the password to copy. {DEMO_STAY.wifi.note}
-          </p>
-        </header>
+        <StayHeader title="Wi-Fi" backHref="/stay/demo" lead="Network name and password for the villa." />
 
         <section className="rounded-lg border border-line-soft bg-surface p-6 flex items-start gap-4">
           <div className="w-10 h-10 rounded-md bg-ink text-ink-inverse inline-flex items-center justify-center shrink-0">

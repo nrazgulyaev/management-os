@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
 import { Kpi } from "@/components/dashboard/primitives";
@@ -67,9 +68,7 @@ export default async function CatalogPage({
           </div>
           <h1>Catalog</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Editable list of guest-facing services. Villa-scoped rows beat
-            project-scoped rows; project-scoped rows beat global. Set
-            guest_visible=false to hide a service without archiving it.
+            Services guests can order. A villa&apos;s own version replaces the project one, and that replaces the general one. You can hide a service without archiving it.
           </p>
         </div>
         <div className="actions">
@@ -157,7 +156,7 @@ export default async function CatalogPage({
                   <td>
                     <div className="font-medium">{s.name}</div>
                     <div className="mono text-[11px] text-ink-4 mt-0.5">
-                      {s.serviceKey} · {s.serviceType}
+                      {s.serviceKey} · {humanize(s.serviceType)}
                     </div>
                   </td>
                   <td className="text-[12px] text-ink-3">
@@ -185,7 +184,7 @@ export default async function CatalogPage({
                             : "neutral"
                       }
                     >
-                      {s.status}
+                      {humanize(s.status)}
                     </Badge>
                   </td>
                   <td className="num mono text-[12px]">{s.optionCount}</td>

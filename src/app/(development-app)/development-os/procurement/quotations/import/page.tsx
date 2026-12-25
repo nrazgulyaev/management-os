@@ -53,7 +53,7 @@ export default async function QuotationImportPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to use the quotation import wizard."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );

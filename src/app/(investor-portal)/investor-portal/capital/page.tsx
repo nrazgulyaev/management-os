@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import { redirect } from "next/navigation";
 import { SectionHeading, Card } from "@/components/dashboard/primitives";
 import { PortalBadge } from "@/components/investor-portal/portal-primitives";
@@ -29,7 +30,6 @@ export default async function CapitalLedgerPage() {
   return (
     <div className="flex flex-col gap-10">
       <SectionHeading
-        eyebrow="Investor portal · capital ledger"
         title="Capital ledger"
         subtitle={
           ledger.length === 0
@@ -38,14 +38,11 @@ export default async function CapitalLedgerPage() {
         }
       />
       <section>
-        <div className="label">All events</div>
-        <h2 className="display" style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}>
+        <h2 className="portal-h2">
           Chronological
         </h2>
         {ledger.length === 0 ? (
-          <Card style={{ padding: 24 }}>
-            <p style={{ fontSize: 14, color: "var(--ink-3)", fontStyle: "italic", margin: 0 }}>Empty ledger.</p>
-          </Card>
+          <Card><p className="empty-note">Empty ledger.</p></Card>
         ) : (
           <Table>
             <THead>
@@ -58,11 +55,11 @@ export default async function CapitalLedgerPage() {
               </TR>
             </THead>
             <TBody>
-              {ledger.map((e) => (
-                <TR key={`${e.eventType}-${e.id}`}>
-                  <TD className="font-mono text-sm">{e.date}</TD>
+              {ledger.map((e, i) => (
+                <TR key={`${e.eventType}-${e.id}-${i}`}>
+                  <TD className="font-mono text-sm">{showDate(e.date)}</TD>
                   <TD>
-                    <PortalBadge tone={EVENT_TONE[e.eventType]}>{e.eventType}</PortalBadge>
+                    <PortalBadge tone={EVENT_TONE[e.eventType]}>{humanize(e.eventType)}</PortalBadge>
                   </TD>
                   <TD className="text-sm">{e.projectName ?? "—"}</TD>
                   <TD className="text-sm text-ink-secondary">{e.narrative}</TD>

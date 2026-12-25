@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -36,7 +37,7 @@ export default async function ResourcePoolsPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">{`${rows.length} pool(s)`}</div>
+        <h2 className="section-title">{`${rows.length} pools`}</h2>
         {rows.length === 0 ? (
           <EmptyState title="No resource pools" description="Create resource pools to enable leveling." />
         ) : (
@@ -64,9 +65,9 @@ export default async function ResourcePoolsPage() {
                       </Link>
                     </td>
                     <td className="row-title">{r.displayName}</td>
-                    <td className="text-xs">{r.resourceType}</td>
+                    <td className="text-xs">{humanize(r.resourceType)}</td>
                     <td className="mono num">
-                      {r.totalCapacityPerDay ?? "—"} {r.capacityUnit}
+                      {r.totalCapacityPerDay} {r.capacityUnit}
                     </td>
                     <td className="text-xs">{(r.skills ?? []).join(", ")}</td>
                     <td>

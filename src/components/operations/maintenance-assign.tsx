@@ -71,7 +71,7 @@ export function MaintenanceAssignDropdown({
           defaultValue={currentAssigneeId ?? ""}
           required
           disabled={pending}
-          className="flex-1 rounded border border-stone-300 px-2 py-1 text-sm bg-white"
+          className="flex-1 rounded border border-line-strong px-2 py-1 text-sm bg-white"
         >
           <option value="">— pick assignee —</option>
           {users.map((u) => (
@@ -84,19 +84,19 @@ export function MaintenanceAssignDropdown({
           type="date"
           name="scheduledFor"
           disabled={pending}
-          className="rounded border border-stone-300 px-2 py-1 text-sm"
+          className="rounded border border-line-strong px-2 py-1 text-sm"
           title="Scheduled date (optional)"
         />
         <button
           type="submit"
           disabled={pending}
-          className="text-xs px-3 py-1 rounded bg-stone-900 text-white hover:bg-stone-700 disabled:opacity-50"
+          className="text-xs px-3 py-1 rounded bg-accent text-white hover:bg-accent-deep disabled:opacity-50"
         >
           {pending ? "..." : currentAssigneeId ? "Reassign" : "Assign"}
         </button>
       </form>
-      {error && <div className="text-xs text-red-600">{error}</div>}
-      {success && <div className="text-xs text-emerald-700">{success}</div>}
+      {error && <div className="text-xs text-danger">{error}</div>}
+      {success && <div className="text-xs text-success">{success}</div>}
       {currentAssigneeName && !success && (
         <div className="text-xs text-ink-tertiary">
           Currently assigned: {currentAssigneeName}

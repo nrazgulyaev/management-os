@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { Kpi } from "@/components/dashboard/primitives";
 import { Badge } from "@/components/ui/badge";
@@ -37,9 +38,7 @@ export default async function FinanceBridgePage() {
           </div>
           <h1>Finance bridge</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Each fulfilled order should have a row in revenue_lines. We
-            auto-bridge on fulfilment and surface anything that didn&apos;t go
-            through (locked period, no charge, manual retry needed).
+            Every completed order should be in revenue. This is added automatically; orders that didn&apos;t go through are listed here.
           </p>
         </div>
       </div>
@@ -93,7 +92,7 @@ export default async function FinanceBridgePage() {
           {bridged.length} bridged
         </h2>
         <p className="text-[13px] text-ink-3 mt-1 max-w-[760px]">
-          Already in revenue_lines. Click through if you need to drill in.
+          Already in revenue. Open one for details.
         </p>
       </div>
       <BridgeTable rows={bridged.slice(0, 20)} emptyHint="No bridged orders yet." />
@@ -154,7 +153,7 @@ function BridgeTable({
               </td>
               <td className="text-[12px] text-ink-3">
                 {o.fulfilledAt
-                  ? new Date(o.fulfilledAt).toISOString().slice(0, 10)
+                  ? showDate(o.fulfilledAt)
                   : "—"}
               </td>
               <td>
@@ -167,7 +166,7 @@ function BridgeTable({
                         : "info"
                   }
                 >
-                  {o.financeBridgeStatus}
+                  {humanize(o.financeBridgeStatus)}
                 </Badge>
               </td>
               <td className="num mono text-[12px]">

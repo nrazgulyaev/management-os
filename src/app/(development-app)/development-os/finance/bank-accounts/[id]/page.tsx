@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -53,7 +54,7 @@ export default async function BankAccountDetailPage({
             <h1>Bank account</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -111,7 +112,7 @@ export default async function BankAccountDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Snapshot</div>
+        <h2 className="section-title">At a glance</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Kpi
@@ -139,30 +140,29 @@ export default async function BankAccountDetailPage({
               value={account.lastFxRate ?? "—"}
               sub={
                 account.lastBalanceAt
-                  ? new Date(account.lastBalanceAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
+                  ? showDate(account.lastBalanceAt)
                   : "—"
               }
             />
             <Kpi
               label="Type"
-              value={account.accountType}
+              value={humanize(account.accountType)}
               sub={account.isCompanyAccount ? "Company-wide" : "Project-specific"}
             />
           </div>
           <div className="mt-3 text-xs text-ink-tertiary">
             Use <strong>Edit threshold</strong> to set the minimum-balance alert
-            and <strong>Record balance</strong> to snapshot the current balance +
-            FX rate (the USD-equivalent column recomputes server-side).
+            and <strong>Record balance</strong> to save the current balance and exchange rate.
           </div>
         </Card>
       </div>
 
       <div>
-        <div className="label mb-2.5">Transactions</div>
+        <h2 className="section-title">Transactions</h2>
         {txs.length === 0 ? (
           <EmptyState
             title="No transactions yet"
-            description="Transactions for this account appear here. Use the recordTransaction action to add the first one."
+            description="Payments on this account appear here."
           />
         ) : (
           <Table>
@@ -188,7 +188,7 @@ export default async function BankAccountDetailPage({
                       {t.transactionCode}
                     </Link>
                   </TD>
-                  <TD className="text-xs">{t.transactionDate}</TD>
+                  <TD className="text-xs">{showDate(t.transactionDate)}</TD>
                   <TD>
                     <HandoffBadge
                       tone={

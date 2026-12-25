@@ -24,15 +24,11 @@ export default function WorkspaceRoleIndexPage() {
     <>
       <SectionHeading
         eyebrow={`Workspace · role views · ${roles.length} roles`}
-        title={
-          <>
-            Role-aware <em>workspace</em>.
-          </>
-        }
-        subtitle="The command-center attention feed + KPI strip, framed for each RBAC role. The role set is driven from the canonical role catalog — pick a lens."
+        title="Role views"
+        subtitle="See the home page the way each role sees it. Pick a role."
         actions={
           <Link href="/development-os" className="btn btn-dark btn-sm">
-            ← Command center
+            Command center
           </Link>
         }
       />
@@ -43,7 +39,7 @@ export default function WorkspaceRoleIndexPage() {
             {roles.length} role lenses
           </h2>
         </div>
-        <div className="grid grid-cols-3 gap-2 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
           {roles.map((r) => (
             <Link
               key={r.role}

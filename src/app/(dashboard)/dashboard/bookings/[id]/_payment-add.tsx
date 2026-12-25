@@ -51,7 +51,7 @@ export function AddPaymentButton({
           setOpen(true);
         }}
       >
-        + Add payment
+        Add payment
       </button>
       <Modal open={open} onOpenChange={setOpen} size="md">
         <ModalHeader

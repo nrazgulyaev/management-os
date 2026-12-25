@@ -50,8 +50,7 @@ export default async function OwnerStayRequestsPage({
           </div>
           <h1>Requests</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Owner-portal requests. Approve to materialise an owner_stay calendar
-            block; reject to surface a reason in the owner inbox.
+            Requests from owners. Approving blocks the dates in the calendar; rejecting sends the owner your reason.
           </p>
         </div>
       </div>
@@ -63,7 +62,7 @@ export default async function OwnerStayRequestsPage({
             href={f.status ? `?status=${f.status}` : "?"}
             className={`px-3 py-1.5 rounded-full border ${
               (f.status ?? "") === (sp.status ?? "")
-                ? "bg-ink text-ink-inverse border-ink"
+                ? "bg-accent text-ink-inverse border-accent"
                 : "border-line-soft text-ink-secondary hover:border-line-strong"
             }`}
           >
@@ -73,10 +72,10 @@ export default async function OwnerStayRequestsPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Inbox · {rows.length} requests</div>
+        <h2 className="section-title">Inbox · {rows.length} requests</h2>
         {rows.length === 0 ? (
           <Card padding="default">
-            <p className="text-[13px] text-ink-3 italic m-0">No requests.</p>
+            <p className="empty-note">No requests.</p>
           </Card>
         ) : (
           <Card padding="none" overflowHidden>
@@ -118,7 +117,7 @@ export default async function OwnerStayRequestsPage({
                         href={`/dashboard/owner-stays/requests/${r.id}`}
                         className="text-xs text-ink hover:underline underline-offset-4"
                       >
-                        Detail →
+                        Detail
                       </Link>
                     </td>
                   </tr>

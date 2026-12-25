@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { and, eq } from "drizzle-orm";
+import type { ReportingLanguage } from "@/lib/development/constants/investor-constants";
 import { getDb } from "@/lib/db/client";
 import { investors } from "@/lib/db/schema/investor-capital";
 import { appUsersInvestors } from "@/lib/db/schema/access-grants";
@@ -32,6 +33,7 @@ export interface InvestorContext {
   investorName: string;
   investorCode: string;
   investorType: string;
+  reportingLanguage: ReportingLanguage;
   organizationId: string;
   isImpersonating: boolean;
   impersonatedBy: string | null;
@@ -74,6 +76,7 @@ export async function getCurrentInvestorContext(): Promise<InvestorContext | nul
           investorName: inv.legalName,
           investorCode: inv.investorCode,
           investorType: inv.investorType,
+          reportingLanguage: inv.reportingLanguage as ReportingLanguage,
           organizationId: inv.organizationId,
           isImpersonating: false,
           impersonatedBy: null,
@@ -100,6 +103,7 @@ export async function getCurrentInvestorContext(): Promise<InvestorContext | nul
     investorName: inv.legalName,
     investorCode: inv.investorCode,
     investorType: inv.investorType,
+    reportingLanguage: inv.reportingLanguage as ReportingLanguage,
     organizationId: inv.organizationId,
     isImpersonating: true,
     impersonatedBy: user.id,

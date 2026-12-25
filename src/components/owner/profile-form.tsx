@@ -48,7 +48,7 @@ export function OwnerProfileForm({ initial }: { initial: OwnerProfileInitial }) 
       <div className="flex items-center gap-3">
         <button
           type="submit"
-          className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+          className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
         >
           Save profile
         </button>

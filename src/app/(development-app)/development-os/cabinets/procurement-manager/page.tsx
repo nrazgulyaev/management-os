@@ -1,3 +1,6 @@
+import { showDate } from "@/lib/display";
+import { GlassStat } from "@/components/layout/portal-page-header";
+import { StaffHero } from "@/components/dashboard/staff-hero";
 import Link from "next/link";
 import {
   Kpi,
@@ -155,76 +158,20 @@ export default async function ProcurementManagerPage() {
 
   return (
     <>
-      <SectionHeading
-        eyebrow="Procurement · 4-stage flow"
-        title={
-          <>
-            PR → RFQ → PO →{" "}
-            <span className="text-amber">delivered.</span>
-          </>
-        }
-        subtitle="Auto-PR from BOQ deviations. Side-by-side vendor comparison with AI scoring. Approval thresholds per role. Per-line receipts at warehouse."
-        actions={
-          <>
-            <Link
-              href="/development-os/vendors"
-              className="btn btn-dark btn-sm"
-            >
-              Vendor directory
-            </Link>
-            <Link
-              href="/development-os/cabinets/procurement-manager/pos"
-              className="btn btn-dark btn-sm"
-            >
-              Purchase orders
-            </Link>
-            <Link
-              href="/development-os/procurement/purchase-requests/new"
-              className="btn btn-amber btn-sm"
-            >
-              + Purchase request
-            </Link>
-          </>
-        }
-      />
-
-      <div className="grid grid-cols-4 gap-3 mb-[18px]">
-        <Kpi
-          label="Open PRs"
-          value={prs.length === 0 ? "—" : String(prs.length)}
-          sub={
-            prs.length === 0
-              ? "no PRs yet"
-              : `${pendingApprovalCount} pending approval`
-          }
-          tone={prs.length > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Active RFQs"
-          value={openRfqs.length === 0 ? "—" : String(openRfqs.length)}
-          sub={
-            openRfqs.length === 0
-              ? "no quotes to compare"
-              : `${rfqs.length} with quotes`
-          }
-          tone={openRfqs.length > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="POs in transit"
-          value={pos.length === 0 ? "—" : String(pos.length)}
-          sub={pos.length === 0 ? "no POs yet" : fmtMinor(posCommittedMinor, "USD") + " committed"}
-        />
-        <Kpi
-          label="Invoices · awaiting"
-          value={invoices.length === 0 ? "—" : String(invoices.length)}
-          sub={
-            invoices.length === 0
-              ? "no invoices yet"
-              : `${fmtMinor(overdueValueMinor, invoices[0]?.currency ?? "USD")} · ${pastDueCount} past due`
-          }
-          tone={invoices.length > 0 ? "accent" : undefined}
-        />
-      </div>
+      <StaffHero
+        photo="project-aerial"
+        lead={"Requests, supplier quotes, orders and deliveries."}
+        actions={[
+          { href: "/development-os/procurement/purchase-requests/new", label: "New purchase request" },
+          { href: "/development-os/cabinets/procurement-manager/pos", label: "Purchase orders" },
+          { href: "/development-os/vendors", label: "Suppliers" },
+        ]}
+      >
+        <GlassStat label="Open requests" value={prs.length} sub={`${pendingApprovalCount} waiting for approval`} />
+        <GlassStat label="Quotes to compare" value={openRfqs.length} sub={`${rfqs.length} with quotes`} />
+        <GlassStat label="On the way" value={pos.length} sub={pos.length === 0 ? undefined : fmtMinor(posCommittedMinor, "USD")} />
+        <GlassStat label="Invoices to approve" value={invoices.length} sub={pastDueCount > 0 ? `${pastDueCount} past due` : undefined} />
+      </StaffHero>
 
       {/* AI band — live procurement_analyst agent_outputs (vendor reliability + lead-time). */}
       <Card className="corner-marks p-5 mb-[18px] border-amber">
@@ -333,7 +280,7 @@ export default async function ProcurementManagerPage() {
                         ? fmtMinor(Number(r.lowestTotalMinor), r.currency)
                         : "—"}
                     </td>
-                    <td className="mono">{r.requiredByDate}</td>
+                    <td className="mono">{showDate(r.requiredByDate)}</td>
                     <td>{urgencyBadge(r.urgency)}</td>
                   </tr>
                 ))}
@@ -354,7 +301,7 @@ export default async function ProcurementManagerPage() {
               hint="DEMO-1 didn't seed procurement data for this org. Create your first PR to start the procure-to-pay flow."
               cta={{
                 href: "/development-os/procurement/purchase-requests/new",
-                label: "Create first PR →",
+                label: "Create first PR",
               }}
             />
           </div>
@@ -458,7 +405,7 @@ export default async function ProcurementManagerPage() {
                   <td className="mono">{r.poCode ?? "—"}</td>
                   <td className="num">{fmtMinor(r.totalMinor, r.currency)}</td>
                   <td className="mono">
-                    {r.dueDate ?? "—"}
+                    {showDate(r.dueDate)}
                     {r.daysToDue !== null && r.daysToDue < 0 && (
                       <span className="text-[var(--danger,var(--amber))] ml-1.5">
                         ({-r.daysToDue}d late)

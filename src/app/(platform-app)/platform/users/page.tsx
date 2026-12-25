@@ -8,6 +8,7 @@
  * the (platform-app) layout. No mutations on this page.
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, ShieldAlert, ShieldCheck } from "lucide-react";
@@ -166,8 +167,8 @@ export default async function PlatformUsersPage({
         <div className="crumb">Platform Admin OS · Users</div>
         <SectionHeading
           eyebrow={`${users.length} user${users.length === 1 ? "" : "s"}`}
-          title="Cross-org user directory"
-          subtitle="Every user across every customer org. Filter by security posture or admin role, search by name / email / org, sort by last sign-in, then drill into a user for auth state and admin actions."
+          title="Users"
+          subtitle="Everyone who can sign in, across all customers. Open a person to see their access and reset it."
         />
       </div>
 
@@ -284,7 +285,7 @@ export default async function PlatformUsersPage({
                   </TD>
                   <TD>
                     <Badge tone={STATUS_TONE[u.status] ?? "neutral"}>
-                      {u.status}
+                      {humanize(u.status)}
                     </Badge>
                   </TD>
                   <TD className="text-sm tabular-nums text-ink-secondary">

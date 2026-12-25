@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize } from "@/lib/display";
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ModalFirstAddButton } from "@/components/ui/primitives/modal-first-add-button";
@@ -51,7 +52,7 @@ export function CreateFulfilmentForOrderButton({ orderId }: { orderId: string })
       <input type="hidden" name="fulfilmentType" value="internal" />
       <button
         type="submit"
-        className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
       >
         Create fulfilment
       </button>
@@ -153,7 +154,7 @@ export function CompleteFulfilmentInline({ fulfilmentId }: { fulfilmentId: strin
       </label>
       <button
         type="submit"
-        className="h-8 px-3 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+        className="h-8 px-3 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
       >
         Complete
       </button>
@@ -184,7 +185,7 @@ export function ScheduleForm({ fulfilmentId }: { fulfilmentId: string }) {
       </label>
       <button
         type="submit"
-        className="h-8 px-3 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+        className="h-8 px-3 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
       >
         Save
       </button>
@@ -255,7 +256,7 @@ export function IssueVendorTokenButton({ fulfilmentId }: { fulfilmentId: string 
         <input type="hidden" name="fulfilmentId" value={fulfilmentId} />
         <button
           type="submit"
-          className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+          className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
         >
           Issue vendor link
         </button>
@@ -497,12 +498,12 @@ export function BridgeFulfilmentButton({ fulfilmentId }: { fulfilmentId: string 
       <input type="hidden" name="fulfilmentId" value={fulfilmentId} />
       <button
         type="submit"
-        className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
       >
         Bridge to finance
       </button>
       {state?.ok && (
-        <span className="text-xs text-success">{state.status}</span>
+        <span className="text-xs text-success">{humanize(state.status)}</span>
       )}
       {state && !state.ok && (
         <span className="text-xs text-danger">{state.error}</span>
@@ -539,7 +540,7 @@ export function BridgePendingButton() {
     <form action={dispatch} className="inline-flex items-center gap-2">
       <button
         type="submit"
-        className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
       >
         Bridge all pending
       </button>

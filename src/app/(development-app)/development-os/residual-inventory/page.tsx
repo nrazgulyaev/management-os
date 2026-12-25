@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -38,7 +39,7 @@ export default async function ResidualInventoryPage() {
             <h1>Residual inventory</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -66,9 +67,7 @@ export default async function ResidualInventoryPage() {
           </div>
           <h1>Residual inventory</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Villas that became residual after project completion. Ownership
-            shares between Arconique and investors are computed via one of four
-            settlement methods (sum-to-100% per unit enforced by DB trigger).
+            Villas left unsold when the project was finished, and how they are shared between Arconique and the investors.
           </p>
         </div>
         <div className="actions">
@@ -88,7 +87,7 @@ export default async function ResidualInventoryPage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Catalog</div>
+          <h2 className="section-title">Full list</h2>
           <Card padding="none" overflowHidden>
             <table className="data">
               <thead>
@@ -117,12 +116,12 @@ export default async function ResidualInventoryPage() {
                     </td>
                     <td>
                       <HandoffBadge tone={STATUS_TONE[u.status] ?? "soft"}>
-                        {u.status}
+                        {humanize(u.status)}
                       </HandoffBadge>
                     </td>
                     <td className="num">{fmtUsd(u.activeValuationMinor)}</td>
-                    <td className="text-xs">{u.activeValuationMethod}</td>
-                    <td className="text-xs">{u.becameResidualAt}</td>
+                    <td className="text-xs">{humanize(u.activeValuationMethod)}</td>
+                    <td className="text-xs">{showDate(u.becameResidualAt)}</td>
                   </tr>
                 ))}
               </tbody>

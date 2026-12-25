@@ -139,7 +139,7 @@ function DrawerShell({
 function ErrorNote({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+    <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-xs text-danger">
       {error}
     </div>
   );
@@ -337,7 +337,7 @@ function SplitDrawer({
             onClick={addRow}
             className="text-ink-secondary underline hover:text-ink"
           >
-            + Add project
+            Add project
           </button>
           <span
             className={
@@ -459,7 +459,7 @@ function DrawerFooter({
       <button
         type="submit"
         disabled={pending || submitDisabled}
-        className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded bg-ink text-surface hover:opacity-90 disabled:opacity-50"
+        className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded bg-accent text-surface hover:opacity-90 disabled:opacity-50"
       >
         {pending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
         {pending ? "Saving…" : submitLabel}

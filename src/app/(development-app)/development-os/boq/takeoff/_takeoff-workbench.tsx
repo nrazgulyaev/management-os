@@ -21,6 +21,7 @@
  * converted here (USDT = 6dp, everything else = 2dp).
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import {
   DrawingViewer,
@@ -335,7 +336,7 @@ export function TakeoffWorkbench({
 
       {staleCount > 0 && (
         <div className="rounded-[10px] border border-warning/40 bg-warning-weak/40 px-4 py-2.5 text-xs text-warning">
-          {staleCount} persisted takeoff{staleCount === 1 ? "" : "s"} measured on
+          {staleCount} saved takeoff{staleCount === 1 ? "" : "s"} measured on
           a superseded revision — re-measure against the latest revision.
         </div>
       )}
@@ -550,7 +551,7 @@ function PersistedRow({
         />
       </td>
       <td className="px-2 py-2 text-xs text-ink-3 uppercase font-mono">
-        {row.kind}
+        {humanize(row.kind)}
       </td>
       <td className="px-2 py-2 text-right font-mono tabular-nums text-xs text-ink-2">
         {row.rawQuantity.toLocaleString("en-US", { maximumFractionDigits: 2 })}{" "}

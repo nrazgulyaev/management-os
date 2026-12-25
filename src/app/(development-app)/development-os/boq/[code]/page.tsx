@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -56,7 +57,7 @@ export default async function BoqDetailPage({
             <h1>BOQ document</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -183,7 +184,7 @@ export default async function BoqDetailPage({
           label="Status"
           value={
             <HandoffBadge tone={STATUS_TONE[document.status] ?? undefined}>
-              {document.status}
+              {humanize(document.status)}
             </HandoffBadge>
           }
           sub={document.qsFirm ? `QS · ${document.qsFirm}` : "no QS firm"}

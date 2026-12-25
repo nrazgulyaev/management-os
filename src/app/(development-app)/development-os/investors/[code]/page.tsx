@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -60,8 +61,8 @@ export default async function InvestorDetailPage({
           </div>
           <EmptyState
             title="Database not configured"
-            description="Set DATABASE_URL to view investor details."
-            action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+            description="The database is not connected yet."
+            action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
           />
         </DevelopmentShell>
       );
@@ -131,7 +132,7 @@ export default async function InvestorDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Profile</div>
+        <h2 className="section-title">Profile</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
             <ProfileField
@@ -171,7 +172,7 @@ export default async function InvestorDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Capital</div>
+        <h2 className="section-title">Capital</h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Kpi
             label="Committed"
@@ -273,7 +274,7 @@ export default async function InvestorDetailPage({
                       <td className="num">
                         {Number(c.profitSharePercent).toFixed(1)}%
                       </td>
-                      <td className="num">{c.capitalReturnPriority}</td>
+                      <td className="num">{humanize(c.capitalReturnPriority)}</td>
                       <td className="num">
                         {formatUsdMinor(BigInt(c.drawnUsdMinor))}
                       </td>
@@ -307,7 +308,7 @@ export default async function InvestorDetailPage({
 
       {kyc ? (
         <div>
-          <div className="label mb-2.5">KYC &amp; e-signature</div>
+          <h2 className="section-title">KYC &amp; e-signature</h2>
           <Card padding="default">
             <div className="flex flex-wrap items-center gap-3">
               <HandoffBadge
@@ -324,19 +325,19 @@ export default async function InvestorDetailPage({
                 {`KYC: ${kyc.kycStatus.replace("_", " ")}`}
               </HandoffBadge>
               <span className="text-xs text-ink-3">
-                Manual review · {kyc.entityKind} investor
-                {kyc.submittedAt ? ` · submitted ${kyc.submittedAt.toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}` : ""}
+                Manual review · {humanize(kyc.entityKind)} investor
+                {kyc.submittedAt ? ` · submitted ${showDate(kyc.submittedAt)}` : ""}
               </span>
               {kyc.override ? (
                 <HandoffBadge tone="warn">Gate override active</HandoffBadge>
               ) : null}
             </div>
             {kyc.rejectionReason && kyc.kycStatus === "rejected" ? (
-              <p className="mt-2 text-xs text-ink-3">Rejected: {kyc.rejectionReason}</p>
+              <p className="mt-2 text-xs text-ink-3">Rejected: {humanize(kyc.rejectionReason)}</p>
             ) : null}
             {kyc.override?.reason ? (
               <p className="mt-2 text-xs text-ink-3">
-                Override reason: {kyc.override.reason} ({kyc.override.at.toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })})
+                Override reason: {kyc.override.reason} ({showDate(kyc.override.at)})
               </p>
             ) : null}
             <div className="mt-3">
@@ -349,7 +350,7 @@ export default async function InvestorDetailPage({
                 <ul className="space-y-1 text-sm">
                   {kyc.documents.map((d) => (
                     <li key={d.documentId} className="flex items-center gap-2">
-                      <span>{isKycDocKind(d.kind) ? KYC_DOC_KIND_LABEL[d.kind] : d.kind}</span>
+                      <span>{isKycDocKind(d.kind) ? KYC_DOC_KIND_LABEL[d.kind] : humanize(d.kind)}</span>
                       <a
                         href={`/api/documents/${d.documentId}/download`}
                         target="_blank"
@@ -401,7 +402,7 @@ export default async function InvestorDetailPage({
                         <th>Commitment</th>
                         <th>Signed by</th>
                         <th>When</th>
-                        <th>Agreement hash (SHA-256)</th>
+                        <th>Agreement fingerprint</th>
                         <th>IP</th>
                         <th>Method</th>
                       </tr>
@@ -416,12 +417,12 @@ export default async function InvestorDetailPage({
                               <div className="text-[10px] text-ink-4">{s.signerEmail}</div>
                             ) : null}
                           </td>
-                          <td className="text-xs">{s.signedAt.toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}</td>
+                          <td className="text-xs">{showMoment(s.signedAt)}</td>
                           <td className="max-w-[220px] break-all font-mono text-[10px]">
                             {s.agreementHash}
                           </td>
                           <td className="text-xs">{s.ipAddress ?? "—"}</td>
-                          <td className="text-xs">{s.method}</td>
+                          <td className="text-xs">{humanize(s.method)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -434,11 +435,9 @@ export default async function InvestorDetailPage({
       ) : null}
 
       <div>
-        <div className="label mb-2.5">AI</div>
+        <h2 className="section-title">AI</h2>
         <p className="text-[13px] text-ink-3 mb-3 max-w-[680px]">
-          Paste an incoming question; the agent drafts a response using this
-          investor&apos;s actual data. HITL: every draft must be approved (and
-          optionally edited) before it&apos;s marked sent.
+          Paste the investor&apos;s question and AI drafts an answer from their real figures. You check it before it is sent.
         </p>
         <InvestorQaPanel
           investorId={investor.id}

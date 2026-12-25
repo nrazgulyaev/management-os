@@ -38,9 +38,9 @@
   color: var(--on-accent);
   padding: 3px 10px;
   border-radius: 999px;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 [data-product="development"] .buyer-detail .bd-meta {
   display: grid;
@@ -50,10 +50,10 @@
   font-size: 12px;
 }
 [data-product="development"] .buyer-detail .bd-meta dt {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
 }
 [data-product="development"] .buyer-detail .bd-main {
@@ -79,9 +79,9 @@
   padding-bottom: 12px;
 }
 [data-product="development"] .contract-page .cp-code {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="development"] .contract-page .cp-title {
@@ -91,10 +91,10 @@
   margin: 2px 0 0;
 }
 [data-product="development"] .contract-page .cp-status {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--cream-warm, var(--bg-2));
@@ -125,7 +125,7 @@
   color: var(--ink-2);
 }
 [data-product="development"] .contract-page .cp-tab.is-on {
-  background: var(--ink);
+  background: var(--accent);
   color: var(--inverted-fg);
 }
 
@@ -141,10 +141,10 @@
 [data-product="development"] .payment-ladder .pl-head {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--ink-3);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 [data-product="development"] .payment-ladder .pl-progress { color: var(--ink); }
 [data-product="development"] .payment-ladder .pl-stages {
@@ -170,10 +170,10 @@
 [data-product="development"] .payment-ladder .pl-row.pl-status-due     { background: color-mix(in srgb, var(--accent) 6%, var(--paper)); }
 [data-product="development"] .payment-ladder .pl-row.pl-status-overdue { background: color-mix(in srgb, var(--danger) 6%, var(--paper)); border-color: color-mix(in srgb, var(--danger) 40%, var(--line-2)); }
 [data-product="development"] .payment-ladder .pl-pill {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   padding: 3px 8px;
   border-radius: 999px;
   background: var(--cream-warm, var(--bg-2));
@@ -184,7 +184,7 @@
 [data-product="development"] .payment-ladder .pl-pill-due     { background: var(--accent); color: var(--on-accent); }
 [data-product="development"] .payment-ladder .pl-pill-overdue { background: var(--danger); color: white; }
 [data-product="development"] .payment-ladder .pl-foot {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.04em;
 }
@@ -220,9 +220,9 @@
 }
 [data-product="development"] .funnel-chart .fc-row:hover { background: var(--cream-warm, var(--bg-2)); }
 [data-product="development"] .funnel-chart .fc-count { color: var(--ink); }
-[data-product="development"] .funnel-chart .fc-sub { color: var(--ink-3); font-size: 10px; letter-spacing: 0.04em; }
+[data-product="development"] .funnel-chart .fc-sub { color: var(--ink-3); font-size: 12px; letter-spacing: 0.04em; }
 @media (max-width: 900px) { [data-product="development"] .funnel-chart { grid-template-columns: 1fr; } }
 
-[data-product] .field-helper { font-size: 11px; color: var(--ink-3); margin-top: 2px; }
-[data-product] .field-warn   { font-size: 11px; color: var(--warn); padding-top: 4px; }
-[data-product] .field-error  { font-size: 11px; color: var(--danger); padding-top: 4px; }
+[data-product] .field-helper { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+[data-product] .field-warn   { font-size: 12px; color: var(--warn); padding-top: 4px; }
+[data-product] .field-error  { font-size: 12px; color: var(--danger); padding-top: 4px; }

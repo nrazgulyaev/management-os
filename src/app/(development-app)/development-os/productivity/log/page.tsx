@@ -38,7 +38,7 @@ export default async function NewProductivityLogPage({
             <h1>Log productivity</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -120,10 +120,10 @@ export default async function NewProductivityLogPage({
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Manual entry</div>
+        <h2 className="section-title">Manual entry</h2>
         <Card padding="default">
         {sp.error && (
-          <div className="mb-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div className="mb-4 rounded border border-danger/30 bg-danger-weak px-3 py-2 text-sm text-danger">
             {sp.error === "auth"
               ? "Sign-in required."
               : `Could not save: ${sp.error}`}

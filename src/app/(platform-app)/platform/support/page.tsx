@@ -10,6 +10,7 @@
  * exactly like the sibling /platform pages; the write actions re-check.
  */
 
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -80,7 +81,7 @@ export default async function PlatformSupportPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to use the support inbox."
+          description="The database is not connected yet."
         />
       </div>
     );
@@ -267,12 +268,12 @@ export default async function PlatformSupportPage({
                   </TD>
                   <TD>
                     <Badge tone={PRIORITY_TONE[t.priority] ?? "neutral"}>
-                      {t.priority}
+                      {humanize(t.priority)}
                     </Badge>
                   </TD>
                   <TD>
                     <Badge tone={STATUS_TONE[t.status] ?? "neutral"}>
-                      {t.status}
+                      {humanize(t.status)}
                     </Badge>
                   </TD>
                   <TD className="tabular-nums">

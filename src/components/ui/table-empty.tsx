@@ -18,7 +18,7 @@ export function TableEmpty({
 }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="text-center text-ink-3 italic py-8">
+      <td colSpan={colSpan} className="text-center text-ink-3 py-8">
         {children}
       </td>
     </tr>

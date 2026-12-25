@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -85,14 +86,14 @@ export default async function PaymentConnectionDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
             <Kpi
               label="Status"
               value={
                 <HandoffBadge tone={STATUS_TONE[conn.status] ?? "soft"}>
-                  {conn.status}
+                  {humanize(conn.status)}
                 </HandoffBadge>
               }
             />
@@ -100,7 +101,7 @@ export default async function PaymentConnectionDetailPage({
               label="Mode"
               value={
                 <HandoffBadge tone={conn.mode === "live" ? "ok" : "soft"}>
-                  {conn.mode}
+                  {humanize(conn.mode)}
                 </HandoffBadge>
               }
             />
@@ -117,7 +118,7 @@ export default async function PaymentConnectionDetailPage({
               value={
                 <span className="text-sm">
                   {conn.connectedAt
-                    ? conn.connectedAt.toISOString().slice(0, 10)
+                    ? showDate(conn.connectedAt)
                     : "—"}
                 </span>
               }
@@ -131,16 +132,16 @@ export default async function PaymentConnectionDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Webhook configuration</div>
+        <h2 className="section-title">Incoming messages</h2>
         <Card padding="default">
           <p className="text-[13px] text-ink-3 mb-4 max-w-[680px]">
             {conn.provider === "xendit"
-              ? "Copy this URL into the Xendit dashboard (Settings → Developers → Webhooks → Invoices). Inbound callbacks are verified against the callback verification token you entered during setup."
+              ? "Copy this address into Xendit (Settings → Developers → Webhooks → Invoices), so that payments are confirmed here."
               : "Copy this URL to the provider's dashboard so they can POST events to us. Signing secret you entered during setup is what verifies inbound events."}
           </p>
           <div className="rounded border border-line-soft bg-canvas/30 p-4">
             <div className="text-[10px] uppercase tracking-widest text-ink-tertiary mb-2">
-              Webhook endpoint
+              Address for payment events
             </div>
             <code className="font-mono text-xs">{webhookUrl}</code>
             <p className="text-xs text-ink-tertiary mt-2">
@@ -153,7 +154,7 @@ export default async function PaymentConnectionDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Volume</div>
+        <h2 className="section-title">Volume</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <Kpi

@@ -82,7 +82,7 @@ export function UserDetailActions({
             pendingLabel="Sending…"
             body={
               <>
-                A Supabase recovery link will be emailed to{" "}
+                A recovery link will be emailed to{" "}
                 <strong>{email}</strong>. The user sets a new password via the
                 standard reset flow — no password is exposed to the operator.
               </>

@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import { brandedPageTitle } from "@/lib/branding/portal-metadata";
 import { getViewerOrgBranding } from "@/lib/branding/branding-queries";
 import type { Metadata } from "next";
@@ -125,7 +126,7 @@ export default async function CommitmentDetailPage({
         <PortalKpi
           label="Profit share"
           value={`${Number(commitment.profitSharePercent).toFixed(2)}%`}
-          hint={`Priority ${commitment.capitalReturnPriority}`}
+          hint={`Priority ${humanize(commitment.capitalReturnPriority)}`}
         />
         <PortalKpi
           label="Drawn"
@@ -157,10 +158,10 @@ export default async function CommitmentDetailPage({
             <div className="space-y-1 text-sm text-ink-2">
               <p>
                 Signed by <strong>{signature.signerName}</strong> on{" "}
-                {signature.signedAt.toLocaleString(undefined, { timeZone: APP_TIME_ZONE })} ({signature.method === "esign_envelope" ? "electronic signature with one-time-code verification" : "typed-name electronic signature"}).
+                {showMoment(signature.signedAt)} ({signature.method === "esign_envelope" ? "electronic signature with one-time-code verification" : "typed-name electronic signature"}).
               </p>
               <p className="break-all font-mono text-[11px] text-ink-3">
-                Agreement hash (SHA-256): {signature.agreementHash}
+                Agreement fingerprint: {signature.agreementHash}
               </p>
             </div>
           ) : commitment.status !== "active" ? (
@@ -169,14 +170,14 @@ export default async function CommitmentDetailPage({
             <p className="text-sm text-ink-2">
               {brandName} sent you this subscription agreement for signature with a one-time-code check.{" "}
               <Link href={`/investor-portal/esign/${pendingRequest.id}`} className="font-semibold text-amber-deep">
-                Review and sign →
+                Review and sign
               </Link>
             </p>
           ) : !kycCleared ? (
             <p className="text-sm text-ink-2">
               Your identity verification must be approved before you can sign.{" "}
               <Link href="/investor-portal/verification" className="font-semibold text-amber-deep">
-                Go to verification →
+                Go to verification
               </Link>
             </p>
           ) : (
@@ -234,10 +235,10 @@ export default async function CommitmentDetailPage({
                   <td className="px-4 py-3.5 text-right font-mono tabular-nums">
                     {formatUsdMinor(BigInt(d.amountUsdMinor))}
                   </td>
-                  <td className="px-4 py-3.5">{d.dueDate}</td>
+                  <td className="px-4 py-3.5">{showDate(d.dueDate)}</td>
                   <td className="px-4 py-3.5">
                     {d.receivedAt
-                      ? new Date(d.receivedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
+                      ? new Date(d.receivedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })
                       : "—"}
                   </td>
                   <td className="px-4 py-3.5">
@@ -272,7 +273,7 @@ export default async function CommitmentDetailPage({
                   href={`/investor-portal/wallet/${commitment.id}`}
                   className="text-[12.5px] font-semibold text-amber-deep"
                 >
-                  View full ledger →
+                  View full ledger
                 </Link>
               }
             />
@@ -289,7 +290,7 @@ export default async function CommitmentDetailPage({
                 href={`/investor-portal/wallet/${commitment.id}`}
                 className="text-[12.5px] font-semibold text-amber-deep"
               >
-                View full ledger →
+                View full ledger
               </Link>
             }
           >
@@ -307,7 +308,7 @@ export default async function CommitmentDetailPage({
                 return (
                   <tr key={t.id} className="transition-colors hover:bg-bg-3">
                     <td className="px-4 py-3.5 text-xs">
-                      {new Date(t.occurredAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+                      {showMoment(t.occurredAt)}
                     </td>
                     <td className="px-4 py-3.5">
                       {WALLET_TX_TYPE_LABEL[t.transactionType]}

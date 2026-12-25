@@ -222,7 +222,7 @@ export function NewProjectModal({ open, onOpenChange, onSubmit }: NewProjectModa
       <ModalFooter help={step === STEPS.length - 1 ? "⌘ + Enter to create" : undefined}>
         {step > 0 && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStep(step - 1)}>
-            ← Back
+            Back
           </button>
         )}
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenChange(false)}>

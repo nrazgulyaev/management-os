@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -83,14 +84,12 @@ export default async function SafetyPage() {
           </div>
           <h1>Safety incident log</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Every safety event from near-miss to fatal. Severe and fatal
-            incidents that stay open &gt;24h are escalated by the
-            safety-escalation cron.
+            Every safety event, from near miss to fatal. Severe cases open for more than 24 hours are escalated.
           </p>
         </div>
         <div className="actions">
           <Link href="/development-os/safety/new" className="btn btn-accent">
-            + Record incident
+            Record incident
           </Link>
           <Link href="/development-os" className="btn btn-secondary">
             <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
@@ -100,12 +99,12 @@ export default async function SafetyPage() {
       </div>
 
       {!db ? (
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       ) : (
         <>
           {metrics && (
             <div>
-              <div className="label mb-2.5">Snapshot</div>
+              <h2 className="section-title">At a glance</h2>
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
                 <Kpi
                   label="Open"
@@ -142,7 +141,7 @@ export default async function SafetyPage() {
           )}
 
           <div>
-            <div className="label mb-2.5">Incidents</div>
+            <h2 className="section-title">Incidents</h2>
             {list.length === 0 ? (
               <EmptyState
                 title="No incidents on record"
@@ -173,7 +172,7 @@ export default async function SafetyPage() {
                           {i.incidentCode}
                         </Link>
                       </td>
-                      <td className="text-xs">{i.incidentDate}</td>
+                      <td className="text-xs">{showDate(i.incidentDate)}</td>
                       <td>
                         <HandoffBadge tone={SEVERITY_BADGE_TONE[SAFETY_SEVERITY_TONE[i.severity]]}>
                           {SAFETY_SEVERITY_LABEL[i.severity]}

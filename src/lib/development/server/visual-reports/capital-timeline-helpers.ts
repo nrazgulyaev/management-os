@@ -47,7 +47,7 @@ export function renderCapitalTimelineSvg(
   const padB = 50;
 
   if (rows.length === 0) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#94a3b8">No data</text></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#8B907F">No data</text></svg>`;
   }
   const allValues = rows.flatMap((r) => [
     r.contributionsMinor + r.drawdownsMinor + r.distributionsMinor,
@@ -68,10 +68,10 @@ export function renderCapitalTimelineSvg(
   for (const t of yRange.ticks) {
     const y = yScale(t);
     parts.push(
-      `<line x1="${padL}" x2="${width - padR}" y1="${y}" y2="${y}" stroke="#e2e8f0" stroke-width="1" />`,
+      `<line x1="${padL}" x2="${width - padR}" y1="${y}" y2="${y}" stroke="#E0E1D6" stroke-width="1" />`,
     );
     parts.push(
-      `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${formatAxisLabel(t)}</text>`,
+      `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#62675A">${formatAxisLabel(t)}</text>`,
     );
   }
   rows.forEach((r, i) => {
@@ -79,9 +79,9 @@ export function renderCapitalTimelineSvg(
     const yZero = yScale(0);
     let runTop = yZero;
     const segs = [
-      { v: r.contributionsMinor, color: "#16a34a" },
-      { v: r.drawdownsMinor, color: "#f59e0b" },
-      { v: r.distributionsMinor, color: "#7c3aed" },
+      { v: r.contributionsMinor, color: "#6F8F3F" },
+      { v: r.drawdownsMinor, color: "#D3A64A" },
+      { v: r.distributionsMinor, color: "#A65A3A" },
     ];
     for (const seg of segs) {
       if (seg.v <= 0) continue;
@@ -95,14 +95,14 @@ export function renderCapitalTimelineSvg(
       );
     }
     parts.push(
-      `<text x="${x0 + barW / 2}" y="${height - padB + 14}" text-anchor="middle" font-size="11" fill="#475569">${escapeSvg(r.monthLabel)}</text>`,
+      `<text x="${x0 + barW / 2}" y="${height - padB + 14}" text-anchor="middle" font-size="11" fill="#3A3F35">${escapeSvg(r.monthLabel)}</text>`,
     );
   });
   // Legend
   const legend = [
-    { color: "#16a34a", label: "Contributions" },
-    { color: "#f59e0b", label: "Drawdowns" },
-    { color: "#7c3aed", label: "Distributions" },
+    { color: "#6F8F3F", label: "Contributions" },
+    { color: "#D3A64A", label: "Drawdowns" },
+    { color: "#A65A3A", label: "Distributions" },
   ];
   legend.forEach((l, i) => {
     const x = padL + i * 110;
@@ -110,7 +110,7 @@ export function renderCapitalTimelineSvg(
       `<rect x="${x}" y="6" width="10" height="10" fill="${l.color}" />`,
     );
     parts.push(
-      `<text x="${x + 14}" y="15" font-size="10" fill="#475569">${escapeSvg(l.label)}</text>`,
+      `<text x="${x + 14}" y="15" font-size="10" fill="#3A3F35">${escapeSvg(l.label)}</text>`,
     );
   });
   parts.push("</svg>");

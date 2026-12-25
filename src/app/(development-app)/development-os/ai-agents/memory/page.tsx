@@ -23,7 +23,7 @@ export default async function MemoryPage() {
             <h1>Project memory</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -58,7 +58,7 @@ export default async function MemoryPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">{`${rows.length} item(s)`}</div>
+        <h2 className="section-title">{`${rows.length} items`}</h2>
         <MemoryManager
           rows={rows.map((m) => ({
             id: m.id,

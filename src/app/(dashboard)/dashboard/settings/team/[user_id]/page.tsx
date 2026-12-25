@@ -11,6 +11,7 @@
  * by the action's response.
  */
 
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -65,7 +66,7 @@ export default async function TeamMemberPage({
             <h1>Team member</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </>
     );
   }
@@ -131,7 +132,7 @@ export default async function TeamMemberPage({
             href="/dashboard/settings/team"
             className="btn btn-ghost btn-sm"
           >
-            ← Back to team
+            Back to team
           </Link>
         </div>
       </div>
@@ -139,7 +140,7 @@ export default async function TeamMemberPage({
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-[18px] mb-[18px]">
         <Kpi
           label="Status"
-          value={user.status}
+          value={humanize(user.status)}
           tone={user.status === "active" ? "success" : undefined}
         />
         <Kpi
@@ -155,7 +156,7 @@ export default async function TeamMemberPage({
         />
         <Kpi
           label="Joined"
-          value={new Date(user.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+          value={showDate(user.createdAt)}
           sub={user.timezone}
         />
       </div>
@@ -173,13 +174,13 @@ export default async function TeamMemberPage({
             <dt className="label">Status</dt>
             <dd>
               <Badge tone={STATUS_TONE[user.status] ?? "neutral"}>
-                {user.status}
+                {humanize(user.status)}
               </Badge>
             </dd>
           </div>
           <div>
             <dt className="label">Joined</dt>
-            <dd>{new Date(user.createdAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}</dd>
+            <dd>{showDate(user.createdAt)}</dd>
           </div>
           <div>
             <dt className="label">Timezone</dt>
@@ -192,8 +193,7 @@ export default async function TeamMemberPage({
         Current grant
       </h2>
       <p className="text-[12px] text-ink-3 mb-3.5">
-        Active cabinet grants in app_user_roles. Changing the role replaces
-        the current grant; the old one is preserved in history below.
+        Who has which cabinet. A new role replaces the current one; the old one stays in the history below.
       </p>
       {activeGrants.length === 0 ? (
         <div className="mb-[18px]">
@@ -225,9 +225,9 @@ export default async function TeamMemberPage({
                     )}
                   </div>
                   <div className="text-right mono text-[11px] text-ink-3">
-                    <div>scope: {g.scope}</div>
+                    <div>scope: {humanize(g.scope)}</div>
                     <div>
-                      granted {new Date(g.grantedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                      granted {showDate(g.grantedAt)}
                     </div>
                   </div>
                 </div>
@@ -264,10 +264,7 @@ export default async function TeamMemberPage({
         Internal cabinet roles
       </h2>
       <p className="text-[12px] text-ink-3 mb-3.5">
-        Internal roles (user_roles) route this user into the /dashboard
-        cabinets — e.g. housekeeper, accountant, director. Granting one makes
-        the person an internal staff member with the matching access. Reserved
-        roles (super_admin) are managed in “Company administrator” above.
+        Staff roles open the Management OS cabinets, such as housekeeper, accountant or director. Administrator access is managed above.
       </p>
       <div className="card card-pad mb-[18px]">
         <InternalRolesForm
@@ -305,17 +302,17 @@ export default async function TeamMemberPage({
                   <td className="text-xs">
                     {g.roleKey.replace(/_/g, " ")}
                   </td>
-                  <td className="text-xs">{g.scope}</td>
+                  <td className="text-xs">{humanize(g.scope)}</td>
                   <td className="text-xs text-ink-3">
-                    {new Date(g.grantedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })}
+                    {showDate(g.grantedAt)}
                   </td>
                   <td className="text-xs text-ink-3">
                     {g.revokedAt
-                      ? new Date(g.revokedAt).toLocaleDateString(undefined, { timeZone: APP_TIME_ZONE })
+                      ? showDate(g.revokedAt)
                       : "—"}
                   </td>
                   <td className="text-xs text-ink-3">
-                    {g.revocationReason ?? "—"}
+                    {humanize(g.revocationReason) ?? "—"}
                   </td>
                 </tr>
               ))

@@ -1,5 +1,6 @@
 "use client";
 
+import { humanize, showMoment } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, ChevronDown, ChevronRight } from "lucide-react";
@@ -191,13 +192,13 @@ export function WebhookRowActions({
               <tbody>
                 {log.map((d) => (
                   <tr key={d.id}>
-                    <td className="mono">{d.eventType}</td>
-                    <td>{d.status}</td>
+                    <td className="mono">{humanize(d.eventType)}</td>
+                    <td>{humanize(d.status)}</td>
                     <td className="num">{d.httpStatusCode ?? "—"}</td>
                     <td className="num">{d.attemptNumber ?? "—"}</td>
                     <td>
                       {d.scheduledAt
-                        ? new Date(d.scheduledAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })
+                        ? showMoment(d.scheduledAt)
                         : "—"}
                     </td>
                     <td className="text-ink-3 truncate max-w-[200px]">

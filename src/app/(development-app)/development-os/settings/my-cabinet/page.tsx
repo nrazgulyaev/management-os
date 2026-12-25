@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -58,7 +59,7 @@ export default async function MyCabinetSettingsPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">My roles</div>
+        <h2 className="section-title">My roles</h2>
         <Card padding="default">
           {roles.length === 0 ? (
             <EmptyState
@@ -75,7 +76,7 @@ export default async function MyCabinetSettingsPage() {
                   <span>{r.roleKey}</span>
                   <span className="flex gap-2">
                     {r.isPrimary && <HandoffBadge tone="ok">primary</HandoffBadge>}
-                    <HandoffBadge tone="soft">{r.scope}</HandoffBadge>
+                    <HandoffBadge tone="soft">{humanize(r.scope)}</HandoffBadge>
                   </span>
                 </li>
               ))}
@@ -85,7 +86,7 @@ export default async function MyCabinetSettingsPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Cabinet preferences</div>
+        <h2 className="section-title">Cabinet preferences</h2>
         <Card padding="default">
           <CabinetPreferencesForm
             initialDefaultCabinetKey={prefs?.defaultCabinetKey ?? null}

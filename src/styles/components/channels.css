@@ -19,9 +19,9 @@
   border-radius: var(--r-pill);
   overflow: hidden;
   background: var(--cream-warm, var(--bg-2));
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   align-self: flex-start;
 }
@@ -31,7 +31,7 @@
 }
 [data-product="management"] .connect-wizard .cw-steps li:last-child { border-right: 0; }
 [data-product="management"] .connect-wizard .cw-steps li.is-on {
-  background: var(--ink);
+  background: var(--accent);
   color: var(--inverted-fg);
 }
 
@@ -81,15 +81,15 @@
   color: var(--ink);
 }
 [data-product="management"] .cw-channel-auth {
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  font-size: 12.5px;
+  letter-spacing: 0;
   color: var(--ink-3);
-  text-transform: uppercase;
+  text-transform: none;
 }
 [data-product="management"] .cw-channel-tag {
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   border: 1px solid var(--line);
   padding: 2px 8px;
@@ -146,16 +146,16 @@
   border-bottom: 1px solid var(--line);
 }
 [data-product="management"] .lm-bucket-label {
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-2);
 }
 [data-product="management"] .lm-matched .lm-bucket-label   { color: var(--ok); }
 [data-product="management"] .lm-ambiguous .lm-bucket-label { color: var(--warn); }
 [data-product="management"] .lm-unmatched .lm-bucket-label { color: var(--danger); }
 [data-product="management"] .lm-bucket-count {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product="management"] .lm-row {
@@ -172,7 +172,7 @@
   color: var(--ink);
 }
 [data-product="management"] .lm-listing-id {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   margin-top: 2px;
 }
@@ -200,7 +200,7 @@
   text-decoration: none;
 }
 [data-product="management"] .ch-tabs a[aria-current="page"] {
-  background: var(--ink);
+  background: var(--accent);
   border-color: var(--ink);
   color: var(--inverted-fg);
 }

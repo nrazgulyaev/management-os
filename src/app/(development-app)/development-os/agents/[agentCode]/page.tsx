@@ -128,7 +128,7 @@ export default async function AgentChatPage({
           <aside className="flex flex-col gap-2">
             <Link
               href={`/development-os/agents/${agentCode}`}
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-ink px-4 py-2 text-sm text-ink-inverse hover:bg-ink/90"
+              className="inline-flex items-center justify-center gap-2 rounded-md bg-accent px-4 py-2 text-sm text-ink-inverse hover:bg-accent/90"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
               New conversation

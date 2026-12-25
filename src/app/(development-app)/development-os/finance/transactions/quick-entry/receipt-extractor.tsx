@@ -20,6 +20,7 @@
  * sprint.
  */
 
+import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useTransition } from "react";
 import imageCompression from "browser-image-compression";
@@ -400,7 +401,7 @@ export function ReceiptExtractor({
                 <>
                   <span className="text-ink-tertiary">AI confidence</span>
                   <span className="text-ink-secondary font-mono text-xs">
-                    {extracted.confidence}
+                    {humanize(extracted.confidence)}
                   </span>
                 </>
               )}
@@ -408,7 +409,7 @@ export function ReceiptExtractor({
             <button
               type="button"
               onClick={handleConfirm}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-ink px-5 h-10 text-sm font-medium text-ink-inverse hover:bg-ink/90 self-start"
+              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-accent px-5 h-10 text-sm font-medium text-ink-inverse hover:bg-accent/90 self-start"
             >
               <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
               Add to quick entry

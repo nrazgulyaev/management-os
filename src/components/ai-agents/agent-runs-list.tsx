@@ -23,14 +23,14 @@ export interface AgentRunsListProps {
   runs: AgentRunRow[];
   /** Total run count when known — drives "7 of 142" style header. */
   total?: number;
-  /** "See all runs →" link target. */
+  /** "See all runs" link target. */
   seeAllHref?: string;
   className?: string;
 }
 
 const RESULT_LABEL: Record<AgentRunResult, { label: string; cls: string }> = {
-  auto: { label: "AUTO", cls: "badge-ok" },
-  routed: { label: "ROUTED", cls: "badge-warn" },
+  auto: { label: "Auto", cls: "badge-ok" },
+  routed: { label: "Routed", cls: "badge-warn" },
   error: { label: "ERR", cls: "badge-danger" },
 };
 
@@ -64,7 +64,7 @@ export function AgentRunsList({ runs, total, seeAllHref, className }: AgentRunsL
       {seeAllHref && (
         <div className="actions">
           <Link href={seeAllHref} className="btn btn-secondary btn-sm" style={{ width: "100%" }}>
-            See all runs →
+            See all runs
           </Link>
         </div>
       )}

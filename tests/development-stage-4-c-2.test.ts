@@ -445,8 +445,8 @@ test("GanttChart is server-rendered SVG (no 'use client')", () => {
   assert.doesNotMatch(src, /^"use client"/m);
   // Renders SVG.
   assert.match(src, /<svg/);
-  // Critical path highlighted in red.
-  assert.match(src, /#dc2626/);
+  // The critical path has its own colour.
+  assert.match(src, /#b0512f/i);
   // Today line indicator.
   assert.match(src, /todayOffset/);
 });

@@ -86,9 +86,7 @@ export default async function DiscountsPage() {
     <DevelopmentShell>
       <div className="section-heading">
         <div className="eyebrow label">Sales · role-driven authority</div>
-        <h1>
-          Discounts that <em>escalate</em>.
-        </h1>
+        <h1>Discounts</h1>
         <p>
           Authority is role-driven — a discount above the proposer&apos;s tier
           escalates automatically to the next role with sufficient authority.
@@ -169,7 +167,7 @@ export default async function DiscountsPage() {
                       {DISCOUNT_STATUS_LABEL[d.status]}
                     </HandoffBadge>
                   </div>
-                  <div className="grid grid-cols-3 gap-3 mt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-1">
                     <div>
                       <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-ink-4">
                         Original

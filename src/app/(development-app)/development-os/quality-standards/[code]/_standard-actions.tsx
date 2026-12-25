@@ -151,7 +151,7 @@ export function ReferencePhotos({
       {photos.length === 0 ? (
         <p className="text-xs text-ink-tertiary">No reference photos.</p>
       ) : (
-        <ul className="grid grid-cols-3 gap-2">
+        <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {photos.map((p) => (
             <li key={p.documentId} className="relative group">
               {p.url ? (

@@ -52,7 +52,7 @@ export function AwardPoModal({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={3}
-            placeholder="Why this vendor? (logged into purchase_orders.notes)"
+            placeholder="Why this supplier? (saved with the order)"
           />
         </>
       }

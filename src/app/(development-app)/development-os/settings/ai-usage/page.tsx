@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -129,7 +130,7 @@ export default async function AiUsagePage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to view AI usage."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -238,7 +239,7 @@ export default async function AiUsagePage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Last 30 days</div>
+        <h2 className="section-title">Last 30 days</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Kpi label="Spend" value={fmtUsd(totalSpend30d)} sub="last 30 days" />
           <Kpi label="Runs" value={String(totalRuns30d)} />
@@ -260,9 +261,9 @@ export default async function AiUsagePage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">By assistant</div>
+        <h2 className="section-title">By assistant</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Aggregated over the last 30 days from ai_assistant_runs.
+          Totals for the last 30 days.
         </p>
         {usage.length === 0 ? (
           <EmptyState
@@ -315,7 +316,7 @@ export default async function AiUsagePage() {
 
       {budgetWindows.length > 0 && (
         <div>
-          <div className="label mb-2.5">Budgets</div>
+          <h2 className="section-title">Budgets</h2>
           <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
             Daily resets at 00:00 UTC. Monthly resets on the 1st. When
             utilisation reaches the alert threshold the next operations summary
@@ -391,9 +392,9 @@ export default async function AiUsagePage() {
 
       {orgQuotaRow && (
         <div>
-          <div className="label mb-2.5">
+          <h2 className="section-title">
             Org quota · {defaultOrg?.name ?? "default"}
-          </div>
+          </h2>
           <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
             Per-workspace quota enforcement. Daily resets at 00:00 UTC;
             monthly resets on the 1st.
@@ -429,7 +430,7 @@ export default async function AiUsagePage() {
               }
               sub={
                 orgQuotaRow.lastBlockedAt
-                  ? `last blocked: ${orgQuotaRow.lastBlockedAt.toISOString().slice(0, 10)}`
+                  ? `last blocked: ${showDate(orgQuotaRow.lastBlockedAt)}`
                   : `warn≥${orgQuotaRow.warnThresholdPct}% high≥${orgQuotaRow.highThresholdPct}%`
               }
             />
@@ -458,9 +459,9 @@ export default async function AiUsagePage() {
       )}
 
       <div>
-        <div className="label mb-2.5">Runs</div>
+        <h2 className="section-title">Runs</h2>
         {runs.length === 0 ? (
-          <EmptyState title="No runs yet" description="Trigger an AI assistant or wait for the next cron tick." />
+          <EmptyState title="No runs yet" description="Start an AI assistant or wait for the next scheduled run." />
         ) : (
           <Table>
             <THead>
@@ -479,12 +480,12 @@ export default async function AiUsagePage() {
               {runs.map((r) => (
                 <TR key={r.id}>
                   <TD className="text-xs whitespace-nowrap">
-                    {r.createdAt.toISOString().slice(0, 19).replace("T", " ")}
+                    {showMoment(r.createdAt)}
                   </TD>
                   <TD className="font-mono text-xs">{r.assistantKey}</TD>
                   <TD>
                     <HandoffBadge tone={STATUS_TONE[r.status] ?? "soft"}>
-                      {r.status}
+                      {humanize(r.status)}
                     </HandoffBadge>
                   </TD>
                   <TD className="text-xs text-ink-secondary">

@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -91,12 +92,12 @@ export default async function UserProfilePage({
           </div>
           <h1>{user.fullName}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            {user.email} · {user.status}
+            {user.email} · {humanize(user.status)}
           </p>
         </div>
         <div className="actions">
           <Badge tone={user.authUserId ? "success" : "warning"}>
-            {user.authUserId ? "Auth linked" : "No Supabase user"}
+            {user.authUserId ? "Auth linked" : "No sign-in yet"}
           </Badge>
         </div>
       </div>
@@ -119,7 +120,7 @@ export default async function UserProfilePage({
         <Kpi
           label="Auth"
           value={user.authUserId ? "Linked" : "Unlinked"}
-          sub="Supabase Auth"
+          sub="Sign-in"
           tone={user.authUserId ? "success" : "warn"}
         />
       </div>
@@ -163,15 +164,15 @@ export default async function UserProfilePage({
                 <tr key={g.id}>
                   <td className="text-ink">{g.ownerName}</td>
                   <td>
-                    <Badge tone="outline">{g.grantType}</Badge>
+                    <Badge tone="outline">{humanize(g.grantType)}</Badge>
                   </td>
                   <td>
                     <Badge tone={g.status === "active" ? "success" : "neutral"}>
-                      {g.status}
+                      {humanize(g.status)}
                     </Badge>
                   </td>
                   <td className="mono text-[11px] text-ink-3 tabular-nums">
-                    {new Date(g.grantedAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE })}
+                    {showDate(g.grantedAt)}
                   </td>
                   <td>
                     {g.status === "active" ? (

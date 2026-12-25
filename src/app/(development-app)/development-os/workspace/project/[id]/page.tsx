@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -135,13 +136,13 @@ export default async function WorkspaceProjectDrillPage({
         actions={
           <>
             <Link href="/development-os" className="btn btn-dark btn-sm">
-              ← Command center
+              Command center
             </Link>
             <Link
               href={`/development-os/projects/${header.slug}`}
               className="btn btn-amber btn-sm"
             >
-              Open full project →
+              Open full project
             </Link>
           </>
         }
@@ -149,7 +150,7 @@ export default async function WorkspaceProjectDrillPage({
 
       {/* KPI strip — budget / milestones / risk / coordination / packages,
           all scoped to this project (mock §03 project drill-in). */}
-      <div className="grid grid-cols-5 gap-3.5 mb-[18px] max-[900px]:grid-cols-3 max-[600px]:grid-cols-2">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5 mb-[18px] max-[900px]:grid-cols-3 max-[600px]:grid-cols-2">
         <Kpi
           label="budget · spent"
           value={budgetMinor > 0 ? usdCompact(spentMinor) : "—"}
@@ -175,7 +176,7 @@ export default async function WorkspaceProjectDrillPage({
           }
           sub={
             milestoneStats?.nextName
-              ? `next: ${milestoneStats.nextName} · ${milestoneStats.nextTargetDate}`
+              ? `next: ${milestoneStats.nextName} · ${showDate(milestoneStats.nextTargetDate)}`
               : milestoneStats && milestoneStats.total > 0
                 ? "none upcoming"
                 : "no milestones yet"
@@ -207,7 +208,7 @@ export default async function WorkspaceProjectDrillPage({
         />
       </div>
 
-      <div className="grid grid-cols-[1.5fr_1fr] gap-[18px] mb-[18px] max-[900px]:grid-cols-1">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-[18px] mb-[18px] max-[900px]:grid-cols-1">
         {/* Attention feed — risks scoped to this project. */}
         <div>
           <h2 className="display text-[22px] font-normal text-ink m-0 mb-3">
@@ -215,13 +216,13 @@ export default async function WorkspaceProjectDrillPage({
               "Nothing needs you on this project"
             ) : (
               <>
-                <em>{attentionItems.length} attention</em> · this project
+                Needs your attention <em>· {attentionItems.length}</em>
               </>
             )}
           </h2>
           {attentionItems.length === 0 ? (
             <Card className="p-5">
-              <p className="text-[13px] text-ink-3 italic m-0">
+              <p className="empty-note">
                 No open risks on this project. Items surface here automatically
                 as the risk register populates.
               </p>
@@ -270,7 +271,7 @@ export default async function WorkspaceProjectDrillPage({
             </h3>
             <div className="flex gap-2 flex-wrap mt-2">
               <HandoffBadge>{STAGE_BADGE[header.status] ?? header.status}</HandoffBadge>
-              <HandoffBadge>{header.managementStatus}</HandoffBadge>
+              <HandoffBadge>{humanize(header.managementStatus)}</HandoffBadge>
             </div>
             <p className="mono text-[10.5px] text-ink-3 mt-3 mb-0">
               {header.projectCode ?? header.slug}
@@ -288,7 +289,7 @@ export default async function WorkspaceProjectDrillPage({
               Site activity · recent
             </h3>
             {siteActivity.length === 0 ? (
-              <p className="mt-3 text-[13px] text-ink-3 italic m-0">
+              <p className="empty-note mt-3">
                 No site reports yet for this project. Daily activity surfaces
                 here once supervisors file their first log.
               </p>
@@ -297,7 +298,7 @@ export default async function WorkspaceProjectDrillPage({
                 {siteActivity.map((a, i) => (
                   <li key={`${a.occurredAt}-${i}`}>
                     <span className="mono text-[10px] text-ink-3 w-16">
-                      {a.occurredAt}
+                      {showDate(a.occurredAt)}
                     </span>
                     <div className="flex-1">
                       <div className="text-[12.5px] font-medium text-ink">
@@ -326,7 +327,7 @@ export default async function WorkspaceProjectDrillPage({
             Project surfaces
           </h2>
         </div>
-        <div className="grid grid-cols-3 gap-2 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
           {[
             {
               key: "work-packages",

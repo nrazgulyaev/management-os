@@ -47,7 +47,7 @@ export function BoqForm({
 
   return (
     <form onSubmit={submit} className="card p-6 flex flex-col gap-4 max-w-xl">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="field">
           <span className="field-label">BOQ code</span>
           <input
@@ -97,7 +97,7 @@ export function BoqForm({
           ))}
         </select>
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="field">
           <span className="field-label">Currency</span>
           <input

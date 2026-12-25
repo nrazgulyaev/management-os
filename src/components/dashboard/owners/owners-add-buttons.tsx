@@ -112,7 +112,7 @@ export function AddOwnerStayPolicyButton(props: AddButtonProps = {}) {
         onClick={() => setOpen(true)}
       >
         <Plus className="w-4 h-4" strokeWidth={1.75} />
-        {props.label ?? "+ New policy"}
+        {props.label ?? "New policy"}
       </Button>
       <EntityFormModal
         open={open}
@@ -153,7 +153,7 @@ export function AddEquivalenceGroupButton(props: AddButtonProps = {}) {
         onClick={() => setOpen(true)}
       >
         <Plus className="w-4 h-4" strokeWidth={1.75} />
-        {props.label ?? "+ New group"}
+        {props.label ?? "New group"}
       </Button>
       <EntityFormModal
         open={open}

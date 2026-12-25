@@ -59,17 +59,9 @@ function navigationFromProduct(
           return cabinet === null || canSeeFromAccess(access, cabinet);
         })
       : group.items;
-    // Use the first VISIBLE item of each group as the "jump to cabinet"
-    // entry; the rest are detail-level routes that already match
-    // record search.
-    const first = visibleItems[0];
-    if (!first) continue;
-    out.push({
-      id: `nav-${first.href}`,
-      label: `${capitalize(group.title.toLowerCase())} · ${first.label}`,
-      href: first.href,
-      meta: visibleItems.length > 1 ? `${visibleItems.length} cabinets` : undefined,
-    });
+    for (const item of visibleItems) {
+      out.push({ id: `nav-${item.href}`, label: item.label, href: item.href, meta: group.title });
+    }
   }
   return out;
 }

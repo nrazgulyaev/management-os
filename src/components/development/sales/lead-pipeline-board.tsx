@@ -39,7 +39,7 @@ export interface LeadPipelineBoardProps {
     agents: { id: string; name: string }[];
   };
   scopedProjectId?: string | null;
-  /** Hide the "+ New lead" button when rendering inside a project Sales tab. */
+  /** Hide the "New lead" button when rendering inside a project Sales tab. */
   showNewButton?: boolean;
 }
 

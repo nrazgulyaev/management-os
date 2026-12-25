@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -63,7 +64,7 @@ export default async function InvoiceDetailPage({
             <h1>Invoice</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -102,7 +103,7 @@ export default async function InvoiceDetailPage({
             <span>{inv.invoiceNumber}</span>
           </div>
           <h1>{inv.invoiceNumber}</h1>
-          <div className="label mt-2">{`${inv.invoiceType} · issued ${inv.issueDate} · due ${inv.dueDate}`}</div>
+          <div className="label mt-2">{`${humanize(inv.invoiceType)} · issued ${showDate(inv.issueDate)} · due ${showDate(inv.dueDate)}`}</div>
           {inv.notes && (
             <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">{inv.notes}</p>
           )}
@@ -116,11 +117,10 @@ export default async function InvoiceDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Header</div>
         <Card padding="default">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
           <Field label="Status">
-            <HandoffBadge tone={HANDOFF_TONE[STATUS_TONE[inv.status] ?? "neutral"]}>{inv.status}</HandoffBadge>
+            <HandoffBadge tone={HANDOFF_TONE[STATUS_TONE[inv.status] ?? "neutral"]}>{humanize(inv.status)}</HandoffBadge>
             {ret.awaitingRelease && !isDead && (
               <span className="ml-1">
                 <HandoffBadge tone="gold">retention held</HandoffBadge>
@@ -141,7 +141,7 @@ export default async function InvoiceDetailPage({
               />
               <Field label="Retention held" value={fmtUsd(ret.heldMinor)} />
               <Field label="Payable now" value={fmtUsd(ret.payableNowMinor)} />
-              <Field label="Retention release" value={ret.dueDate ?? "—"} />
+              <Field label="Retention release" value={showDate(ret.dueDate)} />
             </>
           )}
           <Field label="Payment terms" value={inv.paymentTerms ?? "—"} />
@@ -155,7 +155,7 @@ export default async function InvoiceDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Parties</div>
+        <h2 className="section-title">Parties</h2>
         <Card padding="default">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
           <Field label="Vendor ID" value={inv.vendorId ?? "—"} mono />
@@ -172,7 +172,7 @@ export default async function InvoiceDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Lines</div>
+        <h2 className="section-title">Lines</h2>
         {lines.length === 0 ? (
           <EmptyState
             title="No lines"
@@ -217,7 +217,7 @@ export default async function InvoiceDetailPage({
         inv.relatedLandInstallmentId ||
         inv.relatedPermitId) && (
         <div>
-          <div className="label mb-2.5">Linked</div>
+          <h2 className="section-title">Linked</h2>
           <Card padding="default">
           <ul className="text-sm space-y-1">
             {inv.relatedPoId && (
@@ -267,7 +267,7 @@ export default async function InvoiceDetailPage({
 
       {!isDead && heldNow && (
         <div>
-          <div className="label mb-2.5">Retention</div>
+          <h2 className="section-title">Retention</h2>
           <RetentionReleaseForm
             invoiceId={inv.id}
             heldMinor={ret.heldMinor}
@@ -285,7 +285,7 @@ export default async function InvoiceDetailPage({
 
       {inv.status !== "paid" && !isDead && BigInt(ret.payableNowMinor) > 0n && (
           <div>
-            <div className="label mb-2.5">Action</div>
+            <h2 className="section-title">Action</h2>
             <InvoicePaymentForm
               invoiceId={inv.id}
               outstandingMinor={ret.payableNowMinor}

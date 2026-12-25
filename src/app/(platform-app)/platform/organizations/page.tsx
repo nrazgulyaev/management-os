@@ -6,6 +6,7 @@
  * orgSubscriptions + subscriptionPlans tables.
  */
 
+import { humanize } from "@/lib/display";
 import { isPlatformViewerContext } from "@/features/auth/require-super-admin";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -217,7 +218,7 @@ export default async function OrganizationsListPage({
                   </TD>
                   <TD>
                     <Badge tone={STATUS_TONE[o.status] ?? "neutral"}>
-                      {o.status}
+                      {humanize(o.status)}
                     </Badge>
                     {o.isInternalComp && (
                       <Badge tone="gold" className="ml-1.5">

@@ -13,10 +13,10 @@
   display: inline-flex; align-items: center; gap: 6px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   border: 1px solid transparent;
 }
 [data-product] .rfq-status .dot {
@@ -57,7 +57,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   font-family: var(--mono-font), monospace;
-  font-size: 11px;
+  font-size: 12px;
   border: 1px solid transparent;
 }
 [data-product] .vendor-score .dot {
@@ -109,11 +109,11 @@
   flex: 1;
 }
 [data-product] .vendor-card .vc-cat {
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   color: var(--ink-3);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 [data-product] .vendor-card .vc-stats {
   display: flex; gap: 14px;
@@ -129,20 +129,20 @@
   color: var(--ink);
 }
 [data-product] .vendor-card .vc-stat .label {
-  font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 [data-product] .vendor-card .vc-flag {
   align-self: flex-start;
   padding: 2px 8px;
   border-radius: 999px;
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
 }
 [data-product] .vendor-card .vc-flag.tone-ok {
   background: color-mix(in oklab, var(--ok) 12%, transparent);
@@ -189,7 +189,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   font-family: var(--mono-font), monospace;
-  font-size: 9.5px;
+  font-size: 12px;
   letter-spacing: 0.12em;
 }
 [data-product] .qc-head {
@@ -210,7 +210,7 @@
 }
 [data-product] .qc-meta {
   font-family: var(--mono-font), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.06em;
 }
@@ -225,7 +225,7 @@
   display: grid;
   grid-template-columns: 90px 1fr 70px;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   padding: 3px 0;
 }
 [data-product] .qc-lines .qc-desc {
@@ -239,7 +239,7 @@
 }
 [data-product] .qc-lines .qc-more {
   font-family: var(--mono-font), monospace;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-3);
   grid-template-columns: 1fr;
   padding-top: 4px;
@@ -248,7 +248,7 @@
   align-self: flex-start;
   margin-top: 4px;
   font-family: var(--mono-font), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ok);
   font-weight: 500;
 }
@@ -271,10 +271,10 @@
 }
 [data-product] .arb-body { flex: 1; min-width: 0; }
 [data-product] .arb-title {
-  font-family: var(--mono-font), monospace;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
   margin-bottom: 4px;
 }
@@ -284,7 +284,7 @@
   color: var(--ink-2);
 }
 [data-product] .arb-confidence {
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ok);
   letter-spacing: 0.1em;
 }

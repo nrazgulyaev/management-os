@@ -22,12 +22,12 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--mono-font);
-  font-size: 11.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   color: var(--ink-3);
   margin-bottom: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 [data-product] .page-header .crumb a { color: var(--ink-3); text-decoration: none; }
 [data-product] .page-header .crumb a:hover { color: var(--ink); }
@@ -56,7 +56,7 @@
 [data-product] .page-header-meta {
   display: flex; gap: 12px; margin-top: 8px;
   font-family: var(--mono-font), monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-3);
   letter-spacing: 0.06em;
   flex-wrap: wrap;
@@ -99,7 +99,7 @@
 }
 [data-product] .dp-tab .count {
   font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-size: 12px;
   padding: 1px 6px;
   background: var(--cream-deep, var(--bg-3));
   border-radius: 999px;
@@ -131,10 +131,10 @@
   padding: 14px 16px;
 }
 [data-product] .dp-side .side-card .ft {
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   margin-bottom: 6px;
 }
@@ -166,7 +166,7 @@
 }
 [data-product] .dp-actionbar .dirty {
   font-family: var(--mono-font), monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--warn);
   letter-spacing: 0.08em;
 }
@@ -252,11 +252,11 @@
 }
 [data-product] .activity-item .body { flex: 1; min-width: 0; }
 [data-product] .activity-item .meta {
-  font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   color: var(--ink-4);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   margin-bottom: 4px;
 }
 [data-product] .activity-item .what {
@@ -277,10 +277,10 @@
   margin-top: 24px;
 }
 [data-product] .related .ft {
-  font-family: var(--mono-font), monospace;
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   margin-bottom: 12px;
 }
@@ -312,7 +312,7 @@
 }
 [data-product] .related .item .meta {
   font-family: var(--mono-font), monospace;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--ink-3);
   margin-top: 2px;
 }

@@ -92,7 +92,7 @@ export function AgentOutputReviewControls({
 
   return (
     <div className="mt-2 rounded-lg border border-line-soft bg-surface p-4">
-      <div className="label mb-2.5">Review</div>
+      <h2 className="section-title">Review</h2>
 
       <label className="block text-xs text-ink-3 mb-1" htmlFor="reviewer-notes">
         Reviewer notes (optional)

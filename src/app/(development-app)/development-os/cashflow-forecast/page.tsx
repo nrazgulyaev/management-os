@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -69,12 +70,12 @@ export default async function CashflowForecastPage({
               <Link href="/development-os">Development OS</Link> / Cashflow
               forecast
             </div>
-            <h1>Cashflow forecast.</h1>
+            <h1>Cashflow forecast</h1>
           </div>
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -136,13 +137,9 @@ export default async function CashflowForecastPage({
             <Link href="/development-os">Development OS</Link> / Cashflow
             forecast
           </div>
-          <h1>
-            Cashflow <em>forecast</em>.
-          </h1>
+          <h1>Cashflow forecast</h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
-            Net cashflow per month + cumulative cash on hand. JSONB snapshots
-            are immutable after save; the auto-generate cron creates a fresh
-            draft on the 1st — operator promotes to active.
+            Expected cash by month. A new draft is prepared on the 1st; you decide when it becomes the active forecast.
           </p>
         </div>
         <div className="actions">
@@ -221,7 +218,7 @@ export default async function CashflowForecastPage({
       {forecasts.length === 0 ? (
         <EmptyState
           title="No forecasts yet"
-          description="Generate via the auto-generate cron, or use the generateCashflowForecast server action."
+          description="Press Generate forecast to create the first one."
           action={
             <Link href="/dashboard/jobs" className="btn btn-secondary btn-sm">
               View jobs
@@ -265,7 +262,7 @@ export default async function CashflowForecastPage({
                       )}
                     </td>
                     <td>
-                      <HandoffBadge tone="info">{f.scope}</HandoffBadge>
+                      <HandoffBadge tone="info">{humanize(f.scope)}</HandoffBadge>
                     </td>
                     <td className="text-[var(--ink-3)]">
                       {f.forecastStartMonth}
@@ -279,7 +276,7 @@ export default async function CashflowForecastPage({
                     <td className="num">{formatMoney(f.endingCashMinor)}</td>
                     <td>
                       <HandoffBadge tone={STATUS_TONE[f.status] ?? "info"}>
-                        {f.status}
+                        {humanize(f.status)}
                       </HandoffBadge>
                     </td>
                     <td>

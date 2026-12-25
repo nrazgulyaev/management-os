@@ -40,7 +40,7 @@ export default async function PunchDetailPage({ params }: { params: Promise<{ id
       </div>
 
       <div className="mb-3"><PunchSyncBanner viewerId={viewerId} /></div>
-      <div className="label mb-2.5">Details</div>
+      <h2 className="section-title">Details</h2>
       <Card padding="default"><PunchDetailEditor item={item} opts={opts} /></Card>
 
       <div className="label mt-6 mb-2.5">Photos</div>

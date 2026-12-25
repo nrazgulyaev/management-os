@@ -17,12 +17,12 @@
 [data-product="management"] .rule-row.is-applied { background: color-mix(in srgb, var(--accent) 5%, var(--paper)); border-color: var(--accent); }
 [data-product="management"] .rule-row.is-disabled { opacity: 0.5; }
 [data-product="management"] .rule-row.is-pinned { border-left: 3px solid var(--warn); }
-[data-product="management"] .rule-row .rr-prio { color: var(--ink-3); font-size: 11px; }
+[data-product="management"] .rule-row .rr-prio { color: var(--ink-3); font-size: 12px; }
 [data-product="management"] .rule-row .rr-kind {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   padding: 3px 8px;
   border-radius: 999px;
   background: var(--cream-warm, var(--bg-2));
@@ -36,7 +36,7 @@
 [data-product="management"] .rule-row .rr-effect { color: var(--ink-2); font-size: 12px; }
 [data-product="management"] .rule-row .rr-delta {
   font-family: var(--mono-font);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product="management"] .rule-row .rr-delta.is-applied { color: var(--ok); font-weight: 500; }

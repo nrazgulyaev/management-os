@@ -100,7 +100,7 @@ const toneIcon: Record<Workspace["tone"], string> = {
   gold: "bg-gold text-white",
   sage: "bg-data-sage text-white",
   stone: "bg-data-stone text-white",
-  ink: "bg-ink text-ink-inverse",
+  ink: "bg-accent text-ink-inverse",
 };
 
 function detectActive(pathname: string): Workspace {

@@ -1,8 +1,10 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { getAssistantRunDetail } from "@/features/ai/operations-copilot/service";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { DataView } from "@/components/ui/data-view";
 
 export const metadata = { title: "AI run detail" };
 export const dynamic = "force-dynamic";
@@ -40,17 +42,17 @@ export default async function AIRunDetailPage({
           </div>
           <h1>{`Run ${run.id.slice(0, 8)}`}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`Assistant: ${run.assistantKey} · Trigger: ${run.runType}`}
+            {`Assistant: ${run.assistantKey} · Trigger: ${humanize(run.runType)}`}
           </p>
         </div>
       </div>
 
       <div>
-        <div className="label mb-2.5">Run</div>
+        <h2 className="section-title">Run</h2>
         <div className="rounded-md border border-line-soft bg-surface p-5 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
           <Field label="Status">
             <HandoffBadge tone={STATUS_TONES[run.status] ?? "soft"}>
-              {run.status}
+              {humanize(run.status)}
             </HandoffBadge>
           </Field>
           <Field label="Model" value={run.model ?? "—"} />
@@ -86,7 +88,7 @@ export default async function AIRunDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Prompt</div>
+        <h2 className="section-title">Prompt</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <CodeBlock label="Input summary" body={run.inputSummary ?? "—"} />
           <CodeBlock label="Output summary" body={run.outputSummary ?? "—"} />
@@ -94,7 +96,7 @@ export default async function AIRunDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Tool calls</div>
+        <h2 className="section-title">Tool calls</h2>
         <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
           {`${toolCalls.length} dispatch${toolCalls.length === 1 ? "" : "es"}`} —
           read-only allowlist. Calls outside the allowlist are recorded with
@@ -111,7 +113,7 @@ export default async function AIRunDetailPage({
                 <li key={c.id} className="p-4">
                   <div className="flex items-center gap-2 flex-wrap">
                     <HandoffBadge tone={STATUS_TONES[c.status] ?? "soft"}>
-                      {c.status}
+                      {humanize(c.status)}
                     </HandoffBadge>
                     <span className="text-sm text-ink font-medium">
                       {c.toolName}
@@ -126,9 +128,7 @@ export default async function AIRunDetailPage({
                     </p>
                   )}
                   {c.inputJson != null && (
-                    <pre className="mt-2 text-[11px] bg-muted/30 rounded-sm p-2 overflow-x-auto text-ink-secondary">
-                      {JSON.stringify(c.inputJson, null, 2)}
-                    </pre>
+                    <DataView value={c.inputJson} />
                   )}
                 </li>
               ))}

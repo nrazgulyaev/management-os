@@ -40,7 +40,7 @@ export default async function NewResourcePoolPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Create resource pool</div>
+        <h2 className="section-title">Create resource pool</h2>
         <Card padding="default">
           <ResourcePoolForm vendors={vendors} />
         </Card>

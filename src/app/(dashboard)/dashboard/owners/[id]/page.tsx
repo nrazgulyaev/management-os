@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Card, Kpi } from "@/components/dashboard/primitives";
@@ -295,7 +296,7 @@ export default async function OwnerDetailPage({
           </h3>
           <SourceBadge source={owner.source} />
           <Badge tone={owner.status === "active" ? "success" : "neutral"}>
-            {owner.status}
+            {humanize(owner.status)}
           </Badge>
         </div>
         <dl className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-x-3 gap-y-[10px] text-[13.5px]">
@@ -363,7 +364,7 @@ export default async function OwnerDetailPage({
                     {g.appUserName}{" "}
                     <span className="text-ink-tertiary">· {g.appUserEmail}</span>
                   </span>
-                  <Badge tone="outline">{g.grantType}</Badge>
+                  <Badge tone="outline">{humanize(g.grantType)}</Badge>
                 </li>
               ))}
             </ul>
@@ -409,12 +410,12 @@ export default async function OwnerDetailPage({
                   <Badge tone="outline">{s.model}</Badge>
                 </TD>
                 <TD className="text-ink-secondary text-sm">
-                  {s.startsOn}
-                  {s.endsOn ? ` → ${s.endsOn}` : " → present"}
+                  {showDate(s.startsOn)}
+                  {s.endsOn ? ` → ${showDate(s.endsOn)}` : " → present"}
                 </TD>
                 <TD>
                   <Badge tone={s.status === "active" ? "success" : "neutral"}>
-                    {s.status}
+                    {humanize(s.status)}
                   </Badge>
                 </TD>
                 <TDNum>{s.sharePercent.toFixed(2)}%</TDNum>
@@ -604,7 +605,7 @@ export default async function OwnerDetailPage({
                   {g.appUserName}{" "}
                   <span className="text-ink-tertiary">· {g.appUserEmail}</span>
                 </span>
-                <Badge tone="outline">{g.grantType}</Badge>
+                <Badge tone="outline">{humanize(g.grantType)}</Badge>
               </li>
             ))}
           </ul>
@@ -634,7 +635,7 @@ export default async function OwnerDetailPage({
             <span>{owner.type.replace("_", " ")}</span>
             <span>·</span>
             <Badge tone={owner.status === "active" ? "success" : "neutral"}>
-              {owner.status}
+              {humanize(owner.status)}
             </Badge>
             {owner.legalName && (
               <>

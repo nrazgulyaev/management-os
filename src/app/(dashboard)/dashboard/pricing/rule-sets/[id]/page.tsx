@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -149,7 +150,7 @@ export default async function RuleSetDetailPage({
           </div>
           <h1>{set.name}</h1>
           <p className="font-mono text-[12px] text-ink-3 mt-2">
-            {set.scopeType} · priority {set.priority} · {set.ruleSetCode} · base{" "}
+            {humanize(set.scopeType)} · priority {humanize(set.priority)} · {set.ruleSetCode} · base{" "}
             {formatMoney(set.baseRateMinor)} {cur}
           </p>
         </div>
@@ -157,7 +158,7 @@ export default async function RuleSetDetailPage({
           <HandoffBadge
             tone={set.status === "active" ? "ok" : set.status === "paused" ? "warn" : "soft"}
           >
-            {set.status}
+            {humanize(set.status)}
           </HandoffBadge>
           {previewVilla && (
             <Link
@@ -190,13 +191,13 @@ export default async function RuleSetDetailPage({
                   className={`rule-row${d.status !== "active" ? " is-disabled" : ""}${d.pinned ? " is-pinned" : ""}`}
                 >
                   <span className="rr-prio">#{i + 1}</span>
-                  <span className={`rr-kind${d.kindClass ? ` ${d.kindClass}` : ""}`}>{d.kind}</span>
+                  <span className={`rr-kind${d.kindClass ? ` ${d.kindClass}` : ""}`}>{humanize(d.kind)}</span>
                   <span className="rr-cond">{d.cond}</span>
                   <span className="rr-effect">{d.window}</span>
                   <span className="rr-delta">{d.delta}</span>
                   <span className="rr-actions">
                     <HandoffBadge tone={d.status === "active" ? "ok" : "soft"}>
-                      {d.status}
+                      {humanize(d.status)}
                     </HandoffBadge>
                     {d.status === "active" && (
                       <ArchiveRuleButton ruleType={d.ruleType} id={d.id} />
@@ -230,7 +231,7 @@ export default async function RuleSetDetailPage({
           <div className="card card-pad">
             <div className="label text-[9.5px] mb-3.5">Scope / clamps · current</div>
             <dl className="flex flex-col gap-3 m-0">
-              <Field label="Scope" value={set.scopeType} />
+              <Field label="Scope" value={humanize(set.scopeType)} />
               <Field
                 label="Covers"
                 value={

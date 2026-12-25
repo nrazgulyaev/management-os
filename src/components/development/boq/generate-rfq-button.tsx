@@ -64,8 +64,8 @@ export function GenerateRfqFromBoqButton({ boqItemIds }: Props) {
       >
         {pending ? "Creating…" : `Generate ${boqItemIds.length} draft RFQ${boqItemIds.length === 1 ? "" : "s"}`}
       </Button>
-      {error && <span className="text-xs text-red-600">{error}</span>}
-      {success && <span className="text-xs text-emerald-700">{success}</span>}
+      {error && <span className="text-xs text-danger">{error}</span>}
+      {success && <span className="text-xs text-success">{success}</span>}
     </div>
   );
 }

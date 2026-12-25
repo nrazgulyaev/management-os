@@ -206,5 +206,5 @@ test("PauseWorkersControl is a disabled affordance with a real reason", () => {
   );
   assert.match(src, /not exposed/);
   assert.match(src, /disabled/);
-  assert.match(src, /no worker pool to pause/i);
+  assert.match(src, /Jobs can(?:'|&apos;)t be paused all at once/i);
 });

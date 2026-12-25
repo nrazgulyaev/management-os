@@ -174,7 +174,7 @@ export function OwnerHomeView({
                 <div style={{ fontSize: 12.5, color: MUTED, marginTop: 2 }}>Next 14 days · guest arrivals and your own stays</div>
               </div>
               <Link href="/owner/calendar" className="inline-flex items-center min-h-[44px] text-[13px] hover:underline" style={{ color: "var(--t-accent)" }}>
-                Calendar →
+                Calendar
               </Link>
             </div>
             {home.upcoming.length === 0 ? (
@@ -221,7 +221,7 @@ export function OwnerHomeView({
                 <div style={{ fontSize: 12.5, color: MUTED, marginTop: 2 }}>Last 12 months of statements</div>
               </div>
               <Link href="/owner/revenue" className="inline-flex items-center min-h-[44px] text-[13px] hover:underline" style={{ color: "var(--t-accent)" }}>
-                Revenue →
+                Revenue
               </Link>
             </div>
             {hasChart ? (
@@ -274,7 +274,7 @@ export function OwnerHomeView({
                 <div style={{ fontSize: 12.5, color: MUTED, marginTop: 2 }}>Occupancy and net to you this month</div>
               </div>
               <Link href="/owner/villas" className="inline-flex items-center min-h-[44px] text-[13px] hover:underline" style={{ color: "var(--t-accent)" }}>
-                All villas ({home.villas.length}) →
+                All villas ({home.villas.length})
               </Link>
             </div>
             {home.villas.length === 0 ? (
@@ -375,7 +375,7 @@ export function OwnerHomeView({
               {pending ? (
                 <>
                   <Link href={pending.href} className="btn btn-primary btn-sm inline-flex items-center justify-center min-h-[44px]">
-                    Review statement →
+                    Review statement
                   </Link>
                   <a href={`${pending.href}/pdf`} className="btn btn-sm inline-flex items-center justify-center min-h-[44px]" aria-label={`Download PDF of ${pending.periodLabel} statement`}>
                     Download PDF
@@ -383,7 +383,7 @@ export function OwnerHomeView({
                 </>
               ) : (
                 <Link href="/owner/statements" className="btn btn-sm inline-flex items-center justify-center min-h-[44px]">
-                  All statements →
+                  All statements
                 </Link>
               )}
             </div>

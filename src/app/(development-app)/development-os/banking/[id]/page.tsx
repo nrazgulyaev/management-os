@@ -1,3 +1,4 @@
+import { humanize, showDate, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -43,7 +44,7 @@ export default async function BankConnectionDetailPage({
             <h1>Bank connection</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -77,14 +78,14 @@ export default async function BankConnectionDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Status</div>
+        <h2 className="section-title">Status</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
             <Kpi
               label="Status"
               value={
                 <HandoffBadge tone={STATUS_TONE[conn.status] ?? "soft"}>
-                  {conn.status}
+                  {humanize(conn.status)}
                 </HandoffBadge>
               }
             />
@@ -100,7 +101,7 @@ export default async function BankConnectionDetailPage({
               value={
                 <span className="text-sm">
                   {conn.lastSyncedAt
-                    ? conn.lastSyncedAt.toISOString().slice(0, 16).replace("T", " ")
+                    ? showMoment(conn.lastSyncedAt)
                     : "—"}
                 </span>
               }
@@ -112,7 +113,7 @@ export default async function BankConnectionDetailPage({
             provider={conn.provider}
           />
           {conn.lastSyncError && (
-            <div className="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="mt-4 rounded border border-danger/30 bg-danger-weak px-3 py-2 text-xs text-danger">
               <strong>Last error:</strong> {conn.lastSyncError}
             </div>
           )}
@@ -120,7 +121,7 @@ export default async function BankConnectionDetailPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Sync configuration</div>
+        <h2 className="section-title">Sync configuration</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Kpi
@@ -140,7 +141,7 @@ export default async function BankConnectionDetailPage({
               value={
                 <span className="text-sm">
                   {conn.connectedAt
-                    ? conn.connectedAt.toISOString().slice(0, 10)
+                    ? showDate(conn.connectedAt)
                     : "—"}
                 </span>
               }
@@ -153,9 +154,9 @@ export default async function BankConnectionDetailPage({
         conn.provider === "bca" ||
         conn.provider === "manual") && (
         <div>
-          <div className="label mb-2.5">Statement upload</div>
+          <h2 className="section-title">Statement upload</h2>
           <Card padding="default">
-            <p className="text-sm text-stone-600">
+            <p className="text-sm text-ink-tertiary">
               This provider ingests transactions via CSV statement upload. Use{" "}
               <Link
                 href="/development-os/finance/statement-import"

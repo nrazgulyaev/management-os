@@ -32,7 +32,7 @@ export function ToggleAgentButton({
         className={
           currentEnabled
             ? "rounded-full border border-line-soft bg-surface px-3 py-1 text-xs hover:bg-muted/40 disabled:opacity-60"
-            : "rounded-full bg-ink px-3 py-1 text-xs font-medium text-ink-inverse hover:bg-ink/90 disabled:opacity-60"
+            : "rounded-full bg-accent px-3 py-1 text-xs font-medium text-ink-inverse hover:bg-accent/90 disabled:opacity-60"
         }
         title={
           currentEnabled

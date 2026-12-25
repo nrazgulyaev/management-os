@@ -166,10 +166,10 @@ export default async function UtilitiesByType() {
             href="/dashboard/utilities/villas"
             className="btn btn-secondary btn-sm"
           >
-            By villa →
+            By villa
           </Link>
           <Link href="/dashboard/utilities/accounts" className="btn btn-accent btn-sm">
-            All accounts →
+            All accounts
           </Link>
         </div>
       </div>
@@ -213,7 +213,7 @@ export default async function UtilitiesByType() {
               href="/dashboard/utilities/accounts/new"
               className="text-terra hover:underline"
             >
-              Add the first account →
+              Add the first account
             </Link>
           </p>
         </Card>
@@ -278,15 +278,14 @@ export default async function UtilitiesByType() {
                     spike {formatPct(r.worstSpike.spike.pct)} ·{" "}
                     {r.worstSpike.account.villaCode ??
                       r.worstSpike.account.providerName ??
-                      "account"}{" "}
-                    →
+                      "account"}
                   </Link>
                 )}
                 <Link
                   href="/dashboard/utilities/accounts"
                   className="ml-auto text-[11.5px] text-ink-3 hover:text-ink underline"
                 >
-                  Accounts →
+                  Accounts
                 </Link>
               </div>
             </Card>

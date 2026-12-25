@@ -95,7 +95,7 @@ export default async function RevenueRecognitionPage() {
             <h1>Revenue recognition</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -185,7 +185,7 @@ export default async function RevenueRecognitionPage() {
 
       {/* KPI strip — recognised vs deferred */}
       <div>
-        <div className="label mb-2.5">Snapshot</div>
+        <h2 className="section-title">At a glance</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Kpi
             label="Sales recognised (at AJB)"
@@ -213,7 +213,7 @@ export default async function RevenueRecognitionPage() {
 
       {/* AJB framing / next unlock note */}
       <div>
-        <div className="label mb-2.5">Recognition trigger</div>
+        <h2 className="section-title">Recognition trigger</h2>
         <Card padding="default">
           <div className="flex flex-col gap-4">
             <div className="flex items-start gap-3">
@@ -257,11 +257,11 @@ export default async function RevenueRecognitionPage() {
 
       {/* Streams-by-project table with recognised + deferred columns */}
       <div>
-        <div className="label mb-2.5">By project</div>
+        <h2 className="section-title">By project</h2>
         {!hasData ? (
           <EmptyState
             title="No recognised or deferred revenue yet"
-            description="Log operating streams below, or progress a sales contract to the AJB to recognise revenue. Seed via scripts/seed-dev-os.mjs."
+            description="Add an operating income stream below, or move a sales contract to the notary deed to count its revenue."
           />
         ) : (
           <Card padding="none" overflowHidden>
@@ -326,7 +326,7 @@ export default async function RevenueRecognitionPage() {
 
       {/* Recognition-mix progress bars */}
       <div>
-        <div className="label mb-2.5">Mix</div>
+        <h2 className="section-title">Mix</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <Card padding="default">
             <div className="flex flex-col gap-3">

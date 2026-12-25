@@ -73,7 +73,7 @@ export default async function GlobalSchedulePage() {
             <h1>Schedule</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -102,9 +102,7 @@ export default async function GlobalSchedulePage() {
           <h1>Master schedule</h1>
           <div className="label mt-2">{`${projects.length} project${projects.length === 1 ? "" : "s"} · ${totalTasks} task${totalTasks === 1 ? "" : "s"} · ${totalCritical} on critical path · ${projectsDelayed} project${projectsDelayed === 1 ? "" : "s"} with delayed tasks`}</div>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Per-project schedule overview. Critical path is recomputed nightly
-            via dev_os_critical_path_recompute. Click a project to open its full
-            Gantt + tasks.
+            Schedules of all projects. The critical path is updated every night. Open a project to see its tasks.
           </p>
         </div>
         <div className="actions">
@@ -125,7 +123,7 @@ export default async function GlobalSchedulePage() {
         />
       ) : (
         <div>
-          <div className="label mb-2.5">Per project</div>
+          <h2 className="section-title">Per project</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {projects.map((p) => {
               const isOnTrack = p.delayed_count === 0;
@@ -156,7 +154,7 @@ export default async function GlobalSchedulePage() {
                     </HandoffBadge>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center">
                     <Stat
                       label="Total tasks"
                       value={String(p.task_count)}

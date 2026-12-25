@@ -8,7 +8,7 @@
  * only mutation path being CSV import. This island mounts:
  *   - an "Add section" control (addBoqSection) so a freshly created draft
  *     BOQ can be bootstrapped without a CSV at all;
- *   - per-section "+ Add line" inline rows (addBoqLineInline, resolving the
+ *   - per-section "Add line" inline rows (addBoqLineInline, resolving the
  *     section by its code within this document);
  *   - per-row inline edit (editBoqLine) and delete (deleteBoqLine, confirm).
  *
@@ -118,7 +118,7 @@ export function BoqLinesEditor({
           }}
           disabled={addingSection}
         >
-          + Add section
+          Add section
         </button>
       </div>
 
@@ -346,7 +346,7 @@ function SectionBlock({
             }}
             disabled={addingLine}
           >
-            + Add line
+            Add line
           </button>
         </div>
       </div>

@@ -15,7 +15,7 @@ export default function NewGuestPage() {
           </div>
           <h1>New guest</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Guest contact records. Linked to bookings later; PII handling follows the visibility rules in DATABASE_SCHEMA.md §4.2.
+            Guest contacts. You can link a guest to bookings later.
           </p>
         </div>
       </div>

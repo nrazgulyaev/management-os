@@ -1,7 +1,8 @@
+import { showMoment } from "@/lib/display";
+import { GlassStat } from "@/components/layout/portal-page-header";
+import { StaffHero } from "@/components/dashboard/staff-hero";
 import Link from "next/link";
 import {
-  Kpi,
-  SectionHeading,
   Card,
   HandoffBadge,
 } from "@/components/dashboard/primitives";
@@ -93,83 +94,36 @@ export default async function ProjectManagerPage() {
 
   return (
     <>
-      <SectionHeading
-        eyebrow="PM · personal queue · cross-project"
-        title={
-          <>
-            {totalOpen === 0
-              ? "Inbox zero. Nothing in your queue."
-              : `${inProgressCount} WPs in flight.`}{" "}
-            {totalOpen > 0 && (
-              <span className="text-amber">{totalOpen} open across board.</span>
-            )}
-          </>
-        }
-        subtitle="Your personal at-risk view, kanban-style WP board, integrated daily digest. For project shapes + milestones open the project detail from /development-os/projects."
-        actions={
-          <Link href="/development-os/projects" className="btn btn-amber btn-sm">
-            + Work package
-          </Link>
-        }
-      />
-
-      <div className="grid grid-cols-5 gap-3 mb-[18px]">
-        <Kpi
-          label="WPs · in progress"
-          value={inProgressCount === 0 ? "—" : String(inProgressCount)}
-          sub={
-            inProgressCount === 0
-              ? "no active WPs"
-              : `${kanban.ready_to_start.length} queued this week`
-          }
-          tone={inProgressCount > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Tasks · next 7 days"
-          value={tasksNext7Days === 0 ? "—" : String(tasksNext7Days)}
-          sub={tasksNext7Days === 0 ? "nothing scheduled" : "by planned_finish"}
-          tone={tasksNext7Days > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Overdue WPs"
-          value={atRisk.length === 0 ? "0" : String(atRisk.length)}
-          sub="vs planned_finish"
-          tone={atRisk.length === 0 ? "success" : "accent"}
-        />
-        <Kpi
-          label="Queued · this week"
-          value={
-            kanban.ready_to_start.length === 0
-              ? "—"
-              : String(kanban.ready_to_start.length)
-          }
-          sub={kanban.ready_to_start.length === 0 ? "nothing queued" : "ready to start"}
-          tone={kanban.ready_to_start.length > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Done · recent"
-          value={completedCount === 0 ? "—" : String(completedCount)}
-          sub={completedCount === 0 ? "none completed yet" : "completed WPs"}
-          tone={completedCount > 0 ? "success" : undefined}
-        />
-      </div>
+      <StaffHero
+        photo="project-aerial"
+        lead={totalOpen === 0 ? "No open work packages." : `Open work packages: ${totalOpen}.`}
+        actions={[
+          { href: "/development-os/projects", label: "Open projects" },
+        ]}
+      >
+        <GlassStat label="In progress" value={inProgressCount} sub={undefined} />
+        <GlassStat label="Due in 7 days" value={tasksNext7Days} sub={undefined} />
+        <GlassStat label="Overdue" value={atRisk.length} sub={undefined} />
+        <GlassStat label="Ready to start" value={kanban.ready_to_start.length} sub={undefined} />
+        <GlassStat label="Finished" value={completedCount} sub={undefined} />
+      </StaffHero>
 
       {/* Kanban — live work_packages grouped by status */}
       <Card className="p-[18px] mb-[18px]">
         <div className="flex items-center mb-3.5">
-          <h2 className="display text-[20px] font-medium m-0">
+          <h2 className="card-h">
             Work package board
           </h2>
           <span className="mono ml-auto text-[11px] text-ink-3">
-            {totalOpen} OPEN · {kanban.completed.length} DONE
+            {totalOpen} open, {kanban.completed.length} done
           </span>
         </div>
         {totalOpen + kanban.completed.length === 0 ? (
-          <p className="text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No work packages yet. Create your first WP from a project to populate the board.
           </p>
         ) : (
-          <div className="grid grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             {KANBAN_COLUMNS.map(({ key, title }) => {
               const items = kanban[key];
               return (
@@ -181,7 +135,7 @@ export default async function ProjectManagerPage() {
                     {title} · {items.length}
                   </div>
                   {items.length === 0 ? (
-                    <p className="text-[11px] text-ink-3 italic mt-1 mb-0">
+                    <p className="empty-note mt-1 mb-0">
                       Empty
                     </p>
                   ) : (
@@ -239,12 +193,12 @@ export default async function ProjectManagerPage() {
       {/* Portfolio at-risk + daily digest */}
       <div className="grid grid-cols-2 gap-3.5 mb-[18px]">
         <Card className="p-5">
-          <h3 className="display text-[18px] font-medium m-0">
+          <h3 className="card-h">
             Portfolio at-risk · overdue WPs
           </h3>
           {atRisk.length === 0 ? (
-            <p className="mt-3.5 text-[13px] text-ink-3 italic">
-              No overdue work packages. Risks surface here once planned_finish slips.
+            <p className="empty-note mt-3.5">
+              No overdue work packages. They show up here once the planned finish date passes.
             </p>
           ) : (
             <ul className="clean mt-3.5">
@@ -275,13 +229,13 @@ export default async function ProjectManagerPage() {
         </Card>
 
         <Card className="p-5">
-          <h3 className="display text-[18px] font-medium m-0">
+          <h3 className="card-h">
             Today · daily digest
           </h3>
           {digest ? (
             <>
               <div className="label label-amber mt-1">
-                FILED {new Date(digest.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })} BY AI · {digest.outputCode}
+                FILED {showMoment(digest.createdAt)} BY AI · {digest.outputCode}
               </div>
               <div className="mt-3.5 text-[13.5px] leading-[1.6] text-ink-2">
                 <p className="m-0 mb-2.5 text-ink font-medium">{digest.title}</p>
@@ -290,8 +244,8 @@ export default async function ProjectManagerPage() {
             </>
           ) : (
             <>
-              <div className="label mt-1">NO DIGEST YET</div>
-              <p className="mt-3.5 text-[13px] text-ink-3 italic leading-[1.6]">
+              <div className="label mt-1">No digest yet</div>
+              <p className="mt-3.5 text-[13px] text-ink-3 leading-[1.6]">
                 The daily-construction-digest agent files yesterday&apos;s exceptions and
                 today&apos;s plan at 06:00 once configured. Surface it here automatically
                 the first time it runs.
@@ -304,15 +258,15 @@ export default async function ProjectManagerPage() {
       {/* 7-day schedule strip — TASK-7-DATA-PART-3 fill */}
       <Card className="p-5">
         <div className="flex items-baseline mb-3.5">
-          <h2 className="display text-[20px] font-medium m-0">
+          <h2 className="card-h">
             Schedule · next 7 days
           </h2>
           <span className="mono ml-auto text-[11px] text-ink-3">
-            project_tasks · planned_finish
+            planned finish date
           </span>
         </div>
         {schedule.every((d) => d.tasks.length === 0) ? (
-          <p className="text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No tasks scheduled in the next 7 days.
           </p>
         ) : (

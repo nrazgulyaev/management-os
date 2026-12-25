@@ -56,7 +56,7 @@ export default async function DocumentTimelinePage() {
           >
             folders
           </Link>
-          <span className="rounded-md border border-ink bg-ink px-3 py-1.5 font-mono text-[11px] text-ink-inverse">
+          <span className="rounded-md border border-accent bg-accent px-3 py-1.5 font-mono text-[11px] text-ink-inverse">
             timeline
           </span>
         </nav>

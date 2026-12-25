@@ -40,7 +40,7 @@ export default async function CoordinationPage({
             </p>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -83,7 +83,7 @@ export default async function CoordinationPage({
           />
         ) : (
           <div>
-            <div className="label mb-2.5">Projects</div>
+            <h2 className="section-title">Projects</h2>
             <Card padding="default">
               <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 {dbProjects.map((p) => (
@@ -237,7 +237,7 @@ export default async function CoordinationPage({
 
       {/* Drawing selector */}
       <div>
-        <div className="label mb-2.5">Drawing</div>
+        <h2 className="section-title">Drawing</h2>
         <Card padding="default">
           <div className="flex items-center gap-2 flex-wrap">
             {drawingOptions.map((o) => (

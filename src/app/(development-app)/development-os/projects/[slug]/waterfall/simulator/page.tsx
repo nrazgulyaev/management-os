@@ -29,7 +29,7 @@ export default async function WaterfallSimulatorPage({
             <h1>Waterfall simulator</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -70,7 +70,7 @@ export default async function WaterfallSimulatorPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Scenario</div>
+        <h2 className="section-title">Scenario</h2>
         <WaterfallSimulator />
       </div>
     </DevelopmentShell>

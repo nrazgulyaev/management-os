@@ -115,7 +115,7 @@ export function CreateGuestJourneyRuleForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-9 px-4 rounded-full bg-ink text-ink-inverse text-xs font-medium hover:bg-ink/90"
+          className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
         >
           Create rule
         </button>

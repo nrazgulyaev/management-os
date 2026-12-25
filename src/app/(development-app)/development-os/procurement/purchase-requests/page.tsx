@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -62,7 +63,7 @@ export default async function PurchaseRequestsPage({
             <h1>Purchase requests</h1>
           </div>
         </div>
-        <QueueEmpty>Database not configured — set DATABASE_URL.</QueueEmpty>
+        <QueueEmpty>The database is not connected yet.</QueueEmpty>
       </DevelopmentShell>
     );
   }
@@ -93,9 +94,7 @@ export default async function PurchaseRequestsPage({
           </div>
           <h1>Requests &amp; procurement</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Site staff request → procurement collects quotations → approval → PO.
-            The mobile-friendly create form lives at
-            /procurement/purchase-requests/new.
+            Site staff ask, purchasing collects quotes, a manager approves, and an order is created.
           </p>
         </div>
         <div className="actions">
@@ -149,8 +148,7 @@ export default async function PurchaseRequestsPage({
 
       {requests.length === 0 ? (
         <QueueEmpty>
-          No purchase requests yet — site staff create the first at
-          /procurement/purchase-requests/new.
+          No purchase requests yet. Site staff create them with New request.
         </QueueEmpty>
       ) : (
         <QueueCard className="mt-3">
@@ -164,14 +162,14 @@ export default async function PurchaseRequestsPage({
                 <>
                   {r.quantity} {r.unitOfMeasure} ·{" "}
                   <HandoffBadge tone={URGENCY_TONE[r.urgency] ?? "soft"}>
-                    {r.urgency}
+                    {humanize(r.urgency)}
                   </HandoffBadge>
                 </>
               }
               wait={STATUS_WAIT[r.status] ?? r.status}
               status={
                 <HandoffBadge tone={STATUS_TONE[r.status] ?? "soft"}>
-                  {r.status}
+                  {humanize(r.status)}
                 </HandoffBadge>
               }
               amount={
@@ -179,7 +177,7 @@ export default async function PurchaseRequestsPage({
                   ? new Date(r.submittedAt).toISOString().slice(0, 10)
                   : "—"
               }
-              meta={<WaitChip>by {r.requiredByDate}</WaitChip>}
+              meta={<WaitChip>by {showDate(r.requiredByDate)}</WaitChip>}
             />
           ))}
         </QueueCard>

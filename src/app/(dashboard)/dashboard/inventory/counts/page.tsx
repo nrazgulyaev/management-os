@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { Table, THead, TBody, TR, TH, TD, TDNum } from "@/components/ui/table";
@@ -36,7 +37,7 @@ export default async function CountsPage() {
           </div>
           <h1>Stock counts</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            draft → submitted → approved (auto-emits count_correction movements) → adjusted.
+            Draft, submitted, approved. Approving corrects the stock.
           </p>
         </div>
         <div className="actions">
@@ -71,7 +72,7 @@ export default async function CountsPage() {
                 </TD>
                 <TD>{c.locationName}</TD>
                 <TD>
-                  <HandoffBadge tone={STATUS_TONES[c.status] ?? "soft"}>{c.status}</HandoffBadge>
+                  <HandoffBadge tone={STATUS_TONES[c.status] ?? "soft"}>{humanize(c.status)}</HandoffBadge>
                 </TD>
                 <TDNum>{c.lineCount}</TDNum>
                 <TDNum>{c.varianceAbs.toLocaleString()}</TDNum>

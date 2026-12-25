@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -40,7 +41,7 @@ export default async function BudgetPage({
             <h1>Budget</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -155,7 +156,7 @@ export default async function BudgetPage({
             href={`/development-os/finance/budget/${selectedProject.id}`}
             className="text-xs text-ink-secondary hover:text-ink ml-auto"
           >
-            Project budget detail →
+            Project budget detail
           </Link>
         )}
       </form>
@@ -180,11 +181,11 @@ export default async function BudgetPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Per category</div>
+        <h2 className="section-title">Per category</h2>
         {rows.length === 0 ? (
           <EmptyState
             title="No budget lines for this project"
-            description="Use the createBudgetLine action to add the first one."
+            description="Add the first budget line with the button above."
           />
         ) : (
           <Table>
@@ -217,7 +218,7 @@ export default async function BudgetPage({
                       </div>
                       {r.categoryDisplayName}
                     </TD>
-                    <TD className="text-xs text-ink-secondary">{r.categoryType}</TD>
+                    <TD className="text-xs text-ink-secondary">{humanize(r.categoryType)}</TD>
                     <TDNum>{formatUsdMinor(BigInt(r.budgetedUsdMinor))}</TDNum>
                     <TDNum>{formatUsdMinor(BigInt(r.committedUsdMinor))}</TDNum>
                     <TDNum>{formatUsdMinor(BigInt(r.actualUsdMinor))}</TDNum>

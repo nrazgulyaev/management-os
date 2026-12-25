@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
@@ -26,13 +27,13 @@ export default async function StatementImportPage() {
               <Link href="/development-os/finance">Finance</Link> / Statement
               import
             </div>
-            <h1>Statement import.</h1>
+            <h1>Statement import</h1>
           </div>
         </div>
         <EmptyState
           title="Statement import runs against the database"
           description="Database connection not configured. Contact support."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       </DevelopmentShell>
     );
@@ -71,17 +72,9 @@ export default async function StatementImportPage() {
             <Link href="/development-os/finance">Finance</Link> / Statement
             import
           </div>
-          <h1>
-            Statement import.{" "}
-            <span className="text-[var(--amber-ink,var(--amber))]">
-              From bank file to matched lines.
-            </span>
-          </h1>
+          <h1>Statement import</h1>
           <p className="mt-2 mb-0 text-[15px] text-[var(--ink-3)] max-w-[680px]">
-            Upload CSV / OFX / MT940 exports. Format and CSV columns
-            auto-detect (Mandiri + BCA + generic templates bundled), rows
-            commit with idempotent dedupe, then the auto-matcher runs so
-            new lines land in the Bank ↔ GL matcher pre-scored.
+            Upload a statement from your bank. The format is recognised, duplicates are skipped and lines are matched with the ledger.
           </p>
         </div>
         <div className="actions">
@@ -95,7 +88,7 @@ export default async function StatementImportPage() {
             href="/development-os/finance/accounting"
             className="btn btn-secondary btn-sm"
           >
-            Bank ↔ GL matcher →
+            Bank ↔ GL matcher
           </Link>
         </div>
       </div>
@@ -115,7 +108,7 @@ export default async function StatementImportPage() {
         <Kpi
           label="Duplicates skipped"
           value={totals.skipped.toLocaleString()}
-          sub="idempotent re-uploads"
+          sub="already imported"
         />
         <Kpi
           label="Rows failed"
@@ -135,9 +128,7 @@ export default async function StatementImportPage() {
           <span className="label">{CSV_TEMPLATES.length} templates</span>
         </div>
         <p className="cfo-card-sub mt-[6px] mb-[12px] max-w-[680px]">
-          Pick one in the upload form when the auto-detector cannot read
-          the bank&apos;s headers. Each template pins the column mapping,
-          date format, and amount format for a known export schema.
+          Choose one when the bank&apos;s columns are not recognised. Each template describes a known bank format.
         </p>
         <table className="data">
           <thead>
@@ -160,7 +151,7 @@ export default async function StatementImportPage() {
                   )}
                 </td>
                 <td>
-                  <HandoffBadge tone="info">{t.provider}</HandoffBadge>
+                  <HandoffBadge tone="info">{humanize(t.provider)}</HandoffBadge>
                 </td>
                 <td className="mono text-[11px]">
                   {Object.entries(t.defaultMapping)
@@ -182,9 +173,7 @@ export default async function StatementImportPage() {
           <span className="label">latest {imports.length}</span>
         </div>
         <p className="cfo-card-sub mt-[6px] mb-[12px] max-w-[680px]">
-          Idempotent — re-uploading the same file is safe (UNIQUE on
-          bank_connection_id + external_transaction_id catches
-          duplicates).
+          Uploading the same file twice is safe: duplicates are skipped.
         </p>
         {imports.length === 0 ? (
           <EmptyState
@@ -223,17 +212,15 @@ export default async function StatementImportPage() {
                             : "warn"
                       }
                     >
-                      {i.status}
+                      {humanize(i.status)}
                     </HandoffBadge>
                   </td>
                   <td className="num">{i.transactionsCreated}</td>
                   <td className="num">{i.transactionsSkippedDuplicate}</td>
                   <td className="num">{i.rowsFailed}</td>
                   <td className="text-[12px] text-[var(--ink-3)]">
-                    {new Date(i.uploadedAt)
-                      .toISOString()
-                      .slice(0, 16)
-                      .replace("T", " ")}
+                    {showMoment(new Date(i.uploadedAt)
+                      )}
                   </td>
                 </tr>
               ))}

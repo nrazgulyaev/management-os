@@ -1,3 +1,4 @@
+import { showDate } from "@/lib/display";
 import Link from "next/link";
 import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listStaff, listPayrollRuns, getPayrollSummary } from "@/features/payroll/services";
@@ -47,9 +48,7 @@ export default async function PayrollPage() {
             <Link href="/dashboard">Dashboard</Link> /{" "}
             <Link href="/dashboard/finance">Finance</Link> / <span>Payroll</span>
           </div>
-          <h1>
-            Staff <em>cost</em>
-          </h1>
+          <h1>Staff costs</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
             Model who costs what along two axes — a compensation mode (salaried, per-villa-fixed, or
             ad-hoc per-service) and a cost bearer (owner, management, or shared pool) — then run
@@ -92,16 +91,14 @@ export default async function PayrollPage() {
 
       {/* Staff roster */}
       <div className="flex items-center justify-between mt-8 mb-3.5">
-        <h2 className="display text-[30px] font-normal m-0">
-          Staff <em>roster</em>
-        </h2>
+        <h2 className="display text-[30px] font-normal m-0">Staff</h2>
         <Link href="/dashboard/payroll/new" className="btn btn-primary btn-sm">
           Add staff
         </Link>
       </div>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {staffRows.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No staff yet. Add a housekeeper, pool technician or other recurring staff member with a
             monthly rate — then run payroll to push the cost into finance.
           </p>
@@ -141,7 +138,7 @@ export default async function PayrollPage() {
                   <td className="text-[11px] text-ink-3 mono">
                     {s.hiredOn || s.endedOn ? (
                       <>
-                        {s.hiredOn ?? "—"} <span className="text-ink-4">→</span> {s.endedOn ?? "open"}
+                        {showDate(s.hiredOn)} <span className="text-ink-4">→</span> {showDate(s.endedOn)}
                       </>
                     ) : (
                       <span className="text-ink-4">always</span>
@@ -177,12 +174,10 @@ export default async function PayrollPage() {
       </Card>
 
       {/* Payroll run history */}
-      <h2 className="display text-[30px] mt-8 mb-3.5 font-normal">
-        Run <em>history</em>
-      </h2>
+      <h2 className="display text-[30px] mt-8 mb-3.5 font-normal">Past runs</h2>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {runs.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No payroll posted yet. Use &quot;Run payroll&quot; above to post the current roster&apos;s
             cost for a month into finance.
           </p>
@@ -208,14 +203,14 @@ export default async function PayrollPage() {
                     {fmtMoney(r.totalMinor, r.currency)}
                   </td>
                   <td className="mono text-[11px] text-ink-4">
-                    {new Date(r.postedAt).toLocaleDateString("en-GB", { timeZone: APP_TIME_ZONE })}
+                    {showDate(r.postedAt)}
                   </td>
                   <td className="flex items-center gap-1.5">
                     <Link href={`/dashboard/payroll/runs/${r.id}`} className="btn btn-ghost btn-sm">
-                      Payslips →
+                      Payslips
                     </Link>
                     <Link href={`/dashboard/finance/expenses`} className="btn btn-ghost btn-sm">
-                      Finance →
+                      Finance
                     </Link>
                   </td>
                 </tr>

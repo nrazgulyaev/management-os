@@ -19,9 +19,9 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   gap: 12px;
 }
@@ -36,7 +36,7 @@
   color: var(--danger);
   padding: 8px 12px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 12px;
 }
 [data-product="development"] .capture-flow .cap-preview {
   width: 100%;
@@ -44,7 +44,7 @@
   border: 1px solid var(--line-2);
 }
 [data-product="development"] .capture-flow .cap-gps {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product="development"] .capture-flow .cap-kinds {
@@ -80,12 +80,12 @@
   position: absolute;
   bottom: 8px;
   right: 8px;
-  background: var(--ink);
+  background: var(--accent);
   color: var(--inverted-fg);
   border: 0;
   border-radius: 999px;
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 [data-product="development"] .voice-input .vi-mic.is-on { background: var(--danger); }
@@ -105,16 +105,16 @@
   gap: 10px;
   align-items: center;
   flex-wrap: wrap;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 [data-product="development"] .incident-detail .id-severity {
   font-family: var(--mono-font);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   padding: 3px 10px;
   border-radius: 999px;
-  background: var(--ink);
+  background: var(--accent);
   color: var(--inverted-fg);
 }
 [data-product="development"] .incident-detail .id-sev-p1   { background: var(--danger); color: white; }
@@ -122,10 +122,10 @@
 [data-product="development"] .incident-detail .id-sev-p3   { background: var(--cream-warm, var(--bg-2)); color: var(--ink-2); }
 [data-product="development"] .incident-detail .id-sev-info { background: transparent; color: var(--ink-3); border: 1px solid var(--line-2); }
 [data-product="development"] .incident-detail .id-status {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 [data-product="development"] .incident-detail .id-status-open { color: var(--danger); }
 [data-product="development"] .incident-detail .id-status-in_progress { color: var(--warn); }
@@ -151,17 +151,17 @@
   font-size: 12px;
 }
 [data-product="development"] .incident-detail .id-impact dt {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
 }
 [data-product="development"] .incident-detail .id-rfi {
   display: inline-block;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--accent);
   text-decoration: none;
   border: 1px solid var(--accent);
@@ -169,15 +169,15 @@
   border-radius: 999px;
 }
 [data-product="development"] .incident-detail .id-log-title {
-  font-family: var(--mono-font);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
   margin-bottom: 4px;
 }
 [data-product="development"] .incident-detail .id-log-empty {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-3);
   padding: 12px;
   border: 1px dashed var(--line-2);
@@ -222,10 +222,10 @@
   padding-bottom: 14px;
 }
 [data-product="development"] .weekly-report .wr-project {
-  font-family: var(--mono-font);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-3);
 }
 [data-product="development"] .weekly-report .wr-title {
@@ -236,10 +236,10 @@
   font-weight: 500;
 }
 [data-product="development"] .weekly-report .wr-approval {
-  font-size: 10px;
+  font-size: 12.5px;
   color: var(--ink-3);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 [data-product="development"] .weekly-report .wr-kpis {
   list-style: none;
@@ -260,9 +260,9 @@
 [data-product="development"] .weekly-report .wr-kpi-warn { border-color: color-mix(in srgb, var(--warn) 40%, var(--line-2)); }
 [data-product="development"] .weekly-report .wr-kpi-danger { border-color: color-mix(in srgb, var(--danger) 40%, var(--line-2)); }
 [data-product="development"] .weekly-report .wr-kpi-label {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 12.5px;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--ink-3);
 }
 [data-product="development"] .weekly-report .wr-kpi-value { font-size: 18px; color: var(--ink); font-feature-settings: "tnum"; }
@@ -295,15 +295,15 @@
   display: grid;
   place-items: center;
   color: var(--ink-3);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
   border-radius: var(--r-card);
 }
 [data-product="development"] .weekly-report .wr-hero-caption { font-size: 13px; color: var(--ink); }
-[data-product="development"] .weekly-report .wr-hero-when { font-size: 10px; color: var(--ink-3); letter-spacing: 0.06em; }
+[data-product="development"] .weekly-report .wr-hero-when { font-size: 12px; color: var(--ink-3); letter-spacing: 0.06em; }
 [data-product="development"] .weekly-report .wr-foot {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-3);
   border-top: 1px solid var(--line-soft, var(--line-2));
   padding-top: 10px;
@@ -348,12 +348,12 @@
   );
 }
 [data-product="development"] .ss-photo-fill {
-  background-color: var(--carbon);
+  background-color: var(--accent);
   background-image: repeating-linear-gradient(
     45deg,
-    color-mix(in srgb, var(--carbon) 92%, white) 0,
-    color-mix(in srgb, var(--carbon) 92%, white) 7px,
-    var(--carbon) 7px,
-    var(--carbon) 9px
+    color-mix(in srgb, var(--accent) 92%, white) 0,
+    color-mix(in srgb, var(--accent) 92%, white) 7px,
+    var(--accent) 7px,
+    var(--accent) 9px
   );
 }

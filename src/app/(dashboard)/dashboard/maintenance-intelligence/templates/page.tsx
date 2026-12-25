@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { listMaintenanceTemplates } from "@/features/maintenance-intelligence/services";
@@ -35,7 +36,7 @@ export default async function TemplatesPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Catalog · {templates.length} templates</div>
+        <h2 className="section-title">Catalog · {templates.length} templates</h2>
         {templates.length === 0 ? (
           <p className="rounded-3xl border border-dashed border-line-soft bg-muted/20 px-7 py-8 text-sm text-ink-tertiary">
             No templates yet.
@@ -64,7 +65,7 @@ export default async function TemplatesPage() {
                     <td className="row-title">{t.name}</td>
                     <td>{t.category.replace(/_/g, " ")}</td>
                     <td>
-                      {t.defaultFrequency}
+                      {humanize(t.defaultFrequency)}
                       {t.defaultIntervalDays
                         ? ` · ${t.defaultIntervalDays}d`
                         : ""}
@@ -78,7 +79,7 @@ export default async function TemplatesPage() {
                     </td>
                     <td>
                       <HandoffBadge tone={t.status === "active" ? "ok" : "soft"}>
-                        {t.status}
+                        {humanize(t.status)}
                       </HandoffBadge>
                     </td>
                     {canManage && (

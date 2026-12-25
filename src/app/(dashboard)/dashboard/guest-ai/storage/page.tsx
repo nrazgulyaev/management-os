@@ -1,3 +1,4 @@
+import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { Kpi } from "@/components/dashboard/primitives";
 import { Badge } from "@/components/ui/badge";
@@ -69,10 +70,8 @@ export default async function StorageHealthPage() {
         <div className="actions">
           <span className="mono text-[11px] text-ink-4 tabular-nums">
             Last checked{" "}
-            {new Date(health.checkedAt)
-              .toISOString()
-              .slice(0, 16)
-              .replace("T", " ")}
+            {showMoment(new Date(health.checkedAt)
+              )}
           </span>
         </div>
       </div>
@@ -170,14 +169,12 @@ export default async function StorageHealthPage() {
               {failedMetadata.map((f) => (
                 <tr key={f.id} className="align-top">
                   <td className="mono text-[11px] text-ink-4 tabular-nums whitespace-nowrap">
-                    {new Date(f.createdAt)
-                      .toISOString()
-                      .slice(0, 16)
-                      .replace("T", " ")}
+                    {showMoment(new Date(f.createdAt)
+                      )}
                   </td>
                   <td className="text-[12px]">{f.fileName}</td>
                   <td className="mono text-[11px] text-ink-3">
-                    {f.mimeType}
+                    {humanize(f.mimeType)}
                   </td>
                   <td className="text-[11px] text-[var(--danger)] max-w-md break-words">
                     {f.metadataError ?? "(unknown)"}
@@ -199,20 +196,16 @@ export default async function StorageHealthPage() {
 
       <div className="mt-8 mb-3.5">
         <h2 className="display text-[22px] font-normal">
-          Daily cleanup cron
+          Daily clean-up
         </h2>
         <p className="text-[13px] text-ink-3 mt-1 max-w-[760px]">
-          The platform runs `guest_request_attachment_cleanup` every 24 hours
-          via /api/cron/guest-request-attachments-cleanup. Use the manual
-          button above to trigger it on demand.
+          Unfinished uploads are removed every 24 hours. Use the button above to do it now.
         </p>
       </div>
       <div className="card px-5 py-[18px] text-sm flex items-center gap-3">
-        <Badge tone={TONES[health.bucketExists]}>cron · enabled</Badge>
+        <Badge tone={TONES[health.bucketExists]}>Every day</Badge>
         <span className="text-ink-3">
-          Sweeps `pending` attachments older than 24h, deletes the
-          storage object, marks rows `deleted` with reason
-          `stale_pending`. Failed-metadata rows are NOT auto-deleted.
+          Removes uploads that were not finished within 24 hours.
         </span>
       </div>
     </>

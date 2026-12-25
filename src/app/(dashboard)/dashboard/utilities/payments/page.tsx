@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
 import { listUtilityPaymentReminders } from "@/features/utilities/services";
@@ -34,7 +35,7 @@ export default async function PaymentsPage({
           </div>
           <h1>Payment reminders</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Operator-side payment ledger. Marking a reminder paid optionally creates an expense_line if the period is open; locked periods are skipped with a clear note.
+            Utility payments. Marking a reminder as paid can add an expense if the period is open.
           </p>
         </div>
       </div>
@@ -51,7 +52,7 @@ export default async function PaymentsPage({
             href={f.status ? `?status=${f.status}` : "?"}
             className={`px-3 py-1.5 rounded-full border ${
               (sp.status ?? "") === (f.status ?? "")
-                ? "bg-ink text-ink-inverse border-ink"
+                ? "bg-accent text-ink-inverse border-accent"
                 : "border-line-soft text-ink-secondary hover:border-line-strong"
             }`}
           >
@@ -61,7 +62,7 @@ export default async function PaymentsPage({
       </div>
 
       <div>
-        <div className="label mb-2.5">Reminders</div>
+        <h2 className="section-title">Reminders</h2>
         {rows.length === 0 ? (
           <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
             None.
@@ -83,13 +84,13 @@ export default async function PaymentsPage({
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="row-title">{r.villaCode ?? "—"}</td>
-                  <td>{r.utilityType ?? "—"}</td>
-                  <td className="text-ink-3 num">{r.dueDate}</td>
+                  <td>{humanize(r.utilityType) ?? "—"}</td>
+                  <td className="text-ink-3 num">{showDate(r.dueDate)}</td>
                   <td className="num">
                     {formatBalanceLabel(r.amountMinor, r.currency)}
                   </td>
                   <td>
-                    <HandoffBadge tone={STATUS_TONES[r.status] ?? "soft"}>{r.status}</HandoffBadge>
+                    <HandoffBadge tone={STATUS_TONES[r.status] ?? "soft"}>{humanize(r.status)}</HandoffBadge>
                   </td>
                   <td className="text-ink-3 text-xs">
                     {r.linkedExpenseLineId ? "expense line" : "—"}

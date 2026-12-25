@@ -280,7 +280,7 @@ function NewOrgForm({
           className="font-mono"
         />
         <span className="text-xs text-ink-tertiary">
-          UPPER_SNAKE_CASE. Auto-derived from the name until you edit it.
+          Capital letters. Filled in from the name until you change it.
         </span>
       </label>
 
@@ -366,9 +366,7 @@ function NewOrgForm({
                 className="font-mono"
               />
               <span className="text-xs text-ink-tertiary">
-                Min 12 chars. Blank → a strong password is generated and shown once.
-                The admin gets global super_admin for their org and can sign in
-                immediately.
+                At least 12 characters. Leave empty and a strong password is created and shown once. This person becomes the administrator of the company.
               </span>
             </label>
           </div>

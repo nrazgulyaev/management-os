@@ -37,7 +37,7 @@ export function FieldQuickActions() {
           <Link
             key={a.label}
             href={a.href}
-            className="rounded-md border border-line-soft bg-surface p-3 flex items-center gap-3 hover:border-line-strong active:translate-y-[1px] transition-all"
+            className="field-card px-4 min-h-[64px] flex items-center gap-3"
           >
             <Icon className="w-4 h-4 text-ink-secondary shrink-0" strokeWidth={1.75} />
             <div className="flex-1 min-w-0">

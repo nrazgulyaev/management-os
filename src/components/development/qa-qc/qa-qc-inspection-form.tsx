@@ -64,19 +64,19 @@ export function QaQcInspectionForm({
       value: "passed" as const,
       label: "Passed",
       Icon: CheckCircle,
-      tone: "bg-green-100 text-green-900",
+      tone: "bg-success-weak text-success",
     },
     {
       value: "failed" as const,
       label: "Failed (rework)",
       Icon: XCircle,
-      tone: "bg-red-100 text-red-900",
+      tone: "bg-danger-weak text-danger",
     },
     {
       value: "partial_pass" as const,
       label: "Partial pass",
       Icon: AlertCircle,
-      tone: "bg-amber-100 text-amber-900",
+      tone: "bg-warning-weak text-warning",
     },
   ];
 
@@ -92,7 +92,7 @@ export function QaQcInspectionForm({
               onClick={() => setResult(b.value)}
               className={`min-h-[44px] rounded text-sm font-medium ${b.tone} flex items-center justify-center gap-2 ${
                 result === b.value
-                  ? "ring-2 ring-offset-2 ring-stone-900"
+                  ? "ring-2 ring-offset-2 ring-accent"
                   : ""
               }`}
             >

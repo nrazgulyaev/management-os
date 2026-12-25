@@ -79,7 +79,7 @@ export function NewBookingCta() {
         className="btn btn-primary btn-sm"
         onClick={() => setOpen(true)}
       >
-        New booking +
+        New booking
       </button>
       <Modal open={open} onOpenChange={handleOpen} size="md" dirty={dirty}>
         <ModalHeader
@@ -219,7 +219,7 @@ export function NewBookingCta() {
             onClick={submit}
             disabled={!dirty}
           >
-            Continue →
+            Continue
           </button>
         </ModalFooter>
       </Modal>

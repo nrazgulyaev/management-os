@@ -16,7 +16,7 @@ export default async function BuyerSelectionsPage() {
   return (
     <BuyerShell buyerName={session.displayName} buyerCode={session.buyerCode}>
       <section>
-        <h2 className="font-display text-2xl tracking-wide text-ink mb-1">Selections &amp; upgrades</h2>
+        <h1 className="portal-title">Selections &amp; upgrades</h1>
         <p className="text-sm text-ink-secondary max-w-2xl">Choose finishes and upgrades for your villa before each deadline.</p>
       </section>
       <ul className="mt-6 space-y-3">

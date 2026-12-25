@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -34,7 +35,7 @@ export default async function CompanyStructureDetailPage({
             <h1>Company structure</h1>
           </div>
         </div>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }
@@ -79,11 +80,11 @@ export default async function CompanyStructureDetailPage({
       </div>
 
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Identity</div>
+        <h2 className="section-title">Identity</h2>
         <Card padding="default">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-          <Field label="Type" value={structure.structureType} />
-          <Field label="Status" value={structure.registrationStatus} />
+          <Field label="Type" value={humanize(structure.structureType)} />
+          <Field label="Status" value={humanize(structure.registrationStatus)} />
           <Field label="Active" value={structure.isActive ? "yes" : "no"} />
           <Field label="Country" value={structure.country ?? "—"} />
           <Field label="Region" value={structure.region ?? "—"} />
@@ -92,7 +93,7 @@ export default async function CompanyStructureDetailPage({
             value={structure.companyRegistrationNumber ?? "—"}
             mono
           />
-          <Field label="Reg. date" value={structure.registrationDate ?? "—"} />
+          <Field label="Reg. date" value={showDate(structure.registrationDate)} />
           <Field
             label="Setup cost"
             value={
@@ -110,7 +111,7 @@ export default async function CompanyStructureDetailPage({
       </div>
 
       <div className="mt-[18px]">
-        <div className="label mb-2.5">Lifecycle</div>
+        <h2 className="section-title">Next steps</h2>
         <Card padding="default">
           <ActivateStructure
             projectId={structure.projectId}
@@ -140,7 +141,7 @@ export default async function CompanyStructureDetailPage({
           <TBody>
             {shareholders.map((s) => (
               <TR key={s.id}>
-                <TD className="text-xs">{s.shareholderType}</TD>
+                <TD className="text-xs">{humanize(s.shareholderType)}</TD>
                 <TD className="text-sm">{s.displayName}</TD>
                 <TDNum>{Number(s.ownershipPercentage).toFixed(2)}%</TDNum>
                 <TD className="text-xs">{s.roleInCompany ?? "—"}</TD>
@@ -166,14 +167,13 @@ export default async function CompanyStructureDetailPage({
           </TBody>
         </Table>
         <p className="text-[11px] text-ink-tertiary mt-2">
-          Shareholders ({shareholders.length}) — sum check {sumPct.toFixed(2)}%.
-          DB trigger enforces shareholder ownership sums to exactly 100% at COMMIT.
+          Shareholders ({shareholders.length}) — sum check {sumPct.toFixed(2)}%. The shares must add up to exactly 100%.
         </p>
       </div>
 
       {structure.notes && (
         <div className="mt-[18px]">
-          <div className="label mb-2.5">Notes</div>
+          <h2 className="section-title">Notes</h2>
           <Card padding="default">
             <p className="text-sm text-ink-secondary whitespace-pre-wrap">
               {structure.notes}

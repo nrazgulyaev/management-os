@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -5,6 +6,7 @@ import { JobStatusPill } from "@/components/jobs/job-status-pill";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { getJobRunById } from "@/features/jobs/services";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { DataView } from "@/components/ui/data-view";
 
 export const metadata = { title: "Job run" };
 export const dynamic = "force-dynamic";
@@ -40,7 +42,7 @@ export default async function JobRunDetail({
           </div>
           <h1>{run.jobKey}</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            {run.triggerType} run · {run.startedAt.slice(0, 16).replace("T", " ")}
+            {humanize(run.triggerType)} run · {run.startedAt.slice(0, 16).replace("T", " ")}
           </p>
         </div>
         <div className="actions">
@@ -54,7 +56,7 @@ export default async function JobRunDetail({
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
           <Stat
             label="Trigger"
-            value={<HandoffBadge>{run.triggerType}</HandoffBadge>}
+            value={<HandoffBadge>{humanize(run.triggerType)}</HandoffBadge>}
           />
           <Stat label="Status" value={<JobStatusPill status={run.status} />} />
           <Stat
@@ -79,7 +81,7 @@ export default async function JobRunDetail({
         <div className="card card-pad mb-[18px]">
           <div className="gs-card-h">
             <h3>Result</h3>
-            <span className="meta">SUMMARY</span>
+            <span className="meta">Summary</span>
           </div>
           <p className="text-[13px] text-ink whitespace-pre-line m-0">
             {run.resultSummary}
@@ -91,11 +93,9 @@ export default async function JobRunDetail({
         <div className="card card-pad mb-[18px]">
           <div className="gs-card-h">
             <h3>Counters / breakdown</h3>
-            <span className="meta">METRICS</span>
+            <span className="meta">Metrics</span>
           </div>
-          <pre className="rounded-md border border-line-soft bg-muted/30 p-4 text-xs text-ink-secondary overflow-auto m-0">
-            {JSON.stringify(run.metrics, null, 2)}
-          </pre>
+          <DataView value={run.metrics} />
         </div>
       )}
 
@@ -103,7 +103,7 @@ export default async function JobRunDetail({
         <div className="card card-pad mb-[18px]">
           <div className="gs-card-h">
             <h3>Failure detail</h3>
-            <span className="meta">ERROR</span>
+            <span className="meta">Error</span>
           </div>
           <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-3 text-sm text-ink whitespace-pre-line">
             {run.errorMessage}
@@ -128,9 +128,7 @@ export default async function JobRunDetail({
                 <div className="flex-1 min-w-0">
                   <div className="text-[13px] text-ink">{e.message}</div>
                   {e.metadata && (
-                    <pre className="text-[11px] text-ink-4 mt-1 whitespace-pre-wrap font-mono m-0">
-                      {JSON.stringify(e.metadata, null, 2)}
-                    </pre>
+                    <DataView value={e.metadata} />
                   )}
                 </div>
                 <span className="mono text-[11px] text-ink-4 tabular-nums shrink-0">

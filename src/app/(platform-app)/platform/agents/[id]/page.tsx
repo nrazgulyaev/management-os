@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "drizzle-orm";
@@ -301,7 +302,7 @@ export default async function PlatformAgentDetailPage({
         href="/platform/agents"
         className="btn btn-ghost btn-sm pl-0 mb-3 inline-flex"
       >
-        ← All agents
+        All agents
       </Link>
 
       <div className="page-header">
@@ -314,7 +315,7 @@ export default async function PlatformAgentDetailPage({
             {a.display_name}
           </h1>
           <div className="mono text-[12px] text-[var(--ink-4)] mt-1">
-            {a.provider} · {a.model}
+            {humanize(a.provider)} · {a.model}
           </div>
         </div>
         <div className="actions">
@@ -614,9 +615,7 @@ function ConfigTab({ agent: a }: { agent: AgentRow }) {
       <div className="card card-pad border-[color-mix(in_srgb,var(--danger)_45%,transparent)]">
         <h3 className="ag-h3">Deactivate agent</h3>
         <p className="ag-muted mb-3">
-          Marks the agent inactive (is_active=false). Subscribed orgs stop seeing
-          it; rows and key history are preserved. Reactivate by editing the Active
-          flag above.
+          Switches the assistant off for all customers. Its settings and key history stay. Turn it on again with the Active switch above.
         </p>
         <form action={deletePlatformAgentFromForm}>
           <input type="hidden" name="id" value={a.id} />
@@ -750,7 +749,7 @@ function RunsTab({
                 <li key={b.status} className="flex items-center gap-3">
                   <div className="w-28 shrink-0">
                     <span className={`badge badge-${STATUS_TONE[b.status] ?? "soft"}`}>
-                      {b.status}
+                      {humanize(b.status)}
                     </span>
                   </div>
                   <div className="flex-1 h-2 bg-[var(--cream-deep,var(--muted))] rounded-sm overflow-hidden">
@@ -800,8 +799,8 @@ function RunsTab({
           </div>
         )}
         <div className="mt-2 flex items-center justify-between mono text-[11px] text-[var(--ink-4)]">
-          <span>{daily[0]?.day ?? ""}</span>
-          <span>{daily[daily.length - 1]?.day ?? ""}</span>
+          <span>{showDate(daily[0]?.day)}</span>
+          <span>{showDate(daily[daily.length - 1]?.day)}</span>
         </div>
       </div>
 
@@ -835,7 +834,7 @@ function RunsTab({
                     <td className="text-[var(--ink-2)]">{r.user_email ?? "—"}</td>
                     <td>
                       <span className={`badge badge-${STATUS_TONE[r.status] ?? "soft"}`}>
-                        {r.status}
+                        {humanize(r.status)}
                       </span>
                       {r.error_message && (
                         <div className="text-[11px] text-[var(--danger)] mt-1 max-w-md truncate">
@@ -893,7 +892,7 @@ function KnowledgeTab({
                 name="file"
                 required
                 accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
-                className="input file:mr-3 file:rounded-sm file:border-0 file:bg-[var(--inverted-bg,var(--ink))] file:text-[var(--inverted-fg,var(--paper))] file:px-3 file:py-1.5 file:text-xs"
+                className="input file:mr-3 file:rounded-sm file:border-0 file:bg-[var(--accent)] file:text-[var(--inverted-fg,var(--paper))] file:px-3 file:py-1.5 file:text-xs"
               />
             </Field>
             <Field label="Scope">

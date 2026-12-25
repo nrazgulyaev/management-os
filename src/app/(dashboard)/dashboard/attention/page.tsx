@@ -1,3 +1,4 @@
+import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { Card, HandoffBadge } from "@/components/dashboard/primitives";
 import { Forbidden } from "@/components/ui/state";
@@ -51,7 +52,7 @@ export default async function AttentionPage({
       <Link
         key={k ?? "all"}
         href={k ? `/dashboard/attention?kind=${k}` : "/dashboard/attention"}
-        className={`rounded-full border px-3 py-1 text-xs ${active ? "border-ink bg-ink text-white" : "border-line-soft text-ink-2"}`}
+        className={`rounded-full border px-3 py-1 text-xs ${active ? "border-accent bg-accent text-white" : "border-line-soft text-ink-2"}`}
       >
         {label} <span className="num">{n}</span>
       </Link>
@@ -86,7 +87,7 @@ export default async function AttentionPage({
 
       {shown.length === 0 ? (
         <Card padding="default">
-          <p className="text-sm text-ink-3 italic m-0">
+          <p className="empty-note">
             Nothing needs attention right now{kind ? " in this category" : ""}.
           </p>
         </Card>
@@ -106,7 +107,7 @@ export default async function AttentionPage({
             <tbody>
               {shown.map((i) => (
                 <tr key={i.key}>
-                  <td><HandoffBadge tone={SEV_TONE[i.severity]}>{i.severity}</HandoffBadge></td>
+                  <td><HandoffBadge tone={SEV_TONE[i.severity]}>{humanize(i.severity)}</HandoffBadge></td>
                   <td>
                     <Link href={i.href} className="row-title">{i.title}</Link>
                     <div className="text-xs text-ink-3">{i.detail}</div>
@@ -145,7 +146,7 @@ export default async function AttentionPage({
                   <td className="text-xs text-ink-3">
                     {i.state.action === "dismissed"
                       ? "Dismissed"
-                      : `Snoozed until ${i.state.snoozedUntil?.toISOString().slice(0, 10)}`}
+                      : `Snoozed until ${showDate(i.state.snoozedUntil)}`}
                   </td>
                   <td><AttentionRowActions kind={i.kind} entityId={i.entityId} hidden /></td>
                 </tr>

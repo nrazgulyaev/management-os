@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { getCurrentAppUser } from "@/features/auth/current-user";
@@ -244,7 +245,7 @@ export default async function SecurityCabinetPage() {
               href="/dashboard/security/events"
               className="meta hover:underline"
             >
-              ALL EVENTS →
+              ALL EVENTS
             </Link>
           </div>
           {timelineEvents.length === 0 ? (
@@ -326,13 +327,12 @@ export default async function SecurityCabinetPage() {
             </table>
           )}
           <p className="mt-3 text-[11px] text-ink-4 leading-relaxed">
-            IP + user-agent are stored as salted SHA-256 hashes; raw values
-            never persist.{" "}
+            Addresses and devices are stored in a protected form, never as they are.{" "}
             <Link
               href="/dashboard/security/login-attempts"
               className="text-ink-3 hover:underline"
             >
-              All attempts →
+              All attempts
             </Link>
           </p>
         </div>
@@ -344,7 +344,7 @@ export default async function SecurityCabinetPage() {
               href="/dashboard/security/cameras"
               className="meta hover:underline"
             >
-              ALL CAMERAS →
+              ALL CAMERAS
             </Link>
           </div>
           {cameras.length === 0 ? (
@@ -370,7 +370,7 @@ export default async function SecurityCabinetPage() {
                     <span
                       className={`badge ${c.status === "active" ? "badge-ok" : "badge-soft"}`}
                     >
-                      {c.status}
+                      {humanize(c.status)}
                     </span>
                   </Link>
                 </li>
@@ -389,7 +389,7 @@ export default async function SecurityCabinetPage() {
           <h3>Security copilot</h3>
           <span className="meta inline-flex items-center gap-2">
             <span className="pulse-dot accent" aria-hidden />
-            {copilotEnabled ? "ENABLED" : "DRY-RUN"}
+            {copilotEnabled ? "Enabled" : "Dry run"}
           </span>
         </div>
         {!copilotEnabled ? (
@@ -398,9 +398,7 @@ export default async function SecurityCabinetPage() {
             className="block hover:opacity-90"
           >
             <p className="text-[13px] text-ink-3 leading-relaxed max-w-[640px]">
-              The security-copilot agent ships with a dry-run default. Wire a
-              provider key to flip it live; the overnight incident brief surfaces
-              here.
+              The security assistant is in test mode. Connect an AI key and its overnight report will appear here.
             </p>
             <Badge tone="outline" className="mt-3">
               Configure provider →

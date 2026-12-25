@@ -1,3 +1,4 @@
+import { showMoment } from "@/lib/display";
 import Link from "next/link";
 import {
   Kpi,
@@ -82,12 +83,7 @@ export default async function AiAgentsPage() {
     <>
       <SectionHeading
         eyebrow={`AI agents · ${totalCount} specialists · ${liveCount} live`}
-        title={
-          <>
-            One quiet team for the{" "}
-            <span className="text-amber">jobsite.</span>
-          </>
-        }
+        title="AI assistants"
         subtitle="Read-only allowlists. Refuses to act on closed periods or beyond scope. Every reply tied to a run id and an audit row."
         actions={
           <>
@@ -110,13 +106,13 @@ export default async function AiAgentsPage() {
               className="btn btn-amber btn-sm"
               title="Open a conversational thread with the business agent"
             >
-              + Conversation
+              Conversation
             </Link>
           </>
         }
       />
 
-      <div className="grid grid-cols-5 gap-3 mb-[18px]">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-[18px]">
         <Kpi
           label="Agents · live"
           value={String(liveCount)}
@@ -183,7 +179,7 @@ export default async function AiAgentsPage() {
       </h2>
       <Card padding="none" overflowHidden>
         {inbox.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic">
+          <p className="empty-note">
             No agent outputs yet. The inbox populates the first time any
             dev-side agent files a run — anomalies, digests, weekly plans
             all surface here.
@@ -220,14 +216,14 @@ export default async function AiAgentsPage() {
                       )}
                     </td>
                     <td className="mono text-[11px]">
-                      {new Date(m.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE })}
+                      {showMoment(m.createdAt)}
                     </td>
                     <td>
                       <Link
                         href={`/development-os/ai-agents/${m.agentKey.replace(/_/g, "-")}`}
                         className="btn btn-ghost btn-sm"
                       >
-                        Open →
+                        Open
                       </Link>
                     </td>
                   </tr>

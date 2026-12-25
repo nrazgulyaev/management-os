@@ -30,7 +30,7 @@ export default async function BoqExportPage({
             <h1>Export BOQ</h1>
           </div>
         </header>
-        <EmptyState title="Database not configured" description="Set DATABASE_URL." />
+        <EmptyState title="Database not configured" description="The database is not connected yet." />
       </DevelopmentShell>
     );
   }

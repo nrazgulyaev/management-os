@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, Kpi } from "@/components/dashboard/primitives";
 import { TableEmpty } from "@/components/ui/table-empty";
@@ -32,8 +33,7 @@ export default async function LoginAttemptsPage() {
           </div>
           <h1>Login attempts</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Most recent server-side login attempts. IP and user-agent are
-            stored as salted SHA-256 hashes — raw values never persist.
+            Most recent sign-in attempts. Addresses and devices are stored in a protected form.
           </p>
         </div>
       </div>
@@ -128,7 +128,7 @@ export default async function LoginAttemptsPage() {
                     </span>
                   </td>
                   <td className="text-[11px] text-ink-4">
-                    {a.failureReason ?? ""}
+                    {humanize(a.failureReason) ?? ""}
                   </td>
                   <td className="mono text-[11px] text-ink-4">
                     {a.ipHash ? `${a.ipHash.slice(0, 8)}…` : "—"}

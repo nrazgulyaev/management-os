@@ -12,6 +12,7 @@
  * Status-pill tones reuse the Stage 10.6.C.1 semantic tokens.
  */
 
+import { showDate } from "@/lib/display";
 import * as React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -98,7 +99,7 @@ function RowBody({ item }: { item: TeamRowItem }) {
         </span>
         {item.workingOn && (
           <span className="text-xs text-ink-tertiary truncate">
-            {item.workingOn}
+            {showDate(item.workingOn)}
           </span>
         )}
       </span>

@@ -132,16 +132,16 @@ export function ChecklistTemplateAddButton() {
                 ))}
                 <button type="button" className="text-xs px-2 py-1 rounded border border-line-soft bg-surface hover:bg-muted/50"
                   onClick={() => setItems((xs) => [...xs, { section: xs[xs.length - 1]?.section ?? "General", label: "", itemType: "checkbox", isRequired: true }])}>
-                  + Add item
+                  Add item
                 </button>
               </div>
 
-              {err && <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{err}</div>}
+              {err && <div className="rounded border border-danger/30 bg-danger-weak px-3 py-2 text-xs text-danger">{err}</div>}
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button type="button" onClick={() => setOpen(false)} disabled={pending}
                   className="text-sm px-3 py-1.5 rounded border border-line-soft bg-surface hover:bg-muted/50 disabled:opacity-50">Cancel</button>
                 <button type="submit" disabled={pending}
-                  className="text-sm px-3 py-1.5 rounded bg-ink text-surface hover:opacity-90 disabled:opacity-50">{pending ? "Creating…" : "Create template"}</button>
+                  className="text-sm px-3 py-1.5 rounded bg-accent text-surface hover:opacity-90 disabled:opacity-50">{pending ? "Creating…" : "Create template"}</button>
               </div>
             </form>
           </div>

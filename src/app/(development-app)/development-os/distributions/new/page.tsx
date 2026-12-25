@@ -60,8 +60,8 @@ export default async function NewDistributionPage({
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL to declare distributions."
-          action={<HandoffBadge tone="warn">DATABASE_URL not set</HandoffBadge>}
+          description="The database is not connected yet."
+          action={<HandoffBadge tone="warn">The database is not connected yet.</HandoffBadge>}
         />
       </DevelopmentShell>
     );
@@ -167,7 +167,7 @@ export default async function NewDistributionPage({
       )}
 
       <div>
-        <div className="label mb-2.5">Inputs</div>
+        <h2 className="section-title">Inputs</h2>
         <Card padding="default">
         {/* GET form so the URL holds the preview state — no client JS needed. */}
         <form
@@ -270,7 +270,7 @@ export default async function NewDistributionPage({
 
       {preview && (
         <div>
-          <div className="label mb-2.5">Preview</div>
+          <h2 className="section-title">Preview</h2>
           <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
             {`${preview.allocations.length} allocation${preview.allocations.length === 1 ? "" : "s"}`}
             {" — "}
@@ -281,7 +281,7 @@ export default async function NewDistributionPage({
           {preview.allocations.length === 0 ? (
             <EmptyState
               title="Nothing to allocate"
-              description="Either no active commitments exist for this project, or none have outstanding capital (for capital_return) / drawn capital (for profit_distribution)."
+              description="This project has no open commitments, or there is nothing to distribute yet."
             />
           ) : (
             <>
@@ -343,8 +343,7 @@ export default async function NewDistributionPage({
                   Declare distribution
                 </PendingButton>
                 <span className="text-xs text-ink-4">
-                  Creates rows in `distributions` and `distribution_allocations`. No
-                  balances move until you click Execute.
+                  Prepares the distribution. No money moves until you press Execute.
                 </span>
               </form>
             </>

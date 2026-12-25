@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -273,7 +274,7 @@ export default async function SelectionsPage({ searchParams }: { searchParams: P
                             <td>{r.optionName}</td>
                             <td className="num text-right">{formatDelta(r.priceDeltaUsdMinor)}</td>
                             <td>
-                              <HandoffBadge tone={r.status === "approved" ? "ok" : "danger"}>{r.status}</HandoffBadge>
+                              <HandoffBadge tone={r.status === "approved" ? "ok" : "danger"}>{humanize(r.status)}</HandoffBadge>
                               {r.reviewNote && <div className="text-[11px] text-ink-3">{r.reviewNote}</div>}
                             </td>
                           </tr>

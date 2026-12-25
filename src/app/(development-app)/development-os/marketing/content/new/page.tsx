@@ -37,7 +37,7 @@ export default async function NewContentPage({
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Create content</div>
+        <h2 className="section-title">Create content</h2>
         <Card padding="default">
           <p className="text-sm text-ink-secondary leading-relaxed mb-4">
             New content pieces start in <code>draft</code>. Use the AI Marketing

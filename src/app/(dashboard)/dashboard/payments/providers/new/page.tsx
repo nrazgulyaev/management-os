@@ -49,10 +49,7 @@ export default async function NewPaymentConnectionPage() {
           </div>
           <h1>Connect a payment processor</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Xendit (Indonesia — QRIS, e-wallets, virtual accounts) and Stripe
-            have live API calls today. Wise Payments + PayPal connections save
-            credentials but route through DryRun until each provider&apos;s
-            implementation lands.
+            Xendit (QRIS, e-wallets, virtual accounts) and Stripe work today. Wise and PayPal can be saved but don&apos;t send money yet.
           </p>
         </div>
         <div className="actions">
@@ -66,7 +63,7 @@ export default async function NewPaymentConnectionPage() {
         </div>
       </div>
       <div>
-        <div className="label mb-2.5">Provider + credentials</div>
+        <h2 className="section-title">Provider and sign-in details</h2>
         <Card padding="default">
           <ConnectPaymentForm organizationId={orgId} />
         </Card>

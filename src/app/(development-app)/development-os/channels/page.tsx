@@ -42,7 +42,7 @@ export default async function ChannelsPage() {
         </div>
         <EmptyState
           title="Database not configured"
-          description="Set DATABASE_URL."
+          description="The database is not connected yet."
         />
       </DevelopmentShell>
     );
@@ -90,10 +90,7 @@ export default async function ChannelsPage() {
           </div>
           <h1>Channel manager</h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Connect each villa to one or more booking channels (Booking.com,
-            Airbnb, Trip.com, Agoda, Expedia, VRBO, Hotels.com). Each connection
-            encrypts credentials at rest, runs a connection test on save, and
-            pushes inventory + rates on the cron schedule defined in P1.G.
+            Connect each villa to Booking.com, Airbnb, Trip.com, Agoda, Expedia, VRBO or Hotels.com. The connection is tested when you save it, then availability and prices are sent on schedule.
           </p>
         </div>
         <div className="actions">
@@ -131,7 +128,7 @@ export default async function ChannelsPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Channel snapshot</div>
+        <h2 className="section-title">Channel snapshot</h2>
         <Card padding="default">
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2">
           {TOP_CHANNELS.map((c) => {
@@ -165,11 +162,11 @@ export default async function ChannelsPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Connections</div>
+        <h2 className="section-title">Connections</h2>
         {villas.length === 0 ? (
           <EmptyState
             title="No villas yet"
-            description="Add villas in /development-os/projects before connecting channels."
+            description="Add villas to a project before connecting channels."
             action={<HandoffBadge tone="warn">No villas to connect</HandoffBadge>}
           />
         ) : (

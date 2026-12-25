@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import {
   Kpi,
   SectionHeading,
@@ -133,16 +134,12 @@ export default async function AiHubPage() {
             ? `AI assistants · ${agents.length} agents · ${liveCount} live`
             : "AI assistants"
         }
-        title={
-          <>
-            One quiet team. <em>{agents.length}</em> specialists. One audit log.
-          </>
-        }
+        title="AI assistants"
         subtitle="Every agent reads the same data, writes to the same audit, hits the same per-tenant budget. Read-only allowlists, refusal on closed periods, escalation paths declared up front."
         actions={<HubHeaderActions agents={chatAgents} />}
       />
 
-      <div className="grid grid-cols-5 gap-3 mb-[18px]">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-[18px]">
         <Kpi
           label="Agents · live"
           value={kpis ? String(liveCount) : "—"}
@@ -181,7 +178,7 @@ export default async function AiHubPage() {
       </h2>
       <Card padding="none" overflowHidden className="mb-[18px]">
         {inbox.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No agent suggestions yet. The inbox populates the first time any
             enabled agent files a run requiring operator review.
           </p>
@@ -237,7 +234,7 @@ export default async function AiHubPage() {
       </h2>
       <Card padding="none" overflowHidden>
         {runs.length === 0 ? (
-          <p className="p-5 text-[13px] text-ink-3 italic m-0">
+          <p className="empty-note">
             No agent runs yet. The audit log captures every invocation
             (status, latency, tokens, cost) — first row lands the moment an
             agent fires.
@@ -277,7 +274,7 @@ export default async function AiHubPage() {
                     ) : r.status === "requires_review" ? (
                       <HandoffBadge tone="warn">Review</HandoffBadge>
                     ) : (
-                      <HandoffBadge>{r.status}</HandoffBadge>
+                      <HandoffBadge>{humanize(r.status)}</HandoffBadge>
                     )}
                   </td>
                   <td className="num">{fmtDuration(r.durationMs)}</td>

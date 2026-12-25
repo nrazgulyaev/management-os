@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { HandoffBadge } from "@/components/dashboard/primitives";
@@ -52,7 +53,7 @@ export default async function AutomationPage() {
       <DbStatusNotice />
 
       <div>
-        <div className="label mb-2.5">Rules</div>
+        <h2 className="section-title">Rules</h2>
         {rules.length === 0 ? (
           <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
             No rules yet — click &quot;Seed default rules&quot; to install Arconique's standard
@@ -86,11 +87,11 @@ export default async function AutomationPage() {
                     {r.dueOffsetMinutes >= 0 ? `+${r.dueOffsetMinutes}` : r.dueOffsetMinutes} min
                   </TD>
                   <TD>
-                    <HandoffBadge tone="soft">{r.priority}</HandoffBadge>
+                    <HandoffBadge tone="soft">{humanize(r.priority)}</HandoffBadge>
                   </TD>
                   <TD>
                     <HandoffBadge tone={r.status === "active" ? "ok" : "soft"}>
-                      {r.status}
+                      {humanize(r.status)}
                     </HandoffBadge>
                   </TD>
                 </TR>
@@ -101,7 +102,7 @@ export default async function AutomationPage() {
       </div>
 
       <div>
-        <div className="label mb-2.5">Recent runs</div>
+        <h2 className="section-title">Recent runs</h2>
         {runs.length === 0 ? (
           <p className="text-sm text-ink-tertiary">No automation runs yet.</p>
         ) : (
@@ -134,7 +135,7 @@ export default async function AutomationPage() {
                             : "danger"
                       }
                     >
-                      {r.runStatus}
+                      {humanize(r.runStatus)}
                     </HandoffBadge>
                   </TD>
                   <TD className="font-mono text-xs">{r.taskCode ?? "—"}</TD>

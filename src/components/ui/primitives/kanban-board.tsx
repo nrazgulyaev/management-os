@@ -136,7 +136,7 @@ export function KanbanBoard({
             </header>
             <div className="flex flex-col gap-2 min-h-[40px]">
               {colCards.length === 0 ? (
-                <div className="text-xs text-ink-tertiary italic px-2 py-3 text-center">
+                <div className="text-xs text-ink-tertiary px-2 py-3 text-center">
                   {emptyColumnLabel}
                 </div>
               ) : (

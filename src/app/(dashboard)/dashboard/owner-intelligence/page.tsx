@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { TableEmpty } from "@/components/ui/table-empty";
@@ -224,18 +225,15 @@ export default async function OwnerIntelligenceHub() {
             Insights <em className="text-terra italic">· {activeInsights} active</em>
           </h1>
           <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Why your villa earned what it did — health snapshots, occupancy, and
-            review signals, scored into retention risk per villa. The owner-side
-            projection only ever sees the owner-safe shape; guest contact info
-            and access secrets stay internal.
+            Why each villa earned what it did, and which owners may be unhappy. Owners never see guest contacts.
           </p>
         </div>
         <div className="actions">
           <Link href="/dashboard/owner-intelligence/rebuild" className="btn btn-secondary btn-sm">
-            Rebuild events →
+            Rebuild events
           </Link>
           <Link href="/dashboard/owner-intelligence/health" className="btn btn-accent btn-sm">
-            Health reports →
+            Health reports
           </Link>
         </div>
       </div>
@@ -289,7 +287,7 @@ export default async function OwnerIntelligenceHub() {
           </div>
           <div className="mt-3.5 flex flex-col gap-2.5">
             {activeInsights === 0 ? (
-              <p className="text-[13px] text-ink-3 italic">
+              <p className="empty-note">
                 No insights yet — generate health snapshots to surface signals.
               </p>
             ) : (
@@ -317,7 +315,7 @@ export default async function OwnerIntelligenceHub() {
           </div>
           <div className="mt-3.5 flex flex-col gap-[7px]">
             {ownersByRisk.length === 0 ? (
-              <p className="text-[13px] text-ink-3 italic">
+              <p className="empty-note">
                 No owners yet — add them in the Owners cabinet.
               </p>
             ) : (
@@ -389,7 +387,7 @@ export default async function OwnerIntelligenceHub() {
           <h3 className="display-sm">Health score · per villa</h3>
           <div className="label mt-1">Top {barVillas.length} by score</div>
           {barVillas.length === 0 ? (
-            <p className="text-[13px] text-ink-3 italic mt-4">No snapshots yet.</p>
+            <p className="empty-note mt-4">No snapshots yet.</p>
           ) : (
             <>
               <div className="mt-3.5 flex items-end gap-1.5 h-[140px]">
@@ -455,7 +453,7 @@ export default async function OwnerIntelligenceHub() {
                     <td className="text-[12px] text-ink-3">{v?.project ?? "—"}</td>
                     <td>
                       <span className="inline-flex items-center gap-2">
-                        <Badge tone={st?.tone ?? "neutral"}>{s.healthStatus}</Badge>
+                        <Badge tone={st?.tone ?? "neutral"}>{humanize(s.healthStatus)}</Badge>
                         <span className="mono text-[11px] text-ink-3">
                           {score !== null ? `${score.toFixed(0)}/100` : "—"}
                         </span>

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { Card, Kpi } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -59,7 +60,7 @@ export default async function NotificationPreferencesPage() {
       <div className="card card-pad mb-[18px]">
         <div className="gs-card-h">
           <h3>Your preference</h3>
-          <span className="meta">CHANNEL + QUIET HOURS</span>
+          <span className="meta">Channel and quiet hours</span>
         </div>
         <SelfPreferenceForm />
       </div>
@@ -83,9 +84,7 @@ export default async function NotificationPreferencesPage() {
           <tbody>
             {rows.length === 0 ? (
               <TableEmpty colSpan={canManage ? 6 : 5}>
-                No preferences configured yet. Defaults apply: in-app channel
-                always on, external channels off until Resend / Twilio env is
-                set and dry-run is off.
+                No preferences yet. Messages in the app are always on; other channels are off.
               </TableEmpty>
             ) : (
               rows.map((p) => (
@@ -102,7 +101,7 @@ export default async function NotificationPreferencesPage() {
                     )}
                   </td>
                   <td>
-                    <span className="badge">{p.channel}</span>
+                    <span className="badge">{humanize(p.channel)}</span>
                   </td>
                   <td className="mono text-[11px]">{p.templateKey}</td>
                   <td>
