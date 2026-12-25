@@ -4,12 +4,13 @@ import * as React from "react";
 import { SavedViewsBar, ALL_VIEW_ID } from "@/components/crm/saved-views-bar";
 import { freeVillasAction, undoCalendarChangeAction } from "@/features/calendar/actions";
 import type { BoardData, BoardStay } from "@/features/calendar/board-types";
+import { READY_DOT_LABEL, type ReadyDot } from "@/features/readiness/lifecycle";
 import type { UndoOffer } from "@/features/calendar/changes";
 import type { FilterCondition } from "@/features/crm/saved-views/filter-types";
 import type { SavedViewListItem } from "@/features/crm/saved-views/services";
 import { BoardGrid, type GridHandle } from "./board-grid";
 import { BoardPhone } from "./board-phone";
-import { addDaysIso, filterVillas, NO_FILTERS, plural, staysByVilla, type Filters, type Selection } from "./board-math";
+import { addDaysIso, filterVillas, groupVillas, NO_FILTERS, plural, staysByVilla, type Filters, type Selection } from "./board-math";
 import { MoveModal } from "./move-modal";
 import { NightsPanel } from "./nights-panel";
 import { StayPanel, type MoveTarget } from "./stay-panel";
@@ -35,6 +36,9 @@ function usePhone(guess: boolean) {
     () => guess,
   );
 }
+
+const FOLDED_KEY = "calendar.folded";
+const DOTS: ReadyDot[] = ["ready", "cleaning", "not_ready", "guest"];
 
 type Free = { from: string; to: string };
 
@@ -72,6 +76,30 @@ export function CalendarBoard({
 
   const byVilla = React.useMemo(() => staysByVilla(store.stays), [store]);
   const shown = React.useMemo(() => filterVillas(store.villas, store.stays, filters, freeIds), [store, filters, freeIds]);
+  const [folded, setFolded] = React.useState<ReadonlySet<string>>(new Set());
+  // Folded projects stay folded on this device.
+  React.useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]");
+      if (Array.isArray(saved) && saved.length > 0) setFolded(new Set(saved.map(String)));
+    } catch {
+      // Nothing saved, or storage is closed: everything is unfolded.
+    }
+  }, []);
+  const { rows, groups } = React.useMemo(() => groupVillas(shown, folded), [shown, folded]);
+  const fold = (projectId: string) => {
+    const next = new Set(folded);
+    if (!next.delete(projectId)) next.add(projectId);
+    setFolded(next);
+    setSelection(null);
+    setEditing(false);
+    try {
+      localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]));
+    } catch {
+      // It still folds until the page is closed.
+    }
+  };
+  const tracked = store.villas.some((v) => v.ready);
   const projects = React.useMemo(() => [...new Map(store.villas.map((v) => [v.projectId, v.project]))], [store]);
 
   const set = (patch: Partial<Filters>) => {
@@ -193,6 +221,16 @@ export function CalendarBoard({
       <div className="lc-bar" aria-live="polite">
         <span>
           {filters.channel ? `Prices as sent to ${channels.find((c) => c.key === filters.channel)?.name ?? "the channel"}.` : "Prices for direct bookings."}{" "}
+          {tracked && (
+            <span className="lc-legend">
+              {DOTS.map((d) => (
+                <span key={d}>
+                  <i className="lc-dot" data-ready={d} aria-hidden />
+                  {READY_DOT_LABEL[d]}
+                </span>
+              ))}
+            </span>
+          )}{" "}
           {board.loading && "Loading…"}
           {note && <strong className={note.bad ? "text-danger" : undefined}>{note.text}</strong>}
         </span>
@@ -229,12 +267,13 @@ export function CalendarBoard({
           }}
         >
           {phone ? (
-            <BoardPhone {...{ store, byVilla, start, end, filters, selection }} villas={shown} today={initial.today} onNeed={need} onSelect={select} onOpenStay={open} />
+            <BoardPhone {...{ store, byVilla, start, end, filters, selection, groups }} onFold={fold} villas={rows} today={initial.today} onNeed={need} onSelect={select} onOpenStay={open} />
           ) : (
             <BoardGrid
               ref={grid}
-              {...{ store, byVilla, start, totalDays, filters, selection }}
-              villas={shown}
+              {...{ store, byVilla, start, totalDays, filters, selection, groups }}
+              onFold={fold}
+              villas={rows}
               today={initial.today}
               canMove={can.book}
               onNeed={need}

@@ -13,6 +13,8 @@ export interface ListingCardValues {
   checkInFrom: string | null;
   checkOutUntil: string | null;
   cancellationPolicy: string | null;
+  freeCancelDays: number | null;
+  driverAddress: string | null;
 }
 
 /** What a card must have before the villa is sold. */

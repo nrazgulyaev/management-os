@@ -36,7 +36,6 @@
     "src/features/owner-intelligence/calendar-services.ts",
     "src/features/owner-portal/generate-bundle.ts",
     "src/features/owner-portal/get-calendar.ts",
-    "src/features/owner-portal/get-home.ts",
     "src/features/owner-portal/get-owner-insights.ts",
     "src/features/owner-portal/get-pool-state.ts",
     "src/features/owner-portal/get-settings.ts",

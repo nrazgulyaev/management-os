@@ -30,7 +30,7 @@ export default async function BookingHoldPage({
     <HoldShell ctx={ctx} token={token}>
       <div className="flex flex-col gap-5">
         <Heading eyebrow={t.details.eyebrow} title={t.details.title(view.villaName)} body={view.payUntil ? t.details.held(formatMoment(view.payUntil, lang)) : undefined} />
-        <StaySummary lang={lang} villa={view.villaName} stay={{ ...view, totalMinor: view.totalMinor }} price={ctx.price} />
+        <StaySummary lang={lang} villa={view.villaName} stay={{ ...view, totalMinor: view.totalMinor }} price={ctx.price} terms={ctx.terms} />
         <Card title={t.details.eyebrow}>
           <CheckoutForm lang={lang} online={online !== null} brandName={ctx.name} token={token} holdCode={ctx.hold.holdCode} defaultGuestCount={view.guests} />
         </Card>

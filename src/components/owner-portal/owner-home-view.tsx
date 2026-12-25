@@ -23,6 +23,8 @@ const CARD: React.CSSProperties = {
 };
 const MUTED = "var(--t-ink-4, #706355)";
 const SERIF = "tx-serif";
+/** Booked money: striped, so it is not told apart by colour alone. */
+const BOOKED_FILL = "repeating-linear-gradient(135deg, var(--t-second-weak, #E4F1E9) 0 5px, #A9C9B6 5px 8px)";
 
 function fmtDay(iso: string): string {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -46,8 +48,11 @@ export function OwnerHomeView({
 }) {
   const monthly = home.monthlyNet ?? [];
   const stats = home.stats ?? null;
-  const maxNet = Math.max(1, ...monthly.map((m) => m.netUsd));
-  const hasChart = monthly.some((m) => m.netUsd > 0);
+  const maxNet = Math.max(1, ...monthly.map((m) => Math.max(0, m.netUsd) + (m.bookedUsd ?? 0)));
+  const hasBooked = monthly.some((m) => (m.bookedUsd ?? 0) > 0);
+  const hasChart = hasBooked || monthly.some((m) => m.netUsd > 0);
+  const barText = (m: (typeof monthly)[number]) =>
+    [m.netUsd > 0 || !m.bookedUsd ? fmtUsd(m.netUsd) : null, m.bookedUsd ? `${fmtUsd(m.bookedUsd)} booked` : null].filter(Boolean).join(" and ");
   const upcomingCount = home.upcoming.length;
 
   const narrative = home.pendingStatement ? (
@@ -218,7 +223,7 @@ export function OwnerHomeView({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className={SERIF} style={{ margin: 0, fontSize: 22 }}>Net to you by month</h2>
-                <div style={{ fontSize: 12.5, color: MUTED, marginTop: 2 }}>Last 12 months of statements</div>
+                <div style={{ fontSize: 12.5, color: MUTED, marginTop: 2 }}>{hasBooked ? "Last 12 months of statements, and what is already booked" : "Last 12 months of statements"}</div>
               </div>
               <Link href="/owner/revenue" className="inline-flex items-center min-h-[44px] text-[13px] hover:underline" style={{ color: "var(--t-accent)" }}>
                 Revenue
@@ -228,22 +233,28 @@ export function OwnerHomeView({
               <>
                 <div
                   role="img"
-                  aria-label={`Net to you by month: ${monthly.map((m) => `${m.label} ${fmtUsd(m.netUsd)}`).join(", ")}`}
+                  aria-label={`Net to you by month: ${monthly.map((m) => `${m.label} ${barText(m)}`).join(", ")}`}
                   className="flex items-end gap-1.5 mt-4"
                   style={{ height: 150 }}
                 >
                   {monthly.map((m, i) => {
                     const last = i === latestIdx;
+                    const booked = m.bookedUsd ?? 0;
                     return (
-                      <div key={m.monthIso} className="flex-1 min-w-0 flex flex-col items-center justify-end h-full">
-                        <div
-                          className="w-full"
-                          style={{
-                            height: Math.max(4, (Math.max(0, m.netUsd) / maxNet) * 140),
-                            borderRadius: 8,
-                            background: m.netUsd > 0 ? (last ? "var(--t-accent-fill, #C4583C)" : "var(--t-accent-soft, #EBC3B5)") : "var(--t-line, #E9DFCF)",
-                          }}
-                        />
+                      <div key={m.monthIso} title={`${m.label}: ${barText(m)}`} className="flex-1 min-w-0 flex flex-col items-center justify-end gap-0.5 h-full">
+                        {booked > 0 && (
+                          <div className="w-full" style={{ height: Math.max(4, (booked / maxNet) * 138), borderRadius: 8, background: BOOKED_FILL }} />
+                        )}
+                        {(m.netUsd > 0 || booked === 0) && (
+                          <div
+                            className="w-full"
+                            style={{
+                              height: Math.max(4, (Math.max(0, m.netUsd) / maxNet) * 140),
+                              borderRadius: 8,
+                              background: m.netUsd > 0 ? (last ? "var(--t-accent-fill, #C4583C)" : "var(--t-accent-soft, #EBC3B5)") : "var(--t-line, #E9DFCF)",
+                            }}
+                          />
+                        )}
                       </div>
                     );
                   })}
@@ -253,6 +264,14 @@ export function OwnerHomeView({
                     <span key={m.monthIso} className="flex-1 min-w-0 text-center overflow-hidden">{m.label.slice(0, 1)}</span>
                   ))}
                 </div>
+                {hasBooked && (
+                  <p className="flex items-start gap-2" style={{ margin: "12px 0 0", fontSize: 12.5, lineHeight: 1.45, color: MUTED }}>
+                    <span aria-hidden="true" className="shrink-0" style={{ width: 14, height: 14, marginTop: 2, borderRadius: 4, background: BOOKED_FILL }} />
+                    <span>
+                      Booked, no statement yet: your share after the management fee, before booking-site fees, tax, reserve and costs. It changes when bookings change.
+                    </span>
+                  </p>
+                )}
               </>
             ) : (
               <div className="mt-4">

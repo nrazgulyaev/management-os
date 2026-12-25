@@ -30,6 +30,9 @@ export const DEMO_STAY = {
     network: "Enso-Villa-S5",
     password: "demo-bali-2026",
   },
+  coordinates: { lat: -8.6623, lng: 115.1401 },
+  driverAddress: "Jalan Pantai Berawa, Canggu, Kuta Utara, Badung",
+  phone: "+62 000 0000 0000",
   driverPhrase: {
     en: "Please take me to Enso Villa S5, Jalan Pantai Berawa, Canggu.",
     id: "Mohon antar saya ke Enso Villa S5, Jalan Pantai Berawa, Canggu.",

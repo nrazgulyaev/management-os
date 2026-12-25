@@ -192,6 +192,10 @@ export const villaListingProfiles = pgTable("villa_listing_profiles", {
   checkInFrom: time("check_in_from"),
   checkOutUntil: time("check_out_until"),
   cancellationPolicy: text("cancellation_policy"),
+  /** Migration 0259. Days before check-in until which cancelling is free; null = not promised. */
+  freeCancelDays: integer("free_cancel_days"),
+  /** The address as a local driver reads it, in Indonesian. */
+  driverAddress: text("driver_address"),
   updatedBy: person("updated_by"),
   createdAt: at("created_at").notNull().defaultNow(),
   updatedAt: at("updated_at").notNull().defaultNow(),

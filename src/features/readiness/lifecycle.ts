@@ -16,6 +16,28 @@ export const READINESS_STATUSES = [
 
 export type ReadinessStatus = (typeof READINESS_STATUSES)[number];
 
+/** The state as a dot beside a villa. Null = nobody tracks it, so nothing is claimed. */
+export type ReadyDot = "ready" | "cleaning" | "not_ready" | "guest";
+export const READY_DOT_LABEL: Record<ReadyDot, string> = { ready: "Ready", cleaning: "Being cleaned", not_ready: "Not ready", guest: "Guest in the villa" };
+
+export function readyDot(status: string | null | undefined): ReadyDot | null {
+  switch (status) {
+    case "ready":
+      return "ready";
+    case "cleaning":
+    case "inspection":
+      return "cleaning";
+    case "dirty":
+    case "maintenance_block":
+    case "out_of_order":
+      return "not_ready";
+    case "occupied":
+      return "guest";
+    default:
+      return null;
+  }
+}
+
 /**
  * Map an operation-task lifecycle event to the implied readiness state.
  * Only the safe / unambiguous mappings are wired — maintenance and

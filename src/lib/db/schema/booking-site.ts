@@ -16,6 +16,8 @@ export const orgBookingSites = pgTable("org_booking_sites", {
   contactWhatsapp: text("contact_whatsapp"),
   indexing: boolean("indexing").notNull().default(false),
   villaIds: uuid("villa_ids").array().notNull().default([]),
+  /** Migration 0259. Days before check-in by which the rest is due; null = agreed with the team. */
+  balanceDueDays: integer("balance_due_days"),
   updatedBy: uuid("updated_by").references(() => appUsers.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

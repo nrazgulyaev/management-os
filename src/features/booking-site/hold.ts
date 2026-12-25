@@ -12,7 +12,7 @@ import { releaseInternalHoldBlockForDirectHold } from "@/features/direct-booking
 import { handleCreateHold, type SiteHoldRules } from "@/features/direct-booking/public-api";
 import { checkAndRecordRateLimit, updateHoldStatus } from "@/features/direct-booking/services";
 import { hashPublicIp } from "@/features/direct-booking/token";
-import { offerEndsAt, stayProblem, type CouponProblem } from "./pure";
+import { offerEndsAt, stayProblem, stayTerms, type CouponProblem } from "./pure";
 import { applyCoupon, findCoupon, findOffer, fits, loadVillas, offerState, SITE_CHANNEL, type PublicSite } from "./services";
 
 export type BookProblem = "unavailable" | "rate_limited" | "offer_over" | "offer_busy" | "failed" | `coupon_${CouponProblem}`;
@@ -51,10 +51,11 @@ export async function createSiteHold(
     coupon = await findCoupon(site.organizationId, code);
     if (!coupon) return no("coupon_unknown");
   }
+  const terms = stayTerms({ ...villa, balanceDueDays: site.balanceDueDays }, input.checkIn, baliDate());
   return create(input, who, {
     organizationId: site.organizationId,
     price: async (tx, listMinor, currency) => {
-      if (!coupon) return { totalMinor: listMinor };
+      if (!coupon) return { totalMinor: listMinor, snapshot: { terms } };
       // One company code, many villas: the count and the insert happen one at a time.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"booking-coupon:" + coupon.id}, 0))`);
       const [fresh] = rowsOf<{ active: boolean; max_uses: number | null }>(
@@ -68,7 +69,7 @@ export async function createSiteHold(
         totalMinor: listMinor,
       });
       if ("problem" in d) return { refuse: `coupon_${d.problem}` };
-      return { totalMinor: listMinor - d.discountMinor, couponId: coupon.id, snapshot: { discountMinor: d.discountMinor.toString(), couponCode: coupon.code } };
+      return { totalMinor: listMinor - d.discountMinor, couponId: coupon.id, snapshot: { terms, discountMinor: d.discountMinor.toString(), couponCode: coupon.code } };
     },
   });
 }
@@ -106,6 +107,7 @@ export async function createOfferHold(
   const [busy] = await db.select({ id: directBookingHolds.id }).from(directBookingHolds).where(liveHold);
   if (busy) return no("offer_busy");
 
+  const terms = stayTerms({ ...villa, balanceDueDays: site.balanceDueDays }, offer.checkIn, baliDate());
   const out = await create({ villaId: offer.villaId, checkIn: offer.checkIn, checkOut: offer.checkOut, guests: input.guests }, who, {
     organizationId: site.organizationId,
     ignoreStayLimits: true,
@@ -114,7 +116,7 @@ export async function createOfferHold(
       if (!o || (await offerState(tx, o)) !== "open" || o.currency !== currency) return { refuse: "offer_over" };
       const ends = offerEndsAt(o.expiresOn);
       const usual = new Date(Date.now() + 15 * 60_000);
-      return { totalMinor: o.priceMinor, offerId: o.id, expiresAt: ends < usual ? ends : usual, snapshot: { offer: true, listMinor: listMinor.toString() } };
+      return { totalMinor: o.priceMinor, offerId: o.id, expiresAt: ends < usual ? ends : usual, snapshot: { terms, offer: true, listMinor: listMinor.toString() } };
     },
   });
   if (out.ok) await recordAuditEvent({ organizationId: site.organizationId, actorUserId: null, action: "booking_site.offer.held", entityType: "booking_offer", entityId: offer.id });

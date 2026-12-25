@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ActionBar, SiteShell } from "@/components/booking-site/site-shell";
 import { Photo } from "@/components/booking-site/photo";
 import { ShareButton } from "@/components/booking-site/share-button";
+import { CancelLine } from "@/components/booking-site/hold-shell";
 import { StayCalendar } from "@/components/booking-site/calendar";
 import { requireDb } from "@/lib/db/client";
 import { baliDate } from "@/features/availability/villa-availability";
@@ -11,7 +12,7 @@ import { bookStayAction } from "@/features/booking-site/guest-actions";
 import { couponAttemptAllowed } from "@/features/booking-site/hold";
 import { siteText } from "@/features/booking-site/i18n";
 import { first, jsonLd, langUrl, siteBrand, siteMetadata } from "@/features/booking-site/page-helpers";
-import { formatDay, formatMoney, isIsoDate, stayProblem, type CouponProblem } from "@/features/booking-site/pure";
+import { formatDay, formatMoney, isIsoDate, stayProblem, stayTerms, type CouponProblem } from "@/features/booking-site/pure";
 import { applyCoupon, findCoupon, fits, getPublicSite, loadVillas, normalizeCode, payPreview, quoteVillas, siteLang } from "@/features/booking-site/services";
 import { tripText } from "@/features/booking-site/trip-text";
 
@@ -92,6 +93,7 @@ export default async function SiteVillaPage(props: Props) {
   }
   const total = stay ? stay.totalMinor - discount : 0n;
   const pay = stay ? await payPreview(site.organizationId, total, stay.currency) : null;
+  const terms = stay ? stayTerms({ ...villa, balanceDueDays: site.balanceDueDays }, checkIn!, today) : null;
   const money = (m: bigint) => formatMoney(m, stay!.currency, lang);
 
   const why = problem
@@ -225,7 +227,7 @@ export default async function SiteVillaPage(props: Props) {
               {villa.houseRules && <p className="whitespace-pre-line break-words text-sm text-ink-secondary">{villa.houseRules}</p>}
               <p className="text-sm text-ink-secondary">
                 {t.villa.cancellation}: {villa.cancellationPolicy ? `${t.villa.policy[villa.cancellationPolicy]}. ` : ""}
-                {t.villa.askPolicy}
+                {villa.cancellationPolicy !== "non_refundable" && (villa.freeCancelDays === null ? t.villa.askPolicy : t.villa.freeCancelDays(villa.freeCancelDays))}
               </p>
             </section>
             <section id="dates" className="flex scroll-mt-4 flex-col gap-3">
@@ -318,6 +320,7 @@ export default async function SiteVillaPage(props: Props) {
                   <span>{t.villa.total}</span>
                   <span className="text-right">{money(total)}</span>
                 </p>
+                <CancelLine terms={terms} lang={lang} />
                 {pay && (
                   <>
                     <p className="flex justify-between gap-3">
@@ -326,7 +329,7 @@ export default async function SiteVillaPage(props: Props) {
                     </p>
                     {pay.laterMinor > 0n && (
                       <p className="flex justify-between gap-3 text-ink-tertiary">
-                        <span>{t.villa.payLater}</span>
+                        <span>{terms?.balanceDueOn ? t.villa.payLaterBy(formatDay(terms.balanceDueOn, lang)) : t.villa.payLater}</span>
                         <span>{money(pay.laterMinor)}</span>
                       </p>
                     )}

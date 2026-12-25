@@ -1,5 +1,7 @@
 /** Shapes of the working calendar, shared by the server and the browser. Pure. */
 
+import type { ReadyDot } from "@/features/readiness/lifecycle";
+
 export const FLAG = {
   /** Closed for sale by hand. */
   closed: 1,
@@ -23,6 +25,8 @@ export interface BoardVilla {
   currency: string | null;
   /** Platforms that receive changes of this villa by themselves. */
   liveOn: string[];
+  /** Is the villa ready right now. Null or absent = not tracked. */
+  ready?: ReadyDot | null;
 }
 
 /** One entry per night of the requested window. */

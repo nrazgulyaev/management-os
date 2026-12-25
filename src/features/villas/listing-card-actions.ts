@@ -27,7 +27,9 @@ const schema = z.object({
   houseRules: text(5_000),
   checkInFrom: time,
   checkOutUntil: time,
-  cancellationPolicy: text(2_000),
+  cancellationPolicy: z.union([z.literal("").transform(() => null), z.enum(["flexible", "moderate", "firm", "strict", "non_refundable"])]),
+  freeCancelDays: z.union([z.literal("").transform(() => null), z.coerce.number().int().min(0).max(365)]),
+  driverAddress: text(400),
 });
 
 const LABELS: Record<string, string> = {
@@ -41,6 +43,8 @@ const LABELS: Record<string, string> = {
   checkInFrom: "Check-in time",
   checkOutUntil: "Check-out time",
   cancellationPolicy: "Cancellation policy",
+  freeCancelDays: "Free cancellation, days before check-in",
+  driverAddress: "Address for a driver",
 };
 
 export async function saveListingCardAction(
