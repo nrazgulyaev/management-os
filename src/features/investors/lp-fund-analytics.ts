@@ -21,10 +21,10 @@
  *       distribution received → positive (cash returns to the LP)
  *       residual NAV today    → positive terminal (unrealised value)
  *
- * This is deliberately distinct from the wallet-perspective
- * `getMyIRR` in src/lib/investor-portal/queries.ts (which dates off
- * wallet_transactions). Here we read the canonical LP cashflow source:
- * capital_drawdowns (calls) + distribution_allocations (distributions).
+ * The canonical LP cashflow source is capital_drawdowns (calls) +
+ * distribution_allocations (distributions). `getMyIRR` in
+ * src/lib/investor-portal/queries.ts runs the same calculation for a
+ * single commitment.
  */
 
 import { computeXIRR, type CashFlow } from "./irr-tracker";
@@ -47,8 +47,8 @@ export interface LpFundAnalyticsInput {
   cashflows: DatedCashflowMinor[];
   /**
    * Residual unrealised value attributable to the LP today, USD MINOR.
-   * For a development fund this is the LP's residual wallet balance
-   * (cash already attributed but not yet withdrawn). Defaults to 0n.
+   * This is the sum of `commitmentResidual` over the LP's commitments.
+   * Defaults to 0n.
    */
   residualNavMinor?: bigint;
   /** Date the residual NAV is measured. Defaults to "today". */
@@ -95,6 +95,52 @@ export interface LpFundAnalytics {
 
   /** The dated flows actually fed to XIRR (for transparency / tooltip). */
   flowCount: number;
+}
+
+/** One commitment, as far as its value today is concerned. */
+export interface CommitmentPosition {
+  status: string;
+  /** The LP's part of the latest project valuation; null when never valued. */
+  navShareMinor: bigint | null;
+  /** Date of that valuation (YYYY-MM-DD). */
+  navDate: string | null;
+  cashflows: DatedCashflowMinor[];
+  /** The part of the distributions that returned capital. */
+  capitalReturnedMinor: bigint;
+}
+
+export interface CommitmentResidual {
+  valueMinor: bigint;
+  /** Money moved after the valuation: calls add, distributions subtract. */
+  movedSinceMinor: bigint;
+  basis: "valuation" | "cost" | "closed";
+}
+
+/**
+ * What a commitment is worth today.
+ *
+ * The latest valuation is carried forward: money paid out after it is no
+ * longer in the project, so counting both would count it twice. Without a
+ * valuation the capital still in the project is carried at cost.
+ *
+ * The wallet balance must not be added: it holds the same paid-in capital
+ * and the same distributions.
+ */
+export function commitmentResidual(p: CommitmentPosition): CommitmentResidual {
+  if (p.status === "closed" || p.status === "cancelled") {
+    return { valueMinor: 0n, movedSinceMinor: 0n, basis: "closed" };
+  }
+  const floor = (v: bigint) => (v > 0n ? v : 0n);
+  if (p.navShareMinor === null || p.navDate === null) {
+    const paidIn = sumAbs(p.cashflows, "call");
+    return { valueMinor: floor(paidIn - p.capitalReturnedMinor), movedSinceMinor: 0n, basis: "cost" };
+  }
+  const navDate = p.navDate;
+  // Calls are negative for the LP and add to the project, hence the minus.
+  const movedSinceMinor = -p.cashflows
+    .filter((f) => f.date > navDate)
+    .reduce((acc, f) => acc + f.amountMinor, 0n);
+  return { valueMinor: floor(p.navShareMinor + movedSinceMinor), movedSinceMinor, basis: "valuation" };
 }
 
 const sumAbs = (flows: DatedCashflowMinor[], kind: DatedCashflowMinor["kind"]): bigint =>

@@ -137,8 +137,8 @@ export default async function CommitmentDetailPage({
           label="In wallet"
           value={formatUsdMinor(BigInt(commitment.walletAvailableUsdMinor))}
           hint={
-            irr.irrAnnualized !== null
-              ? `IRR ${(irr.irrAnnualized * 100).toFixed(1)}%`
+            irr !== null
+              ? `Net IRR ${(irr * 100).toFixed(1)}% a year`
               : "IRR pending"
           }
         />
