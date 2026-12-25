@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { getDb, requireDb, rowsOf } from "@/lib/db/client";
 import { bookingThreadSql } from "@/features/guest-journey/services";
 import { DEFAULT_CHECK_IN, DEFAULT_CHECK_OUT } from "@/features/guest-journey/rules-pure";
-import { ASK_AGAIN_HOURS, ASKED_EVENT, fitsStay, TOLD_EVENT, type Side, type SideState, type StayTimes } from "./stay-times-pure";
+import { arrivalInstant, ASK_AGAIN_HOURS, ASKED_EVENT, fitsStay, TOLD_EVENT, type Side, type SideState, type StayTimes } from "./stay-times-pure";
 
 const uuids = (ids: string[]) => sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `);
 /** Booking `b` has a guest page that still opens. */
@@ -59,7 +59,7 @@ export async function loadStayTimes(organizationId: string, bookingIds: string[]
 }
 
 /** A time read from a guest's message. The same message never counts twice. */
-export async function recordToldTime(organizationId: string, bookingId: string, side: Side, at: Date, quote: string, messageId: string | null): Promise<boolean> {
+export async function recordToldTime(organizationId: string, bookingId: string, side: Side, at: Date, quote: string | null, messageId: string | null): Promise<boolean> {
   const rows = rowsOf(
     await requireDb().execute(sql`
       insert into booking_stay_events (organization_id, booking_id, event_type, event_at, notes, source_message_id)
@@ -107,3 +107,13 @@ export async function wasAsked(bookingId: string): Promise<boolean> {
 /** Does the company read times out of every guest message? */
 export const readsStayTimes = async (organizationId: string): Promise<boolean> =>
   rowsOf(await requireDb().execute(sql`select 1 from org_messaging_settings where organization_id = ${organizationId} and read_stay_times`)).length > 0;
+
+/** The guest picked "HH:MM" (Bali) in the online check-in. The company is the caller's to prove. */
+export async function recordChosenArrival(organizationId: string, bookingId: string, checkIn: string, time: string): Promise<void> {
+  const at = arrivalInstant(checkIn, time);
+  if (!at) return;
+  const known = (await loadStayTimes(organizationId, [bookingId]))[bookingId]?.arrival.at;
+  // Saving the form again is not news.
+  if (known && Date.parse(known) === at.getTime()) return;
+  await recordToldTime(organizationId, bookingId, "arrival", at, null, null);
+}

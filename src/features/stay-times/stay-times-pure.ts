@@ -90,6 +90,12 @@ function quoteNames(quote: string, hour: number, minute: number): boolean {
 const instant = (date: string, time: string) => new Date(`${date}T${time}:00+08:00`);
 const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
+/** "HH:MM" on the arrival date; before 06:00 it is the night that follows. Null = not a time. */
+export function arrivalInstant(checkIn: string, time: string): Date | null {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+  return instant(time < "06:00" ? nextDay(checkIn) : checkIn, time);
+}
+
 /** What the AI found, kept only where the guest's own words bear it out. Null = no usable answer came. */
 export function parseReading(raw: string, message: string, dates: StayDates): Reading | null {
   let parsed: unknown;

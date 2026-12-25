@@ -11,6 +11,7 @@ import * as React from "react";
 import Link from "next/link";
 import { FilterBar, type FilterDef } from "@/components/dashboard/filter-bar";
 import { StateDot, VillaThumb, type Tone } from "@/components/dashboard/work-page";
+import { StayTime, type StayTimeVM } from "@/components/stay-times/stay-time";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toCsv } from "@/lib/export/csv";
 import { nightsBetween, stayDay } from "@/lib/stay-dates";
@@ -31,6 +32,8 @@ export interface BookingRowVM {
   /** Null = this person does not see money. */
   grossUsdFormatted: string | null;
   status: string;
+  /** The arrival or departure hour, where one matters now. */
+  time?: StayTimeVM;
 }
 
 /** Rows shown before "Show more". */
@@ -246,7 +249,10 @@ export function BookingsListClient({
                       <ChannelMark channel={r.channelKey} name={channel.label} />
                       {channel.label}
                     </span>
-                    <StateDot tone={at.tone}>{at.label}</StateDot>
+                    <div className="state">
+                      <StateDot tone={at.tone}>{at.label}</StateDot>
+                      {r.time && <StayTime bookingId={r.id} guest={r.guestName ?? r.bookingCode} time={r.time} />}
+                    </div>
                     {r.grossUsdFormatted !== null && <span className="sum">{r.grossUsdFormatted}</span>}
                   </li>
                 );

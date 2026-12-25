@@ -5,8 +5,8 @@ import { getDb, rowsOf } from "@/lib/db/client";
 import { bookings } from "@/lib/db/schema/bookings";
 import { guestTip } from "./guest-tip-pure";
 
-/** Booking id to its one or two lines. A guest we know nothing about has no entry. */
-export async function listGuestTips(organizationId: string, bookingIds: string[]): Promise<Record<string, string[]>> {
+/** Booking id to its one or two lines. A guest we know nothing about has no entry. `time: false` where the page shows the arrival time itself. */
+export async function listGuestTips(organizationId: string, bookingIds: string[], opts: { time?: boolean } = {}): Promise<Record<string, string[]>> {
   const db = getDb();
   if (!db || bookingIds.length === 0) return {};
   const rows = rowsOf<{
@@ -75,7 +75,7 @@ export async function listGuestTips(organizationId: string, bookingIds: string[]
           dietary: r.dietary,
           mobility: r.mobility,
           request: r.request,
-          arrivalTime: r.arrival_time,
+          arrivalTime: opts.time === false ? null : r.arrival_time,
         }),
       ] as const)
       .filter(([, lines]) => lines.length > 0),

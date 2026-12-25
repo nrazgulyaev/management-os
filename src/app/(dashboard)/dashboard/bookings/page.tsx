@@ -15,6 +15,10 @@ import { BookingAddButton } from "@/components/bookings/booking-add-button";
 import { listVillas, getVillaById } from "@/features/villas/services";
 import { listBookingChannels } from "@/features/channels/services";
 import { listGuests } from "@/features/guests/services";
+import { requireOrgId } from "@/features/auth/require-org";
+import { stayTimeViews, type StayToShow } from "@/features/stay-times/view";
+import type { StayTimeVM } from "@/components/stay-times/stay-time";
+import { safeQuery } from "@/lib/development/safe-query";
 import { baliToday } from "@/lib/greeting";
 import { baliDate, nightsBetween, stayDay } from "@/lib/stay-dates";
 import { parseFilters } from "@/lib/url-state";
@@ -85,6 +89,25 @@ export default async function BookingsPage({
   const photos = await getVillaHeroUrls([...new Set([...timeline.map((v) => v.villaId), ...list.map((b) => b.villaId)])]).catch(
     (): Record<string, string> => ({}),
   );
+  // Arrivals to come and guests who leave today or tomorrow; the question is for the coming week.
+  const times = await safeQuery(
+    "bookings.stayTimes",
+    requireOrgId().then((org) =>
+      stayTimeViews(
+        org,
+        list.flatMap((b): StayToShow[] => {
+          if (["confirmed", "checked_in"].includes(b.status) && b.checkIn < today && b.checkOut >= today && nightsBetween(today, b.checkOut) <= 1) {
+            return [{ id: b.id, side: "departure", date: b.checkOut, mayAsk: true }];
+          }
+          if (["confirmed", "tentative"].includes(b.status) && b.checkIn >= today) {
+            return [{ id: b.id, side: "arrival", date: b.checkIn, mayAsk: b.status === "confirmed" && nightsBetween(today, b.checkIn) <= 7 }];
+          }
+          return [];
+        }),
+      ),
+    ),
+    {} as Record<string, StayTimeVM>,
+  );
   const next = list
     .filter((b) => b.checkIn >= today && ["confirmed", "tentative"].includes(b.status))
     .slice(0, 4);
@@ -152,7 +175,10 @@ export default async function BookingsPage({
                   <div className="shot" style={photo ? { backgroundImage: `url(${JSON.stringify(photo)})` } : undefined}>
                     <span className="glass">
                       <b>{b.villaCode}</b>
-                      <span>{ahead === 0 ? "today" : ahead === 1 ? "tomorrow" : stayDay(b.checkIn)}</span>
+                      <span>
+                        {ahead === 0 ? "today" : ahead === 1 ? "tomorrow" : stayDay(b.checkIn)}
+                        {times[b.id]?.known && ` ${times[b.id].text}`}
+                      </span>
                     </span>
                   </div>
                   <div className="body">
@@ -224,6 +250,7 @@ export default async function BookingsPage({
               nights: b.nights,
               grossUsdFormatted: seesMoney ? fmtUsd(b.grossUsdMinor) : null,
               status: b.status,
+              time: times[b.id],
             }))}
             initialActive={initialActive}
           />
