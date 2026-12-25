@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireInvestorSession } from "@/lib/investor-portal/session";
 import {
+  commitmentResidual,
   computeLpFundAnalytics,
   type DatedCashflowMinor,
   type LpFundAnalytics,
@@ -26,10 +27,12 @@ import {
  *   - Distributions IN   → distribution_allocations on COMPLETED
  *     distributions, dated by distributions.effective_date.
  *     Signed POSITIVE (cash returns to the LP).
- *   - Residual NAV       → the LP's residual wallet balance
- *     (available + hold) — cash already attributed to the LP but not
- *     yet withdrawn — used as the unrealised terminal value for
- *     TVPI / MOIC and the XIRR terminal inflow.
+ *   - Reinvested money   → wallet_reinvest_in on the receiving
+ *     commitment. It was already counted as a distribution, so putting
+ *     it to work again is a new contribution. Signed NEGATIVE.
+ *   - Residual NAV       → the LP's part of each project's latest
+ *     valuation (investor_nav_snapshots), by commitment size, carried
+ *     forward for money moved since. See `commitmentResidual`.
  *
  * No migration: every field already exists. No writes — pure analytics.
  */
@@ -62,13 +65,27 @@ export interface LpFundAnalyticsResult {
   callCount: number;
   /** Number of completed distributions in the series. */
   distributionCount: number;
+  /** Date of the latest project valuation used, null when none was. */
+  valuedAt: string | null;
+  /** Money moved after that valuation (calls add, distributions subtract). */
+  movedSinceValuationMinor: bigint;
+  /** True when some of the value is capital carried at cost. */
+  hasUnvalued: boolean;
+  /** The same position with the share worth 25% more and 25% less. */
+  sensitivity: { up: LpFundAnalytics; down: LpFundAnalytics };
 }
 
+const NO_ANALYTICS = computeLpFundAnalytics({ cashflows: [] });
+
 const EMPTY_RESULT: LpFundAnalyticsResult = {
-  analytics: computeLpFundAnalytics({ cashflows: [] }),
+  analytics: NO_ANALYTICS,
   computedAt: new Date().toISOString(),
   callCount: 0,
   distributionCount: 0,
+  valuedAt: null,
+  movedSinceValuationMinor: 0n,
+  hasUnvalued: false,
+  sensitivity: { up: NO_ANALYTICS, down: NO_ANALYTICS },
 };
 
 /**
@@ -78,86 +95,137 @@ const EMPTY_RESULT: LpFundAnalyticsResult = {
  */
 export async function loadLpFundAnalytics(input?: {
   targetIrr?: number;
+  /** Only this commitment; it must belong to the calling investor. */
+  commitmentId?: string;
 }): Promise<LpFundAnalyticsResult> {
   const session = await requireInvestorSession();
   const db = getDb();
   if (!db) return EMPTY_RESULT;
 
   const computedAt = new Date();
+  const only = input?.commitmentId
+    ? sql`AND cc.id = ${input.commitmentId}::uuid`
+    : sql``;
 
-  // 1) Capital calls OUT — received drawdowns, dated by received_at.
-  const callRows = await db.execute(sql`
-    SELECT
-      coalesce(d.received_at, d.requested_at) AS flow_date,
-      d.amount_usd_minor AS amount_minor
-    FROM capital_drawdowns d
-    JOIN capital_commitments cc ON cc.id = d.commitment_id
-    WHERE cc.investor_id = ${session.investorId}
-      AND d.status = 'received'
-    ORDER BY flow_date ASC
-  `);
+  const [callRows, distRows, positionRows] = await Promise.all([
+    // 1) Capital calls OUT — received drawdowns, dated by received_at, and
+    //    money reinvested from another commitment.
+    db.execute(sql`
+      SELECT cc.id AS commitment_id,
+             coalesce(d.received_at, d.requested_at) AS flow_date,
+             d.amount_usd_minor AS amount_minor
+        FROM capital_drawdowns d
+        JOIN capital_commitments cc ON cc.id = d.commitment_id
+       WHERE cc.investor_id = ${session.investorId}
+         AND d.status = 'received'
+         ${only}
+      UNION ALL
+      SELECT cc.id, wt.occurred_at, wt.amount_usd_minor
+        FROM wallet_transactions wt
+        JOIN capital_commitments cc ON cc.id = wt.commitment_id
+       WHERE cc.investor_id = ${session.investorId}
+         AND wt.transaction_type = 'wallet_reinvest_in'
+         ${only}
+    `),
+    // 2) Distributions IN — completed distributions, dated by effective_date,
+    //    using THIS investor's actual per-allocation share (exact cents).
+    db.execute(sql`
+      SELECT cc.id AS commitment_id,
+             dist.effective_date AS flow_date,
+             a.total_amount_usd_minor AS amount_minor,
+             a.capital_return_amount_usd_minor AS capital_minor
+        FROM distribution_allocations a
+        JOIN distributions dist ON dist.id = a.distribution_id
+        JOIN capital_commitments cc ON cc.id = a.commitment_id
+       WHERE cc.investor_id = ${session.investorId}
+         AND dist.status = 'completed'
+         ${only}
+    `),
+    // 3) The commitments with their part of the latest project valuation,
+    //    split the same way as on the "Value of your share" page.
+    db.execute(sql`
+      SELECT cc.id AS commitment_id,
+             cc.status,
+             nav.quarter_end_date AS nav_date,
+             round(nav.nav_total_minor::numeric * cc.committed_amount_usd_minor / nullif(pt.total, 0)) AS nav_share
+        FROM capital_commitments cc
+        LEFT JOIN LATERAL (
+          SELECT sum(o.committed_amount_usd_minor) AS total
+            FROM capital_commitments o
+           WHERE o.project_id = cc.project_id AND o.status = 'active'
+        ) pt ON cc.status = 'active'
+        LEFT JOIN LATERAL (
+          SELECT ns.quarter_end_date, ns.nav_total_minor
+            FROM investor_nav_snapshots ns
+           WHERE ns.project_id = cc.project_id
+           ORDER BY ns.quarter_end_date DESC
+           LIMIT 1
+        ) nav ON cc.status = 'active'
+       WHERE cc.investor_id = ${session.investorId}
+         ${only}
+    `),
+  ]);
 
-  // 2) Distributions IN — completed distributions, dated by effective_date,
-  //    using THIS investor's actual per-allocation share (exact cents).
-  const distRows = await db.execute(sql`
-    SELECT
-      dist.effective_date AS flow_date,
-      a.total_amount_usd_minor AS amount_minor
-    FROM distribution_allocations a
-    JOIN distributions dist ON dist.id = a.distribution_id
-    JOIN capital_commitments cc ON cc.id = a.commitment_id
-    WHERE cc.investor_id = ${session.investorId}
-      AND dist.status = 'completed'
-    ORDER BY flow_date ASC
-  `);
-
-  // 3) Residual unrealised value — the LP's residual wallet balance.
-  const [residualAgg] = await db.execute(sql`
-    SELECT
-      coalesce(
-        sum(iw.available_balance_usd_minor + iw.hold_balance_usd_minor),
-        0
-      )::bigint AS residual
-    FROM investor_wallets iw
-    JOIN capital_commitments cc ON cc.id = iw.commitment_id
-    WHERE cc.investor_id = ${session.investorId}
-  `);
-
-  const cashflows: DatedCashflowMinor[] = [];
-  for (const r of callRows as Record<string, unknown>[]) {
+  const flowsOf = new Map<string, DatedCashflowMinor[]>();
+  const capitalReturnedOf = new Map<string, bigint>();
+  const add = (r: Record<string, unknown>, kind: DatedCashflowMinor["kind"]) => {
     const cents = toBig(r.amount_minor);
-    if (cents === 0n) continue;
-    cashflows.push({
+    if (cents === 0n) return;
+    const id = String(r.commitment_id);
+    const flow: DatedCashflowMinor = {
       date: toIsoDate(r.flow_date),
-      amountMinor: -cents, // call paid in → negative for the LP
-      kind: "call",
-    });
-  }
+      amountMinor: kind === "call" ? -cents : cents,
+      kind,
+    };
+    flowsOf.set(id, [...(flowsOf.get(id) ?? []), flow]);
+  };
+  for (const r of callRows as Record<string, unknown>[]) add(r, "call");
   for (const r of distRows as Record<string, unknown>[]) {
-    const cents = toBig(r.amount_minor);
-    if (cents === 0n) continue;
-    cashflows.push({
-      date: toIsoDate(r.flow_date),
-      amountMinor: cents, // distribution received → positive
-      kind: "distribution",
-    });
+    add(r, "distribution");
+    const id = String(r.commitment_id);
+    capitalReturnedOf.set(id, (capitalReturnedOf.get(id) ?? 0n) + toBig(r.capital_minor));
   }
 
-  const residualNavMinor = toBig(
-    (residualAgg as Record<string, unknown> | undefined)?.residual,
-  );
+  let residualNavMinor = 0n;
+  let movedSinceValuationMinor = 0n;
+  let valuedAt: string | null = null;
+  let hasUnvalued = false;
+  for (const r of positionRows as Record<string, unknown>[]) {
+    const id = String(r.commitment_id);
+    const navDate = r.nav_date == null ? null : toIsoDate(r.nav_date);
+    const residual = commitmentResidual({
+      status: String(r.status),
+      navShareMinor: r.nav_share == null ? null : toBig(r.nav_share),
+      navDate,
+      cashflows: flowsOf.get(id) ?? [],
+      capitalReturnedMinor: capitalReturnedOf.get(id) ?? 0n,
+    });
+    residualNavMinor += residual.valueMinor;
+    movedSinceValuationMinor += residual.movedSinceMinor;
+    if (residual.basis === "cost" && residual.valueMinor > 0n) hasUnvalued = true;
+    if (residual.basis === "valuation" && navDate && (!valuedAt || navDate > valuedAt)) valuedAt = navDate;
+  }
 
-  const analytics = computeLpFundAnalytics({
-    cashflows,
-    residualNavMinor,
-    navAt: computedAt.toISOString().slice(0, 10),
-    targetIrr: input?.targetIrr,
-  });
+  const cashflows = [...flowsOf.values()].flat();
+  const compute = (residual: bigint) =>
+    computeLpFundAnalytics({
+      cashflows,
+      residualNavMinor: residual,
+      navAt: computedAt.toISOString().slice(0, 10),
+      targetIrr: input?.targetIrr,
+    });
 
   return {
-    analytics,
+    analytics: compute(residualNavMinor),
     computedAt: computedAt.toISOString(),
     callCount: (callRows as unknown[]).length,
     distributionCount: (distRows as unknown[]).length,
+    valuedAt,
+    movedSinceValuationMinor,
+    hasUnvalued,
+    sensitivity: {
+      up: compute((residualNavMinor * 125n) / 100n),
+      down: compute((residualNavMinor * 75n) / 100n),
+    },
   };
 }

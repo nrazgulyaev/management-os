@@ -14,10 +14,8 @@ import { formatUsdMinor } from "@/lib/development/constants/investor-constants";
 import { loadLpFundAnalytics } from "@/lib/development/server/investor/fund-analytics-queries";
 import { listPublishedForecastsForInvestor } from "@/lib/development/server/feasibility/feasibility";
 import { ProjectForecasts } from "@/components/investor-portal/project-forecasts";
-import {
-  XirrCurveChart,
-  type XirrCurvePoint,
-} from "@/components/investor-portal/xirr-curve-chart";
+import { CardHead, SplitBar } from "@/components/portal/portal-blocks";
+import { usdShort } from "@/features/investor-portal/investor-home-math";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -62,68 +60,38 @@ export default async function PortalForecastsPage() {
   const analytics = fund?.analytics ?? null;
   const hasAnalytics = !!analytics && !analytics.isEmpty;
 
-  // --- Realised figures (canonical XIRR engine) ------------------------
-  // Net IRR / MOIC are the LP's REAL computed figures. No fabricated
-  // fallbacks: when the LP has no contribution history yet, these are
-  // null/0 and the surface renders an honest empty-state instead of
-  // inventing return numbers.
+  // Net IRR / MOIC come from the LP's real dated cashflows plus the current
+  // value of the share. With no contributions yet the page says so instead
+  // of inventing return numbers.
   const netIrr = hasAnalytics ? analytics!.netIrr : null;
-  const netIrrPct = netIrr !== null ? netIrr * 100 : null;
   const moicNow = hasAnalytics ? analytics!.moic : 0;
   const dpiNow = hasAnalytics ? analytics!.dpi : 0;
   const targetIrr = analytics?.targetIrr ?? 0.08;
+  const totalValue = hasAnalytics ? analytics!.distributedMinor + analytics!.residualNavMinor : 0n;
+  const moved = fund?.movedSinceValuationMinor ?? 0n;
+  const valueNote = [
+    fund?.valuedAt ? `Last valued on ${showDate(fund.valuedAt)}.` : null,
+    moved < 0n ? `${usdShort(-moved)} paid to you after that is not counted twice.` : null,
+    moved > 0n ? `${usdShort(moved)} you paid in after that is added.` : null,
+    fund?.hasUnvalued ? "Projects without a valuation are counted at the capital still in them." : null,
+  ].filter(Boolean).join(" ");
 
-  // --- XIRR curve ------------------------------------------------------
-  // We plot ONLY real points. The analytics engine computes a single
-  // point-in-time Net IRR (not a quarterly history), so the realised
-  // series is that one anchor point. No invented ramp, no fabricated
-  // exit-IRR projection — when there is no IRR yet the chart shows its
-  // built-in "not enough history" empty state.
-  const actualCurve: XirrCurvePoint[] =
-    netIrrPct !== null
-      ? [{ label: "Net IRR now", valuePct: Number(netIrrPct.toFixed(1)) }]
+  // --- What if the share were worth more or less -------------------------
+  const cases =
+    hasAnalytics && analytics!.residualNavMinor > 0n
+      ? [
+          { name: "Share worth 25% more", a: fund!.sensitivity.up, barClass: "bg-ok" },
+          { name: "Share as valued now", a: analytics!, barClass: "bg-amber" },
+          { name: "Share worth 25% less", a: fund!.sensitivity.down, barClass: "bg-warning" },
+        ]
       : [];
-
-  // --- Illustrative sensitivity bands ----------------------------------
-  // There is no operator-authored exit-scenario engine for the LP yet.
-  // Rather than present invented IRR/MOIC as fund scenarios, we derive a
-  // clearly-labelled ±illustrative sensitivity around the LP's REAL
-  // current Net IRR / MOIC. Bar widths are proportional to each band's
-  // IRR relative to the upside (not arbitrary). Shown only when real
-  // analytics exist.
-  const SENSITIVITY = 0.25; // ±25% illustrative band around realised IRR
-  const scenarios =
-    hasAnalytics && netIrrPct !== null
-      ? (() => {
-          const up = netIrrPct * (1 + SENSITIVITY);
-          const base = netIrrPct;
-          const down = Math.max(netIrrPct * (1 - SENSITIVITY), 0);
-          const maxIrr = Math.max(up, 1);
-          return [
-            {
-              name: "Upside",
-              irr: pct(up / 100),
-              moic: multiple(moicNow * (1 + SENSITIVITY)),
-              barClass: "bg-ok",
-              width: Math.round((up / maxIrr) * 100),
-            },
-            {
-              name: "Base (realised)",
-              irr: pct(base / 100),
-              moic: multiple(moicNow),
-              barClass: "bg-amber",
-              width: Math.round((base / maxIrr) * 100),
-            },
-            {
-              name: "Downside",
-              irr: pct(down / 100),
-              moic: multiple(Math.max(moicNow * (1 - SENSITIVITY), 1)),
-              barClass: "bg-warning",
-              width: Math.round((down / maxIrr) * 100),
-            },
-          ];
-        })()
-      : [];
+  const scenarios = cases.map((c) => ({
+    name: c.name,
+    irr: pct(c.a.netIrr),
+    moic: multiple(c.a.moic),
+    barClass: c.barClass,
+    width: Math.round((c.a.moic / cases[0]!.a.moic) * 100),
+  }));
 
   // --- Forecast basis ---------------------------------------------------
   // Real, LP-specific inputs the forecast actually rests on — replaces
@@ -133,7 +101,7 @@ export default async function PortalForecastsPage() {
     ? [
         ["Contributed", formatUsdMinor(analytics!.contributedMinor)],
         ["Distributed", formatUsdMinor(analytics!.distributedMinor)],
-        ["Residual NAV", formatUsdMinor(analytics!.residualNavMinor)],
+        ["Value of your share now", formatUsdMinor(analytics!.residualNavMinor)],
         ["Target hurdle", pct(targetIrr)],
         [
           "Completed distributions",
@@ -165,58 +133,59 @@ export default async function PortalForecastsPage() {
               Return forecast
             </h1>
             <p className="mt-1 text-[13.5px] text-ink-tertiary">
-              Your realised Net IRR / MOIC and a rolling-average
-              distribution forecast over the next{" "}
+              Your return so far, with the current value of your share,
+              and a distribution forecast over the next{" "}
               {result.forecast.quarters.length} quarters
             </p>
           </div>
         </div>
 
-        {/* KPI row — realised Net IRR · MOIC · DPI (all from the canonical
-            XIRR engine; honest "—" when there is no contribution history). */}
+        {/* Net IRR · MOIC · DPI; "—" when there is no contribution history. */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <PortalKpi
             label="Net IRR"
-            value={netIrrPct !== null ? pct(netIrr) : "—"}
-            hint="realised, to date"
+            value={pct(netIrr)}
+            hint="a year, with your share at today's value"
           />
           <PortalKpi
             label="MOIC"
             value={hasAnalytics ? multiple(moicNow) : "—"}
-            hint="total value ÷ paid-in"
+            hint="(received + value of your share) ÷ paid in"
             tone="amber"
           />
           <PortalKpi
             label="DPI"
             value={hasAnalytics ? multiple(dpiNow) : "—"}
-            hint="distributed ÷ paid-in"
+            hint="received ÷ paid in"
           />
         </div>
 
         {/* Developer-published project scenarios (feasibility snapshots). */}
         <ProjectForecasts forecasts={projectForecasts} />
 
-        {/* XIRR curve card — plots the LP's REAL current Net IRR. No
-            fabricated ramp or projection line. */}
-        <section className="rounded-[18px] border border-line bg-panel p-[22px] shadow-soft-card">
-          <div className="mb-3.5 flex items-baseline justify-between">
-            <h3 className="font-display text-[17px] font-medium tracking-[-0.01em] text-ink">
-              Realised Net IRR
-            </h3>
-            <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-tertiary">
-              <span className="inline-block h-[3px] w-4 rounded-full bg-amber" />
-              Realised
-            </span>
-          </div>
-          <XirrCurveChart actual={actualCurve} tall />
-        </section>
+        {hasAnalytics && totalValue > 0n && (
+          <section className="soft-card">
+            <CardHead
+              title={<>What your money <em>became</em></>}
+              note={`You paid in ${usdShort(analytics!.contributedMinor)}. ${valueNote}`.trim()}
+            />
+            <SplitBar
+              title="Received plus the value of your share"
+              total={usdShort(totalValue)}
+              parts={[
+                { label: "Received", display: usdShort(analytics!.distributedMinor), value: Number(analytics!.distributedMinor), tone: "main" },
+                { label: "Your share now", display: usdShort(analytics!.residualNavMinor), value: Number(analytics!.residualNavMinor), tone: "second" },
+              ]}
+            />
+          </section>
+        )}
 
         {/* Illustrative sensitivity + real forecast basis */}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <section className="rounded-[18px] border border-line bg-panel p-[22px] shadow-soft-card">
             <div className="mb-3.5 flex items-baseline justify-between gap-3">
               <h3 className="font-display text-[17px] font-medium tracking-[-0.01em] text-ink">
-                Illustrative sensitivity
+                If your share were worth more or less
               </h3>
               <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-tertiary">
                 Illustrative
@@ -224,9 +193,8 @@ export default async function PortalForecastsPage() {
             </div>
             {scenarios.length === 0 ? (
               <p className="py-2 text-[13px] text-ink-tertiary">
-                A sensitivity band appears once you have realised return
-                figures — typically after your first completed
-                distribution.
+                This appears once your share has a value, after your first
+                capital call is received.
               </p>
             ) : (
               <>
@@ -252,9 +220,8 @@ export default async function PortalForecastsPage() {
                   </div>
                 ))}
                 <p className="mt-3 text-[11.5px] leading-relaxed text-ink-tertiary">
-                  Upside / downside are a ±25% illustrative band around
-                  your realised Net IRR / MOIC — not an operator forecast
-                  or a guarantee.
+                  Your return recalculated with the share worth 25% more
+                  or less today. Not a forecast or a guarantee.
                 </p>
               </>
             )}
@@ -304,7 +271,6 @@ export default async function PortalForecastsPage() {
             <span className="font-mono text-[12px] tabular-nums text-ink-tertiary">
               {formatUsdMinor(result.forecast.totalProjectedMinor)} projected ·{" "}
               {result.completedCount} completed
-              {result.completedCount === 1 ? "" : "s"}
             </span>
           </div>
           <table className="w-full border-collapse">
@@ -351,14 +317,14 @@ export default async function PortalForecastsPage() {
 
         <p className="text-[12px] leading-relaxed text-ink-tertiary">
           As of {showDate(result.asOf)}. Net IRR,
-          MOIC and DPI are computed from your actual dated cashflows. The
+          MOIC and DPI are computed from your actual dated cashflows; Net IRR and
+          MOIC also count the current value of your share, which you have not
+          received yet. The
           distribution forecast uses a rolling average over your completed
           distributions; with ≥4 completed distributions, the highest and
           lowest are dropped before averaging to reduce surprise. The
-          illustrative sensitivity band is a ±25% range around your realised
-          figures, not an operator projection — it depends on project
-          performance, capital-return priority and Director discretion, and is
-          not a guarantee.
+          final return depends on project performance, capital-return priority and
+          Director discretion, and is not a guarantee.
         </p>
       </div>
     </PortalShell>

@@ -12,7 +12,6 @@ import { contacts } from "@/lib/db/schema/contacts";
 import type {
   CommitmentListItem,
   DrawdownListItem,
-  IRRResult,
   WalletSummary,
   WalletTransactionListItem,
   DistributionListItem,
@@ -30,10 +29,7 @@ import type {
   SupportedCurrency,
   WalletTransactionType,
 } from "@/lib/development/constants/investor-constants";
-import {
-  WALLET_CASH_IN_TYPES,
-  WALLET_CASH_OUT_TYPES,
-} from "@/lib/development/constants/investor-constants";
+import { loadLpFundAnalytics } from "@/lib/development/server/investor/fund-analytics-queries";
 import { requireInvestorSession } from "./session";
 
 /**
@@ -407,10 +403,14 @@ export async function getMyWalletRequests(
   }));
 }
 
-export async function getMyIRR(commitmentId: string): Promise<IRRResult> {
+/**
+ * Net IRR of one commitment, by the same calculation as the "Forecasts"
+ * page: calls out, distributions in, and the share's current value.
+ */
+export async function getMyIRR(commitmentId: string): Promise<number | null> {
   const session = await requireInvestorSession();
   const db = getDb();
-  if (!db) return { irrAnnualized: null, cashflows: [] };
+  if (!db) return null;
 
   // Verify ownership.
   const [owns] = await db
@@ -423,95 +423,9 @@ export async function getMyIRR(commitmentId: string): Promise<IRRResult> {
       ),
     )
     .limit(1);
-  if (!owns) return { irrAnnualized: null, cashflows: [] };
+  if (!owns) return null;
 
-  const [wallet] = await db
-    .select({
-      id: investorWallets.id,
-      availableBalanceUsdMinor: investorWallets.availableBalanceUsdMinor,
-      holdBalanceUsdMinor: investorWallets.holdBalanceUsdMinor,
-    })
-    .from(investorWallets)
-    .where(eq(investorWallets.commitmentId, commitmentId))
-    .limit(1);
-  if (!wallet) return { irrAnnualized: null, cashflows: [] };
-
-  const tx = await db
-    .select({
-      transactionType: walletTransactions.transactionType,
-      amountUsdMinor: walletTransactions.amountUsdMinor,
-      occurredAt: walletTransactions.occurredAt,
-    })
-    .from(walletTransactions)
-    .where(eq(walletTransactions.walletId, wallet.id))
-    .orderBy(walletTransactions.occurredAt);
-
-  type Flow = { date: Date; amount: bigint; type: "in" | "out" | "terminal" };
-  const flows: Flow[] = [];
-  for (const t of tx) {
-    const ttype = t.transactionType as WalletTransactionType;
-    if (WALLET_CASH_IN_TYPES.has(ttype)) {
-      flows.push({
-        date: t.occurredAt,
-        amount: -BigInt(t.amountUsdMinor),
-        type: "in",
-      });
-    } else if (WALLET_CASH_OUT_TYPES.has(ttype)) {
-      flows.push({
-        date: t.occurredAt,
-        amount: BigInt(Math.abs(Number(t.amountUsdMinor))),
-        type: "out",
-      });
-    }
-  }
-  const remaining =
-    BigInt(wallet.availableBalanceUsdMinor) +
-    BigInt(wallet.holdBalanceUsdMinor);
-  if (remaining > 0n) {
-    flows.push({ date: new Date(), amount: remaining, type: "terminal" });
-  }
-
-  const cashflows = flows.map((f) => ({
-    date: f.date.toISOString(),
-    amountUsdMinor: f.amount.toString(),
-    type: f.type,
-  }));
-  if (flows.length < 2) return { irrAnnualized: null, cashflows };
-
-  // Newton-Raphson — same as internal implementation
-  const t0 = flows[0].date.getTime();
-  const series = flows.map((f) => ({
-    years: (f.date.getTime() - t0) / (365 * 24 * 60 * 60 * 1000),
-    amount: Number(f.amount) / 100,
-  }));
-  let r = 0.1;
-  let irr: number | null = null;
-  for (let i = 0; i < 200; i++) {
-    let npv = 0;
-    let dnpv = 0;
-    for (const { years, amount } of series) {
-      const denom = Math.pow(1 + r, years);
-      npv += amount / denom;
-      dnpv -= (amount * years) / (denom * (1 + r));
-    }
-    if (Math.abs(npv) < 1e-6) {
-      irr = r;
-      break;
-    }
-    if (Math.abs(dnpv) < 1e-12) break;
-    const next = r - npv / dnpv;
-    if (!Number.isFinite(next)) break;
-    if (next <= -0.99) {
-      r = -0.99;
-      continue;
-    }
-    if (Math.abs(next - r) < 1e-9) {
-      irr = next;
-      break;
-    }
-    r = next;
-  }
-  return { irrAnnualized: irr, cashflows };
+  return (await loadLpFundAnalytics({ commitmentId })).analytics.netIrr;
 }
 
 // ----------------------------------------------------------------------------
