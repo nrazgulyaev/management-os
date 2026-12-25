@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getDb } from "@/lib/db/client";
+import { sealPlaintextDocumentNumbers } from "@/features/checkins/document-number";
 import { purgeEndedTrips } from "@/features/booking-site/trips";
 import { runIdentityRetentionForOrg } from "@/lib/identity-docs/core";
 import { runJobPerOrganization } from "./per-org";
@@ -13,7 +14,8 @@ import type { JobOutcome, JobRunHandle } from "./runner";
  * org set a window. Also marks documents past their own expiry date as
  * expired. Idempotent. When secure storage is not configured it is a DRY RUN:
  * it only reports what is due and changes nothing. Group trips of the booking
- * site that are past their date go in the same nightly pass.
+ * site that are past their date go in the same nightly pass, and so does
+ * encrypting guest document numbers still stored readable.
  */
 export async function runIdentityDocsRetentionJob(handle: JobRunHandle): Promise<JobOutcome> {
   const db = getDb();
@@ -36,12 +38,23 @@ export async function runIdentityDocsRetentionJob(handle: JobRunHandle): Promise
     } else if (r.purged || r.failed) {
       await h.event("info", "identity documents purged", { organizationId, purged: r.purged, failed: r.failed });
     }
+    // After the purge, so that a number due for deletion is not encrypted first.
+    let sealFailed = false;
+    try {
+      const sealed = await sealPlaintextDocumentNumbers(db, organizationId);
+      if (sealed) await h.event("info", "guest document numbers encrypted", { organizationId, sealed });
+    } catch {
+      // The database driver's error can quote the row, so it is not logged.
+      sealFailed = true;
+      await h.event("error", "guest document numbers could not be encrypted: check SECURITY_ENCRYPTION_SECRET and migration 0260", { organizationId });
+    }
+    const failed = r.failed + (sealFailed ? 1 : 0);
     return {
-      status: r.failed > 0 ? (r.purged > 0 ? "partial_success" : "failed") : "success",
+      status: failed > 0 ? (r.purged > 0 ? "partial_success" : "failed") : "success",
       summary: r.dryRun
         ? `Dry run (storage not configured): ${r.scanned} due, nothing changed`
-        : `Purged ${r.purged}/${r.scanned} due · ${r.markedExpired} marked expired · ${r.failed} failed`,
-      metrics: { scanned: r.scanned, purged: r.purged, failed: r.failed, markedExpired: r.markedExpired },
+        : `Purged ${r.purged}/${r.scanned} due · ${r.markedExpired} marked expired · ${r.failed} failed${sealFailed ? " · document numbers not encrypted" : ""}`,
+      metrics: { scanned: r.scanned, purged: r.purged, failed, markedExpired: r.markedExpired },
     };
   });
 }

@@ -827,6 +827,31 @@ async function purgeGuestRegistrations(db: Db, organizationId: string, guestCut:
   });
 }
 
+/** Numbers read from desk ID scans go on the same day as the registration numbers. */
+async function purgeScannedNumbers(db: Db, organizationId: string, guestCut: string): Promise<void> {
+  const gone = rowsOf<{ id: string }>(
+    await db.execute(sql`
+      update guest_id_documents d
+         set document_number = null, document_number_encrypted = null, document_number_last4 = null, raw = null, updated_at = now()
+        from bookings b
+       where b.id = d.booking_id and b.organization_id = ${organizationId}
+         and (d.document_number is not null or d.document_number_encrypted is not null or d.raw is not null)
+         and b.check_out <= ${guestCut}::date
+      returning d.id::text as id`),
+  );
+  if (gone.length === 0) return;
+  await recordAuditEvent({
+    actorUserId: null,
+    organizationId,
+    action: "guest_id_number.purged",
+    entityType: "organization",
+    entityId: organizationId,
+    metadata: { count: gone.length, reason: "retention" },
+    ipAddress: null,
+    userAgent: "system:identity-retention",
+  });
+}
+
 /**
  * One org's retention pass. Idempotent: purged rows are excluded, so a re-run
  * finds nothing. Without configured storage it is a DRY RUN: it counts what
@@ -848,6 +873,7 @@ export async function runIdentityRetentionForOrg(
   const guestCut = guestPurgeCutoff(today, policy.guestDays);
   // Registration numbers and birth dates live in our own table: no storage needed.
   await purgeGuestRegistrations(db, organizationId, guestCut);
+  await purgeScannedNumbers(db, organizationId, guestCut);
   const due: Array<{ id: string; path: string; subjectType: string; subjectId: string; docType: string }> = [];
   const guestRows = rowsOf<{ id: string; path: string; subject_id: string; doc_type: string }>(
     await db.execute(sql`
