@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
 import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
+import { CareBar } from "@/components/villa-care/care-bar";
+import { careForWindow } from "@/features/villa-care/window";
 import { OccupancyCalendar } from "@/components/bookings/occupancy-calendar";
 import {
   listBookingsForCabinet,
@@ -79,6 +81,7 @@ export default async function BookingsPage({
   ]);
 
   const ctx = await getCurrentUserContext();
+  const care = await careForWindow({ ctx, start: today, nights: NIGHTS });
   // The same rule as on the booking itself: cleaners and technicians see stays, not what they cost.
   const seesMoney = hasPermission(ctx, "finance.read") || hasPermission(ctx, "bookings.write");
 
@@ -240,7 +243,8 @@ export default async function BookingsPage({
             </Link>
           }
         >
-          <OccupancyCalendar timeline={timeline} nights={NIGHTS} startIso={today} today={today} photos={photos} />
+          <CareBar {...care.bar} villaNames={Object.fromEntries(timeline.map((v) => [v.villaId, v.villaName ?? v.villaCode]))} />
+          <OccupancyCalendar timeline={timeline} nights={NIGHTS} startIso={today} today={today} photos={photos} care={care.visits} canPlanCare={care.canPlan} />
         </WorkCard>
       )}
     </div>
