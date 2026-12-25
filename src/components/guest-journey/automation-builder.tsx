@@ -199,6 +199,16 @@ export function AutomationBuilder({ options, value }: { options: BuilderOptions;
                 <Textarea name="text" rows={5} maxLength={2000} defaultValue={value?.config.text} />
               </Label>
             )}
+            <Label text="Does it ask for a time?">
+              <Select name="asks" defaultValue={value?.config.asks ?? ""} className="min-h-11">
+                <option value="">No</option>
+                <option value="arrival">Yes, when the guest arrives</option>
+                <option value="departure">Yes, when the guest leaves</option>
+              </Select>
+            </Label>
+            <p className="text-xs text-ink-3">
+              A question about a time goes out in the guest&apos;s language, is skipped when the time is known, and the answer appears next to the booking.
+            </p>
             <p className="text-xs text-ink-3">Sent in the guest&apos;s existing conversation. Codes and passwords are not allowed.</p>
           </>
         )}

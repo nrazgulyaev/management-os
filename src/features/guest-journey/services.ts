@@ -422,6 +422,18 @@ export function ruleToShape(rule: GuestJourneyRule): RuleShape {
 // Automations
 // ---------------------------------------------------------------------------
 
+/** The conversation of booking `b` with its guest `g`, as `th.id`. */
+export const bookingThreadSql = sql`
+        left join lateral (
+          select t.id from conversation_threads t
+            left join contacts ct on ct.id = t.contact_id
+           where t.organization_id = b.organization_id and (
+                 t.booking_id = b.id
+              or (t.booking_id is null and ct.linked_guest_id = b.guest_id)
+              or (t.booking_id is null and length(regexp_replace(coalesce(g.whatsapp, g.phone), '\\D', '', 'g')) >= 8
+                  and regexp_replace(t.external_identifiers ->> 'whatsapp', '\\D', '', 'g') = regexp_replace(coalesce(g.whatsapp, g.phone), '\\D', '', 'g')))
+           order by coalesce(t.booking_id = b.id, false) desc, t.last_message_at desc nulls last limit 1) th on true`;
+
 /**
  * Stored facts of a company's bookings around today: the one source of events
  * for the preview and the runner. The company is the caller's to prove.
@@ -466,15 +478,7 @@ export async function loadBookingFacts(organizationId: string, now: Date = new D
         left join lateral (select x.reservation_created_at, x.cancellation_date from channel_reservations x
                             where x.internal_booking_id = b.id and x.organization_id = b.organization_id
                             order by x.reservation_created_at limit 1) cr on true
-        left join lateral (
-          select t.id from conversation_threads t
-            left join contacts ct on ct.id = t.contact_id
-           where t.organization_id = b.organization_id and (
-                 t.booking_id = b.id
-              or (t.booking_id is null and ct.linked_guest_id = b.guest_id)
-              or (t.booking_id is null and length(regexp_replace(coalesce(g.whatsapp, g.phone), '\\D', '', 'g')) >= 8
-                  and regexp_replace(t.external_identifiers ->> 'whatsapp', '\\D', '', 'g') = regexp_replace(coalesce(g.whatsapp, g.phone), '\\D', '', 'g')))
-           order by coalesce(t.booking_id = b.id, false) desc, t.last_message_at desc nulls last limit 1) th on true
+        ${bookingThreadSql}
        where b.organization_id = ${organizationId}
          and (b.check_out >= ${since}::timestamptz::date or b.created_at >= ${since}::timestamptz or b.updated_at >= ${since}::timestamptz)
        order by b.check_in, b.id`),
