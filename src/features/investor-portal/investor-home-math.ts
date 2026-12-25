@@ -59,3 +59,31 @@ export function costBar(t: {
     remaining: t.budgeted - t.actual - t.committed,
   };
 }
+
+/** "+4.2%" between the last two values of a series; null with fewer than two. */
+export function lastChangePct(values: bigint[]): number | null {
+  if (values.length < 2) return null;
+  const prev = Number(values[values.length - 2]);
+  if (prev <= 0) return null;
+  return ((Number(values[values.length - 1]) - prev) / prev) * 100;
+}
+
+/**
+ * Payouts split into what the investor already has and what is only announced.
+ * Declared and executing payouts are never counted as received money.
+ */
+export function splitPayouts<T extends { status: string; effectiveDate: string; shareUsdMinor: bigint }>(
+  dists: T[],
+  year: number,
+): { received: T[]; upcoming: T[]; receivedThisYear: bigint } {
+  const received = dists.filter((d) => d.status === "completed");
+  return {
+    received,
+    upcoming: dists
+      .filter((d) => d.status === "declared" || d.status === "executing")
+      .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate)),
+    receivedThisYear: received
+      .filter((d) => d.effectiveDate.startsWith(String(year)))
+      .reduce((s, d) => s + d.shareUsdMinor, 0n),
+  };
+}

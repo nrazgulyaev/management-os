@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   capitalSplit,
   costBar,
+  lastChangePct,
+  splitPayouts,
   usdShort,
 } from "../src/features/investor-portal/investor-home-math";
 
@@ -44,4 +46,29 @@ test("costBar: no budget yet but spend exists", () => {
   assert.equal(b.usedPct, 0);
   assert.equal(b.overBudget, false);
   assert.equal(costBar({ budgeted: 0n, actual: 0n, committed: 0n }).actualPct, 0);
+});
+
+test("lastChangePct compares the last two values only", () => {
+  assert.equal(lastChangePct([]), null);
+  assert.equal(lastChangePct([100n]), null);
+  assert.equal(lastChangePct([0n, 100n]), null);
+  assert.equal(lastChangePct([50n, 200n, 210n]), 5);
+  assert.equal(lastChangePct([200n, 150n]), -25);
+});
+
+test("splitPayouts: announced money is never counted as received", () => {
+  const d = (status: string, effectiveDate: string, shareUsdMinor: bigint) => ({ status, effectiveDate, shareUsdMinor });
+  const r = splitPayouts(
+    [
+      d("declared", "2027-06-01", 900n),
+      d("executing", "2026-12-30", 50n),
+      d("completed", "2026-10-15", 390n),
+      d("completed", "2025-10-15", 70n),
+      d("cancelled", "2026-01-15", 10n),
+    ],
+    2026,
+  );
+  assert.equal(r.receivedThisYear, 390n);
+  assert.equal(r.received.length, 2);
+  assert.deepEqual(r.upcoming.map((x) => x.shareUsdMinor), [50n, 900n]);
 });

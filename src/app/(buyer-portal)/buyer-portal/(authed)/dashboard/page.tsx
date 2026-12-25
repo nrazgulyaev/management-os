@@ -1,103 +1,68 @@
-import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Building, CreditCard, FileText } from "lucide-react";
+import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
 import { BuyerShell } from "@/components/buyer-portal/buyer-shell";
-import { getDb } from "@/lib/db/client";
+import {
+  BuildCard, NextPayment, ReportShot, ScheduleCard, builtPct, handoverDate, paidPct, villaPhoto,
+} from "@/components/buyer-portal/villa-blocks";
+import { VillaCards } from "@/components/buyer-portal/villa-cards";
 import { getBuyerSession } from "@/lib/buyer-portal/session";
-import { eq } from "drizzle-orm";
-import { buyerUnitAssignments } from "@/lib/db/schema/buyers";
 import { listBuyerProgressReports } from "@/lib/buyer-portal/reports";
+import { listBuyerUnits, nextInstallment } from "@/lib/buyer-portal/units";
+import { CardHead } from "@/components/portal/portal-blocks";
+import { showDate } from "@/lib/display";
 
 export const metadata: Metadata = { title: "Dashboard · Buyer Portal" };
 export const dynamic = "force-dynamic";
 
-const QUICK_LINKS = [
-  { href: "/buyer-portal/units", title: "My villas", text: "Status and key dates of each villa", Icon: Building },
-  { href: "/buyer-portal/payments", title: "Payments", text: "Your schedule, invoices and receipts", Icon: CreditCard },
-  { href: "/buyer-portal/documents", title: "Documents", text: "Contract, plans and permits", Icon: FileText },
-];
-
-function shortDate(isoDay: string): string {
-  return new Date(`${isoDay}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-}
-
 export default async function BuyerDashboard() {
-  const session = await getBuyerSession();
-  if (!session) redirect("/buyer-portal/login");
-  const db = getDb();
-  if (!db) redirect("/buyer-portal/login");
-  const buyer = session;
+  const buyer = await getBuyerSession();
+  if (!buyer) redirect("/buyer-portal/login");
 
-  const assignments = await db
-    .select()
-    .from(buyerUnitAssignments)
-    .where(eq(buyerUnitAssignments.buyerId, buyer.buyerId));
+  // No RLS on the connection: both reads are scoped to this buyer.
+  const [units, reports] = await Promise.all([
+    listBuyerUnits(buyer.buyerId),
+    listBuyerProgressReports(buyer.buyerId, 1),
+  ]);
 
-  // No RLS — scope reports to the buyer's own projects (newest 5).
-  const reports = await listBuyerProgressReports(buyer.buyerId, 5);
-
-  const latest = reports[0];
-  const progress =
-    latest?.currentProgressPercentage != null ? Math.round(Number(latest.currentProgressPercentage)) : null;
+  // With several villas the first screen follows the one whose payment is due first.
+  const due = (u: (typeof units)[number]) => nextInstallment(u.money.schedule)?.dueDate ?? "9999";
+  const main = [...units].sort((a, b) => due(a).localeCompare(due(b)))[0];
+  const built = main ? builtPct(main) : null;
+  const handover = main ? handoverDate(main) : null;
 
   return (
     <BuyerShell buyerName={buyer.displayName} buyerCode={buyer.buyerCode}>
       <PortalHeading
         photo="project-aerial"
+        photoUrl={main ? villaPhoto(main) : null}
         title={`Welcome back, ${buyer.displayName.split(" ")[0]}`}
-        lead="Follow the construction of your villa and see what comes next."
+        lead={
+          main
+            ? units.length > 1
+              ? `${units.length} villas are yours. ${main.unit.label} is the one with the next payment.`
+              : `${main.unit.label}, ${main.project.name}, ${main.project.location}`
+            : "Your villa appears here as soon as it is reserved in your name."
+        }
       >
-        <GlassStat label={assignments.length === 1 ? "Your villa" : "Your villas"} value={assignments.length} />
-        {progress !== null && <GlassStat label="Construction complete" value={`${progress}%`} />}
-        {latest && <GlassStat label="Latest report" value={shortDate(latest.reportingPeriodEnd)} />}
+        {built !== null && <GlassStat label="Built" value={`${built}%`} />}
+        {main && main.money.milestoneCount > 0 && <GlassStat label="Paid" value={`${paidPct(main.money)}%`} />}
+        {handover && <GlassStat label="Handover" value={showDate(handover)} />}
       </PortalHeading>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        {QUICK_LINKS.map(({ href, title, text, Icon }) => (
-          <Link key={href} href={href} className="portal-tile">
-            <Icon className="h-5 w-5" strokeWidth={1.5} />
-            <span className="t">{title}</span>
-            <span className="d">{text}</span>
-          </Link>
-        ))}
-      </div>
+      {main && (
+        <div className="bento">
+          <div className="b8"><BuildCard unit={main} href={`/buyer-portal/units/${main.unit.id}`} /></div>
+          <div className="b4"><NextPayment unit={main} showVilla={units.length > 1} /></div>
+          <div className={reports[0] ? "b6" : undefined}><ScheduleCard unit={main} /></div>
+          {reports[0] && <div className="b6"><ReportShot report={reports[0]} photo={main.project.heroImageUrl} /></div>}
+        </div>
+      )}
 
-      {reports.length > 0 && (
-        <section>
-          <h3 className="text-sm font-medium text-ink-secondary mb-3">
-            Latest progress
-          </h3>
-          <ul className="space-y-2">
-            {reports.map((r) => (
-              <li
-                key={r.id}
-                className="rounded-md border border-line-soft bg-surface p-4 flex items-center justify-between gap-4"
-              >
-                <div>
-                  <div className="text-sm text-ink">
-                    {r.nextMilestone ?? "Construction update"}
-                  </div>
-                  <div className="text-xs text-ink-tertiary mt-0.5">
-                    Period ending {r.reportingPeriodEnd}
-                    {r.currentProgressPercentage != null && (
-                      <>
-                        {" · "}
-                        {Number(r.currentProgressPercentage).toFixed(0)}% complete
-                      </>
-                    )}
-                  </div>
-                </div>
-                <Link
-                  href={`/buyer-portal/reports/${r.id}`}
-                  className="portal-link"
-                >
-                  Read
-                </Link>
-              </li>
-            ))}
-          </ul>
+      {units.length > 1 && (
+        <section className="portal-section">
+          <CardHead title={<>Your <em>villas</em></>} note="How far each one is" />
+          <VillaCards units={units} />
         </section>
       )}
     </BuyerShell>

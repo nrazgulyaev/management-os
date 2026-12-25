@@ -518,7 +518,14 @@ export async function getMyIRR(commitmentId: string): Promise<IRRResult> {
 // Distributions
 // ----------------------------------------------------------------------------
 
-export async function getMyDistributions(): Promise<DistributionListItem[]> {
+/** A payout with this investor's own part of it; `totalAmountUsdMinor` is the whole pool. */
+export interface MyDistributionItem extends DistributionListItem {
+  myTotalUsdMinor: string;
+  myCapitalReturnUsdMinor: string;
+  myProfitUsdMinor: string;
+}
+
+export async function getMyDistributions(): Promise<MyDistributionItem[]> {
   const session = await requireInvestorSession();
   const db = getDb();
   if (!db) return [];
@@ -536,7 +543,10 @@ export async function getMyDistributions(): Promise<DistributionListItem[]> {
       d.effective_date,
       d.status,
       d.completed_at,
-      count(*)::int AS allocation_count
+      count(*)::int AS allocation_count,
+      sum(a.total_amount_usd_minor)::bigint AS my_total,
+      sum(a.capital_return_amount_usd_minor)::bigint AS my_capital,
+      sum(a.profit_amount_usd_minor)::bigint AS my_profit
     FROM distributions d
     JOIN distribution_allocations a ON a.distribution_id = d.id
     JOIN capital_commitments cc ON cc.id = a.commitment_id
@@ -562,6 +572,9 @@ export async function getMyDistributions(): Promise<DistributionListItem[]> {
       ? new Date(r.completed_at as string).toISOString()
       : null,
     allocationCount: Number(r.allocation_count ?? 0),
+    myTotalUsdMinor: toStr(r.my_total),
+    myCapitalReturnUsdMinor: toStr(r.my_capital),
+    myProfitUsdMinor: toStr(r.my_profit),
   }));
 }
 

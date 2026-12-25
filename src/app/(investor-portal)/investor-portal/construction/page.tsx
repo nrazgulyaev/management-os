@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
-import { SectionHeading, Card } from "@/components/dashboard/primitives";
-import { PortalBadge } from "@/components/investor-portal/portal-primitives";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { PortalHeading } from "@/components/layout/portal-page-header";
 import { getCurrentInvestorContext } from "@/features/investor-portal/investor-context";
 import { getConstructionProgress } from "@/features/investor-portal/investor-portal-queries";
+import { showDate } from "@/lib/display";
 
 export const metadata = { title: "Construction" };
 export const dynamic = "force-dynamic";
@@ -14,49 +13,48 @@ export default async function ConstructionPage() {
   const rows = await getConstructionProgress(ctx.investorId).catch(() => []);
 
   return (
-    <div className="flex flex-col gap-10">
-      <SectionHeading
-        title="Construction progress"
-        subtitle="Live activity from work packages, site reports, and QA inspections across the projects you've committed capital to."
-      />
-      <section>
-        <h2 className="portal-h2">
-          Progress summary
-        </h2>
-        {rows.length === 0 ? (
-          <Card><p className="empty-note">No construction activity yet.</p></Card>
-        ) : (
-          <Table>
-              <THead>
-                <TR>
-                  <TH>Project</TH>
-                  <TH className="text-right">Work packages</TH>
-                  <TH className="text-right">Site reports</TH>
-                  <TH className="text-right">QA issues</TH>
-                  <TH>Latest report</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {rows.map((r) => (
-                  <TR key={r.projectId}>
-                    <TD className="font-medium">{r.projectName}</TD>
-                    <TD className="text-right tabular-nums">{r.workPackagesCount}</TD>
-                    <TD className="text-right tabular-nums">{r.siteReportsCount}</TD>
-                    <TD className="text-right tabular-nums">{r.qaInspectionsCount}</TD>
-                    <TD className="font-mono text-sm">
-                      {r.latestReportDate ?? <PortalBadge tone="outline">no reports</PortalBadge>}
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-        )}
-        <p className="text-[13px] text-ink-tertiary mt-3.5">
-          Site photos and per-milestone narrative will appear here once the
-          documents pipeline is configured. Completion percentages and the
-          full construction photo gallery are coming soon.
-        </p>
-      </section>
+    <div className="flex flex-col gap-5">
+      <PortalHeading title="Construction progress" lead="How far each of your projects is, and what the site team has reported." />
+      {rows.length === 0 ? (
+        <section className="soft-card"><p className="empty-note">No construction activity yet.</p></section>
+      ) : (
+        rows.map((r) => (
+          <section key={r.projectId} className="soft-card build-card">
+            <div className="pic" style={{ backgroundImage: `url(${JSON.stringify(r.photoUrl ?? "/os/project-aerial.webp")})` }} />
+            <div className="txt">
+              <h2>{r.projectName}</h2>
+              {r.progressPct !== null ? (
+                <>
+                  <p className="big"><b>{r.progressPct}%</b> built</p>
+                  <div className="bar" aria-hidden><i style={{ width: `${r.progressPct}%` }} /></div>
+                </>
+              ) : (
+                <p className="big">Work has not been planned yet</p>
+              )}
+              <dl>
+                <div>
+                  <dt>Next stage</dt>
+                  <dd>{r.nextMilestone ? r.nextMilestone.name : "Not set"}</dd>
+                  {r.nextMilestone && <small>{showDate(r.nextMilestone.date)}</small>}
+                </div>
+                <div>
+                  <dt>Handover</dt>
+                  <dd>{r.handoverDate ? showDate(r.handoverDate) : "Not set"}</dd>
+                </div>
+                <div>
+                  <dt>Site reports</dt>
+                  <dd>{r.siteReportsCount}</dd>
+                  {r.latestReportDate && <small>last on {showDate(r.latestReportDate)}</small>}
+                </div>
+                <div>
+                  <dt>Quality remarks</dt>
+                  <dd>{r.qaInspectionsCount}</dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+        ))
+      )}
     </div>
   );
 }

@@ -78,7 +78,7 @@ export default async function CommitmentsPage() {
               <PortalTh>Code</PortalTh>
               <PortalTh>{strings.project}</PortalTh>
               <PortalTh align="right">Committed</PortalTh>
-              <PortalTh align="right">Drawn</PortalTh>
+              <PortalTh align="right">Paid in</PortalTh>
               <PortalTh align="right">In wallet</PortalTh>
               <PortalTh align="right">Profit %</PortalTh>
               <PortalTh>{strings.status}</PortalTh>
@@ -105,13 +105,15 @@ export default async function CommitmentsPage() {
                     BigInt(c.committedAmountMinor),
                     c.committedCurrency,
                   )}
-                  <div className="text-[10px] text-ink-4">
-                    ≈ {formatUsdMinor(BigInt(c.committedAmountUsdMinor))}
-                  </div>
+                  {c.committedCurrency !== "USD" && (
+                    <div className="text-[12px] text-ink-4">
+                      ≈ {formatUsdMinor(BigInt(c.committedAmountUsdMinor))}
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-3.5 text-right font-mono tabular-nums">
                   {formatUsdMinor(BigInt(c.drawnUsdMinor))}
-                  <div className="text-[10px] text-ink-4">
+                  <div className="text-[12px] text-ink-4">
                     {c.drawnPercent.toFixed(1)}%
                   </div>
                 </td>

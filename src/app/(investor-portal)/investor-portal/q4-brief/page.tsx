@@ -1,129 +1,87 @@
-import { showDate } from "@/lib/display";
 import { redirect } from "next/navigation";
-import { SectionHeading, Card } from "@/components/dashboard/primitives";
+import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
+import { NavCard } from "@/components/investor-portal/home-v3/sections";
+import { CardHead, DateTile } from "@/components/portal/portal-blocks";
 import { getCurrentInvestorContext } from "@/features/investor-portal/investor-context";
+import { lastChangePct, splitPayouts, usdShort } from "@/features/investor-portal/investor-home-math";
 import {
-  getInvestorDashboard,
-  getNavSeries,
+  getConstructionProgress,
   getInvestorDistributions,
   getInvestorQuarterNarrative,
+  getNavSeries,
 } from "@/features/investor-portal/investor-portal-queries";
+import { humanize, showDate } from "@/lib/display";
+import { appYear } from "@/lib/timezone";
 
-export const metadata = { title: "Quarter brief" };
+export const metadata = { title: "Quarter report" };
 export const dynamic = "force-dynamic";
-
-function fmtUsd(minor: bigint): string {
-  const v = Number(minor) / 100;
-  if (v >= 1_000_000) return `$${(v / 1_000_000).toFixed(2)}M`;
-  if (v >= 1_000) return `$${(v / 1_000).toFixed(0)}K`;
-  return `$${Math.round(v)}`;
-}
 
 export default async function QuarterBriefPage() {
   const ctx = await getCurrentInvestorContext();
   if (!ctx) redirect("/dashboard/investors");
-  const [kpis, nav, dists, narrative] = await Promise.all([
-    getInvestorDashboard(ctx.investorId).catch(() => null),
+  const [nav, dists, narrative, sites] = await Promise.all([
     getNavSeries(ctx.investorId).catch(() => []),
     getInvestorDistributions(ctx.investorId).catch(() => []),
     getInvestorQuarterNarrative(ctx.investorId).catch(() => null),
+    getConstructionProgress(ctx.investorId).catch(() => []),
   ]);
-  const latestNav = nav[nav.length - 1];
-  const prevNav = nav.length >= 2 ? nav[nav.length - 2] : null;
-  const growthPct =
-    prevNav && Number(prevNav.totalNavUsdMinor) > 0
-      ? ((Number(latestNav?.totalNavUsdMinor ?? 0n) - Number(prevNav.totalNavUsdMinor)) /
-          Number(prevNav.totalNavUsdMinor)) *
-        100
-      : 0;
-  const ytdDist = dists.reduce((s, d) => s + d.shareUsdMinor, 0n);
+  const latest = nav[nav.length - 1];
+  const change = lastChangePct(nav.map((p) => p.totalNavUsdMinor));
+  const year = appYear();
+  const { received, receivedThisYear } = splitPayouts(dists, year);
+  const thisYear = received.filter((d) => d.effectiveDate.startsWith(String(year)));
 
   return (
-    <div className="flex flex-col gap-10">
-      <SectionHeading
-        title="Quarter brief"
-        subtitle={
-          latestNav
-            ? `Snapshot for the quarter ending ${showDate(latestNav.quarterEndDate)}.`
-            : "Quarter brief surfaces here once NAV snapshots are published."
+    <div className="flex flex-col gap-5">
+      <PortalHeading
+        photo="villa-hillside"
+        photoUrl={sites.find((s) => s.photoUrl)?.photoUrl}
+        title={latest ? `Quarter report, ${latest.quarterLabel}` : "Quarter report"}
+        lead={
+          latest
+            ? `The quarter that ended on ${showDate(latest.quarterEndDate)}.`
+            : "The first report appears here after the first quarterly valuation."
         }
-      />
+      >
+        {latest && <GlassStat label="Your share is worth" value={usdShort(latest.totalNavUsdMinor)} />}
+        {change !== null && <GlassStat label="Against the quarter before" value={`${change >= 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}%`} />}
+        <GlassStat label={`Received in ${year}`} value={usdShort(receivedThisYear)} />
+      </PortalHeading>
 
-      <Card style={{ padding: 20 }}>
-        <h2 className="portal-h2">
-          Net asset value
-        </h2>
-        {latestNav ? (
-          <div className="flex flex-col gap-3">
-            <div className="text-display text-[36px] font-medium text-ink tabular-nums font-mono">
-              {fmtUsd(latestNav.totalNavUsdMinor)}
-            </div>
-            <div className="text-sm text-ink-secondary">
-              Your share of NAV across {kpis?.projectsCount ?? 0} projects, weighted by
-              commitment.
-              {prevNav && (
-                <>
-                  {" "}
-                  {growthPct >= 0 ? "Up" : "Down"}{" "}
-                  <span className="font-mono">{Math.abs(growthPct).toFixed(1)}%</span>{" "}
-                  quarter-over-quarter.
-                </>
-              )}
-            </div>
-          </div>
-        ) : (
-          <p className="empty-note">No NAV snapshots yet.</p>
-        )}
-      </Card>
+      {narrative && narrative.notes.length > 0 && (
+        <div className="villa-grid">
+          {narrative.notes.map((n, i) => (
+            <article key={i} className="soft-card quarter-note">
+              {n.projectName && <h2>{n.projectName}</h2>}
+              <p>{n.note}</p>
+            </article>
+          ))}
+        </div>
+      )}
 
-      <section>
-        <h2 className="portal-h2">
-          YTD {fmtUsd(ytdDist)}
-        </h2>
-        {dists.length === 0 ? (
-          <p className="empty-note">No distributions yet.</p>
+      {nav.length > 0 && (
+        <NavCard nav={nav} navShare={latest?.totalNavUsdMinor ?? 0n} changePct={change} href="/investor-portal/nav" />
+      )}
+
+      <section className="soft-card">
+        <CardHead title={<>Payouts in <em>{year}</em></>} note="Money you have already received this year" href="/investor-portal/distributions" link="All payouts" />
+        {thisYear.length === 0 ? (
+          <p className="empty-note">No payouts yet this year.</p>
         ) : (
-          <ul className="divide-y divide-line-soft rounded-md border border-line-soft bg-surface">
-            {dists.map((d, i) => (
-              <li key={`${d.distributionId}-${i}`} className="p-4 flex items-center gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm text-ink font-medium">{d.projectName ?? "—"}</div>
-                  <div className="text-[11px] text-ink-tertiary">
-                    {d.distributionType.replace(/_/g, " ")} · {showDate(d.effectiveDate)}
-                  </div>
-                </div>
-                <div className="text-sm font-mono tabular-nums text-terra">
-                  {fmtUsd(d.shareUsdMinor)}
-                </div>
+          <ul className="soft-list">
+            {thisYear.map((d) => (
+              <li key={d.distributionId}>
+                <DateTile iso={d.effectiveDate} />
+                <span className="desk-main">
+                  <span className="desk-title">{d.projectName ?? "All projects"}</span>
+                  <span className="desk-note">{humanize(d.distributionType)}, {showDate(d.effectiveDate)}</span>
+                </span>
+                <span className="desk-sum">+{usdShort(d.shareUsdMinor)}</span>
               </li>
             ))}
           </ul>
         )}
       </section>
-
-      {narrative && narrative.notes.length > 0 && (
-        <Card style={{ padding: 20 }}>
-          <div className="label">Narrative</div>
-          <h2
-            className="display"
-            style={{ fontSize: 22, marginTop: 6, marginBottom: 14, fontWeight: 500 }}
-          >
-            Quarter highlights
-          </h2>
-          <div className="text-sm text-ink-secondary leading-relaxed space-y-4">
-            {narrative.notes.map((n, i) => (
-              <div key={i}>
-                {n.projectName && (
-                  <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-tertiary mb-1">
-                    {n.projectName}
-                  </div>
-                )}
-                <p className="whitespace-pre-line">{n.note}</p>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
     </div>
   );
 }

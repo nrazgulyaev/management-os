@@ -1,7 +1,5 @@
 {
   "unscopedDbFiles": [
-    "src/app/(buyer-portal)/buyer-portal/(authed)/dashboard/page.tsx",
-    "src/app/(buyer-portal)/buyer-portal/(authed)/units/page.tsx",
     "src/app/(dashboard)/dashboard/integrations/calendar-feeds/new/page.tsx",
     "src/app/(development-app)/development-os/boq/quick-entry/page.tsx",
     "src/app/(development-app)/development-os/channels/[connectionId]/rates/page.tsx",
@@ -59,7 +57,6 @@
     "src/lib/development/server/ai/concierge-handoff-queries.ts",
     "src/lib/development/server/ai/daily-digest-queries.ts",
     "src/lib/development/server/ai/housekeeping-scheduler-queries.ts",
-    "src/lib/development/server/ai/investor-copilot-queries.ts",
     "src/lib/development/server/ai/marketing-assistant-queries.ts",
     "src/lib/development/server/api/rate-limiting-actions.ts",
     "src/lib/development/server/cron/ai-stripe-sync-job.ts",
@@ -76,7 +73,6 @@
     "src/lib/development/server/cron/self-sustaining-check-job.ts",
     "src/lib/development/server/cron/vendor-performance-job.ts",
     "src/lib/development/server/fx.ts",
-    "src/lib/development/server/investor/forecast-cashflow-queries.ts",
     "src/lib/development/server/milestones.ts",
     "src/lib/development/server/notifications/notification-dispatcher.ts",
     "src/lib/development/server/operations/task-photo-queries.ts",

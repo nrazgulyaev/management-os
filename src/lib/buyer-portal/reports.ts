@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { buyerUnitAssignments, buyerProgressReports } from "@/lib/db/schema/buyers";
 import { villas } from "@/lib/db/schema/projects";
@@ -15,31 +15,39 @@ import { villas } from "@/lib/db/schema/projects";
  * list / detail / dashboard surfaces cannot drift apart.
  */
 
-/** Distinct project IDs where this buyer owns an assigned unit. */
-export async function getBuyerProjectIds(buyerId: string): Promise<string[]> {
+/**
+ * The buyer's own units and their projects. A report about a single unit is
+ * shown only to the buyer of that unit; a report without a unit is for everyone
+ * in the project (the same rule as the RLS policy on the table).
+ */
+async function getBuyerScope(buyerId: string) {
   const db = getDb();
-  if (!db) return [];
+  if (!db) return null;
   const rows = await db
-    .selectDistinct({ projectId: villas.projectId })
+    .select({ unitId: buyerUnitAssignments.unitId, projectId: villas.projectId })
     .from(buyerUnitAssignments)
     .innerJoin(villas, eq(villas.id, buyerUnitAssignments.unitId))
     .where(eq(buyerUnitAssignments.buyerId, buyerId));
-  return rows.map((r) => r.projectId).filter((p): p is string => Boolean(p));
+  if (rows.length === 0) return null;
+  return and(
+    inArray(buyerProgressReports.projectId, [...new Set(rows.map((r) => r.projectId))]),
+    or(isNull(buyerProgressReports.unitId), inArray(buyerProgressReports.unitId, rows.map((r) => r.unitId))),
+  );
 }
 
 /** Published reports for the buyer's projects only (newest first). */
 export async function listBuyerProgressReports(buyerId: string, limit?: number) {
   const db = getDb();
   if (!db) return [];
-  const projectIds = await getBuyerProjectIds(buyerId);
-  if (projectIds.length === 0) return [];
+  const scope = await getBuyerScope(buyerId);
+  if (!scope) return [];
   const q = db
     .select()
     .from(buyerProgressReports)
     .where(
       and(
         eq(buyerProgressReports.status, "published"),
-        inArray(buyerProgressReports.projectId, projectIds),
+        scope,
       ),
     )
     .orderBy(desc(buyerProgressReports.reportingPeriodEnd));
@@ -54,8 +62,8 @@ export async function listBuyerProgressReports(buyerId: string, limit?: number) 
 export async function getBuyerProgressReport(buyerId: string, reportId: string) {
   const db = getDb();
   if (!db) return null;
-  const projectIds = await getBuyerProjectIds(buyerId);
-  if (projectIds.length === 0) return null;
+  const scope = await getBuyerScope(buyerId);
+  if (!scope) return null;
   const rows = await db
     .select()
     .from(buyerProgressReports)
@@ -63,7 +71,7 @@ export async function getBuyerProgressReport(buyerId: string, reportId: string) 
       and(
         eq(buyerProgressReports.id, reportId),
         eq(buyerProgressReports.status, "published"),
-        inArray(buyerProgressReports.projectId, projectIds),
+        scope,
       ),
     )
     .limit(1);
