@@ -1,12 +1,12 @@
 import { humanize, showDate, showMoment } from "@/lib/display";
 import Link from "next/link";
-import { RecentDigestsTile } from "@/components/digests/recent-digests-tile";
 import {
-  Kpi,
-  SectionHeading,
-  Card,
-  HandoffBadge,
-} from "@/components/dashboard/primitives";
+  ArrowLeftRight, Building2, Calculator, Check, ClipboardList, PackageMinus, PackageX, ShieldAlert, Sparkles, TriangleAlert, Truck, type LucideIcon,
+} from "lucide-react";
+import { RecentDigestsTile } from "@/components/digests/recent-digests-tile";
+import { PortalHeading } from "@/components/layout/portal-page-header";
+import { getCurrentAppUser } from "@/features/auth/current-user";
+import { baliGreeting, baliToday } from "@/lib/greeting";
 import { mapPoolAll } from "@/lib/db/map-pool";
 import {
   getActiveProjectsRollup,
@@ -15,6 +15,8 @@ import {
   getRiskRadar,
   getSiteActivityFeed,
   getDevPortfolioKpis,
+  getProjectProgress,
+  getUpcomingTasks,
 } from "@/lib/development/server/cabinets/dev-overview-queries";
 import { getCfoKpis } from "@/lib/development/server/cabinets/cfo-cabinet-queries";
 import { loadWarehouseCabinet } from "@/lib/development/server/cabinets/warehouse-cabinet-queries";
@@ -32,39 +34,15 @@ import {
   type SupervisorLandingSnapshot,
 } from "@/lib/development/server/workspace/landing-role-views";
 import { usdCompact } from "@/lib/development/server/workspace/usd-format";
-import { APP_TIME_ZONE } from "@/lib/timezone";
 
 /**
- * Sprint TASK-7-DATA-PART-2 — Dev OS Overview / Command Center live wiring.
- *
- * Visual port from `_handoff/development/index.html` (TASK-7-VISUAL,
- * commit `316dc65`); this commit replaces the four mock arrays with
- * live, org-scoped reads in
- * `src/lib/development/server/cabinets/dev-overview-queries.ts`:
- *
- *   - mockPROJECTS       → getActiveProjectsRollup()  (projects + villa count)
- *   - mockSTAFF          → getTeamRoster()            (org's active app_users)
- *   - qs-cost AI band    → getLatestQsAnomaly()       (last agent_outputs run)
- *   - mockRISK_RADAR     → empty state (no risk model schema yet)
- *   - mockSITE_ACTIVITY  → empty state (site events schema in PART-3)
- *
- * Pixel-dev-workspace — restyled to the `cabinets/new/dev-workspace.html`
- * "Hero · PM" workspace mock (page header · 5-KPI hero strip · AI band ·
- * 1.5fr/1fr attention-feed + AI-agents grid · cabinet-map projects rollup ·
- * team grid). Every read + prop above is preserved; only the layout, copy
- * and density move onto the Dev OS engineering palette + design-system
- * primitives.
+ * Development OS home. One photo heading with the figures of the chosen role
+ * (`?role=`), then building projects with their progress, what needs a person,
+ * the sites, the next 30 days, the cost assistant, digests and the team.
  */
 
 export const metadata = { title: "Development OS · Command center" };
 export const dynamic = "force-dynamic";
-
-const STAGE_BADGE: Record<string, string> = {
-  active: "active",
-  planning: "planning",
-  under_construction: "construction",
-  managed: "managed",
-};
 
 const ROLE_DISPLAY: Record<string, string> = {
   super_admin: "Super admin",
@@ -81,20 +59,27 @@ const ROLE_DISPLAY: Record<string, string> = {
 
 type AttnTone = "urgent" | "warn" | "info";
 
-function attnAccentClass(tone: AttnTone): string {
-  return tone === "urgent"
-    ? "border-l-[3px] border-l-danger"
-    : tone === "warn"
-      ? "border-l-[3px] border-l-warning"
-      : "border-l-[3px] border-l-amber";
+const TILE_TONE: Record<AttnTone, "danger" | "warn" | undefined> = { urgent: "danger", warn: "warn", info: undefined };
+
+interface HomeFigure {
+  label: string;
+  value: string;
+  note: string;
+  tone?: "danger" | "warn" | "ok";
 }
 
-function attnIconClass(tone: AttnTone): string {
-  return tone === "urgent"
-    ? "bg-danger-weak text-danger"
-    : tone === "warn"
-      ? "bg-warning-weak text-warning"
-      : "bg-accent-weak text-amber";
+const count = (n: number | null | undefined) => (n == null ? "—" : String(n));
+
+/** Date square of the lists: "25 / Dec". */
+function DateTile({ iso, tone }: { iso: string; tone?: "danger" | "warn" }) {
+  const at = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  const part = (o: Intl.DateTimeFormatOptions) => at.toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
+  return (
+    <span className="tile date" data-tone={tone} aria-hidden>
+      <b>{part({ day: "numeric" })}</b>
+      <i>{part({ month: "short" })}</i>
+    </span>
+  );
 }
 
 export default async function DevelopmentOverviewPage({
@@ -107,13 +92,16 @@ export default async function DevelopmentOverviewPage({
   // persistence (no such pattern exists in the dev app to reuse).
   const role = parseLandingRole((await searchParams).role);
 
-  const [projects, team, latestAnomaly, risks, siteActivity, kpis] = await mapPoolAll([
+  const [projects, team, latestAnomaly, risks, siteActivity, kpis, progress, upcoming, me] = await mapPoolAll([
     () => getActiveProjectsRollup().catch(() => []),
     () => getTeamRoster().catch(() => []),
     () => getLatestQsAnomaly().catch(() => null),
     () => getRiskRadar(5).catch(() => []),
     () => getSiteActivityFeed(6).catch(() => []),
     () => getDevPortfolioKpis().catch(() => null),
+    () => getProjectProgress().catch(() => null),
+    () => getUpcomingTasks(30, 5).catch(() => null),
+    () => getCurrentAppUser().catch(() => null),
   ] as const, 4);
 
   // Role-specific reads — fetched only for the active lens, reusing the
@@ -139,6 +127,9 @@ export default async function DevelopmentOverviewPage({
   const totalVillas = projects.reduce((s, p) => s + p.villaCount, 0);
   const projectCount = projects.length;
 
+  const projectName = (slug: string | null) => (slug ? (projects.find((p) => p.projectCode === slug)?.name ?? slug) : null);
+  const progressById = new Map((progress ?? []).map((p) => [p.projectId, p]));
+
   // Compose the role-aware "attention feed" (mock §02 — the composition
   // swaps per role, never just re-sorts). PM/CFO read the live risk
   // register + most recent QS anomaly; warehouse reads stock alerts +
@@ -148,7 +139,7 @@ export default async function DevelopmentOverviewPage({
   const attentionItems: {
     key: string;
     tone: AttnTone;
-    icon: string;
+    icon: LucideIcon;
     title: string;
     meta: string;
     href: string;
@@ -159,9 +150,9 @@ export default async function DevelopmentOverviewPage({
       attentionItems.push({
         key: "zero-stock",
         tone: "urgent",
-        icon: "!",
-        title: `${warehouse.zeroStockItemsCount} SKU${warehouse.zeroStockItemsCount === 1 ? "" : "s"} at zero stock`,
-        meta: "stock balances · picks blocked",
+        icon: PackageX,
+        title: `${warehouse.zeroStockItemsCount} ${warehouse.zeroStockItemsCount === 1 ? "item" : "items"} out of stock`,
+        meta: "Nothing left to hand out",
         href: "/development-os/inventory/items",
       });
     }
@@ -169,9 +160,9 @@ export default async function DevelopmentOverviewPage({
       attentionItems.push({
         key: "low-stock",
         tone: "warn",
-        icon: "∇",
-        title: `${warehouse.lowStockItemsCount} SKU${warehouse.lowStockItemsCount === 1 ? "" : "s"} at/below reorder point`,
-        meta: "reorder point breached",
+        icon: PackageMinus,
+        title: `${warehouse.lowStockItemsCount} ${warehouse.lowStockItemsCount === 1 ? "item" : "items"} running low`,
+        meta: "Time to order more",
         href: "/development-os/inventory/items",
       });
     }
@@ -179,9 +170,9 @@ export default async function DevelopmentOverviewPage({
       attentionItems.push({
         key: "inbound-pos",
         tone: "info",
-        icon: "⇣",
-        title: `${warehouse.pendingDeliveriesCount} purchase order${warehouse.pendingDeliveriesCount === 1 ? "" : "s"} inbound`,
-        meta: "ordered + partially delivered",
+        icon: Truck,
+        title: `${warehouse.pendingDeliveriesCount} ${warehouse.pendingDeliveriesCount === 1 ? "order" : "orders"} on the way`,
+        meta: "Ordered or partly delivered",
         href: "/development-os/inventory/receiving",
       });
     }
@@ -189,9 +180,9 @@ export default async function DevelopmentOverviewPage({
       attentionItems.push({
         key: m.id,
         tone: "info",
-        icon: "✦",
-        title: `${m.movementType.replace(/_/g, " ")} · ${m.itemName ?? "item"}`,
-        meta: `qty ${m.quantity} · ${m.movementDate}`,
+        icon: ArrowLeftRight,
+        title: `${humanize(m.movementType)}: ${m.itemName ?? "item"}`,
+        meta: `${Number(m.quantity).toLocaleString("en-US")} on ${showDate(m.movementDate)}`,
         href: "/development-os/inventory/movements",
       });
     }
@@ -209,9 +200,9 @@ export default async function DevelopmentOverviewPage({
       attentionItems.push({
         key: i.id,
         tone,
-        icon: tone === "urgent" ? "!" : tone === "warn" ? "∇" : "✦",
-        title: `${i.projectCode ? `${i.projectCode} · ` : ""}${i.description}`,
-        meta: `${i.incidentCode} · ${i.severity} · ${i.category.replace(/_/g, " ")} · ${i.incidentDate}`,
+        icon: ShieldAlert,
+        title: i.description,
+        meta: [projectName(i.projectCode), `${i.severity} incident`, showDate(i.incidentDate)].filter(Boolean).join(" · "),
         href: "/development-os/safety",
       });
     }
@@ -219,9 +210,9 @@ export default async function DevelopmentOverviewPage({
       attentionItems.push({
         key: rpt.id,
         tone: "info",
-        icon: "✦",
-        title: `${rpt.projectCode ? `${rpt.projectCode} · ` : ""}${rpt.summary ?? "Site report filed"}`,
-        meta: `${rpt.reportDate} · ${rpt.reporterName ?? "—"} · ${rpt.workersPresent} workers`,
+        icon: ClipboardList,
+        title: rpt.summary ?? "Site report filed",
+        meta: [projectName(rpt.projectCode), showDate(rpt.reportDate), rpt.reporterName, `${rpt.workersPresent} workers`].filter(Boolean).join(" · "),
         href: `/development-os/site-reports/${rpt.id}`,
       });
     }
@@ -232,9 +223,9 @@ export default async function DevelopmentOverviewPage({
       attentionItems.push({
         key: "anomaly",
         tone: "info",
-        icon: "★",
+        icon: Calculator,
         title: latestAnomaly.title,
-        meta: `qs-cost-analyst · ${latestAnomaly.outputCode}`,
+        meta: "Found by the cost assistant",
         href: "/development-os/ai-agents/qs-cost-analyst",
       });
     }
@@ -249,487 +240,274 @@ export default async function DevelopmentOverviewPage({
       attentionItems.push({
         key: r.riskId,
         tone,
-        icon: tone === "urgent" ? "!" : tone === "warn" ? "∇" : "✦",
-        title: `${r.projectCode ? `${r.projectCode} · ` : ""}${r.title}`,
-        meta: `${r.category.replace(/_/g, " ")} · ${r.probability} × ${r.impact} = ${r.riskScore}`,
+        icon: TriangleAlert,
+        title: r.title,
+        meta: [r.projectName, humanize(r.category), `${r.impact} impact`].filter(Boolean).join(" · "),
         href: "/development-os/risk-radar",
       });
     }
   }
 
+  const figures: HomeFigure[] =
+    role === "cfo"
+      ? [
+          { label: "Cash on hand", value: usdCompact(cfoKpis?.cashOnHandMinor), note: "Latest figures" },
+          { label: "Owed to us", value: usdCompact(cfoKpis?.receivablesMinor), note: "Not yet received" },
+          { label: "To pay", value: usdCompact(cfoKpis?.payablesNext30Minor), note: "In the next 30 days", tone: "warn" },
+          { label: "Spent", value: usdCompact(cfoKpis?.spendMtdMinor), note: "This month" },
+          { label: "Spent", value: usdCompact(cfoKpis?.forecastBurn30dMinor), note: "Over the last 30 days" },
+        ]
+      : role === "warehouse"
+        ? [
+            { label: "Orders on the way", value: count(warehouse?.pendingDeliveriesCount), note: "Ordered or partly delivered" },
+            { label: "Running low", value: count(warehouse?.lowStockItemsCount), note: "Time to order more", tone: "warn" },
+            { label: "Out of stock", value: count(warehouse?.zeroStockItemsCount), note: "Nothing left", tone: "danger" },
+            { label: "Moved today", value: count(warehouse?.todayMovementsCount), note: "In and out" },
+            { label: "Items", value: count(warehouse?.totalSkuCount), note: "In the catalogue" },
+          ]
+        : role === "supervisor"
+          ? [
+              { label: "Site reports", value: count(supervisorSnapshot?.siteReportsToday), note: "Filed today" },
+              { label: "Incidents", value: count(supervisorSnapshot?.openSafetyIncidents), note: "Open", tone: "danger" },
+              { label: "Quality issues", value: count(supervisorSnapshot?.openQaQcIssues), note: "Open", tone: "warn" },
+              { label: "Work packages", value: count(kpis?.openWorkPackages), note: "Planned or in progress" },
+            ]
+          : [
+              { label: "Projects", value: count(kpis?.activeProjects), note: `${kpis?.activeVillas ?? totalVillas} villas` },
+              { label: "Work packages", value: count(kpis?.openWorkPackages), note: "Planned or in progress" },
+              { label: "Risks", value: count(kpis?.openRisks), note: "Open", tone: "warn" },
+              { label: "Site reports", value: count(kpis?.recentSiteReports), note: "In the last 14 days", tone: "ok" },
+            ];
+
+  const firstName = me?.fullName?.split(/\s+/)[0];
+  const reports = [...siteActivity].reverse();
+  const sites = [...new Set(reports.map((a) => a.projectCode))];
+  const mostWorkers = Math.max(1, ...siteActivity.map((a) => a.workersPresent));
+
   return (
-    <>
-      {/* Page header — mock `.page-h` (greeting eyebrow · amber-em headline ·
-          sub-line · action cluster). Preserves the disabled digest CTA +
-          New-project link. */}
-      <SectionHeading
-        eyebrow={
-          projectCount === 0
-            ? "Home"
-            : `Home · ${projectCount} ${projectCount === 1 ? "project" : "projects"}`
-        }
-        title={
-          <>
-            {projectCount === 0 ? "No projects yet." : `${projectCount} project${projectCount === 1 ? "" : "s"}`}{" "}
-            {projectCount > 0 && (
-              <em>· {attentionItems.length} need you</em>
-            )}
-          </>
-        }
-        subtitle="Your projects, what needs you today and the latest from the sites."
+    <div className="role-home dev-home">
+      <PortalHeading
+        photo="project-aerial"
+        title={firstName ? <>{baliGreeting()}, <em>{firstName}</em></> : baliGreeting()}
+        lead={`${baliToday()}. ${attentionItems.length === 0 ? "Nothing needs you right now." : `${attentionItems.length} ${attentionItems.length === 1 ? "thing needs" : "things need"} you.`}`}
         actions={
           <>
-            <Link
-              href="/development-os/workspace/role"
-              className="btn btn-dark btn-sm"
-            >
-              Role views
-            </Link>
-            <Link
-              href="/development-os/projects/create"
-              className="btn btn-amber btn-sm"
-            >
-              New project
-            </Link>
-          </>
-        }
-      />
-
-      {/* Role switcher — chip row driven by `?role=` (mock §02 role
-          variants: "same workspace shell, different KPIs"). Only roles
-          with real backing queries render a chip; the choice swaps the
-          KPI strip + attention-feed composition below. */}
-      <div className="flex flex-wrap items-center gap-2 mb-[14px]">
-        <span className="mono text-[10px] uppercase tracking-[0.14em] text-ink-3">
-          Acting as
-        </span>
-        {LANDING_ROLES.map((r) => (
-          <Link
-            key={r}
-            href={r === "pm" ? "/development-os" : `/development-os?role=${r}`}
-            className={"btn btn-sm " + (r === role ? "btn-amber" : "btn-dark")}
-            aria-current={r === role ? "page" : undefined}
-          >
-            {LANDING_ROLE_META[r].label}
-          </Link>
-        ))}
-      </div>
-
-      {/* KPI hero strip — role-tuned figures (mock `.kpi-hero`): PM =
-          portfolio/schedule, CFO = money, warehouse = dock/stock,
-          supervisor = site/safety. */}
-      {role === "cfo" ? (
-        <div className="grid grid-cols-2 min-[600px]:grid-cols-3 min-[900px]:grid-cols-5 gap-3.5 mb-[18px]">
-          <Kpi
-            label="Cash on hand"
-            value={usdCompact(cfoKpis?.cashOnHandMinor)}
-            sub="latest snapshot"
-            tone={cfoKpis && cfoKpis.cashOnHandMinor > 0 ? "success" : undefined}
-          />
-          <Kpi
-            label="Receivables"
-            value={usdCompact(cfoKpis?.receivablesMinor)}
-            sub="outstanding AR"
-            tone={cfoKpis && cfoKpis.receivablesMinor > 0 ? "accent" : undefined}
-          />
-          <Kpi
-            label="Payables · 30d"
-            value={usdCompact(cfoKpis?.payablesNext30Minor)}
-            sub="due next 30 days"
-            tone={cfoKpis && cfoKpis.payablesNext30Minor > 0 ? "warn" : undefined}
-          />
-          <Kpi
-            label="Spend · MTD"
-            value={usdCompact(cfoKpis?.spendMtdMinor)}
-            sub="outflows this month"
-          />
-          <Kpi
-            label="Burn · 30d"
-            value={usdCompact(cfoKpis?.forecastBurn30dMinor)}
-            sub="trailing 30-day outflow"
-          />
-        </div>
-      ) : role === "warehouse" ? (
-        <div className="grid grid-cols-2 min-[600px]:grid-cols-3 min-[900px]:grid-cols-5 gap-3.5 mb-[18px]">
-          <Kpi
-            label="Inbound POs"
-            value={
-              warehouse && warehouse.pendingDeliveriesCount > 0
-                ? String(warehouse.pendingDeliveriesCount)
-                : "—"
-            }
-            sub="ordered + partially delivered"
-            tone={
-              warehouse && warehouse.pendingDeliveriesCount > 0
-                ? "accent"
-                : undefined
-            }
-          />
-          <Kpi
-            label="Low stock"
-            value={
-              warehouse && warehouse.lowStockItemsCount > 0
-                ? String(warehouse.lowStockItemsCount)
-                : "—"
-            }
-            sub="at/below reorder point"
-            tone={
-              warehouse && warehouse.lowStockItemsCount > 0 ? "warn" : undefined
-            }
-          />
-          <Kpi
-            label="Zero stock"
-            value={
-              warehouse && warehouse.zeroStockItemsCount > 0
-                ? String(warehouse.zeroStockItemsCount)
-                : "—"
-            }
-            sub="stock balances"
-            tone={
-              warehouse && warehouse.zeroStockItemsCount > 0
-                ? "danger"
-                : undefined
-            }
-          />
-          <Kpi
-            label="Movements · today"
-            value={
-              warehouse && warehouse.todayMovementsCount > 0
-                ? String(warehouse.todayMovementsCount)
-                : "—"
-            }
-            sub="inventory movements"
-          />
-          <Kpi
-            label="Active SKUs"
-            value={
-              warehouse && warehouse.totalSkuCount > 0
-                ? String(warehouse.totalSkuCount)
-                : "—"
-            }
-            sub="inventory items"
-          />
-        </div>
-      ) : role === "supervisor" ? (
-        <div className="grid grid-cols-2 min-[600px]:grid-cols-3 min-[900px]:grid-cols-5 gap-3.5 mb-[18px]">
-          <Kpi
-            label="Site reports · today"
-            value={
-              supervisorSnapshot && supervisorSnapshot.siteReportsToday > 0
-                ? String(supervisorSnapshot.siteReportsToday)
-                : "—"
-            }
-            sub="filed today"
-            tone={
-              supervisorSnapshot && supervisorSnapshot.siteReportsToday > 0
-                ? "accent"
-                : undefined
-            }
-          />
-          <Kpi
-            label="Site reports · 14d"
-            value={
-              kpis && kpis.recentSiteReports > 0
-                ? String(kpis.recentSiteReports)
-                : "—"
-            }
-            sub="recent jobsite activity"
-          />
-          <Kpi
-            label="Open incidents"
-            value={
-              supervisorSnapshot && supervisorSnapshot.openSafetyIncidents > 0
-                ? String(supervisorSnapshot.openSafetyIncidents)
-                : "—"
-            }
-            sub="safety register"
-            tone={
-              supervisorSnapshot && supervisorSnapshot.openSafetyIncidents > 0
-                ? "danger"
-                : undefined
-            }
-          />
-          <Kpi
-            label="Open QA/QC"
-            value={
-              supervisorSnapshot && supervisorSnapshot.openQaQcIssues > 0
-                ? String(supervisorSnapshot.openQaQcIssues)
-                : "—"
-            }
-            sub="open + assigned + in-progress"
-            tone={
-              supervisorSnapshot && supervisorSnapshot.openQaQcIssues > 0
-                ? "warn"
-                : undefined
-            }
-          />
-          <Kpi
-            label="Open work packages"
-            value={
-              kpis && kpis.openWorkPackages > 0
-                ? String(kpis.openWorkPackages)
-                : "—"
-            }
-            sub="planned + in-progress"
-          />
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 min-[600px]:grid-cols-3 min-[900px]:grid-cols-5 gap-3.5 mb-[18px]">
-          <Kpi
-            label="Active projects"
-            value={kpis && kpis.activeProjects > 0 ? String(kpis.activeProjects) : "—"}
-            sub={kpis && kpis.activeVillas > 0 ? `${kpis.activeVillas} villas in portfolio` : "create your first"}
-            tone={kpis && kpis.activeProjects > 0 ? "accent" : undefined}
-          />
-          <Kpi
-            label="Bookings · MTD"
-            value={kpis && kpis.bookingsThisMonth > 0 ? String(kpis.bookingsThisMonth) : "—"}
-            sub="this month"
-          />
-          <Kpi
-            label="Open work packages"
-            value={kpis && kpis.openWorkPackages > 0 ? String(kpis.openWorkPackages) : "—"}
-            sub="planned + in-progress"
-          />
-          <Kpi
-            label="Open risks"
-            value={kpis && kpis.openRisks > 0 ? String(kpis.openRisks) : "—"}
-            sub="in the risk register"
-            tone={kpis && kpis.openRisks > 0 ? "warn" : undefined}
-          />
-          <Kpi
-            label="Site reports · 14d"
-            value={kpis && kpis.recentSiteReports > 0 ? String(kpis.recentSiteReports) : "—"}
-            sub="recent jobsite activity"
-          />
-        </div>
-      )}
-
-      {/* Main grid — mock `.main-grid` (1.5fr attention feed · 1fr rail). */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-[18px] mb-[18px] max-[900px]:grid-cols-1">
-        {/* Attention feed — composed from live risks + latest anomaly. */}
-        <div>
-          <h2 className="display text-[22px] font-normal text-ink m-0 mb-1">
-            {attentionItems.length === 0 ? (
-              "Nothing needs you"
-            ) : (
-              <>
-                Needs your attention <em>· {attentionItems.length}</em>
-              </>
-            )}
-          </h2>
-          <p className="mono text-[11px] text-ink-3 m-0 mb-3">
-            {LANDING_ROLE_META[role].lens}
-          </p>
-          {attentionItems.length === 0 ? (
-            <Card className="p-5">
-              <p className="text-[13px] text-ink-3 m-0">
-                {role === "warehouse"
-                  ? "No stock alerts, inbound POs or recent movements. Items surface here as inventory activity accumulates."
-                  : role === "supervisor"
-                    ? "No open safety incidents or recent site reports. Items surface here as supervisors file reports."
-                    : "No open risks or anomaly runs. Items surface here automatically as the risk register and QS agents populate."}
-              </p>
-            </Card>
-          ) : (
-            <div className="flex flex-col gap-2.5">
-              {attentionItems.map((a) => (
-                <Link
-                  key={a.key}
-                  href={a.href}
-                  className={
-                    "card grid grid-cols-[32px_1fr_auto] gap-3 items-center px-4 py-3.5 no-underline " +
-                    attnAccentClass(a.tone)
-                  }
-                >
-                  <span
-                    className={
-                      "w-8 h-8 rounded-lg inline-flex items-center justify-center display text-[15px] " +
-                      attnIconClass(a.tone)
-                    }
-                  >
-                    {a.icon}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[13.5px] font-medium text-ink truncate">
-                      {a.title}
-                    </span>
-                    <span className="block mono text-[10.5px] text-ink-3 mt-0.5 truncate">
-                      {a.meta}
-                    </span>
-                  </span>
-                  <span className="text-ink-4" aria-hidden>
-                    →
-                  </span>
+            <nav className="seg" aria-label="Show the page for">
+              {LANDING_ROLES.map((r) => (
+                <Link key={r} href={r === "pm" ? "/development-os" : `/development-os?role=${r}`} aria-current={r === role ? "page" : undefined}>
+                  {LANDING_ROLE_META[r].label}
                 </Link>
               ))}
+            </nav>
+            <Link href="/development-os/projects/create" className="btn btn-primary">New project</Link>
+          </>
+        }
+      >
+        <div className="day-cards">
+          {figures.map((f) => (
+            <div key={f.label + f.note} className="day-card" data-money={role === "cfo" ? "" : undefined}>
+              <span className="k">{f.label}</span>
+              <span className="v">{f.value}</span>
+              <span className="mix" aria-hidden><i data-tone={f.value === "0" || f.value === "—" ? undefined : f.tone} style={{ flex: 1 }} /></span>
+              <span className="parts"><span className="part">{f.note}</span></span>
+            </div>
+          ))}
+        </div>
+      </PortalHeading>
+
+      <div className="bento mt-4">
+        <div className="b8">
+          {projectCount === 0 ? (
+            <section className="soft-card">
+              <div className="soft-head"><div><h2>Projects</h2></div></div>
+              <p className="soft-none">No projects yet. Create one and its progress shows here.</p>
+            </section>
+          ) : (
+            <div className="villa-grid" aria-label="Projects">
+              {projects.slice(0, 4).map((p) => {
+                const at = progressById.get(p.projectId);
+                return (
+                  <Link
+                    key={p.projectId}
+                    href={`/development-os/workspace/project/${p.projectId}`}
+                    className="villa-shot"
+                    style={at?.photoUrl ? { backgroundImage: `url(${JSON.stringify(at.photoUrl)})` } : undefined}
+                  >
+                    {!at?.photoUrl && <Building2 className="none" width={54} height={54} strokeWidth={1} aria-hidden />}
+                    {at && at.lateTasks > 0 && <span className="late">{at.lateTasks} late {at.lateTasks === 1 ? "task" : "tasks"}</span>}
+                    <span className="glass">
+                      <span className="line">
+                        <b>{p.name}</b>
+                        {at?.donePct != null && <b>{at.donePct}%</b>}
+                      </span>
+                      <i><u style={{ width: `${at?.donePct ?? 0}%` }} /></i>
+                      <span className="line s">
+                        <span>{at?.currentTask ?? (at?.donePct == null ? "No schedule yet" : "Nothing in progress")}</span>
+                        {at?.finish && <span>until {showDate(at.finish)}</span>}
+                      </span>
+                      <span className="line s">
+                        <span>{at?.location}</span>
+                        <span>{p.villaCount} {p.villaCount === 1 ? "villa" : "villas"}</span>
+                      </span>
+                    </span>
+                  </Link>
+                );
+              })}
             </div>
           )}
+          {projectCount > 4 && <Link href="/development-os/projects" className="more">All {projectCount === 12 ? "projects" : `${projectCount} projects`}</Link>}
+        </div>
 
-          {/* Site activity · recent — kept live, restyled below the feed. */}
-          <Card className="p-5 mt-[18px]">
-            <h3 className="display text-[18px] font-normal text-ink m-0">
-              Site activity · recent
-            </h3>
-            {siteActivity.length === 0 ? (
-              <p className="empty-note mt-3.5">
-                No site reports yet. Daily activity surfaces here once
-                supervisors file their first log.
+        <section className="soft-card b4">
+          <div className="soft-head">
+            <div>
+              <h2>Needs <em>you</em></h2>
+              <p>{LANDING_ROLE_META[role].lens}</p>
+            </div>
+          </div>
+          {attentionItems.length === 0 ? (
+            <div className="soft-clear">
+              <span className="tile" data-tone="ok" aria-hidden><Check width={18} height={18} /></span>
+              <p>
+                {role === "warehouse"
+                  ? "No stock alerts and no orders on the way."
+                  : role === "supervisor"
+                    ? "No open incidents and no new site reports."
+                    : "No open risks and no cost warnings."}
               </p>
-            ) : (
-              <ul className="clean mt-3.5">
-                {siteActivity.map((a, i) => (
+            </div>
+          ) : (
+            <ul className="soft-list">
+              {attentionItems.slice(0, 5).map((a) => (
+                <li key={a.key}>
+                  <Link href={a.href}>
+                    <span className="tile" data-tone={TILE_TONE[a.tone]} aria-hidden><a.icon width={18} height={18} /></span>
+                    <span className="t"><b>{a.title}</b><small>{a.meta}</small></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="soft-card b8 site">
+          <div className="soft-head">
+            <div>
+              <h2>From the <em>sites</em></h2>
+              <p>People at work and the latest reports</p>
+            </div>
+            <Link href="/development-os/site-reports">All reports</Link>
+          </div>
+          {siteActivity.length === 0 ? (
+            <p className="soft-none">No site reports yet. The first one a supervisor files shows here.</p>
+          ) : (
+            <div className="site-in">
+              <div className="crew">
+                <p className="key" aria-hidden>
+                  {sites.map((slug, i) => <span key={slug ?? "none"} data-site={i}>{projectName(slug) ?? "No project"}</span>)}
+                </p>
+                <div className="bars" role="img" aria-label={`People at work by report: ${reports.map((a) => `${projectName(a.projectCode) ?? "no project"}, ${showDate(a.occurredAt)}: ${a.workersPresent}`).join("; ")}`}>
+                {reports.map((a, i) => (
+                  <span key={i} data-site={sites.indexOf(a.projectCode)}>
+                    <b>{a.workersPresent}</b>
+                    <i style={{ height: `${Math.max(4, (a.workersPresent / mostWorkers) * 100)}%` }} />
+                    <small>{new Date(`${a.occurredAt.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}</small>
+                  </span>
+                ))}
+                </div>
+              </div>
+              <ul className="soft-list">
+                {siteActivity.slice(0, 4).map((a, i) => (
                   <li key={`${a.occurredAt}-${i}`}>
-                    <span className="mono text-[10px] text-ink-3 w-20 shrink-0 whitespace-nowrap">
-                      {showDate(a.occurredAt)}
+                    <DateTile iso={a.occurredAt} />
+                    <span className="t">
+                      <b>{a.summary}</b>
+                      <small>{[projectName(a.projectCode), a.authorName].filter(Boolean).join(" · ")}</small>
                     </span>
-                    <div className="flex-1">
-                      <div className="text-[12.5px] font-medium text-ink">
-                        {a.projectCode ? `${a.projectCode} · ` : ""}
-                        {a.summary}
-                      </div>
-                      <div className="mono text-[10px] text-ink-3">
-                        {a.authorName ?? "—"}
-                        {a.workersPresent > 0 ? ` · ${a.workersPresent} workers` : ""}
-                      </div>
-                    </div>
                   </li>
                 ))}
               </ul>
-            )}
-          </Card>
-        </div>
-
-        {/* Right rail — AI agent band (live qs-cost-analyst) + recent digests. */}
-        <div className="flex flex-col gap-[18px]">
-          <Card className="corner-marks p-4 border-amber">
-            <h3 className="display text-[18px] font-normal text-ink m-0 mb-2.5 flex items-baseline">
-              <em>AI agents</em>
-            </h3>
-            {latestAnomaly ? (
-              <>
-                <div className="label text-amber">
-                  {latestAnomaly.outputCode} ·{" "}
-                  {showMoment(latestAnomaly.createdAt)}
-                </div>
-                <p className="mt-2 mb-3.5 text-[14px] leading-[1.55] text-ink">
-                  <strong>{latestAnomaly.title}</strong>
-                  <br />
-                  <span className="text-ink-2">{latestAnomaly.summary}</span>
-                </p>
-                <Link
-                  href="/development-os/ai-agents/qs-cost-analyst"
-                  className="btn btn-amber btn-sm"
-                >
-                  Open run
-                </Link>
-              </>
-            ) : (
-              <>
-                <p className="mt-2 mb-3.5 text-[14px] leading-[1.55] text-ink">
-                  No checks yet. The cost assistant writes here
-                  the first time it catches a BOQ line outside its baseline.
-                </p>
-                <Link
-                  href="/development-os/ai-agents"
-                  className="btn btn-dark btn-sm"
-                >
-                  Configure agent
-                </Link>
-              </>
-            )}
-          </Card>
-
-          {/* DAILY-DIGEST-SPRINT-1 P4.4 — Recent digests tile */}
-          <RecentDigestsTile basePath="/development-os/agent-digests" />
-        </div>
-      </div>
-
-      {/* Cabinet map — projects rollup (mock `.cab-map`). */}
-      <Card padding="none" overflowHidden className="mb-[18px]">
-        <div className="px-[22px] py-3.5 border-b border-line flex items-center bg-muted">
-          <h2 className="display text-[20px] font-normal text-ink m-0">
-            Projects · {projectCount} active
-          </h2>
-          {projectCount > 0 && (
-            <span className="mono ml-auto text-[11px] text-ink-3">
-              {totalVillas} VILLAS · {projectCount} {projectCount === 1 ? "PROJECT" : "PROJECTS"}
-            </span>
+            </div>
           )}
-        </div>
-        {projectCount === 0 ? (
-          <p className="empty-note">
-            No active projects. Create one to start the portfolio rollup.
-          </p>
-        ) : (
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Project</th>
-                <th>Code</th>
-                <th className="num">Villas</th>
-                <th>Stage</th>
-                <th>Mgmt status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {projects.map((p) => (
-                <tr key={p.projectId}>
-                  <td className="display font-medium text-ink">
-                    <Link
-                      href={`/development-os/workspace/project/${p.projectId}`}
-                      className="hover:underline"
-                    >
-                      {p.name}
-                    </Link>
-                  </td>
-                  <td className="mono">{p.projectCode}</td>
-                  <td className="num">{p.villaCount}</td>
-                  <td>
-                    <HandoffBadge>{STAGE_BADGE[p.status] ?? p.status}</HandoffBadge>
-                  </td>
-                  <td>
-                    <HandoffBadge>{humanize(p.managementStatus)}</HandoffBadge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+        </section>
 
-      {/* Team grid — live app_users (mock role/team cards). */}
-      <Card padding="none" overflowHidden>
-        <div className="px-[22px] py-3.5 border-b border-line bg-muted">
-          <h2 className="display text-[20px] font-normal text-ink m-0">
-            Team · {team.length} {team.length === 1 ? "member" : "members"}
-          </h2>
-        </div>
-        {team.length === 0 ? (
-          <p className="empty-note">
-            No active team members. Invite users to populate the roster.
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 p-5 max-[900px]:grid-cols-2 max-[600px]:grid-cols-1">
-            {team.map((p) => (
-              <div
-                key={p.userId}
-                className="flex items-center gap-2.5 px-3 py-2.5 border border-line rounded-[10px] bg-bg-3"
-              >
-                <div className="w-9 h-9 rounded-full bg-amber text-carbon flex items-center justify-center text-[12px] font-semibold display">
-                  {p.initials}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-[13px] font-medium text-ink truncate">{p.fullName}</div>
-                  <div className="mono text-[10px] text-ink-3 truncate">
-                    {p.primaryRole ? ROLE_DISPLAY[p.primaryRole] ?? p.primaryRole : p.email}
-                  </div>
-                </div>
-              </div>
-            ))}
+        <section className="soft-card b4">
+          <div className="soft-head">
+            <div>
+              <h2>Next <em>30 days</em></h2>
+              <p>Work that starts or has to finish</p>
+            </div>
+            <Link href="/development-os/schedule">Schedule</Link>
           </div>
-        )}
-      </Card>
-    </>
+          {upcoming === null ? (
+            <p role="alert" className="soft-none text-danger">The schedule could not be loaded. Reload the page.</p>
+          ) : upcoming.length === 0 ? (
+            <p className="soft-none">Nothing starts or finishes in the next 30 days.</p>
+          ) : (
+            <ul className="soft-list">
+              {upcoming.map((t) => (
+                <li key={t.taskId}>
+                  <Link href={`/development-os/projects/${t.projectSlug}/schedule`}>
+                    <DateTile iso={t.date} tone={t.event === "late" ? "danger" : undefined} />
+                    <span className="t">
+                      <b>{t.name}</b>
+                      <small>{t.event === "late" ? "Should be finished" : t.event === "due" ? "Has to finish" : "Starts"} · {t.projectName}</small>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="assist-card b4">
+          <span className="tile" aria-hidden><Sparkles width={18} height={18} /></span>
+          <h2>Cost <em>assistant</em></h2>
+          {latestAnomaly ? (
+            <>
+              <p><b>{latestAnomaly.title}</b></p>
+              <p>{latestAnomaly.summary}</p>
+              <div className="foot">
+                <small>{showMoment(latestAnomaly.createdAt)}</small>
+                <Link href="/development-os/ai-agents/qs-cost-analyst">See the check</Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>No checks yet. It writes here the first time a cost goes beyond its estimate.</p>
+              <div className="foot"><Link href="/development-os/ai-agents">Set it up</Link></div>
+            </>
+          )}
+        </section>
+
+        <div className="b4"><RecentDigestsTile basePath="/development-os/agent-digests" /></div>
+
+        <section className="soft-card b4">
+          <div className="soft-head">
+            <div>
+              <h2>Team</h2>
+              <p>{team.length} {team.length === 1 ? "person" : "people"}</p>
+            </div>
+            <Link href="/development-os/workspace/role">Role views</Link>
+          </div>
+          {team.length === 0 ? (
+            <p className="soft-none">Nobody here yet. People you invite show here.</p>
+          ) : (
+            <ul className="soft-list">
+              {team.slice(0, 4).map((p) => (
+                <li key={p.userId}>
+                  <span className="tile round" aria-hidden>{p.initials}</span>
+                  <span className="t">
+                    <b>{p.fullName}</b>
+                    <small>{p.primaryRole ? (ROLE_DISPLAY[p.primaryRole] ?? humanize(p.primaryRole)) : p.email}</small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {team.length > 4 && <p className="soft-none mt-2">and {team.length - 4} more</p>}
+        </section>
+      </div>
+    </div>
   );
 }

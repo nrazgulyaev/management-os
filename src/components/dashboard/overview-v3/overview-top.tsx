@@ -4,6 +4,7 @@
  */
 import * as React from "react";
 import Link from "next/link";
+import { smoothPath } from "@/components/dashboard/overview-charts-math";
 
 export type BarDatum = { label: string; value: number; display: string };
 
@@ -22,52 +23,52 @@ function padMonths(data: BarDatum[], count: number): BarDatum[] {
   return [...lead, ...data];
 }
 
-/** Thin-stroke vertical bar chart: 2px bars with a round cap dot, last bar highlighted. */
-export function ThinBars({ data, ariaLabel }: { data: BarDatum[]; ariaLabel: string }) {
-  const empty = data.length === 0;
-  const rows: (BarDatum & { ghost?: boolean })[] = empty
-    ? Array.from({ length: 6 }, (_, i) => ({ label: "", value: [30, 52, 40, 66, 48, 78][i]!, display: "", ghost: true }))
-    : padMonths(data, 6);
-  const max = Math.max(...rows.map((r) => r.value), 0) || 1;
-  const lastIdx = rows.length - 1;
+/** One soft line over the months; the current month carries the accent. */
+export function RevenueLine({ data, ariaLabel }: { data: BarDatum[]; ariaLabel: string }) {
+  if (data.length === 0) {
+    return <p className="rev-none">The line appears once bookings are recorded.</p>;
+  }
+  const rows = padMonths(data, 6);
+  const top = Math.max(...rows.map((r) => r.value), 0) || 1;
+  const last = rows.length - 1;
+  // Each month sits in the middle of its column; zero is the bottom edge.
+  const pts = rows.map((r, i) => ({ x: ((i + 0.5) / rows.length) * 100, y: 100 - (Math.max(0, r.value) / top) * 78 }));
+  const line = smoothPath(pts);
+  const best = rows.reduce((b, r, i) => (r.value > rows[b]!.value ? i : b), 0);
   return (
-    <div className="flex flex-1 flex-col">
-      <div
-        role="img"
-        aria-label={empty ? "No gross revenue recorded yet" : ariaLabel}
-        className="relative flex items-stretch"
-        style={{ flex: "1 1 200px", minHeight: 200, gap: "clamp(4px,2vw,18px)", paddingTop: 30 }}
-      >
-        {rows.map((r, i) => {
-          const h = Math.max(4, Math.round((r.value / max) * 100));
-          const on = !r.ghost && i === lastIdx;
-          const col = r.ghost ? "var(--t-line)" : on ? "var(--t-accent-fill)" : "var(--t-line-strong)";
-          return (
-            <div key={i} className="relative flex-1 min-w-0 flex flex-col justify-end items-center">
-              {on && r.display ? (
-                <span
-                  className="absolute whitespace-nowrap text-[12px] font-semibold rounded-lg px-2 py-1"
-                  style={{ bottom: `calc(${h}% + 16px)`, background: "var(--t-accent)", color: "#fff", right: "calc(50% - 14px)" }}
-                >
-                  {r.display}
-                </span>
-              ) : null}
-              <span className="rounded-full" style={{ width: 8, height: 8, background: col }} />
-              <span style={{ width: 2, height: `${h}%`, maxHeight: "calc(100% - 8px)", background: col, borderRadius: 1 }} />
-            </div>
-          );
-        })}
+    <div className="rev-chart" role="img" aria-label={ariaLabel}>
+      <div className="plot">
+        <svg className="fill" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+          <defs>
+            <linearGradient id="rev-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="var(--t-accent-fill)" stopOpacity="0.3" />
+              <stop offset="1" stopColor="var(--t-accent-fill)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d={`${line} L${pts[last]!.x} 100 L${pts[0]!.x} 100 Z`} fill="url(#rev-fill)" />
+        </svg>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+          <defs>
+            <linearGradient id="rev-line" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="var(--t-signal, #c99a4b)" />
+              <stop offset="1" stopColor="var(--t-accent-fill)" />
+            </linearGradient>
+          </defs>
+          <path d={line} fill="none" stroke="url(#rev-line)" strokeWidth={3} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {rows.map((r, i) => (
+          <span key={i} className="pt" data-on={i === last ? "" : undefined} style={{ left: `${pts[i]!.x}%`, top: `${pts[i]!.y}%` }}>
+            {r.display && <b>{r.display.replace(/^IDR /, "")}</b>}
+          </span>
+        ))}
       </div>
-      <div className="flex mt-2 text-[12px]" style={{ gap: "clamp(4px,2vw,18px)", color: "var(--t-ink-4)" }}>
-        {empty ? (
-          <p className="m-0 w-full text-center">Revenue bars appear once bookings are recorded.</p>
-        ) : (
-          rows.map((r, i) => (
-            <span key={i} className="flex-1 min-w-0 text-center truncate">
-              {r.label}
-            </span>
-          ))
-        )}
+      <div className="months">
+        {rows.map((r, i) => (
+          <span key={i} data-on={i === last ? "" : undefined}>
+            {r.label}
+            {i === best && r.value > 0 && <small>best</small>}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -84,45 +85,20 @@ export function RevenueHero({
   bars: BarDatum[];
   barsAria: string;
 }) {
-  const chip =
-    delta?.tone === "up"
-      ? { background: "var(--t-second-weak)", color: "#1A5A3C" }
-      : delta?.tone === "down"
-        ? { background: "var(--t-accent-weak)", color: "#8F2F18" }
-        : { background: "var(--t-line-soft)", color: "var(--t-ink-3)" };
   return (
-    <section
-      className="min-w-0 h-full flex flex-col gap-5"
-      style={{ background: "#fff", border: "1px solid var(--t-line)", borderRadius: 24, padding: "clamp(18px,3vw,28px)" }}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[13px]" style={{ color: "var(--t-ink-3)" }}>
-            Gross booking revenue · last 6 months
-          </div>
-          <div className="flex flex-wrap items-baseline gap-3 mt-1.5">
-            <div
-              className="tx-serif leading-none [overflow-wrap:anywhere]"
-              style={{ fontSize: "clamp(34px,6vw,60px)", color: "var(--t-ink)" }}
-            >
-              {total ? `IDR ${total}` : "No revenue yet"}
-            </div>
-            {delta ? (
-              <span className="text-[13px] font-semibold rounded-full px-2.5 py-1" style={chip}>
-                {delta.text}
-              </span>
-            ) : null}
-          </div>
+    <section className="soft-card rev">
+      <div className="soft-head">
+        <div>
+          <h2>Booking <em>revenue</em></h2>
+          <p>Gross, last 6 months</p>
         </div>
-        <Link
-          href="/dashboard/finance"
-          className="inline-flex items-center min-h-[44px] px-1 text-[14px] font-medium hover:underline"
-          style={{ color: "var(--t-accent)" }}
-        >
-          Finance
-        </Link>
+        <Link href="/dashboard/finance">Finance</Link>
       </div>
-      <ThinBars data={bars} ariaLabel={barsAria} />
+      <div className="rev-total">
+        <b>{total ? `IDR ${total}` : "No revenue yet"}</b>
+        {delta && <span data-tone={delta.tone}>{delta.text}</span>}
+      </div>
+      <RevenueLine data={bars} ariaLabel={barsAria} />
     </section>
   );
 }

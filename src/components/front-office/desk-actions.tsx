@@ -49,6 +49,7 @@ export function CleaningButtons({
   turnoverId,
   status,
   assigneeId,
+  assigneeName,
   staff,
   canAssign,
   canComplete,
@@ -58,6 +59,7 @@ export function CleaningButtons({
   turnoverId: string | null;
   status: string | null;
   assigneeId: string | null;
+  assigneeName: string | null;
   staff: { id: string; name: string }[];
   canAssign: boolean;
   canComplete: boolean;
@@ -98,9 +100,13 @@ export function CleaningButtons({
           disabled={pending}
           onChange={(e) => e.target.value && assign(e.target.value)}
           aria-label={`Assign cleaning of ${villa}`}
-          className="min-h-[44px] max-w-full rounded-lg border border-line bg-surface px-3 text-[13px]"
+          className="desk-pick"
+          data-empty={assigneeId ? undefined : ""}
         >
           <option value="">Assign cleaner…</option>
+          {assigneeId && !staff.some((s) => s.id === assigneeId) && (
+            <option value={assigneeId}>{assigneeName ?? "Someone else"}</option>
+          )}
           {staff.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}

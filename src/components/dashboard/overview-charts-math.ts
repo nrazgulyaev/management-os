@@ -34,6 +34,16 @@ export function areaPaths(
   return { line, area, points };
 }
 
+/** A curve through every point that never rises above or falls below its two neighbours. */
+export function smoothPath(points: ChartPoint[]): string {
+  if (points.length === 0) return "";
+  return points.slice(1).reduce((d, p, i) => {
+    const from = points[i];
+    const mid = round((from.x + p.x) / 2);
+    return `${d} C${mid} ${round(from.y)} ${mid} ${round(p.y)} ${round(p.x)} ${round(p.y)}`;
+  }, `M${round(points[0].x)} ${round(points[0].y)}`);
+}
+
 function round(n: number): number {
   return Math.round(n * 10) / 10;
 }
