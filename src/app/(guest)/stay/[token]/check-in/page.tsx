@@ -1,10 +1,9 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { StayShell } from "@/components/layout/stay-shell";
-import { StayHeader } from "@/components/stay/stay-ui";
-import { Badge } from "@/components/ui/badge";
-import { KeyRound } from "lucide-react";
+import { OnlineCheckIn, type AdultDoc } from "@/components/stay/online-check-in";
 import { getGuestStaySummaryByToken } from "@/features/guest-stays/services";
+import { getStayCoverPhoto } from "@/features/guest-stays/cover-photo";
 import { recordStayAccessEvent } from "@/features/guest-stays/access-log";
 import { canAccessStayWithoutVerification } from "@/features/guest-stays/verification";
 import { hashStayToken } from "@/features/guest-stays/token";
@@ -12,122 +11,98 @@ import { rateLimitStayTokenAccess } from "@/features/guest-stays/rate-limit";
 import { MarkdownBlock } from "@/components/stay/markdown-block";
 import { RateLimitedView } from "@/components/stay/rate-limited";
 import { RevealSecretButton } from "@/components/stay/reveal-button";
-import { getCheckinByBooking } from "@/features/checkins/queries";
-import { GuestCheckinForm } from "@/components/stay/guest-checkin-form";
-import { GuestIdentityDocs } from "@/components/stay/guest-identity-docs";
+import { getCheckinByBooking, getGuestIdMap } from "@/features/checkins/queries";
+import { getKeyState } from "@/features/checkins/door-key";
+import { loadStayTimes } from "@/features/stay-times/store";
+import { DEFAULT_CHECK_IN } from "@/features/guest-journey/rules-pure";
 import { requireDb } from "@/lib/db/client";
 import { loadSubject, listIdentityDocs } from "@/lib/identity-docs/core";
 import { getIdentityStorage } from "@/lib/identity-docs/storage";
+import { baliClock } from "@/features/stay-times/stay-times-pure";
+import { baliDate } from "@/lib/stay-dates";
 
 export const metadata = { title: "Check-in" };
 export const dynamic = "force-dynamic";
 
-export default async function CheckInPage({
-  params,
-}: {
-  params: Promise<{ token: string }>;
-}) {
+export default async function CheckInPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const hdrs = await headers();
   const ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
 
-  const tokenPrefix = token.slice(0, 8);
-  const rl = await rateLimitStayTokenAccess({ tokenPrefix, ip });
-  if (!rl.allowed) {
-    return <RateLimitedView blockedUntil={rl.blockedUntil.toISOString()} />;
-  }
+  const rl = await rateLimitStayTokenAccess({ tokenPrefix: token.slice(0, 8), ip });
+  if (!rl.allowed) return <RateLimitedView blockedUntil={rl.blockedUntil.toISOString()} />;
 
-  const tokenHash = hashStayToken(token);
-  const access = await canAccessStayWithoutVerification({ tokenHash });
+  const access = await canAccessStayWithoutVerification({ tokenHash: hashStayToken(token) });
   if (!access.allowed) redirect(`/stay/${token}/verify`);
 
   const result = await getGuestStaySummaryByToken(token);
   if (!result.ok) notFound();
   const { summary } = result;
+  const { base } = summary;
   await recordStayAccessEvent({
-    guestStayTokenId: summary.base.tokenId,
-    bookingId: summary.base.bookingId,
+    guestStayTokenId: base.tokenId,
+    bookingId: base.bookingId,
     eventType: "guide_opened",
     ip,
     userAgent: hdrs.get("user-agent") ?? null,
     metadata: { section: "check_in" },
   });
 
-  const villaLabel = summary.base.villaName ?? summary.base.villaCode ?? "Your villa";
-  const dateRange = `${summary.base.checkIn} → ${summary.base.checkOut}`;
-  const checkInSection = summary.sections.find((s) => s.sectionKey === "check_in");
-
-  // Door code is gated on the check-in lifecycle (FC-GUEST-STAY-PORTAL §3):
-  // it reveals only once the operator has approved (status='code_issued').
-  const checkin = await getCheckinByBooking(summary.base.bookingId);
-  const status = checkin?.status ?? "not_started";
-
-  // Passport / ID per adult (org + booking come from the verified token).
-  const idDb = requireDb();
-  const subject = await loadSubject(idDb, summary.base.organizationId, "guest", summary.base.bookingId);
-  const idDocs = subject
-    ? await listIdentityDocs(idDb, summary.base.organizationId, "guest", summary.base.bookingId)
-    : [];
+  // Org and booking come from the verified token.
+  const db = requireDb();
+  const subject = await loadSubject(db, base.organizationId, "guest", base.bookingId);
+  const [docs, scans, checkin, key, times, photoUrl] = await Promise.all([
+    subject ? listIdentityDocs(db, base.organizationId, "guest", base.bookingId) : [],
+    getGuestIdMap([base.bookingId]),
+    getCheckinByBooking(base.bookingId),
+    getKeyState(base.organizationId, base.bookingId),
+    loadStayTimes(base.organizationId, [base.bookingId]),
+    getStayCoverPhoto(base.villaId),
+  ]);
+  const time = times[base.bookingId];
+  const adults = subject?.adults ?? 1;
+  const adultDocs: AdultDoc[] = docs
+    .filter((d) => d.slot < adults)
+    .map((d) => ({
+      slot: d.slot,
+      ok: d.effectiveStatus === "submitted" || d.effectiveStatus === "verified",
+      checked: d.effectiveStatus === "verified",
+      problem: d.effectiveStatus === "rejected" ? (d.reviewReason ?? "the photo did not work.") : d.effectiveStatus === "expired" ? "this document is out of date." : null,
+    }));
+  const arrivalSection = summary.sections.find((s) => s.sectionKey === "check_in");
+  const villaName = base.villaName ?? base.villaCode ?? "Your villa";
+  const sent = !["not_started", "in_progress"].includes(checkin?.status ?? "not_started");
 
   return (
-    <StayShell villaName={villaLabel} dates={dateRange} basePath={`/stay/${token}`}>
-      <div className="flex flex-col gap-6">
-        <StayHeader title="Online check-in" backHref={`/stay/${token}`} />
-
-        {status !== "code_issued" && subject ? (
-          <GuestIdentityDocs
-            token={token}
-            adults={subject.adults}
-            storageReady={getIdentityStorage().configured}
-            docs={idDocs.map((d) => ({
-              slot: d.slot,
-              docType: d.docType,
-              country: d.country,
-              expiryDate: d.expiryDate,
-              numberMasked: d.numberMasked,
-              fileName: d.fileName,
-              effectiveStatus: d.effectiveStatus,
-              reviewReason: d.reviewReason,
-            }))}
-          />
-        ) : null}
-
-        {status === "code_issued" ? (
-          <section className="rounded-[var(--r-card)] border border-line-soft bg-surface shadow-[var(--shadow-card)] p-5">
-            <div className="flex items-center gap-2 text-ink-tertiary text-[11px] uppercase tracking-[0.2em] font-mono">
-              <KeyRound className="w-3.5 h-3.5" /> Door access
-            </div>
-            <div className="mt-3">
-              <RevealSecretButton token={token} kind="lock" hiddenLabel="Show door code" />
-            </div>
-            <p className="text-[11px] text-ink-tertiary mt-3">
-              <Badge tone="neutral">demo</Badge> Real lock control ships in a future release.
-              Each reveal is logged for safety.
-            </p>
-          </section>
-        ) : status === "submitted" || status === "approved" ? (
-          <section className="rounded-[var(--r-card)] border border-line-soft bg-muted/50 p-5">
-            <h2 className="text-display text-[19px] font-normal text-ink">
-              Check-in submitted
-            </h2>
-            <p className="text-sm text-ink-secondary mt-1 leading-[1.5]">
-              Thanks — our team is reviewing your check-in. Your villa door code will appear
-              here once it&apos;s approved.
-            </p>
-          </section>
-        ) : (
-          <GuestCheckinForm token={token} />
-        )}
-
-        {checkInSection && (
-          <section className="rounded-[var(--r-card)] border border-line-soft bg-surface shadow-[var(--shadow-card)] p-5">
-            <h2 className="text-display text-[19px] font-normal text-ink mb-3">
-              {checkInSection.title}
-            </h2>
-            <MarkdownBlock source={checkInSection.bodyMd} />
+    <StayShell villaName={villaName} dates={`${base.checkIn} → ${base.checkOut}`} basePath={`/stay/${token}`}>
+      <OnlineCheckIn
+        token={token}
+        backHref={`/stay/${token}`}
+        villaName={villaName}
+        photoUrl={photoUrl}
+        checkIn={base.checkIn}
+        checkOut={base.checkOut}
+        today={baliDate()}
+        readyFrom={time?.checkInFrom ?? DEFAULT_CHECK_IN}
+        adults={adults}
+        guests={checkin?.guestCount ?? Math.max(1, base.guestsCount)}
+        docs={adultDocs}
+        scannedAtDesk={Boolean(scans[base.bookingId])}
+        uploads={subject !== null && getIdentityStorage().configured}
+        arrival={time?.arrival.at ? baliClock(time.arrival.at) : null}
+        sent={sent || (!key.open && key.why === "ended")}
+        here={base.status === "checked_in"}
+        keyState={key}
+        phone={summary.emergencyContacts[0]?.phone ?? null}
+        doorCode={key.open ? <RevealSecretButton token={token} kind="lock" hiddenLabel="Show the door code" /> : null}
+      >
+        {arrivalSection && (
+          <section className="ci-card ci-how">
+            <h2>{arrivalSection.title}</h2>
+            <MarkdownBlock source={arrivalSection.bodyMd} />
           </section>
         )}
-      </div>
+      </OnlineCheckIn>
     </StayShell>
   );
 }

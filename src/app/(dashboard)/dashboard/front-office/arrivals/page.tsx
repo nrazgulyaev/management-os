@@ -10,16 +10,14 @@ import { StayTime, type StayTimeVM } from "@/components/stay-times/stay-time";
 import { stayTimeViews } from "@/features/stay-times/view";
 import { GuestTip } from "@/components/front-office/guest-tip";
 import { safeQuery } from "@/lib/development/safe-query";
-import { CheckInButton } from "@/components/front-office/check-in-out-buttons";
 import { CheckinApproveButton } from "@/components/front-office/checkin-approve-button";
 import { getCheckinStatusMap, getGuestIdMap } from "@/features/checkins/queries";
-import { readinessBlocksCheckin } from "@/features/checkins/readiness";
 import { requireDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { getWorkTools } from "@/features/workspace/tools";
 import { guestIdReadinessForBookings } from "@/lib/identity-docs/core";
-import { GuestIdReview } from "@/components/front-office/guest-id-review";
+import type { GuestIdReadiness } from "@/lib/identity-docs/rules";
 
 export const metadata = { title: "Arrivals" };
 export const dynamic = "force-dynamic";
@@ -158,8 +156,7 @@ export default async function ArrivalsPage({
                     { label: "Online check-in", ...stepOf(cstatus ? ONLINE[cstatus] : undefined, "Not started") },
                     {
                       label: "Documents",
-                      value: id?.label ?? "Not needed yet",
-                      tone: id?.level === "verified" ? "ok" : !id || id.level === "none" ? "quiet" : "warn",
+                      ...documentsStep(id, Boolean(idDoc)),
                     },
                     {
                       label: "Check-in",
@@ -182,22 +179,13 @@ export default async function ArrivalsPage({
                         </p>
                       )}
                       <GuestTip lines={tips[r.bookingId]} />
-                      {(cstatus === "submitted" || idDoc) && <GuestIdReview bookingId={r.bookingId} idDoc={idDoc} />}
                     </>
                   }
                 >
-                  {cstatus === "submitted" ? (
-                    <CheckinApproveButton
-                      bookingId={r.bookingId}
-                      disabled={readinessBlocksCheckin(r.readinessStatus)}
-                      disabledReason={`villa ${humanize(r.readinessStatus).toString().toLowerCase()}`}
-                    />
-                  ) : (
-                    <CheckInButton bookingId={r.bookingId} bookingStatus={r.bookingStatus} />
-                  )}
-                  {!here && (
-                    <Link href={`/dashboard/front-office/checkin/${r.bookingId}`} className="btn btn-secondary btn-sm">
-                      Guided check-in
+                  {cstatus === "submitted" && !here && <CheckinApproveButton bookingId={r.bookingId} />}
+                  {(here || r.bookingStatus === "confirmed") && (
+                    <Link href={`/dashboard/front-office/checkin/${r.bookingId}`} className={here || cstatus === "submitted" ? "btn btn-secondary" : "btn btn-primary"}>
+                      {here ? "Door code" : cstatus === "submitted" ? "Open check-in" : "Check in"}
                     </Link>
                   )}
                 </StayPanel>
@@ -214,3 +202,13 @@ const stepOf = (known: { tone: Tone; words: string } | undefined, otherwise: str
   value: known?.words ?? otherwise,
   tone: known?.tone ?? ("quiet" as const),
 });
+
+/** Passports on file; the desk scan counts for the first adult. */
+function documentsStep(id: GuestIdReadiness | undefined, scanned: boolean): { value: string; tone: Tone } {
+  if (id?.level === "verified") return { value: "Checked", tone: "ok" };
+  if (id && (id.rejected > 0 || id.expired > 0)) return { value: "A new photo is needed", tone: "warn" };
+  const need = id?.required ?? 1;
+  const have = Math.max(id?.uploaded ?? 0, scanned ? 1 : 0);
+  if (have === 0) return { value: "No passport yet", tone: "quiet" };
+  return { value: have >= need ? `All ${need} received`.replace("All 1", "Passport") : `${have} of ${need} received`, tone: have >= need ? "ok" : "warn" };
+}
