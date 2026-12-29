@@ -8,6 +8,7 @@ import { taskHours, VillaVisit } from "@/components/field/villa-visit";
 import { requireOrgId } from "@/features/auth/require-org";
 import { fieldPhrase, fieldWords, type FieldLang } from "@/features/field/i18n";
 import { readFieldLang } from "@/features/field/lang";
+import { loadCleaningReports, type CleaningReport } from "@/features/operations/cleaning-report";
 import { loadCleaningPlan } from "@/features/operations/cleaning-plan";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { isDbConfigured } from "@/lib/env";
@@ -257,15 +258,17 @@ export default async function FieldHome() {
   // What is under way comes first, then what cannot wait, then the hours of the plan.
   const line = [...overdue, ...todays].sort((a, b) => rank(a) - rank(b) || byHour(a, b));
   const [lead, ...rest] = line;
-  const [plan, photos, me] = await Promise.all([
+  const [plan, photos, reports, me] = await Promise.all([
     live && lead ? requireOrgId().then((org) => loadCleaningPlan(org)).catch(() => null) : null,
     getVillaHeroUrls([...new Set([...line, ...upcoming, ...finished].flatMap((x) => (x.villaId ? [x.villaId] : [])))]).catch((): Record<string, string> => ({})),
+    live ? requireOrgId().then((org) => loadCleaningReports(org, [...line, ...upcoming].filter((x) => x.category === "housekeeping").map((x) => x.id), { links: false })).catch((): Record<string, CleaningReport> => ({})) : ({} as Record<string, CleaningReport>),
     live ? getCurrentAppUser() : null,
   ]);
   const villa = (id: string | null) => plan?.villas.find((v) => v.villaId === id);
   const firstName = me?.fullName?.split(/\s+/)[0];
   const greeting = { "Good morning": t.morning, "Good afternoon": t.afternoon, "Good evening": t.evening }[baliGreeting()] ?? t.morning;
-  const card = (x: Task) => <NextCard key={x.id} task={x} lang={lang} photo={x.villaId ? photos[x.villaId] : undefined} today={today} />;
+  const isNew = (x: Task) => reports[x.id]?.steps.now === "given";
+  const card = (x: Task) => <NextCard key={x.id} task={x} fresh={isNew(x)} lang={lang} photo={x.villaId ? photos[x.villaId] : undefined} today={today} />;
 
   return (
     <div className="flex flex-col gap-6">
@@ -285,7 +288,7 @@ export default async function FieldHome() {
           <div className="tag">
             {lead.priority === "urgent" && <em>{t.urgent}</em>}
             {lead.scheduledFor && lead.scheduledFor < today && <em>{t.late}</em>}
-            <span>{t.now}</span>
+            <span>{isNew(lead) ? t.isNew : t.now}</span>
           </div>
           <h2>{lead.villaCode ?? fieldPhrase(lang, lead.title)}</h2>
           {lead.villaCode && <p>{fieldPhrase(lang, lead.title)}</p>}
@@ -346,13 +349,13 @@ function Hours({ task }: { task: Task }) {
   return h && <p className="hours">{`${h.start} – ${h.end}`}</p>;
 }
 
-function NextCard({ task, lang, photo, today }: { task: Task; lang: FieldLang; photo?: string; today: string }) {
+function NextCard({ task, fresh, lang, photo, today }: { task: Task; fresh: boolean; lang: FieldLang; photo?: string; today: string }) {
   const h = taskHours(task);
   const done = !isOpenStatus(task.status) || task.status === "needs_review";
   return (
     <Link href={hrefOf(task)} className="fl-next" data-done={done ? "" : undefined}>
       <span className="pic" style={bg(photo)}>
-        {done && <Check aria-hidden />}
+        {done ? <Check aria-hidden /> : fresh && <em>{fieldWords(lang).isNew}</em>}
       </span>
       <span className="txt">
         <b>{task.villaCode ?? fieldPhrase(lang, task.title)}</b>
