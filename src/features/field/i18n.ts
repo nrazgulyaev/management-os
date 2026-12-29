@@ -145,6 +145,7 @@ export const TASK_PROBLEMS: Record<string, string> = {
 /** The standard checklists, section names and task names. A manager's own wording is shown as written. */
 const PHRASES: Record<string, string> = {
   "Checkout cleaning": "Bersihkan vila setelah tamu keluar",
+  "Check-out cleaning": "Bersihkan vila setelah tamu keluar",
   "Villa cleaning": "Bersihkan vila",
   "Arrival inspection": "Periksa vila sebelum tamu datang",
   "Turnover clean": "Bersihkan vila",

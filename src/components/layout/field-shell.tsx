@@ -70,7 +70,7 @@ export function FieldShell({
       </header>
       <main className="flex-1 max-w-[560px] w-full mx-auto px-4 pt-1 pb-32">
         <div className="mb-4 empty:hidden">
-          <PhotoSyncStatus drive />
+          <PhotoSyncStatus drive lang={lang} />
         </div>
         {children}
       </main>

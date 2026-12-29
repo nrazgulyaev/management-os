@@ -259,7 +259,7 @@ export async function reportCleaningProblemAction(input: z.input<typeof problemS
   form.set("notes", said);
   const r = parsed.data.itemId ? await updateChecklistItemAction(null, form) : await updateOperationTaskStatusAction(null, form);
   if (!r.ok) return { ok: false, error: r.error };
-  await tellManagers({ organizationId, taskId: task.id, key: parsed.data.itemId ?? "stopped", title: `${task.villa ?? "Villa"}: ${parsed.data.itemId ? "problem found while cleaning" : "cleaning has stopped"}`, body: `${me?.fullName ?? "The cleaner"}. ${where}${said}` });
+  await tellManagers({ organizationId, taskId: task.id, key: `${parsed.data.itemId ?? "stopped"}:${new Date().toISOString().slice(0, 13)}`, title: `${task.villa ?? "Villa"}: ${parsed.data.itemId ? "problem found while cleaning" : "cleaning has stopped"}`, body: `${me?.fullName ?? "The cleaner"}. ${where}${said}` });
   refresh();
   return { ok: true, message: "Sent." };
 }

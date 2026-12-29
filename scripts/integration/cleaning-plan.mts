@@ -151,5 +151,34 @@ p = await plan.loadCleaningPlan(A.orgId, day);
 const [arriving] = await sql`select id from bookings where villa_id = ${V.K1} and check_in = ${day}::date`;
 const instead = await plan.villasInstead(A.orgId, [arriving.id]);
 check("free villas are offered instead, never the same one", (instead[arriving.id] ?? []).length > 0 && !instead[arriving.id].includes("K1") && !instead[arriving.id].includes("Z1"), JSON.stringify(instead));
+
+// The cleaner's phone: a line with a problem, stopping, going on, and photos before the finish.
+const [t1b] = await tasksOf(V.K1);
+await sql`update operation_tasks set assigned_to = ${wayan.userId}, status = 'scheduled' where id = ${t1b.id}`;
+const lines = await sql`select i.id, i.photo_required, i.checklist_id from task_checklist_items i join task_checklists c on c.id = i.checklist_id where c.task_id = ${t1b.id} order by i.sort_order`;
+const problem = (input: Parameters<typeof actions.reportCleaningProblemAction>[0]) => act(() => actions.reportCleaningProblemAction(input));
+const told = async () => Number((await sql`select count(*) n from notification_queue where organization_id = ${A.orgId} and template_key = 'cleaning_problem'`)[0].n);
+const statusOf = async () => (await sql`select status from operation_tasks where id = ${t1b.id}`)[0].status;
+
+loginAs(foreign);
+check("another company cannot report on the task", (await problem({ taskId: t1b.id, reason: "Broken" })).result?.ok === false);
+loginAs(wayan);
+const notMine = await sql`select id from operation_tasks where organization_id = ${A.orgId} and assigned_to is distinct from ${wayan.userId} limit 1`;
+if (notMine[0]) check("a cleaner cannot report on somebody else's task", (await problem({ taskId: notMine[0].id, reason: "Broken" })).result?.ok === false);
+check("a problem needs words", (await problem({ taskId: t1b.id, reason: "" })).result?.ok === false);
+const stop = await problem({ taskId: t1b.id, reason: "The guest is still inside", text: "" });
+check("stopping blocks the task and tells the managers", stop.result?.ok === true && (await statusOf()) === "blocked" && (await told()) === 3, `${JSON.stringify(stop)} ${await statusOf()} ${await told()}`);
+await act(() => ops.updateOperationTaskStatusAction(null, fd({ id: t1b.id, status: "in_progress" })));
+check("the cleaner can go on", (await statusOf()) === "in_progress", await statusOf());
+await problem({ taskId: t1b.id, itemId: lines[1].id, reason: "Broken", text: "Lamp" });
+const [bad] = await sql`select status, notes from task_checklist_items where id = ${lines[1].id}`;
+check("a problem on a line stays on the line", bad.status === "failed" && /Lamp/.test(bad.notes) && (await told()) === 6, JSON.stringify(bad));
+for (const l of lines) if (l.id !== lines[1].id) await act(() => ops.updateChecklistItemAction(null, fd({ itemId: l.id, status: "done" })));
+const early = await act(() => ops.completeChecklistAction(null, fd({ checklistId: lines[0].checklist_id })));
+check("no finish without the photos", early.result?.ok === false && (await statusOf()) === "in_progress", JSON.stringify(early));
+for (const l of lines.filter((x) => x.photo_required))
+  await sql`insert into task_attachments (checklist_item_id, storage_bucket, storage_path, file_name, mime_type, upload_status) values (${l.id}, 'operation-attachments', ${`t/${l.id}.jpg`}, 'photo.jpg', 'image/jpeg', 'uploaded')`;
+const finish = await act(() => ops.completeChecklistAction(null, fd({ checklistId: lines[0].checklist_id })));
+check("with the photos it goes to the check", finish.result?.ok === true && (await statusOf()) === "needs_review", `${JSON.stringify(finish)} ${await statusOf()}`);
 void bz;
 await done();
