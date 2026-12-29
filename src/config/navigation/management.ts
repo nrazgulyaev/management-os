@@ -147,7 +147,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
     title: "Revenue",
     icon: "chart",
     items: [
-      { href: "/dashboard/pricing", label: "Dynamic pricing" },
+      { href: "/dashboard/pricing", label: "Prices" },
       { href: "/dashboard/bookings/rates", label: "Rate plans" },
       { href: "/dashboard/direct-bookings", label: "Direct bookings" },
       { href: "/dashboard/direct-bookings/site", label: "Booking site" },

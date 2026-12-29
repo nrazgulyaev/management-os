@@ -6,12 +6,11 @@
  * invitations, revoke pending invitations, and revoke active members.
  */
 
-import { humanize, showDate } from "@/lib/display";
+import { humanize } from "@/lib/display";
 import type { Metadata } from "next";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { Badge } from "@/components/ui/badge";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
+import { StateDot, WorkCard, WorkHead, type Tone } from "@/components/dashboard/work-page";
+import { baliDate, stayDay } from "@/lib/stay-dates";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getDb } from "@/lib/db/client";
 import { appUsers, roles, userRoles } from "@/lib/db/schema/identity";
@@ -22,41 +21,29 @@ import Link from "next/link";
 import { AddStaffForm } from "@/components/team/add-staff-form";
 import { staffRoleLabel } from "@/features/team/product-staff-roles";
 import { TeamRowActions } from "./row-actions";
-import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = { title: "Team · Settings" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONE: Record<
-  string,
-  "info" | "success" | "warning" | "danger" | "neutral"
-> = {
-  active: "success",
-  invited: "info",
-  suspended: "warning",
-  archived: "neutral",
-  pending: "warning",
-  accepted: "success",
-  revoked: "danger",
-  expired: "neutral",
+const STATE: Record<string, { label: string; tone: Tone }> = {
+  active: { label: "Works", tone: "ok" },
+  invited: { label: "Invited", tone: "warn" },
+  suspended: { label: "Access closed", tone: "danger" },
+  archived: { label: "Left", tone: "quiet" },
 };
+
+const head = (actions?: React.ReactNode) => (
+  <WorkHead crumb={{ href: "/dashboard/settings", label: "Settings" }} title="Team" lead="Who works here, what they can open, and who is still to accept an invitation." actions={actions} />
+);
 
 export default async function TeamSettingsPage() {
   const db = getDb();
   if (!db) {
     return (
-      <>
-        <div className="page-header">
-          <div className="left">
-            <div className="crumb">
-              <Link href="/dashboard/settings">Settings</Link> /{" "}
-              <span>Team</span>
-            </div>
-            <h1>Team</h1>
-          </div>
-        </div>
+      <div className="work">
+        {head()}
         <EmptyState title="Database not configured" description="The database is not connected yet." />
-      </>
+      </div>
     );
   }
 
@@ -67,21 +54,13 @@ export default async function TeamSettingsPage() {
   const orgId = ctx.appUser?.organizationId ?? null;
   if (!orgId) {
     return (
-      <>
-        <div className="page-header">
-          <div className="left">
-            <div className="crumb">
-              <Link href="/dashboard/settings">Settings</Link> /{" "}
-              <span>Team</span>
-            </div>
-            <h1>Team</h1>
-          </div>
-        </div>
+      <div className="work">
+        {head()}
         <EmptyState
           title="No organization context"
           description="Sign in with a team account to manage members."
         />
-      </>
+      </div>
     );
   }
 
@@ -157,205 +136,92 @@ export default async function TeamSettingsPage() {
     (u) => u.status === "active",
   ).length;
 
+  const initials = (name: string) =>
+    name
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w.charAt(0))
+      .join("")
+      .toUpperCase();
+  const people = [...userRows].sort((a, b) => Number(b.status === "active") - Number(a.status === "active"));
+
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/settings">Settings</Link> /{" "}
-            <span>Team</span>
-          </div>
-          <h1>Team</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Invite teammates, assign roles, and revoke access. Invitations
-            expire 7 days after they&apos;re sent.
-          </p>
-        </div>
-        <div className="actions">
-          <Link href="/dashboard/setup" className="btn btn-ghost btn-sm">
-            Run setup
-          </Link>
-          <Link
-            href="/dashboard/settings/roles/matrix"
-            className="btn btn-secondary btn-sm"
-          >
-            Access matrix
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-[18px] mb-[18px]">
-        <Kpi label="Members" value={String(userRows.length)} sub="app_users" />
-        <Kpi
-          label="Active"
-          value={String(activeMemberCount)}
-          sub="status active"
-          tone={activeMemberCount > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="Pending invitations"
-          value={String(pendingInvitations.length)}
-          sub="awaiting acceptance"
-          tone={pendingInvitations.length > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Active role grants"
-          value={String(activeRoles.length)}
-          sub="app_user_roles"
-        />
-      </div>
-
-      <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
-        Add an employee
-      </h2>
-      <p className="text-[12px] text-ink-3 mb-3.5">
-        Each employee gets their own login. Create it now with a temporary
-        password (they choose their own at first sign-in), or send a
-        7-day invitation link.
-      </p>
-      <div className="card card-pad mb-[18px]">
-        <AddStaffForm
-          product="mgmt"
-          canGrantAdmin={Boolean(ctx.isOrgAdmin || ctx.isSuperAdmin)}
-        />
-      </div>
-
-      <h2 className="display text-[22px] font-normal mt-[18px] mb-3.5">
-        Pending invitations · <em>{pendingInvitations.length}</em>
-      </h2>
-      <div className="card p-0 overflow-hidden mb-[18px]">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Email</th>
-              <th scope="col">Role</th>
-              <th scope="col">Sent</th>
-              <th scope="col">Expires</th>
-              <th scope="col" className="num">Resends</th>
-              <th scope="col" />
-            </tr>
-          </thead>
-          <tbody>
-            {pendingInvitations.length === 0 ? (
-              <TableEmpty colSpan={6}>
-                No pending invitations. When you invite a teammate, the
-                invitation will appear here until accepted, revoked, or
-                expired.
-              </TableEmpty>
-            ) : (
-              pendingInvitations.map((inv) => (
-                <tr key={inv.id}>
-                  <td className="mono text-[11px]">{inv.email}</td>
-                  <td className="text-xs">
-                    {staffRoleLabel(inv.internalRoleKey, inv.roleKey)}
-                  </td>
-                  <td className="text-xs text-ink-3">
-                    {inv.lastEmailSentAt
-                      ? showDate(inv.lastEmailSentAt)
-                      : "—"}
-                  </td>
-                  <td className="text-xs text-ink-3">
-                    {showDate(inv.expiresAt)}
-                  </td>
-                  <td className="num tabular-nums text-xs">
-                    {inv.resentCount}
-                  </td>
-                  <td className="text-right">
-                    <TeamRowActions
-                      kind="invitation"
-                      invitationId={inv.id}
-                    />
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <h2 className="display text-[22px] font-normal mt-[18px] mb-3.5">
-        Members · <em>{userRows.length}</em>
-      </h2>
-      <div className="card p-0 overflow-hidden mb-[18px]">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Email</th>
-              <th scope="col">Cabinet roles</th>
-              <th scope="col">Internal roles</th>
-              <th scope="col">Status</th>
-              <th scope="col">Joined</th>
-              <th scope="col" />
-            </tr>
-          </thead>
-          <tbody>
-            {userRows.map((u) => {
-              const userActiveRoles = rolesByUser.get(u.id) ?? [];
-              const userInternalRoles = internalRolesByUser.get(u.id) ?? [];
-              return (
-                <tr key={u.id}>
-                  <td className="text-ink font-medium">{u.fullName}</td>
-                  <td className="mono text-[11px]">{u.email}</td>
-                  <td className="text-xs">
-                    {userActiveRoles.length === 0 ? (
-                      <span className="text-ink-3">— no active grants</span>
-                    ) : (
-                      userActiveRoles.map((r) => (
-                        <Badge
-                          key={r.roleKey}
-                          tone="outline"
-                          className="mr-1"
-                        >
-                          {r.roleKey.replace(/_/g, " ")}
-                          {r.isPrimary ? " ★" : ""}
-                        </Badge>
-                      ))
-                    )}
-                  </td>
-                  <td className="text-xs">
-                    {userInternalRoles.length === 0 ? (
-                      <span className="text-ink-3">—</span>
-                    ) : (
-                      userInternalRoles.map((k) => (
-                        <Badge key={k} tone="info" className="mr-1">
-                          {k.replace(/_/g, " ")}
-                        </Badge>
-                      ))
-                    )}
-                  </td>
-                  <td className="text-xs">
-                    <Badge tone={STATUS_TONE[u.status] ?? "neutral"}>
-                      {humanize(u.status)}
-                    </Badge>
-                  </td>
-                  <td className="text-xs text-ink-3">
-                    {showDate(u.createdAt)}
-                  </td>
-                  <td className="text-right">
-                    <div className="inline-flex items-center gap-2">
-                      <Link
-                        href={`/dashboard/settings/team/${u.id}`}
-                        className="btn btn-secondary btn-sm"
-                      >
-                        Manage
-                      </Link>
-                      <TeamRowActions
-                        kind="user"
-                        userId={u.id}
-                        currentStatus={u.status}
-                      />
+    <div className="work">
+      {head(
+        <Link href="/dashboard/settings/roles/matrix" className="btn btn-ghost">
+          What roles can do
+        </Link>,
+      )}
+      <div className="stock-cols">
+        <div className="work">
+          {pendingInvitations.length > 0 && (
+            <WorkCard title="Waiting for an answer" count={pendingInvitations.length}>
+              <ul className="stays team">
+                {pendingInvitations.map((inv) => (
+                  <li key={inv.id}>
+                    <span className="face" data-wait aria-hidden>
+                      {inv.email.charAt(0).toUpperCase()}
+                    </span>
+                    <div className="who">
+                      <b>{inv.email}</b>
+                      <small>{staffRoleLabel(inv.internalRoleKey, inv.roleKey)}</small>
                     </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    <div className="when">
+                      <b>Until {stayDay(baliDate(inv.expiresAt))}</b>
+                      <small>
+                        {inv.lastEmailSentAt ? `sent ${stayDay(baliDate(inv.lastEmailSentAt))}` : "not sent yet"}
+                        {inv.resentCount > 0 ? `, sent again ${inv.resentCount} ${inv.resentCount === 1 ? "time" : "times"}` : ""}
+                      </small>
+                    </div>
+                    <div className="quiet-acts">
+                      <TeamRowActions kind="invitation" invitationId={inv.id} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </WorkCard>
+          )}
+
+          <WorkCard title="People" count={userRows.length} note={activeMemberCount < userRows.length ? `${activeMemberCount} with access` : undefined}>
+            <ul className="stays team">
+              {people.map((u) => {
+                const state = STATE[u.status] ?? { label: humanize(u.status), tone: "quiet" as Tone };
+                const names = [
+                  ...(internalRolesByUser.get(u.id) ?? []),
+                  ...(rolesByUser.get(u.id) ?? []).sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary)).map((r) => r.roleKey),
+                ].map((k) => humanize(k));
+                const roleNames = [...new Set(names)];
+                return (
+                  <li key={u.id} data-past={u.status === "active" ? undefined : true}>
+                    <span className="face" aria-hidden>
+                      {initials(u.fullName)}
+                    </span>
+                    <div className="who">
+                      <Link href={`/dashboard/settings/team/${u.id}`}>{u.fullName}</Link>
+                      <small>{u.email}</small>
+                    </div>
+                    <div className="when">
+                      <b>{roleNames.length > 0 ? roleNames.join(", ") : "No role yet"}</b>
+                      <small>since {stayDay(baliDate(u.createdAt))}</small>
+                    </div>
+                    <div className="quiet-acts">
+                      <StateDot tone={state.tone}>{state.label}</StateDot>
+                      <TeamRowActions kind="user" userId={u.id} currentStatus={u.status} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </WorkCard>
+        </div>
+
+        <WorkCard title="Add a person">
+          <p className="case-none">Everyone gets their own login: right away with a temporary password, or by a link that works for 7 days.</p>
+          <div className="team-add">
+            <AddStaffForm product="mgmt" canGrantAdmin={Boolean(ctx.isOrgAdmin || ctx.isSuperAdmin)} />
+          </div>
+        </WorkCard>
       </div>
-    </>
+    </div>
   );
 }
-
-// Avoid "unused import" lint warnings if `and` is later removed during refactors.
-void and;

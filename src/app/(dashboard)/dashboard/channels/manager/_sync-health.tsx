@@ -1,8 +1,9 @@
 "use client";
 
-import { ChannelName } from "@/components/channels/channel-mark";
+import { ChannelMark } from "@/components/channels/channel-mark";
+import { StateDot } from "@/components/dashboard/work-page";
+import { stayDay } from "@/lib/stay-dates";
 import { useState, useTransition } from "react";
-import { HandoffBadge } from "@/components/dashboard/primitives";
 import { retryConnectionSyncAction } from "@/features/channels/manager-actions";
 import type { ConnectionSyncHealth } from "@/features/channels/manager";
 
@@ -24,15 +25,15 @@ const healthTone: Record<ConnectionSyncHealth["health"], "ok" | "warn" | "danger
 };
 
 const healthLabel: Record<ConnectionSyncHealth["health"], string> = {
-  ok: "Healthy",
-  warn: "Degraded",
-  down: "Failing",
+  ok: "Works",
+  warn: "Some errors",
+  down: "Stopped",
 };
 
-/** Bali time (UTC+8). */
-function fmtTime(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(Date.parse(iso) + 8 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
+/** "29 Dec, 14:05" in Bali time (UTC+8). */
+function fmtTime(iso: string): string {
+  const bali = new Date(Date.parse(iso) + 8 * 3600_000).toISOString();
+  return `${stayDay(bali.slice(0, 10))}, ${bali.slice(11, 16)}`;
 }
 
 export function SyncHealth({ rows }: { rows: ConnectionSyncHealth[] }) {
@@ -58,97 +59,44 @@ export function SyncHealth({ rows }: { rows: ConnectionSyncHealth[] }) {
     });
   }
 
-  if (rows.length === 0) {
-    return (
-      <div className="empty">
-        <div className="title">No channel connections yet</div>
-        <div className="copy">
-          Connect a villa to a channel to track per-connection sync health and retries
-          here.
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="card overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Connection</th>
-              <th>Channel</th>
-              <th>Health</th>
-              <th>Last inventory sync</th>
-              <th>Last reservation pull</th>
-              <th className="num">Retry</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const msg = msgById[r.connectionId];
-              return (
-                <tr key={r.connectionId}>
-                  <td>
-                    <div className="row-title">{r.villaName ?? "—"}</div>
-                    <div className="font-mono text-[11px] text-ink-4">
-                      {r.unitCode ?? r.connectionId.slice(0, 8)}
-                    </div>
-                  </td>
-                  <td className="text-ink-2"><ChannelName channel={r.channel} name={CHANNEL_LABELS[r.channel] ?? r.channel} /></td>
-                  <td>
-                    {r.health === "ok" && !r.lastInventorySyncAt && !r.lastReservationSyncAt ? (
-                      <HandoffBadge tone="soft">Never synced</HandoffBadge>
-                    ) : (
-                      <HandoffBadge tone={healthTone[r.health]}>{healthLabel[r.health]}</HandoffBadge>
-                    )}
-                    {r.recentFailures > 0 && (
-                      <span className="ml-2 font-mono text-[11px] text-ink-3">
-                        {r.recentFailures} fail{r.recentFailures === 1 ? "" : "s"}/7d
-                      </span>
-                    )}
-                  </td>
-                  <td className="text-[12.5px] text-ink-2">
-                    {fmtTime(r.lastInventorySyncAt)}
-                    {r.lastInventorySyncError && (
-                      <div className="text-[11px] text-danger">
-                        {r.lastInventorySyncError}
-                      </div>
-                    )}
-                  </td>
-                  <td className="text-[12.5px] text-ink-2">
-                    {fmtTime(r.lastReservationSyncAt)}
-                    {r.lastReservationSyncError && (
-                      <div className="text-[11px] text-danger">
-                        {r.lastReservationSyncError}
-                      </div>
-                    )}
-                  </td>
-                  <td className="num">
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      disabled={pending && busyId === r.connectionId}
-                      onClick={() => retry(r.connectionId)}
-                    >
-                      {pending && busyId === r.connectionId ? "Retrying…" : "Retry sync"}
-                    </button>
-                    {msg && (
-                      <div
-                        className={
-                          "mt-1 text-[11px] " + (msg.ok ? "text-ok" : "text-danger")
-                        }
-                      >
-                        {msg.text}
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <ul className="stays links-list">
+      {rows.map((r) => {
+        const msg = msgById[r.connectionId];
+        const fresh = r.health === "ok" && !r.lastInventorySyncAt && !r.lastReservationSyncAt;
+        const name = CHANNEL_LABELS[r.channel] ?? r.channel;
+        const failed = r.lastInventorySyncError ?? r.lastReservationSyncError;
+        return (
+          <li key={r.connectionId}>
+            <span className="app" aria-hidden>
+              <ChannelMark channel={r.channel} name={name} />
+            </span>
+            <div className="who">
+              <b>{r.villaName ?? "Villa not set"}</b>
+              <small>{name}</small>
+            </div>
+            <div className="when">
+              <b>{r.lastInventorySyncAt ? `Sent ${fmtTime(r.lastInventorySyncAt)}` : "Nothing sent yet"}</b>
+              <small>{r.lastReservationSyncAt ? `bookings read ${fmtTime(r.lastReservationSyncAt)}` : "bookings not read yet"}</small>
+              {failed && <small className="text-danger">{failed}</small>}
+              {msg && (
+                <small role="status" className={msg.ok ? "text-ok" : "text-danger"}>
+                  {msg.text}
+                </small>
+              )}
+            </div>
+            <div className="quiet-acts">
+              <StateDot tone={fresh ? "quiet" : healthTone[r.health]}>
+                {fresh ? "New" : healthLabel[r.health]}
+                {r.recentFailures > 0 ? `, ${r.recentFailures} in 7 days` : ""}
+              </StateDot>
+              <button type="button" className="btn btn-sm" disabled={pending && busyId === r.connectionId} onClick={() => retry(r.connectionId)}>
+                {pending && busyId === r.connectionId ? "Sending…" : "Send again"}
+              </button>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

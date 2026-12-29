@@ -18,7 +18,7 @@ export function StaffRowActions({ id, active }: { id: string; active: boolean })
   }, [state, router]);
 
   return (
-    <div className="flex items-center gap-2 justify-end">
+    <div className="quiet-acts">
       <Link href={`/dashboard/payroll/${id}/edit`} className="btn btn-ghost btn-sm">
         Edit
       </Link>
@@ -26,10 +26,10 @@ export function StaffRowActions({ id, active }: { id: string; active: boolean })
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="active" value={active ? "false" : "true"} />
         <button className="btn btn-ghost btn-sm" type="submit" disabled={pending}>
-          {pending ? "…" : active ? "Deactivate" : "Reactivate"}
+          {pending ? "…" : active ? "Stop paying" : "Pay again"}
         </button>
       </form>
-      {state && !state.ok && <span className="text-[11px] text-danger">{state.error}</span>}
+      {state && !state.ok && <span role="alert" className="text-danger">{state.error}</span>}
     </div>
   );
 }
