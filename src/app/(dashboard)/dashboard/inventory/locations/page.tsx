@@ -1,57 +1,37 @@
-import { humanize } from "@/lib/display";
-import Link from "next/link";
-import { HandoffBadge } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
-import { listInventoryLocations } from "@/features/inventory/services";
-import { InventoryRowActions } from "@/components/dashboard/inventory/inventory-row-actions";
+import { StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { AddInventoryLocationButton } from "@/components/dashboard/inventory/inventory-add-buttons";
-import { NoItemsYet } from "@/components/ui/primitives";
+import { InventoryRowActions } from "@/components/dashboard/inventory/inventory-row-actions";
+import { listInventoryLocations } from "@/features/inventory/services";
+import { humanize } from "@/lib/display";
 
-export const metadata = { title: "Inventory · Locations" };
+export const metadata = { title: "Storage places" };
 export const dynamic = "force-dynamic";
 
 export default async function LocationsPage() {
   const rows = await listInventoryLocations();
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/inventory">Inventory</Link> /{" "}
-            <span>Locations</span>
-          </div>
-          <h1>Storage locations</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Warehouses, villa storage rooms, housekeeping carts, maintenance rooms.
-          </p>
-        </div>
-        <div className="actions">
-          <AddInventoryLocationButton />
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/inventory", label: "Stock" }} title="Storage places" lead="The main store, villa cupboards, cleaning carts and workshops." actions={rows.length > 0 && <AddInventoryLocationButton />} />
       <DbStatusNotice />
       {rows.length === 0 ? (
-        <NoItemsYet
-          entityLabel="locations"
-          description="Warehouses, villa storage rooms, housekeeping carts, maintenance rooms."
-          addAction={<AddInventoryLocationButton />}
-        />
+        <WorkEmpty photo="villa-courtyard" title="No places yet" actions={<AddInventoryLocationButton />}>
+          Start with the main store, then add a cupboard for each villa.
+        </WorkEmpty>
       ) : (
-        <Table>
-          <THead>
-            <TR><TH>Name</TH><TH>Type</TH><TH>Linked to</TH><TH>Status</TH><TH /></TR>
-          </THead>
-          <TBody>
+        <WorkCard title="All places" count={rows.length}>
+          <ul className="stays suppliers">
             {rows.map((l) => (
-              <TR key={l.id}>
-                <TD className="font-medium">{l.name}</TD>
-                <TD><HandoffBadge tone="soft">{l.locationType.replace(/_/g, " ")}</HandoffBadge></TD>
-                <TD className="text-xs text-ink-secondary">
-                  {l.villaCode ? `Villa ${l.villaCode}` : l.projectName ? `Project ${l.projectName}` : "—"}
-                </TD>
-                <TD><HandoffBadge tone={l.status === "active" ? "ok" : "soft"}>{humanize(l.status)}</HandoffBadge></TD>
-                <TD className="text-right">
+              <li key={l.id} data-past={l.status !== "active" || undefined}>
+                <div className="who">
+                  <b>{l.name}</b>
+                  <small>{humanize(l.locationType)}</small>
+                </div>
+                <div className="reach">
+                  <span>{l.villaCode ? `Villa ${l.villaCode}` : (l.projectName ?? "For all villas")}</span>
+                </div>
+                <StateDot tone={l.status === "active" ? "ok" : "quiet"}>{humanize(l.status)}</StateDot>
+                <div className="menu">
                   <InventoryRowActions
                     kind="location"
                     row={{
@@ -61,11 +41,11 @@ export default async function LocationsPage() {
                       description: l.description ?? null,
                     }}
                   />
-                </TD>
-              </TR>
+                </div>
+              </li>
             ))}
-          </TBody>
-        </Table>
+          </ul>
+        </WorkCard>
       )}
     </div>
   );

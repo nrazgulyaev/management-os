@@ -82,7 +82,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: "/dashboard/operations", label: "Command center" },
       { href: "/dashboard/operations/tasks", label: "Tasks" },
       { href: "/dashboard/operations/housekeeping", label: "Housekeeping" },
-      { href: "/dashboard/operations/maintenance", label: "Maintenance" },
+      { href: "/dashboard/operations/maintenance", label: "Repairs" },
       { href: "/dashboard/operations/inspections", label: "Inspections" },
       { href: "/dashboard/operations/service-requests", label: "Service requests" },
       { href: "/dashboard/operations/care", label: "Villa care", more: true },

@@ -257,15 +257,14 @@ test("10.E.1: each list page imports InventoryRowActions", () => {
   }
 });
 
-test("10.E.1: each list page uses NoItemsYet for the empty state", () => {
+test("10.E.1: each list page has an empty state", () => {
   for (const p of PAGES) {
     const src = read(p.path);
     assert.match(
       src,
-      /import\s*\{[^}]*NoItemsYet[^}]*\}\s*from\s*"@\/components\/ui\/primitives"/,
-      `${p.path} missing NoItemsYet import`,
+      /<(NoItemsYet|WorkEmpty)/,
+      `${p.path} must render an empty state`,
     );
-    assert.match(src, /<NoItemsYet/, `${p.path} must render <NoItemsYet>`);
   }
 });
 
@@ -280,13 +279,12 @@ test("10.E.1: each list page renders InventoryRowActions with the correct `kind`
   }
 });
 
-test("10.E.1: each list page table preserves the original column count + adds an actions column", () => {
-  // Suppliers: original 6 cols + 1 actions = 7. Locations: 4 + 1 = 5.
-  // Categories: 5 + 1 = 6. Items uses card grid, not table.
+test("10.E.1: no fact about a supplier, place or category is lost from the lists", () => {
+  // Suppliers, places and items are rows of cards; categories are still a table.
   const supplierSrc = read(PAGES[0]!.path);
-  assert.match(supplierSrc, /<TR><TH>Name<\/TH><TH>Type<\/TH><TH>Email<\/TH><TH>Phone<\/TH><TH>Country<\/TH><TH>Status<\/TH><TH \/><\/TR>/);
+  for (const f of ["name", "supplierType", "email", "phone", "country", "status"]) assert.match(supplierSrc, new RegExp(`\\bs\\.${f}\\b`), f);
   const locationSrc = read(PAGES[1]!.path);
-  assert.match(locationSrc, /<TR><TH>Name<\/TH><TH>Type<\/TH><TH>Linked to<\/TH><TH>Status<\/TH><TH \/><\/TR>/);
+  for (const f of ["name", "locationType", "villaCode", "projectName", "status"]) assert.match(locationSrc, new RegExp(`\\bl\\.${f}\\b`), f);
   const categorySrc = read(PAGES[2]!.path);
   assert.match(
     categorySrc,
@@ -294,12 +292,11 @@ test("10.E.1: each list page table preserves the original column count + adds an
   );
 });
 
-test("10.E.1: items page wraps each card in a relative div with the actions menu in the corner", () => {
-  const src = read(PAGES[3]!.path);
-  // The card-grid layout gets the actions absolutely-positioned to avoid
-  // nesting a button inside the link.
-  assert.match(src, /<div\s+key=\{i\.id\}\s+className="relative">/);
-  assert.match(src, /absolute top-3 right-3 z-10/);
+test("10.E.1: the item row keeps its menu outside the link to the item", () => {
+  assert.match(read(PAGES[3]!.path), /<StockItemRow[\s\S]{0,120}menu=\{\s*<InventoryRowActions/);
+  const row = read("src/components/inventory/stock-rows.tsx");
+  assert.match(row, /<Link href=\{`\/dashboard\/inventory\/items\/\$\{item\.id\}`\}>\{item\.name\}<\/Link>/);
+  assert.match(row, /\{menu && <div className="menu">\{menu\}<\/div>\}/);
 });
 
 // ============================================================================

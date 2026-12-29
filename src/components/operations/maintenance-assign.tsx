@@ -7,6 +7,7 @@
  * via the ticket's linked operation_task (creating one if absent).
  */
 
+import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import { assignMaintenanceTicketAction } from "@/features/operations/actions";
 
@@ -46,9 +47,6 @@ export function MaintenanceAssignDropdown({
 
   return (
     <div className="space-y-2">
-      <div className="text-[10px] uppercase tracking-widest text-ink-tertiary">
-        Assignee
-      </div>
       <form
         action={(formData: FormData) => {
           formData.set("ticketId", ticketId);
@@ -60,23 +58,25 @@ export function MaintenanceAssignDropdown({
             if (!result.ok) {
               setError(result.error ?? "Failed to assign");
             } else {
-              setSuccess("Assigned ✓");
+              setSuccess("Assigned");
             }
           });
         }}
-        className="flex items-end gap-2"
+        className="case-form"
       >
         <select
           name="assigneeId"
           defaultValue={currentAssigneeId ?? ""}
           required
           disabled={pending}
-          className="flex-1 rounded border border-line-strong px-2 py-1 text-sm bg-white"
+          aria-label="Who fixes it"
+          className="select"
         >
-          <option value="">— pick assignee —</option>
+          <option value="">Choose a person</option>
           {users.map((u) => (
             <option key={u.id} value={u.id}>
-              {u.fullName} {u.roles.length > 0 && `(${u.roles[0]})`}
+              {u.fullName}
+              {u.roles.length > 0 ? `, ${humanize(u.roles[0]).toLowerCase()}` : ""}
             </option>
           ))}
         </select>
@@ -84,13 +84,13 @@ export function MaintenanceAssignDropdown({
           type="date"
           name="scheduledFor"
           disabled={pending}
-          className="rounded border border-line-strong px-2 py-1 text-sm"
-          title="Scheduled date (optional)"
+          aria-label="Day of the visit, optional"
+          className="input"
         />
         <button
           type="submit"
           disabled={pending}
-          className="text-xs px-3 py-1 rounded bg-accent text-white hover:bg-accent-deep disabled:opacity-50"
+          className="btn btn-accent"
         >
           {pending ? "..." : currentAssigneeId ? "Reassign" : "Assign"}
         </button>
@@ -98,8 +98,8 @@ export function MaintenanceAssignDropdown({
       {error && <div className="text-xs text-danger">{error}</div>}
       {success && <div className="text-xs text-success">{success}</div>}
       {currentAssigneeName && !success && (
-        <div className="text-xs text-ink-tertiary">
-          Currently assigned: {currentAssigneeName}
+        <div className="case-none">
+          Now with {currentAssigneeName}
         </div>
       )}
     </div>

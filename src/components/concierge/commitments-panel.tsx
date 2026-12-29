@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkCard } from "@/components/dashboard/work-page";
 import * as React from "react";
 import {
   listCommitmentsAction,
@@ -55,20 +56,21 @@ export function CommitmentsPanel({ bookingId, sessionId }: { bookingId?: string;
 
   const now = Date.now();
   return (
-    <div className="rounded-lg border border-line-soft bg-surface overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-line-soft flex items-center justify-between">
-        <span className="text-label">Promises to the guest</span>
+    <WorkCard
+      title="Promises to the guest"
+      aside={
         <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => void scan()}>
-          {busy === "scan" ? "Scanning…" : "Scan messages"}
+          {busy === "scan" ? "Looking…" : "Look in messages"}
         </button>
-      </div>
-      <div className="px-5 py-4 flex flex-col gap-3">
+      }
+    >
+      <div className="flex flex-col gap-3">
         {error && <p className="text-xs text-danger">{error}</p>}
         {note && <p className="text-xs text-ink-3">{note}</p>}
         {items === null ? (
-          <p className="text-[13px] text-ink-3">Loading…</p>
+          <p className="text-[14.5px] text-ink-3">Loading…</p>
         ) : items.length === 0 ? (
-          <p className="text-[13px] text-ink-3">
+          <p className="text-[14.5px] text-ink-3">
             No promises found in staff messages yet. Things like &ldquo;we&apos;ll send a driver at 9am&rdquo; are picked up automatically.
           </p>
         ) : (
@@ -77,7 +79,7 @@ export function CommitmentsPanel({ bookingId, sessionId }: { bookingId?: string;
             return (
               <div key={c.id} className="flex items-start justify-between gap-3 border-b border-line-soft pb-3 last:border-0 last:pb-0">
                 <div className="min-w-0">
-                  <div className={`text-[13px] ${c.status !== "open" ? "text-ink-3 line-through" : "text-ink"}`}>{c.text}</div>
+                  <div className={`text-[14.5px] ${c.status !== "open" ? "text-ink-3 line-through" : "text-ink"}`}>{c.text}</div>
                   <div className="text-xs text-ink-3 mt-1 flex flex-wrap items-center gap-2">
                     <span>{fmt(c.dueAt)}</span>
                     {c.ownerName && <span>· {c.ownerName}</span>}
@@ -101,6 +103,6 @@ export function CommitmentsPanel({ bookingId, sessionId }: { bookingId?: string;
           })
         )}
       </div>
-    </div>
+    </WorkCard>
   );
 }
