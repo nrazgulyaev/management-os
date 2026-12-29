@@ -7,6 +7,9 @@ import * as React from "react";
 import Link from "next/link";
 import { Home } from "lucide-react";
 import { OwnerQuickActions } from "@/components/owner-portal/owner-quick-actions";
+import { formatMoneyMinor } from "@/lib/money";
+import { availableMinor, topUpMinor } from "@/features/owner-balance/balance-pure";
+import type { OwnerMoney } from "@/features/owner-balance/queries";
 import type { OwnerHome } from "@/features/owner-portal/get-home";
 import type { OwnerVillaOption } from "@/features/owner-portal/engagement-types";
 import { usdCompactMajor as fmtUsd } from "@/features/owner-portal/owner-home-math";
@@ -40,12 +43,15 @@ export function OwnerHomeView({
   dateLine,
   year,
   home,
+  money,
 }: {
   ownerName: string;
   /** e.g. "Saturday, 19 December 2026" */
   dateLine: string;
   year: number;
   home: OwnerHome;
+  /** Null while the owner has no balance yet or it could not be read. */
+  money?: OwnerMoney | null;
 }) {
   const monthly = home.monthlyNet ?? [];
   const stats = home.stats ?? null;
@@ -104,6 +110,13 @@ export function OwnerHomeView({
 
   const occPct = stats ? Math.max(0, Math.min(100, Math.round(stats.occupancy30DayPct))) : 0;
   const pending = home.pendingStatement ?? null;
+  // The balance that needs the owner most: below zero first, then the largest.
+  const balance = [...(money?.balances ?? [])].sort((a, b) => (a.balanceMinor < b.balanceMinor ? -1 : 1)).at(
+    (money?.balances ?? []).some((b) => b.balanceMinor < 0n) ? 0 : -1,
+  );
+  const owes = balance ? topUpMinor(balance.balanceMinor) : 0n;
+  const bills = balance ? money?.bills.find((b) => b.currency === balance.currency)?.billsMinor : undefined;
+  const lowForBills = !!balance && !!bills && owes === 0n && availableMinor(balance) < bills;
 
   return (
     <div className="flex flex-col gap-4 min-w-0">
@@ -290,6 +303,28 @@ export function OwnerHomeView({
 
         {/* Right column */}
         <div className="flex flex-col gap-4 min-w-0">
+          {balance && (
+            <section className="soft-card bal-card" data-tint={owes > 0n || lowForBills ? "" : undefined}>
+              <div className="soft-head">
+                <div><h2>{owes > 0n ? "Please top up your balance" : "Your balance"}</h2></div>
+                <Link href="/owner/balance">{owes > 0n ? "How to pay" : "History"}</Link>
+              </div>
+              <strong>{formatMoneyMinor(owes > 0n ? owes : balance.balanceMinor, balance.currency)}</strong>
+              <p>
+                {owes > 0n
+                  ? "The bills were higher than the villa's income. Top up so that electricity and water are paid on time."
+                  : lowForBills
+                    ? `Next month's bills are usually about ${formatMoneyMinor(bills!, balance.currency, { compact: true })}. This may not be enough.`
+                    : availableMinor(balance) === balance.balanceMinor
+                      ? "All of it can be withdrawn now."
+                      : `${formatMoneyMinor(availableMinor(balance), balance.currency)} of it can be withdrawn now.`}
+              </p>
+              {owes === 0n && availableMinor(balance) > 0n && (
+                <Link href="/owner/balance" className="btn btn-primary min-h-[44px]">Withdraw</Link>
+              )}
+            </section>
+          )}
+
           {/* 2. Occupancy ring */}
           <section style={{ ...CARD, padding: 20 }} className="flex flex-wrap gap-x-5 gap-y-3 items-center">
             <div

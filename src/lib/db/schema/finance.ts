@@ -654,6 +654,12 @@ export const payoutLines = pgTable(
     reference: text("reference"),
     scheduledFor: date("scheduled_for"),
     paidAt: timestamp("paid_at", { withTimezone: true }),
+    /** Migration 0263. false = created before owner balances existed; it never touches a balance. */
+    onBalance: boolean("on_balance").notNull().default(false),
+    /** Set when the owner asked for the money in the cabinet. */
+    requestedAt: timestamp("requested_at", { withTimezone: true }),
+    ownerNote: text("owner_note"),
+    declineReason: text("decline_reason"),
     // WRITE-FLOW-AUDIT (migration 0160): tenancy scope for payout-line
     // reads/writes. Backfilled via owner_statements.organization_id (or the
     // batch / ARCONIQUE_DEFAULT); createPayoutLineAction stamps it from
@@ -671,6 +677,36 @@ export const payoutLines = pgTable(
     index("payout_lines_batch_idx").on(t.payoutBatchId),
     index("payout_lines_status_idx").on(t.status),
     index("payout_lines_org_idx").on(t.organizationId),
+  ],
+);
+
+/** The owner's balance, line by line (migration 0263). Rows are only ever added. */
+export const ownerBalanceEntries = pgTable(
+  "owner_balance_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "restrict" }),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => owners.id, { onDelete: "restrict" }),
+    /** statement | payout | top_up | opening | correction */
+    kind: text("kind").notNull(),
+    /** Signed: plus is the owner's money, minus is taken off. */
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    currency: text("currency").notNull(),
+    statementId: uuid("statement_id").references(() => ownerStatements.id, { onDelete: "restrict" }),
+    payoutLineId: uuid("payout_line_id").references(() => payoutLines.id, { onDelete: "restrict" }),
+    note: text("note"),
+    entryDate: date("entry_date").notNull(),
+    createdBy: uuid("created_by").references(() => appUsers.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("owner_balance_entries_owner_idx").on(t.organizationId, t.ownerId, t.currency),
+    index("owner_balance_entries_statement_idx").on(t.statementId),
+    uniqueIndex("owner_balance_entries_payout_uidx").on(t.payoutLineId),
   ],
 );
 
