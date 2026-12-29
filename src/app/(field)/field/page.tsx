@@ -242,9 +242,10 @@ export default async function FieldHome() {
   const live = isDbConfigured();
   const lang = await readFieldLang();
   const t = fieldWords(lang);
+  const liveTasks = live ? await listTasksForCurrentStaff() : [];
   // Demo tasks only in the no-DB walkthrough mode. A signed-in worker with
   // nothing assigned sees an honest empty day, not invented work.
-  const tasks = live ? await listTasksForCurrentStaff() : demoTasks;
+  const tasks = live ? liveTasks : demoTasks;
 
   const today = baliDate();
   const open = tasks.filter((x) => isOpenStatus(x.status) && x.status !== "needs_review");
