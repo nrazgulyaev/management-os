@@ -3,33 +3,35 @@ import { LIMITS } from "./pure";
 
 export type TableResult = { ok: true; table: string[][] } | { ok: false; error: string };
 
-export async function readTable(fileName: string, bytes: ArrayBuffer): Promise<TableResult> {
+/** `keepBlankRows` leaves empty rows in place, so row numbers match the ones the person sees. */
+export async function readTable(fileName: string, bytes: ArrayBuffer, keepBlankRows = false): Promise<TableResult> {
   if (bytes.byteLength > LIMITS.fileBytes) return { ok: false, error: "The file is larger than 4 MB. Export a shorter period." };
   const head = new Uint8Array(bytes.slice(0, 4));
   const zipped = head[0] === 0x50 && head[1] === 0x4b;
   const oldExcel = head[0] === 0xd0 && head[1] === 0xcf;
   let table: string[][];
   try {
-    table = zipped || oldExcel || /\.xlsx?$/i.test(fileName) ? await sheetTable(bytes) : await csvTable(bytes, head);
+    table = zipped || oldExcel || /\.xlsx?$/i.test(fileName) ? await sheetTable(bytes) : await csvTable(bytes, head, keepBlankRows);
   } catch {
-    return { ok: false, error: "The file could not be read. Upload the CSV or XLSX file as the platform gave it." };
+    return { ok: false, error: "The file could not be read. Upload it as a CSV or XLSX file." };
   }
-  table = table.filter((r) => r.some((c) => c.trim()));
+  const filled = (r: string[]) => r.some((c) => c.trim());
+  table = keepBlankRows ? table.slice(0, table.findLastIndex(filled) + 1) : table.filter(filled);
   if (table.length < 2) return { ok: false, error: "The file has no rows." };
   if (table.length > LIMITS.rows + 15) return { ok: false, error: `The file has more than ${LIMITS.rows} rows. Export a shorter period.` };
   const chars = table.reduce((s, r) => s + r.reduce((n, c) => n + c.length + 3, 0), 0);
   if (chars > LIMITS.totalChars || table.some((r) => r.length > LIMITS.columns || r.some((c) => c.length > LIMITS.cell))) {
-    return { ok: false, error: "The file is too wide or has very long cells. Export only the payout columns." };
+    return { ok: false, error: "The file is too wide or has very long cells. Export only the columns you need." };
   }
   return { ok: true, table };
 }
 
-async function csvTable(bytes: ArrayBuffer, head: Uint8Array): Promise<string[][]> {
+async function csvTable(bytes: ArrayBuffer, head: Uint8Array, keepBlankRows: boolean): Promise<string[][]> {
   const encoding = head[0] === 0xff && head[1] === 0xfe ? "utf-16le" : head[0] === 0xfe && head[1] === 0xff ? "utf-16be" : "utf-8";
   const text = new TextDecoder(encoding).decode(bytes);
   const mod = await import("papaparse");
   const Papa = (mod as unknown as { default?: typeof mod }).default ?? mod;
-  return Papa.parse<string[]>(text, { skipEmptyLines: "greedy", delimitersToGuess: [",", ";", "\t", "|"] }).data.map((r) => r.map(String));
+  return Papa.parse<string[]>(text, { skipEmptyLines: keepBlankRows ? false : "greedy", delimitersToGuess: [",", ";", "\t", "|"] }).data.map((r) => r.map(String));
 }
 
 /** The first sheet. Dates become YYYY-MM-DD and numbers keep at most two decimals. */

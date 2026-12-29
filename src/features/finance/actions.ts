@@ -25,6 +25,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity, requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { bearerColumns } from "@/features/expenses/expense-types";
 import { findLockingPeriod } from "./validation";
 import { anchorsInOrg } from "@/lib/tenancy/ownership";
 import {
@@ -221,8 +222,17 @@ export async function createExpenseLineAction(
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const d = parsed.data;
+  if (d.bearer === "owner" && !d.villaId) return { ok: false, error: "Pick the villa whose owner pays." };
   const refusal = await ledgerRefusal(db, d, d.expenseDate);
   if (refusal) return { ok: false, error: refusal };
+  // A cost of the whole complex is split between its villas, so it hangs on the complex alone.
+  let shared: { villaId: null; projectId: string } | null = null;
+  if (d.bearer === "shared") {
+    const [villa] = d.villaId ? await db.select({ projectId: villas.projectId }).from(villas).where(eq(villas.id, d.villaId)).limit(1) : [];
+    const projectId = villa?.projectId ?? nullable(d.projectId);
+    if (!projectId) return { ok: false, error: "Pick the complex whose owners share this cost." };
+    shared = { villaId: null, projectId };
+  }
   const me = await getCurrentAppUser();
   const [row] = await db
     .insert(expenseLines)
@@ -235,9 +245,9 @@ export async function createExpenseLineAction(
       amountMinor: d.amountMinor,
       currency: d.currency,
       expenseDate: d.expenseDate,
-      allocationScope: d.allocationScope,
       capitalized: d.capitalized,
-      ownerChargeable: d.ownerChargeable,
+      ...(d.bearer ? bearerColumns(d.bearer) : { allocationScope: d.allocationScope, ownerChargeable: d.ownerChargeable }),
+      ...shared,
       status: d.status,
       createdBy: me?.id ?? null,
     })

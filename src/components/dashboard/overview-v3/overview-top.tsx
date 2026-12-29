@@ -24,7 +24,7 @@ function padMonths(data: BarDatum[], count: number): BarDatum[] {
 }
 
 /** One soft line over the months; the current month carries the accent. */
-export function RevenueLine({ data, ariaLabel }: { data: BarDatum[]; ariaLabel: string }) {
+export function RevenueLine({ data, ariaLabel, topLabel = "best" }: { data: BarDatum[]; ariaLabel: string; topLabel?: string }) {
   if (data.length === 0) {
     return <p className="rev-none">The line appears once bookings are recorded.</p>;
   }
@@ -66,7 +66,7 @@ export function RevenueLine({ data, ariaLabel }: { data: BarDatum[]; ariaLabel: 
         {rows.map((r, i) => (
           <span key={i} data-on={i === last ? "" : undefined}>
             {r.label}
-            {i === best && r.value > 0 && <small>best</small>}
+            {i === best && r.value > 0 && <small>{topLabel}</small>}
           </span>
         ))}
       </div>

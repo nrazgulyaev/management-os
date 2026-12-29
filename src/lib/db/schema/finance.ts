@@ -160,6 +160,10 @@ export const expenseLines = pgTable(
     // to avoid an import cycle (finance ⇄ payroll) — the DB-level FK exists.
     payrollRunId: uuid("payroll_run_id"),
     staffId: uuid("staff_id"),
+    // Migration 0262: the Google Sheet a line was read from (schema/owner-taxes.ts) and
+    // the key that keeps the same sheet row from being entered twice.
+    expenseSheetId: uuid("expense_sheet_id"),
+    importKey: text("import_key"),
     createdBy: uuid("created_by").references(() => appUsers.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
