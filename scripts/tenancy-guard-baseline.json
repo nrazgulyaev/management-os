@@ -4,7 +4,6 @@
     "src/app/(development-app)/development-os/boq/quick-entry/page.tsx",
     "src/app/(development-app)/development-os/channels/[connectionId]/rates/page.tsx",
     "src/app/(development-app)/development-os/finance/fx/page.tsx",
-    "src/app/(field)/field/tasks/[id]/page.tsx",
     "src/app/(guest)/stay/[token]/requests/[code]/stream/route.ts",
     "src/app/(investor-portal)/investor-portal/requests/page.tsx",
     "src/app/(investor-portal)/investor-portal/wallet/withdraw/page.tsx",

@@ -267,7 +267,7 @@ export async function applyCleaningPlan(
   const byId = new Map(plan.tasks.map((t) => [t.id, t]));
   const codes = new Map(plan.villas.map((v) => [v.villaId, v.villaCode]));
   for (const t of plan.tasks) {
-    if (!t.hasChecklist && t.source === "booking" && t.state === "todo") await attachCheckoutChecklist(db, t.id);
+    if (!t.hasChecklist && t.source === "booking" && t.state === "todo") await attachCheckoutChecklist(db, organizationId, t.id);
   }
 
   let given = 0;

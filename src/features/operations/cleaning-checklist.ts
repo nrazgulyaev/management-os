@@ -1,8 +1,8 @@
 import "server-only";
 
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { DB } from "@/lib/db/client";
-import { checklistTemplateItems, checklistTemplates, taskChecklistItems, taskChecklists } from "@/lib/db/schema/operations";
+import { checklistTemplateItems, checklistTemplates, operationTasks, taskChecklistItems, taskChecklists } from "@/lib/db/schema/operations";
 import { templateItemRequiresPhoto } from "./checklists";
 
 /** The checklist every check-out cleaning gets. Managers edit it under Operations, Checklists. */
@@ -59,12 +59,13 @@ export async function checkoutTemplateId(db: DB): Promise<string | null> {
 }
 
 /** Gives the task the check-out checklist, unless it already has one. */
-export async function attachCheckoutChecklist(db: DB, taskId: string): Promise<boolean> {
+export async function attachCheckoutChecklist(db: DB, organizationId: string, taskId: string): Promise<boolean> {
   const templateId = await checkoutTemplateId(db);
   if (!templateId) return false;
   return db.transaction(async (tx) => {
     // Two runs at once must not both add one.
-    await tx.execute(sql`SELECT 1 FROM operation_tasks WHERE id = ${taskId}::uuid FOR UPDATE`);
+    const [task] = await tx.select({ id: operationTasks.id }).from(operationTasks).where(and(eq(operationTasks.id, taskId), eq(operationTasks.organizationId, organizationId))).for("update");
+    if (!task) return false;
     const [has] = await tx.select({ id: taskChecklists.id }).from(taskChecklists).where(eq(taskChecklists.taskId, taskId)).limit(1);
     if (has) return false;
     const items = await tx.select().from(checklistTemplateItems).where(eq(checklistTemplateItems.templateId, templateId)).orderBy(asc(checklistTemplateItems.sortOrder));

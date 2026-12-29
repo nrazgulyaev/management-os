@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
 import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
+import { CareBar } from "@/components/villa-care/care-bar";
+import { careForWindow } from "@/features/villa-care/window";
 import { OccupancyCalendar } from "@/components/bookings/occupancy-calendar";
 import {
   listBookingsForCabinet,
@@ -15,6 +17,10 @@ import { BookingAddButton } from "@/components/bookings/booking-add-button";
 import { listVillas, getVillaById } from "@/features/villas/services";
 import { listBookingChannels } from "@/features/channels/services";
 import { listGuests } from "@/features/guests/services";
+import { requireOrgId } from "@/features/auth/require-org";
+import { stayTimeViews, type StayToShow } from "@/features/stay-times/view";
+import type { StayTimeVM } from "@/components/stay-times/stay-time";
+import { safeQuery } from "@/lib/development/safe-query";
 import { baliToday } from "@/lib/greeting";
 import { baliDate, nightsBetween, stayDay } from "@/lib/stay-dates";
 import { parseFilters } from "@/lib/url-state";
@@ -79,11 +85,31 @@ export default async function BookingsPage({
   ]);
 
   const ctx = await getCurrentUserContext();
+  const care = await careForWindow({ ctx, start: today, nights: NIGHTS });
   // The same rule as on the booking itself: cleaners and technicians see stays, not what they cost.
   const seesMoney = hasPermission(ctx, "finance.read") || hasPermission(ctx, "bookings.write");
 
   const photos = await getVillaHeroUrls([...new Set([...timeline.map((v) => v.villaId), ...list.map((b) => b.villaId)])]).catch(
     (): Record<string, string> => ({}),
+  );
+  // Arrivals to come and guests who leave today or tomorrow; the question is for the coming week.
+  const times = await safeQuery(
+    "bookings.stayTimes",
+    requireOrgId().then((org) =>
+      stayTimeViews(
+        org,
+        list.flatMap((b): StayToShow[] => {
+          if (["confirmed", "checked_in"].includes(b.status) && b.checkIn < today && b.checkOut >= today && nightsBetween(today, b.checkOut) <= 1) {
+            return [{ id: b.id, side: "departure", date: b.checkOut, mayAsk: true }];
+          }
+          if (["confirmed", "tentative"].includes(b.status) && b.checkIn >= today) {
+            return [{ id: b.id, side: "arrival", date: b.checkIn, mayAsk: b.status === "confirmed" && nightsBetween(today, b.checkIn) <= 7 }];
+          }
+          return [];
+        }),
+      ),
+    ),
+    {} as Record<string, StayTimeVM>,
   );
   const next = list
     .filter((b) => b.checkIn >= today && ["confirmed", "tentative"].includes(b.status))
@@ -152,7 +178,10 @@ export default async function BookingsPage({
                   <div className="shot" style={photo ? { backgroundImage: `url(${JSON.stringify(photo)})` } : undefined}>
                     <span className="glass">
                       <b>{b.villaCode}</b>
-                      <span>{ahead === 0 ? "today" : ahead === 1 ? "tomorrow" : stayDay(b.checkIn)}</span>
+                      <span>
+                        {ahead === 0 ? "today" : ahead === 1 ? "tomorrow" : stayDay(b.checkIn)}
+                        {times[b.id]?.known && ` ${times[b.id].text}`}
+                      </span>
                     </span>
                   </div>
                   <div className="body">
@@ -224,6 +253,7 @@ export default async function BookingsPage({
               nights: b.nights,
               grossUsdFormatted: seesMoney ? fmtUsd(b.grossUsdMinor) : null,
               status: b.status,
+              time: times[b.id],
             }))}
             initialActive={initialActive}
           />
@@ -240,7 +270,8 @@ export default async function BookingsPage({
             </Link>
           }
         >
-          <OccupancyCalendar timeline={timeline} nights={NIGHTS} startIso={today} today={today} photos={photos} />
+          <CareBar {...care.bar} villaNames={Object.fromEntries(timeline.map((v) => [v.villaId, v.villaName ?? v.villaCode]))} />
+          <OccupancyCalendar timeline={timeline} nights={NIGHTS} startIso={today} today={today} photos={photos} care={care.visits} canPlanCare={care.canPlan} />
         </WorkCard>
       )}
     </div>

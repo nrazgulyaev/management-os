@@ -124,7 +124,7 @@ export async function orderCleaningAction(input: z.input<typeof orderSchema>): P
     }
     await recordAuditEvent({ organizationId, actorUserId: me?.id ?? null, action: "operations.task.create", entityType: "operation_task", entityId: taskId, after: { ordered: true, day: d.day, urgent: d.urgent } });
   }
-  await attachCheckoutChecklist(db, taskId);
+  await attachCheckoutChecklist(db, organizationId, taskId);
   await applyCleaningPlan(organizationId, d.day, { actorUserId: me?.id, handmade: "retime", also: taskId });
   refresh();
 

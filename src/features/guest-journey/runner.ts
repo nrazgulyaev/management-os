@@ -14,6 +14,9 @@ import { getWorkTools } from "@/features/workspace/tools";
 import { isUniqueViolation } from "@/lib/db/errors";
 import { queueMessage, whyNotOutgoing } from "@/lib/messaging/outgoing";
 import { logger } from "@/lib/observability/logger";
+import { outletFor, putQuestion, type Outlet } from "@/features/stay-times/ask";
+import { loadStayTimes } from "@/features/stay-times/store";
+import { whyNotAsk, type Side } from "@/features/stay-times/stay-times-pure";
 import {
   guestJourneyEvents,
   guestJourneyRules,
@@ -774,6 +777,8 @@ export function toAutomationRule(r: GuestJourneyRule): AutomationRule {
 
 type Plan =
   | { ok: true; kind: "send_message"; threadId: string; text: string }
+  /** A question about a time: also goes to the guest page when there is no conversation. */
+  | { ok: true; kind: "ask_time"; side: Side; outlet: Extract<Outlet, { ok: true }>; text: string }
   | { ok: true; kind: "create_task"; title: string; date: string }
   | { ok: true; kind: "notify_team"; title: string; body: string }
   /** `retry`: what stands in the way can still go away while the time allows. */
@@ -798,6 +803,14 @@ async function planAction(rule: AutomationRule, b: BookingFacts, due: Date): Pro
     const rendered = renderText(template, values);
     if (!rendered.ok) return rendered;
     if (givesAccess(rendered.text)) return { ok: false, reason: "The text holds a code or password. These are never sent automatically." };
+    if (c.asks) {
+      const times = (await loadStayTimes(rule.organizationId, [b.id]))[b.id];
+      const known = times && whyNotAsk(c.asks, times[c.asks], new Date());
+      if (known) return { ok: false, text: rendered.text, reason: known };
+      const outlet = await outletFor(rule.organizationId, b.id, b.threadId);
+      if (!outlet.ok) return { ok: false, retry: true, text: rendered.text, reason: outlet.reason };
+      return { ok: true, kind: "ask_time", side: c.asks, outlet, text: rendered.text };
+    }
     if (!b.threadId) return { ok: false, retry: true, text: rendered.text, reason: "There is no conversation with this guest, so there is no way to write to them." };
     const blocked = await whyNotOutgoing(rule.organizationId, b.threadId);
     if (blocked) return { ok: false, retry: true, text: rendered.text, reason: blocked };
@@ -871,7 +884,7 @@ export async function previewAutomation(rule: AutomationRule, now: Date = new Da
       due,
       when: due >= now ? "will" : "past",
       result: plan.ok ? "act" : "skip",
-      text: plan.ok ? (plan.kind === "send_message" ? plan.text : plan.kind === "create_task" ? plan.title : plan.body) : (plan.text ?? null),
+      text: plan.ok ? (plan.kind === "send_message" || plan.kind === "ask_time" ? plan.text : plan.kind === "create_task" ? plan.title : plan.body) : (plan.text ?? null),
       reason: plan.ok ? null : plan.reason,
     });
   }
@@ -1056,13 +1069,11 @@ async function act(rule: AutomationRule, b: BookingFacts, due: Date): Promise<Ou
     await finishRun(runId, { status: "executed", notificationQueueId: first });
     return "executed";
   }
-  const queued = await queueMessage({
-    organizationId: rule.organizationId,
-    threadId: plan.threadId,
-    text: plan.text,
-    origin: "automation",
-    sendAfter: new Date(Date.now() + SEND_DELAY_MS),
-  });
+  const sendAfter = new Date(Date.now() + SEND_DELAY_MS);
+  const queued =
+    plan.kind === "ask_time"
+      ? await putQuestion({ organizationId: rule.organizationId, bookingId: b.id, side: plan.side, outlet: plan.outlet, language: b.language, text: plan.text, userId: null, sendAfter })
+      : await queueMessage({ organizationId: rule.organizationId, threadId: plan.threadId, text: plan.text, origin: "automation", sendAfter });
   if (!queued.ok) {
     await finishRun(runId, { status: "skipped", skipReason: queued.error });
     return "skipped";
