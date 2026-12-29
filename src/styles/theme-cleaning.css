@@ -215,8 +215,9 @@
 /* ---------- Linen, on the phone and in the office -------------- */
 
 .linen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; gap: 16px; }
+@media (min-width: 860px) { .linen { row-gap: 8px; } }
 .linen section { display: flex; flex-direction: column; gap: 14px; padding: 22px; border-radius: 28px; background: var(--t-paper); }
-.linen .pile { grid-row: span 3; }
+.linen .pile { grid-row: span 12; }
 .linen header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .linen h2 { margin: 0; font-family: var(--t-display); font-size: 28px; font-weight: 400; line-height: 1.1; color: var(--t-ink); overflow-wrap: anywhere; }
 .linen header p { margin: 5px 0 0; font-size: 15px; color: var(--t-ink-3); }
@@ -237,9 +238,7 @@
 .linen .what, .linen .sum, .linen .none { margin: 0; font-size: 17px; line-height: 1.45; color: var(--t-ink-2); }
 .linen .sum { font-weight: 600; color: var(--t-second); }
 .linen .sum[data-bad] { color: var(--t-accent-deep); }
-.linen-back { padding: 22px; border-radius: 28px; background: var(--t-paper); }
-.linen-back h2 { margin: 0 0 8px; font-family: var(--t-display); font-size: 26px; font-weight: 400; color: var(--t-ink); }
-.linen-back p { display: grid; grid-template-columns: 140px 1fr 1fr; gap: 12px; margin: 0; padding: 14px 0; border-top: 1px solid var(--t-line-soft); font-size: 15px; color: var(--t-ink-2); }
+.linen .linen-back p { display: grid; grid-template-columns: 110px 1fr 1fr; gap: 12px; margin: 0; padding: 14px 0; border-top: 1px solid var(--t-line-soft); font-size: 15px; color: var(--t-ink-2); }
 .linen-back b { font-weight: 600; color: var(--t-ink); }
 .linen-back [data-bad] { font-weight: 600; color: var(--t-accent-deep); }
 @media (max-width: 640px) { .linen-back p { grid-template-columns: 1fr; gap: 2px; } }

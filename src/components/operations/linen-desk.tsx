@@ -17,7 +17,7 @@ export interface LoadView {
 }
 
 /** Dirty linen, what is at the laundry, and what came back. The same on the phone and in the office. */
-export function LinenDesk({ lang, dirty, away, laundry, canSend }: { lang: FieldLang; dirty: LinenCount; away: LoadView[]; laundry: string | null; canSend: boolean }) {
+export function LinenDesk({ lang, dirty, away, laundry, canSend, children }: { lang: FieldLang; dirty: LinenCount; away: LoadView[]; laundry: string | null; canSend: boolean; children?: React.ReactNode }) {
   const t = fieldWords(lang);
   const [adding, setAdding] = React.useState<LinenCount>({});
   const [name, setName] = React.useState(laundry ?? "");
@@ -86,6 +86,7 @@ export function LinenDesk({ lang, dirty, away, laundry, canSend }: { lang: Field
           )}
         </section>
       ))}
+      {children}
     </div>
   );
 }

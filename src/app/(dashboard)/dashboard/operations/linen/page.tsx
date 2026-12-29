@@ -28,22 +28,23 @@ export default async function LinenPage() {
           { label: "Missing", value: lost, sub: "from the last loads", tone: lost > 0 ? "danger" : undefined },
         ]}
       />
-      <LinenDesk lang="en" dirty={linen.dirty} away={away} laundry={linen.laundry} canSend={hasPermission(ctx, "operations.assign")} />
-      {linen.returned.length > 0 && (
-        <section className="linen-back">
-          <h2>Came back</h2>
-          {linen.returned.map((l) => {
-            const missing = linenMissing(l.items, l.back);
-            return (
-              <p key={l.id}>
-                <b>{loadView(l, "en").since}</b>
-                <span>{`${linenTotal(l.items)} pieces${l.laundry ? `, ${l.laundry}` : ""}`}</span>
-                <span data-bad={linenTotal(missing) > 0 ? "" : undefined}>{linenTotal(missing) > 0 ? `Missing ${linenWords(missing)}` : "All came back"}</span>
-              </p>
-            );
-          })}
-        </section>
-      )}
+      <LinenDesk lang="en" dirty={linen.dirty} away={away} laundry={linen.laundry} canSend={hasPermission(ctx, "operations.assign")}>
+        {linen.returned.length > 0 && (
+          <section className="linen-back">
+            <h2>Came back</h2>
+            {linen.returned.map((l) => {
+              const missing = linenMissing(l.items, l.back);
+              return (
+                <p key={l.id}>
+                  <b>{loadView(l, "en").since}</b>
+                  <span>{`${linenTotal(l.items)} pieces${l.laundry ? `, ${l.laundry}` : ""}`}</span>
+                  <span data-bad={linenTotal(missing) > 0 ? "" : undefined}>{linenTotal(missing) > 0 ? `Missing ${linenWords(missing)}` : "All came back"}</span>
+                </p>
+              );
+            })}
+          </section>
+        )}
+      </LinenDesk>
     </div>
   );
 }

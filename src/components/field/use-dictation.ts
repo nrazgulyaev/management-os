@@ -10,7 +10,7 @@ interface Recognition {
   interimResults: boolean;
   lang: string;
   onresult: ((e: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((e?: { error?: string }) => void) | null;
   onend: (() => void) | null;
 }
 type Ctor = new () => Recognition;
@@ -45,7 +45,12 @@ export function useDictation(lang: string, onText: (spoken: string) => void) {
     r.continuous = true;
     r.interimResults = true;
     r.onresult = (e) => say.current(Array.from(e.results, (x) => x[0].transcript).join(" ").replace(/\s+/g, " ").trim());
-    r.onerror = r.onend = () => setListening(false);
+    r.onend = () => setListening(false);
+    // No signal or no permission: the button would only fail again.
+    r.onerror = (e) => {
+      setListening(false);
+      if (!["no-speech", "aborted"].includes(e?.error ?? "")) setCan(false);
+    };
     current.current = r;
     r.start();
     setListening(true);
