@@ -5,6 +5,8 @@ import { StayHome } from "@/components/stay/stay-home";
 import { getStayCoverPhoto } from "@/features/guest-stays/cover-photo";
 import { getArrivalInfo } from "@/features/guest-stays/arrival-info";
 import { getTurnoverPolicy } from "@/features/operations/turnover-policy";
+import { getCheckinByBooking } from "@/features/checkins/queries";
+import { getKeyState } from "@/features/checkins/door-key";
 import { baliDate } from "@/lib/stay-dates";
 import { resolveGatedStay } from "@/features/guest-stays/gated-resolver";
 import { RateLimitedView } from "@/components/stay/rate-limited";
@@ -41,10 +43,12 @@ export default async function StayHomePage({
 
   const villaLabel = summary.base.villaName ?? summary.base.villaCode ?? "Your villa";
   const basePath = `/stay/${token}`;
-  const [photoUrl, clock, arrival] = await Promise.all([
+  const [photoUrl, clock, arrival, checkin, key] = await Promise.all([
     getStayCoverPhoto(summary.base.villaId),
     getTurnoverPolicy(summary.base.organizationId),
     getArrivalInfo(summary.base.organizationId, summary.base.villaId),
+    getCheckinByBooking(summary.base.bookingId),
+    getKeyState(summary.base.organizationId, summary.base.bookingId),
   ]);
 
   // Pull up to 3 active suggestions for this stay token. CTA hrefs
@@ -89,6 +93,7 @@ export default async function StayHomePage({
         coordinates={arrival.coordinates}
         driverAddress={arrival.driverAddress}
         phone={summary.emergencyContacts[0]?.phone}
+        checkInState={key.open ? "key" : checkin?.status === "code_issued" ? "approved" : checkin?.submittedAt ? "sent" : "todo"}
       >
         <RecommendedNowList suggestions={recommended} token={token} />
       </StayHome>

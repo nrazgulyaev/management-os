@@ -120,7 +120,7 @@ export function AttentionHero({
 }) {
   return (
     <section
-      className="tx-hero min-w-0 relative overflow-hidden flex flex-col gap-4"
+      className="tx-hero h-full min-w-0 relative overflow-hidden flex flex-col gap-4"
       style={{ borderRadius: 24, padding: "clamp(18px,3vw,28px)" }}
     >
       <div className="flex items-center gap-2 text-[13px]" style={{ color: "#D3E4DA" }}>

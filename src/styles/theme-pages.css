@@ -40,7 +40,7 @@
 :is([data-product="management"], [data-product="development"]) .app-main {
   flex: 1;
   width: 100%;
-  max-width: 1520px;
+  max-width: 2400px;
   padding: 28px clamp(16px, 3vw, 40px) 96px;
 }
 
@@ -660,7 +660,7 @@ h2.field-group { cursor: default; }
 /* ---------- 20. Platform console and public link pages -------- */
 
 .platform-frame { display: flex; min-height: 100vh; background: var(--t-canvas); color: var(--t-ink); }
-.platform-main { width: 100%; max-width: 1520px; padding: 0 clamp(0px, 1vw, 16px) 80px; }
+.platform-main { width: 100%; max-width: 2400px; padding: 0 clamp(0px, 1vw, 16px) 80px; }
 .platform-side {
   position: sticky; top: 12px; display: none; flex-direction: column; flex: none; width: 236px; height: calc(100vh - 24px); margin: 12px 0 12px 12px;
   padding: 18px 12px 12px; overflow-y: auto; scrollbar-width: none; border-radius: 26px; background: var(--t-hero); color: #fff;

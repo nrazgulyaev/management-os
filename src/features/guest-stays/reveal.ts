@@ -9,6 +9,7 @@ import { canAccessStayWithoutVerification } from "./verification";
 import { getStayByToken } from "./services";
 import { rateLimitStayTokenAccess } from "./rate-limit";
 import { recordSecurityEvent } from "./security";
+import { getKeyState } from "@/features/checkins/door-key";
 import { decryptForGuest } from "@/features/villa-guides/wifi-crypto";
 import { presentStubLockToGuest } from "./smart-lock-stub";
 import { getActiveStubLockForBooking } from "./smart-lock-stub";
@@ -112,6 +113,8 @@ export async function revealLockCodeAction(input: {
   const access = await canAccessStayWithoutVerification({ tokenHash });
   if (!access.allowed) return { ok: false, reason: "not_verified" };
 
+  // The page hides the button, but the rule has to hold for a direct call too.
+  if (!(await getKeyState(resolved.stay.organizationId, resolved.stay.bookingId)).open) return { ok: false, reason: "unavailable" };
   const lock = await getActiveStubLockForBooking(resolved.stay.bookingId);
   const view = presentStubLockToGuest(lock);
   if (!view || !view.visible || !view.codeDisplay) {
