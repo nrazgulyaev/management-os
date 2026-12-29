@@ -152,6 +152,8 @@ export const conversationMessages = pgTable(
     translatedText: text("translated_text"),
     translatedLanguage: text("translated_language"),
     receivedAt: timestamp("received_at", { withTimezone: true }),
+    /** An incoming message is read once for an arrival or departure time (0261). */
+    stayTimeReadAt: timestamp("stay_time_read_at", { withTimezone: true }),
 
     /** Per-channel cost. Telegram free; WhatsApp Business charges per
      *  conversation; Resend / Gmail vary. */
@@ -278,6 +280,8 @@ export const orgMessagingSettings = pgTable("org_messaging_settings", {
   autoRepliesOn: boolean("auto_replies_on").notNull().default(false),
   /** The language the team reads. */
   teamLanguage: text("team_language").notNull().default("en"),
+  /** Read arrival and departure times out of every guest message (0261). */
+  readStayTimes: boolean("read_stay_times").notNull().default(false),
   updatedBy: uuid("updated_by").references(() => appUsers.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

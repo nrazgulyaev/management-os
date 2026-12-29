@@ -6,6 +6,8 @@ import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { baliDate } from "@/lib/stay-dates";
 import { listArrivals } from "@/features/front-office/services";
 import { listGuestTips } from "@/features/front-office/guest-tips";
+import { StayTime, type StayTimeVM } from "@/components/stay-times/stay-time";
+import { stayTimeViews } from "@/features/stay-times/view";
 import { GuestTip } from "@/components/front-office/guest-tip";
 import { safeQuery } from "@/lib/development/safe-query";
 import { CheckInButton } from "@/components/front-office/check-in-out-buttons";
@@ -54,7 +56,19 @@ export default async function ArrivalsPage({
     await requireOrgId(),
     rows.map((r) => r.bookingId),
   );
-  const tips = await safeQuery("arrivals.guestTips", requireOrgId().then((org) => listGuestTips(org, rows.map((r) => r.bookingId))), {} as Record<string, string[]>);
+  const tips = await safeQuery("arrivals.guestTips", requireOrgId().then((org) => listGuestTips(org, rows.map((r) => r.bookingId), { time: false })), {} as Record<string, string[]>);
+  const times = await safeQuery(
+    "arrivals.stayTimes",
+    requireOrgId().then((org) =>
+      stayTimeViews(
+        org,
+        rows
+          .filter((r) => r.bookingStatus !== "checked_in")
+          .map((r) => ({ id: r.bookingId, side: "arrival" as const, date: day, mayAsk: r.bookingStatus === "confirmed" && day >= baliDate() && day <= shiftDay(baliDate(), 7) })),
+      ),
+    ),
+    {} as Record<string, StayTimeVM>,
+  );
   const photos = await getVillaHeroUrls(rows.map((r) => r.villaId)).catch((): Record<string, string> => ({}));
   const registration = hasPermission(await getCurrentUserContext(), "bookings.write") && (await requireOrgId().then(getWorkTools).catch(() => null))?.stayTax;
 
@@ -155,6 +169,13 @@ export default async function ArrivalsPage({
                   ]}
                   extra={
                     <>
+                      {times[r.bookingId] && (
+                        <div className="stay-line">
+                          <span>Arrives</span>
+                          <StayTime bookingId={r.bookingId} guest={r.guestDisplay} time={times[r.bookingId]} />
+                          {times[r.bookingId].words && <q>{times[r.bookingId].words}</q>}
+                        </div>
+                      )}
                       {r.hasOpenServiceRequest && (
                         <p className="stay-say">
                           This guest has an open request. <Link href="/dashboard/front-office/requests">See requests</Link>

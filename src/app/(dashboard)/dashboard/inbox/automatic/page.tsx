@@ -10,7 +10,9 @@ import { automaticAnswerVillas, autoReplyJournal, missingFact, teamLanguage } fr
 import { getWorkTools, NO_TOOLS } from "@/features/workspace/tools";
 import { safeQuery } from "@/lib/development/safe-query";
 import { APP_TIME_ZONE } from "@/lib/timezone";
-import { MasterSwitch, TeamLanguage, TopicSwitch } from "./_switches";
+import { readsStayTimes } from "@/features/stay-times/store";
+import { aiReady } from "@/features/inbox/translate";
+import { MasterSwitch, StayTimesSwitch, TeamLanguage, TopicSwitch } from "./_switches";
 
 export const metadata = { title: "Automatic answers" };
 export const dynamic = "force-dynamic";
@@ -53,11 +55,12 @@ export default async function AutomaticAnswersPage() {
   }
   const org = await requireOrgId();
   if (!(await safeQuery("inbox.tools", getWorkTools(org), NO_TOOLS)).guestInbox) notFound();
-  const [on, language, villas, journal] = await Promise.all([
+  const [on, language, villas, journal, readTimes] = await Promise.all([
     safeQuery("inbox.auto.switch", autoRepliesOn(org), null),
     safeQuery("inbox.auto.language", teamLanguage(org), "en"),
     safeQuery("inbox.auto.villas", automaticAnswerVillas(org), null, 8000),
     safeQuery("inbox.auto.journal", autoReplyJournal(org), null),
+    safeQuery("inbox.auto.stayTimes", readsStayTimes(org), null),
   ]);
   const ready = (villas ?? []).filter((v) => v.messagesOn);
   const waiting = (villas ?? []).filter((v) => !v.messagesOn);
@@ -82,6 +85,19 @@ export default async function AutomaticAnswersPage() {
           Anything else waits for a person: complaints, money, changes, door codes, or a second question about the same thing.
         </p>
         <TeamLanguage value={language} />
+      </Card>
+
+      <Card padding="default">
+        <h2 className="mt-0">Arrival and departure times</h2>
+        {readTimes === null ? failed("The switch") : <StayTimesSwitch on={readTimes} />}
+        <p className="mt-2 mb-0 text-sm text-ink-2">
+          When on, the AI reads new guest messages and puts the hour a guest names next to the booking, with the guest&apos;s own words. It writes to nobody.
+          {!aiReady() && " The AI helper is not set up yet, so nothing is read."}
+        </p>
+        <p className="mt-2 mb-0 text-sm text-ink-2">
+          To have guests asked automatically, switch on “Ask for the arrival time” and “Ask for the departure time and a car” in{" "}
+          <Link href="/dashboard/guest-journey/rules" className="underline">Automations</Link>. Their answers are read either way, and a car becomes a request for your concierge.
+        </p>
       </Card>
 
       <Card padding="default">

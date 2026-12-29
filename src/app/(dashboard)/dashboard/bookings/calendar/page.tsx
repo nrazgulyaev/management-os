@@ -5,6 +5,8 @@ import { occupancy } from "@/features/bookings/occupancy";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { baliDate } from "@/lib/stay-dates";
 import { getNext14NightsTimeline } from "@/features/bookings/bookings-cabinet-queries";
+import { CareBar } from "@/components/villa-care/care-bar";
+import { careForWindow } from "@/features/villa-care/window";
 import { OccupancyCalendar } from "@/components/bookings/occupancy-calendar";
 import { BookingAddButton } from "@/components/bookings/booking-add-button";
 import { listVillas } from "@/features/villas/services";
@@ -116,6 +118,7 @@ export default async function BookingsCalendarPage({
     listGuests().catch(() => []),
   ]);
 
+  const care = await careForWindow({ ctx, start: windowStart, nights });
   const photos = await getVillaHeroUrls(timeline.map((v) => v.villaId)).catch((): Record<string, string> => ({}));
   const sold = occupancy(timeline, windowStart, nights);
   const pct = sold.allNights > 0 ? Math.round((sold.takenNights / sold.allNights) * 100) : 0;
@@ -194,7 +197,16 @@ export default async function BookingsCalendarPage({
               </>
             }
           >
-            <OccupancyCalendar timeline={timeline} nights={nights} startIso={windowStart} today={todayIso} photos={photos} />
+            <CareBar {...care.bar} villaNames={Object.fromEntries(timeline.map((v) => [v.villaId, v.villaName ?? v.villaCode]))} />
+            <OccupancyCalendar
+              timeline={timeline}
+              nights={nights}
+              startIso={windowStart}
+              today={todayIso}
+              photos={photos}
+              care={care.visits}
+              canPlanCare={care.canPlan}
+            />
           </WorkCard>
         </>
       )}

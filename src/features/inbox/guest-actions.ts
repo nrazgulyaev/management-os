@@ -418,6 +418,19 @@ export async function setVillaTopicAction(input: { villaId: string; topic: strin
   return { ok: true };
 }
 
+export async function setReadStayTimesAction(input: { on: boolean }): Promise<{ ok: true } | Fail> {
+  const g = await settingsGate();
+  if (!g.ok) return g;
+  if (typeof input.on !== "boolean") return INVALID;
+  await requireDb()
+    .insert(orgMessagingSettings)
+    .values({ organizationId: g.org, readStayTimes: input.on, updatedBy: g.userId })
+    .onConflictDoUpdate({ target: orgMessagingSettings.organizationId, set: { readStayTimes: input.on, updatedBy: g.userId, updatedAt: new Date() } });
+  await recordAuditEvent({ organizationId: g.org, actorUserId: g.userId, action: input.on ? "stay_times.read_on" : "stay_times.read_off", entityType: "organization", entityId: g.org });
+  refresh();
+  return { ok: true };
+}
+
 export async function setTeamLanguageAction(input: { language: string }): Promise<{ ok: true } | Fail> {
   const g = await settingsGate();
   if (!g.ok) return g;

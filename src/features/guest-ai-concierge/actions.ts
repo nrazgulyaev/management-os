@@ -33,6 +33,8 @@ import { rateLimitConciergeMessage } from "./rate-limit";
 import { isAiConfigured, isAiDryRun } from "@/lib/env";
 import { parseAssistantResponse } from "./response-parser";
 import { isTakenOver } from "./takeover";
+import { answerInConciergeChat } from "@/features/stay-times/read-answers";
+import { STAY_TIMES_MODEL } from "@/features/stay-times/stay-times-pure";
 
 const submitSchema = z.object({
   token: z.string().min(16),
@@ -235,6 +237,15 @@ export async function submitConciergeMessageAction(
     content: message,
     safetyStatus: "ok",
   });
+
+  // The answer to a question we asked about the arrival or departure.
+  if (stay.bookingId && stay.organizationId) {
+    const noted = await answerInConciergeChat(stay.organizationId, stay.bookingId, recent, message).catch(() => null);
+    if (noted && !(await isTakenOver(sessionId))) {
+      await appendMessage({ sessionId, role: "assistant", content: noted, model: STAY_TIMES_MODEL });
+      return { ok: true, reply: noted, safetyStatus: "ok" };
+    }
+  }
 
   // Try the live model first; if it's not configured / errors, deterministic
   // fallback. Either way: sanitize + leak-check before persisting.
