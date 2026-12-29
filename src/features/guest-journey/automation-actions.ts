@@ -79,9 +79,7 @@ export async function saveAutomationAction(_prev: ActionResult | null, formData:
   };
   const config: ActionConfig =
     v.action === "send_message"
-      ? v.templateId
-        ? { templateId: v.templateId }
-        : { text: v.text }
+      ? { ...(v.templateId ? { templateId: v.templateId } : { text: v.text }), ...(v.asks && { asks: v.asks }) }
       : v.action === "create_task"
         ? { title: v.title, category: v.category, priority: v.priority, assigneeId: v.assigneeId ?? null }
         : { title: v.title, body: v.body };

@@ -11,6 +11,8 @@ import {
   matchesAfterHoursTrigger,
   type AfterHoursTriggerConfig,
 } from "@/lib/messaging/rule-predicates";
+import { readStayTimeAnswers } from "@/features/stay-times/read-answers";
+import { logger } from "@/lib/observability/logger";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
 
 /**
@@ -37,6 +39,12 @@ export async function runMessagingAutoResponseEvaluator(
 ): Promise<JobOutcome> {
   const db = requireDb();
   const now = new Date();
+
+  // Arrival and departure times in guests' new messages. Trouble there must not stop the rules.
+  const stayTimes = await readStayTimeAnswers().catch((err) => {
+    logger.error("stay times not read", { area: "stay-times.read", error: err instanceof Error ? err.name : "unknown" });
+    return { read: 0, told: 0 };
+  });
 
   // Pull active rules that are time-based.
   const rules = await db
@@ -116,10 +124,12 @@ export async function runMessagingAutoResponseEvaluator(
 
   return {
     status: "success",
-    summary: `Evaluated ${evaluated} time-based rules, triggered ${triggered}.`,
+    summary: `Evaluated ${evaluated} time-based rules, triggered ${triggered}. Read ${stayTimes.read} guest messages for times, noted ${stayTimes.told}.`,
     metrics: {
       evaluated,
       triggered,
+      stayTimesRead: stayTimes.read,
+      stayTimesTold: stayTimes.told,
     },
   };
 }
