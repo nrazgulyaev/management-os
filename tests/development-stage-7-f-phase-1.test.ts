@@ -55,11 +55,11 @@ test("7.F.A.1: component delegates to setBookingStatusAction (no new server acti
   assert.match(src, /from\s+["']@\/features\/bookings\/actions["']/);
 });
 
-test("7.F.A.1: arrivals page wires CheckInButton on row", () => {
+test("7.F.A.1: arrivals page opens the check-in screen from a row", () => {
   const src = readFile(
     "src/app/(dashboard)/dashboard/front-office/arrivals/page.tsx",
   );
-  assert.match(src, /CheckInButton/);
+  assert.match(src, /front-office\/checkin\/\$\{r\.bookingId\}/);
   assert.match(src, /bookingId={r\.bookingId}/);
 });
 

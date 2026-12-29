@@ -2,31 +2,23 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import { approveStayCheckinAction } from "@/features/checkins/mgmt-actions";
 
 /**
- * Front office: approve a submitted online check-in. Issues the door code,
- * flips the booking to checked_in, and (the guest then sees the code).
+ * Front office: approve a check-in the guest sent online, days ahead if you like.
+ * The guest sees the door code on the arrival day, once the villa is ready.
  */
-export function CheckinApproveButton({
-  bookingId,
-  disabled,
-  disabledReason,
-}: {
-  bookingId: string;
-  disabled?: boolean;
-  disabledReason?: string;
-}) {
+export function CheckinApproveButton({ bookingId }: { bookingId: string }) {
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
 
   return (
     <div className="flex flex-col gap-1">
-      <Button
-        size="sm"
-        disabled={pending || disabled}
+      <button
+        type="button"
+        className="btn btn-primary"
+        disabled={pending}
         onClick={() =>
           startTransition(async () => {
             setError(null);
@@ -39,12 +31,9 @@ export function CheckinApproveButton({
           })
         }
       >
-        {pending ? "Approving…" : "Approve & issue code"}
-      </Button>
-      {error && <span className="text-[11px] text-danger">{error}</span>}
-      {!error && disabled && disabledReason && (
-        <span className="text-[11px] text-ink-tertiary">Not ready · {disabledReason}</span>
-      )}
+        {pending ? "Approving…" : "Approve check-in"}
+      </button>
+      {error && <span className="text-sm text-danger">{error}</span>}
     </div>
   );
 }
