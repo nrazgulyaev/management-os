@@ -186,7 +186,7 @@ export function SheetImport({ villas, projects, saved }: { villas: { id: string;
       >
         <div className="fin-form fin-columns">
           {(Object.keys(SHEET_FIELDS) as SheetField[]).map((f) => (
-            <Row key={f} label={SHEET_FIELDS[f] + (NEEDED.includes(f) ? " *" : "")}>
+            <Row key={f} label={(f === "currency" ? "Column with the currency" : SHEET_FIELDS[f]) + (NEEDED.includes(f) ? " *" : "")}>
               <select value={settings.columns[f] ?? ""} onChange={(e) => set({ columns: { ...settings.columns, [f]: e.target.value === "" ? undefined : Number(e.target.value) } })}>
                 <option value="">Not in the table</option>
                 {Array.from({ length: width }, (_, i) => (
@@ -214,7 +214,7 @@ export function SheetImport({ villas, projects, saved }: { villas: { id: string;
               </select>
             </Row>
           )}
-          <Row label={settings.columns.bearer === undefined ? "Who pays" : "Who pays, if the row does not say"}>
+          <Row label={settings.columns.bearer === undefined ? "Who pays" : "Who pays, if empty"}>
             <select value={settings.bearer} onChange={(e) => set({ bearer: e.target.value as Bearer })}>
               {BEARER_KEYS.map((b) => (
                 <option key={b} value={b}>
@@ -334,11 +334,13 @@ export function SheetImport({ villas, projects, saved }: { villas: { id: string;
             ))}
           </ul>
           {check.ready.length > SHOWN && <p className="work-more">and {check.ready.length - SHOWN} more</p>}
-          <div className="fin-save">
-            <button type="button" className="btn btn-primary" disabled={saving || toSave === 0} onClick={save}>
-              {saving ? "Saving…" : check.ready.length === 0 && removeGone ? "Cancel the old costs" : `Save ${check.ready.length} ${check.ready.length === 1 ? "cost" : "costs"}`}
-            </button>
-          </div>
+          {toSave > 0 && (
+            <div className="fin-save">
+              <button type="button" className="btn btn-primary" disabled={saving} onClick={save}>
+                {saving ? "Saving…" : check.ready.length === 0 && removeGone ? "Cancel the old costs" : `Save ${check.ready.length} ${check.ready.length === 1 ? "cost" : "costs"}`}
+              </button>
+            </div>
+          )}
         </WorkCard>
       )}
     </>

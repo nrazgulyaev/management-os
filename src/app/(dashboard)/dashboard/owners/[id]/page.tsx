@@ -307,6 +307,7 @@ export default async function OwnerDetailPage({
             value={[owner.email, owner.phone].filter(Boolean).join(" · ") || "—"}
           />
           <ProfileRow label="Tax residency" value={owner.taxResidency ?? "—"} />
+          <ProfileRow label="Tax scheme" value={<Link href={`/dashboard/finance/owner-terms#${owner.id}`} className="underline underline-offset-2">How they own and pay tax</Link>} />
           <ProfileRow
             label="Commission"
             value={
@@ -693,7 +694,7 @@ export default async function OwnerDetailPage({
 
 /** A label/value pair in the owner-detail Profile grid (mock pattern:
  *  mono uppercase label in the left column, plain value on the right). */
-function ProfileRow({ label, value }: { label: string; value: string }) {
+function ProfileRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <>
       <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-tertiary">

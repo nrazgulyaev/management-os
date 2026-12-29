@@ -127,7 +127,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       ) : (
         <>
           <FigureStrip lead={{ label: `Spent in ${monthName(month)}`, value: short(a.totalMinor).replace(/^IDR\s/, ""), sub: `${currency}. ${compare}` }}>
-            <RevenueLine data={a.months.map((m) => ({ label: monthName(m.month, "short"), value: Number(m.amountMinor), display: m.amountMinor === 0n ? "" : short(m.amountMinor) }))} ariaLabel="Expenses by month" topLabel="most" />
+            <RevenueLine data={a.months.map((m) => ({ label: monthName(m.month, "short"), value: Number(m.amountMinor), display: m.amountMinor === 0n ? "" : short(m.amountMinor).replace(/^IDR\s/, "") }))} ariaLabel="Expenses by month" topLabel="most" />
           </FigureStrip>
 
           {ofMonth.length > 0 && (
@@ -169,12 +169,12 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 </WorkCard>
                 <WorkCard title="By villa">
                   <ul className="stays brief">
-                    {a.byVilla.slice(0, 5).map((s) => (
+                    {a.byVilla.slice(0, 8).map((s) => (
                       <li key={s.key || "none"}>
                         <VillaThumb url={photoOf(s.key)} code={s.key || "All"} />
                         <div className="who">
                           <Link href={href({ villa: s.key || "none" })} scroll={false}>
-                            {s.key || "Not for one villa"}
+                            {s.key || "No villa"}
                           </Link>
                           <small>{s.count === 1 ? "1 cost" : `${s.count} costs`}</small>
                         </div>
@@ -194,7 +194,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             aside={
               (sp.kind || sp.villa) && (
                 <div className="fin-picked">
-                  {[sp.kind && expenseTypeName(sp.kind), sp.villa && (sp.villa === "none" ? "Not for one villa" : sp.villa)].filter(Boolean).join(", ")}
+                  {[sp.kind && expenseTypeName(sp.kind), sp.villa && (sp.villa === "none" ? "No villa" : sp.villa)].filter(Boolean).join(", ")}
                   <Link href={href({ kind: "", villa: "" })} scroll={false}>
                     Show all
                   </Link>
