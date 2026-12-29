@@ -20,7 +20,7 @@
 .bal-history { display: flex; flex-direction: column; gap: 24px; }
 .bal-history h3 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--t-line); font-family: var(--t-display); font-size: 20px; font-weight: 400; color: var(--t-ink); }
 .bal-history table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.bal-history table td { padding: 13px 0; border: 0; border-bottom: 1px solid var(--t-line-soft); font-size: 15px; vertical-align: baseline; background: none; }
+.bal-history table td { padding: 13px 0 !important; border: 0; border-bottom: 1px solid var(--t-line-soft); font-size: 15px; vertical-align: baseline; background: none; }
 .bal-history table tr:last-child td { border-bottom: 0; }
 .bal-history .c-day { width: 92px; }
 .bal-history .c-amt { width: 210px; }
@@ -35,9 +35,10 @@
 .bal-history table .after { text-align: right; white-space: nowrap; font-size: 14px; color: var(--t-ink-3); }
 .bal-history [data-below], .bals [data-below], .send-list [data-below] { color: var(--t-accent-deep); }
 @media (max-width: 720px) {
+  .bal-history :is(table, tbody) { display: block; }
   .bal-history tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--t-line-soft); }
   .bal-history tbody tr:last-child { border-bottom: 0; }
-  .bal-history table td { padding: 0; border: 0; }
+  .bal-history table td { padding: 0 !important; border: 0; }
   .bal-history .what { grid-area: 1 / 1; }
   .bal-history .day { grid-area: 2 / 1; font-size: 13.5px; }
   .bal-history table .amt { grid-area: 1 / 2; font-size: 18px; }

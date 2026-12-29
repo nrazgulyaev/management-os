@@ -301,8 +301,8 @@ export function OwnerHomeView({
 
         </div>
 
-        {/* Right column */}
-        <div className="flex flex-col gap-4 min-w-0">
+        {/* Right column. On a phone it goes first while the balance needs a top-up. */}
+        <div className={`flex flex-col gap-4 min-w-0${owes > 0n || lowForBills ? " max-lg:order-first" : ""}`}>
           {balance && (
             <section className="soft-card bal-card" data-tint={owes > 0n || lowForBills ? "" : undefined}>
               <div className="soft-head">
