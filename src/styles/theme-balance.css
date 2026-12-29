@@ -146,3 +146,22 @@
 
 /* The owner's name links the whole row, so the buttons of a payout sit above it. */
 .stays.pays .do { position: relative; z-index: 1; }
+
+/* ---------- Payout account ------------------------------------ */
+
+.pay-acc .kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.pay-acc .kinds legend { margin-bottom: 6px; padding: 0; font-size: 13.5px; color: var(--t-ink-3); }
+.pay-acc .kinds label { position: relative; cursor: pointer; }
+.pay-acc .kinds input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pay-acc .kinds span { display: flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--t-canvas); font-size: 14.5px; }
+.pay-acc .kinds input:checked + span { background: var(--t-ink); color: var(--t-paper); }
+.pay-acc .kinds input:focus-visible + span { outline: 2px solid var(--t-accent); outline-offset: 2px; }
+.pay-acc .pair { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 14px; }
+.pay-acc .pair label:last-child input { text-transform: uppercase; }
+.pay-acc .code { display: grid; gap: 10px; padding: 18px 20px; border-radius: 20px; background: var(--t-second-weak); }
+.pay-acc .code span { display: block; font-size: 13.5px; color: var(--t-ink-2); }
+.pay-acc .code input { width: 100%; padding: 0; border: 0; border-radius: 0; border-bottom: 2px solid var(--t-line-strong); background: none; outline: none; box-shadow: none; font-family: var(--t-display); font-size: 40px; line-height: 1.25; letter-spacing: 0.16em; font-variant-numeric: lining-nums tabular-nums; color: var(--t-ink); }
+.pay-acc .code input:focus { border-color: var(--t-accent); }
+.pay-acc .code button { padding: 0; border: 0; background: none; font: inherit; color: var(--t-accent-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pay-acc .say a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.pay-acc .code input::placeholder { color: var(--t-ink-3); opacity: 0.35; }

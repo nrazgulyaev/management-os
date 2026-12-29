@@ -136,3 +136,39 @@ export function magicLink(args: MagicLinkArgs) {
     text: `Sign in to your Arconique ${label}: ${args.signInUrl}`,
   };
 }
+
+export interface PayoutCodeArgs {
+  firstName: string;
+  code: string;
+  minutes: number;
+  /** Set when the sending org is white-labelled. */
+  brandName?: string | null;
+}
+
+/** The subject has no code in it: it can be seen on a locked phone. */
+export function payoutCode(args: PayoutCodeArgs) {
+  const warning =
+    "If it was not you, do not share the code with anyone and write to your manager: someone may be signed in to your account.";
+  const html = wrap(`
+    <h1 style="font-size:24px;font-weight:500;margin:0 0 12px;">
+      Your code to change the payout account
+    </h1>
+    <p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:#3f3a33;">
+      Hi ${args.firstName}, enter this code to change the account your money is sent to.
+    </p>
+    <div style="margin:24px 0;padding:20px;background:${BRAND_CREAM};border-radius:6px;font-size:34px;font-weight:600;letter-spacing:0.2em;color:${BRAND_INK};">${args.code}</div>
+    <p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:#3f3a33;">The code works for ${args.minutes} minutes.</p>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:#7a716a;">${warning}</p>
+  `, !args.brandName);
+  return {
+    subject: "Your code to change the payout account",
+    html,
+    text: `Hi ${args.firstName},
+
+Your code to change the account your money is sent to: ${args.code}
+
+It works for ${args.minutes} minutes. ${warning}
+
+— ${args.brandName ?? "Arconique"}`,
+  };
+}
