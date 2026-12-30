@@ -1,52 +1,46 @@
 import Link from "next/link";
+import { WorkHead } from "@/components/dashboard/work-page";
+import { LedgerAddButton } from "@/components/finance/ledger-form";
+import { LedgerMonth, type LedgerSearch } from "@/components/finance/ledger-month";
+import { ledgerPlaces } from "@/components/finance/ledger-places";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { INCOME_KINDS, incomeKind } from "@/features/finance/ledger-words";
 import { listRevenueLines } from "@/features/finance/services";
-import { listVillas } from "@/features/villas/services";
-import { listProjects } from "@/features/projects/services";
-import { FinanceTable } from "@/components/finance/finance-table";
-import { RevenueAddButton } from "@/components/finance/revenue-add-button";
-import { DbStatusNotice } from "@/components/admin/db-status";
+import { getStatementSettings } from "@/features/finance/statement-settings";
 
-export const metadata = { title: "Revenue ledger" };
+export const metadata = { title: "Other income" };
 export const dynamic = "force-dynamic";
 
-export default async function RevenuePage() {
-  const [rows, villas, projects] = await Promise.all([
-    listRevenueLines(),
-    listVillas(),
-    listProjects(),
-  ]);
-  const villaOpts = villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }));
-  const projectOpts = projects.map((p) => ({ id: p.id, label: p.name }));
+export default async function RevenuePage({ searchParams }: { searchParams: Promise<LedgerSearch> }) {
+  const [search, rows, places, settings, me] = await Promise.all([searchParams, listRevenueLines(), ledgerPlaces(), getStatementSettings(), getCurrentUserContext()]);
+  const canWrite = hasPermission(me, "finance.write");
+  const add = canWrite && <LedgerAddButton ledger="income" {...places} />;
+  const fromBookings = settings.revenueSource === "bookings";
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/finance">Finance</Link> / <span>Revenue</span>
-          </div>
-          <h1>Revenue ledger</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Booking-attributed revenue, extra services, refunds. Each row maps
-            to a statement line at month end.
-          </p>
-        </div>
-        <div className="actions">
-          <RevenueAddButton villas={villaOpts} projects={projectOpts} />
-        </div>
-      </div>
-      <DbStatusNotice />
-      <FinanceTable
-        voidKind="revenue"
-        rows={rows.map((r) => ({
-          id: r.id,
-          date: r.serviceDate,
-          scope: r.villaCode ?? r.projectName ?? "—",
-          category: r.revenueType,
-          description: r.description,
-          amountMinor: r.amountMinor,
-          currency: r.currency,
-          status: r.status,
-        }))}
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/finance", label: "Finance" }}
+        title="Other income"
+        lead={
+          fromBookings ? (
+            <>
+              Guest services, late check-outs and other income, record by record. Owner statements count bookings only, so nothing here changes them. <Link href="/dashboard/finance/statement-settings">Change this</Link>
+            </>
+          ) : (
+            "Every line of a villa goes into the statement of its owner for that month."
+          )
+        }
+        actions={add}
+      />
+      <LedgerMonth
+        path="/dashboard/finance/revenue"
+        search={search}
+        today={places.today}
+        rows={rows.flatMap((r) => (r.serviceDate ? [{ id: r.id, date: r.serviceDate, kind: r.revenueType, villaId: r.villaId, place: r.villaCode ?? r.projectName ?? "No place", description: r.description, amountMinor: r.amountMinor, currency: r.currency }] : []))}
+        words={{ total: "Income", list: "All income", kinds: "What it came from", none: "No other income", chart: "Income by month" }}
+        kindName={incomeKind}
+        voidKind={canWrite ? "revenue" : undefined}
+        empty={{ title: "No other income yet", text: `Finished guest services come here by themselves. ${INCOME_KINDS.late_checkout}, damage paid by a guest and the like you add by hand.`, action: add }}
       />
     </div>
   );

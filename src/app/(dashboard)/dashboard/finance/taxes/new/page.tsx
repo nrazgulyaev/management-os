@@ -1,47 +1,17 @@
-import Link from "next/link";
-import { DbStatusNotice } from "@/components/admin/db-status";
-import { listVillas } from "@/features/villas/services";
-import { listProjects } from "@/features/projects/services";
-import { LedgerLineForm } from "@/components/finance/ledger-line-form";
-import { createTaxLineAction } from "@/features/finance/actions";
+import { WorkHead } from "@/components/dashboard/work-page";
+import { LedgerForm } from "@/components/finance/ledger-form";
+import { ledgerPlaces } from "@/components/finance/ledger-places";
 
-export const metadata = { title: "New tax line" };
+export const metadata = { title: "New tax" };
 export const dynamic = "force-dynamic";
 
 export default async function NewTaxPage() {
-  const [villas, projects] = await Promise.all([listVillas(), listProjects()]);
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/finance">Finance</Link> /{" "}
-            <Link href="/dashboard/finance/taxes">Taxes</Link> / <span>New</span>
-          </div>
-          <h1>New tax line</h1>
-        </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/finance/taxes", label: "Taxes" }} title="New tax" lead="A one-off tax of a villa or a complex." />
+      <div className="sheet-form">
+        <LedgerForm ledger="tax" {...await ledgerPlaces()} />
       </div>
-      <DbStatusNotice />
-      <LedgerLineForm
-        title="Tax line"
-        cancelHref="/dashboard/finance/taxes"
-        action={createTaxLineAction}
-        dateName="taxDate"
-        dateLabel="Tax date"
-        categoryName="taxType"
-        categoryLabel="Tax type"
-        categoryOptions={[
-          "local_hospitality_tax",
-          "vat",
-          "income_tax_reserve",
-          "withholding_tax",
-          "platform_collected_tax",
-          "other",
-        ]}
-        villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }))}
-        projects={projects.map((p) => ({ id: p.id, label: p.name }))}
-        submitLabel="Post tax"
-      />
     </div>
   );
 }

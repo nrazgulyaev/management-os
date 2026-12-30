@@ -193,7 +193,7 @@ export function explainPayoutBlockers(input: PayoutBlockerInput): PayoutBlockerR
   if (input.period && input.period.status === "open" && s.status !== "paid") {
     rows.push({ id: "period", label: "Period closed", status: "check", enforced: false,
       detail: `${input.period.label} is still open, so source figures can still change. The app does not require it to be closed before paying.`,
-      fix: { label: "Statement periods", href: "/dashboard/finance/periods" } });
+      fix: { label: "Months", href: "/dashboard/finance/periods" } });
   }
 
   const blocked = rows.filter((r) => r.status === "blocked").length;

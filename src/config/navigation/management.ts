@@ -151,7 +151,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: "/dashboard/finance/pools", label: "Rental pools", more: true },
       { href: "/dashboard/finance/management-pnl", label: "Our profit", more: true },
       { href: "/dashboard/finance/owner-terms", label: "Owner schemes", more: true },
-      { href: "/dashboard/finance/periods", label: "Statement periods", more: true },
+      { href: "/dashboard/finance/periods", label: "Months", more: true },
       { href: "/dashboard/finance/payout-matching", label: "Platform payouts", more: true },
       { href: "/dashboard/finance/disputes", label: "Owner disputes", more: true },
       { href: "/dashboard/finance/transparency", label: "Statement transparency", more: true },

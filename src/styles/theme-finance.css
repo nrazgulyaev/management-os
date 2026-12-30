@@ -315,3 +315,46 @@ section > details.work-group:only-child:not([open]) > summary { border-bottom: 0
 .profit-bars small { margin-left: 6px; font-size: 13.5px; color: var(--t-ink-3); }
 @media (max-width: 1000px) { .profit-two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) { .profit-bars li > span { padding: 8px 14px; gap: 10px; } .profit-bars small { display: block; margin-left: 0; } .profit-two .fin-table { min-width: 0; } }
+
+/* ---------- Other income, fees, reserves, months, disputes ---- */
+
+.stays.costs.kept > li { grid-template-columns: 58px minmax(0, 1.8fr) minmax(150px, 0.8fr) minmax(130px, 0.6fr) 118px; }
+.stays.costs.kept > li:not(:has(.do)) { grid-template-columns: 58px minmax(0, 1.8fr) minmax(150px, 0.8fr) minmax(130px, 0.6fr); }
+.stays.reserves > li { grid-template-columns: 78px minmax(140px, 0.7fr) minmax(0, 1.6fr) minmax(130px, auto); }
+.stays.reserves .for { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 14.5px; color: var(--t-ink-3); }
+.stays.reserves .for b { font-weight: 600; color: var(--t-ink); }
+.stays.reserves .sum[data-tone] { color: var(--t-accent-deep); }
+.stays.months > li { grid-template-columns: minmax(0, 1.4fr) minmax(150px, 0.8fr) 190px; }
+.stays.month-stmts > li { grid-template-columns: 78px minmax(0, 1.6fr) minmax(130px, 0.6fr) minmax(130px, 0.6fr); }
+.stays.disputes > li { grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1.2fr) minmax(130px, 0.6fr); }
+.month-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; padding: 28px 32px; border-radius: 26px; background: var(--t-second); color: #fff; }
+.month-next p { margin: 0; font-size: 14.5px; opacity: 0.8; }
+.work .month-next h2 { margin: 4px 0 6px; font-family: var(--t-display); font-size: clamp(30px, 3.4vw, 44px); font-weight: 400; line-height: 1.05; color: #fff; }
+.month-next span { font-size: 15.5px; }
+.month-next .go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.month-next .btn { min-height: 48px; padding-inline: 24px; }
+.work .page-header p a { font-weight: 600; color: var(--t-accent-deep); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.cost-bars.tall li { flex: 1 1 62px; max-height: 120px; }
+.stays.brief > li > .sum { align-self: center; }
+.fee-list b { min-width: 112px; white-space: nowrap; }
+.fee-list li { padding-block: 14px; }
+@media (max-width: 1080px) {
+  .stays.costs.kept > li { grid-template-columns: 58px minmax(0, 1fr) auto; }
+  .stays.reserves > li { grid-template-columns: 72px minmax(0, 1fr) auto; }
+  .stays.reserves > li > :is(.desk-thumb, .who, .sum) { grid-area: auto; }
+  .stays.reserves > li > .sum { grid-row: 1; grid-column: 3; }
+  .stays.reserves > li > .for { grid-row: 2; grid-column: 2 / -1; }
+}
+@media (max-width: 640px) {
+  .stays.reserves > li { grid-template-columns: 72px minmax(0, 1fr); }
+  .stays.reserves > li > .sum { grid-row: 3; grid-column: 2; justify-self: start; text-align: left; }
+  .stays.months > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .stays.months > li > :is(.who, .desk-state, .said) { grid-area: auto; }
+  .stays.months > li > .said { grid-row: 2; grid-column: 1 / -1; }
+  .stays:is(.month-stmts, .disputes) > li { grid-template-columns: 72px minmax(0, 1fr); }
+  .stays:is(.month-stmts, .disputes) > li > * { grid-area: auto; grid-column: 2; justify-self: start; text-align: left; }
+  .stays:is(.month-stmts, .disputes) > li > :is(.desk-thumb, .desk-date) { grid-column: 1; grid-row: 1; }
+  .month-next { padding: 24px 20px; }
+  .fin-rules.fee-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .fin-rules.fee-list li > span { grid-column: 1 / -1; grid-row: 2; }
+}

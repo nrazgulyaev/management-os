@@ -49,6 +49,7 @@ export interface FeeLineRow {
   bookingId: string | null;
   villaId: string | null;
   villaCode: string | null;
+  projectId: string | null;
   feeType: string;
   description: string;
   amountMinor: bigint;
@@ -297,6 +298,7 @@ export async function listFeeLines(opts?: { villaId?: string }): Promise<WithSou
     bookingId: row.f.bookingId,
     villaId: row.f.villaId,
     villaCode: row.villaCode ?? null,
+    projectId: row.f.projectId,
     feeType: row.f.feeType,
     description: row.f.description,
     amountMinor: BigInt(row.f.amountMinor),
