@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Field, FormShell, inputCls, selectCls, textareaCls } from "@/components/admin/form-shell";
+import { MoneyInput } from "@/components/finance/money-input";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
 import { createDamageReportAction } from "@/features/operations/actions";
@@ -35,6 +36,7 @@ export function DamageReportForm({
   const [state, dispatch] = useActionState(createDamageReportAction, initial);
   const errs = state && !state.ok ? state.fieldErrors ?? {} : {};
   const router = useRouter();
+  const [currency, setCurrency] = useState("IDR");
   useEffect(() => {
     if (state?.ok) {
       if (onSuccess) onSuccess();
@@ -45,8 +47,6 @@ export function DamageReportForm({
   return (
     <form action={dispatch}>
       <FormShell
-        title="New damage report"
-        description="Damage discovered on turnover or guest stay. Records cost and chargeable parties."
         footer={
           <>
             {onCancel ? (
@@ -58,25 +58,25 @@ export function DamageReportForm({
                 <Link href={cancelHref}>Cancel</Link>
               </Button>
             )}
-            <SubmitButton>Log damage</SubmitButton>
+            <SubmitButton>Save the damage</SubmitButton>
           </>
         }
       >
         {state && !state.ok && (
-          <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
+          <p role="alert" className="sheet-note sheet-problem">
             {state.error}
-          </div>
+          </p>
         )}
         {defaultTaskId && <input type="hidden" name="taskId" value={defaultTaskId} />}
 
-        <Field label="Title" required error={errs.title?.[0]}>
-          <input name="title" required className={inputCls} placeholder="Bedside lamp shade torn" />
+        <Field label="What is damaged" required error={errs.title?.[0]}>
+          <input name="title" required className={inputCls} placeholder="The shade of the bedside lamp is torn" />
         </Field>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Villa">
             <select name="villaId" defaultValue={defaultVillaId ?? ""} className={selectCls}>
-              <option value="">— None</option>
+              <option value="">Not chosen</option>
               {villas.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.label}
@@ -84,44 +84,40 @@ export function DamageReportForm({
               ))}
             </select>
           </Field>
-          <Field label="Severity">
+          <Field label="How serious">
             <select name="severity" defaultValue="p2" className={selectCls}>
-              <option value="p0">P0 · urgent</option>
-              <option value="p1">P1 · high</option>
-              <option value="p2">P2 · normal</option>
-              <option value="p3">P3 · low</option>
+              <option value="p0">Dangerous, now</option>
+              <option value="p1">Serious</option>
+              <option value="p2">Medium</option>
+              <option value="p3">Small</option>
             </select>
           </Field>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Field label="Estimated cost (minor)">
-            <input type="number" name="estimatedCostMinor" min={0} className={inputCls} />
-          </Field>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <MoneyInput label="What it may cost" name="estimatedCostMinor" currency={currency} hint="Leave empty if you do not know yet" />
           <Field label="Currency">
-            <input
-              name="currency"
-              maxLength={3}
-              placeholder="USD"
-              className={inputCls + " uppercase"}
-            />
+            <select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className={selectCls}>
+              {["IDR", "USD", "EUR", "AUD"].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
           </Field>
-          <Field label="Charge to">
+          <Field label="Charge the owner">
             <select name="ownerChargeable" defaultValue="true" className={selectCls}>
-              <option value="true">Owner</option>
-              <option value="false">Operator</option>
+              <option value="true">Yes</option>
+              <option value="false">No</option>
+            </select>
+          </Field>
+          <Field label="Charge the guest">
+            <select name="guestChargeable" defaultValue="false" className={selectCls}>
+              <option value="false">No</option>
+              <option value="true">Yes</option>
             </select>
           </Field>
         </div>
 
-        <Field label="Guest chargeable">
-          <select name="guestChargeable" defaultValue="false" className={selectCls}>
-            <option value="false">No</option>
-            <option value="true">Yes</option>
-          </select>
-        </Field>
-
-        <Field label="Description">
+        <Field label="Details">
           <textarea name="description" rows={4} className={textareaCls} />
         </Field>
       </FormShell>

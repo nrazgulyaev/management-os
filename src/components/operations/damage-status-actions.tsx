@@ -15,22 +15,22 @@ import { resolveDamageReportAction } from "@/features/operations/actions";
 
 const NEXT: Record<string, { to: string; label: string; needsCost?: boolean }[]> = {
   open: [
-    { to: "under_review", label: "Start review" },
-    { to: "repaired", label: "Mark repaired", needsCost: true },
-    { to: "waived", label: "Waive" },
+    { to: "under_review", label: "Look into it" },
+    { to: "repaired", label: "It is repaired", needsCost: true },
+    { to: "waived", label: "Nobody pays" },
   ],
   under_review: [
-    { to: "approved", label: "Approve charge" },
-    { to: "repaired", label: "Mark repaired", needsCost: true },
-    { to: "waived", label: "Waive" },
+    { to: "approved", label: "Agree to charge" },
+    { to: "repaired", label: "It is repaired", needsCost: true },
+    { to: "waived", label: "Nobody pays" },
   ],
   approved: [
-    { to: "charged", label: "Mark charged", needsCost: true },
-    { to: "waived", label: "Waive" },
-    { to: "repaired", label: "Mark repaired", needsCost: true },
+    { to: "charged", label: "It is charged", needsCost: true },
+    { to: "waived", label: "Nobody pays" },
+    { to: "repaired", label: "It is repaired", needsCost: true },
   ],
   repaired: [
-    { to: "charged", label: "Mark charged", needsCost: true },
+    { to: "charged", label: "It is charged", needsCost: true },
     { to: "closed", label: "Close" },
   ],
   charged: [{ to: "closed", label: "Close" }],
@@ -82,18 +82,19 @@ export function DamageStatusActions({
   if (next.length === 0) return null;
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className="row-acts">
       {next.map((n) => (
         <Button
           key={n.to}
-          size="sm"
+          variant="secondary"
+         
           disabled={pending}
           onClick={() => transition(n.to, n.needsCost)}
         >
           {n.label}
         </Button>
       ))}
-      {error && <span className="text-xs text-danger ml-2">{error}</span>}
+      {error && <em role="alert">{error}</em>}
     </div>
   );
 }

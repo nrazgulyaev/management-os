@@ -19,9 +19,9 @@ export function PreventiveAddButton({
 }) {
   return (
     <ModalFirstAddButton
-      label="New schedule"
-      modalTitle="New preventive schedule"
-      modalDescription="Recurring inspections and services. The runtime mints a new task each time the schedule comes due."
+      label="New plan"
+      modalTitle="New plan"
+      modalDescription="Work that repeats. A task appears by itself on the day it is due."
       formComponent={PreventiveScheduleForm}
       formProps={{
         villas,

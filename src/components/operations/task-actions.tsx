@@ -10,10 +10,10 @@ import {
 const NEXT_FOR: Record<string, { to: string; label: string }[]> = {
   open: [{ to: "in_progress", label: "Start" }],
   scheduled: [{ to: "in_progress", label: "Start" }],
-  in_progress: [{ to: "needs_review", label: "Submit for review" }],
+  in_progress: [{ to: "needs_review", label: "Send for a check" }],
   needs_review: [],
   completed: [],
-  blocked: [{ to: "in_progress", label: "Resume" }],
+  blocked: [{ to: "in_progress", label: "Go on" }],
 };
 
 export function TaskActionBar({
@@ -54,20 +54,20 @@ export function TaskActionBar({
   const next = NEXT_FOR[status] ?? [];
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className="row-acts">
       {next.map((n) => (
-        <Button key={n.to} size="sm" disabled={pending} onClick={() => transition(n.to)}>
+        <Button key={n.to} disabled={pending} onClick={() => transition(n.to)}>
           {n.label}
         </Button>
       ))}
       {canApprove && (status === "completed" || status === "needs_review") && (
-        <Button size="sm" variant="secondary" disabled={pending} onClick={approve}>
+        <Button variant="secondary" disabled={pending} onClick={approve}>
           Approve
         </Button>
       )}
       {canCancel && status !== "approved" && status !== "cancelled" && (
         <Button
-          size="sm"
+         
           variant="ghost"
           disabled={pending}
           onClick={() => transition("cancelled")}
@@ -75,7 +75,7 @@ export function TaskActionBar({
           Cancel task
         </Button>
       )}
-      {error && <span className="text-xs text-danger ml-2">{error}</span>}
+      {error && <em role="alert">{error}</em>}
     </div>
   );
 }

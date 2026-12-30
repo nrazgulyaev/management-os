@@ -2,7 +2,7 @@
 
 import { useTransition, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { selectCls } from "@/components/admin/form-shell";
+import Link from "next/link";
 import { createChecklistFromTemplateAction } from "@/features/operations/actions";
 
 interface Option {
@@ -23,8 +23,8 @@ export function ChecklistFromTemplateForm({
 
   if (templates.length === 0) {
     return (
-      <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-        No checklist templates available. Seed the database to populate them.
+      <p className="case-none">
+        There are no checklists yet. <Link href="/dashboard/operations/checklists">Write the first one</Link>
       </p>
     );
   }
@@ -42,28 +42,23 @@ export function ChecklistFromTemplateForm({
   };
 
   return (
-    <div className="rounded-lg border border-dashed border-line-soft bg-muted/20 p-5 flex flex-col gap-3">
-      <p className="text-sm text-ink-secondary">
-        No checklist attached. Pick a template to instantiate one for this task.
-      </p>
-      <div className="flex items-center gap-2">
+    <div className="start-check">
         <select
           value={templateId}
           onChange={(e) => setTemplateId(e.target.value)}
-          className={selectCls + " flex-1"}
+          aria-label="Checklist"
         >
-          <option value="">— Pick a template</option>
+          <option value="">Choose a checklist</option>
           {templates.map((t) => (
             <option key={t.id} value={t.id}>
               {t.label}
             </option>
           ))}
         </select>
-        <Button size="sm" disabled={!templateId || pending} onClick={onClick}>
-          Attach
+        <Button disabled={!templateId || pending} onClick={onClick}>
+          Add to the task
         </Button>
-      </div>
-      {error && <p className="text-xs text-danger">{error}</p>}
+      {error && <em role="alert">{error}</em>}
     </div>
   );
 }

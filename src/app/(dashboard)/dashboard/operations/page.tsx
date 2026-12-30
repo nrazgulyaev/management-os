@@ -1,536 +1,232 @@
-import { humanize, showDate } from "@/lib/display";
-import { sentenceCase } from "@/lib/utils";
 import Link from "next/link";
-import {
-  Card,
-  HandoffBadge,
-} from "@/components/dashboard/primitives";
-import {
-  getOperationsKpis,
-  getVillaStatusBoard,
-  getMaintenanceTickets,
-  getPreventiveUpcoming,
-  getHousekeepingProgress,
-  getServiceRequestsForCabinet,
-  type VillaState,
-} from "@/features/operations/operations-cabinet-queries";
-import { listArrivals, listDepartures } from "@/features/front-office/services";
+import { DateTile, StateDot, VillaThumb, WorkCard, WorkEmpty, WorkLinks, type Tone } from "@/components/dashboard/work-page";
+import { GlassStat, PortalHeading } from "@/components/layout/portal-page-header";
+import { CleaningTimeline, TimelineKey } from "@/components/operations/cleaning/timeline";
 import { getLatestOperationsSummary } from "@/features/ai/operations-copilot/service";
+import { requireOrgId } from "@/features/auth/require-org";
+import { groupRepairs, isRepairDone, repairDeadline } from "@/features/maintenance/repair-words";
+import { compareByUrgency } from "@/features/maintenance/triage-pure";
+import { loadCleaningPlan } from "@/features/operations/cleaning-plan";
+import { getVillaStatusBoard, type VillaState } from "@/features/operations/operations-cabinet-queries";
+import { everySaid, requestSaid } from "@/features/operations/ops-words";
+import { listMaintenanceTickets, listOperationTasks, listPreventiveSchedules, listServiceRequests } from "@/features/operations/services";
+import { isTaskDone, taskGroup } from "@/features/operations/task-groups";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { mapPoolAll } from "@/lib/db/map-pool";
+import { humanize } from "@/lib/display";
+import { baliToday } from "@/lib/greeting";
+import { baliDate, nightsBetween, stayMoment } from "@/lib/stay-dates";
 
-/**
- * Sprint TASK-6-DATA-PART-1 — Mgmt OS Operations cabinet live wiring.
- *
- * Visual port from `_handoff/management/operations.html`. This commit
- * replaces five mock arrays with live reads in
- * `src/features/operations/operations-cabinet-queries.ts`:
- *
- *   - HOUSEKEEPING     → getHousekeepingProgress() (empty until tasks seeded)
- *   - MAINTENANCE      → getMaintenanceTickets()   (live · 8 seeded tickets)
- *   - PREVENTIVE       → getPreventiveUpcoming()   (templates only — no schedule)
- *   - SERVICE_REQUESTS → getServiceRequestsForCabinet() (empty until seeded)
- *   - STATUS_TILES     → derived from getVillaStatusBoard()
- *
- * Operations Copilot AI band reads the latest org-scoped run via
- * getLatestOperationsSummary() and surfaces its recommended actions; it
- * keeps the honest empty-state copy until the first run files.
- */
+/** Operations today: what is late, who cleans what, what guests wait for, and the state of every villa. */
 
-export const metadata = { title: "Operations · Command center" };
+export const metadata = { title: "Operations" };
 export const dynamic = "force-dynamic";
 
-const STATE_TILES: Array<{ key: VillaState; label: string; dot: string }> = [
-  { key: "ready", label: "Ready", dot: "state-dot-ready" },
-  { key: "occupied", label: "Occupied", dot: "state-dot-occupied" },
-  { key: "cleaning", label: "Cleaning", dot: "state-dot-cleaning" },
-  { key: "inspection", label: "Inspection", dot: "state-dot-inspection" },
-  { key: "checkout_pending", label: "Checkout", dot: "state-dot-checkout" },
-  { key: "maintenance", label: "Maintenance", dot: "state-dot-maintenance" },
-  { key: "owner_stay", label: "Owner stay", dot: "state-dot-owner" },
-  { key: "ooo", label: "OOO", dot: "state-dot-ooo" },
-];
-
-const STATUS_LABEL: Record<string, { tone?: "ok" | "info" | "gold" | "warn"; text: string }> = {
-  open: { text: "Open" },
-  triaged: { tone: "info", text: "Triaged" },
-  scheduled: { tone: "info", text: "Scheduled" },
-  in_progress: { tone: "gold", text: "In progress" },
-  waiting_parts: { tone: "warn", text: "Waiting parts" },
-  resolved: { tone: "ok", text: "Resolved" },
+const VILLA: Record<VillaState, { label: string; tone: Tone }> = {
+  ready: { label: "Ready", tone: "ok" },
+  occupied: { label: "Guest inside", tone: "quiet" },
+  cleaning: { label: "Being cleaned", tone: "warn" },
+  inspection: { label: "Being checked", tone: "warn" },
+  checkout_pending: { label: "Guest leaves", tone: "warn" },
+  maintenance: { label: "Under repair", tone: "danger" },
+  owner_stay: { label: "Owner inside", tone: "quiet" },
+  ooo: { label: "Closed", tone: "danger" },
 };
 
-type SlaState = { cls: "ok" | "warn" | "danger"; rowClass: string; label: string; hint?: string };
-function slaState(severity: string, daysOpen: number): SlaState {
-  if (severity === "p0" || (severity === "p1" && daysOpen >= 1)) {
-    return {
-      cls: "danger",
-      rowClass: "status-breached",
-      label: "Breached",
-      hint: daysOpen > 0 ? `${daysOpen}d` : undefined,
-    };
-  }
-  if (severity === "p1" || (severity === "p2" && daysOpen >= 7)) {
-    return {
-      cls: "warn",
-      rowClass: "status-at-risk",
-      label: "At risk",
-      hint: daysOpen > 0 ? `${daysOpen}d` : undefined,
-    };
-  }
-  return { cls: "ok", rowClass: "", label: "On track" };
-}
-function staffInitials(name: string): string {
-  return name
-    .split(/\s+/)
-    .map((w) => w[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-}
-const PRI_RANK: Record<string, number> = { p0: 0, p1: 1, p2: 2, p3: 3 };
-const TURNOVER_COLS: { key: string; label: string; statuses: string[] }[] = [
-  { key: "to_clean", label: "To clean", statuses: ["pending", "scheduled", "queued", "to_clean", "open", ""] },
-  { key: "in_progress", label: "In progress", statuses: ["in_progress", "cleaning", "started"] },
-  { key: "inspected", label: "Inspected", statuses: ["inspection", "inspected", "review"] },
-  { key: "ready", label: "Ready", statuses: ["ready", "done", "completed", "verified"] },
-];
-
 export default async function OperationsPage() {
-  const today = new Date();
-  const [kpis, board, tickets, preventive, housekeeping, serviceRequests, arrivals, departures, copilot] =
-    await mapPoolAll([
-      () => getOperationsKpis().catch(() => null),
-      () => getVillaStatusBoard().catch(() => []),
-      () => getMaintenanceTickets(12).catch(() => []),
-      () => getPreventiveUpcoming(6).catch(() => []),
-      () => getHousekeepingProgress().catch(() => []),
-      () => getServiceRequestsForCabinet().catch(() => []),
-      () => listArrivals(today).catch(() => []),
-      () => listDepartures(today).catch(() => []),
-      () => getLatestOperationsSummary().catch(() => null),
-    ] as const, 4);
+  const now = new Date();
+  const today = baliDate(now);
+  const organizationId = await requireOrgId();
+  const [plan, tickets, requests, tasks, schedules, villas, copilot] = await mapPoolAll([
+    () => loadCleaningPlan(organizationId, today, now),
+    () => listMaintenanceTickets({ limit: 200, organizationId }),
+    () => listServiceRequests({ limit: 200, organizationId }),
+    () => listOperationTasks({ scheduledOnOrBefore: today, limit: 200 }),
+    () => listPreventiveSchedules({ status: "active", limit: 200 }),
+    () => getVillaStatusBoard(),
+    () => getLatestOperationsSummary().catch(() => null),
+  ] as const, 4);
 
-  // Copilot suggestions to surface in the band (the recommended-action list
-  // from the latest org-scoped run). Empty array → keep the honest empty state.
-  const copilotActions = copilot?.recommendedActions?.slice(0, 3) ?? [];
-
-  // Tile counts from the live board.
-  const tileCounts = new Map<VillaState, number>();
-  for (const v of board) {
-    tileCounts.set(v.state, (tileCounts.get(v.state) ?? 0) + 1);
-  }
-  const totalVillas = board.length;
-  const ticketsOpen = kpis?.ticketsOpen ?? tickets.length;
-
-  // ---- hero band roll-ups ----
-  const guestsTonight = arrivals.reduce((s, a) => s + (a.guestsCount || 1), 0);
-  const arrivalVillas = new Set(arrivals.map((a) => a.villaCode).filter(Boolean)).size;
-  const sevP3 = tickets.filter((t) => t.severity === "p3").length;
-  const sevP2 = tickets.filter((t) => t.severity === "p2").length;
-  const sevP1 = tickets.filter((t) => t.severity === "p1" || t.severity === "p0").length;
-  const atRisk = tickets.filter((t) => t.severity === "p0" || t.severity === "p1");
-  const topRisk = atRisk[0] ?? null;
-  const turnoversToday = kpis?.turnoversToday ?? departures.length;
-  const cleanedDone = housekeeping.filter((h) =>
-    ["ready", "inspected", "done", "completed", "verified"].includes(h.status),
-  ).length;
-  const dateEyebrow = today.toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "2-digit",
-    month: "short",
-    timeZone: "Asia/Makassar",
-  });
-  const timeEyebrow = today.toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Makassar",
-  });
-
-  // Maintenance queue: sort by SLA risk → priority.
-  const sortedTickets = [...tickets].sort(
-    (a, b) => (PRI_RANK[a.severity] ?? 9) - (PRI_RANK[b.severity] ?? 9) || b.daysOpen - a.daysOpen,
-  );
-  // Turnover kanban roll-ups (from housekeeping status).
-  const turnoverDone = housekeeping.filter((h) =>
-    TURNOVER_COLS[3].statuses.includes(h.status),
-  ).length;
-  const turnoverInProgress = housekeeping.filter((h) =>
-    TURNOVER_COLS[1].statuses.includes(h.status),
-  ).length;
+  const repairs = groupRepairs(tickets.sort((a, b) => compareByUrgency(a, b, now.getTime())), now)
+    .flatMap((g) => g.tickets)
+    .filter((t) => !isRepairDone(t.status));
+  const late = repairs.filter((t) => repairDeadline(t, now)?.late).length;
+  const asked = requests
+    .filter((r) => r.status !== "completed" && r.status !== "cancelled")
+    .sort((a, b) => Number(b.status === "new") - Number(a.status === "new"));
+  const fresh = asked.filter((r) => r.status === "new").length;
+  const todays = tasks.filter((t) => taskGroup(t, today) === "today");
+  const done = todays.filter((t) => isTaskDone(t.status)).length;
+  const toCheck = tasks.filter((t) => t.status === "needs_review").length;
+  const days = (iso: string) => (iso < today ? -nightsBetween(iso, today) : nightsBetween(today, iso));
+  const care = schedules.filter((s) => days(s.nextDueOn) <= 30).sort((a, b) => a.nextDueOn.localeCompare(b.nextDueOn));
+  const ready = villas.filter((v) => v.state === "ready").length;
+  const attention = late + fresh + toCheck;
+  const photos = await getVillaHeroUrls([
+    ...new Set([...villas.map((v) => v.villaId), ...repairs.flatMap((t) => t.villaId ?? []), ...asked.flatMap((r) => r.villaId ?? [])]),
+  ]).catch((): Record<string, string> => ({}));
+  const advice = copilot?.recommendedActions?.slice(0, 3) ?? [];
 
   return (
-    <>
-      <div className="page-header ops-header-flush">
-        <div className="left">
-          <div className="crumb">
-            <span>Operations</span> <span className="text-ink-4">·</span>{" "}
-            <span className="mono text-[11px] uppercase tracking-[0.1em] text-ink-3">
-              {dateEyebrow} · {timeEyebrow} WITA
-            </span>
-          </div>
-          <h1>Operations</h1>
-        </div>
-        <div className="actions">
-          <Link href="/dashboard/operations/turnovers" className="btn btn-ghost btn-sm">
-            ↗ Turnovers
-          </Link>
-          <Link href="/dashboard/operations/maintenance/new" className="btn btn-secondary btn-sm">
-            New ticket
-          </Link>
-          <a
-            href="/dashboard/operations/brief"
-            className="btn btn-accent btn-sm"
-            download
-          >
-            Brief team
-          </a>
-        </div>
-      </div>
-
-      {/* Zone 1 — Today hero strip (3 tiles) */}
-      <div className="ops-hero mt-[18px] mb-[18px]">
-        {/* Dark arrivals tile — the urgent action */}
-        <div className="ops-tile ot-dark">
-          <div className="ot-label">
-            <span className="pulse-dot" /> Today ·{" "}
-            {arrivals.length} {arrivals.length === 1 ? "arrival" : "arrivals"}
-          </div>
-          <h3 className="font-display text-[20px] leading-snug mt-0.5 mb-1.5">
-            {arrivals.length === 0
-              ? "No arrivals tonight."
-              : `Tonight, ${guestsTonight} ${guestsTonight === 1 ? "guest" : "guests"} across ${arrivalVillas} ${arrivalVillas === 1 ? "villa" : "villas"}.`}
-          </h3>
-          <ul className="flex flex-col gap-1.5 text-[12.5px]">
-            {arrivals.slice(0, 3).map((a) => (
-              <li
-                key={a.bookingId}
-                className="flex items-center gap-3 rounded-md bg-white/[0.06] px-2.5 py-1.5"
-              >
-                <span className="flex-1 truncate">
-                  {a.guestDisplay} · {a.guestsCount} pax
-                </span>
-                <span className="font-mono text-[11px] opacity-80">{a.villaCode ?? "—"}</span>
-              </li>
-            ))}
-            {departures.slice(0, 1).map((d) => (
-              <li
-                key={d.bookingId}
-                className="flex items-center gap-3 rounded-md bg-white/[0.06] px-2.5 py-1.5"
-              >
-                <span className="flex-1 truncate">{d.guestDisplay} · departure</span>
-                <span className="font-mono text-[11px] opacity-80">{d.villaCode ?? "—"}</span>
-              </li>
-            ))}
-            {arrivals.length === 0 && departures.length === 0 && (
-              <li className="opacity-60 px-2.5 py-1.5">A quiet day on the desk.</li>
-            )}
-          </ul>
-          <div className="ot-footer">
-            <a href="/dashboard/operations/brief" className="hover:underline" download>
-              Download morning brief
+    <div className="role-home work">
+      <PortalHeading
+        photo="villa-courtyard"
+        title="Operations"
+        lead={`${baliToday()}. ${attention === 0 ? "Nothing waits for you." : `${attention} ${attention === 1 ? "thing needs" : "things need"} your attention.`}`}
+        actions={
+          <>
+            <Link href="/dashboard/operations/maintenance/new" className="btn btn-primary">
+              New repair
+            </Link>
+            <Link href="/dashboard/operations/tasks/new" className="btn btn-secondary">
+              New task
+            </Link>
+            <a href="/dashboard/operations/brief" className="btn btn-secondary" download>
+              Brief for the team
             </a>
-          </div>
-        </div>
+          </>
+        }
+      >
+        {villas.length > 0 && (
+          <>
+            <GlassStat label="Tasks today" value={`${done} of ${todays.length}`} sub={todays.length === 0 ? "nothing planned" : toCheck > 0 ? `${toCheck} to check` : "done"} />
+            <GlassStat label="Open repairs" value={repairs.length} sub={late > 0 ? `${late} past the deadline` : "all in time"} />
+            <GlassStat label="Guest requests" value={asked.length} sub={fresh > 0 ? `${fresh} not answered` : "all answered"} />
+            <GlassStat label="Villas ready" value={ready} sub={`of ${villas.length}`} />
+          </>
+        )}
+      </PortalHeading>
 
-        {/* SLA tile */}
-        <div className={`ops-tile ${atRisk.length > 0 ? "tone-warn" : "tone-ok"}`}>
-          <div className="ot-label">SLA · Open tickets</div>
-          <h3 className="ot-value">
-            {sevP3} / {sevP2} / {sevP1}
-          </h3>
-          <div className="ot-context">
-            P3 open · P2 watch · P1 breached.
-            {topRisk
-              ? ` At risk: ${topRisk.title}${topRisk.villaCode ? ` @ ${topRisk.villaCode}` : ""}.`
-              : " Nothing breaching."}
-          </div>
-          <div className="ot-footer flex items-center">
-            <span>{ticketsOpen} open</span>
-            <span
-              className="ml-auto"
-              style={atRisk.length > 0 ? { color: "var(--warn)" } : undefined}
-            >
-              {atRisk.length > 0 ? `⚠ ${atRisk.length} at risk` : "on track"}
-            </span>
-          </div>
-        </div>
+      {villas.length === 0 && (
+        <WorkEmpty
+          title="Add the first villa"
+          actions={
+            <Link href="/dashboard/villas/new" className="btn btn-primary">
+              Add a villa
+            </Link>
+          }
+        >
+          Cleaning, repairs and guest requests appear here as soon as there is a villa.
+        </WorkEmpty>
+      )}
 
-        {/* Turnovers tile */}
-        <div className={`ops-tile ${turnoversToday > 0 ? "tone-accent" : ""}`}>
-          <div className="ot-label">Turnovers today</div>
-          <h3 className="ot-value">{turnoversToday > 0 ? turnoversToday : "—"}</h3>
-          <div className="ot-context">
-            {departures.length > 0
-              ? departures
-                  .map((d) => d.villaCode)
-                  .filter(Boolean)
-                  .slice(0, 4)
-                  .join(" · ")
-              : "No same-day turnovers."}
-          </div>
-          <div className="ot-footer flex items-center">
-            <span>
-              {cleanedDone}/{turnoversToday || 0} cleaned
-            </span>
-            <span className="ml-auto text-ok">on track</span>
-          </div>
-        </div>
-      </div>
+      {(plan.slots.length > 0 || plan.finished.length > 0) && (
+        <WorkCard title="Cleaning today" aside={<Link href="/dashboard/operations/housekeeping">Plan the day</Link>}>
+          <CleaningTimeline plan={plan} />
+          <TimelineKey plan={plan} />
+        </WorkCard>
+      )}
 
-      {/* AI Operations Copilot — surfaces the latest org-scoped run's
-          recommended actions; honest empty state until the first run files.
-          NOTE: bg-forest is the Layer A `--forest` alias; we want the dark
-          forest tone explicitly (matching original `var(--forest)`), not
-          the Card primitive's `tone="dark"` which uses `--forest-deep`. */}
-      <Card className="hero-panel p-5 mb-[18px] relative overflow-hidden">
-        <div
-          className="absolute inset-0 opacity-[0.13] bg-[radial-gradient(60%_60%_at_100%_0%,var(--gold)_0%,transparent_60%)]"
-        />
-        <div className="flex gap-4 items-start relative">
-          <span className="flex-shrink-0 w-11 h-11 rounded-full bg-white/[0.08] flex items-center justify-center text-[var(--gold-soft)]">
-            ✦
-          </span>
-          <div className="flex-1 min-w-0">
-            <div className="label text-[rgba(244,239,230,0.65)] flex items-center justify-between gap-3">
-              <span>Operations Copilot</span>
-              <Link
-                href="/dashboard/ai/operations"
-                className="text-[10.5px] uppercase tracking-[0.1em] hover:text-[var(--gold-soft)]"
-              >
-                View briefing
-              </Link>
-            </div>
-            {copilotActions.length === 0 ? (
-              <p className="mt-1.5 mb-3.5 font-display text-[22px] leading-[1.3] font-light">
-                The Operations Copilot will surface ad-hoc scheduling suggestions
-                here the first time the{" "}
-                <em className="text-[var(--gold-soft)]">daily-digest agent</em>{" "}
-                files a run.
-              </p>
-            ) : (
-              <>
-                <p className="mt-1.5 mb-3 font-display text-[20px] leading-[1.3] font-light">
-                  {copilot?.title ?? "Today's operations briefing"}
-                </p>
-                <ul className="flex flex-col gap-2 text-[13.5px]">
-                  {copilotActions.map((a, i) => (
-                    <li key={i} className="flex gap-2.5">
-                      <span className="text-[var(--gold-soft)] flex-shrink-0">→</span>
-                      <span>
-                        <span className="text-cream-warm">{a.title}</span>
-                        {a.detail ? (
-                          <span className="text-[rgba(244,239,230,0.65)]"> — {a.detail}</span>
-                        ) : null}
-                      </span>
+      {(repairs.length > 0 || asked.length > 0) && (
+        <div className="work-pair" data-single={repairs.length === 0 || asked.length === 0 ? "" : undefined}>
+          {repairs.length > 0 && (
+            <WorkCard title="Repairs" count={repairs.length} aside={<Link href="/dashboard/operations/maintenance">All repairs</Link>}>
+              <ul className="stays brief">
+                {repairs.slice(0, 5).map((t) => {
+                  const due = repairDeadline(t, now);
+                  return (
+                    <li key={t.id}>
+                      <VillaThumb url={t.villaId ? photos[t.villaId] : undefined} code={t.villaCode} />
+                      <div className="who">
+                        <Link href={`/dashboard/operations/maintenance/${t.id}`}>{t.title}</Link>
+                        <small>{[t.villaCode, humanize(t.issueCategory)].filter(Boolean).join(", ")}</small>
+                      </div>
+                      <StateDot tone={due?.late ? "danger" : "ok"}>{due?.label ?? "In time"}</StateDot>
                     </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
-        </div>
-      </Card>
-
-      {/* Housekeeping + status board */}
-      {/* Maintenance queue — sorted by SLA risk → priority */}
-      <div className="flex items-baseline gap-3.5 mb-3 flex-wrap">
-        <h2 className="display-md">
-          Maintenance <em className="text-ink-3">· {tickets.length} open</em>
-        </h2>
-        <span className="mono text-[10.5px] uppercase tracking-[0.1em] text-ink-3">
-          Sorted by SLA risk → priority
-        </span>
-        <span className="mono text-[10.5px] uppercase tracking-[0.1em] text-ink-3 ml-auto inline-flex items-center gap-2">
-          <span className="pulse-dot accent" /> Triage agent
-        </span>
-      </div>
-      {sortedTickets.length === 0 ? (
-        <Card className="p-5 mb-[18px]">
-          <p className="empty-note">
-            No open tickets. Maintenance tickets surface here once reported.
-          </p>
-        </Card>
-      ) : (
-        <div className="maintenance-queue mb-[18px]">
-          {sortedTickets.map((t) => {
-            const sla = slaState(t.severity, t.daysOpen);
-            const statusText = (STATUS_LABEL[t.status] ?? { text: t.status }).text;
-            const urgent = t.severity === "p0" || t.severity === "p1";
-            return (
-              <div key={t.id} className={`mq-row ${sla.rowClass}`.trim()}>
-                <span className={`priority-badge ${t.severity}`}>
-                  {sentenceCase(t.severity)}
-                </span>
-                <div className="min-w-0">
-                  <div className="text-[14px] text-ink font-medium truncate">{t.title}</div>
-                  <div className="mono text-[11px] text-ink-3 mt-0.5 tracking-[0.06em]">
-                    {t.ticketCode} · {t.villaCode ?? "—"} · {statusText} · {t.daysOpen}d open
-                  </div>
-                </div>
-                <span className={`sla-pill ${sla.cls}`}>
-                  <span className="dot" />
-                  {sla.label}
-                  {sla.hint && <span className="hint">{sla.hint}</span>}
-                </span>
-                <Link
-                  href={`/dashboard/operations/maintenance/${t.id}`}
-                  className={`btn btn-${urgent ? "accent" : "secondary"} btn-sm`}
-                >
-                  {urgent ? "Resolve" : "Open"}
-                </Link>
-              </div>
-            );
-          })}
+                  );
+                })}
+              </ul>
+            </WorkCard>
+          )}
+          {asked.length > 0 && (
+            <WorkCard title="Guests ask" count={asked.length} aside={<Link href="/dashboard/operations/service-requests">All requests</Link>}>
+              <ul className="stays brief">
+                {asked.slice(0, 5).map((r) => {
+                  const state = requestSaid(r.status);
+                  return (
+                    <li key={r.id}>
+                      <VillaThumb url={r.villaId ? photos[r.villaId] : undefined} code={r.villaCode} />
+                      <div className="who">
+                        <Link href={`/dashboard/operations/service-requests/${r.id}`}>{r.title}</Link>
+                        <small>{[r.villaCode, r.preferredTime ? stayMoment(r.preferredTime) : "any time"].filter(Boolean).join(", ")}</small>
+                      </div>
+                      <StateDot tone={state.tone}>{state.label}</StateDot>
+                    </li>
+                  );
+                })}
+              </ul>
+            </WorkCard>
+          )}
         </div>
       )}
 
-      {/* Turnovers — 4-column kanban from housekeeping status */}
-      <div className="flex items-baseline gap-3.5 mb-3 flex-wrap">
-        <h2 className="display-md">
-          Turnovers <em className="text-ink-3">· today</em>
-        </h2>
-        <span className="mono text-[10.5px] uppercase tracking-[0.1em] text-ink-3">
-          {housekeeping.length} scheduled · {turnoverDone} done · {turnoverInProgress} in progress
-        </span>
-        <Link
-          href="/dashboard/operations/turnovers"
-          className="mono text-[10.5px] uppercase tracking-[0.1em] text-ink-3 ml-auto hover:text-ink"
-        >
-          ↗ Full board
-        </Link>
-      </div>
-      <div className="turnover-board mb-[18px]">
-        {TURNOVER_COLS.map((col) => {
-          const cards = housekeeping.filter((h) => col.statuses.includes(h.status));
-          return (
-            <div key={col.key} className="tb-col">
-              <div className="tb-col-head">
-                <span className="tb-col-label">{col.label}</span>
-                <span className="tb-col-count">{cards.length}</span>
-              </div>
-              <div className="tb-col-body">
-                {cards.length === 0 ? (
-                  <div className="rounded-[10px] border border-dashed border-line bg-cream-warm py-[18px] text-center mono text-[11px] text-ink-4 tracking-[0.1em]">
-                    Nothing here
-                  </div>
-                ) : (
-                  cards.map((h) => (
-                    <div key={h.taskId} className="tb-card">
-                      <div className="tb-card-head">
-                        <span className="villa">{h.villaCode}</span>
-                        {col.key === "in_progress" && (
-                          <span className="badge">~{h.progressPct}%</span>
-                        )}
-                      </div>
-                      <div className="tb-card-meta">{showDate(h.scheduledAt)}</div>
-                      {h.assigneeName && (
-                        <span className="staff-chip self-start">
-                          <span className="initials">{staffInitials(h.assigneeName)}</span>
-                          {h.assigneeName}
-                        </span>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Status board + preventive */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.4fr] gap-3.5 mb-[18px]">
-        <Card className="p-5">
-          <h3 className="display-sm">
-            Status board · {totalVillas} {totalVillas === 1 ? "villa" : "villas"}
-          </h3>
-          <div className="label mt-1">Live readiness</div>
-          {totalVillas === 0 ? (
-            <p className="empty-note mt-3.5">No villas yet.</p>
-          ) : (
-            <div className="mt-3.5 grid grid-cols-2 gap-2">
-              {STATE_TILES.map((s) => (
-                <div
-                  key={s.key}
-                  className="px-3 py-2.5 border border-line-soft rounded-[10px] bg-cream-warm flex items-center gap-2"
-                >
-                  <span className={`state-dot ${s.dot}`} />
-                  <span className="text-[13px] flex-1">{s.label}</span>
-                  <span className="num text-[14px] font-medium">
-                    {tileCounts.get(s.key) ?? 0}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        <Card padding="none" overflowHidden>
-          <div className="px-[18px] py-3.5 border-b border-line-soft">
-            <h2 className="display-md">Preventive · upcoming</h2>
-            <div className="label mt-1">Templates · no schedule yet</div>
-          </div>
-          {preventive.length === 0 ? (
-            <p className="empty-note">
-              No preventive maintenance templates configured.
-            </p>
-          ) : (
-            <ul className="clean py-1">
-              {preventive.map((p) => (
-                <li key={p.templateKey} className="flex flex-col items-start gap-1.5 px-[18px] py-3">
-                  <div className="flex items-center gap-2.5 w-full">
-                    <span className="serif text-[15px] flex-1">{p.templateName}</span>
-                    <HandoffBadge>{humanize(p.defaultFrequency)}</HandoffBadge>
-                  </div>
-                  <div className="mono text-[10.5px] text-ink-4">{humanize(p.category)}</div>
+      {villas.length > 0 && (
+        <WorkCard title="Villas now" count={villas.length} aside={<Link href="/dashboard/operations/turnovers">Turnover board</Link>}>
+          <ul className="villas-now">
+            {villas.map((v) => {
+              const photo = photos[v.villaId];
+              return (
+                <li key={v.villaId}>
+                  <Link href={`/dashboard/villas/${v.villaId}`} style={photo ? { backgroundImage: `url(${JSON.stringify(photo)})` } : undefined}>
+                    <span data-tone={VILLA[v.state].tone}>
+                      <b>{v.villaCode}</b>
+                      {VILLA[v.state].label}
+                    </span>
+                  </Link>
                 </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+              );
+            })}
+          </ul>
+        </WorkCard>
+      )}
 
-      {/* Service requests */}
-      <h2
-        id="service-requests"
-        className="display text-[30px] mt-8 mb-3.5 font-normal"
-      >
-        Service requests · <em>guest-side</em>
-      </h2>
-      <Card padding="none" overflowHidden>
-        {serviceRequests.length === 0 ? (
-          <p className="empty-note">
-            No service requests yet. Guest-initiated requests surface here once
-            the in-stay portal or concierge cabinet routes them through.
-          </p>
-        ) : (
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Code</th>
-                <th scope="col">Villa</th>
-                <th scope="col">Guest</th>
-                <th scope="col">Request</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {serviceRequests.map((r) => (
-                <tr key={r.id}>
-                  <td className="mono text-[11px] text-ink-3">{r.code}</td>
-                  <td className="mono">{r.villaCode ?? "—"}</td>
-                  <td>{r.guestName ?? "—"}</td>
-                  <td className="text-[13px] max-w-[240px]">{humanize(r.requestType)}</td>
-                  <td>
-                    <HandoffBadge>{humanize(r.status)}</HandoffBadge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
-    </>
+      {(care.length > 0 || advice.length > 0) && (
+        <div className="work-pair" data-single={care.length === 0 || advice.length === 0 ? "" : undefined}>
+          {care.length > 0 && (
+            <WorkCard title="Planned care" note="In the next 30 days" aside={<Link href="/dashboard/operations/preventive">All plans</Link>}>
+              <ul className="stays brief">
+                {care.slice(0, 5).map((s) => {
+                  const left = days(s.nextDueOn);
+                  return (
+                    <li key={s.id}>
+                      <DateTile iso={s.nextDueOn} tone={left <= 0 ? "danger" : undefined} />
+                      <div className="who">
+                        <b>{s.name}</b>
+                        <small>{[s.villaCode ?? s.projectName, everySaid(s.frequency, s.intervalDays).toLowerCase()].filter(Boolean).join(", ")}</small>
+                      </div>
+                      <StateDot tone={left < 0 ? "danger" : left === 0 ? "warn" : "ok"}>
+                        {left < 0 ? `${-left} ${left === -1 ? "day" : "days"} late` : left === 0 ? "Today" : left === 1 ? "Tomorrow" : `In ${left} days`}
+                      </StateDot>
+                    </li>
+                  );
+                })}
+              </ul>
+            </WorkCard>
+          )}
+          {advice.length > 0 && (
+            <WorkCard title="From the assistant" aside={<Link href="/dashboard/ai/operations">The whole note</Link>}>
+              <ul className="work-notes">
+                {advice.map((a) => (
+                  <li key={a.title}>
+                    <h3>{a.title}</h3>
+                    {a.detail && <p>{a.detail}</p>}
+                  </li>
+                ))}
+              </ul>
+            </WorkCard>
+          )}
+        </div>
+      )}
+
+      <WorkLinks
+        label="More in operations"
+        links={[
+          { href: "/dashboard/operations/inspections", label: "Villa checks" },
+          { href: "/dashboard/operations/damage-reports", label: "Damage" },
+          { href: "/dashboard/operations/checklists", label: "Checklists" },
+          { href: "/dashboard/operations/linen", label: "Linen" },
+        ]}
+      />
+    </div>
   );
 }

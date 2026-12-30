@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, inputCls, selectCls } from "@/components/admin/form-shell";
 import { createTaskMaterialUsageAction } from "@/features/inventory/actions";
-import { Plus } from "lucide-react";
 
 interface Option {
   id: string;
@@ -30,7 +29,7 @@ export function MaterialUsageForm({
 
   const submit = () => {
     if (!itemId || !locationId) {
-      setError("Pick an item and a location.");
+      setError("Choose what was used and where it came from.");
       return;
     }
     setError(null);
@@ -55,19 +54,17 @@ export function MaterialUsageForm({
 
   if (!isOpen) {
     return (
-      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-        <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
-        Log material used
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        Add what was used
       </Button>
     );
   }
 
   return (
-    <div className="rounded-md border border-line-soft bg-surface p-4 flex flex-col gap-3">
-      <div className="text-label">Log material usage</div>
-      <Field label="Item" required>
+    <div className="sheet-form take">
+      <Field label="What" required>
         <select value={itemId} onChange={(e) => setItemId(e.target.value)} className={selectCls}>
-          <option value="">— Pick an item</option>
+          <option value="">Choose from the stock</option>
           {items.map((it) => (
             <option key={it.id} value={it.id}>
               {it.label}
@@ -75,7 +72,7 @@ export function MaterialUsageForm({
           ))}
         </select>
       </Field>
-      <Field label="From location" required>
+      <Field label="Where from" required>
         <select
           value={locationId}
           onChange={(e) => setLocationId(e.target.value)}
@@ -89,7 +86,7 @@ export function MaterialUsageForm({
         </select>
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Quantity" required>
+        <Field label="How much" required>
           <input
             type="number"
             min={0.001}
@@ -99,26 +96,25 @@ export function MaterialUsageForm({
             onChange={(e) => setQuantity(e.target.value)}
           />
         </Field>
-        <Field label="Notes">
+        <Field label="Note">
           <input
             className={inputCls}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="optional"
           />
         </Field>
       </div>
       {error && (
-        <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-3 py-2 text-xs text-ink">
+        <p role="alert" className="sheet-note sheet-problem">
           {error}
-        </div>
+        </p>
       )}
       <div className="flex items-center justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={() => setOpen(false)} disabled={pending}>
+        <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
           Cancel
         </Button>
-        <Button size="sm" onClick={submit} disabled={pending}>
-          Log usage
+        <Button onClick={submit} disabled={pending}>
+          {pending ? "Saving…" : "Take from stock"}
         </Button>
       </div>
     </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useTransition, useState } from "react";
-import { Check, Circle, AlertTriangle, MinusCircle, Camera } from "lucide-react";
 import { ChecklistStatusPill } from "./task-status-pill";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,9 +15,9 @@ type ItemStatus = "pending" | "done" | "failed" | "skipped" | "not_applicable";
 const STATUS_LABEL: Record<ItemStatus, string> = {
   pending: "Pending",
   done: "Done",
-  failed: "Failed",
+  failed: "Problem",
   skipped: "Skipped",
-  not_applicable: "N/A",
+  not_applicable: "Not here",
 };
 
 export function ChecklistRunner({
@@ -83,64 +82,39 @@ export function ChecklistRunner({
   };
 
   return (
-    <div className="rounded-lg border border-line-soft bg-surface">
-      <header className="flex items-center justify-between gap-3 px-4 md:px-5 py-3 border-b border-line-soft">
-        <div className="flex items-center gap-3">
-          <span className="text-label">Checklist</span>
-          <ChecklistStatusPill status={checklist.status} />
-        </div>
-        <div className="text-[11px] text-ink-tertiary tabular-nums">
-          {checklist.items.filter((i) => i.status !== "pending").length}/
-          {checklist.items.length}
-        </div>
-      </header>
-
-      <div className="divide-y divide-line-soft">
-        {sections.map((section) => (
-          <section key={section.name} className="px-4 md:px-5 py-4 flex flex-col gap-3">
-            <div className="text-[11px] uppercase tracking-widest text-ink-tertiary">
-              {section.name}
-            </div>
-            {section.items.map((item) => (
-              <ItemRow
-                key={item.id}
-                item={item}
-                disabled={isLocked || pending}
-                onChange={update}
-                variant={variant}
-              />
-            ))}
-          </section>
-        ))}
-      </div>
-
-      <footer className="px-4 md:px-5 py-3 border-t border-line-soft flex flex-col gap-2">
-        {error && <p className="text-xs text-danger">{error}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-ink-tertiary">
-            {requiredOutstanding > 0
-              ? `${requiredOutstanding} required item${requiredOutstanding === 1 ? "" : "s"} outstanding`
-              : "All required items resolved."}
-          </p>
-          <div className="flex items-center gap-2">
-            {!isCompleted && !isLocked && (
-              <Button
-                size="sm"
-                onClick={complete}
-                disabled={pending || requiredOutstanding > 0}
-              >
-                <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
-                Submit for review
-              </Button>
-            )}
-            {canApprove && isCompleted && (
-              <Button size="sm" variant="secondary" onClick={approve} disabled={pending}>
-                Approve
-              </Button>
-            )}
-          </div>
-        </div>
-      </footer>
+    <div className="steps" data-field={variant === "field" || undefined}>
+      <p className="sum">
+        <ChecklistStatusPill status={checklist.status} />
+        {`${checklist.items.filter((i) => i.status !== "pending").length} of ${checklist.items.length} answered`}
+      </p>
+      {sections.map((section, i) => (
+        <section key={`${section.name}-${i}`}>
+          <h3>{section.name}</h3>
+          {section.items.map((item) => (
+            <ItemRow key={item.id} item={item} disabled={isLocked || pending} onChange={update} />
+          ))}
+        </section>
+      ))}
+      {error && (
+        <p className="said" role="alert" data-bad>
+          {error}
+        </p>
+      )}
+      {!isLocked && (
+        <footer>
+          {!isCompleted && (
+            <Button onClick={complete} disabled={pending || requiredOutstanding > 0}>
+              Send for a check
+            </Button>
+          )}
+          {canApprove && isCompleted && (
+            <Button onClick={approve} disabled={pending}>
+              Everything is right
+            </Button>
+          )}
+          {!isCompleted && requiredOutstanding > 0 && <span>{`${requiredOutstanding} ${requiredOutstanding === 1 ? "step" : "steps"} left`}</span>}
+        </footer>
+      )}
     </div>
   );
 }
@@ -149,64 +123,21 @@ function ItemRow({
   item,
   disabled,
   onChange,
-  variant,
 }: {
   item: TaskChecklistRow["items"][number];
   disabled: boolean;
   onChange: (id: string, status: ItemStatus) => void;
-  variant: "internal" | "field";
 }) {
-  const Icon = item.status === "done"
-    ? Check
-    : item.status === "failed"
-      ? AlertTriangle
-      : item.status === "skipped" || item.status === "not_applicable"
-        ? MinusCircle
-        : Circle;
-
-  const tone = item.status === "done"
-    ? "text-success"
-    : item.status === "failed"
-      ? "text-danger"
-      : "text-ink-tertiary";
-
+  const extra = [item.photoRequired && "photo needed", !item.isRequired && "if there is time", item.notes].filter(Boolean).join(", ");
   return (
-    <div className="flex items-start justify-between gap-3 py-1.5">
-      <div className="flex items-start gap-3 min-w-0 flex-1">
-        <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${tone}`} strokeWidth={1.75} />
-        <div className="min-w-0">
-          <div className="text-sm text-ink flex items-center gap-2 flex-wrap">
-            {item.label}
-            {item.isRequired && (
-              <span className="text-[10px] uppercase tracking-widest text-ink-tertiary">
-                required
-              </span>
-            )}
-            {item.photoRequired && (
-              <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-widest text-ink-tertiary">
-                <Camera className="w-3 h-3" strokeWidth={1.75} />
-                photo
-              </span>
-            )}
-          </div>
-          {item.notes && (
-            <div className="text-[11px] text-ink-tertiary mt-1">{item.notes}</div>
-          )}
-        </div>
+    <div className="step" data-state={item.status}>
+      <div>
+        <b>{item.label}</b>
+        {extra && <small>{extra}</small>}
       </div>
-      <div className="shrink-0 flex items-center gap-1">
-        {(["done", "failed", "skipped", "not_applicable"] as ItemStatus[]).map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => onChange(item.id, s)}
-            disabled={disabled || item.status === s}
-            className={`text-[11px] px-2 py-1 rounded-md border transition-colors ${
-              item.status === s
-                ? "bg-accent text-accent-contrast border-accent"
-                : "border-line-soft text-ink-secondary hover:border-line-strong"
-            } ${variant === "field" ? "min-w-[44px] min-h-[34px]" : ""}`}
-          >
+      <div className="picks" role="group" aria-label={item.label}>
+        {(["done", "failed", "skipped", "not_applicable"] as const).map((s) => (
+          <button key={s} type="button" onClick={() => onChange(item.id, s)} disabled={disabled || item.status === s} aria-pressed={item.status === s} data-pick={s}>
             {STATUS_LABEL[s]}
           </button>
         ))}

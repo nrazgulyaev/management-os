@@ -1,71 +1,68 @@
-import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Kpi, Card } from "@/components/dashboard/primitives";
-import { ServiceRequestStatusPill } from "@/components/operations/task-status-pill";
-import { PriorityPill } from "@/components/operations/priority-pill";
+import { notFound } from "next/navigation";
+import { WorkCard, WorkHead } from "@/components/dashboard/work-page";
 import { ServiceRequestActions } from "@/components/operations/service-request-actions";
-import { listServiceRequests } from "@/features/operations/services";
 import { requireOrgId } from "@/features/auth/require-org";
+import { prioritySaid, requestSaid } from "@/features/operations/ops-words";
+import { listServiceRequests } from "@/features/operations/services";
+import { humanize } from "@/lib/display";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { stayMoment } from "@/lib/stay-dates";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Service request" };
+export const metadata = { title: "Guest request" };
 
-export default async function ServiceRequestDetail({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function ServiceRequestDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
-  // listServiceRequests has the joined villa info and uses the same filter
-  // path; cheaper than adding a one-shot service for now. Org-scoped so a
-  // foreign-org request id resolves to not-found (no cross-tenant detail IDOR).
+  // Org-scoped list, so a request of another company is simply not found.
   const organizationId = await requireOrgId();
-  const all = await listServiceRequests({ limit: 1000, organizationId });
-  const sr = all.find((r) => r.id === id);
+  const sr = (await listServiceRequests({ limit: 1000, organizationId })).find((r) => r.id === id);
   if (!sr) notFound();
+  const doors = [
+    sr.villaId && { href: `/dashboard/villas/${sr.villaId}`, label: "Villa" },
+    sr.bookingId && { href: `/dashboard/bookings/${sr.bookingId}`, label: "Booking" },
+    sr.guestId && { href: `/dashboard/guests/${sr.guestId}`, label: "Guest" },
+    sr.taskId && { href: `/dashboard/operations/tasks/${sr.taskId}`, label: "Task" },
+  ].filter((d) => d !== null && d !== "");
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/operations">Operations</Link> /{" "}
-            <Link href="/dashboard/operations/service-requests">
-              Service requests
-            </Link>{" "}
-            / <span>{sr.requestCode}</span>
-          </div>
-          <h1>{sr.title}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {sr.requestType.replace(/_/g, " ")} · {sr.requestCode}
-          </p>
-        </div>
-        <div className="actions">
-          <ServiceRequestActions id={sr.id} status={sr.status} />
-        </div>
+    <div className="work case-page">
+      <WorkHead
+        crumb={{ href: "/dashboard/operations/service-requests", label: "Guest requests" }}
+        title={sr.title}
+        lead={[sr.villaCode, humanize(sr.requestType), sr.requestCode].filter(Boolean).join(", ")}
+        actions={<ServiceRequestActions id={sr.id} status={sr.status} />}
+      />
+      <div className="case-cols">
+        <main className="case-stack">
+          <WorkCard title="What the guest wrote">{sr.message ? <p className="case-text">{sr.message}</p> : <p className="case-none">No message, only the title.</p>}</WorkCard>
+        </main>
+        <aside className="case-side">
+          <section>
+            <h2>State</h2>
+            <b>{requestSaid(sr.status).label}</b>
+            <p>Asked {stayMoment(sr.createdAt)}</p>
+          </section>
+          <section>
+            <h2>When they want it</h2>
+            <b>{sr.preferredTime ? stayMoment(sr.preferredTime) : "Any time"}</b>
+            <p>{prioritySaid(sr.priority)}</p>
+          </section>
+          {doors.length > 0 && (
+            <section>
+              <h2>Belongs to</h2>
+              <div className="ways">
+                {doors.map((d) => (
+                  <Link key={d.href} href={d.href}>
+                    {d.label}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+        </aside>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi label="Status" value={<ServiceRequestStatusPill status={sr.status} />} />
-        <Kpi label="Priority" value={<PriorityPill priority={sr.priority} />} />
-        <Kpi label="Villa" value={sr.villaCode ?? "—"} />
-        <Kpi
-          label="Preferred"
-          value={sr.preferredTime ? sr.preferredTime.slice(0, 16).replace("T", " ") : "—"}
-        />
-        <Kpi label="Created" value={sr.createdAt.slice(0, 16).replace("T", " ")} />
-      </div>
-      {sr.message && (
-        <div>
-          <h2 className="section-title">Message</h2>
-          <Card padding="default">
-            <p className="text-sm text-ink-secondary leading-relaxed whitespace-pre-line">
-              {sr.message}
-            </p>
-          </Card>
-        </div>
-      )}
     </div>
   );
 }

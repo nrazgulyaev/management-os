@@ -13,9 +13,9 @@ export function DamageAddButton({
 }) {
   return (
     <ModalFirstAddButton
-      label="Log damage"
-      modalTitle="New damage report"
-      modalDescription="Capture damage details, severity, and chargeability."
+      label="New damage"
+      modalTitle="New damage"
+      modalDescription="What was broken, how much it may cost and who pays."
       formComponent={DamageReportForm}
       formProps={{
         villas,

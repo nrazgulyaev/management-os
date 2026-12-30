@@ -1,105 +1,110 @@
 import Link from "next/link";
-import { Card } from "@/components/dashboard/primitives";
-import { ServiceRequestStatusPill } from "@/components/operations/task-status-pill";
-import { PriorityPill } from "@/components/operations/priority-pill";
-import { DbStatusNotice } from "@/components/admin/db-status";
-import { listServiceRequests } from "@/features/operations/services";
-import { listVillas } from "@/features/villas/services";
-import { requireOrgId } from "@/features/auth/require-org";
+import { FigureStrip, StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { OperationsRowActions } from "@/components/dashboard/operations/operations-row-actions";
 import { ServiceRequestAddButton } from "@/components/operations/service-request-add-button";
-import { NoItemsYet } from "@/components/ui/primitives";
+import { requireOrgId } from "@/features/auth/require-org";
+import { prioritySaid, requestSaid } from "@/features/operations/ops-words";
+import { listServiceRequests } from "@/features/operations/services";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { listVillas } from "@/features/villas/services";
+import { humanize } from "@/lib/display";
+import { stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Operations · Service requests" };
+export const metadata = { title: "Guest requests" };
 export const dynamic = "force-dynamic";
 
 export default async function ServiceRequestsPage() {
   const organizationId = await requireOrgId();
-  const [requests, villas] = await Promise.all([
-    listServiceRequests({ limit: 200, organizationId }),
-    listVillas(),
-  ]);
-  const villaOpts = villas.map((v) => ({
-    id: v.id,
-    label: `${v.unitCode} · ${v.projectName}`,
-  }));
-  return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/operations">Operations</Link> /{" "}
-            <span>Service requests</span>
-          </div>
-          <h1>Service requests</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Guest- and concierge-initiated requests routed through operations.
-          </p>
+  const [requests, villas] = await Promise.all([listServiceRequests({ limit: 200, organizationId }), listVillas()]);
+  const nameOf = new Map(villas.map((v) => [v.id, v.name]));
+  const photos = await getVillaHeroUrls([...new Set(requests.flatMap((r) => (r.villaId ? [r.villaId] : [])))]).catch((): Record<string, string> => ({}));
+  const add = <ServiceRequestAddButton villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }))} />;
+  const fresh = requests.filter((r) => r.status === "new");
+  const over = requests.filter((r) => r.status === "completed" || r.status === "cancelled");
+  const work = requests.filter((r) => !fresh.includes(r) && !over.includes(r));
+  const urgent = [...fresh, ...work].filter((r) => r.priority === "urgent" || r.priority === "high").length;
+
+  const row = (r: (typeof requests)[number]) => {
+    const state = requestSaid(r.status);
+    const hot = r.priority === "urgent" || r.priority === "high";
+    return (
+      <li key={r.id} data-past={over.includes(r) || undefined}>
+        <VillaThumb url={r.villaId ? photos[r.villaId] : undefined} code={r.villaCode} />
+        <div className="who">
+          <Link href={`/dashboard/operations/service-requests/${r.id}`}>{r.title}</Link>
+          <small>{[(r.villaId && nameOf.get(r.villaId)) || r.villaCode || "No villa", humanize(r.requestType), hot && prioritySaid(r.priority)].filter(Boolean).join(", ")}</small>
         </div>
-        <div className="actions">
-          <ServiceRequestAddButton villas={villaOpts} />
+        <div className="when">
+          <b>{r.preferredTime ? stayMoment(r.preferredTime) : "Any time"}</b>
+          <small>Asked {stayMoment(r.createdAt)}</small>
         </div>
-      </div>
-      <DbStatusNotice />
-      <Card padding="none" overflowHidden>
-        {requests.length === 0 ? (
-          <NoItemsYet
-            entityLabel="service requests"
-            description="Guest service requests will appear here as the concierge AI hands off and as guests submit through the in-stay app."
+        <StateDot tone={state.tone}>{state.label}</StateDot>
+        <div className="menu">
+          <OperationsRowActions
+            kind="service_request"
+            row={{
+              id: r.id,
+              displayName: r.title,
+              detailHref: `/dashboard/operations/service-requests/${r.id}`,
+              values: {
+                title: r.title,
+                message: r.message ?? "",
+                requestType: r.requestType,
+                priority: r.priority,
+                villaId: r.villaId ?? "",
+                bookingId: r.bookingId ?? "",
+                guestId: r.guestId ?? "",
+                preferredTime: r.preferredTime ?? "",
+              },
+            }}
           />
-        ) : (
-          <ul className="divide-y divide-line-soft">
-            {requests.map((r) => (
-              <li
-                key={r.id}
-                className="p-5 flex items-center justify-between gap-4"
-              >
-                <Link
-                  href={`/dashboard/operations/service-requests/${r.id}`}
-                  className="flex-1 min-w-0 flex items-center justify-between gap-4"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-[11px] text-ink-tertiary">
-                        {r.requestCode}
-                      </span>
-                      <PriorityPill priority={r.priority} />
-                      <span className="text-[11px] text-ink-tertiary capitalize">
-                        {r.requestType.replace(/_/g, " ")}
-                      </span>
-                    </div>
-                    <div className="text-sm text-ink font-medium mt-1">
-                      {r.title}
-                    </div>
-                    <div className="text-xs text-ink-tertiary mt-0.5">
-                      {r.villaCode ?? "—"} · {r.createdAt.slice(0, 10)}
-                    </div>
-                  </div>
-                  <ServiceRequestStatusPill status={r.status} />
-                </Link>
-                <OperationsRowActions
-                  kind="service_request"
-                  row={{
-                    id: r.id,
-                    displayName: r.title,
-                    detailHref: `/dashboard/operations/service-requests/${r.id}`,
-                    values: {
-                      title: r.title,
-                      message: r.message ?? "",
-                      requestType: r.requestType,
-                      priority: r.priority,
-                      villaId: r.villaId ?? "",
-                      bookingId: r.bookingId ?? "",
-                      guestId: r.guestId ?? "",
-                      preferredTime: r.preferredTime ?? "",
-                    },
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+        </div>
+      </li>
+    );
+  };
+
+  return (
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/operations", label: "Operations" }} title="Guest requests" lead="What guests asked for during the stay, and when they want it." actions={requests.length > 0 && add} />
+      {requests.length === 0 ? (
+        <WorkEmpty photo="villa-pool-2" title="Nobody asked for anything" actions={add}>
+          When a guest asks for something in the guest cabinet or in a chat, the request appears here.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Not answered", value: fresh.length, sub: fresh.length > 0 ? "Accept or decline" : "Every guest has an answer" }}
+            rest={[
+              { label: "In work", value: work.length, sub: "Accepted by the team" },
+              { label: "Important", value: urgent, sub: "Start with these", tone: urgent > 0 ? "danger" : undefined },
+              { label: "Done", value: over.length, sub: "With cancelled ones" },
+            ]}
+          />
+          <WorkCard title="Requests" count={requests.length}>
+            {[
+              { title: "New", rows: fresh },
+              { title: "In work", rows: work },
+            ]
+              .filter((g) => g.rows.length > 0)
+              .map((g) => (
+                <section key={g.title} className="work-group">
+                  <h3>
+                    {g.title} <span>{g.rows.length}</span>
+                  </h3>
+                  <ul className="stays repairs">{g.rows.map(row)}</ul>
+                </section>
+              ))}
+            {over.length > 0 && (
+              <details className="work-group" open={fresh.length + work.length === 0}>
+                <summary>
+                  Done <span>{over.length}</span>
+                </summary>
+                <ul className="stays repairs">{over.map(row)}</ul>
+              </details>
+            )}
+          </WorkCard>
+        </>
+      )}
     </div>
   );
 }
