@@ -91,8 +91,7 @@ export function AgentDetailClient({
       id: `a-${Date.now()}`,
       actor: "agent",
       timestamp: new Date().toLocaleTimeString("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", minute: "2-digit" }),
-      body: reply,
-      confidence: 92,
+      body: reply.ok ? reply.text : "No answer. Try again a little later.",
     };
     setMessages((m) => [...m, replyMsg]);
   }

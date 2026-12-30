@@ -119,7 +119,7 @@ test("hubs: LIVE badge derives from readiness, not is_enabled; no 11-of-10", () 
   const mg = read("src/features/ai-agents/ai-hub-cabinet-queries.ts");
   assert.match(mg, /resolveAgentReadiness\(/);
   const mgPage = read("src/app/(dashboard)/dashboard/ai/page.tsx");
-  assert.match(mgPage, /agents\.filter\(\(a\) => a\.isLive\)\.length/);
+  assert.match(mgPage, /all\.filter\(\(a\) => a\.isLive\)/);
   assert.doesNotMatch(mgPage, /kpis\.agentsLive/);
 });
 

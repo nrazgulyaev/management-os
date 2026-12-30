@@ -1,190 +1,71 @@
 import Link from "next/link";
-import { Kpi, HandoffBadge } from "@/components/dashboard/primitives";
+import { FigureStrip, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { ValueLine } from "@/components/portal/portal-blocks";
+import { AiHead } from "@/components/ai/ai-head";
+import { answers, dollars } from "@/components/ai/words";
 import { getTokenUsageView } from "@/features/ai-agents/agent-detail-queries";
+import { assistantName } from "@/features/ai-agents/plain-names";
 
-/**
- * AI Cabinet depth pass — per-org AI token / budget usage.
- *
- * DERIVED from existing tables (no new migration):
- *   · ai_org_usage_monthly — authoritative per-org monthly aggregate
- *     (runs, prompt/completion tokens, cost, today's spend).
- *   · ai_assistant_runs    — live per-agent breakdown for this month.
- *
- * Money is USD minor units (bigint); rendered via fmtUsd.
- */
-
-export const metadata = { title: "AI token usage" };
+export const metadata = { title: "What the assistants cost" };
 export const dynamic = "force-dynamic";
 
-const MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
-function fmtUsd(minor: bigint): string {
-  const usd = Number(minor) / 100;
-  if (usd === 0) return "$0.00";
-  if (usd < 1) return `$${usd.toFixed(3)}`;
-  return `$${usd.toFixed(2)}`;
-}
-
-function fmtTokens(n: bigint | number): string {
-  return Number(n).toLocaleString("en-US");
-}
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const usd = (minor: bigint) => Number(minor) / 100;
 
 export default async function AiTokenUsagePage() {
-  const usage = await getTokenUsageView().catch(() => null);
-  const current = usage?.current ?? null;
-  const history = usage?.history ?? [];
-  const breakdown = usage?.agentBreakdown ?? [];
-
-  const totalTokensThisMonth = current
-    ? current.totalPromptTokens + current.totalCompletionTokens
-    : 0n;
+  const view = await getTokenUsageView().catch(() => null);
+  const months = view?.history ?? [];
+  const now = new Date();
+  // The counter keeps a row only for months with answers: the newest row may be an old month.
+  const here = months.find((m) => m.year === now.getUTCFullYear() && m.month === now.getUTCMonth() + 1);
+  const by = [...(view?.agentBreakdown ?? [])].sort((a, b) => b.costUsd - a.costUsd || b.runs - a.runs);
+  const total = months.reduce((n, m) => n + usd(m.totalCostUsdMinor), 0);
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/ai">AI assistants</Link> /{" "}
-            <span>Token usage</span>
+    <div className="work">
+      <AiHead on="/dashboard/ai/usage" title="What it costs" lead="You pay for every answer by its length. Sums are in US dollars, the way AI companies bill." />
+      {months.length === 0 && by.length === 0 ? (
+        <WorkEmpty photo="villa-pool-2" title="Nothing spent yet">
+          The sum appears after the first answer of an assistant.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "This month", value: dollars(here ? usd(here.totalCostUsdMinor) : 0), sub: answers(here?.totalRuns ?? 0) }}
+            rest={[
+              { label: "Today", value: dollars(here ? usd(here.todayCostUsdMinor) : 0), sub: answers(here?.todayRuns ?? 0) },
+              { label: "One answer", value: here?.totalRuns ? dollars(usd(here.totalCostUsdMinor) / here.totalRuns) : "None yet", sub: "on average this month" },
+              { label: months.length < 12 ? "Since the start" : "In 12 months", value: dollars(total), sub: `${months.length} ${months.length === 1 ? "month" : "months"}` },
+            ]}
+          />
+          <div className={months.length > 1 ? "ai-cost" : "case-stack"}>
+            {months.length > 1 && (
+              <WorkCard title="Month by month">
+                <ValueLine label="Cost" points={[...months].reverse().map((m) => ({ label: MONTHS[m.month - 1] ?? "", value: usd(m.totalCostUsdMinor), display: dollars(usd(m.totalCostUsdMinor)) }))} />
+              </WorkCard>
+            )}
+            <WorkCard title="Who spent it" note="This month">
+              {by.length === 0 ? (
+                <p className="case-none">Nobody this month.</p>
+              ) : (
+                <ul className="money-lines">
+                  {by.map((b) => (
+                    <li key={b.assistantKey}>
+                      <div>
+                        <b>
+                          <Link href={`/dashboard/ai/runs?agent=${encodeURIComponent(b.assistantKey)}`}>{assistantName(b.assistantKey)}</Link>
+                        </b>
+                        <small>{answers(b.runs)}</small>
+                      </div>
+                      <span>{dollars(b.costUsd)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </WorkCard>
           </div>
-          <h1>AI token usage</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            What AI costs your company: spend, volume and number of runs. In USD.
-          </p>
-        </div>
-      </div>
-
-      <div>
-        <h2 className="section-title">This month</h2>
-        {!current ? (
-          <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-            No usage recorded yet for your workspace. The first agent run lands a
-            row here automatically.
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Kpi
-              label="Spend · MTD"
-              value={fmtUsd(current.totalCostUsdMinor)}
-              sub={`${current.totalRuns} runs`}
-            />
-            <Kpi
-              label="Spend · today"
-              value={fmtUsd(current.todayCostUsdMinor)}
-              sub={`${current.todayRuns} runs today`}
-            />
-            <Kpi
-              label="Tokens · MTD"
-              value={fmtTokens(totalTokensThisMonth)}
-              sub={`${fmtTokens(current.totalPromptTokens)} in / ${fmtTokens(current.totalCompletionTokens)} out`}
-            />
-            <Kpi
-              label="Runs · MTD"
-              value={String(current.totalRuns)}
-              sub="all agents"
-            />
-          </div>
-        )}
-      </div>
-
-      <div>
-        <h2 className="section-title">By agent</h2>
-        <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Live per-agent roll-up from the run audit log.
-        </p>
-        {breakdown.length === 0 ? (
-          <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-            No agent runs this month.
-          </p>
-        ) : (
-          <div className="rounded-md border border-line-soft bg-surface overflow-hidden">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th scope="col">Agent</th>
-                  <th scope="col" className="num">Runs</th>
-                  <th scope="col" className="num">Tokens</th>
-                  <th scope="col" className="num">Cost</th>
-                  <th scope="col"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {breakdown.map((b) => (
-                  <tr key={b.assistantKey}>
-                    <td className="row-title">
-                      {b.assistantKey.replace(/_/g, " ")}
-                    </td>
-                    <td className="num tabular-nums">
-                      {b.runs}
-                    </td>
-                    <td className="num tabular-nums text-ink-tertiary">
-                      {fmtTokens(b.totalTokens)}
-                    </td>
-                    <td className="num tabular-nums text-ink-tertiary">
-                      {fmtUsd(b.costUsdMinor)}
-                    </td>
-                    <td className="text-right">
-                      <Link
-                        href={`/dashboard/ai/runs?agent=${b.assistantKey}`}
-                        className="text-xs text-ink hover:underline underline-offset-4"
-                      >
-                        Runs
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      <div>
-        <h2 className="section-title">History</h2>
-        {history.length === 0 ? (
-          <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-            No history yet.
-          </p>
-        ) : (
-          <div className="rounded-md border border-line-soft bg-surface overflow-hidden">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th scope="col">Month</th>
-                  <th scope="col" className="num">Runs</th>
-                  <th scope="col" className="num">Prompt tok</th>
-                  <th scope="col" className="num">Completion tok</th>
-                  <th scope="col" className="num">Cost</th>
-                </tr>
-              </thead>
-              <tbody>
-                {history.map((m) => (
-                  <tr key={`${m.year}-${m.month}`}>
-                    <td className="row-title">
-                      {MONTHS[m.month - 1] ?? m.month} {m.year}
-                    </td>
-                    <td className="num tabular-nums">
-                      {m.totalRuns}
-                    </td>
-                    <td className="num tabular-nums text-ink-tertiary">
-                      {fmtTokens(m.totalPromptTokens)}
-                    </td>
-                    <td className="num tabular-nums text-ink-tertiary">
-                      {fmtTokens(m.totalCompletionTokens)}
-                    </td>
-                    <td className="num tabular-nums">
-                      <HandoffBadge tone="soft">{fmtUsd(m.totalCostUsdMinor)}</HandoffBadge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

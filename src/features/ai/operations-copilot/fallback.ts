@@ -55,12 +55,12 @@ export function deterministicFallbackSummary(
   const highlights: CopilotResponse["highlights"] = [
     {
       title: `Open tasks: ${m.openTasks}`,
-      detail: `${m.overdueTasks} flagged urgent or overdue. Today's check-ins: ${m.todaysCheckins}, check-outs: ${m.todaysCheckouts}.`,
+      detail: `${m.overdueTasks} urgent or late. Arrivals today: ${m.todaysCheckins}, departures: ${m.todaysCheckouts}.`,
       source: "getOperationsMetrics",
     },
     {
-      title: `Queued notifications: ${m.queuedNotifications}`,
-      detail: "Worker drains every minute via /api/cron.",
+      title: `Messages waiting to go out: ${m.queuedNotifications}`,
+      detail: "They go out by themselves within a few minutes.",
       source: "notification_queue",
     },
   ];
@@ -68,35 +68,35 @@ export function deterministicFallbackSummary(
   const risks: CopilotResponse["risks"] = [];
   if (m.bookingConflicts > 0) {
     risks.push({
-      title: `${m.bookingConflicts} unresolved booking conflict${m.bookingConflicts === 1 ? "" : "s"}`,
+      title: `${m.bookingConflicts} double booking${m.bookingConflicts === 1 ? "" : "s"} to sort out`,
       detail:
         snapshot.conflicts
           .slice(0, 3)
           .map((c) => c.detail)
-          .join("; ") || "See bookings/conflicts.",
+          .join("; ") || "Open the calendar sync page.",
       source: `listBookingConflicts(${snapshot.conflicts.length})`,
     });
   }
   if (m.failedJobsLast24h > 0) {
     risks.push({
-      title: `${m.failedJobsLast24h} failed job${m.failedJobsLast24h === 1 ? "" : "s"} in 24h`,
+      title: `${m.failedJobsLast24h} automatic job${m.failedJobsLast24h === 1 ? "" : "s"} did not run in the last day`,
       detail:
         snapshot.jobRuns
           .filter((j) => j.status === "failed")
           .slice(0, 3)
           .map((j) => j.jobKey)
-          .join(", ") || "See /dashboard/operations/jobs.",
+          .join(", ") || "Open the automatic jobs page.",
       source: `listJobRuns(failed)`,
     });
   }
   if (m.lowStockItems > 0) {
     risks.push({
-      title: `${m.lowStockItems} item${m.lowStockItems === 1 ? "" : "s"} below par`,
+      title: `${m.lowStockItems} thing${m.lowStockItems === 1 ? "" : "s"} running low in stock`,
       detail:
         snapshot.lowStock
           .slice(0, 3)
           .map((i) => `${i.itemName} (${i.onHand}/${i.parLevel})`)
-          .join("; ") || "See inventory.",
+          .join("; ") || "Open the stock page.",
       source: `listLowStockItems(${snapshot.lowStock.length})`,
     });
   }
@@ -104,48 +104,51 @@ export function deterministicFallbackSummary(
   const recommendedActions: CopilotResponse["recommendedActions"] = [];
   if (m.bookingConflicts > 0) {
     recommendedActions.push({
-      title: "Triage booking conflicts",
-      detail: "Review each unresolved conflict and choose the channel of record.",
-      source: "/dashboard/operations/conflicts",
+      title: "Sort out the double bookings",
+      detail: "Open each one and decide which booking stays.",
+      source: "/dashboard/bookings/sync",
     });
   }
   if (m.failedJobsLast24h > 0) {
     recommendedActions.push({
-      title: "Investigate failed jobs",
-      detail: "Open the jobs board and re-run any expected to recover.",
+      title: "Look at the jobs that did not run",
+      detail: "Start them again. If one fails twice, tell the person who looks after the system.",
       source: "/dashboard/jobs",
     });
   }
   if (m.lowStockItems > 0) {
     recommendedActions.push({
-      title: "Replenish low-stock items",
-      detail: "Generate a draft purchase order or restock from a sister property.",
+      title: "Order what is running low",
+      detail: "Make an order, or bring some from another villa.",
       source: "/dashboard/inventory",
     });
   }
   if (recommendedActions.length === 0) {
     recommendedActions.push({
-      title: "No same-day actions required",
-      detail: "Operations metrics are within normal ranges.",
+      title: "Nothing has to be done today",
+      detail: "Everything looks as usual.",
       source: "fallback",
     });
   }
 
   const title =
     riskLevel === "high"
-      ? "Operations briefing — same-day action required"
+      ? "Something needs you today"
       : riskLevel === "elevated"
-        ? "Operations briefing — review needed"
-        : "Operations briefing — steady state";
+        ? "A few things to look at"
+        : "A calm day";
 
+  const some = (n: number, one: string, many: string) => (n === 0 ? null : `${n} ${n === 1 ? one : many}`);
+  const waits = [
+    some(m.bookingConflicts, "double booking", "double bookings"),
+    some(m.lowStockItems, "thing running low", "things running low"),
+    some(m.failedJobsLast24h, "automatic job that did not run", "automatic jobs that did not run"),
+    some(m.queuedNotifications, "message waiting to go out", "messages waiting to go out"),
+  ].filter(Boolean);
   const executiveSummary = [
-    `Risk level: ${riskLevel}.`,
-    `${m.openTasks} open tasks (${m.overdueTasks} urgent).`,
-    `Today: ${m.todaysCheckins} check-ins, ${m.todaysCheckouts} check-outs.`,
-    `${m.bookingConflicts} unresolved booking conflicts.`,
-    `${m.lowStockItems} items below par.`,
-    `${m.failedJobsLast24h} failed background jobs in the last 24h.`,
-    `${m.queuedNotifications} notifications waiting to send.`,
+    `Today ${m.todaysCheckins} ${m.todaysCheckins === 1 ? "guest arrives" : "guests arrive"} and ${m.todaysCheckouts} ${m.todaysCheckouts === 1 ? "leaves" : "leave"}.`,
+    `The team has ${m.openTasks} open ${m.openTasks === 1 ? "task" : "tasks"}, ${m.overdueTasks} of them urgent.`,
+    waits.length > 0 ? `Also: ${waits.join(", ")}.` : "Nothing else waits.",
   ].join(" ");
 
   return {

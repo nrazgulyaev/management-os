@@ -1,0 +1,54 @@
+/* AI assistants: who can answer, the day briefing, drafts that wait. Conversations come from theme-chats.css. */
+.ai-top { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 18px; }
+.ai-cost { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.ai-brief, .ai-wait { display: flex; flex-direction: column; gap: 10px; }
+:is(.ai-brief, .ai-wait, .ai-drafts li) > small { font-size: 14px; color: var(--t-ink-3); }
+.work :is(.ai-brief, .ai-wait, .ai-drafts li) > h2 { margin: 0; font-family: var(--t-display); font-size: clamp(27px, 2.2vw, 34px); font-weight: 400; line-height: 1.15; color: var(--t-ink); }
+:is(.ai-brief, .ai-wait) > p { margin: 0; max-width: 74ch; font-size: 16px; line-height: 1.6; color: var(--t-ink-2); }
+.ai-brief.big > p { font-size: 18px; white-space: pre-line; }
+.ai-wait ul { margin: 0; padding: 0; list-style: none; }
+.ai-wait li { padding: 10px 0; border-top: 1px solid var(--t-line-soft); font-size: 15px; line-height: 1.45; color: var(--t-ink-2); }
+.ai-wait li:first-child { border-top: 0; padding-top: 2px; }
+:is(.ai-brief, .ai-wait) > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-top: auto; padding-top: 12px; }
+:is(.ai-brief, .ai-wait) > footer a, .ai-points a { font-size: 14.5px; font-weight: 600; color: var(--t-accent-deep); }
+:is(.ai-brief, .ai-wait) > footer a:hover, .ai-points a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.stays.helpers > li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) 150px 170px; padding: 18px 0; }
+.stays.runs > li { grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr) 150px 120px; padding: 16px 0; }
+.stays:is(.helpers, .runs) > li > * { grid-area: auto; }
+.stays:is(.helpers, .runs) .said { min-width: 0; margin: 0; font-size: 15px; line-height: 1.45; color: var(--t-ink-2); }
+.stays:is(.helpers, .runs) .said small { display: block; overflow: hidden; margin-top: 2px; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; color: var(--t-ink-3); }
+.stays:is(.helpers, .runs) .at { justify-self: end; font-size: 14px; color: var(--t-ink-3); }
+.stays:is(.helpers, .runs) .who b { font-family: var(--t-display); font-size: 19px; font-weight: 400; }
+.stays.helpers > li[data-off] .who a { color: var(--t-ink-2); }
+.stays.runs .one-line, .chat-asks .one-line { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+.ai-points { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); gap: 18px; }
+.ai-points ul { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.ai-points li b { font-size: 15.5px; font-weight: 600; color: var(--t-ink); }
+.ai-points li p { margin: 3px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--t-ink-2); overflow-wrap: anywhere; }
+.ai-points [data-main] { background: var(--t-second-weak); }
+.ai-points [data-main] li b { font-family: var(--t-display); font-size: 22px; font-weight: 400; line-height: 1.25; }
+.ai-points a { display: inline-block; margin-top: 5px; }
+
+.ai-drafts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.ai-drafts > li { display: flex; flex-direction: column; gap: 12px; }
+.ai-drafts li > p:not(.case-none) { margin: 0; font-size: 15.5px; line-height: 1.55; white-space: pre-line; color: var(--t-ink-2); }
+.ai-drafts li > p[data-reply] { padding: 14px 18px; border-radius: 20px 20px 6px 20px; background: var(--t-second-weak); color: var(--t-ink); }
+.ai-drafts dl { display: flex; flex-wrap: wrap; gap: 10px 36px; margin: 0 0 4px; }
+.ai-drafts dt { font-size: 13.5px; color: var(--t-ink-3); }
+.ai-drafts dd { margin: 2px 0 0; font-size: 15.5px; color: var(--t-ink); }
+.ai-drafts .chat-press { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--t-line-soft); }
+
+.ask-talk { max-height: 560px; overflow-y: auto; scrollbar-width: thin; }
+.case-page .chat-page .ask-talk { padding-right: 6px; }
+
+@media (max-width: 1080px) {
+  .ai-top, .ai-cost, .ai-points { grid-template-columns: minmax(0, 1fr); }
+  .work .stays:is(.helpers, .runs) > li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; }
+  .work .stays:is(.helpers, .runs) > li > :is(.who, .said) { grid-area: auto / 1 / auto / -1; justify-self: start; max-width: 100%; text-align: left; }
+  .work .stays:is(.helpers, .runs) > li > .desk-state { grid-area: 3 / 1; justify-self: start; }
+  .work .stays:is(.helpers, .runs) > li > .at { grid-area: 3 / 2; justify-self: end; }
+}
+.fin-form + .ask-talk { margin-top: 24px; }
+.fin-form + .chat-write { margin-top: 18px; }

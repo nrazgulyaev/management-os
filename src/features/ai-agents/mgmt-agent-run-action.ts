@@ -80,12 +80,12 @@ export async function runMgmtAgentAction(
     if (!elig.eligible) {
       const message =
         elig.reason === "no_subscription"
-          ? "Your workspace has no active subscription."
+          ? "Your subscription is not active."
           : elig.reason === "plan_excludes_agent"
-            ? "This agent is not included in your current plan."
+            ? "This assistant is not in your plan."
             : elig.reason === "disabled_by_org"
-              ? "This agent is paused for your workspace. Resume it to run."
-              : "This agent is not available right now.";
+              ? "This assistant is switched off. Switch it on first."
+              : "This assistant is not available now.";
       return { ok: false, error: message };
     }
   }
@@ -105,7 +105,17 @@ export async function runMgmtAgentAction(
   });
 
   if (!exec.ok) {
-    return { ok: false, error: exec.message };
+    console.error("[assistant] no answer", exec.reason, exec.message);
+    const limit = "The spending limit is used up. The assistant answers again when the limit starts anew.";
+    const plain: Partial<Record<typeof exec.reason, string>> = {
+      provider_unavailable: "The assistant is not connected to an AI account yet.",
+      org_daily_exceeded: limit,
+      org_monthly_exceeded: limit,
+      legacy_budget_exceeded: limit,
+      tier_exceeded: "This assistant is not in your plan.",
+      agent_disabled: "This assistant is switched off or not in your plan.",
+    };
+    return { ok: false, error: plain[exec.reason] ?? "The assistant could not answer. Try again a little later." };
   }
 
   revalidatePath("/dashboard/ai/runs");
@@ -114,7 +124,7 @@ export async function runMgmtAgentAction(
   return {
     ok: true,
     runId: exec.runId,
-    reply: exec.response.content,
+    reply: exec.providerName === "dry-run" ? "This is a practice answer. A real one comes once an AI account is connected." : exec.response.content,
     model: exec.response.model,
     totalTokens: exec.response.usage.totalTokens,
     latencyMs: null,

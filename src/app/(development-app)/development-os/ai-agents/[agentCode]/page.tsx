@@ -9,7 +9,7 @@ import { AgentConfigCard } from "@/components/ai-agents/agent-config-card";
 import { RunAgentButton } from "@/components/ai-agents/run-agent-button";
 import { DetailPage } from "@/components/dashboard/detail/detail-page";
 import { DetailHeader } from "@/components/dashboard/detail/detail-header";
-import { AgentDetailClient } from "@/app/(dashboard)/dashboard/ai/[agentCode]/_detail-client";
+import { AgentDetailClient } from "./_detail-client";
 import { getDb } from "@/lib/db/client";
 import { agentOutputs } from "@/lib/db/schema/ai-agents";
 import { requireOrgId } from "@/features/auth/require-org";
