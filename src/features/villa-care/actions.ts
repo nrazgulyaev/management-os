@@ -5,8 +5,7 @@ import { and, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type DB } from "@/lib/db/client";
 import { maintenanceTemplates, villaMaintenancePlans } from "@/lib/db/schema/maintenance-intelligence";
-import { appUsers, roles, userRoles } from "@/lib/db/schema/identity";
-import { operationTasks, operationTaskTypes } from "@/lib/db/schema/operations";
+import { operationTasks, operationTaskTypes, preventiveSchedules } from "@/lib/db/schema/operations";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { recordAuditEvent } from "@/features/audit/services";
 import { AuthorizationError, requirePermission } from "@/features/auth/permissions";
@@ -16,6 +15,9 @@ import { addDaysIso, baliDate } from "@/features/availability/villa-availability
 import { buildOpsCodeRandom, TASK_CODE_PREFIX } from "@/features/operations/codes";
 import { CLOSED_TASK, listCarePlans, loadCareBoard } from "./board";
 import { CARE, CARE_KINDS, nextUncovered, type CareKind } from "./care-plan";
+import { commonAreaType, listCommonAreas, lockCommonAreas, newSchedule } from "./common-areas";
+import { COMMON_RHYTHMS, commonFrequency } from "./common-areas-pure";
+import { groundskeepers } from "./keepers";
 import { daysOf, frequencyOf } from "./rhythm";
 
 /**
@@ -103,20 +105,6 @@ async function ensureCatalogue(tx: DbExecutor): Promise<{ templates: Map<CareKin
 const planSchema = z.object({
   visits: z.array(z.object({ planId: z.string().uuid(), date: z.string().date() })).min(1).max(500),
 });
-
-/** Pools and gardens have their own person on the team; the one with the least planned work gets the visit. */
-async function groundskeepers(tx: DbExecutor, organizationId: string): Promise<{ id: string; load: number }[]> {
-  return tx
-    .select({
-      id: appUsers.id,
-      load: sql<number>`(select count(*)::int from ${operationTasks} t where t.assigned_to = ${appUsers.id} and t.status in ('open', 'scheduled'))`,
-    })
-    .from(appUsers)
-    .innerJoin(userRoles, eq(userRoles.userId, appUsers.id))
-    .innerJoin(roles, eq(roles.id, userRoles.roleId))
-    .where(and(eq(appUsers.organizationId, organizationId), eq(appUsers.status, "active"), eq(roles.key, "groundskeeper")))
-    .groupBy(appUsers.id);
-}
 
 /** Makes a task of each chosen suggestion that still holds. */
 export async function planCareVisitsAction(input: { visits: { planId: string; date: string }[] }): Promise<Outcome<{ planned: number; skipped: number }>> {
@@ -330,4 +318,35 @@ async function openVisitVillas(tx: DbExecutor, who: Who, kind: CareKind, today: 
       ),
     );
   return new Set(rows.flatMap((r) => (r.villaId ? [r.villaId] : [])));
+}
+
+const commonSchema = z.object({
+  complexes: z.array(z.object({ id: z.string().uuid(), everyDays: z.number().int().refine((d) => COMMON_RHYTHMS.some((r) => r.days === d), "Choose how often from the list.") })).min(1).max(200),
+});
+
+/** How often the common areas of each complex are cleaned; from tomorrow. */
+export async function saveCommonAreasAction(input: z.infer<typeof commonSchema>): Promise<Outcome> {
+  return run("maintenance_intelligence.write", commonSchema, input, async ({ complexes }, who) => {
+    const tomorrow = addDaysIso(baliDate(), 1);
+    await who.db.transaction(async (tx) => {
+      await lockCommonAreas(tx);
+      const typeId = await commonAreaType(tx);
+      // Only complexes of this company: the ids come from the browser.
+      const own = new Map((await listCommonAreas(tx, who.organizationId)).map((c) => [c.id, c]));
+      for (const c of complexes) {
+        const now = own.get(c.id);
+        if (!now || now.everyDays === c.everyDays) continue;
+        if (now.scheduleId) {
+          await tx
+            .update(preventiveSchedules)
+            .set(c.everyDays === 0 ? { status: "paused", updatedAt: new Date() } : { status: "active", ...commonFrequency(c.everyDays), nextDueOn: tomorrow, updatedAt: new Date() })
+            .where(eq(preventiveSchedules.id, now.scheduleId));
+        } else {
+          await tx.insert(preventiveSchedules).values({ ...newSchedule(c.id, typeId, c.everyDays || 1, tomorrow), status: c.everyDays === 0 ? "paused" : "active" });
+        }
+      }
+    });
+    await recordAuditEvent({ actorUserId: who.userId, action: "villa_care.common_areas", entityType: "preventive_schedule", entityId: null, after: { complexes } });
+    return { ok: true };
+  });
 }

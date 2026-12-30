@@ -296,7 +296,7 @@ export default async function FieldHome() {
             <span>{isNew(lead) ? t.isNew : t.now}</span>
           </div>
           <h2>{lead.villaCode ?? fieldPhrase(lang, lead.title)}</h2>
-          {lead.villaCode && <p>{fieldPhrase(lang, lead.title)}</p>}
+          {(lead.villaCode || lead.projectName) && <p>{lead.villaCode ? fieldPhrase(lang, lead.title) : lead.projectName}</p>}
           <Hours task={lead} />
           {villa(lead.villaId) && <VillaVisit villa={villa(lead.villaId)!} lang={lang} />}
           <Link href={hrefOf(lead)} className="fl-big">
@@ -364,7 +364,7 @@ function NextCard({ task, fresh, lang, photo, today }: { task: Task; fresh: bool
       </span>
       <span className="txt">
         <b>{task.villaCode ?? fieldPhrase(lang, task.title)}</b>
-        {task.villaCode && <small>{fieldPhrase(lang, task.title)}</small>}
+        {(task.villaCode || task.projectName) && <small>{task.villaCode ? fieldPhrase(lang, task.title) : task.projectName}</small>}
       </span>
       {!done && (
         <span className="at">
