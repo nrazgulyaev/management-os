@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { FieldShell } from "@/components/layout/field-shell";
+import { readFieldLang } from "@/features/field/lang";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { enforceProductAccess } from "@/features/auth/products-access";
 import { enforceMfaChallengeCleared } from "@/features/security-baseline/mfa-gate";
@@ -75,7 +76,7 @@ export default async function FieldLayout({
   }
   const profile = { initials: initialsFrom(name, email), name, email };
   return (
-    <FieldShell profile={profile} demoMode={demoMode}>
+    <FieldShell profile={profile} demoMode={demoMode} lang={await readFieldLang()}>
       {children}
     </FieldShell>
   );

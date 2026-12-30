@@ -72,6 +72,7 @@ import {
   computeNextDueOn,
   todayYmd,
 } from "./scheduling";
+import { afterCleaningChange } from "./cleaning-plan";
 import { nextDailyCounter } from "./services";
 import { resolveDamageReportTx } from "./damage-finance";
 import type { ActionResult } from "@/features/projects/actions";
@@ -213,6 +214,7 @@ export async function updateOperationTaskStatusAction(
     before: { status: before.status },
     after: { status: parsed.data.status },
   });
+  if (before.category === "housekeeping") await afterCleaningChange(organizationId, parsed.data.id);
 
   revalidatePath("/dashboard/operations");
   revalidatePath("/dashboard/operations/tasks");
@@ -274,6 +276,7 @@ export async function assignOperationTaskAction(
     before: { assignedTo: before.assignedTo },
     after: { assignedTo: parsed.data.assignedTo },
   });
+  if (before.category === "housekeeping") await afterCleaningChange(organizationId, parsed.data.id);
 
   revalidatePath("/dashboard/operations");
   revalidatePath(`/dashboard/operations/tasks/${parsed.data.id}`);
@@ -326,6 +329,7 @@ export async function approveOperationTaskAction(
     before: { status: before.status },
     after: { status: "approved" },
   });
+  if (before.category === "housekeeping") await afterCleaningChange(organizationId, parsed.data.id);
 
   revalidatePath("/dashboard/operations");
   revalidatePath(`/dashboard/operations/tasks/${parsed.data.id}`);
@@ -608,6 +612,7 @@ export async function completeChecklistAction(
     entityId: parsed.data.checklistId,
     after: { taskId: checklist.taskId },
   });
+  await afterCleaningChange(organizationId, checklist.taskId);
 
   revalidatePath(`/dashboard/operations/tasks/${checklist.taskId}`);
   revalidatePath(`/field/tasks/${checklist.taskId}`);
@@ -677,6 +682,7 @@ export async function approveChecklistAction(
     entityId: parsed.data.checklistId,
     after: { taskId: checklist.taskId },
   });
+  await afterCleaningChange(organizationId, checklist.taskId);
 
   revalidatePath(`/dashboard/operations/tasks/${checklist.taskId}`);
   revalidatePath(`/field/tasks/${checklist.taskId}`);
