@@ -1,5 +1,6 @@
 "use client";
 
+import { EntityModal } from "@/components/forms/entity-modal";
 import { useMemo, useState } from "react";
 import { useActionState } from "react";
 import { submitGuestOrderAction } from "@/features/guest-services/actions";
@@ -183,28 +184,28 @@ function ServiceModal({
 
   if (state?.ok) {
     return (
-      <Backdrop onClose={onClose}>
-        <div className="rounded-xl border border-success/40 bg-surface p-6">
-          <h3 className="text-lg font-medium text-ink">Request received</h3>
-          <p className="text-sm text-ink-secondary mt-2">
-            Reference {state.orderCode}. Our team will follow up shortly.
-          </p>
-          <button
-            onClick={onClose}
-            className="mt-4 h-10 px-4 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90"
-          >
-            Close
-          </button>
+      <EntityModal open onClose={onClose} title="Request received" description={`Reference ${state.orderCode}. Our team will follow up shortly.`} size="sm" question>
+        <div className="pop-form">
+          <div className="pop-foot">
+            <button type="button" onClick={onClose} className="btn btn-primary">
+              Close
+            </button>
+          </div>
         </div>
-      </Backdrop>
+      </EntityModal>
     );
   }
 
   return (
-    <Backdrop onClose={onClose}>
+    <EntityModal
+      open
+      onClose={onClose}
+      title={service.name}
+      description={`${describePricingModel(service.pricingModel)}${service.pricingModel === "quote_required" ? ". We'll quote a price after you submit." : `, ${service.currency}`}`}
+    >
       <form
         action={dispatch}
-        className="rounded-xl border border-line-soft bg-surface p-6 flex flex-col gap-5 max-h-[90vh] overflow-y-auto"
+        className="pop-form"
       >
         <input type="hidden" name="token" value={token} />
         <input type="hidden" name="serviceId" value={service.id} />
@@ -216,15 +217,6 @@ function ServiceModal({
           />
         )}
 
-        <div>
-          <h3 className="text-xl font-medium text-ink">{service.name}</h3>
-          <p className="text-xs text-ink-tertiary mt-1">
-            {describePricingModel(service.pricingModel)} ·{" "}
-            {service.pricingModel === "quote_required"
-              ? "We'll quote a price after you submit."
-              : `${service.currency}`}
-          </p>
-        </div>
 
         {service.descriptionMd && (
           <p className="text-sm text-ink-secondary whitespace-pre-wrap">
@@ -353,47 +345,26 @@ function ServiceModal({
         )}
 
         {state && !state.ok && (
-          <p className="text-xs text-danger">{state.error}</p>
+          <p className="pop-problem">{state.error}</p>
         )}
 
-        <div className="flex items-center gap-3">
+        <div className="pop-foot">
           <button
             type="button"
             onClick={onClose}
-            className="h-11 px-4 rounded-full border border-line-soft text-sm hover:border-line-strong"
+            className="btn btn-secondary"
           >
             Back
           </button>
           <button
             type="submit"
-            className="flex-1 h-11 px-4 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90"
+            className="btn btn-primary"
           >
             Send request
           </button>
         </div>
       </form>
-    </Backdrop>
-  );
-}
-
-function Backdrop({
-  children,
-  onClose,
-}: {
-  children: React.ReactNode;
-  onClose: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-accent/40 backdrop-blur-sm p-3 md:p-6">
-      <div className="w-full max-w-lg" onClick={(e) => e.stopPropagation()}>
-        {children}
-      </div>
-      <button
-        aria-label="Close"
-        onClick={onClose}
-        className="absolute inset-0 -z-10"
-      />
-    </div>
+    </EntityModal>
   );
 }
 
@@ -406,7 +377,7 @@ function Field({
 }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-[11px] uppercase tracking-widest text-ink-tertiary">
+      <span className="field-label">
         {label}
       </span>
       {children}

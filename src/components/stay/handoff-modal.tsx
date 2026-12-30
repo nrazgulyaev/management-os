@@ -1,5 +1,6 @@
 "use client";
 
+import { EntityModal } from "@/components/forms/entity-modal";
 import { useActionState, useState } from "react";
 import {
   submitHandoffAction,
@@ -54,44 +55,39 @@ export function HandoffModal({
   if (!open) return null;
   if (state?.ok) {
     return (
-      <Backdrop onClose={onClose}>
-        <div className="rounded-xl border border-success/40 bg-surface p-6 flex flex-col gap-3">
-          <h3 className="text-lg font-medium text-ink">Sent to our team</h3>
-          <p className="text-sm text-ink-secondary">
-            Reference {state.requestCode}. Our team will follow up shortly.
-            You can track the status on your stay page.
-          </p>
-          <div className="flex items-center gap-3 mt-2">
-            <a
-              href={`/stay/${token}/requests`}
-              className="h-10 px-4 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90 inline-flex items-center"
-            >
-              View my requests
-            </a>
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-xs text-ink-tertiary hover:text-ink underline-offset-4 hover:underline"
-            >
+      <EntityModal
+        open
+        onClose={onClose}
+        title="Sent to our team"
+        description={`Reference ${state.requestCode}. Our team will follow up shortly. You can track the status on your stay page.`}
+        size="sm"
+        question
+      >
+        <div className="pop-form">
+          <div className="pop-foot">
+            <button type="button" onClick={onClose} className="btn btn-secondary">
               Close
             </button>
+            <a href={`/stay/${token}/requests`} className="btn btn-primary">
+              View my requests
+            </a>
           </div>
         </div>
-      </Backdrop>
+      </EntityModal>
     );
   }
   return (
-    <Backdrop onClose={onClose}>
+    <EntityModal
+      open
+      onClose={onClose}
+      title="Send to our team"
+      description="This creates a real request that your concierge can act on. Don't include passwords or codes."
+    >
       <form
         action={dispatch}
-        className="rounded-xl border border-line-soft bg-surface p-6 flex flex-col gap-4 max-h-[90vh] overflow-y-auto"
+        className="pop-form"
       >
         <input type="hidden" name="token" value={token} />
-        <h3 className="text-xl font-medium text-ink">Send to our team</h3>
-        <p className="text-xs text-ink-secondary">
-          The AI is read-only. Submitting this creates a real request your
-          concierge can act on. Don&apos;t include passwords or codes.
-        </p>
 
         <Field label="Type">
           <select
@@ -159,50 +155,26 @@ export function HandoffModal({
         </Field>
 
         {state && !state.ok && (
-          <p className="text-xs text-danger">{state.error}</p>
+          <p className="pop-problem">{state.error}</p>
         )}
 
-        <div className="flex items-center gap-3">
+        <div className="pop-foot">
           <button
             type="button"
             onClick={onClose}
-            className="h-11 px-4 rounded-full border border-line-soft text-sm hover:border-line-strong"
+            className="btn btn-secondary"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="flex-1 h-11 px-4 rounded-full bg-accent text-ink-inverse text-sm font-medium hover:bg-accent/90"
+            className="btn btn-primary"
           >
             Send to team
           </button>
         </div>
       </form>
-    </Backdrop>
-  );
-}
-
-function Backdrop({
-  children,
-  onClose,
-}: {
-  children: React.ReactNode;
-  onClose: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-accent/40 backdrop-blur-sm p-3 md:p-6">
-      <div
-        className="w-full max-w-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {children}
-      </div>
-      <button
-        aria-label="Close"
-        onClick={onClose}
-        className="absolute inset-0 -z-10"
-      />
-    </div>
+    </EntityModal>
   );
 }
 
@@ -215,7 +187,7 @@ function Field({
 }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-[11px] uppercase tracking-widest text-ink-tertiary">
+      <span className="field-label">
         {label}
       </span>
       {children}
