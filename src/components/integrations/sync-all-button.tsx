@@ -25,8 +25,8 @@ export function SyncAllButton() {
       const conflicts = total.reduce((acc, r) => acc + r.conflicts, 0);
       setSummary(
         total.length === 0
-          ? "No active feeds."
-          : `Synced ${total.length} feed${total.length === 1 ? "" : "s"} · ${inserted} new · ${updated} updated · ${conflicts} conflicts.`,
+          ? "No links in use."
+          : `Checked ${total.length} ${total.length === 1 ? "link" : "links"}: ${inserted} new, ${updated} changed, ${conflicts} overlapping.`,
       );
     });
   };
@@ -35,7 +35,7 @@ export function SyncAllButton() {
     <div className="flex items-center gap-3">
       <Button variant="secondary" onClick={onClick} disabled={pending}>
         <RefreshCcw className="w-4 h-4" strokeWidth={1.75} />
-        Sync all feeds
+        Check all now
       </Button>
       {summary && <span className="text-xs text-ink-tertiary">{summary}</span>}
       {error && <span className="text-xs text-danger">{error}</span>}

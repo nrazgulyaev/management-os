@@ -156,11 +156,11 @@ function ConfirmForm({
           onDone();
         });
       }}
-      className="flex flex-col gap-4 px-5 py-5"
+      className="pop-form"
     >
       <p className="text-sm text-ink-secondary leading-relaxed">{body}</p>
       {err && <p className="text-xs text-danger">{err}</p>}
-      <div className="flex gap-2 justify-end">
+      <div className="pop-foot">
         <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
           Cancel
         </Button>

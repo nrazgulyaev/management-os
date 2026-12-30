@@ -180,7 +180,7 @@ test("9.D: row-actions surfaces both Resend + Revoke for invitations", () => {
   assert.match(src, /resendInvitationAction\(/);
   assert.match(src, /revokeAccessAction\(/);
   // Confirm dialogs on destructive ops.
-  assert.match(src, /confirm\(/);
+  assert.match(src, /askConfirm\(/);
 });
 
 // ============================================================================

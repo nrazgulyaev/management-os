@@ -142,7 +142,7 @@ export function TemplateEditor({ initial }: { initial?: TemplateEditorValue }) {
         description="How the sale price is split into separate contracts. Each part can carry its own tax."
         size="xl"
       >
-        <div className="px-5 md:px-6 py-5 flex flex-col gap-5">
+        <div className="pop-form">
           <ErrorBox error={error} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <Field label="Name" required>
@@ -238,7 +238,7 @@ export function TemplateEditor({ initial }: { initial?: TemplateEditorValue }) {
             ) : null}
           </div>
 
-          <div className="flex items-center justify-end gap-3 border-t border-line-soft -mx-5 md:-mx-6 px-5 md:px-6 pt-4">
+          <div className="pop-foot">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={pending}>Cancel</Button>
             <Button type="button" onClick={submit} disabled={pending} data-testid="template-save">
               {pending ? "Saving…" : "Save template"}
@@ -348,7 +348,7 @@ export function SchemeEditor({
         description="When the buyer pays which share of the price. Invoices go out the set number of days before each payment."
         size="xl"
       >
-        <div className="px-5 md:px-6 py-5 flex flex-col gap-5">
+        <div className="pop-form">
           <ErrorBox error={error} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <Field label="Name" required>
@@ -422,7 +422,7 @@ export function SchemeEditor({
             ) : null}
           </div>
 
-          <div className="flex items-center justify-end gap-3 border-t border-line-soft -mx-5 md:-mx-6 px-5 md:px-6 pt-4">
+          <div className="pop-foot">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={pending}>Cancel</Button>
             <Button type="button" onClick={submit} disabled={pending} data-testid="scheme-save">
               {pending ? "Saving…" : "Save scheme"}

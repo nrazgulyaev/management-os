@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -210,8 +211,8 @@ export function CategoryCard({ category, unitTypes }: { category: ClientCategory
             size="sm"
             variant="ghost"
             disabled={pending}
-            onClick={() => {
-              if (confirm(`Archive category "${category.name}"?`)) run(() => archiveSelectionCategory({ categoryId: category.id }));
+            onClick={async () => {
+              if ((await askConfirm(`Archive category "${category.name}"?`, "Archive"))) run(() => archiveSelectionCategory({ categoryId: category.id }));
             }}
           >
             Archive
@@ -271,8 +272,8 @@ export function CategoryCard({ category, unitTypes }: { category: ClientCategory
                     size="sm"
                     variant="ghost"
                     disabled={pending}
-                    onClick={() => {
-                      if (confirm(`Archive option "${o.name}"?`)) run(() => archiveSelectionOption({ optionId: o.id }));
+                    onClick={async () => {
+                      if ((await askConfirm(`Archive option "${o.name}"?`, "Archive"))) run(() => archiveSelectionOption({ optionId: o.id }));
                     }}
                   >
                     Archive

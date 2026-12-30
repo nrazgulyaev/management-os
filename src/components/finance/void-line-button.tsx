@@ -7,6 +7,7 @@
  * (posted → voided) and refreshes.
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { voidLedgerLineAction } from "@/features/finance/actions";
@@ -22,11 +23,9 @@ export function VoidLineButton({
   const [pending, start] = React.useTransition();
   const [err, setErr] = React.useState<string | null>(null);
 
-  function onVoid() {
+  async function onVoid() {
     if (
-      !window.confirm(
-        "Void this posted line? It will be excluded from owner statements. This can't be undone.",
-      )
+      !(await askConfirm("Void this posted line? It will be left out of owner statements. This can't be undone.", "Void line", { danger: true }))
     )
       return;
     setErr(null);

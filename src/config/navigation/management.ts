@@ -52,8 +52,8 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: "/dashboard/availability", label: "Availability" },
       { href: "/dashboard/channels", label: "Channels" },
       { href: "/dashboard/bookings/sync", label: "Channel sync" },
-      { href: "/dashboard/integrations", label: "Calendar feeds", more: true },
-      { href: "/dashboard/integrations/conflicts", label: "Booking conflicts", more: true },
+      { href: "/dashboard/integrations", label: "Calendar links", more: true },
+      { href: "/dashboard/integrations/conflicts", label: "Overlaps", more: true },
     ],
   },
   {

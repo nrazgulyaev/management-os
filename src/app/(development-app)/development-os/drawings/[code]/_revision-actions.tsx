@@ -12,6 +12,7 @@
  * so this is a UX guard, not the authority.
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { transitionDrawingRevision } from "@/lib/development/server/drawings/drawing-actions";
@@ -67,9 +68,9 @@ export function RevisionActions({
     return <span className="text-ink-tertiary text-xs">—</span>;
   }
 
-  function run(to: string) {
+  async function run(to: string) {
     const m = META[to];
-    if (m?.confirm && !confirm(m.confirm)) return;
+    if (m?.confirm && !(await askConfirm(m.confirm, m.label, { danger: m.danger }))) return;
     setErr(null);
     start(async () => {
       try {

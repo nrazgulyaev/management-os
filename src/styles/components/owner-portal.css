@@ -787,59 +787,12 @@
 }
 [data-product] .why-link:hover { text-decoration: underline; }
 
-.why-drawer-overlay {
-  position: fixed; inset: 0;
-  z-index: 60;
-  background: color-mix(in srgb, var(--ink, #14201C) 35%, transparent);
-}
-.why-drawer {
-  position: fixed;
-  top: 0; right: 0; bottom: 0;
-  width: 420px; max-width: calc(100vw - 32px);
-  z-index: 61;
-  background: var(--paper, #FFFCF7);
-  border-left: 1px solid var(--line);
-  padding: 28px 28px 24px;
-  display: flex; flex-direction: column; gap: 14px;
-  overflow-y: auto;
-}
-.why-drawer h3 {
-  margin: 0;
-  font-family: var(--display-font), Georgia, serif;
-  font-weight: 400;
-  font-size: 22px;
-  color: var(--ink, #14201C);
-}
-.why-drawer .why-drawer-lede {
-  margin: 0;
-  font-size: 14.5px;
-  color: var(--ink-2, #2A3934);
-  line-height: 1.55;
-}
-.why-drawer .why-drawer-body p {
-  margin: 0 0 12px;
-  font-size: 13.5px;
-  color: var(--ink-2, #2A3934);
-  line-height: 1.6;
-}
-.why-drawer .why-drawer-example {
-  background: var(--cream-warm, #FAF7F1);
-  border: 1px solid var(--line-soft, #E5DECC);
-  border-radius: 10px;
-  padding: 12px 14px;
-  font-size: 13px;
-  color: var(--ink-2, #2A3934);
-  line-height: 1.55;
-}
-.why-drawer .why-drawer-example .ft {
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--ink-3, #4A5A55);
-  margin-bottom: 4px;
-}
-.why-drawer .why-drawer-close { margin-top: auto; align-self: flex-start; }
+[data-product] .why-drawer { position: fixed; z-index: 61; }
+.why-drawer .why-drawer-lede { margin: 0; font-size: 17px; line-height: 1.5; color: var(--t-ink); }
+.why-drawer .why-drawer-body { margin-top: 18px; }
+.why-drawer .why-drawer-body p { margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: var(--t-ink-2); }
+.why-drawer .why-drawer-example { margin-top: 10px; padding: 18px 20px; border-radius: 18px; background: var(--t-hover); font-size: 15px; line-height: 1.55; color: var(--t-ink-2); }
+.why-drawer .why-drawer-example b { display: block; margin-bottom: 4px; font-weight: 500; color: var(--t-ink); }
 
 /* ---------------------------------------------------------------
  * Phase 2.3 owner-03 — Owner villas primitives

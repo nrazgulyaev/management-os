@@ -1,8 +1,7 @@
 "use client";
 
 import { useTransition, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { selectCls, inputCls } from "@/components/admin/form-shell";
+import { StateDot } from "@/components/dashboard/work-page";
 import { receivePurchaseOrderLineAction } from "@/features/procurement/actions";
 
 interface Option {
@@ -29,13 +28,11 @@ export function ReceiveLineForm({
   const [locationId, setLocationId] = useState(locations[0]?.id ?? "");
 
   if (outstanding <= 0) {
-    return <span className="text-[11px] text-success">Fully received</span>;
+    return <StateDot tone="ok">All here</StateDot>;
   }
   if (locations.length === 0) {
     return (
-      <span className="text-[11px] text-ink-tertiary">
-        Add a storage location first.
-      </span>
+      <small>Add a storage place first.</small>
     );
   }
 
@@ -53,29 +50,30 @@ export function ReceiveLineForm({
   };
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className="took">
       <input
         type="number"
         min={0.001}
         step={0.001}
         value={qty}
         onChange={(e) => setQty(e.target.value)}
-        className={inputCls + " w-24 h-8 text-xs"}
+        aria-label={`How many ${unit} arrived`}
+        className="input"
       />
-      <span className="text-[11px] text-ink-tertiary">{unit}</span>
       <select
         value={locationId}
         onChange={(e) => setLocationId(e.target.value)}
-        className={selectCls + " h-8 text-xs"}
+        aria-label="Where it goes"
+        className="select"
       >
         {locations.map((l) => (
           <option key={l.id} value={l.id}>{l.label}</option>
         ))}
       </select>
-      <Button size="sm" disabled={pending} onClick={submit}>
-        Receive
-      </Button>
-      {error && <span className="text-xs text-danger">{error}</span>}
+      <button type="button" className="btn btn-secondary" disabled={pending} onClick={submit}>
+        {pending ? "Saving…" : "Put in stock"}
+      </button>
+      {error && <small className="text-danger">{error}</small>}
     </div>
   );
 }

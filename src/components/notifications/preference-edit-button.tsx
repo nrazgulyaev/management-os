@@ -43,7 +43,7 @@ export function PreferenceEditButton({ row }: { row: PreferenceFormValues }) {
         title="Edit preference"
         size="lg"
       >
-        <div className="px-4 md:px-5 py-4">
+        <div className="pop-wrap">
           <PreferenceForm
             initial={row}
             onSuccess={handleSuccess}

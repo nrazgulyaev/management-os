@@ -12,7 +12,7 @@ export function CalendarFeedAddButton({
   villas,
   channels,
   cancelHref,
-  label = "Add feed",
+  label = "Add a link",
 }: {
   villas: { id: string; label: string }[];
   channels: { id: string; label: string }[];
@@ -23,7 +23,7 @@ export function CalendarFeedAddButton({
     <ModalFirstAddButton
       label={label}
       modalTitle="Add a calendar feed"
-      modalDescription="iCal/ICS URL from Airbnb, Booking.com, Vrbo, or any external calendar."
+      modalDescription="Paste the calendar address from Airbnb, Booking.com, Vrbo or any other site."
       formComponent={CalendarFeedForm}
       formProps={{ villas, channels, cancelHref }}
       newRouteHref="/dashboard/integrations/calendar-feeds/new"

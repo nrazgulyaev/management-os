@@ -12,6 +12,7 @@
  *   delete is not offered)
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { transitionWorkPackage } from "@/lib/development/server/work-packages/work-package-actions";
@@ -111,8 +112,8 @@ export function ZoneActions({
           type="button"
           className="btn btn-secondary btn-sm"
           disabled={pending}
-          onClick={() => {
-            if (window.confirm("Cancel this work zone? It stays in the catalog as cancelled.")) {
+          onClick={async () => {
+            if ((await askConfirm("Cancel this work zone? It stays in the catalog as cancelled.", "Cancel zone", { danger: true }))) {
               transition("cancelled");
             }
           }}

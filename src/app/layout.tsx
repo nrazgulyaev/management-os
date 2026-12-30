@@ -3,6 +3,7 @@ import { preload } from "react-dom";
 import { headers } from "next/headers";
 import { Analytics } from "@vercel/analytics/next";
 import { CommandPaletteProvider } from "@/components/command-palette-provider";
+import { AskHost } from "@/components/ui/ask";
 import "@/styles/fonts.css";
 import "./globals.css";
 
@@ -100,6 +101,7 @@ export default async function RootLayout({
             hidden. It now lives only in the public + product-landing layouts,
             where the reveal effects actually belong. */}
         <CommandPaletteProvider>{children}</CommandPaletteProvider>
+        <AskHost />
         <Analytics />
       </body>
     </html>

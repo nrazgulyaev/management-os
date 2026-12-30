@@ -105,7 +105,7 @@ export function WebhookModalForm() {
         size="md"
       >
         {generated ? (
-          <div className="px-5 md:px-6 py-5 flex flex-col gap-4">
+          <div className="pop-form">
             <div className="rounded-md border border-warning/30 bg-warning-weak/30 px-4 py-3 text-sm text-ink">
               ⚠️ This is the only time you&rsquo;ll see the signing secret. Save it
               in a secure location before closing this dialog.
@@ -132,12 +132,12 @@ export function WebhookModalForm() {
                 {copied ? "Copied" : "Copy"}
               </Button>
             </div>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-line-soft -mx-5 md:-mx-6 px-5 md:px-6 mt-2">
+            <div className="pop-foot">
               <Button onClick={handleClose}>I&rsquo;ve saved the secret</Button>
             </div>
           </div>
         ) : (
-          <form action={handleSubmit} className="px-5 md:px-6 py-5 flex flex-col gap-5">
+          <form action={handleSubmit} className="pop-form">
             {error && (
               <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
                 {error}
@@ -181,7 +181,7 @@ export function WebhookModalForm() {
             <Field label="Notes">
               <textarea name="notes" rows={2} className={textareaCls} placeholder="Optional" />
             </Field>
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-line-soft -mx-5 md:-mx-6 px-5 md:px-6 pt-4 mt-2">
+            <div className="pop-foot">
               <Button type="button" variant="ghost" onClick={handleClose} disabled={pending}>
                 Cancel
               </Button>

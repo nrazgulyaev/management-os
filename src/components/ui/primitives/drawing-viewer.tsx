@@ -23,6 +23,7 @@
  */
 "use client";
 
+import { askText } from "@/components/ui/ask";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { Ruler, Square, Hash, RotateCcw, StickyNote } from "lucide-react";
@@ -110,7 +111,7 @@ export function DrawingViewer({
     return { x, y };
   }
 
-  function onClick(e: React.MouseEvent<HTMLDivElement>) {
+  async function onClick(e: React.MouseEvent<HTMLDivElement>) {
     if (readOnly) return;
     const pt = imgCoords(e);
     if (!pt) return;
@@ -122,8 +123,7 @@ export function DrawingViewer({
         if (a && b) {
           const px = Math.hypot(b.x - a.x, b.y - a.y);
           const meters = Number(
-            window.prompt("Real-world distance for this line (meters):", "1") ??
-              "0",
+            (await askText("How long is this line?", { label: "Length in metres", value: "1", type: "number", confirmLabel: "Set scale" })) ?? "0",
           );
           if (Number.isFinite(meters) && meters > 0) {
             onScaleSet?.({ pixels: px, meters });
@@ -143,7 +143,7 @@ export function DrawingViewer({
     }
 
     if (tool === "note") {
-      const text = window.prompt("Note text:", "")?.trim();
+      const text = await askText("Add a note", { label: "Note", type: "note", confirmLabel: "Add note" });
       if (text) {
         onStrokeAdd?.({
           id: crypto.randomUUID(),

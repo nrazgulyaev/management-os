@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -13,8 +13,8 @@ import { cn } from "@/lib/utils";
  *   overlay. No external dep (no Radix / Headless UI).
  * - "use client" because we need useRef + useEffect to drive the
  *   imperative dialog API.
- * - Mobile-responsive via Tailwind: full-screen on small screens with
- *   safe scroll, centered card on md+.
+ * - The look comes from styles/components/modal.css, shared with every other
+ *   pop-up window: centred on a computer, a sheet from the bottom on a phone.
  *
  * Pattern (call site):
  *
@@ -36,6 +36,8 @@ export function EntityModal({
   children,
   size = "md",
   hideHeader = false,
+  tools,
+  question = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -44,8 +46,13 @@ export function EntityModal({
   children: React.ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
   hideHeader?: boolean;
+  /** Round buttons beside Close, class "tool". */
+  tools?: React.ReactNode;
+  /** A yes-or-no question: two equal buttons, no Close cross. */
+  question?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   // Contents are drawn on first open and then kept, so a list with a form in
   // every row does not send hundreds of hidden forms to the browser.
   const [opened, setOpened] = useState(open);
@@ -74,55 +81,29 @@ export function EntityModal({
     if (e.target === ref.current) onClose();
   }
 
-  const widthCls = {
-    sm: "max-w-sm",
-    md: "max-w-lg",
-    lg: "max-w-2xl",
-    xl: "max-w-4xl",
-  }[size];
-
   return (
     <dialog
       ref={ref}
       onClick={onBackdropClick}
-      className={cn(
-        // layout
-        "p-0 rounded-3xl bg-canvas border border-line-soft shadow-xl",
-        "w-[calc(100vw-2rem)] max-h-[calc(100vh-4rem)] overflow-hidden",
-        widthCls,
-        // override default <dialog> centering for mobile-friendliness
-        "fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
-        // backdrop
-        "backdrop:bg-ink/40 backdrop:backdrop-blur-sm",
-      )}
-      // Prevent the click-on-content from triggering the backdrop close.
+      className={cn("p-0 rounded-3xl bg-canvas modal", size, question && "confirm")}
+      aria-labelledby={title && !hideHeader ? titleId : undefined}
       data-testid="entity-modal"
     >
-      <div className="flex flex-col max-h-[calc(100vh-4rem)]">
-        {!hideHeader && (title || description) && (
-          <header className="flex items-start justify-between gap-4 px-5 md:px-6 pt-5 pb-4 border-b border-line-soft shrink-0">
-            <div className="min-w-0">
-              {title && (
-                <h2 className="text-base font-medium text-ink truncate">
-                  {title}
-                </h2>
-              )}
-              {description && (
-                <p className="text-sm text-ink-secondary mt-1">{description}</p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 -m-1.5 rounded-sm text-ink-tertiary hover:text-ink hover:bg-muted transition-colors shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center"
-              aria-label="Close"
-            >
-              <X className="w-4 h-4" strokeWidth={1.75} />
+      {!hideHeader && (title || description) && (
+        <header className="modal-head">
+          <div className="body">
+            {title && <h2 id={titleId}>{title}</h2>}
+            {description && <p className="sub">{description}</p>}
+          </div>
+          <div className="tools" hidden={question}>
+            {tools}
+            <button type="button" onClick={onClose} className="close min-h-[44px] min-w-[44px]" aria-label="Close">
+              <X strokeWidth={1.75} aria-hidden />
             </button>
-          </header>
-        )}
-        <div className="overflow-y-auto px-1 md:px-2 py-1">{opened ? children : null}</div>
-      </div>
+          </div>
+        </header>
+      )}
+      <div className="modal-body flow">{opened ? children : null}</div>
     </dialog>
   );
 }

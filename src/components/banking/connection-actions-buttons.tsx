@@ -4,6 +4,7 @@
  * Stage 7.F.B.3 — Banking connection detail-page action buttons.
  */
 
+import { askConfirm, askText } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -60,10 +61,10 @@ export function BankConnectionActions({
     });
   };
 
-  const runSync = () => {
+  const runSync = async () => {
     setMessage(null);
     if (
-      !confirm("Pull transactions now? Cron normally runs at the configured cadence.")
+      !(await askConfirm("Load bank transactions now? They also load by themselves on schedule.", "Update now"))
     ) {
       return;
     }
@@ -81,9 +82,9 @@ export function BankConnectionActions({
     });
   };
 
-  const runDisconnect = () => {
+  const runDisconnect = async () => {
     setMessage(null);
-    const reason = window.prompt("Disconnect this bank connection? Optional reason:", "");
+    const reason = await askText("Disconnect this bank connection?", { label: "Reason, if you want to give one", type: "note", min: 0, confirmLabel: "Disconnect", danger: true });
     if (reason === null) return;
     startTransition(async () => {
       const r = await disconnectBankConnectionAction({

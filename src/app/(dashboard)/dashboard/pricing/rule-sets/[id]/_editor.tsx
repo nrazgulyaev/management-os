@@ -14,6 +14,7 @@
  * (archive is one-way), so rows render a status badge instead of a toggle.
  */
 
+import { askBeforeSubmit } from "@/components/ui/ask";
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -85,11 +86,7 @@ export function ArchiveRuleButton({
   return (
     <form
       action={dispatch}
-      onSubmit={(e) => {
-        if (!window.confirm("Archive this rule? It stops applying immediately.")) {
-          e.preventDefault();
-        }
-      }}
+      onSubmit={(e) => askBeforeSubmit(e, "Archive this rule? It stops applying at once.", "Archive")}
       className="inline-flex"
     >
       <input type="hidden" name="ruleType" value={ruleType} />
@@ -157,15 +154,7 @@ export function RuleSetLifecycle({
       {status !== "archived" && (
         <form
           action={archiveDispatch}
-          onSubmit={(e) => {
-            if (
-              !window.confirm(
-                "Archive this rule set? It stops driving prices and cannot be re-activated from the UI.",
-              )
-            ) {
-              e.preventDefault();
-            }
-          }}
+          onSubmit={(e) => askBeforeSubmit(e, "Archive this rule set? It stops driving prices and cannot be switched on again.", "Archive", { danger: true })}
           className="inline-flex"
         >
           <input type="hidden" name="id" value={id} />

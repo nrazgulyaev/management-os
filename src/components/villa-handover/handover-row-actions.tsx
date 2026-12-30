@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm, askText } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import {
   acceptHandoverAction,
@@ -16,8 +17,8 @@ export function CancelHandoverButton({ id }: { id: string }) {
         type="button"
         className="btn btn-ghost btn-sm"
         disabled={pending}
-        onClick={() => {
-          if (!confirm("Cancel this handover?")) return;
+        onClick={async () => {
+          if (!(await askConfirm("Cancel this handover?", "Cancel handover", { danger: true }))) return;
           start(async () => {
             const r = await cancelHandoverAction(id);
             if (!r.ok) setErr(r.error);
@@ -94,8 +95,10 @@ export function AcceptHandoverForm({
         type="button"
         className="btn btn-ghost btn-sm"
         disabled={pending}
-        onClick={() => {
-          const note = prompt("Reason for declining (optional)") ?? undefined;
+        onClick={async () => {
+          const answer = await askText("Decline this handover?", { label: "Reason, if you want to give one", type: "note", min: 0, confirmLabel: "Decline", danger: true });
+          if (answer === null) return;
+          const note = answer || undefined;
           start(async () => {
             const r = await declineHandoverAction({ id, note });
             if (!r.ok) setMsg({ ok: false, text: r.error });
