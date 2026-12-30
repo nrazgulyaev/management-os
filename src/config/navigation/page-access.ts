@@ -65,6 +65,7 @@ export const PAGE_RULES: readonly PageRule[] = [
   { prefix: "/dashboard/audit", key: "audit" },
   { prefix: "/dashboard/security", key: "security" },
   { prefix: "/dashboard/system", key: "system" },
+  { prefix: "/dashboard/billing", key: "billing.read" },
   { prefix: "/dashboard/setup", key: "users.write" },
   { prefix: "/dashboard/settings", key: "users" },
   { prefix: "/dashboard/settings/integrations", key: "integrations" },
