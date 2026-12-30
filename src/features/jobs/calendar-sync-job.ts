@@ -8,8 +8,25 @@ import { isFeedDue } from "@/features/integrations/calendar-sync/sync-policy";
 import { recordAuditEvent } from "@/features/audit/services";
 import type { JobOutcome, JobRunHandle } from "./runner";
 
+const AT_ONCE = 6;
+
 export interface CalendarSyncJobOptions {
   respectFeedInterval?: boolean;
+}
+
+/** Cheap check for the job route. Without a database the job itself reports the trouble. */
+export async function hasCalendarFeedDue(): Promise<boolean> {
+  const db = getDb();
+  if (!db) return true;
+  const feeds = await db
+    .select({
+      status: channelCalendarFeeds.status,
+      lastSuccessAt: channelCalendarFeeds.lastSuccessAt,
+      lastSyncedAt: channelCalendarFeeds.lastSyncedAt,
+      syncIntervalMinutes: channelCalendarFeeds.syncIntervalMinutes,
+    })
+    .from(channelCalendarFeeds);
+  return feeds.some((f) => isFeedDue(f, new Date()));
 }
 
 /**
@@ -50,18 +67,11 @@ export async function runCalendarSyncJob(
   let conflictsCreated = 0;
   const errors: { feedId: string; error: string }[] = [];
 
-  for (const feed of feeds) {
-    feedsChecked++;
-    if (!isFeedDue(feed, new Date(now), respectInterval)) {
-      feedsSkipped++;
-      await handle.event("info", `Skipping feed ${feed.feedName} (not due)`, {
-        feedId: feed.id,
-        status: feed.status,
-        syncIntervalMinutes: feed.syncIntervalMinutes,
-      });
-      continue;
-    }
+  const due = feeds.filter((f) => isFeedDue(f, new Date(now), respectInterval));
+  feedsChecked = feeds.length;
+  feedsSkipped = feeds.length - due.length;
 
+  const one = async (feed: (typeof feeds)[number]) => {
     try {
       const result = await syncCalendarFeed(feed.id);
       if (result.error) {
@@ -70,19 +80,22 @@ export async function runCalendarSyncJob(
         await handle.event("error", `Feed ${feed.feedName} failed: ${result.error}`, {
           feedId: feed.id,
         });
-        continue;
+        return;
       }
       feedsSynced++;
       eventsUpserted += result.inserted + result.updated;
       conflictsCreated += result.conflicts;
-      await handle.event("info", `Synced feed ${feed.feedName}`, {
-        feedId: feed.id,
-        fetched: result.fetched,
-        inserted: result.inserted,
-        updated: result.updated,
-        cancelled: result.cancelled,
-        conflicts: result.conflicts,
-      });
+      // Runs every few minutes: only what changed is worth a line.
+      if (result.inserted + result.updated + result.cancelled + result.conflicts > 0) {
+        await handle.event("info", `Synced feed ${feed.feedName}`, {
+          feedId: feed.id,
+          fetched: result.fetched,
+          inserted: result.inserted,
+          updated: result.updated,
+          cancelled: result.cancelled,
+          conflicts: result.conflicts,
+        });
+      }
     } catch (e) {
       feedsFailed++;
       const message = e instanceof Error ? e.message : "unknown error";
@@ -91,7 +104,14 @@ export async function runCalendarSyncJob(
         feedId: feed.id,
       });
     }
-  }
+  };
+  // Several at once: one slow platform must not hold up the other villas.
+  const queue = [...due];
+  await Promise.all(
+    Array.from({ length: Math.min(AT_ONCE, queue.length) }, async () => {
+      for (let f = queue.shift(); f; f = queue.shift()) await one(f);
+    }),
+  );
 
   await recordAuditEvent({
     actorUserId: null,

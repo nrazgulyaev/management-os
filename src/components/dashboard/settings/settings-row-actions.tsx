@@ -146,7 +146,7 @@ function fieldsFor(kind: SettingsEntityKind): EntityFormField<Record<string, unk
       name: "syncIntervalMinutes",
       label: "Sync interval (minutes)",
       type: "number",
-      helper: "15-1440 minutes. Default 180 (3h).",
+      helper: "5-1440 minutes. Default 5.",
     },
   ];
 }
