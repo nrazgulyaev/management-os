@@ -1,151 +1,99 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { Kpi } from "@/components/dashboard/primitives";
-import {
-  getTransparencyHubMetrics,
-  listTransparencyStatementRows,
-} from "@/features/statement-transparency/services";
-import { RebuildAllTransparencyButton } from "@/components/finance/transparency-buttons";
-import { TransparencyStatusBadge } from "@/components/finance/transparency-status-badge";
+import { FigureStrip, StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { CheckAll } from "@/components/finance/check-buttons";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { checkWords } from "@/features/statement-transparency/check-words";
+import { listTransparencyStatementRows, type AdminTransparencyStatementRow } from "@/features/statement-transparency/services";
+import { stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Statement transparency" };
+export const metadata = { title: "Statement checks" };
 export const dynamic = "force-dynamic";
 
-export default async function TransparencyHub() {
-  const [metrics, rows] = await Promise.all([
-    getTransparencyHubMetrics(),
-    listTransparencyStatementRows({ limit: 12 }),
-  ]);
+const SHOWN = 30;
+
+function Rows({ rows, photos }: { rows: AdminTransparencyStatementRow[]; photos: Record<string, string> }) {
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/finance">Finance</Link> /{" "}
-            <span>Transparency</span>
+    <ul className="stays checks">
+      {rows.map((r) => (
+        <li key={r.id}>
+          <VillaThumb url={photos[r.villaId ?? ""]} code={r.villaCode ?? "All"} />
+          <div className="who">
+            <Link href={`/dashboard/finance/transparency/statements/${r.id}`}>{r.ownerLabel ?? r.statementCode}</Link>
+            <small>{[r.periodLabel, r.villaCode].filter(Boolean).join(", ")}</small>
           </div>
-          <h1>Statement transparency</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Owner-safe statement breakdowns, source traceability, and
-            reconciliation warnings. Mutations live in the rebuild action —
-            accounting rows are never touched.
-          </p>
-        </div>
-        <div className="actions">
-          <RebuildAllTransparencyButton />
-        </div>
-      </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi label="Total statements" value={String(metrics.totalStatements)} />
-        <Kpi
-          label="Transparency-snapshotted"
-          value={String(metrics.statementsWithSnapshot)}
-        />
-        <Kpi
-          label="Open warnings"
-          value={String(metrics.openWarningTotal)}
-          tone={metrics.openWarningTotal > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Critical warnings"
-          value={String(metrics.criticalWarningTotal)}
-          tone={metrics.criticalWarningTotal > 0 ? "accent" : undefined}
-        />
-      </div>
-      <p className="text-xs text-ink-tertiary">
-        Last rebuild:{" "}
-        {metrics.lastRebuildAt
-          ? metrics.lastRebuildAt.slice(0, 16).replace("T", " ")
-          : "never"}
-        .
-      </p>
-      <div>
-        <h2 className="section-title">Manage</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <Card
-            href="/dashboard/finance/transparency/statements"
-            title="Statements"
-            detail="Per-statement transparency status + rebuild"
-          />
-          <Card
-            href="/dashboard/finance/transparency/warnings"
-            title="Warnings"
-            detail={`${metrics.openWarningTotal} open`}
-          />
-          <Card
-            href="/dashboard/finance/transparency/rebuild"
-            title="Manual rebuild"
-            detail="Rebuild a statement / owner / window"
-          />
-        </div>
-      </div>
-      <div>
-        <h2 className="section-title">Recent</h2>
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Statement</th>
-              <th scope="col">Status</th>
-              <th scope="col">Reconciliation</th>
-              <th scope="col" className="num">Groups</th>
-              <th scope="col">Warnings</th>
-              <th scope="col">Snapshot</th>
-              <th scope="col"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td className="mono text-[12px]">{r.statementCode}</td>
-                <td className="text-[12px] capitalize">{humanize(r.status)}</td>
-                <td>
-                  <TransparencyStatusBadge status={r.reconciliationStatus} />
-                </td>
-                <td className="num text-[12px]">{r.groupCount}</td>
-                <td className="text-[12px]">
-                  {r.openWarningCount}
-                  {r.criticalCount > 0 && (
-                    <span className="text-danger ml-1">
-                      ({r.criticalCount} critical)
-                    </span>
-                  )}
-                </td>
-                <td className="text-[12px]">
-                  {r.hasExplanationSnapshot ? "✓" : "—"}
-                </td>
-                <td className="text-right">
-                  <Link
-                    href={`/dashboard/finance/transparency/statements/${r.id}`}
-                    className="text-[12px] text-ink hover:text-terra"
-                  >
-                    Open
-                  </Link>
-                </td>
-              </tr>
+          <span className="said">
+            {r.openTypes.slice(0, 2).map((t) => (
+              <span key={t}>{checkWords(t).title}</span>
             ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+            {r.openTypes.length > 2 && <span>and more</span>}
+          </span>
+          {r.openWarningCount > 0 ? (
+            <StateDot tone={r.criticalCount > 0 ? "danger" : "warn"}>{r.openWarningCount} to look at</StateDot>
+          ) : r.hasExplanationSnapshot ? (
+            <StateDot tone="ok">All clear</StateDot>
+          ) : (
+            <StateDot tone="quiet">Not checked yet</StateDot>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
-function Card({
-  href,
-  title,
-  detail,
-}: {
-  href: string;
-  title: string;
-  detail: string;
-}) {
+export default async function StatementChecksPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
+  const [{ all }, me, found] = await Promise.all([searchParams, getCurrentUserContext(), listTransparencyStatementRows({ limit: 400 })]);
+  const rows = found.filter((r) => r.status !== "voided");
+  const canCheck = hasPermission(me, "statement_transparency.manage");
+  const open = rows.filter((r) => r.openWarningCount > 0).sort((a, b) => b.criticalCount - a.criticalCount);
+  const rest = rows.filter((r) => r.openWarningCount === 0);
+  const clear = rest.filter((r) => r.hasExplanationSnapshot).length;
+  const last = rows.map((r) => r.lastGeneratedAt).filter((d): d is string => d !== null).sort().at(-1);
+  const shown = all ? rest : rest.slice(0, SHOWN);
+  const photos = await getVillaHeroUrls([...new Set([...open, ...shown].flatMap((r) => r.villaId ?? []))]).catch((): Record<string, string> => ({}));
+  const questions = open.reduce((n, r) => n + r.openWarningCount, 0);
+
   return (
-    <Link
-      href={href}
-      className="rounded-md border border-line-soft bg-surface p-4 hover:border-line-strong"
-    >
-      <div className="text-sm text-ink font-medium">{title}</div>
-      <div className="text-xs text-ink-tertiary mt-1">{detail}</div>
-    </Link>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/finance", label: "Finance" }}
+        title="Statement checks"
+        lead="Every statement is checked each day: is all income and every cost of the month in it, and can each line be explained to the owner."
+        actions={canCheck && rows.length > 0 && <CheckAll />}
+      />
+      {rows.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="No statements yet" actions={<Link href="/dashboard/finance/statements" className="btn btn-primary">Go to statements</Link>}>
+          Make the first owner statement, and it is checked here by itself.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Statements without questions", value: `${clear} of ${rows.length}`, share: clear / rows.length, sub: last ? `Last checked ${stayMoment(new Date(last))}` : "Not checked yet" }}
+            rest={[
+              { label: "To look at", value: open.length, sub: questions === 1 ? "1 question" : `${questions} questions`, tone: open.length > 0 ? "warn" : undefined },
+              { label: "Serious", value: open.filter((r) => r.criticalCount > 0).length, sub: "Sort these out before you send", tone: open.some((r) => r.criticalCount > 0) ? "danger" : undefined },
+            ]}
+          />
+          {open.length > 0 && (
+            <WorkCard title="To look at" count={open.length}>
+              <Rows rows={open} photos={photos} />
+            </WorkCard>
+          )}
+          {rest.length > 0 && (
+            <WorkCard title={open.length > 0 ? "The others" : "All statements"} count={rest.length}>
+              <Rows rows={shown} photos={photos} />
+              {shown.length < rest.length && (
+                <p className="work-more">
+                  {shown.length} of {rest.length}
+                  <Link href="?all=1" scroll={false} className="btn btn-secondary btn-sm">
+                    Show all
+                  </Link>
+                </p>
+              )}
+            </WorkCard>
+          )}
+        </>
+      )}
+    </div>
   );
 }

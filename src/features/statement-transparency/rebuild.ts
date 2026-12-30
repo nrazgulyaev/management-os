@@ -110,6 +110,11 @@ export async function rebuildStatementTransparency(
     .map((l) => l.sourceId as string);
 
   const ctx = await loadClassificationContext(revenueSourceIds);
+  // Statements made from bookings point at the booking itself.
+  await addBookingChannels(
+    ctx,
+    lines.filter((l) => l.lineType === "revenue" && l.sourceTable === "bookings" && l.sourceId !== null).map((l) => l.sourceId as string),
+  );
 
   const lineInputs: StatementLineInput[] = lines.map((l) => ({
     id: l.id,
@@ -305,17 +310,19 @@ export interface BulkRebuildOpts {
   /** Period end ≥ today − N days. */
   withinDays?: number;
   /** Statement statuses to rebuild. */
-  statuses?: ("draft" | "issued" | "approved" | "paid" | "voided")[];
+  statuses?: ("draft" | "issued" | "sent" | "approved" | "disputed" | "paid" | "voided")[];
 }
 
 const DEFAULT_BULK: Required<BulkRebuildOpts> = {
   withinDays: 120,
-  statuses: ["draft", "issued", "approved"],
+  statuses: ["draft", "issued", "sent", "approved", "disputed"],
 };
 
 export async function rebuildAllStatementTransparency(
   opts: BulkRebuildOpts = {},
   actorUserId: string | null = null,
+  /** Given when a person asks: only the statements of their company. The nightly job takes all. */
+  organizationId: string | null = null,
 ): Promise<{
   statementsProcessed: number;
   totalGroupsInserted: number;
@@ -348,13 +355,14 @@ export async function rebuildAllStatementTransparency(
         and(
           inArray(ownerStatements.periodId, periodIds),
           inArray(ownerStatements.status, merged.statuses),
+          organizationId ? eq(ownerStatements.organizationId, organizationId) : undefined,
         ),
       );
   }
   let totalGroupsInserted = 0;
   let totalWarningsInserted = 0;
   for (const s of stmts) {
-    const out = await rebuildStatementTransparency(s.id, actorUserId);
+    const out = await rebuildStatementTransparency(s.id, actorUserId, organizationId);
     totalGroupsInserted += out.groupsInserted;
     totalWarningsInserted += out.warningsInserted;
   }
@@ -365,38 +373,25 @@ export async function rebuildAllStatementTransparency(
   };
 }
 
-export async function rebuildStatementTransparencyForOwner(
-  ownerId: string,
-  actorUserId: string | null = null,
-  /**
-   * TENANCY (write-flow IDOR): caller org. When provided, only this org's
-   * statements for the owner are rebuilt, and the org is threaded into each
-   * per-statement rebuild. Null preserves legacy/cron behavior.
-   */
-  organizationId: string | null = null,
-): Promise<{ statementsProcessed: number }> {
-  const db = getDb();
-  if (!db) return { statementsProcessed: 0 };
-  const stmts = await db
-    .select({ id: ownerStatements.id })
-    .from(ownerStatements)
-    .where(
-      organizationId
-        ? and(
-            eq(ownerStatements.ownerId, ownerId),
-            eq(ownerStatements.organizationId, organizationId),
-          )
-        : eq(ownerStatements.ownerId, ownerId),
-    );
-  for (const s of stmts) {
-    await rebuildStatementTransparency(s.id, actorUserId, organizationId);
-  }
-  return { statementsProcessed: stmts.length };
-}
-
 // -----------------------------------------------------------------------------
 // Source context loaders
 // -----------------------------------------------------------------------------
+
+/** Where each booking came from: our own site or no channel at all counts as direct. */
+async function addBookingChannels(ctx: ClassificationContext, bookingIds: string[]): Promise<void> {
+  const db = getDb();
+  if (!db || bookingIds.length === 0) return;
+  const rows = await db
+    .select({ id: bookings.id, channel: bookingChannels.key })
+    .from(bookings)
+    .leftJoin(bookingChannels, eq(bookingChannels.id, bookings.channelId))
+    .where(inArray(bookings.id, bookingIds));
+  for (const r of rows) {
+    ctx.channelKey![r.id] = r.channel;
+    if (r.channel === null || r.channel === "direct") ctx.directBookingSourceIds!.add(r.id);
+    else ctx.revenueSource![r.id] = "booking_channel";
+  }
+}
 
 async function loadClassificationContext(
   revenueLineIds: ReadonlyArray<string>,

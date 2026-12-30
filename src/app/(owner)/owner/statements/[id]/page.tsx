@@ -179,14 +179,13 @@ export default async function OwnerStatementDetail({
               groupDescription: g.groupDescription?.replaceAll("through Arconique", `through ${brandName}`) ?? null,
             }))}
           groupLines={groupLines}
-          audience="owner"
         />
         {warnings.length > 0 && (
           <section className="flex flex-col gap-3">
             <h2 className="text-display text-[20px] font-medium text-ink">
               Items needing your attention
             </h2>
-            <StatementWarningList warnings={warnings} audience="owner" />
+            <StatementWarningList warnings={warnings} />
           </section>
         )}
         <StatementLinkedActivity rows={linkedActivity} />

@@ -1,28 +1,17 @@
-import Link from "next/link";
-import { DbStatusNotice } from "@/components/admin/db-status";
-import { PayoutBatchForm } from "./form";
+import { WorkCard, WorkHead } from "@/components/dashboard/work-page";
+import { PayoutBatchForm } from "@/components/finance/payout-batch-add-button";
+import { baliDate } from "@/lib/stay-dates";
 
-export const metadata = { title: "New payout batch" };
+export const metadata = { title: "New batch of payouts" };
 export const dynamic = "force-dynamic";
 
 export default function NewPayoutBatchPage() {
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/finance">Finance</Link> /{" "}
-            <Link href="/dashboard/finance/payouts">Payouts</Link> /{" "}
-            <span>New batch</span>
-          </div>
-          <h1>New payout batch</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            A batch groups payouts. You can also create payouts now and add them to a batch later.
-          </p>
-        </div>
-      </div>
-      <DbStatusNotice />
-      <PayoutBatchForm />
+    <div className="work sheet-form">
+      <WorkHead crumb={{ href: "/dashboard/finance/payouts", label: "Payouts to owners" }} title="New batch of payouts" lead="Payouts to several owners that you approve and pay together." />
+      <WorkCard title="The batch">
+        <PayoutBatchForm month={baliDate().slice(0, 7)} />
+      </WorkCard>
     </div>
   );
 }

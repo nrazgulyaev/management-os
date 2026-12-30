@@ -1,103 +1,151 @@
-import { notFound } from "next/navigation";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FigureStrip, StateDot, WorkCard, WorkHead } from "@/components/dashboard/work-page";
+import { StatementPart } from "@/components/finance/admin-source-trace-card";
+import { CheckOne, CloseQuestion } from "@/components/finance/check-buttons";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { generateStatementExplanation } from "@/features/finance/explanation";
 import { getOwnerStatementById, listStatementLines } from "@/features/finance/services";
-import { mapPoolAll } from "@/lib/db/map-pool";
+import { checkWords } from "@/features/statement-transparency/check-words";
 import {
   getStatementExplanationSnapshot,
-  getStatementReconciliationStatus,
   listStatementReconciliationWarnings,
   listStatementSourceGroupLines,
   listStatementSourceGroups,
 } from "@/features/statement-transparency/services";
-import { StatementSourceBreakdown } from "@/components/finance/statement-source-breakdown";
-import { StatementWarningList } from "@/components/finance/statement-warning-list";
-import { StatementExplanationCard } from "@/components/finance/statement-explanation-card";
-import { AdminSourceTraceCard } from "@/components/finance/admin-source-trace-card";
-import { TransparencyStatusBadge } from "@/components/finance/transparency-status-badge";
-import { RebuildStatementButton } from "@/components/finance/transparency-buttons";
-import { generateStatementExplanation } from "@/features/finance/explanation";
+import { mapPoolAll } from "@/lib/db/map-pool";
+import { formatMoneyMinor } from "@/lib/money";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Statement transparency · detail" };
+export const metadata = { title: "Statement check" };
 export const dynamic = "force-dynamic";
 
-export default async function TransparencyStatementDetail({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+const CLOSED: Record<string, string> = { resolved: "Put right", dismissed: "It is fine" };
+
+export default async function StatementCheckPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
-  const statement = await getOwnerStatementById(id);
+  const [statement, me] = await Promise.all([getOwnerStatementById(id), getCurrentUserContext()]);
   if (!statement) notFound();
-  const [groups, groupLines, snapshot, allWarnings, recon, lines] =
-    await mapPoolAll([
+  const [groups, links, snapshot, warnings, lines] = await mapPoolAll(
+    [
       () => listStatementSourceGroups(id),
       () => listStatementSourceGroupLines(id),
       () => getStatementExplanationSnapshot(id),
       () => listStatementReconciliationWarnings(id),
-      () => getStatementReconciliationStatus(id),
       () => listStatementLines(id),
-    ] as const, 4);
-  const fallbackExplanation = generateStatementExplanation(statement, lines);
+    ] as const,
+    4,
+  );
+  const canCheck = hasPermission(me, "statement_transparency.manage");
+  const canClose = hasPermission(me, "statement_reconciliation.manage");
+  const open = warnings.filter((w) => !(w.status in CLOSED));
+  const closed = warnings.filter((w) => w.status in CLOSED);
+  const plain = generateStatementExplanation(statement, lines);
+  const points = Array.isArray(snapshot?.bulletPoints) ? (snapshot.bulletPoints as string[]) : plain.bullets;
+  const byId = new Map(lines.map((l) => [l.id, l]));
+  const lineOf = (w: (typeof warnings)[number]) => (w.sourceTable === "statement_lines" && w.sourceId ? byId.get(w.sourceId) : undefined);
+  const money = (minor: bigint) => formatMoneyMinor(minor, statement.currency, { compact: true });
+
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/finance">Finance</Link> /{" "}
-            <Link href="/dashboard/finance/transparency">Transparency</Link> /{" "}
-            <Link href="/dashboard/finance/transparency/statements">
-              Statements
-            </Link>{" "}
-            / <span>{statement.statementCode}</span>
-          </div>
-          <h1>{`${statement.periodLabel} · ${statement.statementCode}`}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`${statement.ownerName} · ${statement.managementModel}`}
-          </p>
-        </div>
-        <div className="actions">
-          <div className="flex items-center gap-2">
-            <TransparencyStatusBadge status={recon.status} />
-            <RebuildStatementButton statementId={id} />
-            {/* The owner-portal route only resolves for the owner themself (and
-                never for drafts), so staff got a 404 here. The statement PDF is
-                exactly what the owner receives and is staff-accessible. */}
-            <a
-              href={`/dashboard/finance/statements/${id}/pdf`}
-              className="btn btn-secondary btn-sm"
-            >
-              Owner PDF
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/finance/transparency", label: "Statement checks" }}
+        title={`${statement.ownerName}, ${statement.periodLabel}`}
+        lead={snapshot?.generatedAt ? `Checked ${stayMoment(snapshot.generatedAt)}. The check only reads: it changes nothing in the statement.` : "Not checked yet."}
+        actions={
+          <>
+            <Link href={`/dashboard/finance/statements/${id}`} className="btn btn-secondary btn-sm">
+              Open the statement
+            </Link>
+            <a href={`/dashboard/finance/statements/${id}/pdf`} className="btn btn-secondary btn-sm">
+              PDF for the owner
             </a>
-          </div>
-        </div>
-      </div>
-      <StatementExplanationCard
-        snapshot={snapshot}
-        fallbackHeadline={fallbackExplanation.headline}
-        fallbackBullets={fallbackExplanation.bullets}
+            {canCheck && <CheckOne statementId={id} />}
+          </>
+        }
       />
-      <div>
-        <h2 className="section-title">Source groups</h2>
-        <p className="text-[13px] text-ink-3 mb-3 max-w-[680px]">
-          The same breakdown the owner sees in their statement.
-        </p>
-        <StatementSourceBreakdown
-          groups={groups}
-          groupLines={groupLines}
-          audience="internal"
-        />
+      <FigureStrip
+        lead={{ label: "For the owner", value: money(statement.netPayoutMinor), sub: `${lines.length === 1 ? "1 line" : `${lines.length} lines`} in the statement` }}
+        rest={[
+          { label: "Income", value: money(statement.grossRevenueMinor) },
+          { label: "Questions", value: open.length, sub: open.length > 0 ? "Sort them out before you send" : "Nothing to look at", tone: open.some((w) => w.severity === "critical") ? "danger" : open.length > 0 ? "warn" : undefined },
+        ]}
+      />
+
+      {open.length > 0 && (
+        <WorkCard title="To look at" count={open.length}>
+          <ul className="stays questions">
+            {open.map((w) => {
+              const words = checkWords(w.warningType);
+              const line = lineOf(w);
+              return (
+                <li key={w.id}>
+                  <div className="who">
+                    <b>{words.title}</b>
+                    {line && (
+                      <small>
+                        {line.description}, {formatMoneyMinor(line.amountMinor, line.currency)}
+                      </small>
+                    )}
+                  </div>
+                  <p>{words.text}</p>
+                  {canClose && (
+                    <div className="do">
+                      <CloseQuestion warningId={w.id} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </WorkCard>
+      )}
+
+      <div className="work-main">
+        <WorkCard title="What the total is made of" note="Open a part to see its lines and where each one comes from.">
+          {groups.length === 0 ? (
+            <p className="case-none">Check the statement first, and its parts appear here.</p>
+          ) : (
+            <div className="stmt-parts">
+              {groups.map((g) => (
+                <StatementPart key={g.id} group={g} links={links.filter((l) => l.statementSourceGroupId === g.id)} lines={byId} />
+              ))}
+            </div>
+          )}
+        </WorkCard>
+        <WorkCard title="What the owner reads">
+          <div className="stmt-told">
+            <h3>{snapshot?.headline ?? plain.headline}</h3>
+            <ul>
+              {points.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+            {snapshot?.payoutExplanation && !points.includes(snapshot.payoutExplanation) && <p>{snapshot.payoutExplanation}</p>}
+          </div>
+        </WorkCard>
       </div>
-      <AdminSourceTraceCard groupLines={groupLines} />
-      <div>
-        <h2 className="section-title">Warnings</h2>
-        <p className="text-[13px] text-ink-3 mb-3 max-w-[680px]">
-          {`${allWarnings.length} total · ${recon.open} open`} · All warnings
-          (open / acknowledged / resolved / dismissed).
-        </p>
-        <StatementWarningList warnings={allWarnings} audience="internal" />
-      </div>
+
+      {closed.length > 0 && (
+        <details className="work-group">
+          <summary>
+            Closed questions <span>{closed.length}</span>
+          </summary>
+          <ul className="money-lines">
+            {closed.map((w) => (
+              <li key={w.id}>
+                <div>
+                  <b>{checkWords(w.warningType).title}</b>
+                  {lineOf(w) && <small>{lineOf(w)!.description}</small>}
+                </div>
+                <StateDot tone="quiet">{CLOSED[w.status]}</StateDot>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

@@ -130,7 +130,7 @@ export default async function OperationTaskDetail({
             </WorkCard>
           )}
           {canLogMaterial && (
-            <WorkCard title="Materials" count={materialUsage.length || undefined} aside={canBridge && materialUsage.length > 0 && <BridgeForTaskButton taskId={task.id} />}>
+            <WorkCard title="Materials" count={materialUsage.length || undefined} aside={canBridge && materialUsage.some((u) => u.waitsForCosts) && <BridgeForTaskButton taskId={task.id} />}>
               {materialUsage.length === 0 ? (
                 <p className="case-none">Nothing was taken from stock for this task.</p>
               ) : (

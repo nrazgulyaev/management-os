@@ -2,6 +2,7 @@
 
 import { showDate } from "@/lib/display";
 import * as React from "react";
+import { askConfirm } from "@/components/ui/ask";
 import { useRouter } from "next/navigation";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import {
@@ -49,12 +50,12 @@ function useRun() {
 
 const Problem = ({ text }: { text: string | null }) =>
   text ? (
-    <p role="alert" className="text-[13px] text-danger my-2 [overflow-wrap:anywhere]">
+    <p role="alert" className="fin-problem">
       {text}
     </p>
   ) : null;
 
-export function RunButton({ kind, id, label, primary }: { kind: "close" | "recheck" | "remove" | "restore"; id: string; label: string; primary?: boolean }) {
+export function RunButton({ kind, id, label, primary, sure }: { kind: "close" | "recheck" | "remove" | "restore"; id: string; label: string; primary?: boolean; sure?: string }) {
   const { busy, error, run } = useRun();
   const work = {
     close: () => closePayoutAction({ payoutId: id }),
@@ -63,9 +64,9 @@ export function RunButton({ kind, id, label, primary }: { kind: "close" | "reche
     restore: () => waiveExpectedPayoutAction({ bookingId: id, reason: "" }),
   }[kind];
   return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <button type="button" className={`btn btn-sm ${primary ? "btn-accent" : "btn-ghost"}`} disabled={busy} onClick={() => run(work)}>
-        {label}
+    <span className="fin-act">
+      <button type="button" className={`btn btn-sm ${primary ? "btn-primary" : "btn-secondary"}`} disabled={busy} onClick={async () => (!sure || (await askConfirm(sure, label))) && run(work)}>
+        {busy ? "One moment…" : label}
       </button>
       <Problem text={error} />
     </span>
@@ -146,14 +147,14 @@ export function UploadReportButton({ saved }: { saved: Partial<Record<Platform, 
 
   return (
     <>
-      <button type="button" className="btn btn-accent btn-sm" data-testid="payout-upload-trigger" onClick={() => { reset(); setOpen(true); }}>
+      <button type="button" className="btn btn-primary" data-testid="payout-upload-trigger" onClick={() => { reset(); setOpen(true); }}>
         Upload payout report
       </button>
       <Modal open={open} onOpenChange={setOpen} size="lg">
-        <ModalHeader title="Upload payout report" description="CSV or XLSX, up to 4 MB and 5,000 rows. Nothing is posted into finance." onClose={() => setOpen(false)} />
+        <ModalHeader title="Upload payout report" description="CSV or XLSX, up to 4 MB and 5,000 rows. Nothing goes into the accounts." onClose={() => setOpen(false)} />
         <ModalBody>
           {done ? (
-            <p role="status" className="text-[14px]">{done.text}</p>
+            <p role="status">{done.text}</p>
           ) : (
             <>
               <div className="field-row">
@@ -180,7 +181,7 @@ export function UploadReportButton({ saved }: { saved: Partial<Record<Platform, 
               </div>
               {chosen && (
                 <>
-                  <p className="text-[13px] text-ink-3 mb-2">
+                  <p className="fin-say">
                     Check which column is which. Your choice is remembered for {PLATFORMS[platform].name}. Use the amount the platform pays you for each
                     line, not a total of the whole payout.
                   </p>
@@ -240,17 +241,17 @@ export function UploadReportButton({ saved }: { saved: Partial<Record<Platform, 
                   )}
                   {preview && !preview.ok && <Problem text={preview.error} />}
                   {preview?.ok && (
-                    <div className="mt-3 text-[13px]" data-testid="payout-preview">
+                    <div className="sheet-note" data-testid="payout-preview">
                       <p>
-                        <strong>{preview.lines.length} lines</strong>, adding up to {[...sums].map(([c, v]) => money(v, c)).join(" and ")}. Compare this with the
+                        <strong>{preview.lines.length === 1 ? "1 line" : `${preview.lines.length} lines`}</strong>, adding up to {[...sums].map(([c, v]) => money(v, c)).join(" and ")}. Compare this with the
                         platform before you save.
                       </p>
-                      <ul className="mt-1 text-ink-3">
+                      <ul>
                         {preview.lines.slice(0, 5).map((l) => (
                           <li key={l.rowNo} className="[overflow-wrap:anywhere]">
-                            {l.code || "no code"} · {money(l.amountMinor, l.currency)}
-                            {l.paidOn ? ` · paid ${showDate(l.paidOn)}` : ""}
-                            {l.checkIn ? ` · check-in ${showDate(l.checkIn)}` : ""}
+                            {l.code || "No code"}: {money(l.amountMinor, l.currency)}
+                            {l.paidOn ? `, paid ${showDate(l.paidOn)}` : ""}
+                            {l.checkIn ? `, check-in ${showDate(l.checkIn)}` : ""}
                           </li>
                         ))}
                       </ul>
@@ -263,15 +264,15 @@ export function UploadReportButton({ saved }: { saved: Partial<Record<Platform, 
           <Problem text={error} />
         </ModalBody>
         <ModalFooter>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(false)}>
+          <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>
             {done ? "Close" : "Cancel"}
           </button>
           {done ? (
-            <button type="button" className="btn btn-accent btn-sm" onClick={() => { setOpen(false); router.refresh(); }}>
+            <button type="button" className="btn btn-primary" onClick={() => { setOpen(false); router.refresh(); }}>
               See payouts
             </button>
           ) : (
-            <button type="button" className="btn btn-accent btn-sm" disabled={busy || !preview?.ok} onClick={submit}>
+            <button type="button" className="btn btn-primary" disabled={busy || !preview?.ok} onClick={submit}>
               {busy ? "Saving…" : "Save and compare"}
             </button>
           )}
@@ -310,10 +311,10 @@ export function MatchingSettingsButton({ lateAfterDays, toleranceIdr, toleranceU
           <Problem text={error} />
         </ModalBody>
         <ModalFooter>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(false)}>Cancel</button>
+          <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
           <button
             type="button"
-            className="btn btn-accent btn-sm"
+            className="btn btn-primary"
             disabled={busy}
             onClick={() => run(() => savePayoutSettingsAction({ lateAfterDays: Number(form.days || "x"), toleranceIdr: form.idr, toleranceUsd: form.usd }), () => setOpen(false))}
           >
@@ -344,9 +345,9 @@ export function ResolveLineButton({ line }: { line: LineChoice }) {
 
   if (line.state === "accepted" || line.state === "ignored") {
     return (
-      <span className="inline-flex flex-wrap items-center gap-2">
+      <span className="fin-act">
         <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => run(() => decidePayoutLineAction({ lineId: line.id, decision: "reopen" }))}>
-          Reopen
+          Look again
         </button>
         <Problem text={error} />
       </span>
@@ -357,15 +358,15 @@ export function ResolveLineButton({ line }: { line: LineChoice }) {
   return (
     <>
       <button type="button" className={`btn btn-sm ${line.state === "open" ? "btn-secondary" : "btn-ghost"}`} data-testid="payout-line-resolve-trigger" onClick={() => setOpen(true)}>
-        {line.state === "open" ? "Resolve" : "Change booking"}
+        {line.state === "open" ? "Decide" : "Change booking"}
       </button>
       <Modal open={open} onOpenChange={setOpen} size="md">
         <ModalHeader title={line.state === "open" ? "Resolve this line" : "Change booking"} description={line.title} onClose={close} />
         <ModalBody>
           {line.suggested && (
-            <div className="card card-pad mb-3">
-              <p className="text-[13px] mb-2">Possibly this stay, check before you confirm: {line.suggested.text}</p>
-              <button type="button" className="btn btn-accent btn-sm" disabled={busy} onClick={() => link(line.suggested!.code)}>
+            <div className="sheet-note">
+              <p>It may be this stay. Check before you confirm: {line.suggested.text}</p>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => link(line.suggested!.code)}>
                 Yes, it is this booking
               </button>
             </div>
@@ -374,7 +375,7 @@ export function ResolveLineButton({ line }: { line: LineChoice }) {
             <span className="field-label">Link to a booking by its code</span>
             <span className="flex flex-wrap gap-2">
               <input className="input mono flex-1 min-w-[160px]" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Our code or the platform's" />
-              <button type="button" className="btn btn-secondary btn-sm" disabled={busy || !code.trim()} onClick={() => link(code)}>Link</button>
+              <button type="button" className="btn btn-secondary" disabled={busy || !code.trim()} onClick={() => link(code)}>Link</button>
             </span>
           </label>
           {line.linked && (
@@ -384,18 +385,18 @@ export function ResolveLineButton({ line }: { line: LineChoice }) {
           )}
           {line.state === "open" && (
             <label className="field">
-              <span className="field-label">Note, needed to accept or to set aside</span>
+              <span className="field-label">Why it is fine, or why you leave it out</span>
               <textarea className="input" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
           )}
           <Problem text={error} />
         </ModalBody>
         <ModalFooter>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={close}>Cancel</button>
+          <button type="button" className="btn btn-ghost" onClick={close}>Cancel</button>
           {line.state === "open" && (
             <>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={busy || note.trim().length < 3} onClick={() => decide("ignore")}>Ignore</button>
-              <button type="button" className="btn btn-accent btn-sm" disabled={busy || note.trim().length < 3} onClick={() => decide("accept")}>Accept as it is</button>
+              <button type="button" className="btn btn-secondary" disabled={busy || note.trim().length < 3} onClick={() => decide("ignore")}>Leave it out</button>
+              <button type="button" className="btn btn-primary" disabled={busy || note.trim().length < 3} onClick={() => decide("accept")}>Accept as it is</button>
             </>
           )}
         </ModalFooter>
@@ -421,8 +422,8 @@ export function WaiveButton({ bookingId, bookingCode }: { bookingId: string; boo
           <Problem text={error} />
         </ModalBody>
         <ModalFooter>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(false)}>Cancel</button>
-          <button type="button" className="btn btn-accent btn-sm" disabled={busy || reason.trim().length < 3} onClick={() => run(() => waiveExpectedPayoutAction({ bookingId, reason }), () => setOpen(false))}>
+          <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
+          <button type="button" className="btn btn-primary" disabled={busy || reason.trim().length < 3} onClick={() => run(() => waiveExpectedPayoutAction({ bookingId, reason }), () => setOpen(false))}>
             Remove from list
           </button>
         </ModalFooter>

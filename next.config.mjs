@@ -38,6 +38,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * manager-performance keeps its 308 (`permanentRedirect`).
  */
 const INDEX_REDIRECTS = [
+  { source: "/dashboard/finance/transparency/statements", destination: "/dashboard/finance/transparency", permanent: true },
+  { source: "/dashboard/finance/transparency/warnings", destination: "/dashboard/finance/transparency", permanent: true },
+  { source: "/dashboard/finance/transparency/rebuild", destination: "/dashboard/finance/transparency", permanent: true },
   { source: "/owner/stays/new", destination: "/owner/calendar", permanent: false },
   { source: "/development-os/inventory", destination: "/development-os/inventory/items", permanent: false },
   { source: "/development-os/procurement", destination: "/development-os/procurement/purchase-requests", permanent: false },

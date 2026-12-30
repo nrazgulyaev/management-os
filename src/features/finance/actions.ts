@@ -663,20 +663,20 @@ export async function generateOwnerStatementAction(
   if (!result.ok) {
     const map: Record<string, string> = {
       db_missing: "Database is not configured.",
-      period_not_found: "Statement period not found.",
-      owner_not_found: "Owner not found.",
-      no_active_shares: "Owner has no active shares in that period.",
-      no_shares_in_scope: "No shares match the chosen villa/project scope.",
-      statement_issued_already_exists: "An issued statement already exists. Void it before regenerating.",
-      statement_approved_already_exists: "An approved statement already exists. Void it before regenerating.",
-      statement_sent_already_exists: "This statement was already sent to the owner. Void it before regenerating.",
-      statement_paid_already_exists: "A paid statement already exists. Void it before regenerating.",
+      period_not_found: "This month is not in the list any more.",
+      owner_not_found: "This owner is not in the list any more.",
+      no_active_shares: "This owner had no share in a villa that month.",
+      no_shares_in_scope: "This owner has no share in the villa or complex you chose.",
+      statement_issued_already_exists: "There is already a statement waiting for approval. Cancel it first, then make a new one.",
+      statement_approved_already_exists: "There is already an approved statement. Cancel it first, then make a new one.",
+      statement_sent_already_exists: "The owner already has a statement for this month. Cancel it first, then make a new one.",
+      statement_paid_already_exists: "This month is already paid out to the owner. Cancel that statement first, then make a new one.",
     };
-    return { ok: false, error: map[result.reason] ?? result.reason };
+    return { ok: false, error: map[result.reason] ?? "The statement could not be made. Try again." };
   }
   revalidatePath("/dashboard/finance/statements");
   revalidatePath(`/dashboard/finance/statements/${result.statementId}`);
-  redirect(`/dashboard/finance/statements/${result.statementId}`);
+  return { ok: true, redirectTo: `/dashboard/finance/statements/${result.statementId}` };
 }
 
 const statementLifecycleSchema = z.object({
@@ -761,6 +761,7 @@ export async function createPayoutBatchAction(
   if (!parsed.success) {
     return { ok: false, error: "Please review the form.", fieldErrors: parsed.error.flatten().fieldErrors };
   }
+  if (parsed.data.periodEnd < parsed.data.periodStart) return { ok: false, error: "The last day is before the first one." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
@@ -788,10 +789,10 @@ export async function createPayoutBatchAction(
     });
   } catch (err) {
     const msg = dbErrorText(err);
-    return { ok: false, error: isUniqueViolation(err) ? "Batch code already in use." : msg };
+    return { ok: false, error: isUniqueViolation(err) ? "There is already a batch with this name." : msg };
   }
   revalidatePath("/dashboard/finance/payouts");
-  redirect("/dashboard/finance/payouts");
+  return { ok: true };
 }
 
 export async function createPayoutLineAction(

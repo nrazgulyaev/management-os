@@ -443,20 +443,12 @@ export function directionForStatementLine(
   line: StatementLineInput,
   groupKey: StatementGroupKey,
 ): LineDirection {
-  if (
-    groupKey === "direct_booking_revenue" ||
-    groupKey === "ota_revenue" ||
-    groupKey === "guest_service_revenue"
-  ) {
-    return "revenue";
-  }
-  if (groupKey === "reserves") {
-    // Reserves can be additions (deduct from payout) or releases
-    // (revenue-like).  Use the sign as a best-effort hint.
-    return line.amountMinor > 0n ? "deduction" : "revenue";
-  }
+  // Income is income in any group: a booking with an unknown channel lands in
+  // "other" and must not lower what the owner gets.
+  if (line.lineType === "revenue") return line.amountMinor < 0n ? "deduction" : "revenue";
   if (groupKey === "payouts") return "neutral";
-  if (groupKey === "adjustments") {
+  // Statement lines are signed: money put aside is negative, money given back positive.
+  if (groupKey === "reserves" || groupKey === "adjustments") {
     return line.amountMinor < 0n ? "deduction" : "revenue";
   }
   // Everything else (charges, fees, taxes, mgmt fee, owner stay, etc.)

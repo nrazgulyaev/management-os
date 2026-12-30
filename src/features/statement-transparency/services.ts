@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   statementSourceGroups,
@@ -12,7 +12,9 @@ import {
   type StatementReconciliationWarning,
   type StatementExplanationSnapshot,
 } from "@/lib/db/schema/statement-transparency";
-import { ownerStatements } from "@/lib/db/schema/finance";
+import { ownerStatements, statementPeriods } from "@/lib/db/schema/finance";
+import { owners } from "@/lib/db/schema/ownership";
+import { villas } from "@/lib/db/schema/projects";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
   buildReconciliationStatus,
@@ -132,6 +134,7 @@ export interface AdminTransparencyStatementRow {
   statementCode: string;
   ownerId: string;
   ownerLabel: string | null;
+  villaId: string | null;
   villaCode: string | null;
   periodLabel: string;
   status: string;
@@ -140,6 +143,8 @@ export interface AdminTransparencyStatementRow {
   warningCount: number;
   criticalCount: number;
   openWarningCount: number;
+  /** The kinds of open questions, each once, the serious ones first. */
+  openTypes: string[];
   reconciliationStatus: ReconciliationStatusKey;
   hasExplanationSnapshot: boolean;
   lastGeneratedAt: string | null;
@@ -167,10 +172,16 @@ export async function listTransparencyStatementRows(opts?: {
       currency: ownerStatements.currency,
       status: ownerStatements.status,
       villaId: ownerStatements.villaId,
+      villaCode: villas.unitCode,
+      ownerName: owners.displayName,
+      month: statementPeriods.label,
     })
     .from(ownerStatements)
+    .leftJoin(owners, eq(owners.id, ownerStatements.ownerId))
+    .leftJoin(statementPeriods, eq(statementPeriods.id, ownerStatements.periodId))
+    .leftJoin(villas, eq(villas.id, ownerStatements.villaId))
     .where(where)
-    .orderBy(desc(ownerStatements.createdAt))
+    .orderBy(desc(statementPeriods.periodStart), asc(owners.displayName))
     .limit(opts?.limit ?? 200);
   if (stmts.length === 0) return [];
   const ids = stmts.map((s) => s.id);
@@ -186,6 +197,7 @@ export async function listTransparencyStatementRows(opts?: {
       ownerStatementId: statementReconciliationWarnings.ownerStatementId,
       severity: statementReconciliationWarnings.severity,
       status: statementReconciliationWarnings.status,
+      type: statementReconciliationWarnings.warningType,
     })
     .from(statementReconciliationWarnings)
     .where(inArray(statementReconciliationWarnings.ownerStatementId, ids));
@@ -207,7 +219,7 @@ export async function listTransparencyStatementRows(opts?: {
   }
   const warningsByStatement = new Map<
     string,
-    { severity: "info" | "warning" | "critical"; status: "open" | "acknowledged" | "resolved" | "dismissed" }[]
+    { severity: "info" | "warning" | "critical"; status: "open" | "acknowledged" | "resolved" | "dismissed"; type: string }[]
   >();
   for (const w of warnings) {
     if (!w.ownerStatementId) continue;
@@ -215,6 +227,7 @@ export async function listTransparencyStatementRows(opts?: {
     arr.push({
       severity: w.severity as "info" | "warning" | "critical",
       status: w.status as "open" | "acknowledged" | "resolved" | "dismissed",
+      type: w.type,
     });
     warningsByStatement.set(w.ownerStatementId, arr);
   }
@@ -239,86 +252,22 @@ export async function listTransparencyStatementRows(opts?: {
         id: s.id,
         statementCode: s.statementCode,
         ownerId: s.ownerId,
-        ownerLabel: null,
-        villaCode: null,
-        periodLabel: "",
+        ownerLabel: s.ownerName,
+        villaId: s.villaId,
+        villaCode: s.villaCode,
+        periodLabel: s.month ?? "",
         status: s.status,
         currency: s.currency,
         groupCount: groupCountByStatement.get(s.id) ?? 0,
         warningCount: ws.filter((w) => w.status === "open").length,
         criticalCount: critical,
         openWarningCount: open.length,
+        openTypes: [...new Set([...open].sort((a, b) => Number(b.severity === "critical") - Number(a.severity === "critical")).map((w) => w.type))],
         reconciliationStatus: recon,
         hasExplanationSnapshot: snapByStatement.has(s.id),
         lastGeneratedAt: snapByStatement.get(s.id) ?? null,
       };
     });
-}
-
-export async function getTransparencyHubMetrics(): Promise<{
-  totalStatements: number;
-  statementsWithSnapshot: number;
-  statementsMissingSnapshot: number;
-  openWarningTotal: number;
-  criticalWarningTotal: number;
-  lastRebuildAt: string | null;
-}> {
-  const db = getDb();
-  if (!db) {
-    return {
-      totalStatements: 0,
-      statementsWithSnapshot: 0,
-      statementsMissingSnapshot: 0,
-      openWarningTotal: 0,
-      criticalWarningTotal: 0,
-      lastRebuildAt: null,
-    };
-  }
-  // TENANCY-FINANCE — all three tables carry organization_id; scope each leg so
-  // the hub counts only the caller's tenant (was a tenant-wide crash/leak).
-  const organizationId = await requireOrgId();
-  const allStmts = await db
-    .select({ id: ownerStatements.id })
-    .from(ownerStatements)
-    .where(eq(ownerStatements.organizationId, organizationId));
-  const totalStatements = allStmts.length;
-  const snapsRows = await db
-    .select({
-      id: statementExplanationSnapshots.id,
-      generatedAt: statementExplanationSnapshots.generatedAt,
-    })
-    .from(statementExplanationSnapshots)
-    .where(eq(statementExplanationSnapshots.organizationId, organizationId))
-    .orderBy(desc(statementExplanationSnapshots.generatedAt))
-    .limit(500);
-  const lastRebuildAt =
-    snapsRows[0]?.generatedAt instanceof Date
-      ? snapsRows[0].generatedAt.toISOString()
-      : null;
-  const statementsWithSnapshot = snapsRows.length;
-  const openWarnings = await db
-    .select({
-      severity: statementReconciliationWarnings.severity,
-    })
-    .from(statementReconciliationWarnings)
-    .where(
-      and(
-        eq(statementReconciliationWarnings.status, "open"),
-        eq(statementReconciliationWarnings.organizationId, organizationId),
-      ),
-    );
-  return {
-    totalStatements,
-    statementsWithSnapshot,
-    statementsMissingSnapshot: Math.max(
-      0,
-      totalStatements - statementsWithSnapshot,
-    ),
-    openWarningTotal: openWarnings.length,
-    criticalWarningTotal: openWarnings.filter((w) => w.severity === "critical")
-      .length,
-    lastRebuildAt,
-  };
 }
 
 export async function getStatementReconciliationStatus(

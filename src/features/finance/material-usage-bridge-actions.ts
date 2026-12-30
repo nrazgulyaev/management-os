@@ -10,6 +10,7 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { createExpenseFromTaskMaterialUsage } from "./material-usage-bridge";
+import { NO_PRICE } from "./material-usage-bridge-pure";
 import type { ActionResult } from "@/features/projects/actions";
 
 const taskIdSchema = z.object({ taskId: z.string().uuid() });
@@ -75,7 +76,7 @@ export async function bridgeMaterialUsageForTaskAction(
 ): Promise<ActionResult> {
   await requirePermission("finance.bridge_material_usage");
   const parsed = taskIdSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) return { ok: false, error: "Missing taskId." };
+  if (!parsed.success) return { ok: false, error: "The job was not found." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const organizationId = await requireOrgId();
@@ -115,7 +116,7 @@ export async function bridgeOneMaterialUsageAction(
 ): Promise<ActionResult> {
   await requirePermission("finance.bridge_material_usage");
   const parsed = usageIdSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) return { ok: false, error: "Missing usageId." };
+  if (!parsed.success) return { ok: false, error: "The record was not found." };
   const organizationId = await requireOrgId();
   const me = await getCurrentAppUser();
   // Pass org so the core scopes its by-id usage lookup — a cross-org usageId
@@ -125,10 +126,11 @@ export async function bridgeOneMaterialUsageAction(
     parsed.data.usageId,
     me?.id ?? null,
     organizationId,
+    true,
   );
-  if (result.status === "failed") {
-    return { ok: false, error: result.reason ?? "Bridge failed" };
-  }
+  if (result.status === "failed") return { ok: false, error: result.reason === NO_PRICE ? "The item still has no price. Add it in stock first." : `${result.reason ?? "That did not work"}.` };
+  if (result.status === "skipped_locked_period") return { ok: false, error: "That month is closed, so nothing can be added to it. Add the cost to an open month by hand." };
+  if (result.status === "skipped_not_chargeable") return { ok: false, error: "This item is not charged to owners." };
   revalidatePath("/dashboard/finance/material-usage");
   return { ok: true };
 }

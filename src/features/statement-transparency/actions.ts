@@ -8,16 +8,13 @@ import { requireOrgId } from "@/features/auth/require-org";
 import {
   rebuildAllStatementTransparency,
   rebuildStatementTransparency,
-  rebuildStatementTransparencyForOwner,
 } from "./rebuild";
 import {
-  acknowledgeStatementWarning,
   dismissStatementWarning,
   resolveStatementWarning,
 } from "./warnings";
 import {
   statementIdSchema,
-  ownerIdSchema,
   warningIdSchema,
 } from "./schema";
 import type { ActionResult } from "@/features/projects/actions";
@@ -39,7 +36,7 @@ export async function rebuildStatementTransparencyAction(
   const parsed = statementIdSchema.safeParse({
     statementId: formData.get("statementId"),
   });
-  if (!parsed.success) return { ok: false, error: "Invalid statementId" };
+  if (!parsed.success) return { ok: false, error: "The statement was not found." };
   // TENANCY (write-flow IDOR): pass the caller org so a cross-org statementId
   // resolves to nothing and nothing is wiped/rebuilt.
   const orgId = await requireOrgId();
@@ -73,7 +70,7 @@ export async function rebuildAllStatementTransparencyAction(
 > {
   await requirePermission("statement_transparency.manage");
   const me = await getCurrentAppUser();
-  const out = await rebuildAllStatementTransparency({}, me?.id ?? null);
+  const out = await rebuildAllStatementTransparency({}, me?.id ?? null, await requireOrgId());
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "statement_transparency.rebuild_all",
@@ -82,7 +79,6 @@ export async function rebuildAllStatementTransparencyAction(
     after: out,
   });
   revalidatePath("/dashboard/finance/transparency");
-  revalidatePath("/dashboard/finance/transparency/statements");
   return {
     ok: true,
     statementsProcessed: out.statementsProcessed,
@@ -91,34 +87,13 @@ export async function rebuildAllStatementTransparencyAction(
   };
 }
 
-export async function rebuildStatementTransparencyForOwnerAction(
-  _prev: ActionResult | null,
-  formData: FormData,
-): Promise<ActionResult & { statementsProcessed?: number }> {
-  await requirePermission("statement_transparency.manage");
-  const parsed = ownerIdSchema.safeParse({
-    ownerId: formData.get("ownerId"),
-  });
-  if (!parsed.success) return { ok: false, error: "Invalid ownerId" };
-  // TENANCY (write-flow IDOR): scope the per-owner rebuild to the caller org.
-  const orgId = await requireOrgId();
-  const me = await getCurrentAppUser();
-  const out = await rebuildStatementTransparencyForOwner(
-    parsed.data.ownerId,
-    me?.id ?? null,
-    orgId,
-  );
-  revalidatePath("/dashboard/finance/transparency");
-  return { ok: true, statementsProcessed: out.statementsProcessed };
-}
-
 // -----------------------------------------------------------------------------
 // Warning state changes
 // -----------------------------------------------------------------------------
 
 async function applyWarningStatus(
   warningId: string,
-  status: "acknowledged" | "resolved" | "dismissed",
+  status: "resolved" | "dismissed",
 ): Promise<ActionResult> {
   await requirePermission("statement_reconciliation.manage");
   // TENANCY (write-flow IDOR): scope the warning UPDATE to the caller org so a
@@ -126,32 +101,19 @@ async function applyWarningStatus(
   const orgId = await requireOrgId();
   const me = await getCurrentAppUser();
   let result: { ok: boolean };
-  if (status === "acknowledged")
-    result = await acknowledgeStatementWarning(warningId, orgId);
-  else if (status === "resolved")
+  if (status === "resolved")
     result = await resolveStatementWarning(warningId, orgId);
   else result = await dismissStatementWarning(warningId, orgId);
-  if (!result.ok) return { ok: false, error: "Warning not found." };
+  if (!result.ok) return { ok: false, error: "It is not in the list any more." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: `statement_warning.${status}`,
     entityType: "statement_reconciliation_warning",
     entityId: warningId,
   });
-  revalidatePath("/dashboard/finance/transparency/warnings");
+  revalidatePath("/dashboard/finance/transparency/statements/[id]", "page");
   revalidatePath("/dashboard/finance/transparency");
   return { ok: true };
-}
-
-export async function acknowledgeStatementWarningAction(
-  _prev: ActionResult | null,
-  formData: FormData,
-): Promise<ActionResult> {
-  const parsed = warningIdSchema.safeParse({
-    warningId: formData.get("warningId"),
-  });
-  if (!parsed.success) return { ok: false, error: "Invalid warningId" };
-  return applyWarningStatus(parsed.data.warningId, "acknowledged");
 }
 
 export async function resolveStatementWarningAction(
@@ -161,7 +123,7 @@ export async function resolveStatementWarningAction(
   const parsed = warningIdSchema.safeParse({
     warningId: formData.get("warningId"),
   });
-  if (!parsed.success) return { ok: false, error: "Invalid warningId" };
+  if (!parsed.success) return { ok: false, error: "It is not in the list any more." };
   return applyWarningStatus(parsed.data.warningId, "resolved");
 }
 
@@ -172,6 +134,6 @@ export async function dismissStatementWarningAction(
   const parsed = warningIdSchema.safeParse({
     warningId: formData.get("warningId"),
   });
-  if (!parsed.success) return { ok: false, error: "Invalid warningId" };
+  if (!parsed.success) return { ok: false, error: "It is not in the list any more." };
   return applyWarningStatus(parsed.data.warningId, "dismissed");
 }

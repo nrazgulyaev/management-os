@@ -4,13 +4,10 @@ import { FigureStrip, StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead } from
 import { OWNER_ANSWER, STATEMENT_STATE, isStatementCancelled, isStatementOut } from "@/components/finance/statement-words";
 import {
   listOwnerStatements,
-  listStatementPeriods,
 } from "@/features/finance/services";
+import { statementChoices } from "@/features/finance/statement-choices";
 import { showTotals } from "@/features/finance/totals";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
-import { listVillas } from "@/features/villas/services";
-import { listProjects } from "@/features/projects/services";
-import { listOwners } from "@/features/owners/services";
 import { SendStatementsButton } from "@/components/finance/send-statements-button";
 import { StatementAddButton } from "@/components/finance/statement-add-button";
 import { formatMoneyMinor } from "@/lib/money";
@@ -29,19 +26,7 @@ const TABS: { key: string; label: string; has: (status: string) => boolean }[] =
 export default async function StatementsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const sp = await searchParams;
   const tab = TABS.find((t) => t.key === sp.status);
-  const [rows, owners, villas, projects, periods] = await Promise.all([
-    listOwnerStatements(),
-    listOwners(),
-    listVillas(),
-    listProjects(),
-    listStatementPeriods(),
-  ]);
-  const ownerOpts = owners.map((o) => ({ id: o.id, label: o.displayName }));
-  const villaOpts = villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }));
-  const projectOpts = projects.map((p) => ({ id: p.id, label: p.name }));
-  const periodOpts = periods.map((p) => ({ id: p.id, label: p.label }));
-
-
+  const [rows, choices] = await Promise.all([listOwnerStatements(), statementChoices()]);
   const of = (key: string) => rows.filter((s) => TABS.find((t) => t.key === key)!.has(s.status)).length;
   const valid = rows.filter((s) => !isStatementCancelled(s.status));
   const latest = valid.filter((s) => s.periodId === valid[0]?.periodId);
@@ -54,7 +39,7 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
     (): Record<string, string> => ({}),
   );
 
-  const add = <StatementAddButton owners={ownerOpts} villas={villaOpts} projects={projectOpts} periods={periodOpts} />;
+  const add = <StatementAddButton {...choices} />;
   const sendable = rows
     .filter((s) => ["draft", "issued", "approved"].includes(s.status) && s.ownerState !== "disputed")
     .map((s) => ({

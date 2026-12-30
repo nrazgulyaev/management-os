@@ -5,22 +5,15 @@ import type { StatementSourceGroup, StatementSourceGroupLine } from "@/lib/db/sc
 export function StatementSourceBreakdown({
   groups,
   groupLines,
-  audience = "owner",
 }: {
   groups: StatementSourceGroup[];
   groupLines: StatementSourceGroupLine[];
-  audience?: "owner" | "internal";
 }) {
-  const visible =
-    audience === "owner"
-      ? groups.filter((g) => g.ownerVisible)
-      : groups;
+  const visible = groups.filter((g) => g.ownerVisible);
   if (visible.length === 0) {
     return (
       <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-        No source breakdown is available yet for this statement. Run the
-        rebuild action from the admin transparency hub if this statement
-        should be classified.
+        The breakdown of this statement is not ready yet.
       </p>
     );
   }

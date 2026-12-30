@@ -13,21 +13,14 @@ const SEVERITY_TONES: Record<
 
 export function StatementWarningList({
   warnings,
-  audience = "owner",
 }: {
   warnings: StatementReconciliationWarning[];
-  audience?: "owner" | "internal";
 }) {
-  const filtered =
-    audience === "owner"
-      ? warnings.filter((w) => w.ownerVisible && w.status === "open")
-      : warnings;
+  const filtered = warnings.filter((w) => w.ownerVisible && w.status === "open");
   if (filtered.length === 0) {
     return (
       <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-        {audience === "owner"
-          ? "Nothing requires your attention on this statement."
-          : "No warnings recorded against this statement."}
+        Nothing requires your attention on this statement.
       </p>
     );
   }
@@ -40,27 +33,12 @@ export function StatementWarningList({
               {humanize(w.severity)}
             </Badge>
             <span className="text-sm text-ink font-medium">
-              {audience === "owner"
-                ? (w.ownerTitle ?? w.internalTitle)
-                : w.internalTitle}
+              {w.ownerTitle ?? w.internalTitle}
             </span>
-            {audience === "internal" && (
-              <Badge tone={w.status === "open" ? "warning" : "neutral"}>
-                {humanize(w.status)}
-              </Badge>
-            )}
           </div>
           <p className="text-xs text-ink-secondary leading-relaxed">
-            {audience === "owner"
-              ? (w.ownerMessage ?? "")
-              : w.internalMessage}
+            {w.ownerMessage ?? ""}
           </p>
-          {audience === "internal" && w.sourceTable && (
-            <p className="text-[10px] text-ink-tertiary font-mono">
-              source: {w.sourceTable}
-              {w.sourceId ? ` · ${w.sourceId.slice(0, 8)}…` : ""}
-            </p>
-          )}
         </li>
       ))}
     </ul>

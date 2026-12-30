@@ -1,118 +1,119 @@
 import Link from "next/link";
-import { DbStatusNotice } from "@/components/admin/db-status";
-import { Kpi, HandoffBadge } from "@/components/dashboard/primitives";
-import { Table, THead, TBody, TR, TH, TD, TDNum } from "@/components/ui/table";
-import {
-  BridgePendingButton,
-  BridgeOneUsageButton,
-} from "@/components/finance/material-bridge-actions";
-import { listMaterialUsageFinanceLinks } from "@/features/finance/material-usage-bridge";
-import { getLastRunByJobKey } from "@/features/jobs/services";
-import { LastRunBadge } from "@/components/jobs/last-run-badge";
+import { DateTile, FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { AddWaitingSupplies, TrySupplyAgain } from "@/components/finance/material-bridge-actions";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { listUsedSupplies, type UsedSupply } from "@/features/finance/material-usage-bridge";
+import { NO_PRICE } from "@/features/finance/material-usage-bridge-pure";
+import { monthName } from "@/features/finance/month-pure";
+import { showTotals } from "@/features/finance/totals";
 import { formatMoneyMinor } from "@/lib/money";
+import { baliDate } from "@/lib/stay-dates";
 
-export const metadata = { title: "Material usage · finance" };
+export const metadata = { title: "Supplies used on jobs" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONES: Record<
-  string,
-  "soft" | "warn" | "info" | "ok" | "danger"
-> = {
-  pending: "warn",
-  created: "ok",
-  skipped_locked_period: "soft",
-  skipped_not_chargeable: "soft",
-  failed: "danger",
-  reversed: "soft",
-};
+const SHOWN = 30;
+const total = (rows: UsedSupply[]) => showTotals(rows.flatMap((r) => (r.amountMinor !== null && r.currency ? [{ amountMinor: r.amountMinor, currency: r.currency }] : [])));
 
-export default async function MaterialUsageBridgePage() {
-  const [rows, lastBridgeRun] = await Promise.all([
-    listMaterialUsageFinanceLinks({ limit: 200 }),
-    getLastRunByJobKey("bridge_pending_material_usage"),
-  ]);
-  const created = rows.filter((r) => r.status === "created").length;
-  const pending = rows.filter((r) => r.status === "pending").length;
-  const failed = rows.filter((r) => r.status === "failed").length;
+function why(r: UsedSupply): React.ReactNode {
+  if (r.status === "skipped_locked_period") return "The month of the job is closed.";
+  if (r.reason !== NO_PRICE && r.reason) return `${r.reason}.`;
+  return (
+    <>
+      The item has no price. <Link href={`/dashboard/inventory/items/${r.itemId}`}>Add the price</Link>
+    </>
+  );
+}
+
+function Rows({ rows, act }: { rows: UsedSupply[]; act?: boolean }) {
+  return (
+    <ul className="stays costs kept" data-why={act || undefined}>
+      {rows.map((r) => (
+        <li key={r.usageId}>
+          <DateTile iso={r.day} />
+          <div className="who">
+            <Link href={`/dashboard/operations/tasks/${r.taskId}`}>{r.itemName}</Link>
+            <small>
+              {r.quantity} {r.unit}, {r.taskTitle}
+            </small>
+          </div>
+          <span className="said">{act ? why(r) : (r.place ?? "")}</span>
+          <span className="sum">{r.amountMinor !== null && r.currency ? formatMoneyMinor(r.amountMinor, r.currency) : "No price"}</span>
+          {act && (
+            <span className="do">
+              <TrySupplyAgain usageId={r.usageId} />
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default async function SuppliesUsedPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
+  const [{ all }, rows, me] = await Promise.all([searchParams, listUsedSupplies(), getCurrentUserContext()]);
+  const canAdd = hasPermission(me, "finance.bridge_material_usage");
+  const month = baliDate().slice(0, 7);
+  const of = (...s: UsedSupply["status"][]) => rows.filter((r) => s.includes(r.status));
+  const waiting = of("pending");
+  const stuck = of("failed", "skipped_locked_period");
+  const added = of("created");
+  const ours = of("skipped_not_chargeable", "reversed");
+  const now = added.filter((r) => r.day.startsWith(month));
+  const shown = all ? added : added.slice(0, SHOWN);
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/finance">Finance</Link> /{" "}
-            <span>Material usage</span>
-          </div>
-          <h1>Material usage → finance bridge</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Items used on tasks that the owner pays for become expenses. If the period is closed, they are listed here.
-          </p>
-        </div>
-        <div className="actions">
-          <BridgePendingButton />
-        </div>
-      </div>
-      <DbStatusNotice />
-
-      <LastRunBadge label="Last automatic bridge run" run={lastBridgeRun} />
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Kpi label="Created" value={String(created)} tone="success" />
-        <Kpi label="Pending" value={String(pending)} tone="warn" />
-        <Kpi label="Failed" value={String(failed)} tone="danger" />
-      </div>
-
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/finance", label: "Finance" }}
+        title="Supplies used on jobs"
+        lead="What staff takes from stock for a villa becomes a cost of that villa. For common areas it goes into the service charge."
+      />
       {rows.length === 0 ? (
-        <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-          No material-usage rows have been bridged yet. Click &quot;Bridge pending usage&quot; once
-          field staff start logging consumption.
-        </p>
+        <WorkEmpty photo="villa-courtyard" title="Nothing was taken from stock yet">
+          When a cleaner or a technician notes on a job what they used, it appears here and goes into the costs.
+        </WorkEmpty>
       ) : (
-        <Table>
-          <THead>
-            <TR>
-              <TH>Status</TH>
-              <TH>Task</TH>
-              <TH>Item</TH>
-              <TH className="text-right">Qty</TH>
-              <TH className="text-right">Amount</TH>
-              <TH>Reason</TH>
-              <TH>Action</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {rows.map((r) => (
-              <TR key={r.id}>
-                <TD>
-                  <HandoffBadge tone={STATUS_TONES[r.status] ?? "soft"}>
-                    {r.status.replace(/_/g, " ")}
-                  </HandoffBadge>
-                </TD>
-                <TD className="font-mono text-xs">{r.taskCode ?? "—"}</TD>
-                <TD className="text-sm">{r.itemName}</TD>
-                <TDNum>
-                  {r.quantity} {r.itemUnit}
-                </TDNum>
-                <TDNum>
-                  {r.unitCostMinor !== null && r.currency
-                    ? formatMoneyMinor(
-                        BigInt(Math.round(r.quantity * Number(r.unitCostMinor))),
-                        r.currency,
-                      )
-                    : "—"}
-                </TDNum>
-                <TD className="text-xs text-ink-tertiary max-w-[280px] truncate">
-                  {r.reason ?? "—"}
-                </TD>
-                <TD>
-                  {(r.status === "pending" || r.status === "failed" || r.status === "skipped_locked_period") && (
-                    <BridgeOneUsageButton usageId={r.usageId} />
-                  )}
-                </TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
+        <>
+          <FigureStrip
+            lead={{ label: `Added to costs in ${monthName(month)}`, value: now.length > 0 ? total(now) : "Nothing", sub: now.length === 1 ? "1 record" : `${now.length} records` }}
+            rest={[
+              { label: "Waiting", value: waiting.length, sub: waiting.length > 0 ? total(waiting) : "All added", tone: waiting.length > 0 ? "warn" : undefined },
+              { label: "Need you", value: stuck.length, sub: stuck.length > 0 ? "Not added, see why below" : "Nothing is stuck", tone: stuck.length > 0 ? "danger" : undefined },
+            ]}
+          />
+          {stuck.length > 0 && (
+            <WorkCard title="Not added" count={stuck.length}>
+              <Rows rows={stuck} act={canAdd} />
+            </WorkCard>
+          )}
+          {waiting.length > 0 && (
+            <WorkCard title="Waiting" count={waiting.length} note="They are added by themselves every three hours." aside={canAdd && <AddWaitingSupplies />}>
+              <Rows rows={waiting} />
+            </WorkCard>
+          )}
+          {added.length > 0 && (
+            <WorkCard title="Added to costs" count={added.length}>
+              <Rows rows={shown} />
+              {shown.length < added.length && (
+                <p className="work-more">
+                  {shown.length} of {added.length}
+                  <Link href="?all=1" scroll={false} className="btn btn-secondary btn-sm">
+                    Show all
+                  </Link>
+                </p>
+              )}
+            </WorkCard>
+          )}
+          {ours.length > 0 && (
+            <details className="work-group">
+              <summary>
+                Not charged to owners <span>{ours.length}</span>
+              </summary>
+              <Rows rows={ours} />
+            </details>
+          )}
+        </>
       )}
     </div>
   );

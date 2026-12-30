@@ -9,10 +9,6 @@ export const statementIdSchema = z.object({
   statementId: z.string().uuid(),
 });
 
-export const ownerIdSchema = z.object({
-  ownerId: z.string().uuid(),
-});
-
 export const warningIdSchema = z.object({
   warningId: z.string().uuid(),
 });
