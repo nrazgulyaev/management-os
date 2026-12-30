@@ -28,11 +28,11 @@ export function AutomationButton({ kind, fields, label, primary }: { kind: keyof
       {Object.entries(fields).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
-      <button type="submit" disabled={pending} className={`btn min-h-11 ${primary ? "btn-accent" : "btn-secondary"}`}>
-        {pending ? "Working…" : label}
+      <button type="submit" disabled={pending} className={primary ? "btn btn-primary" : "btn btn-ghost"}>
+        {pending ? "Saving…" : label}
       </button>
       {state && !state.ok && (
-        <span role="alert" className="text-xs text-danger">
+        <span role="alert" className="fin-problem">
           {state.error}
         </span>
       )}

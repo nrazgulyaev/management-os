@@ -101,3 +101,25 @@
   .stays.counts > li > .gap { grid-column: 1 / -1; justify-self: start; }
   .counted input { width: 100%; font-size: 18px; }
 }
+
+/* Guest journey */
+.stays.alarms.offers > li { grid-template-columns: 78px minmax(0, 1fr) minmax(0, 1.2fr) 170px 160px; }
+.stays.offers .at { font-size: 14.5px; color: var(--t-ink-3); }
+.offer-when { display: grid; grid-template-columns: 90px 1fr 1fr 2fr; gap: 10px; }
+.stays.alarms .said { min-width: 0; font-size: 15px; }
+@media (max-width: 1080px) { .stays.alarms.offers > li { grid-template-columns: 78px minmax(0, 1fr); row-gap: 6px; } .stays.offers > li > :not(.desk-thumb) { grid-column: 2; } .stays.offers .desk-thumb { grid-row: 1 / span 4; } .stays.offers .acts.at { margin-left: 0; } }
+@media (max-width: 640px) { .offer-when { grid-template-columns: 90px 1fr; } }
+.stays.suppliers.preview > li { align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(150px, 0.5fr) 130px; }
+.stays.preview .reach { display: flex; flex-direction: column; gap: 2px; white-space: pre-line; }
+.stays.preview .at { font-size: 14.5px; color: var(--t-ink-3); }
+.more-rows > summary { padding: 12px 0; cursor: pointer; font-weight: 600; }
+.wish > p { margin: 6px 0 14px; }
+@media (max-width: 1080px) { .stays.suppliers.preview > li { grid-template-columns: minmax(0, 1fr) auto; } }
+.case:not(:has(> .shot)) { grid-template-columns: minmax(0, 1fr); }
+.case:not(:has(> .shot)) .sum b { font-size: 24px; }
+/* The automation form: two cards side by side when there is room. */
+.sheet-form.recipe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1180px) { .sheet-form.recipe { grid-template-columns: minmax(0, 1fr); } }
+.sheet-form.recipe .case-none { margin-top: 12px; font-size: 14px; overflow-wrap: anywhere; }
+.sheet-form.recipe label.text-xs, .sheet-form.recipe legend { font-size: 14px; color: var(--t-ink-2); }
+.sheet-form.recipe > :is([role="alert"], :last-child) { grid-column: 1 / -1; }

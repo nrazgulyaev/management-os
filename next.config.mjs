@@ -147,6 +147,7 @@ const STAGE_10_C_REDIRECTS = [
   { source: "/dashboard/security/login-attempts", destination: "/dashboard/security/events" },
   { source: "/dashboard/security/mfa", destination: "/dashboard/security/auth" },
   { source: "/dashboard/security/cameras/new", destination: "/dashboard/security/cameras" },
+  { source: "/dashboard/guest-journey/suggestions", destination: "/dashboard/guest-journey" },
   { source: "/dashboard/maintenance-intelligence/plans", destination: "/dashboard/maintenance-intelligence" },
   { source: "/dashboard/maintenance-intelligence/plans/new", destination: "/dashboard/maintenance-intelligence" },
   { source: "/dashboard/maintenance-intelligence/windows", destination: "/dashboard/maintenance-intelligence" },

@@ -14,7 +14,7 @@ import {
   type GuestJourneySuggestion,
   type GuestReviewRequest,
 } from "@/lib/db/schema/guest-journey";
-import { bookings, bookingChannels } from "@/lib/db/schema/bookings";
+import { bookings, bookingChannels, guests } from "@/lib/db/schema/bookings";
 import {
   guestStayTokens,
   type GuestStayToken,
@@ -154,10 +154,18 @@ export async function getGuestJourneyRule(
   return row ?? null;
 }
 
-export interface JourneyRunRow {
+/** The stay a row belongs to, in the words people know it by. */
+export interface StayOfRow {
+  bookingCode: string | null;
+  villaId: string | null;
+  villaCode: string | null;
+  guestName: string | null;
+}
+const stayColumns = { bookingCode: bookings.bookingCode, villaId: bookings.villaId, villaCode: villas.unitCode, guestName: guests.fullName };
+
+export interface JourneyRunRow extends StayOfRow {
   run: GuestJourneyRun;
   rule: GuestJourneyRule | null;
-  bookingCode: string | null;
 }
 
 export async function listGuestJourneyRuns(opts?: {
@@ -180,7 +188,7 @@ export async function listGuestJourneyRuns(opts?: {
     .select({
       run: guestJourneyRuns,
       rule: guestJourneyRules,
-      bookingCode: bookings.bookingCode,
+      ...stayColumns,
     })
     .from(guestJourneyRuns)
     .leftJoin(
@@ -188,20 +196,16 @@ export async function listGuestJourneyRuns(opts?: {
       eq(guestJourneyRules.id, guestJourneyRuns.ruleId),
     )
     .innerJoin(bookings, eq(bookings.id, guestJourneyRuns.bookingId))
+    .leftJoin(villas, eq(villas.id, bookings.villaId))
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
     .where(and(...filters))
     .orderBy(desc(guestJourneyRuns.createdAt))
     .limit(opts?.limit ?? 200);
-  return rows.map((r) => ({
-    run: r.run,
-    rule: r.rule,
-    bookingCode: r.bookingCode ?? null,
-  }));
+  return rows;
 }
 
-export interface SuggestionRow {
+export interface SuggestionRow extends StayOfRow {
   suggestion: GuestJourneySuggestion;
-  bookingCode: string | null;
-  villaCode: string | null;
 }
 
 export async function listGuestJourneySuggestions(opts?: {
@@ -223,20 +227,16 @@ export async function listGuestJourneySuggestions(opts?: {
   const rows = await db
     .select({
       suggestion: guestJourneySuggestions,
-      bookingCode: bookings.bookingCode,
-      villaCode: villas.unitCode,
+      ...stayColumns,
     })
     .from(guestJourneySuggestions)
     .innerJoin(bookings, eq(bookings.id, guestJourneySuggestions.bookingId))
-    .leftJoin(villas, eq(villas.id, guestJourneySuggestions.villaId))
+    .leftJoin(villas, eq(villas.id, bookings.villaId))
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
     .where(and(...filters))
     .orderBy(desc(guestJourneySuggestions.createdAt))
     .limit(opts?.limit ?? 200);
-  return rows.map((r) => ({
-    suggestion: r.suggestion,
-    bookingCode: r.bookingCode ?? null,
-    villaCode: r.villaCode ?? null,
-  }));
+  return rows;
 }
 
 export async function listGuestVisibleSuggestionsForToken(
@@ -286,10 +286,8 @@ export async function listGuestJourneyEventsForBooking(
     .limit(limit);
 }
 
-export interface ReviewRequestRow {
+export interface ReviewRequestRow extends StayOfRow {
   request: GuestReviewRequest;
-  bookingCode: string | null;
-  villaCode: string | null;
 }
 
 export async function listGuestReviewRequests(opts?: {
@@ -307,20 +305,16 @@ export async function listGuestReviewRequests(opts?: {
   const rows = await db
     .select({
       request: guestReviewRequests,
-      bookingCode: bookings.bookingCode,
-      villaCode: villas.unitCode,
+      ...stayColumns,
     })
     .from(guestReviewRequests)
     .innerJoin(bookings, eq(bookings.id, guestReviewRequests.bookingId))
-    .leftJoin(villas, eq(villas.id, guestReviewRequests.villaId))
+    .leftJoin(villas, eq(villas.id, bookings.villaId))
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
     .where(and(...filters))
     .orderBy(desc(guestReviewRequests.createdAt))
     .limit(opts?.limit ?? 200);
-  return rows.map((r) => ({
-    request: r.request,
-    bookingCode: r.bookingCode ?? null,
-    villaCode: r.villaCode ?? null,
-  }));
+  return rows;
 }
 
 export interface BookingForJourney {
