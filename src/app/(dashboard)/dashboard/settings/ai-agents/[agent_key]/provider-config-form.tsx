@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/ask";
 import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import {
@@ -105,11 +106,9 @@ export function ProviderConfigForm({
     });
   }
 
-  function handleClear(): void {
+  async function handleClear(): Promise<void> {
     if (
-      !confirm(
-        "Clear the saved API key for this agent? The agent will fall back to the system-wide key.",
-      )
+      !(await askConfirm("Remove the saved key of this agent? It will use the shared key instead.", "Remove key", { danger: true }))
     ) {
       return;
     }

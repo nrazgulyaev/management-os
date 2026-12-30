@@ -42,7 +42,7 @@ export function PayoutLineForm({
     createPayoutLineAction,
     { onSuccess },
   );
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState("IDR");
   const [batchId, setBatchId] = useState("");
   const errs = state && !state.ok ? state.fieldErrors ?? {} : {};
 
@@ -78,7 +78,7 @@ export function PayoutLineForm({
           </div>
         )}
 
-        <Field label="Owner" required error={errs.ownerId?.[0]}>
+        <Field label="Owner" required error={errs.ownerId?.[0]} hint="The payout is taken from the owner's balance and cannot be more than it.">
           <select name="ownerId" required defaultValue="" className={selectCls}>
             <option value="" disabled>
               Select owner…
@@ -126,7 +126,7 @@ export function PayoutLineForm({
                 onChange={(e) => setCurrency(e.target.value)}
                 className={selectCls}
               >
-                {["USD", "IDR", "EUR", "GBP", "AUD", "SGD"].map((c) => (
+                {["IDR", "USD", "EUR", "GBP", "AUD", "SGD"].map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

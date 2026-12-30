@@ -3,6 +3,7 @@
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { setPayoutLineStatusAction } from "@/features/finance/actions";
+import { DeclineWithdrawal } from "@/components/finance/decline-withdrawal";
 import type { ActionResult } from "@/features/projects/actions";
 
 /**
@@ -43,9 +44,12 @@ const TRANSITIONS: Record<string, string[]> = {
 export function PayoutLineStatusButtons({
   lineId,
   status,
+  asked,
 }: {
   lineId: string;
   status: string;
+  /** Set for a withdrawal the owner asked for: it is declined with a reason, not just cancelled. */
+  asked?: { ownerName: string; amount: string };
 }) {
   const [state, dispatch, pending] = useActionState<ActionResult | null, FormData>(
     setPayoutLineStatusAction,
@@ -68,7 +72,9 @@ export function PayoutLineStatusButtons({
       {state && !state.ok && state.error && (
         <span role="alert" className="text-[11px] text-danger mr-1">{state.error}</span>
       )}
-      {nexts.map((next) => (
+      {nexts.map((next) => next === "cancelled" && asked ? (
+        <DeclineWithdrawal key={next} lineId={lineId} {...asked} />
+      ) : (
         <form key={next} action={dispatch}>
           <input type="hidden" name="id" value={lineId} />
           <input type="hidden" name="next" value={next} />

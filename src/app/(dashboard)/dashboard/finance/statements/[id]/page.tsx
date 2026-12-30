@@ -26,6 +26,8 @@ import { notFoundUnlessUuid } from "@/lib/route-params";
 import { requireOrgId } from "@/features/auth/require-org";
 import { loadPayoutBlockerInput } from "@/features/finance/payout-blockers-queries";
 import { explainPayoutBlockers } from "@/features/finance/payout-blockers-pure";
+import { isOnBalance } from "@/features/owner-balance/ledger";
+import { getDb } from "@/lib/db/client";
 import { PayoutBlockersPanel } from "@/components/finance/payout-blockers-panel";
 
 /**
@@ -86,6 +88,10 @@ export default async function StatementDetailPage({
   const blockerInput = await loadPayoutBlockerInput(await requireOrgId(), id);
   const blockers = blockerInput ? explainPayoutBlockers(blockerInput) : null;
 
+  // Once the net is on the owner's balance, it is paid by a withdrawal, not by the statement.
+  const db = getDb();
+  const onBalance = db ? await isOnBalance(db, id) : false;
+
   const transitions: { next: "issued" | "approved" | "paid" | "voided" | "draft"; label: string }[] =
     statement.status === "draft"
       ? [{ next: "issued", label: "Issue" }]
@@ -95,7 +101,7 @@ export default async function StatementDetailPage({
             { next: "voided", label: "Void" },
           ]
         : statement.status === "approved" || (statement.status as string) === "sent"
-          ? [{ next: "paid", label: "Mark paid" }, { next: "voided", label: "Void" }]
+          ? [...(onBalance ? [] : [{ next: "paid" as const, label: "Mark paid" }]), { next: "voided", label: "Void" }]
           : [];
 
   const periodLocked = period?.status === "closed" || period?.status === "locked";
@@ -233,7 +239,14 @@ export default async function StatementDetailPage({
           </section>
         )}
 
-        {blockers && <PayoutBlockersPanel result={blockers} />}
+        {onBalance ? (
+          <p className="work-filter">
+            The net of this statement is on the owner&rsquo;s balance.{" "}
+            <Link href={`/dashboard/finance/balances/${statement.ownerId}`}>Open the balance</Link>
+          </p>
+        ) : (
+          blockers && <PayoutBlockersPanel result={blockers} />
+        )}
 
         <StatementDetail statement={statement} lines={lines} audience="internal" />
 

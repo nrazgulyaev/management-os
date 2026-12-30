@@ -27,6 +27,7 @@ import * as React from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { popHost } from "@/components/ui/pop-host";
 
 export type FieldType =
   | "text"
@@ -73,12 +74,6 @@ export interface EntityFormModalProps<T extends Record<string, unknown>> {
   width?: "sm" | "md" | "lg";
   className?: string;
 }
-
-const WIDTH: Record<NonNullable<EntityFormModalProps<never>["width"]>, string> = {
-  sm: "max-w-sm",
-  md: "max-w-lg",
-  lg: "max-w-2xl",
-};
 
 function defaultValidator<T extends Record<string, unknown>>(
   field: EntityFormField<T>,
@@ -163,32 +158,22 @@ export function EntityFormModal<T extends Record<string, unknown>>({
 
   return (
     <Dialog.Root open={open} onOpenChange={busy ? undefined : onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-accent/40 backdrop-blur-[2px]" />
-        <Dialog.Content
-          className={cn(
-            "fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 w-full rounded-3xl bg-surface shadow-[var(--shadow-floating)] flex flex-col max-h-[90vh]",
-            WIDTH[width],
-            className,
-          )}
-        >
-          <header className="flex items-start justify-between gap-2 px-5 py-4 border-b border-line-soft">
-            <div>
-              <Dialog.Title className="text-base font-medium text-ink">
-                {title}
+      <Dialog.Portal container={popHost()}>
+        <Dialog.Overlay className="modal-overlay" />
+        <Dialog.Content className={cn("modal rounded-3xl", width, className)}>
+          <header className="modal-head">
+            <div className="body">
+              <Dialog.Title asChild>
+                <h3>{title}</h3>
               </Dialog.Title>
               {description && (
-                <Dialog.Description className="text-xs text-ink-tertiary mt-0.5">
-                  {description}
+                <Dialog.Description asChild>
+                  <p className="sub">{description}</p>
                 </Dialog.Description>
               )}
             </div>
-            <Dialog.Close
-              className="text-ink-tertiary hover:text-ink rounded-sm p-1 disabled:opacity-50"
-              disabled={busy}
-              aria-label="Close"
-            >
-              <X className="w-4 h-4" />
+            <Dialog.Close className="close" disabled={busy} aria-label="Close">
+              <X aria-hidden />
             </Dialog.Close>
           </header>
           <form
@@ -196,8 +181,8 @@ export function EntityFormModal<T extends Record<string, unknown>>({
             className="flex flex-col flex-1 min-h-0"
             noValidate
           >
-            <div className="flex-1 overflow-y-auto px-5 py-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="modal-body">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-5">
                 {fields.map((f) => (
                   <FieldRow
                     key={f.name}
@@ -209,24 +194,24 @@ export function EntityFormModal<T extends Record<string, unknown>>({
                 ))}
               </div>
               {submitErr && (
-                <div role="alert" className="mt-4 text-sm text-danger bg-danger-weak/40 rounded-sm px-3 py-2">
+                <div role="alert" className="pop-problem">
                   {submitErr}
                 </div>
               )}
             </div>
-            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-line-soft bg-muted/30">
+            <div className="modal-foot">
               <button
                 type="button"
                 onClick={() => onOpenChange(false)}
                 disabled={busy}
-                className="inline-flex items-center px-4 py-2 rounded-sm text-sm font-medium border border-line-soft bg-surface text-ink hover:bg-muted disabled:opacity-50"
+                className="btn btn-secondary"
               >
                 {cancelLabel}
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm text-sm font-medium bg-accent text-ink-inverse hover:bg-accent/90 disabled:opacity-50"
+                className="btn btn-primary"
               >
                 {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 {submitLabel}
@@ -252,14 +237,13 @@ function FieldRow<T extends Record<string, unknown>>({
 }) {
   const id = `entity-form-field-${field.name}`;
   const inputCls = cn(
-    "w-full px-3 py-2 rounded-sm border bg-surface text-ink text-sm focus:outline-2 focus:outline-accent",
-    error ? "border-danger" : "border-line-soft",
+    "w-full",
     field.disabled && "opacity-60 pointer-events-none",
   );
 
   return (
-    <div className={cn("flex flex-col gap-1.5", field.span === 2 && "col-span-2")}>
-      <label htmlFor={id} className="text-sm font-medium text-ink">
+    <div className={cn("flex flex-col gap-2", field.span === 2 && "md:col-span-2")}>
+      <label htmlFor={id} className="field-label">
         {field.label}
         {field.required && <span className="text-danger ml-0.5">*</span>}
       </label>

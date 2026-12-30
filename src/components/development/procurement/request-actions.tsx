@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm, askText } from "@/components/ui/ask";
 import { useRouter } from "next/navigation";
 /**
  * Stage 7.F.A.3 — Dev OS purchase-request approve / reject actions.
@@ -54,15 +55,10 @@ export function DevOsPurchaseRequestActions({
     });
   };
 
-  const handleReject = () => {
-    const reason = window.prompt(
-      "Reason for rejection (required, min 3 chars):",
-    );
-    if (!reason || reason.trim().length < 3) {
-      setError("Rejection reason is required (min 3 characters).");
-      return;
-    }
-    transition("rejected", reason.trim());
+  const handleReject = async () => {
+    const reason = await askText("Reject this purchase request?", { label: "Reason for rejection", type: "note", min: 3, confirmLabel: "Reject", danger: true });
+    if (reason === null) return;
+    transition("rejected", reason);
   };
 
   return (
@@ -81,11 +77,9 @@ export function DevOsPurchaseRequestActions({
           <Button
             size="sm"
             disabled={pending}
-            onClick={() => {
+            onClick={async () => {
               if (
-                confirm(
-                  "Approve this purchase request? Threshold rules will re-check on the server.",
-                )
+                (await askConfirm("Approve this purchase request? The amount is checked against the approval limits again.", "Approve"))
               ) {
                 transition("approved");
               }
@@ -117,8 +111,8 @@ export function DevOsPurchaseRequestActions({
           size="sm"
           variant="ghost"
           disabled={pending}
-          onClick={() => {
-            if (confirm("Cancel this purchase request?")) {
+          onClick={async () => {
+            if ((await askConfirm("Cancel this purchase request?", "Cancel request", { danger: true }))) {
               transition("cancelled");
             }
           }}

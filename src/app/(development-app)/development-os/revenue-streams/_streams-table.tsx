@@ -9,6 +9,7 @@
  * buyers / contracts row controls.
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import { showDate } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -98,8 +99,8 @@ function RevenueStreamRow({ row }: { row: RevenueStreamRowDTO }) {
   const [pending, start] = React.useTransition();
   const [err, setErr] = React.useState<string | null>(null);
 
-  function onDelete() {
-    if (!window.confirm("Delete this revenue stream? This cannot be undone.")) {
+  async function onDelete() {
+    if (!(await askConfirm("Delete this revenue stream? This cannot be undone.", "Delete", { danger: true }))) {
       return;
     }
     setErr(null);

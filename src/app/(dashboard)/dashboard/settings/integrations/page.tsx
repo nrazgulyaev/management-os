@@ -26,7 +26,6 @@ import {
   Banknote,
   CreditCard,
   KeyRound,
-  Lock,
   Mail,
   MessageSquare,
   Package,
@@ -35,7 +34,7 @@ import {
   Sparkles,
   Workflow,
 } from "lucide-react";
-import { Card, Kpi, SectionHeading } from "@/components/dashboard/primitives";
+import { FigureStrip, StateDot, WorkCard, WorkHead } from "@/components/dashboard/work-page";
 import {
   resolvePlatformIntegrationTrust,
   summarizePlatformTrust,
@@ -54,7 +53,7 @@ import { ChannelAccountForm } from "./_channel-account";
 import { baliTime } from "../../channels/_format";
 
 export const metadata: Metadata = {
-  title: "Integrations · Settings",
+  title: "Integrations",
 };
 export const dynamic = "force-dynamic";
 
@@ -70,77 +69,77 @@ const CATALOG_META: Record<
   }
 > = {
   ai_anthropic: {
-    name: "AI providers",
+    name: "AI assistants",
     description:
-      "Platform Anthropic key (Test connection calls Anthropic). Optional per-agent keys per workspace, encrypted at rest.",
-    icon: <Sparkles className="w-5 h-5" />,
+      "Answers, drafts and photo checks. Each assistant can have its own key.",
+    icon: <Sparkles className="w-6 h-6" />,
     scope: "per-org",
     configureHref: "/dashboard/settings/ai-agents",
   },
   resend_email: {
-    name: "Resend (transactional email)",
+    name: "Email",
     description:
-      "Welcome, statement-ready, owner notifications, trial reminders.",
-    icon: <Mail className="w-5 h-5" />,
+      "Statements, invitations and reminders by email, sent through Resend.",
+    icon: <Mail className="w-6 h-6" />,
     scope: "platform",
     configureHref: "/dashboard/settings",
   },
   twilio_messaging: {
-    name: "WhatsApp / Twilio messaging",
+    name: "WhatsApp",
     description:
-      "Your WhatsApp Business number, with Twilio as a backup.",
-    icon: <MessageSquare className="w-5 h-5" />,
+      "Messages from your WhatsApp Business number, with Twilio as a backup.",
+    icon: <MessageSquare className="w-6 h-6" />,
     scope: "per-org",
     configureHref: "/development-os/settings/whatsapp",
   },
   twilio_sms: {
-    name: "SMS (Twilio)",
-    description: "Optional SMS fallback for guest / staff notifications.",
-    icon: <Smartphone className="w-5 h-5" />,
+    name: "SMS",
+    description: "Text messages for guests and staff when WhatsApp is not an option.",
+    icon: <Smartphone className="w-6 h-6" />,
     scope: "platform",
   },
   stripe_billing: {
-    name: "Stripe billing / card payments",
+    name: "Card payments",
     description:
-      "Platform subscription billing and online card capture. Deferred until launch — manual mark-paid only today.",
-    icon: <CreditCard className="w-5 h-5" />,
+      "Taking cards online. Until launch, payments are marked as paid by hand.",
+    icon: <CreditCard className="w-6 h-6" />,
     scope: "platform",
     configureHref: "/dashboard/payments/providers",
   },
   ota_push: {
-    name: "Channel managers (OTA push)",
+    name: "Booking platforms",
     description:
-      "Booking.com / Airbnb / Agoda outbound rate + availability push. Inbound sync is managed per-org above.",
-    icon: <Plug className="w-5 h-5" />,
+      "Dates and prices to Booking.com, Airbnb and Agoda.",
+    icon: <Plug className="w-6 h-6" />,
     scope: "per-org",
     configureHref: "/development-os/channels",
   },
   document_storage: {
-    name: "Document storage",
-    description: "File storage for photos and documents.",
-    icon: <Package className="w-5 h-5" />,
+    name: "Files",
+    description: "Photos and documents.",
+    icon: <Package className="w-6 h-6" />,
     scope: "platform",
     configureHref: "/dashboard/system/storage",
   },
   supabase_auth: {
-    name: "Auth (Supabase)",
-    description: "E-mail + password sign-in, password reset, MFA. Platform-wide.",
-    icon: <KeyRound className="w-5 h-5" />,
+    name: "Sign-in",
+    description: "Email and password, password reset and two-step sign-in.",
+    icon: <KeyRound className="w-6 h-6" />,
     scope: "platform",
   },
   cron_jobs: {
-    name: "Cron / scheduled jobs",
+    name: "Background work",
     description:
-      "Vercel Cron triggers (trial state, daily metrics, preventive tasks).",
-    icon: <Workflow className="w-5 h-5" />,
+      "Daily reports, reminders and calendar checks that run by themselves.",
+    icon: <Workflow className="w-6 h-6" />,
     scope: "platform",
     configureHref: "/dashboard/jobs",
   },
   credential_kms: {
-    name: "Credential KMS",
+    name: "Key protection",
     description:
-      "Key that encrypts every connected account.",
-    icon: <Banknote className="w-5 h-5" />,
+      "Encrypts the keys and passwords of every connected account.",
+    icon: <Banknote className="w-6 h-6" />,
     scope: "platform",
   },
 };
@@ -166,133 +165,90 @@ export default async function IntegrationsHubPage() {
     // Anonymous / pre-auth render — leave defaults.
   }
 
-  const available = counts.dryRun + counts.ignored;
-
   const { roles } = await getCurrentUserContext();
   const channelAdmin = roles.some((r) => r === "super_admin" || r === "director");
   const channelAccount = channelAdmin ? await safeQuery("settings.channel-account", getAccountSettings(), null) : null;
 
+  const platformName = channelAccount ? (humanize(channelAccount.provider) ?? "Channex") : "Channex";
+
   return (
-    <div className="flex flex-col gap-10">
-      <SectionHeading
-        eyebrow="Connections · channels, payments, messaging"
-        title={<>Integrations</>}
-        subtitle={`Trust tiers are resolved from each integration's real runtime — never env-presence. ${counts.real} real · ${counts.dryRun} dry-run · ${counts.ignored} ignored · ${counts.error} error.`}
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/settings", label: "Settings" }} title="Integrations" lead="Outside services the system works with, and whether each one really works." />
+
+      <FigureStrip
+        lead={{ label: "Working now", value: `${counts.real} of ${trust.length}`, share: trust.length > 0 ? counts.real / trust.length : 0, sub: "outside services" }}
+        rest={[
+          { label: "Not sending yet", value: counts.dryRun, sub: "nothing leaves the system" },
+          { label: "Broken", value: counts.error, sub: counts.error > 0 ? "look at them below" : "none", tone: counts.error > 0 ? "danger" : undefined },
+          {
+            label: "WhatsApp",
+            value: orgMessagingConnected ? "Your number" : "Shared",
+            sub: orgMessagingConnected ? (messagingFromNumber ?? "connected") : "your own number is not connected",
+          },
+        ]}
       />
 
-      <div className="dist-kpis">
-        <Kpi
-          label="Connected"
-          value={String(counts.real)}
-          sub="services"
-          tone={counts.real > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="Dry-run"
-          value={String(counts.dryRun)}
-          sub="simulated"
-          tone={counts.dryRun > 0 ? "warn" : undefined}
-        />
-        <Kpi
-          label="Errors"
-          value={String(counts.error)}
-          sub={counts.error > 0 ? "needs attention" : "all healthy"}
-          tone={counts.error > 0 ? "danger" : undefined}
-        />
-        <Kpi label="Available" value={String(available)} sub="not connected" />
-      </div>
-
-      {channelAdmin && (
-        <section id="channel-connection" className="ch-screen" aria-labelledby="channel-connection-heading">
-          <Card padding="default" className="flex flex-col gap-3">
-            <h2 id="channel-connection-heading" className="text-[18px] font-medium text-ink">
-              Direct connection to booking platforms
-            </h2>
-            {!channelAccount ? (
-              <p role="alert" className="text-[13px] text-danger">The connection could not be read. Reload the page.</p>
-            ) : (
-              <>
-                <p className="text-[13px] text-ink-3">
-                  Airbnb, Booking.com and others are reached through {humanize(channelAccount.provider) ?? "Channex"}, a channel connection
-                  service. Your company needs its own account there. The key is stored encrypted and is never shown again.
-                </p>
-                <dl className="ch-counts">
-                  <dt>Status</dt>
-                  <dd>
-                    {!channelAccount.connected
-                      ? "Not connected"
-                      : channelAccount.status === "active"
-                        ? "Connected"
-                        : `Not working${channelAccount.lastError ? `: ${channelAccount.lastError}` : ""}`}
-                  </dd>
-                  {channelAccount.connected && (
-                    <>
-                      <dt>Environment</dt>
-                      <dd>{channelAccount.environment === "production" ? "Production: real platforms" : "Test"}</dd>
-                      <dt>Bookings last read</dt>
-                      <dd>{baliTime(channelAccount.lastFeedAt)}</dd>
-                      <dt>Instant signals</dt>
-                      <dd>{channelAccount.instantSignals ? "On" : "Off: bookings are read every 15 minutes"}</dd>
-                    </>
-                  )}
-                </dl>
-                <ChannelAccountForm account={channelAccount} />
-              </>
-            )}
-          </Card>
-        </section>
+      {!kmsReady && (
+        <WorkCard title="Keys are not protected">
+          <p className="case-text text-danger" role="alert">
+            The encryption key is not set. Ask your administrator to set it before you connect any account.
+          </p>
+        </WorkCard>
       )}
 
-      {/* Encryption + per-org messaging credentials banner. */}
-      <Card
-        padding="default"
-        className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-      >
-        <div className="flex items-center gap-3">
-          <span
-            className={
-              kmsReady
-                ? "flex h-9 w-9 items-center justify-center rounded-[10px] bg-success-weak/50 text-ok"
-                : "flex h-9 w-9 items-center justify-center rounded-[10px] bg-danger-weak/50 text-danger"
-            }
-          >
-            <Lock className="h-4 w-4" strokeWidth={2} />
-          </span>
-          <div className="flex flex-col">
-            <span className="text-[14px] font-semibold text-ink">
-              Credential encryption {kmsReady ? "active" : "missing"}
-            </span>
-            <span className="text-[12.5px] text-ink-3">
-              {kmsReady
-                ? "All connected accounts are stored encrypted."
-                : "The encryption key is not set. Ask your administrator to set it before connecting accounts."}
-            </span>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 text-[12.5px] text-ink-3">
-          <MessageSquare className="h-4 w-4 text-ink-4" strokeWidth={1.75} />
-          {orgMessagingConnected ? (
-            <span>
-              This org has saved WhatsApp credentials
-              {messagingFromNumber ? ` (${messagingFromNumber})` : ""} — stored encrypted and in use.
-            </span>
+      {channelAdmin && (
+        <WorkCard
+          id="channel-connection"
+          title="Direct connection to booking platforms"
+          aside={
+            channelAccount && (
+              <StateDot tone={!channelAccount.connected ? "quiet" : channelAccount.status === "active" ? "ok" : "danger"}>
+                {!channelAccount.connected ? "Not connected" : channelAccount.status === "active" ? "Connected" : "Not working"}
+              </StateDot>
+            )
+          }
+        >
+          {!channelAccount ? (
+            <p role="alert" className="text-danger">
+              The connection could not be read. Reload the page.
+            </p>
           ) : (
-            <span>
-              WhatsApp is not connected; messages use the platform&apos;s number or test mode.
-            </span>
+            <div className="ch-screen">
+              <p className="case-text">
+                Airbnb, Booking.com and others are reached through {platformName}. Your company needs its own account there. The key is stored encrypted and is never shown again.
+              </p>
+              {channelAccount.connected && (
+                <dl className="case-facts">
+                  {channelAccount.status !== "active" && channelAccount.lastError && (
+                    <div>
+                      <dt>What went wrong</dt>
+                      <dd>{channelAccount.lastError}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Works with</dt>
+                    <dd>{channelAccount.environment === "production" ? "Real platforms" : "Test platforms"}</dd>
+                  </div>
+                  <div>
+                    <dt>Bookings last read</dt>
+                    <dd>{baliTime(channelAccount.lastFeedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>New bookings</dt>
+                    <dd>{channelAccount.instantSignals ? "Arrive at once" : "Read every 15 minutes"}</dd>
+                  </div>
+                </dl>
+              )}
+              <ChannelAccountForm account={channelAccount} />
+            </div>
           )}
-        </div>
-      </Card>
+        </WorkCard>
+      )}
 
       <ConnectedIntegrations />
 
-      <section>
-        <SectionHeading
-          eyebrow="Catalog"
-          title={<>All external services</>}
-          subtitle="All connected services, their real state and a test for each one."
-        />
-        <div className="grid grid-cols-1 gap-[14px] md:grid-cols-2 lg:grid-cols-3">
+      <WorkCard title="Services" count={trust.length}>
+        <ul className="stays services">
           {trust.map((t) => {
             const meta = CATALOG_META[t.key];
             return (
@@ -312,8 +268,8 @@ export default async function IntegrationsHubPage() {
               />
             );
           })}
-        </div>
-      </section>
+        </ul>
+      </WorkCard>
     </div>
   );
 }

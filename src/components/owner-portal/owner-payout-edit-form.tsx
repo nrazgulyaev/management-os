@@ -3,240 +3,126 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
-import {
-  requestPayoutEditCodeAction,
-  updatePayoutMethodAction,
-} from "@/features/owner-portal/payout-edit-actions";
-import {
-  PAYOUT_METHOD_TYPE_OPTIONS,
-  type PayoutEditView,
-  type PayoutSaveState,
-} from "@/features/owner-portal/payout-edit-types";
+import { requestPayoutEditCodeAction, updatePayoutMethodAction } from "@/features/owner-portal/payout-edit-actions";
+import { PAYOUT_METHOD_TYPE_OPTIONS, type PayoutEditView } from "@/features/owner-portal/payout-edit-types";
 
-/**
- * 2FA-gated payout-method edit (confirm-step gate).
- *
- * Step 1 ("verify") — request a server-generated confirmation code
- * (requestPayoutEditCodeAction). No SMS/email transport is wired, so
- * the code is surfaced here for the owner to re-enter.
- * Step 2 ("edit") — the owner enters the code + new bank details;
- * updatePayoutMethodAction verifies the code server-side and persists.
- *
- * Read-only under impersonation (both actions enforce requireOwnerWrite).
- */
-
-const saveInitial: PayoutSaveState = null;
-
-type Phase = "locked" | "ready";
-
-function SaveButton({ disabled }: { disabled?: boolean }) {
-  const { pending } = useFormStatus();
-  return (
-    <button type="submit" className="btn btn-accent" disabled={pending || disabled}>
-      {pending ? "Saving…" : "Confirm & save"}
-    </button>
-  );
-}
-
-export function OwnerPayoutEditForm({
-  current,
-  disabled,
-}: {
-  current: PayoutEditView;
-  disabled?: boolean;
-}) {
+/** The payout account: the details first, then a code from the owner's email. */
+export function OwnerPayoutEditForm({ current, disabled }: { current: PayoutEditView; disabled?: boolean }) {
   const router = useRouter();
-  const [phase, setPhase] = React.useState<Phase>("locked");
-  const [demoCode, setDemoCode] = React.useState<string | null>(null);
-  const [requesting, setRequesting] = React.useState(false);
-  const [codeError, setCodeError] = React.useState<string | null>(null);
-  const [saveState, save] = useActionState(updatePayoutMethodAction, saveInitial);
+  const [v, setV] = React.useState({
+    methodType: current.methodType as string,
+    currency: current.currency,
+    bankName: current.bankName,
+    accountLabel: current.accountLabel,
+    accountNumber: "",
+  });
+  const [code, setCode] = React.useState("");
+  const [sentTo, setSentTo] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [saved, setSaved] = React.useState(false);
+  const [pending, start] = React.useTransition();
+  const codeRef = React.useRef<HTMLInputElement>(null);
+  const put = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setV((x) => ({ ...x, [k]: e.target.value }));
+    setSaved(false);
+  };
 
   React.useEffect(() => {
-    if (saveState?.ok) {
-      router.push("/owner/preferences");
-    }
-  }, [saveState, router]);
+    if (sentTo) codeRef.current?.focus();
+  }, [sentTo]);
 
-  async function requestCode() {
-    if (disabled || requesting) return;
-    setRequesting(true);
-    setCodeError(null);
-    const res = await requestPayoutEditCodeAction();
-    setRequesting(false);
-    if (res?.ok) {
-      setDemoCode(res.demoCode);
-      setPhase("ready");
-    } else {
-      setCodeError(res?.error ?? "Could not start verification.");
-    }
-  }
+  const askCode = () => {
+    setError(null);
+    start(async () => {
+      const res = await requestPayoutEditCodeAction();
+      if (!res.ok) return setError(res.error);
+      setCode("");
+      setSentTo(res.sentTo);
+    });
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sentTo) return askCode();
+    setError(null);
+    start(async () => {
+      const fd = new FormData();
+      for (const [k, x] of Object.entries(v)) fd.set(k, x);
+      fd.set("code", code);
+      const res = await updatePayoutMethodAction(fd);
+      if (!res.ok) return setError(res.error ?? "The account was not saved.");
+      setSentTo(null);
+      setCode("");
+      setV((x) => ({ ...x, accountNumber: "" }));
+      setSaved(true);
+      router.refresh();
+    });
+  };
+
+  const field = (k: keyof typeof v, label: string, more: React.InputHTMLAttributes<HTMLInputElement>) => (
+    <label className="note">
+      <span>{label}</span>
+      <input value={v[k]} onChange={put(k)} disabled={disabled} autoComplete="off" {...more} />
+    </label>
+  );
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="settings-section">
-        <header className="ss-head">
-          <h3 className="ss-title">Step 1 · Verify it&rsquo;s you</h3>
-          <p className="ss-helper">
-            Changing where your payouts wire is sensitive, so it&rsquo;s gated by
-            a confirmation code. Request one, then enter it below to unlock the
-            edit.
-          </p>
-        </header>
-        <div className="ss-rows pt-3">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={requestCode}
-            disabled={disabled || requesting}
-          >
-            {requesting
-              ? "Requesting…"
-              : phase === "ready"
-                ? "Resend code"
-                : "Send confirmation code"}
-          </button>
-          {codeError && (
-            <p className="field-error" role="alert">
-              {codeError}
-            </p>
-          )}
-          {demoCode && (
-            <p className="field-help">
-              Your confirmation code is{" "}
-              <strong className="mono text-ink">{demoCode}</strong>. It expires
-              in 10 minutes. (Delivery by SMS/email is configured at launch — for
-              now it&rsquo;s shown here.)
-            </p>
-          )}
-        </div>
+    <form className="wd pay-acc" onSubmit={submit}>
+      <h2>{current.hasMethod ? "Change the account" : "Add an account"}</h2>
+      <fieldset className="kinds" disabled={disabled}>
+        <legend>Where is it?</legend>
+        {PAYOUT_METHOD_TYPE_OPTIONS.map((o) => (
+          <label key={o.value}>
+            <input type="radio" name="methodType" value={o.value} checked={v.methodType === o.value} onChange={put("methodType")} />
+            <span>{o.label}</span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="pair">
+        {field("bankName", "Bank", { maxLength: 120, placeholder: "BCA, HSBC, Wise" })}
+        {field("currency", "Currency", { maxLength: 3, required: true, pattern: "[A-Za-z]{3}", title: "Three letters, such as USD" })}
       </div>
+      {field("accountLabel", "Name on the account", { minLength: 2, maxLength: 120, required: true })}
+      {field("accountNumber", "Account number", { minLength: 4, maxLength: 40, required: true })}
+      <small>We keep only the last four digits here.</small>
 
-      <form action={save} className="settings-section flex flex-col">
-        <header className="ss-head">
-          <h3 className="ss-title">Step 2 · New payout details</h3>
-          <p className="ss-helper">
-            Currently on file: {current.maskedAccount} ·{" "}
-            {current.bankName || current.accountLabel || "—"}.
-          </p>
-        </header>
-
-        <div className="ss-rows pt-3 flex flex-col gap-5">
-          <div className="field">
-            <label className="field-label" htmlFor="payout-code">
-              Confirmation code
-            </label>
+      {sentTo && (
+        <div className="code">
+          <label>
+            <span>Code from the email</span>
             <input
-              id="payout-code"
-              name="code"
+              ref={codeRef}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
               inputMode="numeric"
-              maxLength={6}
+              autoComplete="one-time-code"
+              placeholder="000000"
               required
-              disabled={disabled || phase !== "ready"}
-              placeholder="6-digit code"
-              className="input mono"
+              pattern="\d{6}"
+              title="Six digits"
             />
-          </div>
-
-          <div className="field">
-            <label className="field-label" htmlFor="payout-method-type">
-              Method
-            </label>
-            <select
-              id="payout-method-type"
-              name="methodType"
-              defaultValue={current.methodType}
-              disabled={disabled || phase !== "ready"}
-              className="select"
-            >
-              {PAYOUT_METHOD_TYPE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label className="field-label" htmlFor="payout-currency">
-              Currency (3-letter)
-            </label>
-            <input
-              id="payout-currency"
-              name="currency"
-              defaultValue={current.currency}
-              maxLength={3}
-              required
-              disabled={disabled || phase !== "ready"}
-              placeholder="USD"
-              className="input"
-            />
-          </div>
-
-          <div className="field">
-            <label className="field-label" htmlFor="payout-bank">
-              Bank / provider name
-            </label>
-            <input
-              id="payout-bank"
-              name="bankName"
-              defaultValue={current.bankName}
-              maxLength={120}
-              disabled={disabled || phase !== "ready"}
-              placeholder="e.g. Wise, BCA, HSBC"
-              className="input"
-            />
-          </div>
-
-          <div className="field">
-            <label className="field-label" htmlFor="payout-label">
-              Account label
-            </label>
-            <input
-              id="payout-label"
-              name="accountLabel"
-              defaultValue={current.accountLabel}
-              maxLength={120}
-              required
-              disabled={disabled || phase !== "ready"}
-              placeholder="e.g. Whitmore Holdings · multi-currency"
-              className="input"
-            />
-          </div>
-
-          <div className="field">
-            <label className="field-label" htmlFor="payout-account">
-              Account number
-            </label>
-            <input
-              id="payout-account"
-              name="accountNumber"
-              required
-              disabled={disabled || phase !== "ready"}
-              placeholder="Full number — only the last 4 digits are stored"
-              className="input mono"
-            />
-            <p className="field-help">
-              We store only the masked tail. Settlement remains manual.
-            </p>
-          </div>
-
-          {saveState && !saveState.ok && saveState.error && (
-            <p className="field-error" role="alert">
-              {saveState.error}
-            </p>
-          )}
-
-          <div className="flex items-center gap-3">
-            <SaveButton disabled={disabled || phase !== "ready"} />
-            <Link href="/owner/preferences" className="btn btn-ghost btn-sm">
-              Cancel
-            </Link>
-          </div>
+          </label>
+          <p className="say">
+            We sent it to {sentTo}. It works for 10 minutes.{" "}
+            <button type="button" onClick={askCode} disabled={pending}>Send a new code</button>
+          </p>
         </div>
-      </form>
-    </div>
+      )}
+      <div aria-live="polite">
+        {error && <p className="say" data-tone="danger">{error}</p>}
+        {saved && (
+          <p className="say" data-tone="ok">
+            The account is saved. Your withdrawals will go there. <Link href="/owner/balance">Open balance</Link>
+          </p>
+        )}
+      </div>
+      <div className="send">
+        <button type="submit" className="btn btn-primary" disabled={disabled || pending || (!!sentTo && code.length < 6)}>
+          {pending ? (sentTo ? "Checking…" : "Sending…") : sentTo ? "Save the account" : "Email me a code"}
+        </button>
+        {!sentTo && <small>The code goes to the email you sign in with.</small>}
+      </div>
+      {disabled && <small>You are viewing as this owner, so changes are off.</small>}
+    </form>
   );
 }

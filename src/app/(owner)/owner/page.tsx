@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { agreementsForOwner } from "@/features/owner-agreements/queries";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { getOwnerHome } from "@/features/owner-portal/get-home";
+import { getMyMoney } from "@/features/owner-balance/queries";
 import { OwnerHomeView } from "@/components/owner-portal/owner-home-view";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
@@ -19,7 +20,12 @@ export default async function OwnerHomePage() {
   const owner = await getCurrentOwnerContext();
   if (!owner) redirect("/dashboard");
 
-  const [home, agreements] = await Promise.all([getOwnerHome(owner.ownerId), agreementsForOwner(owner.ownerId)]);
+  // The home aggregate is cached for minutes; the balance and the agreements are read fresh.
+  const [home, money, agreements] = await Promise.all([
+    getOwnerHome(owner.ownerId),
+    getMyMoney(owner.ownerId).catch(() => null),
+    agreementsForOwner(owner.ownerId),
+  ]);
   const toConfirm = agreements.filter((a) => a.state === "sent");
   const now = new Date();
   const dateLine = new Intl.DateTimeFormat("en-GB", {
@@ -46,7 +52,7 @@ export default async function OwnerHomePage() {
           <Link href={`/owner/agreements/${row.id}`}>Read and confirm</Link>
         </section>
       ))}
-      <OwnerHomeView ownerName={owner.ownerName} dateLine={dateLine} year={year} home={home} />
+      <OwnerHomeView ownerName={owner.ownerName} dateLine={dateLine} year={year} home={home} money={money} />
     </>
   );
 }

@@ -35,9 +35,9 @@ import {
   ArrowUpRight,
   Loader2,
   Lock,
-  ShieldCheck,
   Wifi,
 } from "lucide-react";
+import { StateDot, type Tone } from "@/components/dashboard/work-page";
 import { cn } from "@/lib/utils";
 import {
   Modal,
@@ -55,19 +55,12 @@ import type {
   PlatformTrustTier,
 } from "@/lib/integrations/platform-trust";
 
-const TIER_LABEL: Record<PlatformTrustTier, string> = {
-  real: "Connected",
-  dry_run: "Dry-run",
-  ignored: "Available",
-  error: "Error",
-};
-
-/** Maps the trust tier onto the chrome `.badge-*` palette from the mock. */
-const TIER_BADGE: Record<PlatformTrustTier, string> = {
-  real: "badge-ok",
-  dry_run: "badge-warn",
-  ignored: "badge-soft",
-  error: "badge-danger",
+/** Never "Works" unless the service was really reached or is really in use. */
+const TIER: Record<PlatformTrustTier, { label: string; tone: Tone }> = {
+  real: { label: "Works", tone: "ok" },
+  dry_run: { label: "Not sending yet", tone: "warn" },
+  ignored: { label: "Not connected", tone: "quiet" },
+  error: { label: "Broken", tone: "danger" },
 };
 
 export interface PlatformIntegrationCardProps {
@@ -113,95 +106,34 @@ export function PlatformIntegrationCard({
   const isConnected = tier === "real";
 
   return (
-    <article
-      className="card flex flex-col gap-3 px-[18px] py-[18px]"
-      data-block10="platform-integration-card"
-      data-trust-tier={tier}
-    >
-      {/* .in-card .top — 44×44 logo, name + mono kind, trust pill */}
-      <header className="flex items-center gap-3">
-        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-cream-deep text-ink-2">
-          {icon}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="display truncate text-[17px] font-semibold leading-tight text-ink">
-            {name}
-          </div>
-          <div className="mono text-[10.5px] uppercase tracking-[0.1em] text-ink-4">
-            {scope === "per-org" ? "Per-org service" : "Platform-wide"}
-          </div>
-        </div>
-        <span className={cn("badge", TIER_BADGE[tier])}>{TIER_LABEL[tier]}</span>
-      </header>
-
-      <p className="text-[12.5px] leading-[1.5] text-ink-3">{description}</p>
-
-      {/* Truthful tier rationale — the "why this isn't green" line. */}
-      <p
-        className={cn(
-          "rounded-[8px] px-3 py-2 text-[12px] leading-snug",
-          tier === "error"
-            ? "bg-danger-weak/40 text-danger"
-            : simulated || tier === "dry_run"
-              ? "bg-warning-weak/40 text-warn"
-              : "bg-cream-deep/50 text-ink-3",
-        )}
-      >
-        {simulated && (
-          <span className="mono mr-1 text-[10px] uppercase tracking-wide">
-            Simulated ·
-          </span>
-        )}
-        {reason}
-      </p>
-
-      <div className="flex flex-wrap items-center gap-2">
-        {encryptedAtRest && (
-          <span className="inline-flex items-center gap-1 text-[11px] text-ok">
-            <Lock className="h-3 w-3" strokeWidth={2} />
-            Encrypted at rest
-          </span>
-        )}
-        {!encryptedAtRest && tier === "real" && (
-          <span className="inline-flex items-center gap-1 text-[11px] text-ink-4">
-            <ShieldCheck className="h-3 w-3" strokeWidth={2} />
-            Platform setting
-          </span>
-        )}
+    <li data-block10="platform-integration-card" data-trust-tier={tier}>
+      <span className="face" aria-hidden>
+        {icon}
+      </span>
+      <div className="who">
+        <b>{name}</b>
+        <small>{description}</small>
       </div>
-
-      {/* .in-card .foot — primary connect/manage CTA + inline probe */}
-      <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+      <div className="when">
+        <StateDot tone={TIER[tier].tone}>{TIER[tier].label}</StateDot>
+        {result && <TestResultLine result={result} />}
+      </div>
+      <div className="quiet-acts">
+        <button type="button" className="btn" onClick={runTest} disabled={pending} data-testid={`platform-test-${integrationKey}`}>
+          {pending ? "Checking…" : "Check"}
+        </button>
         <button
           type="button"
-          className="btn btn-accent btn-sm"
+          className="btn"
           onClick={() => {
             setResult(null);
             setWizardOpen(true);
           }}
           data-testid={`platform-connect-${integrationKey}`}
         >
-          {isConnected ? "Manage" : "Connect"}
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={runTest}
-          disabled={pending}
-          data-testid={`platform-test-${integrationKey}`}
-        >
-          {pending ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
-          ) : (
-            <Wifi className="h-3.5 w-3.5" strokeWidth={1.75} />
-          )}
-          <span className="ml-1">
-            {hasProbe ? "Test connection" : "Check status"}
-          </span>
+          {isConnected ? "Details" : "Connect"}
         </button>
       </div>
-
-      {result && <TestResultLine result={result} />}
 
       <ConnectWizard
         open={wizardOpen}
@@ -219,7 +151,7 @@ export function PlatformIntegrationCard({
         result={result}
         onRunTest={runTest}
       />
-    </article>
+    </li>
   );
 }
 
@@ -269,11 +201,11 @@ function ConnectWizard({
       <ModalHeader
         glyph={icon}
         glyphTone={tier === "error" ? "danger" : isConnected ? "ok" : "accent"}
-        title={`${isConnected ? "Manage" : "Connect"} · ${name}`}
+        title={name}
         description={
           scope === "per-org"
             ? "Used only by your company. Sign-in details are stored encrypted."
-            : "Platform-wide service shared across every workspace."
+            : "One service for all companies on the platform."
         }
         onClose={onClose}
       />
@@ -282,16 +214,16 @@ function ConnectWizard({
         steps={[
           {
             id: "verify",
-            label: "Verify",
+            label: "Check",
             state: result ? (result.ok ? "done" : "on") : "on",
           },
-          { id: "configure", label: "Configure", state: stepState },
+          { id: "configure", label: "Set up", state: stepState },
         ]}
       />
 
       <ModalBody>
         <div className="field">
-          <span className="field-label">Current trust tier</span>
+          <span className="field-label">Now</span>
           <p
             className={cn(
               "rounded-[8px] px-3 py-2 text-[12.5px] leading-snug",
@@ -310,32 +242,29 @@ function ConnectWizard({
 
         <div className="flex flex-col gap-2 border-t border-line-soft pt-3">
           <div className="flex items-center justify-between gap-3 py-[7px] text-[13px]">
-            <span className="text-ink-4">Scope</span>
+            <span className="text-ink-4">Used by</span>
             <b className="font-semibold text-ink">
-              {scope === "per-org" ? "Per-org" : "Platform-wide"}
+              {scope === "per-org" ? "Your company" : "The whole platform"}
             </b>
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-line-soft py-[7px] text-[13px]">
-            <span className="text-ink-4">Credentials</span>
+            <span className="text-ink-4">Keys</span>
             <b className="inline-flex items-center gap-1 font-semibold text-ink">
               {encryptedAtRest ? (
                 <>
                   <Lock className="h-3 w-3 text-ok" strokeWidth={2} />
-                  Encrypted at rest
+                  Stored encrypted
                 </>
               ) : (
-                "Platform setting"
+                "Kept by the platform"
               )}
             </b>
           </div>
         </div>
 
-        <p className="mt-3 mono text-[10.5px] uppercase tracking-[0.14em] text-ink-4">
-          Connection probe
-        </p>
         <p className="mt-1 text-[12.5px] leading-[1.5] text-ink-3">
           {hasProbe
-            ? "Run a live probe against the upstream before connecting — a present key is never enough for a green badge."
+            ? "The check really contacts the service. A saved key alone is not enough."
             : "This service can't be tested from here; the status shows whether it is set up."}
         </p>
         {result && (
@@ -347,7 +276,7 @@ function ConnectWizard({
 
       <ModalFooter
         help={
-          hasProbe ? "Probe hits the upstream" : "Reports configured state"
+          hasProbe ? "Contacts the service" : "Shows whether it is set up"
         }
       >
         <button
@@ -362,7 +291,7 @@ function ConnectWizard({
             <Wifi className="h-3.5 w-3.5" strokeWidth={1.75} />
           )}
           <span className="ml-1">
-            {hasProbe ? "Test connection" : "Check status"}
+            {hasProbe ? "Check connection" : "Check"}
           </span>
         </button>
         {configureHref ? (
@@ -384,7 +313,7 @@ function TestResultLine({ result }: { result: PlatformTestResult }) {
   if (!result.ok) {
     return (
       <p className="rounded-[8px] bg-danger-weak/40 px-3 py-2 text-[12px] text-danger">
-        Test failed: {result.error}
+        {result.error}
       </p>
     );
   }
@@ -399,16 +328,16 @@ function TestResultLine({ result }: { result: PlatformTestResult }) {
   const label =
     result.mode === "live"
       ? result.connected
-        ? "Verified ✓"
-        : "Live probe failed"
+        ? "Works"
+        : "No answer"
       : result.mode === "configured"
         ? "Configured"
         : result.mode === "dry_run"
-        ? "Dry-run"
+        ? "Not sending yet"
         : "Not configured";
   return (
     <p className={cn("rounded-[8px] px-3 py-2 text-[12px]", tone)}>
-      <span className="font-semibold">{label}</span> — {result.detail}
+      <span className="font-semibold">{label}</span>. {result.detail}
     </p>
   );
 }

@@ -41,6 +41,15 @@ import {
   generateStatementSchema,
 } from "./schema";
 import { generateOwnerStatement } from "./statement-generator";
+import {
+  isOnBalance,
+  lockOwner,
+  postPayout,
+  releaseRefusal,
+  reserveRefusal,
+  syncStatementToBalance,
+} from "@/features/owner-balance/ledger";
+import { owners } from "@/lib/db/schema/ownership";
 import type { ActionResult } from "@/features/projects/actions";
 
 const idSchema = z.string().uuid();
@@ -640,18 +649,27 @@ export async function setStatementStatusAction(
       error: `Cannot move statement from "${before.status}" to "${parsed.data.next}".`,
     };
   }
+  // The money of a sent statement is on the owner's balance and leaves it only as a
+  // payout; marking the statement paid as well would pay it twice.
+  if (parsed.data.next === "paid" && before.status !== "paid" && (await isOnBalance(db, before.id))) {
+    return { ok: false, error: "This money is on the owner's balance. Pay it out in Owner payouts." };
+  }
   const updates: Record<string, unknown> = { status: parsed.data.next };
   if (parsed.data.next === "issued") updates.issuedAt = new Date();
   if (parsed.data.next === "approved") updates.approvedAt = new Date();
-  await db
-    .update(ownerStatements)
-    .set(updates)
-    .where(
-      and(
-        eq(ownerStatements.id, parsed.data.id),
-        eq(ownerStatements.organizationId, organizationId),
-      ),
-    );
+  await db.transaction(async (tx) => {
+    await tx
+      .update(ownerStatements)
+      .set(updates)
+      .where(
+        and(
+          eq(ownerStatements.id, parsed.data.id),
+          eq(ownerStatements.organizationId, organizationId),
+        ),
+      );
+    // Voiding a sent statement takes its money back off the balance.
+    await syncStatementToBalance(tx, before.id, { actorUserId: me?.id ?? null });
+  });
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: `owner_statement.${parsed.data.next}`,
@@ -772,9 +790,16 @@ export async function createPayoutLineAction(
       };
     }
   }
-  const [row] = await db
+  // Never more than the owner's balance. The owner is locked, so a request sent from
+  // the cabinet at the same moment cannot use the same money.
+  const created = await db.transaction(async (tx): Promise<{ id: string } | { error: string }> => {
+    await lockOwner(tx, d.ownerId);
+    const refusal = await reserveRefusal(tx, organizationId, d.ownerId, d.amountMinor, d.currency);
+    if (refusal) return { error: `${refusal} Money owed from before is added on the Owner balances page.` };
+    const [row] = await tx
     .insert(payoutLines)
     .values({
+      onBalance: true,
       payoutBatchId: batchId,
       ownerId: d.ownerId,
       payoutMethodId: nullable(d.payoutMethodId),
@@ -786,20 +811,27 @@ export async function createPayoutLineAction(
       organizationId,
     })
     .returning({ id: payoutLines.id });
+    return row;
+  });
+  if ("error" in created) return { ok: false, error: created.error };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "finance.payout_line.create",
     entityType: "payout_line",
-    entityId: row.id,
+    entityId: created.id,
     after: { ...d, amountMinor: d.amountMinor.toString() },
   });
   revalidatePath("/dashboard/finance/payouts");
+  revalidatePath("/dashboard/finance/balances");
+  revalidatePath("/owner/balance");
   return { ok: true };
 }
 
 const idSetStatusSchema = z.object({
   id: z.string().uuid(),
   next: z.enum(["pending", "approved", "paid", "failed", "cancelled"]),
+  /** Why the owner's request is declined. The owner sees it. */
+  reason: z.string().trim().max(500).optional(),
 });
 
 export async function setPayoutLineStatusAction(
@@ -858,11 +890,59 @@ export async function setPayoutLineStatusAction(
   // Reopen (→ pending): defensively clear paidAt so a reopened line is never
   // left marked paid. We do NOT stamp approvedBy/approvedAt — a reopened line
   // must be re-approved explicitly before it can move to paid again.
-  if (parsed.data.next === "pending") updates.paidAt = null;
-  await db
-    .update(payoutLines)
-    .set(updates)
-    .where(and(eq(payoutLines.id, parsed.data.id), eq(payoutLines.organizationId, organizationId)));
+  if (parsed.data.next === "pending") {
+    updates.paidAt = null;
+    updates.declineReason = null;
+  }
+  if (parsed.data.next === "cancelled" && before.requestedAt) {
+    if (!parsed.data.reason) return { ok: false, error: "Tell the owner why the request is declined." };
+    updates.declineReason = parsed.data.reason;
+  }
+  const refused = await db.transaction(async (tx): Promise<string | null> => {
+    await lockOwner(tx, before.ownerId);
+    if (before.onBalance && before.status !== parsed.data.next) {
+      const { ownerId, amountMinor, currency } = before;
+      let refusal: string | null = null;
+      if (before.status === "cancelled") {
+        refusal = await reserveRefusal(tx, organizationId, ownerId, amountMinor, currency);
+      } else if (parsed.data.next === "approved") {
+        const [other] = await tx
+          .select({ total: sql<string>`coalesce(sum(${payoutLines.amountMinor}), 0)::text` })
+          .from(payoutLines)
+          .where(
+            and(
+              eq(payoutLines.organizationId, organizationId),
+              eq(payoutLines.ownerId, ownerId),
+              eq(payoutLines.currency, currency),
+              eq(payoutLines.onBalance, true),
+              eq(payoutLines.status, "approved"),
+            ),
+          );
+        refusal = await releaseRefusal(tx, organizationId, ownerId, amountMinor, currency, BigInt(other?.total ?? "0"));
+      } else if (parsed.data.next === "paid") {
+        refusal = await releaseRefusal(tx, organizationId, ownerId, amountMinor, currency);
+      }
+      if (refusal) return refusal;
+    }
+    // Gated on the status read above: the owner may have called the request off meanwhile.
+    const moved = await tx
+      .update(payoutLines)
+      .set(updates)
+      .where(
+        and(
+          eq(payoutLines.id, parsed.data.id),
+          eq(payoutLines.organizationId, organizationId),
+          eq(payoutLines.status, before.status),
+        ),
+      )
+      .returning({ id: payoutLines.id });
+    if (moved.length === 0) return "This payout has just changed. Refresh the page.";
+    if (parsed.data.next === "paid" && before.status !== "paid" && before.onBalance) {
+      await postPayout(tx, before, me?.id ?? null);
+    }
+    return null;
+  });
+  if (refused) return { ok: false, error: refused };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: `finance.payout_line.${parsed.data.next}`,
@@ -872,6 +952,8 @@ export async function setPayoutLineStatusAction(
     after: { status: parsed.data.next },
   });
   revalidatePath("/dashboard/finance/payouts");
+  revalidatePath("/dashboard/finance/balances");
+  revalidatePath("/owner/balance");
   return { ok: true };
 }
 
@@ -936,6 +1018,11 @@ export async function setPayoutBatchStatusAction(
             id: payoutLines.id,
             status: payoutLines.status,
             statementId: payoutLines.statementId,
+            ownerId: payoutLines.ownerId,
+            organizationId: payoutLines.organizationId,
+            amountMinor: payoutLines.amountMinor,
+            currency: payoutLines.currency,
+            onBalance: payoutLines.onBalance,
           })
           .from(payoutLines)
           .where(
@@ -943,7 +1030,10 @@ export async function setPayoutBatchStatusAction(
               eq(payoutLines.payoutBatchId, parsed.data.id),
               eq(payoutLines.organizationId, organizationId),
             ),
-          );
+          )
+          // Two batches with the same owners lock them in the same order.
+          .orderBy(payoutLines.ownerId, payoutLines.id)
+          .for("update");
         // Block while any line is still pending: those lines have not been
         // approved, so paying the batch would release un-approved money.
         const pendingCount = lines.filter((l) => l.status === "pending").length;
@@ -983,6 +1073,19 @@ export async function setPayoutBatchStatusAction(
             };
           }
         }
+        // The balance may have fallen since approval: check every owner's total first.
+        const fromBalance = toPay.filter((l) => l.onBalance);
+        for (const ownerId of new Set(fromBalance.map((l) => l.ownerId))) await lockOwner(tx, ownerId);
+        for (const key of new Set(fromBalance.map((l) => `${l.ownerId} ${l.currency}`))) {
+          const mine = fromBalance.filter((l) => `${l.ownerId} ${l.currency}` === key);
+          const total = mine.reduce((sum, l) => sum + l.amountMinor, 0n);
+          const refusal = await releaseRefusal(tx, organizationId, mine[0].ownerId, total, mine[0].currency);
+          if (refusal) {
+            const [owner] = await tx.select({ name: owners.displayName }).from(owners).where(eq(owners.id, mine[0].ownerId));
+            return { ok: false, error: `${owner?.name ?? "Owner"}: ${refusal}` };
+          }
+        }
+        for (const l of fromBalance) await postPayout(tx, l, me?.id ?? null);
         // Cascade: flip the approved lines → paid in the SAME transaction so
         // batch.status === 'paid' truthfully reflects its lines. Re-runs are
         // safe: a second pass finds no `approved` lines (and the batch flip is
@@ -1041,6 +1144,8 @@ export async function setPayoutBatchStatusAction(
     after: { status: next },
   });
   revalidatePath("/dashboard/finance/payouts");
+  revalidatePath("/dashboard/finance/balances");
+  revalidatePath("/owner/balance");
   return { ok: true };
 }
 

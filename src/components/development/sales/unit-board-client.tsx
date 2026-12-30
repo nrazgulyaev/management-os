@@ -108,7 +108,7 @@ function OfferModal({
       }
       size="md"
     >
-      <div className="px-5 md:px-6 py-5 flex flex-col gap-4">
+      <div className="pop-form">
         {url ? (
           <div className="flex items-center gap-2">
             <input readOnly value={url} className={`${inputCls} font-mono text-xs flex-1`} onFocus={(e) => e.currentTarget.select()} />
@@ -153,7 +153,7 @@ function OfferModal({
               </select>
             </Field>
             {error ? <p className="text-sm text-danger">{error}</p> : null}
-            <div className="flex justify-end gap-2">
+            <div className="pop-foot">
               <Button type="button" variant="ghost" onClick={onClose}>
                 Cancel
               </Button>

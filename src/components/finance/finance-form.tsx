@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/ask";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
@@ -141,8 +142,8 @@ export function ActButton({ label, busyLabel, className = "btn btn-ghost btn-sm"
         type="button"
         className={className}
         disabled={busy}
-        onClick={() => {
-          if (!sure || window.confirm(sure)) run(act);
+        onClick={async () => {
+          if (!sure || (await askConfirm(sure, label))) run(act);
         }}
       >
         {busy ? (busyLabel ?? "Saving…") : label}
