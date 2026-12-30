@@ -106,7 +106,7 @@
   border-radius: 12px;
   font-weight: 550;
   letter-spacing: 0;
-  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
 }
 :is([data-product="management"], [data-product="owner"], [data-product="development"]) .ui-btn-primary,
 :is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(a, button).bg-ink {
@@ -123,9 +123,6 @@
 }
 :is([data-product="management"], [data-product="owner"], [data-product="development"]) .ui-btn-secondary:hover {
   background: var(--t-raised);
-}
-:is([data-product="management"], [data-product="owner"], [data-product="development"]) :is(.btn, .ui-btn):active {
-  transform: translateY(1px);
 }
 /* One main action per header: when several are marked primary, the last wins. */
 :is([data-product="management"], [data-product="owner"], [data-product="development"]) .page-header .actions :is(.ui-btn-primary, .btn-primary):has(~ :is(.ui-btn-primary, .btn-primary)) {

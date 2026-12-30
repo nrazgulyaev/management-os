@@ -4,14 +4,14 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "ui-btn inline-flex items-center justify-center gap-2 rounded-sm font-medium whitespace-nowrap transition-all duration-150 ease-out disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-line-strong",
+  "ui-btn inline-flex items-center justify-center gap-2 rounded-sm font-medium whitespace-nowrap disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-line-strong",
   {
     variants: {
       variant: {
         primary:
-          "ui-btn-primary bg-accent text-ink-inverse hover:bg-accent/90 active:translate-y-[1px]",
+          "ui-btn-primary bg-accent text-ink-inverse hover:bg-accent/90",
         accent:
-          "bg-accent text-accent-contrast hover:opacity-90 active:translate-y-[1px]",
+          "bg-accent text-accent-contrast hover:opacity-90",
         secondary:
           "ui-btn-secondary border border-line-soft bg-surface text-ink hover:bg-muted",
         ghost: "text-ink hover:bg-muted",

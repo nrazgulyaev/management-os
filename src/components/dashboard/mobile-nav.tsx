@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useMenuPath } from "@/components/navigation/page-arrival";
 import { openingPage } from "@/components/navigation/pending-page";
 import * as Dialog from "@radix-ui/react-dialog";
+import { SlidingMark } from "@/components/motion/sliding-mark";
 import type { DashboardNavGroup } from "@/config/navigation/management";
 import { DashboardIcon } from "./icons";
 import { activeNavHref } from "./sidebar-nav-math";
@@ -29,6 +30,7 @@ export function MobileNav({
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <nav className="phone-tabs" aria-label="Sections">
+        <SlidingMark at={activeTitle} />
         {tabs.map((g) => (
           <Link
             key={g.title}

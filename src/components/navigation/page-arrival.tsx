@@ -38,16 +38,43 @@ export function PageArrival({ children }: { children: React.ReactNode }) {
     };
   }, [leaving]);
 
+  const box = React.useRef<HTMLDivElement>(null);
+  useSoftChange(box, pathname, leaving);
+
   const placeholder = leaving && late;
   return (
     <>
       {pending !== null && <div className="nav-line" aria-hidden="true" />}
       {placeholder && <Placeholder />}
-      <div className="page-arrival" hidden={placeholder}>
+      <div ref={box} className="page-arrival" hidden={placeholder}>
         {children}
       </div>
     </>
   );
+}
+
+/** The old page dims on the click, the new one eases in. Nothing is remounted. */
+function useSoftChange(box: React.RefObject<HTMLDivElement | null>, pathname: string, leaving: boolean) {
+  const shown = React.useRef(pathname);
+  const run = React.useCallback(
+    (frames: Keyframe[], options: KeyframeAnimationOptions) => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return [];
+      return Array.from(box.current?.children ?? [], (el) => el.animate(frames, options));
+    },
+    [box],
+  );
+
+  React.useLayoutEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    run([{ opacity: 0, translate: "0 10px" }, { opacity: 1, translate: "0 0" }], { duration: 380, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+  }, [pathname, run]);
+
+  React.useEffect(() => {
+    if (!leaving) return;
+    const dim = run([{ opacity: 1 }, { opacity: 0.45 }], { duration: 160, easing: "ease-out", fill: "forwards" });
+    return () => dim.forEach((a) => a.cancel());
+  }, [leaving, run]);
 }
 
 function Placeholder() {
