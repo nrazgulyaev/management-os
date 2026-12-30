@@ -389,3 +389,81 @@
   .price-days b { font-size: 17px; }
   .price-days > li[data-shut] { font-size: 11px; }
 }
+
+/* ---------- Pay sheet: BPJS, THR and amounts typed by hand ----- */
+
+.slips.pay-sheet summary > span:first-child { flex: 1 1 0; min-width: 0; }
+.slips .by-hand { max-width: 300px; font-size: 14px; font-weight: 600; text-align: right; color: var(--t-accent-deep); }
+.slips .by-hand small { display: block; font-weight: 400; }
+.slips.pay-sheet .net { min-width: 210px; }
+.pay-edit { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 20px 40px; padding: 6px 0 26px; }
+.app-main .work .pay-edit table { align-self: start; width: 100%; border-collapse: collapse; }
+.app-main .work .pay-edit :is(th, td) { padding: 5px 0; border: 0; background: none; text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 400; text-align: left; color: var(--t-ink); }
+.app-main .work .pay-edit thead :is(th, td) { padding: 0 0 6px 16px; font-size: 13.5px; color: var(--t-ink-3); }
+.app-main .work .pay-edit tbody tr > th:first-child { width: 34%; padding-left: 0; }
+.app-main .work .pay-edit tbody td { padding-left: 16px; }
+.pay-edit th small { display: block; }
+.pay-edit td input { width: 100%; min-height: 44px; padding: 0 16px; border: 1px solid var(--t-line); border-radius: 14px; background: var(--t-canvas); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; color: var(--t-ink); }
+.pay-edit td input::placeholder { color: var(--t-ink-3); opacity: 1; }
+.pay-edit td input[data-typed] { border-color: var(--t-accent); background: var(--t-paper); font-weight: 600; color: var(--t-accent-deep); }
+.pay-edit td input:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 1px; }
+.pay-edit form { display: flex; flex-direction: column; gap: 14px; align-self: start; padding: 20px; border-radius: 18px; background: var(--t-canvas); }
+.pay-edit form label > span, .benefits .f > span, .benefits .all label > span { display: block; margin-bottom: 6px; font-size: 13.5px; color: var(--t-ink-3); }
+.pay-edit form .input { width: 100%; background: var(--t-paper); }
+.pay-edit form p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--t-ink-2); }
+.pay-edit .do, .benefits > .do { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.pay-left { margin-top: 14px; }
+.fin-notice .btn { text-decoration: none; }
+.pay-side { display: grid; grid-template-rows: auto 1fr; gap: 18px; }
+.pay-side .case-none { margin: 0 0 14px; }
+.pay-total { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; margin-top: 18px; padding: 18px 20px 18px 24px; border-radius: 20px; background: var(--t-hero); color: #fff; }
+.pay-total b { display: block; font-family: var(--t-display); font-size: 32px; font-weight: 400; line-height: 1.1; }
+.pay-total small { font-size: 14px; color: rgba(255, 255, 255, 0.88); }
+.pay-post { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+.pay-post .btn { min-height: 50px; padding-inline: 28px; }
+.pay-post .text-danger { order: -1; max-width: 420px; padding: 8px 14px; border-radius: 12px; background: var(--t-paper); }
+.pay-date { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.pay-date label { display: flex; align-items: center; gap: 10px; color: var(--t-ink-2); }
+.pay-reopen { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; max-width: 560px; padding: 16px 18px; border-radius: 20px; background: var(--t-paper); color: var(--t-ink); }
+.pay-reopen p { flex: 1 1 100%; margin: 0; font-size: 14.5px; color: var(--t-ink-2); }
+
+.benefits { display: grid; gap: 18px; }
+.benefits .all { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 24px; padding: 18px 20px; border-radius: 18px; background: var(--t-canvas); }
+.benefits .all .btn { background: var(--t-paper); }
+.benefits ul { margin: 0; padding: 0; list-style: none; }
+.benefits li { display: grid; grid-template-columns: minmax(130px, 1fr) 350px minmax(170px, 1.1fr) minmax(130px, 0.7fr) 160px; align-items: end; gap: 12px 22px; padding: 18px 0; border-top: 1px solid var(--t-line-soft); }
+.benefits li:first-child { border-top: 0; }
+.benefits .who { align-self: center; }
+.benefits .who b { display: block; font-family: var(--t-display); font-size: 21px; font-weight: 400; line-height: 1.2; }
+.benefits .who small { font-size: 13.5px; color: var(--t-ink-3); }
+.benefits fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.benefits legend { float: left; width: 100%; margin-bottom: 2px; font-size: 13.5px; color: var(--t-ink-3); }
+.benefits fieldset label { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; font-size: 15px; cursor: pointer; }
+.benefits fieldset input { width: 20px; height: 20px; accent-color: var(--t-second); }
+.benefits :is(.select, .input) { width: 100%; min-height: 44px; }
+
+@media (max-width: 1280px) {
+  .benefits li { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .benefits .who { grid-column: 1; }
+  .benefits fieldset { grid-column: 2 / -1; }
+}
+@media (max-width: 900px) {
+  .pay-edit { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .benefits li { grid-template-columns: minmax(0, 1fr); }
+  .benefits :is(.who, fieldset) { grid-column: 1; }
+  .slips.pay-sheet summary { flex-wrap: wrap; gap: 4px 14px; }
+  .slips.pay-sheet summary > span:first-child { flex-basis: 100%; }
+  .slips.pay-sheet .net { min-width: 0; margin-right: auto; text-align: left; order: 1; }
+  .slips .by-hand { order: 2; text-align: right; }
+  .pay-edit :is(table, thead, tbody) { display: block; }
+  .pay-edit tr { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+  .pay-edit thead td { display: none; }
+  .app-main .work .pay-edit thead th { padding-left: 0; }
+  .app-main .work .pay-edit tbody tr > th:first-child { grid-column: 1 / -1; width: auto; padding-bottom: 0; }
+  .pay-edit tbody th small { display: inline; margin-left: 8px; }
+  .app-main .work .pay-edit tbody td { padding: 5px 0 10px; }
+  .pay-post .btn { justify-content: center; }
+  .pay-total, .pay-total form, .pay-post .btn { width: 100%; }
+}

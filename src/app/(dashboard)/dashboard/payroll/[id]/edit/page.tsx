@@ -80,6 +80,11 @@ export default async function EditStaffPage({ params }: { params: Promise<{ id: 
             | "K/3"
             | null,
           noNpwp: member.noNpwp,
+          // Programmes mean something only once BPJS is on; before that all three are offered.
+          bpjsHealth: !member.statutoryEnabled || member.bpjsHealth,
+          bpjsWork: !member.statutoryEnabled || member.bpjsWork,
+          bpjsPension: !member.statutoryEnabled || member.bpjsPension,
+          thrHoliday: member.thrHoliday,
           assignments: assignments
             .filter((a) => a.active)
             .map((a) => ({ villaId: a.villaId, projectId: a.projectId, weight: a.weight })),

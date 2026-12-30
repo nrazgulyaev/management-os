@@ -46,6 +46,8 @@ export interface StatutorySettings {
   kesehatanEmployerPct: number;
   kesehatanEmployeePct: number;
   kesehatanCapMinor: bigint;
+  /** Lowest wage the health contribution is counted from (UMK, Perpres 64/2020). 0 = none. */
+  kesehatanFloorMinor: bigint;
 
   // PPh21 (TER monthly method).
   pph21Enabled: boolean;
@@ -69,6 +71,7 @@ export const DEFAULT_STATUTORY_SETTINGS: StatutorySettings = {
   kesehatanEmployerPct: 4,
   kesehatanEmployeePct: 1,
   kesehatanCapMinor: 1_200_000_000n, // Rp12,000,000 * 100
+  kesehatanFloorMinor: 0n,
   pph21Enabled: true,
   noNpwpSurchargePct: 20,
 };
@@ -340,6 +343,19 @@ export function zeroStatutory(grossMinor: bigint): StatutoryResult {
   };
 }
 
+/** PPh21 for one month on the whole taxable income of that month (TER). */
+export function pph21On(
+  taxableMinor: bigint,
+  ptkpStatus: PtkpStatus | null | undefined,
+  settings: Pick<StatutorySettings, "pph21Enabled" | "noNpwpSurchargePct">,
+  noNpwp = false,
+): bigint {
+  if (!settings.pph21Enabled || !ptkpStatus || taxableMinor <= 0n) return 0n;
+  const tax = pctOf(taxableMinor, terRate(terCategoryFor(ptkpStatus), taxableMinor));
+  // No-NPWP surcharge: on top of the computed PPh21 (i.e. ×1.2).
+  return noNpwp ? tax + pctOf(tax, settings.noNpwpSurchargePct) : tax;
+}
+
 /**
  * Compute the BPJS + PPh21 split for one staff member's monthly gross.
  *
@@ -347,6 +363,10 @@ export function zeroStatutory(grossMinor: bigint): StatutoryResult {
  * @param ptkpStatus    PTKP status; null/undefined → PPh21 is NOT withheld.
  * @param settings      org statutory settings (rates/caps/toggles).
  * @param opts.noNpwp   apply the +20% PPh21 no-NPWP surcharge.
+ * @param opts.health / work / pension   programmes the person is in (all by default).
+ *
+ * PPh21 is taken from the wage plus the JKK, JKM and health contributions the
+ * employer pays: they are taxable income (PMK 168/2023). JHT and JP are not.
  *
  * Returns a zeroed result (net = total = gross) when statutory is disabled.
  */
@@ -354,42 +374,37 @@ export function computeStatutory(
   grossMinor: bigint,
   ptkpStatus: PtkpStatus | null | undefined,
   settings: StatutorySettings,
-  opts: { noNpwp?: boolean } = {},
+  opts: { noNpwp?: boolean; health?: boolean; work?: boolean; pension?: boolean } = {},
 ): StatutoryResult {
   if (!settings.statutoryEnabled || grossMinor <= 0n) {
     return zeroStatutory(grossMinor);
   }
 
+  const workBase = opts.work === false ? 0n : grossMinor;
+  const pensionBase = opts.pension === false ? 0n : grossMinor;
+  const healthBase = opts.health === false ? 0n : grossMinor < settings.kesehatanFloorMinor ? settings.kesehatanFloorMinor : grossMinor;
+
   // --- Employer BPJS ---------------------------------------------------------
-  const employerJht = pctOf(grossMinor, settings.jhtEmployerPct);
-  const employerJkk = pctOf(grossMinor, settings.jkkEmployerPct);
-  const employerJkm = pctOf(grossMinor, settings.jkmEmployerPct);
-  const employerJp = pctOf(grossMinor, settings.jpEmployerPct, settings.jpCapMinor);
-  const employerKesehatan = pctOf(grossMinor, settings.kesehatanEmployerPct, settings.kesehatanCapMinor);
+  const employerJht = pctOf(workBase, settings.jhtEmployerPct);
+  const employerJkk = pctOf(workBase, settings.jkkEmployerPct);
+  const employerJkm = pctOf(workBase, settings.jkmEmployerPct);
+  const employerJp = pctOf(pensionBase, settings.jpEmployerPct, settings.jpCapMinor);
+  const employerKesehatan = pctOf(healthBase, settings.kesehatanEmployerPct, settings.kesehatanCapMinor);
   const employerContribMinor =
     employerJht + employerJkk + employerJkm + employerJp + employerKesehatan;
 
   // --- Employee BPJS ---------------------------------------------------------
-  const employeeJht = pctOf(grossMinor, settings.jhtEmployeePct);
-  const employeeJp = pctOf(grossMinor, settings.jpEmployeePct, settings.jpCapMinor);
-  const employeeKesehatan = pctOf(grossMinor, settings.kesehatanEmployeePct, settings.kesehatanCapMinor);
+  const employeeJht = pctOf(workBase, settings.jhtEmployeePct);
+  const employeeJp = pctOf(pensionBase, settings.jpEmployeePct, settings.jpCapMinor);
+  const employeeKesehatan = pctOf(healthBase, settings.kesehatanEmployeePct, settings.kesehatanCapMinor);
   const employeeBpjsMinor = employeeJht + employeeJp + employeeKesehatan;
 
   // --- PPh21 (TER monthly) ---------------------------------------------------
   // Only when org PPh21 is on AND the staff member has a PTKP status. PTKP is
   // baked into the TER category — we do NOT subtract it separately.
-  let pph21Minor = 0n;
-  let terCategory: TerCategory | null = null;
-  if (settings.pph21Enabled && ptkpStatus) {
-    terCategory = terCategoryFor(ptkpStatus);
-    const rate = terRate(terCategory, grossMinor);
-    pph21Minor = pctOf(grossMinor, rate);
-    if (opts.noNpwp && pph21Minor > 0n) {
-      // No-NPWP surcharge: +20% ON TOP of the computed PPh21 (i.e. ×1.2).
-      const surcharge = pctOf(pph21Minor, settings.noNpwpSurchargePct);
-      pph21Minor += surcharge;
-    }
-  }
+  const taxed = settings.pph21Enabled && ptkpStatus ? ptkpStatus : null;
+  const terCategory = taxed ? terCategoryFor(taxed) : null;
+  const pph21Minor = pph21On(grossMinor + employerJkk + employerJkm + employerKesehatan, taxed, settings, opts.noNpwp);
 
   const netTakeHomeMinor = grossMinor - employeeBpjsMinor - pph21Minor;
   const totalEmployerCostMinor = grossMinor + employerContribMinor;

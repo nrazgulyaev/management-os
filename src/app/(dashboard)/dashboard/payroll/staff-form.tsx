@@ -7,6 +7,8 @@ import { SubmitButton } from "@/components/admin/submit-button";
 import { Button } from "@/components/ui/button";
 import { MoneyInput } from "@/components/finance/money-input";
 import { useModalOrRouteForm } from "@/lib/forms/use-modal-or-route-form";
+import { THR_HOLIDAY_NAMES } from "@/features/payroll/thr-pure";
+import { THR_HOLIDAYS } from "@/lib/db/schema/payroll";
 import type { ActionResult } from "@/features/projects/actions";
 import { AssignmentEditor, type AssignmentDraft, type TargetOption } from "./assignment-editor";
 
@@ -36,6 +38,10 @@ export interface StaffFormDefaults {
   statutoryEnabled?: boolean;
   ptkpStatus?: PtkpStatus | null;
   noNpwp?: boolean;
+  bpjsHealth?: boolean;
+  bpjsWork?: boolean;
+  bpjsPension?: boolean;
+  thrHoliday?: string | null;
 }
 
 export interface StaffFormProps {
@@ -295,8 +301,8 @@ export function StaffForm({
           </Field>
         </div>
 
-        {/* Indonesian statutory (BPJS / PPh21) — salaried only. */}
-        {compMode === "salaried" && (
+        {/* Indonesian statutory (BPJS / PPh21). */}
+        {compMode !== "per_service" && (
           <div className="rounded-lg border border-line bg-surface-2/40 p-4 flex flex-col gap-4">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -333,6 +339,22 @@ export function StaffForm({
             </label>
             {statutoryEnabled && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <Field label="BPJS programmes" hint="Pension may be left out for small companies and people past pension age.">
+                  <div className="flex flex-wrap gap-x-5 gap-y-1">
+                    {(
+                      [
+                        ["bpjsHealth", "Health", defaults?.bpjsHealth],
+                        ["bpjsWork", "Work and old age", defaults?.bpjsWork],
+                        ["bpjsPension", "Pension", defaults?.bpjsPension],
+                      ] as const
+                    ).map(([name, label, on]) => (
+                      <label key={name} className="flex items-center gap-2.5 text-[13px] text-ink h-[38px] cursor-pointer">
+                        <input type="checkbox" name={name} value="true" defaultChecked={on ?? true} className="h-4 w-4 accent-terra" />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </Field>
                 <Field
                   label="PTKP status"
                   error={errs.ptkpStatus?.[0]}
@@ -366,6 +388,19 @@ export function StaffForm({
               </div>
             )}
           </div>
+        )}
+
+        {compMode !== "per_service" && (
+          <Field label="THR is paid for" error={errs.thrHoliday?.[0]} hint="The holiday this person gets the yearly allowance for. The amount depends on the start date above.">
+            <select name="thrHoliday" defaultValue={defaults?.thrHoliday ?? ""} className={selectCls}>
+              <option value="">Not chosen</option>
+              {THR_HOLIDAYS.map((h) => (
+                <option key={h} value={h}>
+                  {THR_HOLIDAY_NAMES[h]}
+                </option>
+              ))}
+            </select>
+          </Field>
         )}
 
         {/* Multi-target assignment editor */}
