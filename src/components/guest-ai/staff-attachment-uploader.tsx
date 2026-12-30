@@ -1,6 +1,5 @@
 "use client";
 
-import { humanize } from "@/lib/display";
 import { useState, useTransition } from "react";
 import {
   createStaffReplyAttachmentUploadAction,
@@ -43,15 +42,15 @@ export function StaffAttachmentUploader({
   function pick(file: File) {
     setError(null);
     if (!(ALLOWED_MIME_TYPES as readonly string[]).includes(file.type)) {
-      setError("Only JPEG, PNG, WEBP, or PDF.");
+      setError("Only photos (JPEG, PNG, WEBP) and PDF fit here.");
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      setError(`Each file must be ≤ ${formatBytes(MAX_FILE_BYTES)}.`);
+      setError(`This file is too big. The most is ${formatBytes(MAX_FILE_BYTES)}.`);
       return;
     }
     if (remaining === 0) {
-      setError(`Max ${MAX_ATTACHMENTS_PER_REPLY} files per reply.`);
+      setError(`One message holds ${MAX_ATTACHMENTS_PER_REPLY} files at most.`);
       return;
     }
     startTransition(async () => {
@@ -90,7 +89,7 @@ export function StaffAttachmentUploader({
               : f,
           ),
         );
-        setError("Upload failed. Please try again.");
+        setError("The file did not go through. Try again.");
         return;
       }
       const reg = await registerStaffReplyAttachmentUploadedAction({
@@ -132,65 +131,37 @@ export function StaffAttachmentUploader({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <label
-        className={`flex items-center justify-center gap-2 h-9 px-4 rounded-full border border-dashed border-line-soft bg-surface text-xs text-ink-secondary cursor-pointer hover:border-line-strong ${
-          remaining === 0 || isPending ? "opacity-60 cursor-not-allowed" : ""
-        }`}
-      >
+    <div className="chat-add">
+      <label className="btn btn-ghost" data-off={remaining === 0 || isPending || undefined}>
         <input
           type="file"
+          className="sr-only"
           accept={ALLOWED_MIME_TYPES.join(",")}
           disabled={remaining === 0 || isPending}
-          className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (f) pick(f);
             e.target.value = "";
           }}
         />
-        {isPending
-          ? "Uploading…"
-          : `Attach ${visibility === "internal_only" ? "(internal)" : ""} · ${remaining} left`}
+        {isPending ? "Adding…" : remaining === 0 ? "No more files fit" : "Add a photo or PDF to it"}
       </label>
-      {error && <p className="text-[11px] text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="fin-problem">
+          {error}
+        </p>
+      )}
       {files.length > 0 && (
-        <ul className="flex flex-col gap-1.5 text-[11px]">
+        <ul className="chat-files">
           {files.map((f) => (
-            <li
-              key={f.id}
-              className="flex items-center justify-between gap-2 rounded-md border border-line-soft bg-canvas px-3 py-2"
-            >
-              <span className="truncate flex items-center gap-2">
-                {f.visibility === "internal_only" && (
-                  <span className="text-[10px] uppercase tracking-widest text-warning">
-                    internal
-                  </span>
-                )}
-                <span>
-                  {f.fileName} · {formatBytes(f.sizeBytes)}
-                </span>
-              </span>
-              <span className="flex items-center gap-2">
-                <span
-                  className={`text-[10px] uppercase tracking-widest ${
-                    f.status === "uploaded"
-                      ? "text-success"
-                      : f.status === "failed"
-                        ? "text-danger"
-                        : "text-ink-tertiary"
-                  }`}
-                >
-                  {humanize(f.status)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => remove(f.id)}
-                  className="text-[10px] text-ink-tertiary hover:text-ink underline-offset-4 hover:underline"
-                >
-                  remove
-                </button>
-              </span>
+            <li key={f.id}>
+              <b>{f.fileName}</b>
+              <small>
+                {formatBytes(f.sizeBytes)}, {f.status === "uploaded" ? "sent" : f.status === "failed" ? "did not go through" : "on its way"}
+              </small>
+              <button type="button" onClick={() => remove(f.id)}>
+                Remove
+              </button>
             </li>
           ))}
         </ul>

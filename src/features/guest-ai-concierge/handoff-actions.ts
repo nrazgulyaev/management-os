@@ -350,7 +350,7 @@ export async function acknowledgeHandoffAction(
   const parsed = acknowledgeHandoffSchema.safeParse({
     id: formData.get("id"),
   });
-  if (!parsed.success) return { ok: false, error: "Invalid input." };
+  if (!parsed.success) return { ok: false, error: "Something is missing. Open the page again." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
@@ -366,7 +366,7 @@ export async function acknowledgeHandoffAction(
     .limit(1);
   // Tenancy guard: another tenant's handoff is not found.
   if (!handoff) {
-    return { ok: false, error: "Handoff not found." };
+    return { ok: false, error: "This request is not here any more." };
   }
   await db
     .update(guestAiHandoffs)
@@ -391,6 +391,7 @@ export async function acknowledgeHandoffAction(
     entityType: "guest_ai_handoff",
     entityId: parsed.data.id,
   });
+  revalidatePath("/dashboard/concierge");
   revalidatePath("/dashboard/guest-ai/handoffs");
   revalidatePath(`/dashboard/guest-ai/handoffs/${parsed.data.id}`);
   return { ok: true };
@@ -406,7 +407,7 @@ export async function resolveHandoffAction(
     id: formData.get("id"),
     note: formData.get("note") || undefined,
   });
-  if (!parsed.success) return { ok: false, error: "Invalid input." };
+  if (!parsed.success) return { ok: false, error: "Something is missing. Open the page again." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
@@ -421,7 +422,7 @@ export async function resolveHandoffAction(
     )
     .limit(1);
   if (!handoff) {
-    return { ok: false, error: "Handoff not found." };
+    return { ok: false, error: "This request is not here any more." };
   }
   await db
     .update(guestAiHandoffs)
@@ -494,6 +495,7 @@ export async function resolveHandoffAction(
     entityId: parsed.data.id,
     after: { note: parsed.data.note ?? null },
   });
+  revalidatePath("/dashboard/concierge");
   revalidatePath("/dashboard/guest-ai/handoffs");
   revalidatePath(`/dashboard/guest-ai/handoffs/${parsed.data.id}`);
   return { ok: true };
@@ -507,7 +509,7 @@ export async function archiveSessionAction(
   const organizationId = await requireOrgId();
   const id = formData.get("id");
   if (typeof id !== "string" || id.length < 16)
-    return { ok: false, error: "Invalid input." };
+    return { ok: false, error: "Something is missing. Open the page again." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
@@ -525,7 +527,7 @@ export async function archiveSessionAction(
       ),
     )
     .limit(1);
-  if (!session) return { ok: false, error: "Session not found." };
+  if (!session) return { ok: false, error: "This chat is not here any more." };
   await db
     .update(guestAiConciergeSessions)
     .set({
@@ -544,7 +546,7 @@ export async function archiveSessionAction(
     entityType: "guest_ai_concierge_session",
     entityId: id,
   });
-  revalidatePath("/dashboard/guest-ai");
+  revalidatePath("/dashboard/concierge");
   revalidatePath("/dashboard/guest-ai/sessions");
   revalidatePath(`/dashboard/guest-ai/sessions/${id}`);
   return { ok: true };

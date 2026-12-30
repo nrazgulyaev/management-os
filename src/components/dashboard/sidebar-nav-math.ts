@@ -1,5 +1,11 @@
 import type { DashboardNavGroup } from "@/config/navigation/management";
 
+/** Pages that live at another address than the menu line they belong to. */
+const BELONGS_TO: [string, string][] = [
+  ["/dashboard/guest-ai", "/dashboard/concierge"],
+  ["/dashboard/ai-drafts", "/dashboard/ai"],
+];
+
 /** The one page to light up: the most specific href the path lives under, so
  *  /dashboard/bookings/sync marks "Channel sync" and not "Bookings" as well. */
 export function activeNavHref(
@@ -7,6 +13,8 @@ export function activeNavHref(
   pathname: string,
   homeHref: string,
 ): string | null {
+  const moved = BELONGS_TO.find(([from]) => pathname === from || pathname.startsWith(from + "/"));
+  if (moved) pathname = moved[1];
   let best: string | null = null;
   for (const g of groups) {
     for (const { href } of g.items) {

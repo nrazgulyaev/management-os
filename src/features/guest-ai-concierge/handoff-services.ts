@@ -9,7 +9,7 @@ import {
   type GuestAiHandoff,
 } from "@/lib/db/schema/guest-ai-concierge";
 import { guestStayTokens } from "@/lib/db/schema/guest-stays";
-import { bookings } from "@/lib/db/schema/bookings";
+import { bookings, guests } from "@/lib/db/schema/bookings";
 import { villas } from "@/lib/db/schema/projects";
 import { serviceRequests } from "@/lib/db/schema/operations";
 import type {
@@ -26,7 +26,9 @@ import { handoffOwnedByOrg } from "./session-scope";
 export interface AdminHandoffRow extends GuestAiHandoff {
   tokenPrefix: string | null;
   bookingCode: string | null;
+  villaId: string | null;
   villaCode: string | null;
+  guestName: string | null;
   serviceRequestCode: string | null;
   serviceRequestStatus: string | null;
 }
@@ -53,7 +55,9 @@ export async function listHandoffs(opts?: {
       h: guestAiHandoffs,
       tokenPrefix: guestStayTokens.tokenPrefix,
       bookingCode: bookings.bookingCode,
+      villaId: villas.id,
       villaCode: villas.unitCode,
+      guestName: guests.fullName,
       serviceRequestCode: serviceRequests.requestCode,
       serviceRequestStatus: serviceRequests.status,
     })
@@ -64,6 +68,7 @@ export async function listHandoffs(opts?: {
     )
     .leftJoin(bookings, eq(bookings.id, guestAiHandoffs.bookingId))
     .leftJoin(villas, eq(villas.id, bookings.villaId))
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
     .leftJoin(
       serviceRequests,
       eq(serviceRequests.id, guestAiHandoffs.serviceRequestId),
@@ -75,7 +80,9 @@ export async function listHandoffs(opts?: {
     ...r.h,
     tokenPrefix: r.tokenPrefix ?? null,
     bookingCode: r.bookingCode ?? null,
+    villaId: r.villaId ?? null,
     villaCode: r.villaCode ?? null,
+    guestName: r.guestName ?? null,
     serviceRequestCode: r.serviceRequestCode ?? null,
     serviceRequestStatus: r.serviceRequestStatus ?? null,
   }));
@@ -97,7 +104,9 @@ export async function getHandoffDetail(
       h: guestAiHandoffs,
       tokenPrefix: guestStayTokens.tokenPrefix,
       bookingCode: bookings.bookingCode,
+      villaId: villas.id,
       villaCode: villas.unitCode,
+      guestName: guests.fullName,
       serviceRequest: serviceRequests,
     })
     .from(guestAiHandoffs)
@@ -107,6 +116,7 @@ export async function getHandoffDetail(
     )
     .leftJoin(bookings, eq(bookings.id, guestAiHandoffs.bookingId))
     .leftJoin(villas, eq(villas.id, bookings.villaId))
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
     .leftJoin(
       serviceRequests,
       eq(serviceRequests.id, guestAiHandoffs.serviceRequestId),
@@ -120,7 +130,9 @@ export async function getHandoffDetail(
       ...row.h,
       tokenPrefix: row.tokenPrefix ?? null,
       bookingCode: row.bookingCode ?? null,
+      villaId: row.villaId ?? null,
       villaCode: row.villaCode ?? null,
+      guestName: row.guestName ?? null,
       serviceRequestCode: row.serviceRequest?.requestCode ?? null,
       serviceRequestStatus: row.serviceRequest?.status ?? null,
     },
@@ -139,7 +151,9 @@ export async function listHandoffsForSession(
       h: guestAiHandoffs,
       tokenPrefix: guestStayTokens.tokenPrefix,
       bookingCode: bookings.bookingCode,
+      villaId: villas.id,
       villaCode: villas.unitCode,
+      guestName: guests.fullName,
       serviceRequestCode: serviceRequests.requestCode,
       serviceRequestStatus: serviceRequests.status,
     })
@@ -150,6 +164,7 @@ export async function listHandoffsForSession(
     )
     .leftJoin(bookings, eq(bookings.id, guestAiHandoffs.bookingId))
     .leftJoin(villas, eq(villas.id, bookings.villaId))
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
     .leftJoin(
       serviceRequests,
       eq(serviceRequests.id, guestAiHandoffs.serviceRequestId),
@@ -165,7 +180,9 @@ export async function listHandoffsForSession(
     ...r.h,
     tokenPrefix: r.tokenPrefix ?? null,
     bookingCode: r.bookingCode ?? null,
+    villaId: r.villaId ?? null,
     villaCode: r.villaCode ?? null,
+    guestName: r.guestName ?? null,
     serviceRequestCode: r.serviceRequestCode ?? null,
     serviceRequestStatus: r.serviceRequestStatus ?? null,
   }));

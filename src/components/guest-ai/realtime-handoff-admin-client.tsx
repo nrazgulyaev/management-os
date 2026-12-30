@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { StateDot } from "@/components/dashboard/work-page";
 import {
   ALLOWED_EVENT_TYPES,
   makeDedupe,
@@ -75,7 +76,7 @@ export function RealtimeHandoffAdminClient({
             kind: "error",
             message:
               (event.payload as { message?: string }).message ??
-              "Live updates paused.",
+              "New messages are on pause, refresh the page",
           });
           es.close();
           return;
@@ -128,23 +129,12 @@ export function RealtimeHandoffAdminClient({
     };
   }, [handoffId, router]);
 
-  return (
-    <div className="text-[11px] text-ink-tertiary flex items-center gap-2">
-      {conn.kind === "live" && (
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-success" />
-          Live
-        </span>
-      )}
-      {conn.kind === "connecting" && <span>Connecting…</span>}
-      {conn.kind === "reconnecting" && <span>Reconnecting…</span>}
-      {conn.kind === "unsupported" && (
-        <span>
-          Live updates aren&apos;t supported in this browser. Refresh
-          manually.
-        </span>
-      )}
-      {conn.kind === "error" && <span>{conn.message}</span>}
-    </div>
+  if (conn.kind === "idle") return null;
+  return conn.kind === "live" ? (
+    <StateDot tone="ok">New messages come by themselves</StateDot>
+  ) : (
+    <StateDot tone="quiet">
+      {conn.kind === "unsupported" ? "Refresh the page to see new messages" : conn.kind === "error" ? conn.message : "Connecting…"}
+    </StateDot>
   );
 }

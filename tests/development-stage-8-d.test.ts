@@ -121,7 +121,7 @@ test("8.D: /dashboard/guest-ai/handoffs/metrics empty copy explains the rollup",
   const src = read(
     "src/app/(dashboard)/dashboard/guest-ai/handoffs/metrics/page.tsx",
   );
-  assert.match(src, /Guest AI handoff metrics roll up from concierge sessions/);
+  assert.match(src, /appear after the first guest asks for a person in the chat/);
 });
 
 test("8.D: /dashboard/guest-stays/security/verifications empty copy explains the issuance + expiry", () => {

@@ -143,10 +143,8 @@ export async function generateConciergeDraftAction(
     `Conversation so far:\n\n${transcript}\n\nDraft the concierge's next reply to the guest.`,
   );
   if (!res.ok || !res.text) {
-    return {
-      ok: false,
-      error: res.errorMessage ?? "AI is unavailable — type a reply manually.",
-    };
+    if (res.errorMessage) console.error("[concierge] draft failed", res.errorMessage);
+    return { ok: false, error: "The assistant cannot write now. Write the answer yourself." };
   }
   return { ok: true, draft: res.text.trim() };
 }

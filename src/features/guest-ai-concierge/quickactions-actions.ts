@@ -199,7 +199,7 @@ export async function createConciergeCleaningRequestAction(
   }
   await noteOnThread(sessionId, "Cleaning request raised for this stay.");
   revalidatePath("/dashboard/concierge");
-  return { ok: true, message: "Cleaning request raised." };
+  return { ok: true, message: "The cleaners got the request." };
 }
 
 export async function createConciergeTechnicianRequestAction(
@@ -231,7 +231,7 @@ export async function createConciergeTechnicianRequestAction(
   }
   await noteOnThread(sessionId, "Technician dispatch task raised for this stay.");
   revalidatePath("/dashboard/concierge");
-  return { ok: true, message: "Technician request raised." };
+  return { ok: true, message: "The technician got the job." };
 }
 
 // =============================================================================
@@ -283,7 +283,7 @@ export async function addConciergeExtraServiceAction(
     `Extra service added to the booking: ${parsed.data.description}.`,
   );
   revalidatePath("/dashboard/concierge");
-  return { ok: true, message: "Extra service added to the booking." };
+  return { ok: true, message: "It is on the bill of the booking." };
 }
 
 // =============================================================================
@@ -299,17 +299,17 @@ export async function takeOverConciergeSessionAction(
   const { ctx } = guard;
 
   if (!(await takeOver(sessionId, ctx.organizationId!, await getCurrentAppUser()))) {
-    return { ok: true, message: "This session is already with your team." };
+    return { ok: true, message: "Your team already has this chat." };
   }
 
   revalidatePath("/dashboard/concierge");
-  return { ok: true, message: "You are now handling this session. The AI stays silent until you hand it back." };
+  return { ok: true, message: "You answer now. The assistant stays silent until you give the chat back." };
 }
 
 export async function handBackConciergeSessionAction(sessionId: string): Promise<QuickActionResult> {
   const guard = await guardSession(sessionId);
   if (!guard.ok) return guard;
-  if (!(await handBack(sessionId))) return { ok: true, message: "The AI is already answering in this session." };
+  if (!(await handBack(sessionId))) return { ok: true, message: "The assistant already answers here." };
   const me = await getCurrentAppUser();
   await noteOnThread(sessionId, `${me?.fullName ?? "A staff member"} has handed this conversation back to the AI.`);
   await recordAuditEvent({
@@ -320,7 +320,7 @@ export async function handBackConciergeSessionAction(sessionId: string): Promise
     after: { takenOver: false },
   });
   revalidatePath("/dashboard/concierge");
-  return { ok: true, message: "The AI answers this guest again." };
+  return { ok: true, message: "The assistant answers this guest again." };
 }
 
 // =============================================================================
@@ -341,7 +341,7 @@ export async function escalateConciergeToOperatorAction(
   const me = await getCurrentAppUser();
 
   const summary =
-    "Escalated to operator from the concierge inbox by staff for hands-on follow-up.";
+    "The team passed this chat to the manager.";
 
   // Link a service request so the escalation lands in the ops queue too.
   const counter = await nextDailyCounter("SR");
@@ -354,7 +354,7 @@ export async function escalateConciergeToOperatorAction(
       bookingId: ctx.bookingId,
       taskId: null,
       requestType: "concierge",
-      title: "Concierge escalation — operator follow-up",
+      title: "A guest chat needs the manager",
       message: summary,
       status: "new",
       priority: "high",
@@ -418,5 +418,5 @@ export async function escalateConciergeToOperatorAction(
   });
 
   revalidatePath("/dashboard/concierge");
-  return { ok: true, message: "Escalated to operator." };
+  return { ok: true, message: "Passed to the manager." };
 }

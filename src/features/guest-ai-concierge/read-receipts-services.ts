@@ -251,7 +251,7 @@ export async function medianFirstStaffReadSeconds(): Promise<FirstStaffReadStat>
   const rows = await db
     .select({
       created: guestAiHandoffReplies.createdAt,
-      firstRead: sql<Date | null>`min(${guestAiHandoffReplyReads.readAt})`,
+      firstRead: sql<Date | null>`min(${guestAiHandoffReplyReads.readAt})`.mapWith(guestAiHandoffReplyReads.readAt),
     })
     .from(guestAiHandoffReplies)
     .leftJoin(

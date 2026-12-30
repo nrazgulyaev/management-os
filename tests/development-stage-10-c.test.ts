@@ -73,7 +73,7 @@ const REDIRECT_MAP: Record<string, string> = {
   "/dashboard/system/job-locks": "/dashboard/jobs/locks",
   "/dashboard/system/job-runs": "/dashboard/jobs/runs",
   "/dashboard/system/jobs": "/dashboard/jobs",
-  "/dashboard/villa-guides/concierge-ai": "/dashboard/guest-ai",
+  "/dashboard/villa-guides/concierge-ai": "/dashboard/guest-ai/sessions",
   "/dashboard/villa-guides/concierge-ai/attachments": "/dashboard/guest-ai/storage",
   "/dashboard/villa-guides/concierge-ai/handoff-sla": "/dashboard/guest-ai/handoffs/metrics",
   "/dashboard/villa-guides/concierge-ai/handoffs": "/dashboard/guest-ai/handoffs",
