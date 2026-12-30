@@ -13,6 +13,7 @@ import { bookingChannels, bookings } from "@/lib/db/schema/bookings";
 import { directBookingHolds, directBookingRequests, type DirectBookingRequest } from "@/lib/db/schema/direct-booking";
 import { recordAuditEvent } from "@/features/audit/services";
 import { syncBookingCalendarBlock } from "@/features/availability/services";
+import { askPlatformsNow } from "@/features/integrations/calendar-sync/fresh";
 import { unavailableMessage, withVillaLock } from "@/features/availability/occupancy";
 import { runBookingAutomationForBooking } from "@/features/booking-automation/services";
 import { queueNotification } from "@/features/notifications/services";
@@ -89,6 +90,7 @@ export async function convertRequestToBooking(input: ConvertInput): Promise<Conv
   const bookingCode = codeTaken ? `${code}-${Math.random().toString(36).slice(2, 5).toUpperCase()}` : code;
   const gross = minorToNumeric(hold.totalMinor);
 
+  await askPlatformsNow(found.villaId);
   const done = await withVillaLock(found.villaId, async (tx): Promise<ConvertResult> => {
     const pay = async (bookingId: string) => {
       if (!payment) return;

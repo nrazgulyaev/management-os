@@ -38,7 +38,7 @@ export async function GET(
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": `inline; filename="${calendar.villaCode}-availability.ics"`,
       // The token URL is the credential — keep intermediaries from caching.
-      "Cache-Control": "private, max-age=300",
+      "Cache-Control": "private, no-store",
     },
   });
 }

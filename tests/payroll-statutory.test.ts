@@ -64,7 +64,8 @@ test("BPJS split for a Rp8,000,000 earner (below all caps), no PPh21 (TK/0 0% fl
 
   // PPh21: TK/0 → Category A; Rp8,000,000 is in the 1.5% band (7,500,001–8,550,000).
   assert.equal(res.terCategory, "A");
-  assert.equal(res.pph21Minor, r(120_000)); // 8,000,000 × 1.5%
+  // Taxable: the wage plus the employer's JKK, JKM and health contributions (PMK 168/2023).
+  assert.equal(res.pph21Minor, r(125_448)); // 8,363,200 × 1.5%
 
   // Totals.
   assert.equal(res.totalEmployerCostMinor, gross + res.employerContribMinor);
@@ -100,8 +101,10 @@ test("JP and Kesehatan caps bite above their ceilings; JHT/JKK/JKM keep scaling"
 test("PPh21 is zero at/below the Category A floor (Rp5,400,000)", async () => {
   const { computeStatutory } = await M();
   const s = await enabledSettings();
-  const res = computeStatutory(r(5_400_000), "TK/0", s);
+  // 5,165,000 + 4.54% of employer contributions = 5,399,491; at 5,166,000 it is 5,400,536.
+  const res = computeStatutory(r(5_165_000), "TK/0", s);
   assert.equal(res.pph21Minor, 0n);
+  assert.ok(computeStatutory(r(5_166_000), "TK/0", s).pph21Minor > 0n);
   assert.equal(res.terCategory, "A");
 });
 
@@ -119,11 +122,11 @@ test("TER category mapping: K/1 is B (not A), K/3 is C, K/0 is A", async () => {
   assert.equal(terCategoryFor("K/3"), "C");
 });
 
-test("Category B floor is Rp6,200,000 (K/1 at 6,000,000 pays 0 PPh21)", async () => {
+test("Category B floor is Rp6,200,000 (K/1 at 5,900,000 pays 0 PPh21)", async () => {
   const { computeStatutory } = await M();
   const s = await enabledSettings();
-  // 6,000,000 would be taxable in Category A but is below B's 6,200,000 floor.
-  const res = computeStatutory(r(6_000_000), "K/1", s);
+  // 5,900,000 (6,167,860 with contributions) is taxable in Category A but below B's 6,200,000 floor.
+  const res = computeStatutory(r(5_900_000), "K/1", s);
   assert.equal(res.terCategory, "B");
   assert.equal(res.pph21Minor, 0n);
 });
@@ -134,12 +137,12 @@ test("Category B floor is Rp6,200,000 (K/1 at 6,000,000 pays 0 PPh21)", async ()
 test("no-NPWP surcharge adds 20% on top of PPh21", async () => {
   const { computeStatutory } = await M();
   const s = await enabledSettings();
-  const gross = r(8_000_000); // Category A 1.5% → 120,000
+  const gross = r(8_000_000); // Category A 1.5% of 8,363,200 → 125,448
   const base = computeStatutory(gross, "TK/0", s, { noNpwp: false });
   const surcharged = computeStatutory(gross, "TK/0", s, { noNpwp: true });
-  assert.equal(base.pph21Minor, r(120_000));
-  // 120,000 × 1.2 = 144,000.
-  assert.equal(surcharged.pph21Minor, r(144_000));
+  assert.equal(base.pph21Minor, r(125_448));
+  // 125,448 × 1.2 = 150,537.6.
+  assert.equal(surcharged.pph21Minor, r(150_537) + 60n);
 });
 
 // ---------------------------------------------------------------------------
@@ -258,5 +261,5 @@ test("statutory computed on the PRORATED gross (half-month hire)", async () => {
   const res = computeStatutory(gross, "TK/0", s);
   // Same as the standalone Rp8,000,000 case.
   assert.equal(res.employerContribMinor, r(819_200));
-  assert.equal(res.pph21Minor, r(120_000));
+  assert.equal(res.pph21Minor, r(125_448));
 });

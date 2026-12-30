@@ -74,7 +74,7 @@ export function ConnectVillaWizardButton({
   const [feedUrl, setFeedUrl] = React.useState("");
   const [feedType, setFeedType] = React.useState("ical");
   const [feedName, setFeedName] = React.useState("");
-  const [interval, setIntervalMin] = React.useState("180");
+  const [interval, setIntervalMin] = React.useState("5");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [urlError, setUrlError] = React.useState<string | null>(null);
@@ -378,9 +378,9 @@ export function ConnectVillaWizardButton({
                     <input
                       className="input mono"
                       type="number"
-                      min={15}
+                      min={5}
                       max={1440}
-                      step={15}
+                      step={5}
                       value={interval}
                       onChange={(e) => setIntervalMin(e.target.value)}
                     />

@@ -1,6 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["syd1"],
+  "regions": [
+    "syd1"
+  ],
   "schedules": {
     "direct-booking-expiry": {
       "schedule": "*/5 * * * *",
@@ -8,16 +10,28 @@
       "path": "/api/cron/direct-booking-expiry",
       "requestMethod": "GET"
     },
-    "channel-reservations-pull": {
-      "schedule": "*/5 * * * *",
-      "timezone": "Asia/Makassar",
-      "path": "/api/cron/channel-reservations-pull",
-      "requestMethod": "GET"
-    },
     "channel-delivery": {
       "schedule": "* * * * *",
       "timezone": "Asia/Makassar",
       "path": "/api/cron/channel-delivery",
+      "requestMethod": "GET"
+    },
+    "price-autopilot": {
+      "schedule": "* * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/price-autopilot",
+      "requestMethod": "GET"
+    },
+    "price-review": {
+      "schedule": "4-59/10 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/price-review",
+      "requestMethod": "GET"
+    },
+    "channel-reservations-pull": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Asia/Makassar",
+      "path": "/api/cron/channel-reservations-pull",
       "requestMethod": "GET"
     },
     "channel-inventory-sync": {
@@ -111,7 +125,7 @@
       "requestMethod": "GET"
     },
     "calendar-sync": {
-      "schedule": "*/30 * * * *",
+      "schedule": "*/5 * * * *",
       "timezone": "Asia/Makassar",
       "path": "/api/cron/calendar-sync",
       "requestMethod": "GET"
@@ -189,7 +203,7 @@
       "requestMethod": "GET"
     },
     "channel-conflict-detector": {
-      "schedule": "30 * * * *",
+      "schedule": "*/10 * * * *",
       "timezone": "Asia/Makassar",
       "path": "/api/cron/channel-conflict-detector",
       "requestMethod": "GET"

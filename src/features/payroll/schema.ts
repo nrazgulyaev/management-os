@@ -5,6 +5,7 @@ import {
   STAFF_COMP_MODES,
   STAFF_COST_BEARERS,
   PTKP_STATUSES,
+  THR_HOLIDAYS,
 } from "@/lib/db/schema/payroll";
 
 const currency = z.string().length(3).toUpperCase();
@@ -80,6 +81,10 @@ export const createStaffSchema = z.object({
     z.enum(PTKP_STATUSES).optional(),
   ),
   noNpwp: formBool(false),
+  bpjsHealth: formBool(false),
+  bpjsWork: formBool(false),
+  bpjsPension: formBool(false),
+  thrHoliday: z.preprocess((v) => (v === "" ? undefined : v), z.enum(THR_HOLIDAYS).optional()),
   notes: z.string().max(2000).optional().or(z.literal("")),
 });
 
@@ -93,10 +98,12 @@ export const setStaffActiveSchema = z.object({
   active: formBool(false),
 });
 
-export const runPayrollSchema = z.object({
-  /** First day of the payroll month, YYYY-MM-01. */
-  periodMonth: z.string().date(),
-});
+/** Names a pay sheet: a month ("2027-03") or a holiday whose THR is being paid. */
+export const sheetRefSchema = z.union([
+  z.object({ kind: z.literal("salary"), month: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/) }),
+  z.object({ kind: z.literal("thr"), holiday: z.enum(THR_HOLIDAYS) }),
+]);
+export type SheetRef = z.infer<typeof sheetRefSchema>;
 
 /** A percent rate (0..100) with up to 4 decimals, coerced from the form. */
 const pct = z.coerce.number().min(0).max(100);
@@ -119,11 +126,11 @@ export const orgPayrollSettingsSchema = z.object({
   kesehatanEmployerPct: pct.default(4),
   kesehatanEmployeePct: pct.default(1),
   kesehatanCapMinor: capMinor.default(1200000000n),
+  kesehatanFloorMinor: capMinor.default(0n),
   pph21Enabled: formBool(false),
   noNpwpSurchargePct: pct.default(20),
   currency: currency.default("IDR"),
 });
 
 export type CreateStaffInput = z.infer<typeof createStaffSchema>;
-export type RunPayrollInput = z.infer<typeof runPayrollSchema>;
 export type OrgPayrollSettingsInput = z.infer<typeof orgPayrollSettingsSchema>;

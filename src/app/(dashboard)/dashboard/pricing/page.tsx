@@ -232,6 +232,9 @@ export default async function PricingProductionView({
             <Link href="/dashboard/pricing/quote" className="btn btn-secondary">
               Price a stay
             </Link>
+            <Link href="/dashboard/pricing/autopilot" className="btn btn-secondary">
+              Autopilot
+            </Link>
             <Link href={ruleSet ? `/dashboard/pricing/rule-sets/${ruleSet.id}` : "/dashboard/pricing/rule-sets/new"} className="btn btn-accent">
               {ruleSet ? "Change rules" : "Make price rules"}
             </Link>
@@ -344,6 +347,7 @@ export default async function PricingProductionView({
       <WorkLinks
         label="More about prices"
         links={[
+          { href: "/dashboard/pricing/autopilot", label: "Price autopilot" },
           { href: "/dashboard/pricing/rule-sets", label: "All price rules" },
           { href: "/dashboard/pricing/calendar", label: "Price calendar" },
           { href: "/dashboard/pricing/channel-push", label: "What channels get" },

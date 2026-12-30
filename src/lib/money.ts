@@ -76,6 +76,11 @@ export function formatMoneyMinor(
   }).format(signed);
 }
 
+/** For figures where cents say nothing: "$413", "$208,169". */
+export function formatWholeMoney(amountMinor: number, currency: string, opts: { signDisplay?: "auto" | "always" | "never" } = {}): string {
+  return formatMoneyMinor(Math.round(amountMinor / 100) * 100, currency, { ...opts, compact: true }).replace(/\.00$/, "");
+}
+
 /**
  * Parse user input ("1234.56", "1,234.56", "$1,234.56", "12 345,67") into a
  * BIGINT minor amount with the storage fraction (2 digits). Throws on garbage.
