@@ -1,103 +1,55 @@
 "use client";
 
-import Link from "next/link";
-
 import { useActionState } from "react";
-import { Field, FormShell, selectCls, textareaCls } from "@/components/admin/form-shell";
+import { Field } from "@/components/admin/form-shell";
 import { SubmitButton } from "@/components/admin/submit-button";
-import { Button } from "@/components/ui/button";
 import { createOwnerAccessGrantAction } from "@/features/access-grants/actions";
-import type { ActionResult } from "@/features/projects/actions";
-
-const initial: ActionResult | null = null;
 
 interface Option {
   id: string;
   label: string;
 }
 
-export function GrantForm({
-  fixedOwnerId,
-  fixedAppUserId,
-  owners,
-  appUsers,
-  cancelHref,
-}: {
-  fixedOwnerId?: string;
-  fixedAppUserId?: string;
-  owners?: Option[];
-  appUsers?: Option[];
-  cancelHref: string;
-}) {
-  const [state, dispatch] = useActionState(createOwnerAccessGrantAction, initial);
-  const errs = state && !state.ok ? state.fieldErrors ?? {} : {};
+/** Opens an owner's cabinet for one login. One of the two sides is already known. */
+export function GrantForm({ fixedOwnerId, fixedAppUserId, owners, appUsers }: { fixedOwnerId?: string; fixedAppUserId?: string; owners?: Option[]; appUsers?: Option[] }) {
+  const [state, dispatch] = useActionState(createOwnerAccessGrantAction, null);
+  const errs = state && !state.ok ? (state.fieldErrors ?? {}) : {};
+  const pick = (name: string, label: string, empty: string, list: Option[] = []) => (
+    <Field label={label} required error={errs[name]?.[0]}>
+      <select name={name} required defaultValue="">
+        <option value="" disabled>
+          {empty}
+        </option>
+        {list.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
   return (
-    <form action={dispatch}>
-      <FormShell
-        title="Grant owner-portal access"
-        description="Connects a sign-in to an owner. Every change is recorded."
-        footer={
-          <>
-            <Button asChild variant="ghost">
-              <Link href={cancelHref}>Cancel</Link>
-            </Button>
-            <SubmitButton>Grant access</SubmitButton>
-          </>
-        }
-      >
-        {state && !state.ok && (
-          <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
-            {state.error}
-          </div>
-        )}
-
-        {fixedAppUserId ? (
-          <input type="hidden" name="appUserId" value={fixedAppUserId} />
-        ) : (
-          <Field label="App user" required error={errs.appUserId?.[0]}>
-            <select name="appUserId" required defaultValue="" className={selectCls}>
-              <option value="" disabled>
-                Pick an app user
-              </option>
-              {appUsers?.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-
-        {fixedOwnerId ? (
-          <input type="hidden" name="ownerId" value={fixedOwnerId} />
-        ) : (
-          <Field label="Owner" required error={errs.ownerId?.[0]}>
-            <select name="ownerId" required defaultValue="" className={selectCls}>
-              <option value="" disabled>
-                Pick an owner
-              </option>
-              {owners?.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-
-        <Field label="Grant type" required>
-          <select name="grantType" defaultValue="owner_portal" className={selectCls}>
-            <option value="owner_portal">Owner portal</option>
-            <option value="investor_readonly">Investor (read-only)</option>
-            <option value="finance_approver">Finance approver</option>
-          </select>
-        </Field>
-
-        <Field label="Notes" hint="Optional — what's the context for this grant">
-          <textarea name="notes" rows={3} className={textareaCls} />
-        </Field>
-      </FormShell>
+    <form action={dispatch} className="sheet-form">
+      {fixedAppUserId ? <input type="hidden" name="appUserId" value={fixedAppUserId} /> : pick("appUserId", "Login", "Choose a login", appUsers)}
+      {fixedOwnerId ? <input type="hidden" name="ownerId" value={fixedOwnerId} /> : pick("ownerId", "Owner", "Choose an owner", owners)}
+      <Field label="What they can do" required>
+        <select name="grantType" defaultValue="owner_portal">
+          <option value="owner_portal">Everything in the cabinet</option>
+          <option value="investor_readonly">Look only, as an investor</option>
+          <option value="finance_approver">Look and approve money</option>
+        </select>
+      </Field>
+      <Field label="Note for your team" hint="For example: the owner's accountant.">
+        <input type="text" name="notes" />
+      </Field>
+      {state && (
+        <p className={state.ok ? "sheet-note" : "sheet-problem"} role={state.ok ? "status" : "alert"}>
+          {state.ok ? "Access is open." : state.error}
+        </p>
+      )}
+      <div className="sheet-foot">
+        <SubmitButton pendingLabel="Opening…">Open access</SubmitButton>
+      </div>
     </form>
   );
 }
-

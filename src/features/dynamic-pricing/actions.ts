@@ -132,8 +132,8 @@ export async function updatePricingRuleSetAction(
   if (v.priority != null) updates.priority = v.priority;
   if (v.currency != null) updates.currency = v.currency;
   if (v.baseRateMinor != null) updates.baseRateMinor = BigInt(v.baseRateMinor);
-  if (v.minRateMinor != null) updates.minRateMinor = BigInt(v.minRateMinor);
-  if (v.maxRateMinor != null) updates.maxRateMinor = BigInt(v.maxRateMinor);
+  if (v.minRateMinor !== undefined) updates.minRateMinor = v.minRateMinor === null ? null : BigInt(v.minRateMinor);
+  if (v.maxRateMinor !== undefined) updates.maxRateMinor = v.maxRateMinor === null ? null : BigInt(v.maxRateMinor);
   if (v.status != null) updates.status = v.status;
   await db
     .update(pricingRuleSets)

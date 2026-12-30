@@ -58,8 +58,7 @@ export async function startMfaEnrollmentAction(
     entityType: "auth_mfa_factor",
     entityId: out.factorId,
   });
-  revalidatePath("/setup/mfa");
-  revalidatePath("/dashboard/settings/security");
+  // No revalidate here: a fresh page would replace the setup key, which is shown only once.
   return {
     ok: true,
     factorId: out.factorId,
@@ -102,7 +101,7 @@ export async function verifyMfaEnrollmentAction(
   });
   revalidatePath("/setup/mfa/verify");
   revalidatePath("/setup/mfa/recovery-codes");
-  revalidatePath("/dashboard/settings/security");
+  revalidatePath("/dashboard/settings/account-security");
   return { ok: true, recoveryCodes: out.recoveryCodes, factorId: out.factorId };
 }
 
@@ -238,7 +237,7 @@ export async function disableMfaAction(
     entityType: "auth_mfa_factor",
     entityId: parsed.data.factorId,
   });
-  revalidatePath("/dashboard/settings/security");
+  revalidatePath("/dashboard/settings/account-security");
   return { ok: true };
 }
 
@@ -270,7 +269,7 @@ export async function revokeMfaFactorAction(
     entityId: parsed.data.factorId,
   });
   revalidatePath("/dashboard/security/mfa");
-  revalidatePath("/dashboard/settings/security");
+  revalidatePath("/dashboard/settings/account-security");
   return { ok: true };
 }
 

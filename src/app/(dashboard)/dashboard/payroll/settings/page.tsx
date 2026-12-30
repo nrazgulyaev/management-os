@@ -1,11 +1,11 @@
-import Link from "next/link";
+import { WorkHead } from "@/components/dashboard/work-page";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { getOrgPayrollSettings } from "@/features/payroll/services";
 import { DEFAULT_STATUTORY_SETTINGS } from "@/features/payroll/statutory";
 import { updateOrgPayrollSettingsAction } from "@/features/payroll/actions";
 import { OrgPayrollSettingsForm, type OrgPayrollSettingsDefaults } from "./settings-form";
 
-export const metadata = { title: "Payroll settings · BPJS / PPh21" };
+export const metadata = { title: "BPJS and tax" };
 export const dynamic = "force-dynamic";
 
 export default async function PayrollSettingsPage() {
@@ -48,22 +48,8 @@ export default async function PayrollSettingsPage() {
       };
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/finance">Finance</Link> /{" "}
-            <Link href="/dashboard/payroll">Payroll</Link> /{" "}
-            <span>Statutory settings</span>
-          </div>
-          <h1>Payroll statutory settings</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Indonesian BPJS (Ketenagakerjaan + Kesehatan) and PPh21 (TER monthly)
-            rates and caps. Editable defaults — off by default so existing payroll
-            is unchanged until you turn it on.
-          </p>
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/payroll", label: "Payroll" }} title="BPJS and tax" lead="How much is added and withheld for every person. The numbers follow the 2026 rules, change them when the law does." />
       <DbStatusNotice />
       <OrgPayrollSettingsForm action={updateOrgPayrollSettingsAction} defaults={defaults} />
     </div>

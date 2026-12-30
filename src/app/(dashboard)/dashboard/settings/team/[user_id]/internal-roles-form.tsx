@@ -1,158 +1,97 @@
 "use client";
 
-/**
- * DOMAIN 2 — assign/revoke INTERNAL (user_roles) cabinet roles from the app.
- *
- * Until now these could only be set by scripts. A super_admin / director can
- * now grant or revoke the dashboard cabinet roles (housekeeper, accountant,
- * director, …) here. Writes go through assignInternalRoleAction /
- * revokeInternalRoleAction (org-scoped + audited + permission-gated).
- */
-
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
-import {
-  assignInternalRoleAction,
-  revokeInternalRoleAction,
-} from "@/features/team/actions";
+import { Button } from "@/components/ui/button";
+import { askConfirm } from "@/components/ui/ask";
+import { assignInternalRoleAction, revokeInternalRoleAction } from "@/features/team/actions";
+import { roleAbout, roleName } from "@/features/team/role-name";
 
-interface Props {
-  userId: string;
-  userEmail: string;
-  currentRoleKeys: string[];
-  assignableRoles: Array<{ key: string; label: string }>;
-  canManage: boolean;
-}
-
+/** Roles that open the sections of Management OS: add one, take one away. */
 export function InternalRolesForm({
   userId,
-  userEmail,
+  userName,
   currentRoleKeys,
   assignableRoles,
   canManage,
-}: Props) {
+}: {
+  userId: string;
+  userName: string;
+  currentRoleKeys: string[];
+  assignableRoles: Array<{ key: string; label: string }>;
+  canManage: boolean;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string>(
-    assignableRoles[0]?.key ?? "",
-  );
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const [selected, setSelected] = useState("");
+  const free = assignableRoles.filter((r) => !currentRoleKeys.includes(r.key));
 
-  const held = new Set(currentRoleKeys);
-  const labelOf = (key: string) =>
-    assignableRoles.find((r) => r.key === key)?.label ?? key.replace(/_/g, " ");
-
-  function assign() {
-    setError(null);
-    setSuccess(null);
-    if (!selected) return;
+  function run(work: () => Promise<{ ok: true } | { ok: false; error: string }>, done: string) {
     startTransition(async () => {
-      const r = await assignInternalRoleAction({ userId, roleKey: selected });
-      if (!r.ok) {
-        setError(r.error);
-        return;
+      const r = await work();
+      setSaid(r.ok ? { ok: true, text: done } : { ok: false, text: r.error });
+      if (r.ok) {
+        setSelected("");
+        router.refresh();
       }
-      setSuccess(
-        r.alreadyHeld
-          ? `${userEmail} already had the ${labelOf(selected)} role.`
-          : `${userEmail} is now ${labelOf(selected)}.`,
-      );
-      router.refresh();
     });
   }
 
-  function revoke(roleKey: string) {
-    setError(null);
-    setSuccess(null);
-    startTransition(async () => {
-      const r = await revokeInternalRoleAction({ userId, roleKey });
-      if (!r.ok) {
-        setError(r.error);
-        return;
-      }
-      setSuccess(`Removed ${labelOf(roleKey)} from ${userEmail}.`);
-      router.refresh();
-    });
+  async function revoke(roleKey: string) {
+    if (!(await askConfirm(`Take away the role ${roleName(roleKey)}? ${userName} will stop seeing its sections at once.`, "Take away", { danger: true }))) return;
+    run(() => revokeInternalRoleAction({ userId, roleKey }), `${roleName(roleKey)} is taken away.`);
   }
 
   return (
-    <div className="space-y-4 max-w-2xl">
-      <div>
-        <p className="label mb-1.5">Current internal roles</p>
-        {currentRoleKeys.length === 0 ? (
-          <p className="text-xs text-ink-3">
-            None. This user has no internal cabinet access yet.
-          </p>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            {currentRoleKeys.map((k) => (
-              <span key={k} className="inline-flex items-center gap-1.5">
-                <Badge tone="info">{k.replace(/_/g, " ")}</Badge>
-                {canManage && (
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => revoke(k)}
-                    className="btn btn-ghost btn-sm"
-                    title={`Remove ${labelOf(k)}`}
-                  >
-                    Remove
-                  </button>
-                )}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
+    <div className="sheet-form">
+      {currentRoleKeys.length === 0 ? (
+        <p className="case-none">No role yet, so almost nothing is open.</p>
+      ) : (
+        <ul className="stays entries">
+          {currentRoleKeys.map((k) => (
+            <li key={k}>
+              <div className="when">
+                <b>{roleName(k)}</b>
+                {roleAbout(k) && <small>{roleAbout(k)}</small>}
+              </div>
+              {canManage && (
+                <div className="quiet-acts">
+                  <Button type="button" variant="ghost" disabled={pending} onClick={() => revoke(k)}>
+                    Take away
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {canManage ? (
-        assignableRoles.length === 0 ? (
-          <p className="text-xs text-ink-3">
-            No assignable internal roles are seeded in this database.
-          </p>
-        ) : (
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="block text-sm">
-              <span className="text-ink-secondary">Add internal role</span>
-              <select
-                value={selected}
-                onChange={(e) => setSelected(e.target.value)}
-                className="mt-1 w-64 rounded border border-line-soft bg-canvas px-3 py-2 text-sm"
-              >
-                {assignableRoles.map((r) => (
-                  <option key={r.key} value={r.key} disabled={held.has(r.key)}>
+        free.length > 0 && (
+          <div className="set-line">
+            <label>
+              <span className="text-label">{currentRoleKeys.length > 0 ? "One more role" : "Role"}</span>
+              <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+                <option value="">Choose a role</option>
+                {free.map((r) => (
+                  <option key={r.key} value={r.key}>
                     {r.label}
-                    {held.has(r.key) ? " (held)" : ""}
                   </option>
                 ))}
               </select>
             </label>
-            <button
-              type="button"
-              disabled={pending || !selected || held.has(selected)}
-              onClick={assign}
-              className="btn btn-accent btn-sm"
-            >
-              {pending ? "Saving…" : "Grant role"}
-            </button>
+            <Button type="button" disabled={pending || !selected} onClick={() => run(() => assignInternalRoleAction({ userId, roleKey: selected }), `${userName} is now ${roleName(selected)}.`)}>
+              {pending ? "Saving…" : "Give role"}
+            </Button>
+            {selected && roleAbout(selected) && <p>{roleAbout(selected)}</p>}
           </div>
         )
       ) : (
-        <p className="text-xs text-ink-3">
-          Only a super admin or director can change internal roles.
-        </p>
+        <p className="case-none">Only an administrator or a director can change roles.</p>
       )}
-
-      {error && (
-        <p className="text-xs text-danger" role="alert">
-          {error}
-        </p>
-      )}
-      {success && (
-        <p className="text-xs text-success" role="status">
-          {success}
+      {said && (
+        <p className={said.ok ? "sheet-note" : "sheet-problem"} role={said.ok ? "status" : "alert"}>
+          {said.text}
         </p>
       )}
     </div>

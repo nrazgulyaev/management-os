@@ -107,7 +107,7 @@ test("HF-3: settings detail page renders gracefully for unknown agent_key (no ba
   assert.match(src, /CONFIGURABLE_AGENTS\.includes/);
   // Must surface an EmptyState (not a bare 404) for unknown keys.
   assert.match(src, /EmptyState/);
-  assert.match(src, /No agent registered with key/);
+  assert.match(src, /EmptyState title="This assistant is not in the list"/);
   // Must NOT import notFound — the page now renders an in-page
   // fallback instead.
   assert.doesNotMatch(src, /import\s+\{[^}]*\bnotFound\b[^}]*\}\s+from\s+"next\/navigation"/);

@@ -1,24 +1,9 @@
-/**
- * Stage 9.E — team member detail page.
- *
- * Shows a single app_user's identity, current active grant(s), grant
- * history (revoked / superseded grants), and lets an admin change the
- * role via the ChangeRoleForm client component.
- *
- * Permission check is enforced at the action layer
- * (updateUserRoleAction → requirePermission("roles.assign")). The
- * page itself renders for anyone with read access; the form is gated
- * by the action's response.
- */
+/** One person of the team: what they can open, who may change it, and how it was before. */
 
-import { humanize, showDate } from "@/lib/display";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
-import { Badge } from "@/components/ui/badge";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
+import { StateDot, WorkCard, WorkHead, type Tone } from "@/components/dashboard/work-page";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getDb } from "@/lib/db/client";
 import { appUsers, roles, userRoles } from "@/lib/db/schema/identity";
@@ -26,24 +11,27 @@ import { appUserRoles } from "@/lib/db/schema/role-cabinets";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { listAssignableInternalRoles } from "@/features/team/actions";
 import { ROLE_DESCRIPTIONS } from "@/features/team/role-descriptions";
+import { roleName } from "@/features/team/role-name";
+import { CompanyAdminToggle } from "@/components/team/company-admin-toggle";
+import { humanize, showDate } from "@/lib/display";
+import { initials } from "@/lib/initials";
+import { notFoundUnlessUuid } from "@/lib/route-params";
+import { TeamRowActions } from "../row-actions";
 import { ChangeRoleForm } from "./change-role-form";
 import { InternalRolesForm } from "./internal-roles-form";
-import { CompanyAdminToggle } from "@/components/team/company-admin-toggle";
-import { APP_TIME_ZONE } from "@/lib/timezone";
-import { notFoundUnlessUuid } from "@/lib/route-params";
 
-export const metadata: Metadata = { title: "Team member · Settings" };
+export const metadata: Metadata = { title: "Person · Settings" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONE: Record<
-  string,
-  "info" | "success" | "warning" | "danger" | "neutral"
-> = {
-  active: "success",
-  invited: "info",
-  suspended: "warning",
-  archived: "neutral",
+const STATE: Record<string, { label: string; tone: Tone }> = {
+  active: { label: "Works", tone: "ok" },
+  invited: { label: "Invited", tone: "warn" },
+  suspended: { label: "Access closed", tone: "danger" },
+  archived: { label: "Left", tone: "quiet" },
 };
+
+const crumb = { href: "/dashboard/settings/team", label: "Team" };
+const buildRole = (key: string) => ROLE_DESCRIPTIONS[key as keyof typeof ROLE_DESCRIPTIONS]?.label ?? humanize(key);
 
 export default async function TeamMemberPage({
   params,
@@ -55,19 +43,10 @@ export default async function TeamMemberPage({
   const db = getDb();
   if (!db) {
     return (
-      <>
-        <div className="page-header">
-          <div className="left">
-            <div className="crumb">
-              <Link href="/dashboard/settings">Settings</Link> /{" "}
-              <Link href="/dashboard/settings/team">Team</Link> /{" "}
-              <span>Member</span>
-            </div>
-            <h1>Team member</h1>
-          </div>
-        </div>
-        <EmptyState title="Database not configured" description="The database is not connected yet." />
-      </>
+      <div className="work">
+        <WorkHead crumb={crumb} title="Person" />
+        <EmptyState title="This person cannot be shown now" description="The database is not connected yet." />
+      </div>
     );
   }
 
@@ -113,217 +92,75 @@ export default async function TeamMemberPage({
   const canAssignRoles =
     ctx.mode === "demo" || ctx.isSuperAdmin || ctx.isOrgAdmin || ctx.roles.includes("director");
 
+  const state = STATE[user.status] ?? { label: humanize(user.status), tone: "quiet" as Tone };
+  const isAdmin = currentInternalRoles.includes("super_admin");
+  const isSelf = ctx.appUser?.id === user.id;
+
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/settings">Settings</Link> /{" "}
-            <Link href="/dashboard/settings/team">Team</Link> /{" "}
-            <span>{user.fullName}</span>
-          </div>
-          <h1>{user.fullName}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            {user.email}
-          </p>
+    <div className="work">
+      <WorkHead
+        crumb={crumb}
+        title={user.fullName}
+        lead={user.email}
+        actions={!isSelf && user.status === "active" ? <TeamRowActions kind="user" userId={user.id} currentStatus={user.status} /> : undefined}
+      />
+      <section className="person" aria-label="Now">
+        <span className="face" aria-hidden>
+          {initials(user.fullName)}
+        </span>
+        <div>
+          <b>{currentInternalRoles.length > 0 ? currentInternalRoles.map(roleName).join(", ") : activeGrants.length > 0 ? activeGrants.map((g) => buildRole(g.roleKey)).join(", ") : "No role yet"}</b>
+          <small>
+            In the team since {showDate(user.createdAt)}
+            {user.authUserId ? "" : ", has not set a password yet"}
+          </small>
         </div>
-        <div className="actions">
-          <Link
-            href="/dashboard/settings/team"
-            className="btn btn-ghost btn-sm"
-          >
-            Back to team
-          </Link>
-        </div>
-      </div>
+        <StateDot tone={state.tone}>{state.label}</StateDot>
+      </section>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-[18px] mb-[18px]">
-        <Kpi
-          label="Status"
-          value={humanize(user.status)}
-          tone={user.status === "active" ? "success" : undefined}
-        />
-        <Kpi
-          label="Active grants"
-          value={String(activeGrants.length)}
-          sub="app_user_roles"
-          tone={activeGrants.length > 0 ? "success" : "warn"}
-        />
-        <Kpi
-          label="Prior grants"
-          value={String(historyGrants.length)}
-          sub="revoked / superseded"
-        />
-        <Kpi
-          label="Joined"
-          value={showDate(user.createdAt)}
-          sub={user.timezone}
-        />
-      </div>
-
-      <h2 className="display text-[22px] font-normal mt-[18px] mb-3.5">
-        Profile
-      </h2>
-      <div className="card card-pad mb-[18px]">
-        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 text-sm">
-          <div>
-            <dt className="label">Email</dt>
-            <dd className="mono text-[11px]">{user.email}</dd>
-          </div>
-          <div>
-            <dt className="label">Status</dt>
-            <dd>
-              <Badge tone={STATUS_TONE[user.status] ?? "neutral"}>
-                {humanize(user.status)}
-              </Badge>
-            </dd>
-          </div>
-          <div>
-            <dt className="label">Joined</dt>
-            <dd>{showDate(user.createdAt)}</dd>
-          </div>
-          <div>
-            <dt className="label">Timezone</dt>
-            <dd>{user.timezone}</dd>
-          </div>
-        </dl>
-      </div>
-
-      <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
-        Current grant
-      </h2>
-      <p className="text-[12px] text-ink-3 mb-3.5">
-        Who has which cabinet. A new role replaces the current one; the old one stays in the history below.
-      </p>
-      {activeGrants.length === 0 ? (
-        <div className="mb-[18px]">
-          <EmptyState
-            title="No active role"
-            description="This user has no active grants. Use the form below to assign a role."
-          />
-        </div>
-      ) : (
-        <ul className="space-y-2 mb-[18px]">
-          {activeGrants.map((g) => {
-            const desc = ROLE_DESCRIPTIONS[g.roleKey as keyof typeof ROLE_DESCRIPTIONS];
-            return (
-              <li key={g.id} className="card card-pad">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <span className="font-medium text-ink">
-                      {desc?.label ?? g.roleKey.replace(/_/g, " ")}
-                    </span>
-                    {g.isPrimary && (
-                      <span className="ml-2 text-xs text-ink-3">
-                        (primary)
-                      </span>
-                    )}
-                    {desc && (
-                      <p className="text-xs text-ink-3 mt-1">
-                        {desc.blurb}
-                      </p>
-                    )}
-                  </div>
-                  <div className="text-right mono text-[11px] text-ink-3">
-                    <div>scope: {humanize(g.scope)}</div>
-                    <div>
-                      granted {showDate(g.grantedAt)}
-                    </div>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <div className="card card-pad mb-[18px]">
-        <ChangeRoleForm
-          userId={user.id}
-          userEmail={user.email}
-          currentRoleKey={currentPrimary?.roleKey ?? null}
-        />
-      </div>
-
-      {canManageCompanyAdmins && (
-        <>
-          <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
-            Company administrator
-          </h2>
-          <div className="card card-pad mb-[18px]">
-            <CompanyAdminToggle
+      <div className="case-cols">
+        <main className="case-stack">
+          <WorkCard title="Role in Management OS" note="A person can have several, the rights add up">
+            <InternalRolesForm
               userId={user.id}
-              userEmail={user.email}
-              isAdmin={currentInternalRoles.includes("super_admin")}
-              isSelf={ctx.appUser?.id === user.id}
+              userName={user.fullName}
+              // The administrator right is changed in its own card.
+              currentRoleKeys={currentInternalRoles.filter((k) => k !== "super_admin")}
+              assignableRoles={assignableInternalRoles.map((r) => ({ key: r.key, label: roleName(r.key) }))}
+              canManage={canAssignRoles}
             />
-          </div>
-        </>
-      )}
-
-      <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
-        Internal cabinet roles
-      </h2>
-      <p className="text-[12px] text-ink-3 mb-3.5">
-        Staff roles open the Management OS cabinets, such as housekeeper, accountant or director. Administrator access is managed above.
-      </p>
-      <div className="card card-pad mb-[18px]">
-        <InternalRolesForm
-          userId={user.id}
-          userEmail={user.email}
-          currentRoleKeys={currentInternalRoles}
-          assignableRoles={assignableInternalRoles}
-          canManage={canAssignRoles}
-        />
-      </div>
-
-      <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
-        History · <em>{historyGrants.length}</em>
-      </h2>
-      <p className="text-[12px] text-ink-3 mb-3.5">
-        Grants that have been revoked or superseded by a newer grant.
-      </p>
-      <div className="card p-0 overflow-hidden mb-[18px]">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Role</th>
-              <th scope="col">Scope</th>
-              <th scope="col">Granted</th>
-              <th scope="col">Revoked</th>
-              <th scope="col">Reason</th>
-            </tr>
-          </thead>
-          <tbody>
+          </WorkCard>
+          <WorkCard title="Role in Development OS" note="Only for people who work on construction">
+            <ChangeRoleForm userId={user.id} userName={user.fullName} currentRoleKey={currentPrimary?.roleKey ?? null} canManage={canAssignRoles} />
+          </WorkCard>
+        </main>
+        <aside className="case-rail">
+          {canManageCompanyAdmins && (
+            <WorkCard title="Administrator">
+              <CompanyAdminToggle userId={user.id} userName={user.fullName} isAdmin={isAdmin} isSelf={isSelf} />
+            </WorkCard>
+          )}
+          <WorkCard title="Earlier roles">
             {historyGrants.length === 0 ? (
-              <TableEmpty colSpan={5}>No prior grants.</TableEmpty>
+              <p className="case-none">No earlier Development OS roles.</p>
             ) : (
-              historyGrants.map((g) => (
-                <tr key={g.id}>
-                  <td className="text-xs">
-                    {g.roleKey.replace(/_/g, " ")}
-                  </td>
-                  <td className="text-xs">{humanize(g.scope)}</td>
-                  <td className="text-xs text-ink-3">
-                    {showDate(g.grantedAt)}
-                  </td>
-                  <td className="text-xs text-ink-3">
-                    {g.revokedAt
-                      ? showDate(g.revokedAt)
-                      : "—"}
-                  </td>
-                  <td className="text-xs text-ink-3">
-                    {humanize(g.revocationReason) ?? "—"}
-                  </td>
-                </tr>
-              ))
+              <ul className="stays entries">
+                {historyGrants.map((g) => (
+                  <li key={g.id}>
+                    <div className="when">
+                      <b>{buildRole(g.roleKey)}</b>
+                      <small>
+                        {showDate(g.grantedAt)} to {g.revokedAt ? showDate(g.revokedAt) : "unknown"}
+                      </small>
+                      {g.revocationReason && <small>{humanize(g.revocationReason)}</small>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
-          </tbody>
-        </table>
+          </WorkCard>
+        </aside>
       </div>
-    </>
+    </div>
   );
 }
-
-// Avoid lint warnings on unused drizzle helpers if a future refactor
-// trims the query shape.
-void and;

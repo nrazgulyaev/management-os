@@ -1,7 +1,9 @@
 "use client";
 
 import { askConfirm } from "@/components/ui/ask";
-import { humanize } from "@/lib/display";
+import { Field } from "@/components/admin/form-shell";
+import { Button } from "@/components/ui/button";
+import { showDate, showMoment } from "@/lib/display";
 import { useState, useTransition } from "react";
 import {
   setAgentProviderConfigAction,
@@ -12,16 +14,7 @@ import {
 } from "@/features/ai-agents/agent-provider-actions";
 import type { ConfigurableAgentKey } from "@/features/ai-agents/agent-config-keys";
 
-/**
- * Stage 10.5.B — per-agent provider + API key + test-connection UI.
- *
- * Three operations from one form:
- *   - Save (provider + model + optional new API key) — persists; clears
- *     last test status (operator must retest after a save)
- *   - Test connection (provider + model + key — saved key used if no
- *     fresh key supplied)
- *   - Clear API key — wipes the encrypted key and provider override
- */
+/** Whose AI account this assistant uses: company, model and a key that is stored encrypted. */
 
 const PROVIDERS = [
   { value: "anthropic", label: "Anthropic (Claude)" },
@@ -80,15 +73,15 @@ export function ProviderConfigForm({
       setApiKey(""); // wipe the typed key from the field
       setSuccess(
         result.hasKey
-          ? "Configuration saved. The API key is encrypted and stored. Test the connection to verify."
-          : "Configuration saved. (No new API key supplied — the existing one stays in place if it was set.)",
+          ? "Saved. The key is stored encrypted. Test the connection now."
+          : "Saved.",
       );
     });
   }
 
   function handleTest(): void {
     if (provider === "") {
-      setError("Pick a provider before testing.");
+      setError("Choose an AI company first.");
       return;
     }
     setError(null);
@@ -108,7 +101,7 @@ export function ProviderConfigForm({
 
   async function handleClear(): Promise<void> {
     if (
-      !(await askConfirm("Remove the saved key of this agent? It will use the shared key instead.", "Remove key", { danger: true }))
+      !(await askConfirm("Remove the saved key? This assistant will use the shared account instead.", "Remove key", { danger: true }))
     ) {
       return;
     }
@@ -122,184 +115,96 @@ export function ProviderConfigForm({
         return;
       }
       setApiKey("");
-      setSuccess("API key cleared. Reload to see the updated state.");
+      setSuccess("The key is removed. The shared account is used.");
     });
   }
 
+  const testedAt = lastTestAt ? ` ${showMoment(lastTestAt)}` : "";
+  const test = testResult
+    ? testResult.ok
+      ? { ok: true, text: `The connection works: ${testResult.model} answered.` }
+      : null // the reason is shown as the error below
+    : lastTestStatus === "ok"
+      ? { ok: true, text: `The connection worked${testedAt}.` }
+      : lastTestStatus === "failed"
+        ? { ok: false, text: `The connection failed${testedAt}.${lastTestError ? ` The AI company said: ${lastTestError}` : ""}` }
+        : null;
+
   return (
-    <div className="rounded border border-line-soft bg-surface p-4 space-y-4 max-w-3xl">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <label className="block text-sm">
-          <span className="text-ink-secondary">Provider</span>
-          <select
-            value={provider}
-            onChange={(e) => setProvider(e.target.value)}
-            className="mt-1 w-full rounded border border-line-soft bg-canvas px-3 py-2 text-sm"
-            disabled={pending}
-          >
-            <option value="">Use system default</option>
+    <>
+      <div className="sheet-row">
+        <Field label="AI company">
+          <select value={provider} onChange={(e) => setProvider(e.target.value)} disabled={pending}>
+            <option value="">Use system default (shared account)</option>
             {PROVIDERS.map((p) => (
               <option key={p.value} value={p.value}>
                 {p.label}
               </option>
             ))}
           </select>
-          <span className="block text-[11px] text-ink-tertiary mt-1">
-            Per-agent override. Leave blank to inherit the platform default.
-          </span>
-        </label>
-
-        <label className="block text-sm">
-          <span className="text-ink-secondary">Model</span>
+        </Field>
+        {provider !== "" && (
+          <Field label="Model" hint="Its exact name from the AI company. Empty means their usual one.">
+            <input
+              type="text"
+              name="ai-model-id"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              data-1p-ignore
+              data-lpignore="true"
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              placeholder="Usual model"
+              maxLength={120}
+              disabled={pending}
+            />
+          </Field>
+        )}
+      </div>
+      {provider !== "" && (
+        <Field label="Secret key" hint={hasApiKey ? `A key is saved${apiKeySetAt ? ` since ${showDate(apiKeySetAt)}` : ""}. Leave empty to keep it.` : "From your account at the AI company. We store it encrypted and never show it again."}>
           <input
-            type="text"
-            name="ai-model-id"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
+            type="password"
+            name="ai-provider-api-key"
             data-1p-ignore
             data-lpignore="true"
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            placeholder="Provider default"
-            maxLength={120}
-            className="mt-1 w-full rounded border border-line-soft bg-canvas px-3 py-2 text-sm font-mono"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder={hasApiKey ? "••••••••••••" : "Paste the key"}
+            maxLength={500}
+            autoComplete="off"
+            spellCheck={false}
             disabled={pending}
           />
-          <span className="block text-[11px] text-ink-tertiary mt-1">
-            E.g. <span className="font-mono">claude-opus-4-7</span>,{" "}
-            <span className="font-mono">gpt-4o</span>,{" "}
-            <span className="font-mono">gemini-1.5-pro</span>.
-          </span>
-        </label>
-      </div>
-
-      <label className="block text-sm">
-        <span className="text-ink-secondary">
-          API key {hasApiKey && <span className="text-success ml-1">(saved)</span>}
-        </span>
-        <input
-          type="password"
-          name="ai-provider-api-key"
-          data-1p-ignore
-          data-lpignore="true"
-          value={apiKey}
-          onChange={(e) => setApiKey(e.target.value)}
-          placeholder={
-            hasApiKey
-              ? "Leave empty to keep the existing key"
-              : "Paste your provider API key"
-          }
-          maxLength={500}
-          className="mt-1 w-full rounded border border-line-soft bg-canvas px-3 py-2 text-xs font-mono"
-          autoComplete="off"
-          spellCheck={false}
-          disabled={pending}
-        />
-        <span className="block text-[11px] text-ink-tertiary mt-1">
-          Stored encrypted.
-          {hasApiKey && apiKeySetAt && (
-            <>
-              {" "}
-              Last saved <RelativeDate iso={apiKeySetAt} />.
-            </>
-          )}
-        </span>
-      </label>
-
-      {(lastTestStatus || testResult) && (
-        <div
-          className={`rounded border px-3 py-2 text-xs ${
-            (testResult?.ok ?? lastTestStatus === "ok")
-              ? "border-success/40 bg-success/5 text-success"
-              : "border-danger/40 bg-danger/5 text-danger"
-          }`}
-        >
-          {testResult ? (
-            testResult.ok ? (
-              <>
-                Connection OK — {humanize(testResult.provider)} ·{" "}
-                <span className="font-mono">{testResult.model}</span> ·{" "}
-                {testResult.sampleTokens} tokens used.
-              </>
-            ) : (
-              <>Connection failed: {testResult.error}</>
-            )
-          ) : lastTestStatus === "ok" ? (
-            <>
-              Last test: OK
-              {lastTestAt && (
-                <>
-                  {" · "}
-                  <RelativeDate iso={lastTestAt} />
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              Last test: failed
-              {lastTestAt && (
-                <>
-                  {" · "}
-                  <RelativeDate iso={lastTestAt} />
-                </>
-              )}
-              {lastTestError && <div className="mt-1 font-mono">{lastTestError}</div>}
-            </>
-          )}
-        </div>
+        </Field>
       )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={pending}
-          onClick={handleSave}
-          className="inline-flex items-center rounded-full bg-accent px-4 py-2 text-sm font-medium text-ink-inverse hover:bg-accent/90 disabled:opacity-60"
-        >
-          {pending ? "Working…" : "Save configuration"}
-        </button>
-        <button
-          type="button"
-          disabled={pending || provider === ""}
-          onClick={handleTest}
-          className="inline-flex items-center rounded-full border border-line-soft bg-surface px-4 py-2 text-sm hover:bg-muted/40 disabled:opacity-60"
-        >
-          Test connection
-        </button>
+      {error && (
+        <p className="sheet-problem" role="alert">
+          {error}
+        </p>
+      )}
+      {!error && success && (
+        <p className="sheet-note" role="status">
+          {success}
+        </p>
+      )}
+      {!error && !success && test && <p className={test.ok ? "sheet-note" : "sheet-problem"}>{test.text}</p>}
+      <div className="sheet-foot">
         {hasApiKey && (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={handleClear}
-            className="inline-flex items-center rounded-full border border-danger/40 bg-surface px-4 py-2 text-sm text-danger hover:bg-danger/5 disabled:opacity-60"
-          >
-            Clear API key
-          </button>
+          <Button type="button" variant="ghost" disabled={pending} onClick={handleClear}>
+            Remove the key
+          </Button>
         )}
-        {error && (
-          <p className="text-xs text-danger" role="alert">
-            {error}
-          </p>
+        {provider !== "" && (
+          <Button type="button" variant="secondary" disabled={pending} onClick={handleTest}>
+            Test connection
+          </Button>
         )}
-        {success && (
-          <p className="text-xs text-success" role="status">
-            {success}
-          </p>
-        )}
+        <Button type="button" disabled={pending} onClick={handleSave}>
+          {pending ? "Working…" : "Save"}
+        </Button>
       </div>
-    </div>
+    </>
   );
-}
-
-function RelativeDate({ iso }: { iso: string }) {
-  const date = new Date(iso);
-  const now = Date.now();
-  const diffSec = Math.round((now - date.getTime()) / 1000);
-  let copy: string;
-  if (diffSec < 60) copy = "just now";
-  else if (diffSec < 3600) copy = `${Math.floor(diffSec / 60)}m ago`;
-  else if (diffSec < 86400) copy = `${Math.floor(diffSec / 3600)}h ago`;
-  else copy = `${Math.floor(diffSec / 86400)}d ago`;
-  return <span title={iso}>{copy}</span>;
 }

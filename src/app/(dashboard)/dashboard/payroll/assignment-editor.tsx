@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { selectCls, inputCls } from "@/components/admin/form-shell";
 
 export interface TargetOption {
   id: string;
@@ -69,95 +68,55 @@ export function AssignmentEditor({
     }));
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="places">
       <input type="hidden" name="assignments" value={JSON.stringify(payload)} />
-      {rows.length === 0 ? (
-        <p className="empty-note">
-          No assignments. Salaried staff fall back to the allocation scope below; per-villa-fixed
-          staff need at least one assignment to post anything.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          {rows.map((r, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <select
-                aria-label="Target type"
-                value={r.kind}
-                onChange={(e) =>
-                  update(i, {
-                    kind: e.target.value as "villa" | "project",
-                    villaId: null,
-                    projectId: null,
-                  })
-                }
-                className={`${selectCls} max-w-[120px]`}
-              >
-                <option value="villa">Villa</option>
-                <option value="project">Project</option>
+      {rows.length === 0 && <p className="case-none">{weightRelevant ? "Nothing chosen yet. A person paid by villa needs at least one villa here." : "Nothing chosen yet, so the cost goes where the field below says."}</p>}
+      {rows.map((r, i) => (
+        <div key={i} className="place" data-count={weightRelevant || undefined}>
+          {r.kind === "villa" ? (
+            <label>
+              <span>Villa</span>
+              <select value={r.villaId ?? ""} onChange={(e) => update(i, { villaId: e.target.value || null })}>
+                <option value="">Choose a villa</option>
+                {villas.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}
+                  </option>
+                ))}
               </select>
-              {r.kind === "villa" ? (
-                <select
-                  aria-label="Villa"
-                  value={r.villaId ?? ""}
-                  onChange={(e) => update(i, { villaId: e.target.value || null })}
-                  className={selectCls}
-                >
-                  <option value="">— Choose a villa —</option>
-                  {villas.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <select
-                  aria-label="Project"
-                  value={r.projectId ?? ""}
-                  onChange={(e) => update(i, { projectId: e.target.value || null })}
-                  className={selectCls}
-                >
-                  <option value="">— Choose a project —</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <input
-                aria-label="Weight"
-                type="number"
-                min="0.001"
-                step="0.001"
-                value={r.weight}
-                onChange={(e) => update(i, { weight: Number(e.target.value) })}
-                className={`${inputCls} max-w-[90px]`}
-                title={weightRelevant ? "Per-villa fan-out multiplier" : "Weight (per-villa-fixed only)"}
-              />
-              <button
-                type="button"
-                onClick={() => removeRow(i)}
-                className="btn btn-ghost btn-sm"
-                aria-label="Remove assignment"
-              >
-                Remove
-              </button>
-            </div>
-          ))}
+            </label>
+          ) : (
+            <label>
+              <span>Project</span>
+              <select value={r.projectId ?? ""} onChange={(e) => update(i, { projectId: e.target.value || null })}>
+                <option value="">Choose a project</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {weightRelevant && (
+            <label>
+              <span>Times the rate</span>
+              <input type="number" min="0.001" step="0.001" value={r.weight} onChange={(e) => update(i, { weight: Number(e.target.value) })} />
+            </label>
+          )}
+          <button type="button" onClick={() => removeRow(i)} className="rule-off" aria-label={`Remove ${r.kind} ${i + 1}`}>
+            Remove
+          </button>
         </div>
-      )}
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={() => addRow("villa")} className="btn btn-ghost btn-sm">
-          Villa
+      ))}
+      <div className="place-add">
+        <button type="button" onClick={() => addRow("villa")} className="btn btn-secondary">
+          Add a villa
         </button>
-        <button type="button" onClick={() => addRow("project")} className="btn btn-ghost btn-sm">
-          Project
+        <button type="button" onClick={() => addRow("project")} className="btn btn-secondary">
+          Add a project
         </button>
-        {weightRelevant ? (
-          <span className="text-[11px] text-ink-4">
-            cost = per-villa rate × sum of weights ({payload.reduce((a, r) => a + r.weight, 0)})
-          </span>
-        ) : null}
+        {weightRelevant && payload.length > 0 && <span>Paid for {Math.round(payload.reduce((a, r) => a + r.weight, 0) * 1000) / 1000} in total</span>}
       </div>
     </div>
   );

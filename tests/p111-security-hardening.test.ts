@@ -462,7 +462,7 @@ test("MFA secret never returned from page after enrolment (only via startMfaEnro
   const settings = readFileSync(
     join(
       repoRoot,
-      "src/app/(dashboard)/dashboard/settings/security/page.tsx",
+      "src/app/(dashboard)/dashboard/settings/account-security/page.tsx",
     ),
     "utf-8",
   );

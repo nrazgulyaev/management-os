@@ -8,12 +8,12 @@ import { setCompanyAdminAction } from "@/features/team/company-admin-actions";
 
 export function CompanyAdminToggle({
   userId,
-  userEmail,
+  userName,
   isAdmin,
   isSelf,
 }: {
   userId: string;
-  userEmail: string;
+  userName: string;
   isAdmin: boolean;
   isSelf: boolean;
 }) {
@@ -23,7 +23,10 @@ export function CompanyAdminToggle({
 
   async function toggle() {
     const makeAdmin = !isAdmin;
-    if (!makeAdmin && isSelf && !(await askConfirm("Remove your own administrator rights in this company?", "Remove my rights", { danger: true }))) return;
+    const sure = makeAdmin
+      ? await askConfirm(`Make ${userName} an administrator? They will see all money and be able to change everyone's access.`, "Make an administrator")
+      : await askConfirm(isSelf ? "Take away your own administrator right? You will not be able to return it yourself." : `Take the administrator right from ${userName}? Their other roles stay.`, "Take away", { danger: true });
+    if (!sure) return;
     setError(null);
     startTransition(async () => {
       const r = await setCompanyAdminAction({ userId, makeAdmin });
@@ -36,25 +39,20 @@ export function CompanyAdminToggle({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm">
-        {isAdmin ? (
-          <>
-            <strong>{userEmail}</strong> is a company administrator: full access to everything in this
-            company, including adding staff and changing roles.
-          </>
-        ) : (
-          <>
-            <strong>{userEmail}</strong> is not a company administrator.
-          </>
-        )}
+    <>
+      <p className="case-none">
+        {isAdmin ? `${userName} opens everything in the company, adds people and changes roles.` : "An administrator opens everything in the company, adds people and changes roles."}
       </p>
-      <div>
-        <Button variant={isAdmin ? "secondary" : "primary"} onClick={toggle} disabled={pending}>
-          {pending ? "Saving…" : isAdmin ? "Remove administrator rights" : "Make company administrator"}
+      <div className="set-go">
+        <Button variant="secondary" onClick={toggle} disabled={pending}>
+          {pending ? "Saving…" : isAdmin ? "Take this right away" : "Make an administrator"}
         </Button>
       </div>
-      {error && <p className="text-xs text-danger">{error}</p>}
-    </div>
+      {error && (
+        <p className="sheet-problem" role="alert">
+          {error}
+        </p>
+      )}
+    </>
   );
 }

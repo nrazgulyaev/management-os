@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useState, useTransition } from "react";
+import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, RevokeConfirmDialog } from "@/components/ui/primitives";
 import {
@@ -34,36 +34,37 @@ function PendingButton({
   );
 }
 
-export function StartEnrolmentButton() {
-  const [state, action] = useFormState(startMfaEnrollmentAction, null);
-  return (
-    <form action={action} className="flex flex-col gap-2">
-      <PendingButton label="Start MFA enrolment" busyLabel="Starting…" />
-      {state && state.ok && state.otpauthUrl && (
-        <div className="rounded-md border border-line-soft bg-surface p-4 text-xs flex flex-col gap-2">
-          <p className="text-ink">
-            Scan this code in your authenticator app, then enter the 6-digit
-            code on the next screen.
-          </p>
-          <code className="font-mono text-[10px] break-all">
-            {state.otpauthUrl}
-          </code>
+export function StartEnrolmentButton({ again = false }: { again?: boolean }) {
+  const [state, action] = useActionState(startMfaEnrollmentAction, null);
+  if (state?.ok && state.otpauthUrl) {
+    return (
+      <ol className="mfa-steps">
+        <li>
+          <b>Add this account in the app</b>
           {state.secret && (
-            <p className="text-ink-tertiary">
-              Or enter manually:{" "}
-              <code className="font-mono text-ink">{state.secret}</code>
-            </p>
+            <>
+              <span>Choose &ldquo;Enter a setup key&rdquo; and type:</span>
+              <code>{state.secret.replace(/(.{4})(?=.)/g, "$1 ")}</code>
+            </>
           )}
-          <a
-            href="/setup/mfa/verify"
-            className="inline-flex items-center justify-center h-8 px-3 rounded-full bg-accent text-ink-inverse text-xs font-medium self-start"
-          >
-            Continue to verify
+          <a href={state.otpauthUrl}>On this phone: open the app with the key filled in</a>
+        </li>
+        <li>
+          <b>Enter the code it shows</b>
+          <a href="/setup/mfa/verify" className="btn btn-accent">
+            I added it, enter the code
           </a>
-        </div>
-      )}
+        </li>
+      </ol>
+    );
+  }
+  return (
+    <form action={action} className="mfa-start">
+      <PendingButton label={again ? "Start again" : "Switch it on"} busyLabel="Starting…" variant={again ? "secondary" : "primary"} />
       {state && !state.ok && (
-        <p className="text-[11px] text-danger">{state.error}</p>
+        <p className="sheet-problem" role="alert">
+          {state.error}
+        </p>
       )}
     </form>
   );
@@ -83,12 +84,11 @@ export function DisableMfaButton({ factorId }: { factorId: string }) {
     <>
       <Button
         type="button"
-        size="sm"
-        variant="destructive"
+        variant="secondary"
         disabled={pending}
         onClick={() => setConfirmOpen(true)}
       >
-        {pending ? "…" : "Disable MFA"}
+        {pending ? "…" : "Switch it off"}
       </Button>
       {error && (
         <span className="text-[11px] text-danger ml-2">{error}</span>
@@ -113,11 +113,11 @@ export function DisableMfaButton({ factorId }: { factorId: string }) {
             });
           });
         }}
-        title="Disable MFA?"
-        description="Disabling MFA reduces account security. The next sign-in will only require the password."
-        confirmLabel="Disable"
+        title="Switch off two-step sign-in?"
+        description="From the next sign-in the password alone will open your account."
+        confirmLabel="Switch off"
         tone="destructive"
-        warning="Re-enable MFA from the same panel; an administrator may also force re-enrolment."
+        warning="You can switch it on again here. Your backup codes stop working."
       />
     </>
   );

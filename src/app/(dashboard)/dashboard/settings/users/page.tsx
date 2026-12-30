@@ -1,120 +1,74 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { SourceBadge } from "@/components/ui/source-badge";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
+import { FigureStrip, StateDot, WorkCard, WorkHead, type Tone } from "@/components/dashboard/work-page";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { listAppUsers } from "@/features/auth/users-service";
+import { roleName } from "@/features/team/role-name";
+import { baliDate, stayDay } from "@/lib/stay-dates";
+import { initials } from "@/lib/initials";
 
-export const metadata = { title: "Users" };
+export const metadata = { title: "Logins" };
 export const dynamic = "force-dynamic";
 
+/** Every login of the company, whoever it belongs to, and whether it can really sign in. */
 export default async function UsersPage() {
   const users = await listAppUsers();
-  const source = users[0]?.source ?? "mock";
-  const activeCount = users.filter((u) => u.status === "active").length;
-  const linkedCount = users.filter((u) => u.authLinked).length;
-  const withRolesCount = users.filter((u) => u.roles.length > 0).length;
+  const canSignIn = users.filter((u) => u.status === "active" && u.authLinked);
+  const waiting = users.filter((u) => u.status === "active" && !u.authLinked);
+  const closed = users.length - canSignIn.length - waiting.length;
+  const noRole = users.filter((u) => u.status === "active" && u.roles.length === 0).length;
+
+  const state = (u: (typeof users)[number]): { tone: Tone; label: string } =>
+    u.status !== "active" ? { tone: "quiet", label: "Closed" } : u.authLinked ? { tone: "ok", label: "Can sign in" } : { tone: "warn", label: "No password yet" };
+  const list = [...canSignIn, ...waiting, ...users.filter((u) => u.status !== "active")];
+
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/settings">Settings</Link> /{" "}
-            <span>Users</span>
-          </div>
-          <h1>Users</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Staff accounts and their roles. New people join by invitation.
-          </p>
-        </div>
-        <div className="actions">
-          <SourceBadge source={source} />
-        </div>
-      </div>
-
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/settings", label: "Settings" }}
+        title="Logins"
+        lead="Staff, owners and partners. Open a login to give it an owner's cabinet."
+        actions={
+          <Link href="/dashboard/settings/team" className="btn btn-accent">
+            Add a person
+          </Link>
+        }
+      />
       <DbStatusNotice />
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-[18px] mb-[18px]">
-        <Kpi label="Users" value={String(users.length)} sub="Staff accounts" />
-        <Kpi
-          label="Active"
-          value={String(activeCount)}
-          sub="status active"
-          tone={activeCount > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="Auth linked"
-          value={String(linkedCount)}
-          sub="Sign-in accounts"
-        />
-        <Kpi
-          label="With roles"
-          value={String(withRolesCount)}
-          sub="at least one grant"
-        />
-      </div>
-
-      <h2 className="display text-[22px] font-normal mt-[18px] mb-3.5">
-        Directory · <em>{users.length}</em>
-      </h2>
-      <div className="card p-0 overflow-hidden mb-[18px]">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Email</th>
-              <th scope="col">Status</th>
-              <th scope="col">Roles</th>
-              <th scope="col">Auth linked</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.length === 0 ? (
-              <TableEmpty colSpan={5}>
-                No users yet. Use /setup/admin-bootstrap to claim the first
-                super-admin.
-              </TableEmpty>
-            ) : (
-              users.map((u) => (
-                <tr key={u.id}>
-                  <td>
-                    <Link
-                      href={`/dashboard/settings/users/${u.id}`}
-                      className="text-ink font-medium hover:text-terra"
-                    >
-                      {u.fullName}
-                    </Link>
-                  </td>
-                  <td className="mono text-[11px] text-ink-3">{u.email}</td>
-                  <td>
-                    <Badge tone={u.status === "active" ? "success" : "neutral"}>
-                      {humanize(u.status)}
-                    </Badge>
-                  </td>
-                  <td className="text-xs">
-                    {u.roles.length === 0
-                      ? "—"
-                      : u.roles.map((r) => (
-                          <Badge key={r} tone="outline" className="mr-1">
-                            {r}
-                          </Badge>
-                        ))}
-                  </td>
-                  <td>
-                    {u.authLinked ? (
-                      <Badge tone="success">Linked</Badge>
-                    ) : (
-                      <Badge tone="warning">No sign-in yet</Badge>
-                    )}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </>
+      <FigureStrip
+        lead={{ label: "Can sign in", value: `${canSignIn.length} of ${users.length}`, share: users.length ? canSignIn.length / users.length : 0 }}
+        rest={[
+          { label: "No password yet", value: waiting.length, sub: waiting.length > 0 ? "Invited, but have not set one" : "Everyone has one", tone: waiting.length > 0 ? "warn" : undefined },
+          { label: "Without a role", value: noRole, sub: noRole > 0 ? "They sign in and see almost nothing" : "Everyone has a role", tone: noRole > 0 ? "warn" : undefined },
+          { label: "Closed", value: closed, sub: "Can no longer sign in" },
+        ]}
+      />
+      <WorkCard title="Everyone" count={users.length}>
+        {users.length === 0 ? (
+          <p className="case-none">No logins yet. Add the first person on the Team page.</p>
+        ) : (
+          <ul className="stays team">
+            {list.map((u) => {
+              const s = state(u);
+              return (
+                <li key={u.id} data-past={u.status === "active" ? undefined : true}>
+                  <span className="face" aria-hidden>
+                    {initials(u.fullName)}
+                  </span>
+                  <div className="who">
+                    <Link href={`/dashboard/settings/users/${u.id}`}>{u.fullName}</Link>
+                    <small>{u.email}</small>
+                  </div>
+                  <div className="when">
+                    <b>{u.roles.length > 0 ? u.roles.map((r) => roleName(r)).join(", ") : "No role"}</b>
+                    <small>since {stayDay(baliDate(new Date(u.createdAt)))}</small>
+                  </div>
+                  <StateDot tone={s.tone}>{s.label}</StateDot>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </WorkCard>
+    </div>
   );
 }
