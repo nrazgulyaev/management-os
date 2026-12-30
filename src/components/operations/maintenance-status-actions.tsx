@@ -6,22 +6,22 @@ import { updateMaintenanceTicketStatusAction } from "@/features/operations/actio
 
 const NEXT: Record<string, { to: string; label: string }[]> = {
   open: [
-    { to: "triaged", label: "Triage" },
-    { to: "scheduled", label: "Schedule" },
-    { to: "in_progress", label: "Start" },
+    { to: "in_progress", label: "Start work" },
+    { to: "scheduled", label: "Plan for later" },
+    { to: "triaged", label: "Mark as sorted" },
   ],
   triaged: [
-    { to: "scheduled", label: "Schedule" },
-    { to: "waiting_parts", label: "Wait on parts" },
-    { to: "in_progress", label: "Start" },
+    { to: "in_progress", label: "Start work" },
+    { to: "scheduled", label: "Plan for later" },
+    { to: "waiting_parts", label: "Wait for parts" },
   ],
   scheduled: [
-    { to: "in_progress", label: "Start" },
-    { to: "waiting_parts", label: "Wait on parts" },
+    { to: "in_progress", label: "Start work" },
+    { to: "waiting_parts", label: "Wait for parts" },
   ],
-  waiting_parts: [{ to: "in_progress", label: "Resume" }],
-  in_progress: [{ to: "resolved", label: "Mark resolved" }],
-  resolved: [{ to: "closed", label: "Close ticket" }],
+  waiting_parts: [{ to: "in_progress", label: "Continue work" }],
+  in_progress: [{ to: "resolved", label: "It is fixed" }],
+  resolved: [{ to: "closed", label: "Close" }],
   closed: [],
   cancelled: [],
 };

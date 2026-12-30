@@ -6,7 +6,7 @@ import type { WorkTools } from "@/features/workspace/tools";
 import { setWorkToolAction } from "@/features/workspace/tool-actions";
 
 /** Switches a new screen on or off for the whole company. */
-export function ToolSwitch({ tool, on, label }: { tool: keyof WorkTools; on: boolean; label: string }) {
+export function ToolSwitch({ tool, on, label, main }: { tool: keyof WorkTools; on: boolean; label: string; main?: boolean }) {
   const router = useRouter();
   const [error, setError] = React.useState<string | null>(null);
   const [busy, start] = React.useTransition();
@@ -14,7 +14,7 @@ export function ToolSwitch({ tool, on, label }: { tool: keyof WorkTools; on: boo
     <>
       <button
         type="button"
-        className={`btn btn-sm ${on ? "btn-secondary" : "btn-ghost"}`}
+        className={main ? "btn btn-primary" : `btn btn-sm ${on ? "btn-secondary" : "btn-ghost"}`}
         title="Changes the screen for everyone in your company"
         disabled={busy}
         onClick={() =>

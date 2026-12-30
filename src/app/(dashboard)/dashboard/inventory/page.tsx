@@ -1,13 +1,12 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
+import { FigureStrip, StateDot, WorkCard, WorkEmpty, WorkHead, WorkLinks } from "@/components/dashboard/work-page";
+import { MovementRows, StockItemRow, stockLevel } from "@/components/inventory/stock-rows";
+import { humanize } from "@/lib/display";
+import { baliDate, stayDay, stayMoment } from "@/lib/stay-dates";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { InventoryItemAddButton } from "@/components/inventory/inventory-item-add-button";
 import { MovementAddButton } from "@/components/inventory/movement-add-button";
 import { PurchaseOrderAddButton } from "@/components/procurement/order-add-button";
-import { LastRunBadge } from "@/components/jobs/last-run-badge";
 import {
   listInventoryCategories,
   listInventoryItems,
@@ -23,41 +22,18 @@ import { getLastRunByJobKey } from "@/features/jobs/services";
 import { safeList } from "@/features/system/db-health";
 import { mapPoolAll } from "@/lib/db/map-pool";
 
-export const metadata = { title: "Inventory" };
+export const metadata = { title: "Stock" };
 export const dynamic = "force-dynamic";
 
 const PO_OPEN = new Set(["draft", "sent", "confirmed", "partially_received"]);
 
-const MV_TONE: Record<string, "success" | "neutral" | "info" | "warning"> = {
-  receive: "success",
-  consume: "neutral",
-  transfer: "info",
-  adjustment: "warning",
-  adjust: "warning",
-  count: "neutral",
-};
-
-function fmtDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
-}
-
 function money(minor: number, currency: string): string {
-  const v = Math.round(minor / 100).toLocaleString();
+  const v = Math.round(minor / 100).toLocaleString("en-GB");
   return `${currency} ${v}`.trim();
 }
 
-/** Reorder-progress bar fill ratio (0–1) for a low-stock item. The
- *  reorder point is the "par" line; stock at/above par = full bar. */
-function fillRatio(stock: number, reorder: number | null): number {
-  if (!reorder || reorder <= 0) return 1;
-  return Math.max(0, Math.min(1, stock / reorder));
-}
+const shortMoney = (minor: number, currency: string) =>
+  `${currency} ${new Intl.NumberFormat("en-GB", { notation: "compact", maximumFractionDigits: 1 }).format(minor / 100).toUpperCase()}`;
 
 export default async function InventoryHomePage() {
   // safeList: an RLS denial / missing relation on any one feed must not 500
@@ -104,335 +80,135 @@ export default async function InventoryHomePage() {
   }));
   const lastScanRun = await getLastRunByJobKey("scan_low_stock").catch(() => null);
 
-  // KPI strip + 3-column body driving data.
-  const openOrders = orders.filter((o) => PO_OPEN.has(o.status));
-  const overdueOrders = openOrders.filter(
-    (o) =>
-      o.expectedDelivery !== null &&
-      new Date(o.expectedDelivery) < new Date() &&
-      o.status !== "received",
-  );
+  const today = baliDate();
+  const isLate = (due: string | null) => due !== null && due.slice(0, 10) < today;
+  const openOrders = orders
+    .filter((o) => PO_OPEN.has(o.status))
+    .sort((a, b) => (a.expectedDelivery ?? "9999").localeCompare(b.expectedDelivery ?? "9999"));
+  const lateOrders = openOrders.filter((o) => isLate(o.expectedDelivery)).length;
 
-  const now = new Date();
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const spendMtdMinor = orders
-    .filter((o) => new Date(o.createdAt) >= monthStart)
-    .reduce((s, o) => s + Number(o.totalMinor ?? 0n), 0);
-  const spendCurrency = orders.find((o) => o.currency)?.currency ?? "";
-  const spendLabel = spendMtdMinor > 0 ? money(spendMtdMinor, spendCurrency) : "—";
+  // One currency at a time: sums in different currencies are never added up.
+  const monthOrders = orders.filter((o) => o.status !== "cancelled" && baliDate(new Date(o.createdAt)).slice(0, 7) === today.slice(0, 7));
+  const spent = new Map<string, number>();
+  for (const o of monthOrders) if (o.currency && o.totalMinor) spent.set(o.currency, (spent.get(o.currency) ?? 0) + Number(o.totalMinor));
+  const [mainSpend, ...otherSpend] = [...spent].sort((a, b) => b[1] - a[1]);
 
-  // Low-stock column — danger first (deepest deficit), then warn.
-  const lowSorted = [...lowStock]
-    .sort(
-      (a, b) =>
-        fillRatio(a.totalStock, a.reorderPoint) -
-        fillRatio(b.totalStock, b.reorderPoint),
-    )
-    .slice(0, 6);
-  const dangerCount = lowStock.filter(
-    (i) => fillRatio(i.totalStock, i.reorderPoint) <= 0.25,
-  ).length;
+  const low = [...lowStock].sort((a, b) => stockLevel(a.totalStock, a.reorderPoint) - stockLevel(b.totalStock, b.reorderPoint));
+  const none = low.filter((i) => i.totalStock <= 0).length;
+  const enough = Math.max(0, items.length - low.length);
 
-  // Vendor scorecard — rank by PO volume (suppliers don't carry a
-  // rating column; PO count is the available signal).
-  const poCountByVendor = new Map<string, number>();
-  for (const o of orders) {
-    if (o.supplierName) {
-      poCountByVendor.set(
-        o.supplierName,
-        (poCountByVendor.get(o.supplierName) ?? 0) + 1,
-      );
-    }
-  }
-  const topVendors = [...suppliers]
-    .map((s) => ({ ...s, poCount: poCountByVendor.get(s.name) ?? 0 }))
-    .sort((a, b) => b.poCount - a.poCount)
-    .slice(0, 6);
-
-  const openOrdersShown = [...openOrders]
-    .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
-    .slice(0, 5);
+  const orderButton = <PurchaseOrderAddButton suppliers={supplierOpts} projects={projectOpts} villas={villaOpts} />;
+  const itemButton = <InventoryItemAddButton categories={categoryOpts} suppliers={supplierOpts} />;
 
   return (
-    <>
-      <div className="page-header mb-0">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Workspace</Link> / <span>Inventory &amp; procurement</span>
-          </div>
-          <h1>
-            Inventory{" "}
-            <em className="text-terra italic">
-              · {lowStock.length} low-stock alert{lowStock.length === 1 ? "" : "s"}
-            </em>
-          </h1>
-          <p className="page-header-meta">
-            <span>
-              {items.length} SKU{items.length === 1 ? "" : "s"}
-            </span>
-            <span>
-              {openOrders.length} open PO{openOrders.length === 1 ? "" : "s"}
-            </span>
-            <span>{spendLabel} spend MTD</span>
-            <span>{suppliers.length} vendors</span>
-          </p>
-        </div>
-        <div className="actions">
-          <MovementAddButton items={movementItemOpts} locations={locationOpts} />
-          <InventoryItemAddButton categories={categoryOpts} suppliers={supplierOpts} />
-          <PurchaseOrderAddButton
-            suppliers={supplierOpts}
-            projects={projectOpts}
-            villas={villaOpts}
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-[18px] mb-[18px]">
-        <Kpi label="SKUs" value={String(items.length)} sub={`${locations.length} rooms`} />
-        <Kpi
-          label="Low stock"
-          value={String(lowStock.length)}
-          sub={dangerCount > 0 ? `${dangerCount} reorder` : "all stocked"}
-          tone={lowStock.length > 0 ? "warn" : undefined}
-        />
-        <Kpi
-          label="Open POs"
-          value={String(openOrders.length)}
-          sub={overdueOrders.length > 0 ? `${overdueOrders.length} overdue` : "on schedule"}
-        />
-        <Kpi label="Spend MTD" value={spendLabel} sub="purchase orders" tone="accent" />
-        <Kpi
-          label="Vendors"
-          value={String(suppliers.length)}
-          sub={`${orders.length} POs all-time`}
-        />
-      </div>
-
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard", label: "Home" }}
+        title="Stock"
+        lead="Towels, linen, amenities and spare parts: what is left and what to buy."
+        actions={
+          items.length > 0 && (
+            <>
+              <MovementAddButton items={movementItemOpts} locations={locationOpts} />
+              {itemButton}
+              {orderButton}
+            </>
+          )
+        }
+      />
       <DbStatusNotice />
-      <div className="mt-[18px] mb-6">
-        <LastRunBadge label="Last automatic low-stock scan" run={lastScanRun} />
-      </div>
+      {items.length === 0 && orders.length === 0 ? (
+        <WorkEmpty photo="villa-hillside" title="The store is empty" actions={itemButton}>
+          Add the things you buy again and again. For each one you set the amount at which it is time to order, and this page tells you when.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{
+              label: "Enough on the shelf",
+              value: `${enough} of ${items.length}`,
+              share: items.length > 0 ? enough / items.length : 1,
+              sub: low.length === 0 ? "Nothing to buy today" : `${low.length} to buy soon`,
+            }}
+            rest={[
+              { label: "None left", value: none, sub: none > 0 ? "order today" : "nothing has run out", tone: none > 0 ? "danger" : undefined },
+              {
+                label: "On the way",
+                value: openOrders.length,
+                sub: lateOrders > 0 ? `${lateOrders} past the date` : openOrders.length > 0 ? "all on time" : "no open orders",
+                tone: lateOrders > 0 ? "danger" : undefined,
+              },
+              {
+                label: "Ordered this month",
+                value: mainSpend ? shortMoney(mainSpend[1], mainSpend[0]) : "Nothing",
+                sub: otherSpend.length > 0 ? `and ${otherSpend.map(([c, v]) => shortMoney(v, c)).join(", ")}` : `${monthOrders.length} ${monthOrders.length === 1 ? "order" : "orders"}`,
+              },
+            ]}
+          />
 
-      {/* 3-column scan — low stock · open POs · top vendors */}
-      <div className="card overflow-hidden grid grid-cols-1 lg:grid-cols-[1.2fr_1fr_1fr]">
-        {/* Low stock */}
-        <section className="px-[26px] py-[22px] border-b lg:border-b-0 lg:border-r border-line-soft">
-          <div className="flex items-baseline gap-2 mb-3">
-            <h2 className="display text-[20px] font-normal">
-              Low stock <em className="text-terra italic">· {lowStock.length}</em>
-            </h2>
-            <Link
-              href="/dashboard/inventory/items"
-              className="ml-auto mono text-[10px] uppercase tracking-[0.14em] text-ink-3 hover:text-ink"
+          <div className="stock-cols">
+            <WorkCard
+              title="Buy soon"
+              count={low.length}
+              aside={<Link className="btn btn-ghost btn-sm" href="/dashboard/inventory/items">All items</Link>}
             >
-              All items
-            </Link>
-          </div>
-          {lowSorted.length === 0 ? (
-            <p className="text-[12.5px] text-ink-3">Everything is above its reorder point.</p>
-          ) : (
-            <ul className="flex flex-col gap-[7px]">
-              {lowSorted.map((i) => {
-                const ratio = fillRatio(i.totalStock, i.reorderPoint);
-                const sev = ratio <= 0.25 ? "danger" : "warn";
-                return (
-                  <li
-                    key={i.id}
-                    className={
-                      "grid grid-cols-[1fr_auto_64px] items-center gap-2.5 rounded-[10px] border border-line bg-paper px-[13px] py-[11px] border-l-[3px] " +
-                      (sev === "danger"
-                        ? "border-l-danger bg-danger-weak/40"
-                        : "border-l-warning")
-                    }
-                  >
-                    <Link
-                      href={`/dashboard/inventory/items/${i.id}`}
-                      className="min-w-0 hover:text-terra"
-                    >
-                      <span className="block text-[12.5px] font-medium text-ink truncate">
-                        {i.name}
-                      </span>
-                      <span className="block mono text-[10px] text-ink-4 mt-px truncate">
-                        {i.sku ?? "—"}
-                        {i.categoryName ? ` · ${i.categoryName}` : ""}
-                      </span>
-                    </Link>
-                    <span className="h-[5px] w-[60px] overflow-hidden rounded-[3px] bg-cream-deep">
-                      <span
-                        className={
-                          "block h-full " +
-                          (sev === "danger" ? "bg-danger" : "bg-warning")
-                        }
-                        style={{ width: `${Math.round(ratio * 100)}%` }}
-                      />
-                    </span>
-                    <span className="mono text-[11px] text-ink text-right tabular-nums">
-                      {i.totalStock}/{i.reorderPoint ?? "—"}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+              {low.length === 0 ? (
+                <p className="case-none">Everything is above its buying limit.</p>
+              ) : (
+                <ul className="stays stock">
+                  {low.slice(0, 8).map((i) => (
+                    <StockItemRow key={i.id} item={i} />
+                  ))}
+                </ul>
+              )}
+              {lastScanRun && <p className="case-none">Last checked {stayMoment(lastScanRun.startedAt)}.</p>}
+            </WorkCard>
 
-        {/* Open POs */}
-        <section className="px-[26px] py-[22px] border-b lg:border-b-0 lg:border-r border-line-soft">
-          <div className="flex items-baseline gap-2 mb-3">
-            <h2 className="display text-[20px] font-normal">
-              Open POs <em className="text-terra italic">· {openOrdersShown.length} shown</em>
-            </h2>
-            <Link
-              href="/dashboard/procurement/orders"
-              className="ml-auto mono text-[10px] uppercase tracking-[0.14em] text-ink-3 hover:text-ink"
+            <WorkCard
+              title="On the way"
+              count={openOrders.length}
+              aside={<Link className="btn btn-ghost btn-sm" href="/dashboard/procurement/orders">All orders</Link>}
             >
-              All POs
-            </Link>
+              {openOrders.length === 0 ? (
+                <p className="case-none">No open orders.</p>
+              ) : (
+                <ul className="orders">
+                  {openOrders.slice(0, 5).map((o) => {
+                    const late = isLate(o.expectedDelivery);
+                    return (
+                      <li key={o.id} data-late={late || undefined}>
+                        <Link href={`/dashboard/procurement/orders/${o.id}`}>{o.supplierName ?? o.poCode}</Link>
+                        <span>{o.totalMinor !== null && o.currency ? money(Number(o.totalMinor), o.currency) : "No total"}</span>
+                        <small>
+                          {!o.expectedDelivery ? "No delivery date" : late ? `Expected ${stayDay(o.expectedDelivery)}, late` : `Arrives ${stayDay(o.expectedDelivery)}`}
+                        </small>
+                        <StateDot tone={late ? "danger" : o.status === "draft" ? "quiet" : "ok"}>{humanize(o.status)}</StateDot>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </WorkCard>
           </div>
-          {openOrdersShown.length === 0 ? (
-            <p className="text-[12.5px] text-ink-3">No open purchase orders.</p>
-          ) : (
-            <ul className="flex flex-col gap-[7px]">
-              {openOrdersShown.map((o) => {
-                const overdue = overdueOrders.some((x) => x.id === o.id);
-                return (
-                  <li
-                    key={o.id}
-                    className={
-                      "rounded-[10px] border border-line bg-paper px-[13px] py-[11px] " +
-                      (overdue ? "border-l-[3px] border-l-danger bg-danger-weak/40" : "")
-                    }
-                  >
-                    <div className="flex items-baseline gap-2 mb-1">
-                      <Link
-                        href={`/dashboard/procurement/orders/${o.id}`}
-                        className="mono text-[11px] text-ink-3 hover:text-terra"
-                      >
-                        {o.poCode}
-                      </Link>
-                      <span
-                        className={
-                          "ml-auto mono text-[9px] uppercase tracking-[0.06em] rounded-[3px] px-1.5 py-0.5 " +
-                          (overdue
-                            ? "text-danger bg-danger-weak"
-                            : o.status === "received"
-                            ? "text-ok bg-[color-mix(in_oklab,var(--ok)_14%,transparent)]"
-                            : "text-terra bg-[color-mix(in_oklab,var(--terra)_14%,transparent)]")
-                        }
-                      >
-                        {overdue ? "overdue" : o.status.replace(/_/g, " ")}
-                      </span>
-                    </div>
-                    <div className="text-[12.5px] font-medium text-ink">
-                      {o.supplierName ?? "—"}
-                    </div>
-                    <div className="mono text-[10.5px] text-ink-3 mt-[3px]">
-                      {o.lineCount} line{o.lineCount === 1 ? "" : "s"}
-                      {o.totalMinor !== null && o.currency ? (
-                        <>
-                          {" · "}
-                          <strong className="text-ink-2">
-                            {money(Number(o.totalMinor), o.currency)}
-                          </strong>
-                        </>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
 
-        {/* Top vendors */}
-        <section className="px-[26px] py-[22px]">
-          <div className="flex items-baseline gap-2 mb-3">
-            <h2 className="display text-[20px] font-normal">
-              Top vendors <em className="text-terra italic">· {topVendors.length}</em>
-            </h2>
-            <Link
-              href="/dashboard/inventory/suppliers"
-              className="ml-auto mono text-[10px] uppercase tracking-[0.14em] text-ink-3 hover:text-ink"
-            >
-              All
-            </Link>
-          </div>
-          {topVendors.length === 0 ? (
-            <p className="text-[12.5px] text-ink-3">No vendors on file yet.</p>
-          ) : (
-            <ul className="flex flex-col gap-[7px]">
-              {topVendors.map((v) => (
-                <li
-                  key={v.id}
-                  className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-[10px] border border-line bg-paper px-[13px] py-2.5"
-                >
-                  <div className="min-w-0">
-                    <span className="block text-[12.5px] font-medium text-ink truncate">
-                      {v.name}
-                    </span>
-                    <span className="block mono text-[10px] text-ink-4 mt-px truncate">
-                      {humanize(v.supplierType)} · {v.poCount} PO{v.poCount === 1 ? "" : "s"}
-                    </span>
-                  </div>
-                  <span className="mono text-[11px] text-ink-3 capitalize">{humanize(v.status)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      {/* Recent movements */}
-      <div className="flex items-end justify-between mt-8 mb-3.5">
-        <h2 className="display text-[22px] font-normal" id="movements">
-          Recent movements
-        </h2>
-        <Link
-          href="/dashboard/inventory/movements"
-          className="mono text-[10px] uppercase tracking-[0.14em] text-ink-3 hover:text-ink"
-        >
-          All movements
-        </Link>
-      </div>
-      <div className="card p-0 overflow-hidden">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">When</th>
-              <th scope="col">Type</th>
-              <th scope="col">Item</th>
-              <th scope="col">From</th>
-              <th scope="col">To</th>
-              <th scope="col" className="num">Qty</th>
-              <th scope="col">Reference</th>
-            </tr>
-          </thead>
-          <tbody>
-            {recentMovements.length === 0 ? (
-              <TableEmpty colSpan={7}>No inventory movements yet.</TableEmpty>
-            ) : (
-              recentMovements.map((mv) => (
-                <tr key={mv.id}>
-                  <td className="mono text-[11px] text-ink-3 whitespace-nowrap">
-                    {fmtDateTime(mv.createdAt)}
-                  </td>
-                  <td>
-                    <Badge tone={MV_TONE[mv.movementType] ?? "neutral"}>
-                      {humanize(mv.movementType)}
-                    </Badge>
-                  </td>
-                  <td>{mv.itemName}</td>
-                  <td className="text-[12px] text-ink-3">{mv.fromLocationName ?? "—"}</td>
-                  <td className="text-[12px] text-ink-3">{mv.toLocationName ?? "—"}</td>
-                  <td className="num">{mv.quantity}</td>
-                  <td className="mono text-[11px] text-ink-3">{mv.movementCode}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </>
+          <WorkCard
+            id="movements"
+            title="What moved lately"
+            aside={<Link className="btn btn-ghost btn-sm" href="/dashboard/inventory/movements">All movements</Link>}
+          >
+            {recentMovements.length === 0 ? <p className="case-none">Nothing has moved yet.</p> : <MovementRows rows={recentMovements} today={today} />}
+          </WorkCard>
+          <WorkLinks
+            label="More about stock"
+            links={[
+              { href: "/dashboard/inventory/stock", label: "Stock by place" },
+              { href: "/dashboard/inventory/counts", label: "Counts" },
+              { href: "/dashboard/inventory/suppliers", label: "Suppliers" },
+              { href: "/dashboard/inventory/locations", label: "Storage places" },
+            ]}
+          />
+        </>
+      )}
+    </div>
   );
 }

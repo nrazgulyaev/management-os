@@ -23,25 +23,25 @@ export function RunPayroll({ defaultMonth }: { defaultMonth: string }) {
   }, [state, router]);
 
   return (
-    <form action={formAction} className="flex items-end gap-2 flex-wrap">
+    <form action={formAction} className="pay-run">
       <input type="hidden" name="periodMonth" value={`${month}-01`} />
-      <label className="flex flex-col gap-1">
-        <span className="label">Payroll month</span>
+      <label>
+        <span className="sr-only">Month to pay</span>
         <input
           type="month"
           value={month}
           onChange={(e) => setMonth(e.target.value)}
-          className="px-2.5 py-1.5 text-[12px] border border-line rounded-md bg-paper"
+          className="input"
         />
       </label>
-      <button className="btn btn-primary btn-sm" type="submit" disabled={pending}>
-        {pending ? "Posting…" : "Run payroll"}
+      <button className="btn btn-primary" type="submit" disabled={pending}>
+        {pending ? "Posting…" : "Post this month"}
       </button>
       {state && !state.ok && (
-        <span className="text-[12px] text-danger self-center">{state.error}</span>
+        <span role="alert" className="text-danger">{state.error}</span>
       )}
       {state && state.ok && (
-        <span className="text-[12px] text-ok self-center">Payroll posted to finance.</span>
+        <span role="status" className="text-ok">Posted to expenses.</span>
       )}
     </form>
   );

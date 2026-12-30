@@ -1,5 +1,7 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
+import { FigureStrip, StateDot, WorkCard, WorkHead, WorkLinks } from "@/components/dashboard/work-page";
+import { humanize } from "@/lib/display";
+import { baliDate, stayDay } from "@/lib/stay-dates";
 import { listVillas } from "@/features/villas/services";
 import {
   quoteDynamicCalendar,
@@ -8,7 +10,7 @@ import {
 } from "@/features/dynamic-pricing/services";
 import { VillaPicker } from "./_villa-picker";
 import { RateCurve } from "./_rate-curve";
-import { CompTable, type CompRow } from "@/components/pricing/comp-table";
+import type { CompRow } from "@/components/pricing/comp-table";
 import { buildPricingRecommendations } from "@/features/dynamic-pricing/recommendations";
 import { requireCabinetAccess } from "@/features/keystone/access";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
@@ -56,16 +58,7 @@ function fmtMod(
   return type;
 }
 
-type RuleRow = {
-  prio: string;
-  kind: string;
-  kindClass?: string;
-  cond: string;
-  effect: string;
-  delta: string;
-  disabled?: boolean;
-  pinned?: boolean;
-};
+type RuleRow = { what: string; when: string; delta: string; off?: boolean; closed?: boolean };
 
 export default async function PricingProductionView({
   searchParams,
@@ -130,7 +123,7 @@ export default async function PricingProductionView({
   const compIndex =
     peerMedian > 0 && usAdr > 0 ? Math.round((usAdr / peerMedian) * 100) : null;
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = baliDate();
   // Pass org so a raw ?villa= for another tenant resolves to no rule set, and
   // so the rule list is scoped to the caller's org.
   const organizationId = await requireOrgId();
@@ -172,71 +165,44 @@ export default async function PricingProductionView({
           compIndexPct: compIndex != null ? compIndex - 100 : 0,
         })
       : [];
-  const REC_TONE: Record<string, string> = {
-    opportunity: "border-success/40 bg-success/5",
-    watch: "border-warning/40 bg-warning-weak/40",
-    info: "border-line-soft bg-muted/30",
-  };
-
   /* ---- flatten rule families into display rows ---- */
   const ruleRows: RuleRow[] = [];
   if (rules) {
+    const delta = (r: { modifierType: string; modifierValueNumeric: string | number | null; modifierAmountMinor: bigint | null }) =>
+      fmtMod(r.modifierType, r.modifierValueNumeric, r.modifierAmountMinor, currency);
     for (const r of rules.dayOfWeek)
-      ruleRows.push({
-        prio: "DOW",
-        kind: "Day",
-        cond: WEEKDAYS[r.weekday] ?? `Day ${r.weekday}`,
-        effect: "weekday rate",
-        delta: fmtMod(r.modifierType, r.modifierValueNumeric, r.modifierAmountMinor, currency),
-        disabled: r.status !== "active",
-      });
+      ruleRows.push({ what: WEEKDAYS[r.weekday] ?? `Day ${r.weekday}`, when: "Every week", delta: delta(r), off: r.status !== "active" });
     for (const r of rules.occupancy)
       ruleRows.push({
-        prio: "OCC",
-        kind: "Occupancy",
-        cond: `${Math.round(Number(r.occupancyMin) * 100)}–${Math.round(Number(r.occupancyMax) * 100)}% occ`,
-        effect: "demand",
-        delta: fmtMod(r.modifierType, r.modifierValueNumeric, r.modifierAmountMinor, currency),
-        disabled: r.status !== "active",
+        what: `${Math.round(Number(r.occupancyMin) * 100)} to ${Math.round(Number(r.occupancyMax) * 100)}% booked`,
+        when: "By demand",
+        delta: delta(r),
+        off: r.status !== "active",
       });
     for (const r of rules.closeOut)
       ruleRows.push({
-        prio: "LEAD",
-        kind: r.modifierType === "stop_sell" ? "Close-out" : "Lead",
-        kindClass: r.modifierType === "stop_sell" ? "rr-kind-floor" : undefined,
-        cond: `${r.daysBeforeCheckinMin}–${r.daysBeforeCheckinMax}d before`,
-        effect: "lead time",
-        delta: fmtMod(r.modifierType, r.modifierValueNumeric, r.modifierAmountMinor, currency),
-        disabled: r.status !== "active",
+        what: `${r.daysBeforeCheckinMin} to ${r.daysBeforeCheckinMax} days before arrival`,
+        when: "By time left",
+        delta: r.modifierType === "stop_sell" ? "Closed" : delta(r),
+        off: r.status !== "active",
+        closed: r.modifierType === "stop_sell",
       });
     for (const r of rules.channels)
-      ruleRows.push({
-        prio: "CHAN",
-        kind: "Channel",
-        cond: r.channelKey,
-        effect: r.commissionModel ?? "channel rate",
-        delta: fmtMod(r.modifierType, r.modifierValueNumeric, r.modifierAmountMinor, currency),
-        disabled: r.status !== "active",
-      });
+      ruleRows.push({ what: humanize(r.channelKey), when: r.commissionModel ? humanize(r.commissionModel) : "Channel price", delta: delta(r), off: r.status !== "active" });
     for (const r of rules.minStay)
       ruleRows.push({
-        prio: "LOS",
-        kind: "Min-stay",
-        cond: r.name,
-        effect: [r.startsOn, r.endsOn].filter(Boolean).join(" → ") || "always",
-        delta: `min ${r.minLos}n`,
-        disabled: r.status !== "active",
+        what: r.name,
+        when: r.startsOn && r.endsOn ? `${stayDay(r.startsOn)} to ${stayDay(r.endsOn)}` : r.startsOn ? `From ${stayDay(r.startsOn)}` : r.endsOn ? `Until ${stayDay(r.endsOn)}` : "Always",
+        delta: `${r.minLos} ${r.minLos === 1 ? "night" : "nights"} or more`,
+        off: r.status !== "active",
       });
     for (const r of rules.stopSell)
       ruleRows.push({
-        prio: "BLOCK",
-        kind: "Stop-sell",
-        kindClass: "rr-kind-floor",
-        cond: r.name,
-        effect: `${r.startsOn} → ${r.endsOn}${r.channelKey ? ` · ${r.channelKey}` : ""}`,
-        delta: r.reason.replace(/_/g, " "),
-        disabled: r.status !== "active",
-        pinned: true,
+        what: r.name,
+        when: `${stayDay(r.startsOn)} to ${stayDay(r.endsOn)}, ${humanize(r.reason).toLowerCase()}${r.channelKey ? `, ${humanize(r.channelKey)} only` : ""}`,
+        delta: "Closed",
+        off: r.status !== "active",
+        closed: true,
       });
   }
 
@@ -249,244 +215,142 @@ export default async function PricingProductionView({
     override: c.overrideMinor !== null ? Number(c.overrideMinor) / 100 : null,
   }));
 
+  const peers = compRows.filter((r) => r.adrUsd > 0).sort((a, b) => b.adrUsd - a.adrUsd);
+  const topRate = peers[0]?.adrUsd ?? 1;
+
   return (
-    <>
-      <div className="page-header !mb-0 !pb-[18px]">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Revenue</Link> / <span>Dynamic pricing</span>
-          </div>
-          <h1>Dynamic pricing</h1>
-          <p className="text-[13.5px] text-ink-3 mt-2 max-w-[720px]">
-            Algo + manual rules drive what Channels pushes.{" "}
-            {ruleSet
-              ? `${overrideCount} active block${overrideCount === 1 ? "" : "s"} · base ${money(baseMinor, currency)} · ${available.length}/${cells.length} nights bookable.`
-              : "This villa has no active rule set — prices fall back to the base rate."}
-          </p>
-        </div>
-        <div className="actions">
-          {villas.length > 0 && selectedVillaId && (
-            <VillaPicker
-              selected={selectedVillaId}
-              villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }))}
-            />
-          )}
-          <Link href="/dashboard/pricing/quote" className="btn btn-secondary btn-sm">
-            Run engine
-          </Link>
-          <Link href="/dashboard/pricing/channel-push" className="btn btn-accent btn-sm">
-            Channel preview
-          </Link>
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard", label: "Home" }}
+        title="Prices"
+        lead={ruleSet ? `Rules of "${ruleSet.name}" set the price of every night. Pull a point on the line to change one night.` : "This villa has no price rules yet, so every night costs the same."}
+        actions={
+          <>
+            {villas.length > 0 && selectedVillaId && (
+              <VillaPicker selected={selectedVillaId} villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode}, ${v.projectName}` }))} />
+            )}
+            <Link href="/dashboard/pricing/quote" className="btn btn-secondary">
+              Price a stay
+            </Link>
+            <Link href={ruleSet ? `/dashboard/pricing/rule-sets/${ruleSet.id}` : "/dashboard/pricing/rule-sets/new"} className="btn btn-accent">
+              {ruleSet ? "Change rules" : "Make price rules"}
+            </Link>
+          </>
+        }
+      />
 
-      {/* KPI strip */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 mt-[18px] mb-[18px]">
-        <Kpi label="Base · nightly" value={ruleSet ? money(baseMinor, currency) : "—"} sub="rule-set base" />
-        <Kpi
-          label="Active · 30d ADR"
-          value={ruleSet && adr30 > 0n ? money(adr30, currency) : "—"}
-          sub={ruleSet ? `${adrVsBase >= 0 ? "+" : ""}${adrVsBase}% vs base` : "no rule set"}
-          tone="accent"
+      {ruleSet && (
+        <FigureStrip
+          lead={{
+            label: "Average night, next 30 days",
+            value: adr30 > 0n ? money(adr30, currency) : "No price",
+            sub: adrVsBase === 0 ? "Same as the base price" : `${Math.abs(adrVsBase)}% ${adrVsBase > 0 ? "above" : "below"} the base price`,
+          }}
+          rest={[
+            { label: "Base price", value: money(baseMinor, currency), sub: "before the rules" },
+            { label: "Closed nights", value: stopSellNights, sub: `of the next ${cells.length}`, tone: stopSellNights > 0 ? "danger" : undefined },
+            {
+              label: "Against your other villas",
+              value: compIndex === null ? "No data" : compIndex === 100 ? "Same" : `${compIndex > 100 ? "+" : "−"}${Math.abs(compIndex - 100)}%`,
+              sub: compIndex === null ? "no similar villas with a price" : `middle price USD ${peerMedian}`,
+            },
+          ]}
         />
-        <Kpi label="Blocks / overrides" value={String(overrideCount)} sub="stop-sell + close-out" />
-        <Kpi
-          label="Stop-sell nights"
-          value={String(stopSellNights)}
-          sub={`of next ${cells.length || DAYS}`}
-          tone={stopSellNights > 0 ? "gold" : undefined}
-        />
-        <Kpi
-          label="Comp index"
-          value={compIndex != null ? String(compIndex) : "—"}
-          sub={compIndex != null ? "100 = at peer median" : "no priced peers"}
-          tone={compIndex != null ? "accent" : undefined}
-        />
-      </div>
-
-      {/* Rate curve — PricingCurve (.pc-*) primitive shell around the live, drag-editable curve */}
-      <div className="pc-wrap mb-[18px]">
-        <div className="pc-head">
-          <div className="min-w-0 flex-1">
-            <div className="label text-[9.5px] mb-1">
-              {selectedVilla?.unitCode ?? "—"} · next {cells.length || DAYS} nights forward
-            </div>
-            <div className="title">Rate curve — {currency} · base + active + overrides</div>
-          </div>
-          <div className="legend">
-            <span className="it">
-              <span className="ln pc-ln-active" /> active (push)
-            </span>
-            <span className="it">
-              <span className="ln dash pc-ln-base" /> base
-            </span>
-            <span className="it">
-              <span className="ln pc-ln-stop" /> stop-sell
-            </span>
-          </div>
-        </div>
-        {cells.length === 0 ? (
-          <p className="empty-note">
-            {ruleSet
-              ? "No nightly quotes for this window."
-              : "No active rule set for this villa — nothing to chart yet."}
-          </p>
-        ) : (
-          <RateCurve
-            villaId={selectedVillaId ?? ""}
-            currency={currency}
-            baseRate={baseVal}
-            cells={curveCells}
-          />
-        )}
-        {cells.length > 0 && (
-          <div className="pc-controls">
-            <span className="font-mono text-[10.5px] text-ink-4">
-              {overrideCount} active block{overrideCount === 1 ? "" : "s"} · drag a point to pin a nightly
-              override · click the ✕ on a pin to clear
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Pricing assistant — recommendations over the live curve */}
-      {pricingRecs.length > 0 && (
-        <div className="card card-pad mb-[18px]">
-          <div className="flex items-baseline gap-2 mb-3.5">
-            <span className="label text-[9.5px]">Pricing assistant</span>
-            <span className="font-mono text-[11px] text-ink-4">
-              {pricingRecs.length} recommendation{pricingRecs.length === 1 ? "" : "s"} · next {DAYS} nights
-            </span>
-          </div>
-          <ul className="flex flex-col gap-2 m-0 p-0 list-none">
-            {pricingRecs.map((r) => (
-              <li
-                key={r.kind}
-                className={`rounded-md border px-3.5 py-2.5 ${REC_TONE[r.tone] ?? REC_TONE.info}`}
-              >
-                <div className="text-[13px] font-medium text-ink">{r.title}</div>
-                <div className="text-xs text-ink-secondary mt-0.5">{r.detail}</div>
-              </li>
-            ))}
-          </ul>
-        </div>
       )}
 
-      {/* Rule stack + comp set */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-3.5 mb-[18px]">
-        <div className="card card-pad">
-          <div className="flex items-baseline justify-between mb-3.5">
-            <span className="label text-[9.5px]">
-              Active rules · {ruleRows.length}
-            </span>
-            {ruleSet && (
-              <Link
-                href={`/dashboard/pricing/rule-sets/${ruleSet.id}`}
-                className="font-mono text-[11px] text-ink-3 no-underline hover:text-ink"
-              >
-                manage all rules
+      <WorkCard title={`Next ${cells.length || DAYS} nights`} note={selectedVilla ? `${selectedVilla.unitCode}, ${currency}` : undefined}>
+        {cells.length === 0 ? (
+          <div className="ask">
+            <p className="case-text">
+              {ruleSet
+                ? "No prices for these nights."
+                : "Set a base price, then say how it changes: weekends, busy weeks, last days before arrival. The line for the next two months appears here."}
+            </p>
+            {!ruleSet && (
+              <Link href="/dashboard/pricing/rule-sets/new" className="btn btn-primary">
+                Make price rules
               </Link>
             )}
           </div>
-          <div className="flex flex-col gap-2">
+        ) : (
+          <>
+            <RateCurve villaId={selectedVillaId ?? ""} currency={currency} baseRate={baseVal} cells={curveCells} />
+            <p className="curve-key">
+              <span data-k="price">Price of the night</span>
+              <span data-k="base">Base price</span>
+              {stopSellNights > 0 && <span data-k="closed">Closed</span>}
+            </p>
+          </>
+        )}
+      </WorkCard>
+
+      {pricingRecs.length > 0 && (
+        <WorkCard title="Worth a look" count={pricingRecs.length}>
+          <ul className="recs">
+            {pricingRecs.map((r) => (
+              <li key={r.kind} data-tone={r.tone}>
+                <b>{r.title}</b>
+                <p>{r.detail}</p>
+              </li>
+            ))}
+          </ul>
+        </WorkCard>
+      )}
+
+      <div className={ruleSet ? "work-pair" : undefined}>
+        {ruleSet && (
+          <WorkCard title="Rules" count={ruleRows.length}>
             {ruleRows.length === 0 ? (
-              <p className="text-[13px] text-ink-3 m-0 px-1 py-2">
-                {ruleSet ? "No rules configured — base rate applies." : "No rule set assigned to this villa."}
-              </p>
+              <p className="case-none">No rules yet, the base price applies.</p>
             ) : (
-              ruleRows.map((d, i) => (
-                <div
-                  key={i}
-                  className={`rule-row${d.disabled ? " is-disabled" : ""}${d.pinned ? " is-pinned" : ""}`}
-                >
-                  <span className="rr-prio">{d.prio}</span>
-                  <span className={`rr-kind${d.kindClass ? ` ${d.kindClass}` : ""}`}>{humanize(d.kind)}</span>
-                  <span className="rr-cond">{d.cond}</span>
-                  <span className="rr-effect">{d.effect}</span>
-                  <span className="rr-delta">{d.delta}</span>
-                  <span className="rr-actions" />
-                </div>
-              ))
+              <ul className="rules">
+                {ruleRows.map((r, i) => (
+                  <li key={i} data-off={r.off || undefined}>
+                    <div>
+                      <b>{r.what}</b>
+                      <small>{r.when}</small>
+                    </div>
+                    {r.off ? <StateDot tone="quiet">Off</StateDot> : <span data-closed={r.closed || undefined}>{r.delta}</span>}
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
-        </div>
-
-        <div className="card card-pad">
-          <div className="flex items-baseline justify-between mb-3.5">
-            <span className="label text-[9.5px]">Comp set · portfolio peers</span>
-            <span className="font-mono text-[11px] text-ink-4">
-              {Math.max(0, compRows.length - 1)} peer
-              {compRows.length - 1 === 1 ? "" : "s"}
-            </span>
-          </div>
-          {compRows.length <= 1 ? (
-            <div className="empty-note leading-relaxed">
-              No comparable villas — peers are sibling villas in the same project or
-              with the same bedroom count. (External-channel competitor rates would
-              need a comp feed, which isn&rsquo;t integrated.)
-            </div>
+          </WorkCard>
+        )}
+        <WorkCard title="Next to your other villas" note="Same project or as many bedrooms">
+          {peers.length <= 1 ? (
+            <p className="case-none">No similar villas with a price yet.</p>
           ) : (
-            <>
-              <div className="overflow-x-auto -mx-5">
-                <CompTable rows={compRows} />
-              </div>
-              {peerMedian > 0 && compIndex != null && (
-                <div className="mt-3.5 px-3 py-2.5 bg-cream-warm rounded-md font-mono text-[10.5px] text-ink-3 leading-relaxed">
-                  median ${peerMedian} · we{" "}
-                  {compIndex >= 100 ? "sit above" : "sit below"} median by{" "}
-                  {Math.abs(compIndex - 100)}% · pricing power{" "}
-                  {compIndex >= 100 ? "↑" : "↓"}
-                </div>
-              )}
-            </>
+            <ul className="peers">
+              {peers.map((r) => (
+                <li key={r.id} data-us={r.isUs || undefined}>
+                  <span>
+                    {r.name}
+                    <small>
+                      {r.beds} {r.beds === 1 ? "bedroom" : "bedrooms"}
+                    </small>
+                  </span>
+                  <i aria-hidden>
+                    <u style={{ width: `${Math.max(8, Math.round((r.adrUsd / topRate) * 100))}%` }} />
+                  </i>
+                  <b>USD {r.adrUsd}</b>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
+        </WorkCard>
       </div>
 
-      {/* Surfaces */}
-      <h2 className="display text-[22px] font-normal mt-2 mb-3">More pricing tools</h2>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
-        <HubLink href="/dashboard/pricing/rule-sets" title="Rule sets" description="Scope, priority, base rate, and rule families." />
-        <HubLink href="/dashboard/pricing/calendar" title="Calendar" description="Multi-villa nightly calendar + availability." />
-        <HubLink href="/dashboard/pricing/quote" title="Quote tester" description="Run a stay against a villa + channel." />
-        <HubLink href="/dashboard/pricing/logs" title="Quote logs" description="Public + admin quote observability." />
-        <HubLink href="/dashboard/pricing/channel-push" title="Channel preview" description="See what a channel would get from a rule set." />
-        <HubLink href="/dashboard/bookings/rates" title="Legacy rate plans" description="Rate plans + seasons + overrides." />
-      </div>
-    </>
-  );
-}
-
-function Kpi({
-  label,
-  value,
-  sub,
-  tone,
-}: {
-  label: string;
-  value: string;
-  sub: string;
-  tone?: "accent" | "gold";
-}) {
-  return <div className={`kpi${tone ? ` ${tone}` : ""}`}><div className="label">{label}</div><div className="v">{value}</div><div className="sub">{sub}</div></div>;
-}
-
-function HubLink({
-  href,
-  title,
-  description,
-}: {
-  href: string;
-  title: string;
-  description: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className="rounded-md border border-line-soft bg-surface p-4 hover:border-line-strong transition-colors"
-    >
-      <div className="text-sm text-ink font-medium">{title}</div>
-      <div className="text-xs text-ink-tertiary mt-1">{description}</div>
-    </Link>
+      <WorkLinks
+        label="More about prices"
+        links={[
+          { href: "/dashboard/pricing/rule-sets", label: "All price rules" },
+          { href: "/dashboard/pricing/calendar", label: "Price calendar" },
+          { href: "/dashboard/pricing/channel-push", label: "What channels get" },
+          { href: "/dashboard/pricing/logs", label: "Asked prices" },
+          { href: "/dashboard/bookings/rates", label: "Rate plans" },
+        ]}
+      />
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Kpi } from "@/components/dashboard/primitives";
+import { FigureStrip, WorkCard, WorkHead } from "@/components/dashboard/work-page";
 import { Forbidden } from "@/components/ui/state";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { getDb } from "@/lib/db/client";
@@ -19,7 +19,7 @@ import { AriPushGrid } from "./_ari-grid";
 import { ConflictResolver } from "./_conflict-resolver";
 import { SyncHealth } from "./_sync-health";
 
-export const metadata: Metadata = { title: "Channel manager" };
+export const metadata: Metadata = { title: "Calendar and conflicts" };
 export const dynamic = "force-dynamic";
 
 export default async function ChannelManagerPage() {
@@ -53,98 +53,54 @@ export default async function ChannelManagerPage() {
   const failing = health.filter((h) => h.health === "down").length;
   const degraded = health.filter((h) => h.health === "warn").length;
 
-  return (
-    <>
-      <div className="page-header mb-0">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/channels">Channels</Link> / <span>Manager</span>
-          </div>
-          <h1>Channel manager</h1>
-          <p className="text-[13.5px] text-ink-3 mt-2 max-w-[560px]">
-            Send calendars and prices to connected channels, resolve bookings that
-            overlap, and see how each connection is doing.
-          </p>
-        </div>
-      </div>
+  const clashes = conflicts.length + (platformConflicts?.length ?? 0);
 
+  return (
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/channels", label: "Channels" }} title="Calendar and conflicts" lead="Free nights on every channel, bookings that overlap, and how each link is doing." />
       <ChannelSectionNav current="manager" />
       {delivery && <DeliveryBanner status={delivery} canWrite={canWrite} />}
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mt-[18px] mb-[18px]">
-        <Kpi label="villas in grid" value={String(grid.villas.length)} sub="active" />
-        <Kpi
-          label="open conflicts"
-          value={platformConflicts ? String(conflicts.length + platformConflicts.length) : "?"}
-          sub="double bookings"
-          tone={conflicts.length + (platformConflicts?.length ?? 1) > 0 ? "warn" : undefined}
-        />
-        <Kpi
-          label="connections failing"
-          value={String(failing)}
-          sub="need a retry"
-          tone={failing > 0 ? "warn" : undefined}
-        />
-        <Kpi
-          label="connections degraded"
-          value={String(degraded)}
-          sub="recent errors"
-          tone={degraded > 0 ? "gold" : undefined}
-        />
-      </div>
-
       <DbStatusNotice />
 
+      <FigureStrip
+        lead={{
+          label: "Double bookings",
+          value: platformConflicts ? clashes : "Not checked",
+          sub: !platformConflicts ? "The platforms could not be checked" : clashes > 0 ? "Decide which booking stays" : "No two bookings overlap",
+        }}
+        rest={[
+          { label: "Villas in the calendar", value: grid.villas.length, sub: "all in use" },
+          { label: "Links that stopped", value: failing, sub: failing > 0 ? "send again below" : "none", tone: failing > 0 ? "danger" : undefined },
+          { label: "Links with errors", value: degraded, sub: degraded > 0 ? "worked, but not every time" : "none", tone: degraded > 0 ? "danger" : undefined },
+        ]}
+      />
+
       {(platformConflicts === null || platformConflicts.length > 0) && (
-        <section className="mt-2 mb-8 ch-screen" id="double-bookings">
-          <div className="section-heading mb-[18px]">
-            <h2 className="text-[28px]">Double bookings to resolve{platformConflicts?.length ? ` · ${platformConflicts.length}` : ""}</h2>
+        <WorkCard id="double-bookings" title="Double bookings from the platforms" count={platformConflicts?.length}>
+          <div className="ch-screen">
+            {platformConflicts === null ? (
+              <div className="ch-banner is-warn" role="alert">
+                <span>The platform bookings could not be checked. Reload the page.</span>
+              </div>
+            ) : (
+              <ChannelConflicts conflicts={platformConflicts} canWrite={canWrite} canCancel={canCancel} />
+            )}
           </div>
-          {platformConflicts === null ? (
-            <div className="ch-banner is-warn" role="alert">
-              <span>The platform bookings could not be checked. Reload the page.</span>
-            </div>
-          ) : (
-            <ChannelConflicts conflicts={platformConflicts} canWrite={canWrite} canCancel={canCancel} />
-          )}
-        </section>
+        </WorkCard>
+      )}
+      {conflicts.length > 0 && (
+        <WorkCard title="Overlapping bookings" count={conflicts.length}>
+          <ConflictResolver conflicts={conflicts} />
+        </WorkCard>
       )}
 
-      <section className="mt-2">
-        <div className="section-heading mb-[18px]">
-          <div className="label mb-1.5">(a) Calendar</div>
-          <h2 className="text-[28px]">Free nights by villa</h2>
-        </div>
-        {db ? (
-          <AriPushGrid data={grid} />
-        ) : (
-          <p className="text-sm text-ink-3">
-            Connect a database to see the calendar.
-          </p>
-        )}
-      </section>
+      <WorkCard title="Free nights by villa">
+        {db ? <AriPushGrid data={grid} /> : <p className="case-none">The calendar appears once the database is connected.</p>}
+      </WorkCard>
 
-      <section className="mt-10">
-        <div className="section-heading mb-[18px]">
-          <div className="label mb-1.5">(b) Conflicts</div>
-          <h2 className="text-[28px]">
-            Overlapping bookings in the calendar
-            {conflicts.length ? ` · ${conflicts.length}` : ""}
-          </h2>
-        </div>
-        <ConflictResolver conflicts={conflicts} />
-      </section>
-
-      <section className="mt-10">
-        <div className="section-heading mb-[18px]">
-          <div className="label mb-1.5">(c) Sync health</div>
-          <h2 className="text-[28px]">Per-connection health &amp; retry</h2>
-          <p className="text-[12.5px] text-ink-3 mt-1">
-            Direct connections are on the <Link href="/dashboard/channels/status" className="underline">status page</Link>.
-          </p>
-        </div>
-        <SyncHealth rows={health} />
-      </section>
-    </>
+      <WorkCard title="Links" count={health.length > 0 ? health.length : undefined} aside={<Link href="/dashboard/channels/status" className="btn btn-ghost btn-sm">Direct connections</Link>}>
+        {health.length === 0 ? <p className="case-none">No villa is linked to a channel yet.</p> : <SyncHealth rows={health} />}
+      </WorkCard>
+    </div>
   );
 }

@@ -33,6 +33,8 @@ import {
 } from "./statement-net-pure";
 import { getStatementSettings, type StatementSettings } from "./statement-settings";
 import { resolveOwnerCommissionAsOf } from "@/features/owners/commission-rates";
+import { ownerRules } from "@/features/owner-taxes/queries";
+import { rulesOf, taxOf } from "@/features/owner-taxes/pure";
 import { requireOrgId } from "@/features/auth/require-org";
 import { resolveOrCreatePeriod } from "./statement-generation";
 import { ownedRow, orgOfProject, orgOfVilla } from "@/lib/tenancy/row-owner";
@@ -1279,6 +1281,29 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
           ? `${cd.label} · ${cd.pct ?? 0}% of gross`
           : cd.label,
       // Deduction line: SIGNED negative (canonical model).
+      amount_minor: -magnitude,
+      currency,
+      owner_visible: true,
+    });
+  }
+
+  // Taxes set for this owner that we hold back and pay (migration 0262). None unless
+  // somebody added one. All are taken from the same base, before the first of them and
+  // before the reserve, which stays the owner's money.
+  const netBeforeOwnerTaxes = computeStatementNet({
+    grossRevenueMinor, totalFeesMinor, totalExpensesMinor, totalTaxesMinor, totalReservesMinor: 0n, managementFeeMinor, totalCustomDeductionsMinor,
+  });
+  for (const rule of rulesOf(await ownerRules(db, input.organizationId, input.ownerId), periodMonth)) {
+    if (rule.paidBy !== "company") continue;
+    const magnitude = taxOf(rule, grossRevenueMinor, netBeforeOwnerTaxes);
+    if (magnitude <= 0n) continue;
+    totalTaxesMinor += magnitude;
+    pushLine({
+      line_type: "tax",
+      source_table: "owner_tax_rules",
+      source_id: rule.id,
+      category: "owner_tax",
+      description: `${rule.name} · ${rule.percent}% of ${rule.base === "gross" ? "gross" : "income after costs"}`,
       amount_minor: -magnitude,
       currency,
       owner_visible: true,

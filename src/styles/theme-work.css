@@ -43,7 +43,7 @@
 .work-card > .head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 40px; margin-bottom: 14px; }
 .work-card > .head h2 { margin: 0; font-family: var(--t-display); font-size: 27px; font-weight: 400; line-height: 1.15; }
 .work-card > .head .n { min-width: 28px; padding: 3px 9px; border-radius: 999px; background: var(--t-line-soft); font-size: 13px; font-weight: 600; text-align: center; color: var(--t-ink-2); }
-.work-card > .head p { flex: 1 1 260px; margin: 0; font-size: 14px; color: var(--t-ink-3); }
+.work-card > .head > p { flex: 1 1 260px; margin: 0; font-size: 14px; color: var(--t-ink-3); }
 .work-card > .head .aside { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; }
 .work-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .work-tools .filter-bar { flex: 1 1 auto; padding: 0; border: 0; background: none; }

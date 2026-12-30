@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StateDot, WorkCard, WorkEmpty, WorkHead, type Tone } from "@/components/dashboard/work-page";
 import { ToolSwitch } from "@/components/calendar/tool-switch";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
 import { WeeklyOwnerSwitch, WeeklyRetry } from "@/components/owner-weekly/weekly-controls";
@@ -16,7 +17,12 @@ import { safeQuery } from "@/lib/development/safe-query";
 export const metadata = { title: "Weekly summary for owners" };
 export const dynamic = "force-dynamic";
 
-const STATUS: Record<string, string> = { sent: "✓ Sent", failed: "✕ Not sent", off: "– Off", pending: "… Sending" };
+const STATUS: Record<string, { label: string; tone: Tone }> = {
+  sent: { label: "sent", tone: "ok" },
+  failed: { label: "not sent", tone: "danger" },
+  off: { label: "off", tone: "quiet" },
+  pending: { label: "sending", tone: "warn" },
+};
 
 export default async function OwnerWeeklyPage({ searchParams }: { searchParams: Promise<{ owner?: string; lang?: string }> }) {
   const { allowed } = await requireCabinetAccess("owners");
@@ -34,113 +40,109 @@ export default async function OwnerWeeklyPage({ searchParams }: { searchParams: 
   const content = selected ? await safeQuery("weekly.preview", weeklyContent(organizationId, selected.id, lastWeekStart(baliDate())), null, 15_000) : null;
   const preview = content && selected ? renderWeekly(content, lang, selected.name, (await getOrgBranding(organizationId)).displayName) : null;
 
+  const wanted = owners?.filter((o) => o.wanted).length ?? 0;
+  const bad = (text: string) => (
+    <p role="alert" className="case-none" data-tone="danger">
+      {text}
+    </p>
+  );
+
   return (
-    <div className="flex flex-col gap-6 min-w-0">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/owners">Owners &amp; investors</Link> / <span>Weekly summary</span>
-          </div>
-          <h1>Weekly summary for owners</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Last week&apos;s income, occupancy, next arrivals and works. No guest names or contacts.
-          </p>
-        </div>
-        <div className="actions">
-          {canSwitch && <ToolSwitch tool="ownerWeekly" on={tools.ownerWeekly} label={tools.ownerWeekly ? "Switch off weekly summaries" : "Switch on weekly summaries"} />}
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/owners", label: "Owners" }}
+        title="Weekly letter to owners"
+        lead={
+          <span role="status">
+            {tools.ownerWeekly
+              ? `Switched on. Goes out on Monday morning, Bali time, to ${wanted} ${wanted === 1 ? "owner" : "owners"}.`
+              : "Switched off, nothing is sent. Look at the letter first, then switch it on."}
+          </span>
+        }
+        actions={canSwitch && <ToolSwitch main={!tools.ownerWeekly} tool="ownerWeekly" on={tools.ownerWeekly} label={tools.ownerWeekly ? "Switch off weekly letters" : "Switch on weekly letters"} />}
+      />
 
-      <p className="text-[13px]" role="status">
-        {tools.ownerWeekly
-          ? "✓ Switched on: summaries go out on Monday morning, Bali time."
-          : "– Switched off: nothing is sent. You can still preview below."}
-      </p>
-      <p className="text-[13px] text-ink-3 max-w-[680px]">
-        Email goes out only if email sending is set up. WhatsApp stays off until WhatsApp is connected and an approved message template is added for each language; ask support to add it.
-      </p>
-
-      <section className="card p-4 flex flex-col gap-3 min-w-0">
-        <h2 className="font-medium">Owners</h2>
-        {!owners ? (
-          <p role="alert" className="text-danger text-[13px]">Owners could not be loaded. Reload the page.</p>
-        ) : owners.length === 0 ? (
-          <p className="text-[13px] text-ink-3">
-            No owner holds a villa yet. <Link className="underline" href="/dashboard/owners">Add an owner and their villa</Link>.
-          </p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-line-soft">
-            {owners.map((o) => (
-              <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <div className="min-w-0">
-                  <div className="text-sm break-words">{o.name}</div>
-                  <div className="text-[12px] text-ink-3">
-                    {o.wanted ? "✓ On" : "– Off"} · {LANGUAGE_NAMES[languageOf(o.language)]}
-                    {!o.email && " · no email"}
-                    {!o.phone && " · no phone"}
+      {!owners ? (
+        bad("Owners could not be loaded. Reload the page.")
+      ) : owners.length === 0 || !selected ? (
+        <WorkEmpty photo="villa-courtyard" title="No owner holds a villa yet" actions={<Link className="btn btn-primary" href="/dashboard/owners">Add an owner and their villa</Link>}>
+          Every Monday each owner gets a short letter: income, occupancy, next arrivals and works. No guest names or contacts.
+        </WorkEmpty>
+      ) : (
+        <div className="letter-cols">
+          <WorkCard title="Who gets it" count={owners.length}>
+            <ul className="letter-to">
+              {owners.map((o) => (
+                <li key={o.id} data-on={o.id === selected.id || undefined}>
+                  <div>
+                    <Link href={`?owner=${o.id}`} scroll={false} aria-current={o.id === selected.id ? "true" : undefined}>
+                      {o.name}
+                    </Link>
+                    <small>
+                      {[LANGUAGE_NAMES[languageOf(o.language)], !o.email && "no email", !o.phone && "no phone"].filter(Boolean).join(", ")}
+                    </small>
                   </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Link className="btn btn-ghost btn-sm min-h-11" href={`?owner=${o.id}`} aria-current={o.id === selected?.id ? "true" : undefined}>
-                    Preview
-                  </Link>
+                  <StateDot tone={o.wanted ? "ok" : "quiet"}>{o.wanted ? "On" : "Off"}</StateDot>
                   {canEdit && <WeeklyOwnerSwitch ownerId={o.id} on={o.wanted} />}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                </li>
+              ))}
+            </ul>
+            <p className="case-none">
+              Email goes out once email sending is set up. WhatsApp stays off until it is connected and a message template is approved for each language; ask support to add it.
+            </p>
+          </WorkCard>
 
-      {selected && (
-        <section className="card p-4 flex flex-col gap-3 min-w-0">
-          <h2 className="font-medium break-words">Preview for {selected.name}</h2>
-          <nav className="flex flex-wrap gap-2" aria-label="Preview language">
-            {LANGUAGES.map((l) => (
-              <Link key={l} href={`?owner=${selected.id}&lang=${l}`} className={`btn btn-sm min-h-11 ${l === lang ? "btn-secondary" : "btn-ghost"}`} aria-current={l === lang ? "true" : undefined}>
-                {LANGUAGE_NAMES[l]}
-              </Link>
-            ))}
-          </nav>
-          {preview ? (
-            <>
-              <div className="text-sm font-medium">{preview.subject}</div>
-              <pre className="whitespace-pre-wrap break-words font-sans text-[13px] text-ink-2">{preview.text}</pre>
-            </>
-          ) : (
-            <p role="alert" className="text-danger text-[13px]">The figures could not be computed. Reload the page.</p>
-          )}
-        </section>
+          <section className="letter" aria-label={`Letter to ${selected.name}`}>
+            <nav className="work-seg" aria-label="Letter language">
+              {LANGUAGES.map((l) => (
+                <Link key={l} href={`?owner=${selected.id}&lang=${l}`} scroll={false} aria-current={l === lang ? "true" : undefined}>
+                  {LANGUAGE_NAMES[l]}
+                </Link>
+              ))}
+            </nav>
+            {preview ? (
+              <article lang={lang}>
+                <h2>{preview.subject}</h2>
+                {preview.text.split(/\n{2,}/).map((part, i) => (
+                  <p key={i}>{part}</p>
+                ))}
+              </article>
+            ) : (
+              bad("The figures could not be computed. Reload the page.")
+            )}
+          </section>
+        </div>
       )}
 
-      <section className="card p-4 flex flex-col gap-3 min-w-0">
-        <h2 className="font-medium">Last sends</h2>
-        {!sends ? (
-          <p role="alert" className="text-danger text-[13px]">Sends could not be loaded. Reload the page.</p>
-        ) : sends.length === 0 ? (
-          <p className="text-[13px] text-ink-3">Nothing has been sent yet. The first summaries go out on the Monday after you switch them on.</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-line-soft">
-            {sends.map((s) => (
-              <li key={s.id} className="flex flex-col gap-1 py-2 text-[13px]">
-                <div className="break-words">
-                  <span className="font-medium">{s.owner}</span> · week of {formatDay(s.weekStart, "en")}
-                </div>
-                <div>
-                  Email: {STATUS[s.email]} · WhatsApp: {STATUS[s.whatsapp]}
-                </div>
-                {s.reasons && <div className="text-ink-3 break-words">{s.reasons}</div>}
-                {canEdit && tools.ownerWeekly && (s.email === "failed" || s.whatsapp === "failed") && (
-                  <div className="flex flex-wrap gap-2">
-                    {s.email === "failed" && <WeeklyRetry summaryId={s.id} channel="email" />}
-                    {s.whatsapp === "failed" && <WeeklyRetry summaryId={s.id} channel="whatsapp" />}
+      {(!sends || sends.length > 0) && (
+        <WorkCard title="Sent letters" count={sends?.length}>
+          {!sends ? (
+            bad("Sent letters could not be loaded. Reload the page.")
+          ) : (
+            <ul className="stays suppliers">
+              {sends.map((s) => (
+                <li key={s.id}>
+                  <div className="who">
+                    <b>{s.owner}</b>
+                    <small>Week of {formatDay(s.weekStart, "en")}</small>
                   </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                  <div className="reach">
+                    <StateDot tone={STATUS[s.email].tone}>Email {STATUS[s.email].label}</StateDot>
+                    <StateDot tone={STATUS[s.whatsapp].tone}>WhatsApp {STATUS[s.whatsapp].label}</StateDot>
+                    {s.reasons && <span>{s.reasons}</span>}
+                  </div>
+                  {canEdit && tools.ownerWeekly && (s.email === "failed" || s.whatsapp === "failed") && (
+                    <div className="retry">
+                      {s.email === "failed" && <WeeklyRetry summaryId={s.id} channel="email" />}
+                      {s.whatsapp === "failed" && <WeeklyRetry summaryId={s.id} channel="whatsapp" />}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </WorkCard>
+      )}
     </div>
   );
 }

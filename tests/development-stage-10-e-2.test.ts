@@ -259,13 +259,13 @@ test("10.E.2: each list page imports OperationsRowActions", () => {
   }
 });
 
-test("10.E.2: each list page uses NoItemsYet for the empty state", () => {
+test("10.E.2: each list page has an empty state", () => {
   for (const p of PAGES) {
     const src = read(p.path);
     assert.match(
       src,
-      /<NoItemsYet/,
-      `${p.path} must render <NoItemsYet>`,
+      /<(NoItemsYet|WorkEmpty)/,
+      `${p.path} must render an empty state`,
     );
   }
 });
