@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { accessKeyFor, PAGE_RULES } from "../src/config/navigation/page-access";
-import { shortMenu } from "../src/config/navigation/role-sections";
+import { hiddenInMenu, ROLE_HIDDEN, shortMenu } from "../src/config/navigation/role-sections";
 import { MGMT_DASHBOARD_NAV } from "../src/config/navigation/management";
 import { hasPermission, INTERNAL_ROLES, isFieldOnly, ROLE_CAPABILITIES, type CurrentUserContext, type RoleKey } from "../src/features/auth/permission-matrix";
 import { defaultAccess, isPermissionKey, MATRIX_CABINETS } from "../src/features/keystone/matrix";
@@ -17,7 +17,7 @@ const opens = (role: RoleKey, href: string) => {
 const menuOf = (role: RoleKey) => MGMT_DASHBOARD_NAV.flatMap((g) => g.items.map((i) => i.href)).filter((h) => opens(role, h));
 
 /** Sections open to the whole office, or that check the person inside the page. */
-const OPEN = new Set(["attention", "billing", "demo", "digests", "export-brief", "inbox", "investors", "notifications", "owner", "settings", "setup", "tasks"]);
+const OPEN = new Set(["attention", "demo", "digests", "export-brief", "inbox", "investors", "notifications", "owner", "settings", "setup", "tasks"]);
 
 test("every section of the dashboard has a rule and a layout that applies it", () => {
   for (const e of readdirSync(DASHBOARD, { withFileTypes: true })) {
@@ -85,4 +85,18 @@ test("the concierge has a short menu, and every page in it opens", () => {
 test("the company's own subscription is offered only to those who may see it", () => {
   for (const r of ["super_admin", "director", "finance_manager"] as RoleKey[]) assert.ok(menuOf(r).includes("/dashboard/billing"), r);
   for (const r of ["operations_manager", "concierge", "accountant"] as RoleKey[]) assert.ok(!menuOf(r).includes("/dashboard/billing"), r);
+});
+
+test("the general manager's menu leaves out technical pages", () => {
+  for (const h of ROLE_HIDDEN.operations_manager!) {
+    assert.ok(menuOf("operations_manager").includes(h), `${h} is no longer in the menu tree: drop it from ROLE_HIDDEN`);
+    assert.ok(hiddenInMenu(["operations_manager"], h), h);
+    assert.ok(!hiddenInMenu(["operations_manager", "super_admin"], h), h);
+    assert.ok(!hiddenInMenu(["super_admin"], h), h);
+  }
+  assert.ok(!hiddenInMenu([], "/dashboard/jobs"));
+});
+
+test("only those who may see billing can change the plan", () => {
+  for (const r of ["portal", "checkout"]) assert.match(readFileSync(`src/app/api/billing/${r}/route.ts`, "utf8"), /hasPermission\([^;]*"billing\.read"\)/, r);
 });
