@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { BOARD_HORIZON_DAYS, type BoardData } from "@/features/calendar/board-types";
+import { useCalendarChanges } from "./use-calendar-changes";
 import { addDaysIso, BoardStore, daysBetween } from "./board-math";
 
 const PART_DAYS = 90;
@@ -57,12 +58,8 @@ export function useBoard(initial: BoardData, channel: string) {
     else void reload();
   }, [reload]);
 
-  // Another person's change shows when one comes back to the tab.
-  React.useEffect(() => {
-    const onShow = () => document.visibilityState === "visible" && void reload();
-    document.addEventListener("visibilitychange", onShow);
-    return () => document.removeEventListener("visibilitychange", onShow);
-  }, [reload]);
+  // Changes by other people and by platforms show within seconds.
+  useCalendarChanges(() => void reload());
 
   const need = React.useCallback(
     (from: string, to: string) => {

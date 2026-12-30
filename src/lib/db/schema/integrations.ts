@@ -55,7 +55,7 @@ export const channelCalendarFeeds = pgTable(
     lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
     lastErrorAt: timestamp("last_error_at", { withTimezone: true }),
     lastError: text("last_error"),
-    syncIntervalMinutes: integer("sync_interval_minutes").notNull().default(180),
+    syncIntervalMinutes: integer("sync_interval_minutes").notNull().default(5),
     createdBy: uuid("created_by").references(() => appUsers.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

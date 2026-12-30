@@ -7,21 +7,12 @@ import { payrollRuns } from "@/lib/db/schema/payroll";
 import { requireOrgId } from "@/features/auth/require-org";
 import { FigureStrip, WorkCard, WorkHead } from "@/components/dashboard/work-page";
 import { listRunExpenseLines, listRunPayslips } from "@/features/payroll/services";
+import { money, shortMoney } from "../../money";
+import { ReopenRun } from "../../pay-forms";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 
 export const metadata = { title: "Paid month" };
 export const dynamic = "force-dynamic";
-
-function fmtMoney(minor: bigint, currency: string): string {
-  const major = Number(minor) / 100;
-  return `${currency} ${major.toLocaleString("en-GB", {
-    minimumFractionDigits: major % 1 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
-const short = (minor: bigint | number, currency: string): string =>
-  `${currency} ${new Intl.NumberFormat("en-GB", { notation: "compact", maximumFractionDigits: 1 }).format(Number(minor) / 100).toUpperCase()}`;
 
 const PAID_BY: Record<string, string> = { owner: "Owners pay", management: "The company pays", shared_pool: "Shared between villas" };
 
@@ -60,19 +51,34 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
     { gross: 0n, employer: 0n, employee: 0n, pph21: 0n, net: 0n, total: 0n },
   );
 
+  const thr = run.kind === "thr";
+  const open = run.status === "voided";
   const toState = totals.employer + totals.employee + totals.pph21;
 
   return (
     <div className="work">
-      <WorkHead crumb={{ href: "/dashboard/payroll", label: "Payroll" }} title={run.label} lead="What this month cost and what each person took home." />
+      <WorkHead
+        crumb={{ href: "/dashboard/payroll", label: "Payroll" }}
+        title={run.label}
+        lead={thr ? "What the allowance cost and what each person took home." : "What this month cost and what each person took home."}
+        actions={open ? undefined : <ReopenRun id={run.id} />}
+      />
+      {open && (
+        <section className="fin-notice">
+          <p>This posting was opened for changes, its lines no longer count. Post it again to replace it.</p>
+          <Link href={thr ? "/dashboard/payroll/thr" : `/dashboard/payroll/month/${run.periodMonth.slice(0, 7)}`} className="btn btn-primary">
+            Check and post
+          </Link>
+        </section>
+      )}
       <FigureStrip
-        lead={{ label: "Cost of the month", value: short(run.totalMinor, currency), sub: `${run.expenseCount} ${run.expenseCount === 1 ? "line" : "lines"} in Expenses` }}
+        lead={{ label: thr ? "Cost of the THR" : "Cost of the month", value: shortMoney(run.totalMinor, currency), sub: `${run.expenseCount} ${run.expenseCount === 1 ? "line" : "lines"} in Expenses` }}
         rest={[
           { label: "People paid", value: run.staffCount, sub: payslips.length > 0 ? `${payslips.length} with payslips` : "no payslips" },
           ...(payslips.length > 0
             ? [
-                { label: "Taken home", value: short(totals.net, currency), sub: "after insurance and tax" },
-                { label: "To the state", value: short(toState, currency), sub: "BPJS and PPh21" },
+                { label: "Taken home", value: shortMoney(totals.net, currency), sub: "after insurance and tax" },
+                { label: "To the state", value: shortMoney(toState, currency), sub: "BPJS and PPh21" },
               ]
             : []),
         ]}
@@ -81,7 +87,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
       <WorkCard title="Payslips" count={payslips.length > 0 ? payslips.length : undefined}>
         {payslips.length === 0 ? (
           <p className="case-text">
-            No payslips for this month. Switch on insurance and tax for a person on a monthly salary and in <Link href="/dashboard/payroll/settings">Taxes and insurance</Link>, then the next month will have them.
+            No payslips for this month: it was posted before everyone got one.
           </p>
         ) : (
           <ul className="slips">
@@ -92,28 +98,28 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
                     <span>
                       <b>{p.staffName}</b>
                       <small>
-                        {[p.roleLabel, p.prorationNumerator < p.prorationDenominator && `${p.prorationNumerator} of ${p.prorationDenominator} days`].filter(Boolean).join(", ")}
+                        {[p.roleLabel, p.prorationNumerator < p.prorationDenominator && `${p.prorationNumerator} of ${p.prorationDenominator} ${thr ? "months" : "days"}`, p.editedFields.length > 0 && "changed by hand", p.note].filter(Boolean).join(", ")}
                       </small>
                     </span>
                     <span className="net">
-                      <b>{fmtMoney(p.netTakeHomeMinor, p.currency)}</b>
+                      <b>{money(p.netTakeHomeMinor, p.currency)}</b>
                       <small>takes home</small>
                     </span>
                   </summary>
                   <div className="work-pair">
                     <dl>
-                      <Line label="Salary" value={fmtMoney(p.grossMinor, p.currency)} />
-                      <Line label="Pension and old age (JHT, JP)" value={`−${fmtMoney(p.employeeJhtMinor + p.employeeJpMinor, p.currency)}`} />
-                      <Line label="Health insurance" value={`−${fmtMoney(p.employeeKesehatanMinor, p.currency)}`} />
-                      <Line label={`Income tax, PPh21${p.terCategory ? ` (TER ${humanize(p.terCategory)})` : ""}`} value={`−${fmtMoney(p.pph21Minor, p.currency)}`} />
-                      <Line total label="Takes home" value={fmtMoney(p.netTakeHomeMinor, p.currency)} />
+                      <Line label={thr ? "THR" : "Salary"} value={money(p.grossMinor, p.currency)} />
+                      <Line label="Pension and old age (JHT, JP)" minor={p.employeeJhtMinor + p.employeeJpMinor} value={`−${money(p.employeeJhtMinor + p.employeeJpMinor, p.currency)}`} />
+                      <Line label="Health insurance" minor={p.employeeKesehatanMinor} value={`−${money(p.employeeKesehatanMinor, p.currency)}`} />
+                      <Line label={`Income tax, PPh21${p.terCategory ? ` (TER ${humanize(p.terCategory)})` : ""}`} minor={p.pph21Minor} value={`−${money(p.pph21Minor, p.currency)}`} />
+                      <Line total label="Takes home" value={money(p.netTakeHomeMinor, p.currency)} />
                     </dl>
                     <dl>
-                      <Line label="Salary" value={fmtMoney(p.grossMinor, p.currency)} />
-                      <Line label="Pension and old age (JHT, JP)" value={fmtMoney(p.employerJhtMinor + p.employerJpMinor, p.currency)} />
-                      <Line label="Accident and life (JKK, JKM)" value={fmtMoney(p.employerJkkMinor + p.employerJkmMinor, p.currency)} />
-                      <Line label="Health insurance" value={fmtMoney(p.employerKesehatanMinor, p.currency)} />
-                      <Line total label="Costs the employer" value={fmtMoney(p.totalEmployerCostMinor, p.currency)} />
+                      <Line label={thr ? "THR" : "Salary"} value={money(p.grossMinor, p.currency)} />
+                      <Line label="Pension and old age (JHT, JP)" minor={p.employerJhtMinor + p.employerJpMinor} value={money(p.employerJhtMinor + p.employerJpMinor, p.currency)} />
+                      <Line label="Accident and life (JKK, JKM)" minor={p.employerJkkMinor + p.employerJkmMinor} value={money(p.employerJkkMinor + p.employerJkmMinor, p.currency)} />
+                      <Line label="Health insurance" minor={p.employerKesehatanMinor} value={money(p.employerKesehatanMinor, p.currency)} />
+                      <Line total label="Costs the employer" value={money(p.totalEmployerCostMinor, p.currency)} />
                     </dl>
                   </div>
                 </details>
@@ -136,7 +142,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
                     {PAID_BY[l.costBearer] ?? humanize(l.costBearer)}, {humanize(l.allocationScope).toLowerCase()}
                   </small>
                 </div>
-                <span>{fmtMoney(l.amountMinor, l.currency)}</span>
+                <span>{money(l.amountMinor, l.currency)}</span>
               </li>
             ))}
           </ul>
@@ -146,7 +152,9 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
   );
 }
 
-function Line({ label, value, total }: { label: string; value: string; total?: boolean }) {
+/** A deduction of nothing is not listed. */
+function Line({ label, value, total, minor }: { label: string; value: string; total?: boolean; minor?: bigint }) {
+  if (minor === 0n) return null;
   return (
     <div data-total={total || undefined}>
       <dt>{label}</dt>

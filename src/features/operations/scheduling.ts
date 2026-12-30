@@ -90,8 +90,8 @@ export function isDueOnOrBefore(nextDueOn: string, ref: string): boolean {
 // -----------------------------------------------------------------------------
 
 export const TASK_TRANSITIONS: Record<string, string[]> = {
-  open: ["scheduled", "in_progress", "cancelled"],
-  scheduled: ["in_progress", "cancelled"],
+  open: ["scheduled", "in_progress", "blocked", "cancelled"],
+  scheduled: ["in_progress", "blocked", "cancelled"],
   in_progress: ["blocked", "needs_review", "completed", "cancelled"],
   blocked: ["in_progress", "cancelled"],
   needs_review: ["completed", "approved", "in_progress", "cancelled"],

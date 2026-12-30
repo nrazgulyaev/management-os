@@ -1,43 +1,30 @@
 import "server-only";
 
-import { and, desc, eq, gte, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
-import { getDb } from "@/lib/db/client";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { getDb, type DB } from "@/lib/db/client";
+import { loadOccupancyFacts } from "@/features/availability/occupancy";
+import { addDaysIso, baliDate, occupiedRanges, turnoverBufferNights } from "@/features/availability/villa-availability";
 import {
   channelCalendarEvents,
   channelCalendarFeeds,
   villaIcalExportTokens,
 } from "@/lib/db/schema/integrations";
-import {
-  excludedFeedTypesFor,
-  isOwnExportUid,
-} from "@/features/integrations/calendar-sync/sync-policy";
+import { excludedFeedTypesFor } from "@/features/integrations/calendar-sync/sync-policy";
 import { villas, projects } from "@/lib/db/schema/projects";
-import { bookings } from "@/lib/db/schema/bookings";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { requireOrgId } from "@/features/auth/require-org";
 import { hashFeedToken } from "./token";
-import {
-  buildAvailabilityIcs,
-  utcDateFloor,
-  utcDateCeil,
-  type IcsAllDayEvent,
-} from "./ics";
+import { buildAvailabilityIcs, type IcsAllDayEvent } from "./ics";
 
 /**
  * ICAL-EXPORT-1 — server reads for the outbound availability feed.
  *
  * The public route authenticates by capability token (SHA-256 hash lookup —
- * no session), then serves the villa's BLOCKING events:
- *   · bookings in confirmed/checked_in with check_out >= today (DATE-only
- *     columns → all-day events, DTEND exclusive = check_out);
- *   · active villa_calendar_blocks that are NOT booking mirrors
- *     (source_type='booking' rows are written by availability-sync from the
- *     same bookings — exporting both would double-block).
- *   · CHANNEL-MANAGER-W1 — active reservations imported from OTHER channels'
- *     iCal feeds (not yet turned into bookings), so a Booking.com reservation
- *     blocks the villa on Airbnb and vice-versa: this is what makes the feed an
- *     aggregator. `?exclude=airbnb|booking|vrbo` leaves out the requesting
- *     channel's own reservations; our own UIDs echoed back are never re-sent.
+ * no session), then serves everything that takes nights of the villa, by the rule
+ * of `availability/villa-availability.ts`: one villa, one answer. Stays imported
+ * from OTHER platforms are in it, so a Booking.com reservation blocks Airbnb and
+ * vice versa. `?exclude=airbnb|booking|vrbo` leaves out the asking platform's own
+ * stays; our own events echoed back are never imported, so never re-sent.
  * PRIVACY: summaries are generic ("Reserved"/"Blocked") — never guest names.
  *
  * TENANCY: the token row carries organization_id; every downstream read is
@@ -45,7 +32,8 @@ import {
  * another villa's (or another org's) calendar.
  */
 
-const BLOCKING_BOOKING_STATUSES = ["confirmed", "checked_in"] as const;
+/** Platforms open their calendars up to two years ahead. */
+const EXPORT_NIGHTS = 730;
 
 export interface ExportFeedCalendar {
   icsBody: string;
@@ -93,100 +81,27 @@ export async function loadIcsCalendarByToken(
     .limit(1);
   if (!villa) return null;
 
-  const today = utcDateFloor(now);
+  const today = baliDate(now);
 
-  const excludedFeedTypes = excludedFeedTypesFor(opts.excludeChannel);
-
-  const [bookingRows, blockRows, importedRows] = await Promise.all([
-    db
-      .select({
-        id: bookings.id,
-        checkIn: bookings.checkIn,
-        checkOut: bookings.checkOut,
-      })
-      .from(bookings)
-      .where(
-        and(
-          eq(bookings.villaId, row.villaId),
-          eq(bookings.organizationId, row.organizationId),
-          inArray(bookings.status, [...BLOCKING_BOOKING_STATUSES]),
-          gte(bookings.checkOut, today),
-        ),
-      ),
-    db
-      .select({
-        id: villaCalendarBlocks.id,
-        startsAt: villaCalendarBlocks.startsAt,
-        endsAt: villaCalendarBlocks.endsAt,
-        blockType: villaCalendarBlocks.blockType,
-      })
-      .from(villaCalendarBlocks)
-      .where(
-        and(
-          eq(villaCalendarBlocks.villaId, row.villaId),
-          eq(villaCalendarBlocks.status, "active"),
-          gte(villaCalendarBlocks.endsAt, now),
-          // Booking mirrors are exported from `bookings` directly, channel
-          // holds from `channel_calendar_events` (so ?exclude= can apply).
-          or(
-            isNull(villaCalendarBlocks.sourceType),
-            notInArray(villaCalendarBlocks.sourceType, [
-              "booking",
-              "channel_calendar_event",
-            ]),
-          ),
-        ),
-      ),
-    db
-      .select({
-        id: channelCalendarEvents.id,
-        externalUid: channelCalendarEvents.externalUid,
-        checkIn: channelCalendarEvents.checkIn,
-        checkOut: channelCalendarEvents.checkOut,
-      })
-      .from(channelCalendarEvents)
-      .innerJoin(
-        channelCalendarFeeds,
-        eq(channelCalendarFeeds.id, channelCalendarEvents.feedId),
-      )
-      .where(
-        and(
-          eq(channelCalendarFeeds.villaId, row.villaId),
-          eq(channelCalendarFeeds.organizationId, row.organizationId),
-          ne(channelCalendarFeeds.status, "archived"),
-          eq(channelCalendarEvents.status, "active"),
-          // Materialised events are exported through their booking.
-          isNull(channelCalendarEvents.bookingId),
-          gte(channelCalendarEvents.checkOut, today),
-          ...(excludedFeedTypes.length > 0
-            ? [notInArray(channelCalendarFeeds.feedType, excludedFeedTypes)]
-            : []),
-        ),
-      ),
-  ]);
-
-  const events: IcsAllDayEvent[] = [
-    ...bookingRows.map((b) => ({
-      uid: `booking-${b.id}`,
-      startDate: String(b.checkIn),
-      endDateExclusive: String(b.checkOut),
-      summary: "Reserved",
-    })),
-    ...blockRows.map((b) => ({
-      uid: `block-${b.id}`,
-      startDate: utcDateFloor(b.startsAt as unknown as Date),
-      endDateExclusive: utcDateCeil(b.endsAt as unknown as Date),
-      summary: "Blocked (unavailable)",
-    })),
-    ...importedRows
-      .filter((e) => !isOwnExportUid(e.externalUid) && String(e.checkOut) > String(e.checkIn))
-      .map((e) => ({
-        uid: `channel-${e.id}`,
-        startDate: String(e.checkIn),
-        endDateExclusive: String(e.checkOut),
-        summary: "Reserved",
-      })),
-  ];
+  // The same rule as the calendar and the direct channels, so a platform never
+  // sees a night as free that is taken here: bookings not confirmed yet, live
+  // holds, owner stays, and nights needed for cleaning included.
+  const to = addDaysIso(today, EXPORT_NIGHTS);
+  const facts = (await loadOccupancyFacts(db, [row.villaId], today, to)).get(row.villaId);
+  if (!facts) return null;
+  const own = await staysOfChannel(db, row, opts.excludeChannel);
+  const buffer = turnoverBufferNights(facts.turnover);
+  const events: IcsAllDayEvent[] = occupiedRanges(facts, { now })
+    .filter((r) => !own.has(r.sourceId!) && r.to > today)
+    .map((r) => {
+      const stay = r.source !== "block";
+      return {
+        uid: `${r.source}-${r.sourceId}`,
+        startDate: stay ? addDaysIso(r.from, -buffer) : r.from,
+        endDateExclusive: stay ? addDaysIso(r.to, buffer) : r.to,
+        summary: stay || r.reason === "channel_hold" ? "Reserved" : "Blocked (unavailable)",
+      };
+    });
 
   const icsBody = buildAvailabilityIcs({
     calendarName: `${villa.unitCode} · Arconique availability`,
@@ -204,6 +119,40 @@ export async function loadIcsCalendarByToken(
     .catch(() => {});
 
   return { icsBody, villaCode: villa.unitCode };
+}
+
+/**
+ * Blocks and bookings that came from the platform that is asking. It knows them
+ * already, and sent back to it they would keep nights closed after a guest cancels.
+ */
+async function staysOfChannel(
+  db: DB,
+  token: { villaId: string; organizationId: string },
+  channel: string | null | undefined,
+): Promise<Set<string>> {
+  const feedTypes = excludedFeedTypesFor(channel);
+  if (feedTypes.length === 0) return new Set();
+  const rows = await db
+    .select({ blockId: villaCalendarBlocks.id, bookingId: channelCalendarEvents.bookingId })
+    .from(channelCalendarEvents)
+    .innerJoin(channelCalendarFeeds, eq(channelCalendarFeeds.id, channelCalendarEvents.feedId))
+    .leftJoin(
+      villaCalendarBlocks,
+      and(
+        eq(villaCalendarBlocks.sourceType, "channel_calendar_event"),
+        eq(villaCalendarBlocks.sourceId, channelCalendarEvents.id),
+        eq(villaCalendarBlocks.status, "active"),
+      ),
+    )
+    .where(
+      and(
+        eq(channelCalendarFeeds.villaId, token.villaId),
+        eq(channelCalendarFeeds.organizationId, token.organizationId),
+        inArray(channelCalendarFeeds.feedType, feedTypes),
+        eq(channelCalendarEvents.status, "active"),
+      ),
+    );
+  return new Set(rows.flatMap((r) => [r.blockId, r.bookingId]).filter((id): id is string => id !== null));
 }
 
 /** Feed status per villa for the management UI (org-scoped). */
