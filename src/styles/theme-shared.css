@@ -1,0 +1,67 @@
+/* Shared parts of the less used Management OS pages (figures, tables, badges, forms),
+   brought to the look of work-page.tsx. The pages themselves keep their markup. */
+
+/* ---------- Figures: one strip instead of separate tiles ----------- */
+[data-product="management"] :is(div:has(> .kpi + .kpi), .grid:has(> :is(a, div) > .kpi:only-child)) { gap: 1px !important; border: 1px solid var(--t-line); border-radius: 26px; background: var(--t-paper); overflow: hidden; }
+[data-product="management"] div:has(> .kpi + .kpi) > .kpi,
+[data-product="management"] .grid > :is(a, div) > .kpi:only-child { display: flex; flex-direction: column; justify-content: center; height: 100%; min-height: 128px; padding: 20px 26px; border: 0; border-radius: 0; box-shadow: 0 0 0 1px var(--t-line-soft); }
+[data-product="management"] .kpi.kpi .label { font-size: 14px; font-weight: 600; color: var(--t-ink-2); }
+[data-product="management"] .kpi.kpi .v { margin: 8px 0 6px; font-size: clamp(28px, 2.7vw, 38px); line-height: 1.05; }
+[data-product="management"] .kpi.kpi .sub { margin: 0; font-size: 13.5px; line-height: 1.4; }
+[data-product="management"] div:has(> .kpi + .kpi) > .kpi:first-child,
+[data-product="management"] .grid > :is(a, div):first-child > .kpi:only-child { background: var(--t-hero); }
+[data-product="management"] div:has(> .kpi + .kpi) > .kpi:first-child :is(.label, .v),
+[data-product="management"] .grid > :is(a, div):first-child > .kpi:only-child :is(.label, .v) { color: #fff; }
+[data-product="management"] div:has(> .kpi + .kpi) > .kpi:first-child .sub,
+[data-product="management"] .grid > :is(a, div):first-child > .kpi:only-child .sub { color: rgba(255, 255, 255, 0.88); }
+
+/* ---------- Tables ------------------------------------------------- */
+[data-product="management"] main .card { border-radius: 26px; }
+[data-product="management"] main table.data { font-size: 15px; }
+[data-product="management"] main table.data th { padding-top: 18px; font-size: 13.5px; color: var(--t-ink-3); }
+[data-product="management"] main table.data td { padding-top: 16px; padding-bottom: 16px; vertical-align: middle; }
+[data-product="management"] main table.data tr > :first-child { padding-left: 26px; }
+[data-product="management"] main table.data tr > :last-child { padding-right: 26px; }
+[data-product="management"] main table.data td:is(.row-title, .row-title *) { font-size: 15.5px; font-weight: 600; color: var(--t-ink); }
+[data-product="management"] main table.data td.num { font-family: var(--t-display); font-size: 18px; white-space: nowrap; color: var(--t-ink); }
+/* A table with nothing in it says so and shows no column names. */
+[data-product="management"] main table:has(> tbody > tr:only-child > td[colspan]:only-child) thead { display: none !important; }
+[data-product="management"] main table:has(> tbody > tr:only-child > td[colspan]:only-child) { width: 100% !important; }
+[data-product="management"] main table > tbody > tr:only-child > td[colspan]:only-child { padding: 30px 26px; font-size: 15.5px; text-align: left; white-space: normal !important; color: var(--t-ink-3); }
+
+/* A table without a card around it is its own card. */
+[data-product="management"] main table.data:not(.card *, .work-card *, .panel *, .modal *) { border-collapse: separate; border-spacing: 0; border: 1px solid var(--t-line); border-radius: 26px; background: var(--t-paper); overflow: hidden; }
+[data-product="management"] main .section-title:not(:first-child) { margin-top: 26px; }
+
+/* A state in a table is a dot and a word, as in the lists. */
+[data-product="management"] main table.data td :is(.badge, span.rounded-full.font-medium) { padding: 0; border: 0; background: none; font-size: 14.5px; font-weight: 500; }
+[data-product="management"] main table.data td :is(.badge, span.rounded-full.font-medium)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: currentColor; vertical-align: 0.08em; }
+[data-product="management"] main table.data td span.rounded-full.font-medium:is(.bg-muted, .border-line-soft)::before { content: none; }
+[data-product="management"] main table.data th:is(.num, .text-right) { text-align: right; }
+
+/* ---------- A form on its own page --------------------------------- */
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) { border: 1px solid var(--t-line); border-radius: 26px; background: var(--t-paper); overflow: hidden; }
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) .form-shell-head { padding: 24px 28px 0; border: 0; }
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) .form-shell-head h3 { font-family: var(--t-display); font-size: 25px; font-weight: 400; line-height: 1.2; }
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) .form-shell-body { padding: 22px 28px 26px; gap: 22px; }
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) .form-shell-foot { padding: 18px 28px; border-color: var(--t-line-soft); background: none; }
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) .form-shell-foot :is(.btn, .ui-btn) { min-height: 48px; padding-inline: 26px; }
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) .text-label { font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--t-ink-2); }
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea) { min-height: 50px; padding: 12px 16px; border: 1px solid var(--t-line); border-radius: 14px; background-color: var(--t-raised); font-size: 15.5px; color: var(--t-ink); }
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus { border-color: var(--t-accent); background-color: var(--t-paper); box-shadow: 0 0 0 4px color-mix(in srgb, var(--t-accent) 14%, transparent); }
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) select { appearance: none; padding-right: 42px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236A5D51' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; }
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) [class~="text-[11px]"] { font-size: 13.5px; line-height: 1.45; color: var(--t-ink-3); }
+[data-product="management"] .form-shell:not(.modal *, .side-sheet *) :is(input[type="checkbox"], input[type="radio"]) { flex: none; width: 20px; height: 20px; accent-color: var(--t-accent); }
+
+@media (max-width: 760px) {
+  [data-product="management"] main h2.display { font-size: 24px !important; line-height: 1.2; }
+  [data-product="management"] main table > tbody > tr:only-child > td[colspan]:only-child { padding: 22px 20px !important; font-size: 15px !important; }
+  [data-product="management"] .kpi.kpi.kpi { min-height: 108px; padding: 16px 18px !important; }
+  [data-product="management"] main table.data tr > :first-child { padding-left: 18px !important; }
+  [data-product="management"] main table.data :is(th, td) { font-size: 14px !important; }
+  [data-product="management"] .form-shell:not(.modal *, .side-sheet *) :is(.form-shell-head, .form-shell-body, .form-shell-foot) { padding-inline: 20px; }
+}
+@media (max-width: 640px) {
+  [data-product="management"] main div:has(> .kpi + .kpi) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  [data-product="management"] main div:has(> .kpi + .kpi) > .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
