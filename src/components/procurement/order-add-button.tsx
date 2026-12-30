@@ -17,7 +17,7 @@ export function PurchaseOrderAddButton({
 }) {
   return (
     <ModalFirstAddButton
-      label="New PO"
+      label="New order"
       modalTitle="New purchase order"
       modalDescription="Lines can be added on the detail page after creation."
       formComponent={PurchaseOrderForm}

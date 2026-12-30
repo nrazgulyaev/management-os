@@ -1,12 +1,9 @@
-import { humanize } from "@/lib/display";
-import Link from "next/link";
-import { HandoffBadge } from "@/components/dashboard/primitives";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { listSuppliers } from "@/features/inventory/services";
-import { InventoryRowActions } from "@/components/dashboard/inventory/inventory-row-actions";
+import { StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { AddSupplierButton } from "@/components/dashboard/inventory/inventory-add-buttons";
-import { NoItemsYet } from "@/components/ui/primitives";
+import { InventoryRowActions } from "@/components/dashboard/inventory/inventory-row-actions";
+import { listSuppliers } from "@/features/inventory/services";
+import { humanize } from "@/lib/display";
 
 export const metadata = { title: "Suppliers" };
 export const dynamic = "force-dynamic";
@@ -14,51 +11,35 @@ export const dynamic = "force-dynamic";
 export default async function SuppliersPage() {
   const rows = await listSuppliers();
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/inventory">Inventory</Link> /{" "}
-            <span>Suppliers</span>
-          </div>
-          <h1>Suppliers</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Vendors that supply linens, chemicals, electrical, and maintenance
-            services.
-          </p>
-        </div>
-        <div className="actions">
-          <AddSupplierButton />
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/inventory", label: "Stock" }} title="Suppliers" lead="Who you buy from and how to reach them." actions={rows.length > 0 && <AddSupplierButton />} />
       <DbStatusNotice />
       {rows.length === 0 ? (
-        <NoItemsYet
-          entityLabel="suppliers"
-          description="Vendors that supply linens, chemicals, electrical, and maintenance services."
-          addAction={<AddSupplierButton />}
-        />
+        <WorkEmpty photo="villa-courtyard" title="No suppliers yet" actions={<AddSupplierButton />}>
+          Add the companies you order linen, amenities and repairs from.
+        </WorkEmpty>
       ) : (
-        <Table>
-          <THead>
-            <TR><TH>Name</TH><TH>Type</TH><TH>Email</TH><TH>Phone</TH><TH>Country</TH><TH>Status</TH><TH /></TR>
-          </THead>
-          <TBody>
+        <WorkCard title="All suppliers" count={rows.length}>
+          <ul className="stays suppliers">
             {rows.map((s) => (
-              <TR key={s.id}>
-                <TD className="font-medium">{s.name}</TD>
-                <TD><HandoffBadge tone="soft">{s.supplierType.replace(/_/g, " ")}</HandoffBadge></TD>
-                <TD className="text-xs text-ink-secondary">{s.email ?? "—"}</TD>
-                <TD className="text-xs text-ink-secondary">{s.phone ?? "—"}</TD>
-                <TD className="text-xs">{s.country ?? "—"}</TD>
-                <TD><HandoffBadge tone={s.status === "active" ? "ok" : "soft"}>{humanize(s.status)}</HandoffBadge></TD>
-                <TD className="text-right">
+              <li key={s.id} data-past={s.status !== "active" || undefined}>
+                <div className="who">
+                  <b>{s.name}</b>
+                  <small>{[humanize(s.supplierType), s.country].filter(Boolean).join(", ")}</small>
+                </div>
+                <div className="reach">
+                  {s.phone && <a href={`tel:${s.phone.replace(/[^+\d]/g, "")}`}>{s.phone}</a>}
+                  {s.email && <a href={`mailto:${s.email}`}>{s.email}</a>}
+                  {!s.phone && !s.email && <span>No contacts yet</span>}
+                </div>
+                <StateDot tone={s.status === "active" ? "ok" : "quiet"}>{humanize(s.status)}</StateDot>
+                <div className="menu">
                   <InventoryRowActions kind="supplier" row={s} />
-                </TD>
-              </TR>
+                </div>
+              </li>
             ))}
-          </TBody>
-        </Table>
+          </ul>
+        </WorkCard>
       )}
     </div>
   );

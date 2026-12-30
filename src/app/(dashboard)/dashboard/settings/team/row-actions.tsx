@@ -47,18 +47,18 @@ export function TeamRowActions(props: Props) {
                 setError(r.error ?? "Failed.");
                 return;
               }
-              setFeedback(r.emailDelivered ? "Sent ✓" : "Re-queued (dry-run)");
+              setFeedback(r.emailDelivered ? "Sent ✓" : "Saved, but email is not set up");
             });
           }}
-          className="rounded-full border border-line-soft bg-surface px-3 py-1 text-xs hover:bg-muted/40 disabled:opacity-60"
+          className="btn btn-sm"
         >
-          {pending ? "…" : "Resend"}
+          {pending ? "…" : "Send again"}
         </button>
         <button
           type="button"
           disabled={pending}
           onClick={() => {
-            if (!confirm("Revoke this pending invitation?")) return;
+            if (!confirm("Take this invitation back? The link will stop working.")) return;
             handle(async () => {
               const r = await revokeAccessAction({
                 invitationId: props.invitationId,
@@ -66,9 +66,9 @@ export function TeamRowActions(props: Props) {
               return r.ok ? { ok: true } : { ok: false, error: r.error };
             });
           }}
-          className="rounded-full border border-danger/30 bg-danger-weak/20 px-3 py-1 text-xs text-danger hover:bg-danger-weak/40 disabled:opacity-60"
+          className="btn btn-sm"
         >
-          Revoke
+          Take back
         </button>
         {feedback && <span className="text-xs text-success">{feedback}</span>}
         {error && <span className="text-xs text-danger">{error}</span>}
@@ -77,13 +77,7 @@ export function TeamRowActions(props: Props) {
   }
 
   // user kind
-  if (props.currentStatus !== "active") {
-    return (
-      <span className="text-xs text-ink-tertiary">
-        {props.currentStatus === "suspended" ? "Access revoked" : "—"}
-      </span>
-    );
-  }
+  if (props.currentStatus !== "active") return null;
   return (
     <div className="inline-flex items-center gap-2">
       <button
@@ -92,7 +86,7 @@ export function TeamRowActions(props: Props) {
         onClick={() => {
           if (
             !confirm(
-              "Revoke this user's access? Their roles will be deactivated and they can no longer sign in to your workspace.",
+              "Close access for this person? Their roles will be switched off and they will not be able to sign in.",
             )
           )
             return;
@@ -101,9 +95,9 @@ export function TeamRowActions(props: Props) {
             return r.ok ? { ok: true } : { ok: false, error: r.error };
           });
         }}
-        className="rounded-full border border-danger/30 bg-danger-weak/20 px-3 py-1 text-xs text-danger hover:bg-danger-weak/40 disabled:opacity-60"
+        className="btn btn-sm"
       >
-        Revoke access
+        Close access
       </button>
       {feedback && <span className="text-xs text-success">{feedback}</span>}
       {error && <span className="text-xs text-danger">{error}</span>}

@@ -8,6 +8,7 @@
 
 import { humanize } from "@/lib/display";
 import * as React from "react";
+import { WorkCard } from "@/components/dashboard/work-page";
 
 export type ActivityKind = "system" | "automated" | "manual";
 
@@ -38,29 +39,29 @@ export function BookingActivity({ items }: { items: ActivityItem[] }) {
   const shown = filter === "all" ? items : items.filter((i) => i.kind === filter);
 
   return (
-    <div className="flex flex-col gap-4 px-7 py-6">
-      <div className="flex items-center justify-between">
-        <span className="text-label">
-          Activity <span className="text-ink-tertiary">· {shown.length} {shown.length === 1 ? "event" : "events"}</span>
-        </span>
+    <WorkCard
+      title="History"
+      count={shown.length}
+      aside={
         <select
           className="select select-sm"
+          aria-label="Who made the change"
           value={filter}
           onChange={(e) => setFilter(e.target.value as "all" | ActivityKind)}
         >
-          <option value="all">All sources</option>
+          <option value="all">Everyone</option>
           {kinds.map((k) => (
             <option key={k} value={k}>
               {KIND_LABEL[k]}
             </option>
           ))}
         </select>
-      </div>
-
+      }
+    >
       {items.length === 0 ? (
-        <p className="empty-note">No activity recorded yet.</p>
+        <p className="case-none">No activity recorded yet.</p>
       ) : shown.length === 0 ? (
-        <p className="empty-note">No activity from this source.</p>
+        <p className="case-none">No activity from this source.</p>
       ) : (
         <ol className="flex flex-col">
           {shown.map((t) => (
@@ -74,11 +75,11 @@ export function BookingActivity({ items }: { items: ActivityItem[] }) {
                 aria-hidden
               />
               <div className="min-w-0">
-                <div className="text-sm text-ink">{t.title}</div>
+                <div className="text-[15px] text-ink">{t.title}</div>
                 {t.detail && (
-                  <div className="text-[12px] text-ink-secondary mt-0.5">{t.detail}</div>
+                  <div className="text-[14px] text-ink-secondary mt-0.5">{t.detail}</div>
                 )}
-                <div className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-tertiary mt-1">
+                <div className="text-[13.5px] text-ink-tertiary mt-1">
                   {t.whenLabel} · {humanize(t.source)}
                 </div>
               </div>
@@ -86,6 +87,6 @@ export function BookingActivity({ items }: { items: ActivityItem[] }) {
           ))}
         </ol>
       )}
-    </div>
+    </WorkCard>
   );
 }

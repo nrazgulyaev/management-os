@@ -1,224 +1,136 @@
-import { showDate } from "@/lib/display";
 import Link from "next/link";
-import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { listStaff, listPayrollRuns, getPayrollSummary } from "@/features/payroll/services";
+import { FigureStrip, StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { getPayrollSummary, listPayrollRuns, listStaff } from "@/features/payroll/services";
+import { baliDate, stayDay } from "@/lib/stay-dates";
 import { RunPayroll } from "./run-payroll";
 import { StaffRowActions } from "./staff-row-actions";
-import { APP_TIME_ZONE } from "@/lib/timezone";
 
-export const metadata = { title: "Payroll · Staff cost" };
+export const metadata = { title: "Payroll" };
 export const dynamic = "force-dynamic";
 
-/** Minor-unit money → "IDR 4,500,000" style, currency-aware. */
-function fmtMoney(minor: bigint, currency: string): string {
-  const major = Number(minor) / 100;
-  return `${currency} ${major.toLocaleString("en-US", {
-    minimumFractionDigits: major % 1 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  })}`;
+function money(minor: bigint, currency: string): string {
+  return `${currency} ${(Number(minor) / 100).toLocaleString("en-GB", { maximumFractionDigits: 0 })}`;
 }
 
-const COMP_MODE_LABEL: Record<string, string> = {
-  salaried: "Salaried",
-  per_villa_fixed: "Per villa",
-  per_service: "Per service",
-};
+const shortMoney = (minor: bigint, currency: string) =>
+  `${currency} ${new Intl.NumberFormat("en-GB", { notation: "compact", maximumFractionDigits: 1 }).format(Number(minor) / 100).toUpperCase()}`;
 
-const BEARER_LABEL: Record<string, string> = {
-  owner: "Owner",
-  management: "Management",
-  shared_pool: "Shared pool",
-};
+const PAID_BY: Record<string, string> = { owner: "Owners pay", management: "The company pays", shared_pool: "Shared between villas" };
+
+function howPaid(s: { compMode: string; assignmentCount: number }): string {
+  if (s.compMode === "per_service") return "No monthly pay";
+  if (s.compMode === "per_villa_fixed") return `Per villa, ${s.assignmentCount} ${s.assignmentCount === 1 ? "villa" : "villas"}`;
+  return "Monthly salary";
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w.charAt(0))
+    .join("")
+    .toUpperCase();
 
 export default async function PayrollPage() {
-  const [staffRows, runs, summary] = await Promise.all([
-    listStaff(),
-    listPayrollRuns(),
-    getPayrollSummary(),
-  ]);
-
-  const summaryCurrency = summary.currency ?? "IDR";
-  const thisMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+  const [staff, runs, summary] = await Promise.all([listStaff(), listPayrollRuns(), getPayrollSummary()]);
+  const month = baliDate().slice(0, 7);
+  const currency = summary.currency ?? "IDR";
+  const active = staff.filter((s) => s.active);
+  // Sums in different currencies are never added up: the strip shows the main one.
+  const cost = (bearer?: string) =>
+    active.filter((s) => s.currency === currency && (!bearer || s.costBearer === bearer)).reduce((sum, s) => sum + s.monthlyCostMinor, 0n);
+  const total = cost();
+  const owners = cost("owner");
+  const others = [...new Set(active.filter((s) => s.currency !== currency && s.monthlyCostMinor > 0n).map((s) => s.currency))];
+  const paid = runs.some((r) => String(r.periodMonth).slice(0, 7) === month);
+  const people = [...staff].sort((a, b) => Number(b.active) - Number(a.active));
 
   return (
-    <>
-      <div className="page-header mb-0">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Dashboard</Link> /{" "}
-            <Link href="/dashboard/finance">Finance</Link> / <span>Payroll</span>
-          </div>
-          <h1>Staff costs</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Model who costs what along two axes — a compensation mode (salaried, per-villa-fixed, or
-            ad-hoc per-service) and a cost bearer (owner, management, or shared pool) — then run
-            payroll for a month. Each active salaried / per-villa-fixed staff member posts expense
-            lines into finance, stamped with their bearer, so the cost flows into owner statements or
-            the company P&L exactly like a manual expense. Idempotent: a month can only be posted once.
-          </p>
-        </div>
-        <div className="actions flex items-center gap-2">
-          <Link href="/dashboard/payroll/settings" className="btn btn-ghost btn-sm">
-            Statutory settings
-          </Link>
-          <RunPayroll defaultMonth={thisMonth} />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-[18px] mb-[18px]">
-        <Kpi
-          label="Active staff"
-          value={summary.activeStaffCount === 0 ? "—" : String(summary.activeStaffCount)}
-          sub="included in payroll runs"
-        />
-        <Kpi
-          label="Monthly run rate"
-          value={
-            summary.activeStaffCount === 0
-              ? "—"
-              : fmtMoney(summary.monthlyRunRateMinor, summaryCurrency)
-          }
-          sub="sum of active monthly rates"
-          tone={summary.activeStaffCount > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Payroll runs"
-          value={summary.runCount === 0 ? "—" : String(summary.runCount)}
-          sub="months posted to finance"
-        />
-        <Kpi label="Roster size" value={staffRows.length === 0 ? "—" : String(staffRows.length)} sub="active + inactive" />
-      </div>
-
-      {/* Staff roster */}
-      <div className="flex items-center justify-between mt-8 mb-3.5">
-        <h2 className="display text-[30px] font-normal m-0">Staff</h2>
-        <Link href="/dashboard/payroll/new" className="btn btn-primary btn-sm">
-          Add staff
-        </Link>
-      </div>
-      <Card padding="none" overflowHidden className="mb-[18px]">
-        {staffRows.length === 0 ? (
-          <p className="empty-note">
-            No staff yet. Add a housekeeper, pool technician or other recurring staff member with a
-            monthly rate — then run payroll to push the cost into finance.
-          </p>
-        ) : (
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Role</th>
-                <th scope="col">Comp mode</th>
-                <th scope="col">Bearer</th>
-                <th scope="col">Active window</th>
-                <th scope="col" className="num">Assignments</th>
-                <th scope="col" className="num">Monthly cost</th>
-                <th scope="col">Status</th>
-                <th scope="col"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {staffRows.map((s) => (
-                <tr key={s.id} className={s.active ? "" : "opacity-60"}>
-                  <td className="font-medium">{s.fullName}</td>
-                  <td>{s.roleLabel}</td>
-                  <td className="text-[12px]">
-                    <HandoffBadge>{COMP_MODE_LABEL[s.compMode] ?? s.compMode}</HandoffBadge>
-                  </td>
-                  <td className="text-[12px]">
-                    <HandoffBadge tone={s.costBearer === "management" ? undefined : "ok"}>
-                      {BEARER_LABEL[s.costBearer] ?? s.costBearer}
-                    </HandoffBadge>
-                    {s.statutoryEnabled && (
-                      <span className="ml-1.5">
-                        <HandoffBadge>BPJS/PPh21</HandoffBadge>
-                      </span>
-                    )}
-                  </td>
-                  <td className="text-[11px] text-ink-3 mono">
-                    {s.hiredOn || s.endedOn ? (
-                      <>
-                        {showDate(s.hiredOn)} <span className="text-ink-4">→</span> {showDate(s.endedOn)}
-                      </>
-                    ) : (
-                      <span className="text-ink-4">always</span>
-                    )}
-                  </td>
-                  <td className="num text-[12px]">
-                    {s.compMode === "per_service" ? (
-                      <span className="text-ink-4">—</span>
-                    ) : (
-                      s.assignmentCount
-                    )}
-                  </td>
-                  <td className="num text-terra font-medium">
-                    {s.compMode === "per_service" ? (
-                      <span className="text-ink-4 font-normal">ad-hoc</span>
-                    ) : (
-                      fmtMoney(s.monthlyCostMinor, s.currency)
-                    )}
-                  </td>
-                  <td>
-                    <HandoffBadge tone={s.active ? "ok" : undefined}>
-                      {s.active ? "Active" : "Inactive"}
-                    </HandoffBadge>
-                  </td>
-                  <td>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/finance", label: "Finance" }}
+        title="Payroll"
+        lead="Who is paid, how much, and who bears the cost."
+        actions={
+          staff.length > 0 && (
+            <>
+              <Link href="/dashboard/payroll/settings" className="btn btn-ghost">
+                Taxes and insurance
+              </Link>
+              <Link href="/dashboard/payroll/new" className="btn btn-ghost">
+                Add a person
+              </Link>
+            </>
+          )
+        }
+      />
+      {staff.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="Nobody on the payroll yet" actions={<Link href="/dashboard/payroll/new" className="btn btn-primary">Add a person</Link>}>
+          Add housekeepers, pool and garden staff with their monthly pay. Once a month one button turns it into expenses and owner statements.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{
+              label: "Every month",
+              value: shortMoney(total, currency),
+              share: total > 0n ? Number((owners * 1000n) / total) / 1000 : 0,
+              sub: `${shortMoney(owners, currency)} of it owners pay${others.length > 0 ? `, plus pay in ${others.join(", ")}` : ""}`,
+            }}
+            rest={[
+              { label: "People", value: active.length, sub: staff.length > active.length ? `${staff.length - active.length} no longer work` : "all working" },
+              { label: "The company pays", value: shortMoney(cost("management"), currency), sub: "not in owner statements" },
+              { label: "Shared", value: shortMoney(cost("shared_pool"), currency), sub: "split between villas" },
+            ]}
+          />
+          <div className="stock-cols">
+            <WorkCard title="People" count={people.length}>
+              <ul className="stays people">
+                {people.map((s) => (
+                  <li key={s.id} data-past={!s.active || undefined}>
+                    <span className="face" aria-hidden>
+                      {initials(s.fullName)}
+                    </span>
+                    <div className="who">
+                      <b>{s.fullName}</b>
+                      <small>{s.roleLabel}</small>
+                    </div>
+                    <div className="when">
+                      <b>{PAID_BY[s.costBearer] ?? s.costBearer}</b>
+                      <small>
+                        {[howPaid(s), s.statutoryEnabled && "with BPJS and tax", s.endedOn && `until ${stayDay(String(s.endedOn))}`].filter(Boolean).join(", ")}
+                      </small>
+                    </div>
+                    <div className="sum">{s.compMode === "per_service" ? "Per job" : money(s.monthlyCostMinor, s.currency)}</div>
                     <StaffRowActions id={s.id} active={s.active} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+                  </li>
+                ))}
+              </ul>
+            </WorkCard>
 
-      {/* Payroll run history */}
-      <h2 className="display text-[30px] mt-8 mb-3.5 font-normal">Past runs</h2>
-      <Card padding="none" overflowHidden className="mb-[18px]">
-        {runs.length === 0 ? (
-          <p className="empty-note">
-            No payroll posted yet. Use &quot;Run payroll&quot; above to post the current roster&apos;s
-            cost for a month into finance.
-          </p>
-        ) : (
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Month</th>
-                <th scope="col" className="num">Staff paid</th>
-                <th scope="col" className="num">Expense lines</th>
-                <th scope="col" className="num">Total posted</th>
-                <th scope="col">Posted</th>
-                <th scope="col"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.map((r) => (
-                <tr key={r.id}>
-                  <td className="serif text-[14px]">{r.label}</td>
-                  <td className="num">{r.staffCount}</td>
-                  <td className="num">{r.expenseCount}</td>
-                  <td className="num text-terra font-medium">
-                    {fmtMoney(r.totalMinor, r.currency)}
-                  </td>
-                  <td className="mono text-[11px] text-ink-4">
-                    {showDate(r.postedAt)}
-                  </td>
-                  <td className="flex items-center gap-1.5">
-                    <Link href={`/dashboard/payroll/runs/${r.id}`} className="btn btn-ghost btn-sm">
-                      Payslips
-                    </Link>
-                    <Link href={`/dashboard/finance/expenses`} className="btn btn-ghost btn-sm">
-                      Finance
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
-    </>
+            <WorkCard title="Paid months" count={runs.length}>
+              <div className="pay-now">
+                {paid && <StateDot tone="ok">This month is already posted</StateDot>}
+                <RunPayroll defaultMonth={month} />
+                <p className="case-none">Each month can be posted once. The amounts go to Expenses and to owner statements.</p>
+              </div>
+              {runs.length > 0 && (
+                <ul className="orders">
+                  {runs.map((r) => (
+                    <li key={r.id}>
+                      <Link href={`/dashboard/payroll/runs/${r.id}`}>{r.label}</Link>
+                      <span>{shortMoney(r.totalMinor, r.currency)}</span>
+                      <small>
+                        {r.staffCount} {r.staffCount === 1 ? "person" : "people"}, posted {stayDay(baliDate(new Date(r.postedAt)))}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </WorkCard>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

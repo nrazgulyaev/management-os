@@ -1,7 +1,7 @@
 import { humanize } from "@/lib/display";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { HandoffBadge, Kpi } from "@/components/dashboard/primitives";
+import { FigureStrip, WorkHead } from "@/components/dashboard/work-page";
+import { stockLevel, stockState } from "@/components/inventory/stock-rows";
 import { StockTable } from "@/components/inventory/stock-table";
 import { MovementTable } from "@/components/inventory/movement-table";
 import { DbStatusNotice } from "@/components/admin/db-status";
@@ -30,71 +30,29 @@ export default async function ItemDetailPage({
     listInventoryMovements({ itemId: id, limit: 50 }),
   ]);
 
+  const state = stockState(item.totalStock, item.reorderPoint);
   return (
-    <div className="flex flex-col gap-[18px]">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/inventory">Inventory</Link> /{" "}
-            <Link href="/dashboard/inventory/items">Items</Link> /{" "}
-            <span>{item.sku ?? item.name}</span>
-          </div>
-          <h1>{item.name}</h1>
-          <p className="text-[13px] text-ink-3 mt-2">
-            {item.itemType.replace(/_/g, " ")}
-            {item.brand ? ` · ${item.brand}` : ""}
-          </p>
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/inventory/items", label: "Items" }}
+        title={item.name}
+        lead={[humanize(item.itemType), item.brand, item.sku].filter(Boolean).join(", ")}
+      />
       <DbStatusNotice />
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi label="SKU" value={<span className="mono">{item.sku ?? "—"}</span>} />
-        <Kpi label="Unit" value={item.unit} />
-        <Kpi
-          label="Reorder"
-          value={
-            item.reorderPoint !== null
-              ? `${item.reorderPoint} ${item.unit}`
-              : "—"
-          }
-        />
-        <Kpi label="Default supplier" value={item.defaultSupplierName ?? "—"} />
-        <Kpi
-          label="Total stock"
-          value={
-            <span className="mono tabular-nums">
-              {item.totalStock} {item.unit}
-            </span>
-          }
-        />
-        <Kpi
-          label="Unit cost"
-          value={
-            item.unitCostMinor !== null && item.currency
-              ? formatMoneyMinor(item.unitCostMinor, item.currency)
-              : "—"
-          }
-        />
-        <Kpi
-          label="Owner chargeable"
-          value={item.ownerChargeable ? "Yes" : "No"}
-        />
-        <Kpi
-          label="Status"
-          value={<HandoffBadge tone="soft">{humanize(item.status)}</HandoffBadge>}
-        />
-      </div>
-
-      <div>
-        <h2 className="section-title">Stock · Per-location</h2>
-        <StockTable rows={stock} />
-      </div>
-
-      <div>
-        <h2 className="section-title">History · Recent movements</h2>
-        <MovementTable rows={movements} />
-      </div>
+      <FigureStrip
+        lead={{ label: state.label, value: `${item.totalStock.toLocaleString("en-GB")} ${item.unit}`, share: stockLevel(item.totalStock, item.reorderPoint), sub: "In all places together" }}
+        rest={[
+          { label: "Buy at", value: item.reorderPoint ?? "Not set", sub: item.reorderQuantity ? `${item.reorderQuantity.toLocaleString("en-GB")} ${item.unit} at a time` : "no usual amount" },
+          {
+            label: "Price",
+            value: item.unitCostMinor !== null && item.currency ? formatMoneyMinor(item.unitCostMinor, item.currency) : "Not set",
+            sub: item.ownerChargeable ? "the owner pays" : "the company pays",
+          },
+          { label: "Supplier", value: item.defaultSupplierName ?? "Not set", sub: item.status === "active" ? "in use" : humanize(item.status).toLowerCase() },
+        ]}
+      />
+      <StockTable rows={stock} title="Where it is" />
+      <MovementTable rows={movements} title="What moved" />
     </div>
   );
 }

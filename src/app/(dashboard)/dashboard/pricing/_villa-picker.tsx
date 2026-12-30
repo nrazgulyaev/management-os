@@ -13,12 +13,9 @@ export function VillaPicker({
   const router = useRouter();
   const [pending, start] = React.useTransition();
   return (
-    <label className="inline-flex items-center gap-2 rounded-full border border-line bg-paper px-3 py-1.5 text-[13px] text-ink">
-      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">
-        villa
-      </span>
+    <label className="villa-pick">
+      <span className="sr-only">Villa</span>
       <select
-        className="bg-transparent font-medium text-ink focus:outline-none disabled:opacity-60"
         value={selected}
         disabled={pending}
         onChange={(e) =>

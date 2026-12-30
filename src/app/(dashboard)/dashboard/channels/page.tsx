@@ -1,10 +1,7 @@
-import { ChannelName } from "@/components/channels/channel-mark";
+import { ChannelMark, ChannelName } from "@/components/channels/channel-mark";
 import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { Kpi } from "@/components/dashboard/primitives";
-import { Table, THead, TBody, TR, TH, TD, TDNum } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { SourceBadge } from "@/components/ui/source-badge";
+import { FigureStrip, StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { getChannelVillaCoverage } from "@/features/channels/queries";
 import { ChannelRowActions } from "./_channel-row-actions";
@@ -19,12 +16,12 @@ import { SETTINGS_HREF } from "./_format";
 export const metadata = { title: "Booking channels" };
 export const dynamic = "force-dynamic";
 
-const typeTone: Record<string, "accent" | "gold" | "info" | "neutral"> = {
-  ota: "accent",
-  direct: "info",
-  agent: "gold",
-  social: "neutral",
-  corporate: "neutral",
+const KIND: Record<string, string> = {
+  ota: "Booking platform",
+  direct: "Your own site",
+  agent: "Agent",
+  social: "Social media",
+  corporate: "Company clients",
 };
 
 export default async function ChannelsPage() {
@@ -32,190 +29,96 @@ export default async function ChannelsPage() {
     loadChannelScreen(),
     getChannelVillaCoverage().catch(() => ({ villaCount: 0, channels: [] })),
   ]);
-  const source = channels[0]?.source ?? "mock";
-
-  const connected = channels.filter((c) => c.status === "active").length;
-  const otaChannels = channels.filter((c) => c.type === "ota");
-  const otaWithPct = otaChannels.filter((c) => c.defaultCommissionPct !== null);
-  const avgCommission = otaWithPct.length
-    ? otaWithPct.reduce((s, c) => s + (c.defaultCommissionPct ?? 0), 0) / otaWithPct.length
-    : null;
-
-  const { villaCount, channels: cov } = coverage;
-
-  const wizardChannels = baseChannels.map((c) => ({ ...c, connectedCount: cov.find((x) => x.id === c.id)?.connectedCount ?? 0 }));
+  const { villaCount, channels: links } = coverage;
+  const linked = (id: string) => links.find((x) => x.id === id)?.connectedCount ?? 0;
+  const wizardChannels = baseChannels.map((c) => ({ ...c, connectedCount: linked(c.id) }));
   const prepared = status?.villas.filter((v) => v.state !== "not_prepared") ?? [];
+  const live = prepared.filter((v) => v.state === "live").length;
 
-  const buckets = [
-    {
-      cls: "matched",
-      label: "Connected · all villas",
-      rows: cov.filter((c) => villaCount > 0 && c.connectedCount >= villaCount),
-    },
-    {
-      cls: "ambiguous",
-      label: "Partial coverage",
-      rows: cov.filter((c) => c.connectedCount > 0 && c.connectedCount < villaCount),
-    },
-    {
-      cls: "unmatched",
-      label: "Not connected",
-      rows: cov.filter((c) => c.connectedCount === 0),
-    },
-  ];
+  const shown = [...channels].sort((a, b) => Number(b.status === "active") - Number(a.status === "active"));
+  const active = channels.filter((c) => c.status === "active");
+  const priced = active.filter((c) => c.type === "ota" && c.defaultCommissionPct !== null);
+  const commission = priced.length ? priced.reduce((sum, c) => sum + (c.defaultCommissionPct ?? 0), 0) / priced.length : null;
+  const withLinks = active.filter((c) => linked(c.id) > 0).length;
+
+  const addChannel = <ChannelModalButton mode="create" triggerClassName="btn btn-secondary" triggerLabel="New channel" />;
+  const connect = canWrite && (
+    <ConnectVillaWizardButton villas={wizardVillas} channels={wizardChannels} direct={direct} triggerClassName="btn btn-accent" triggerLabel="Connect a villa" />
+  );
 
   return (
-    <>
-      <div className="page-header mb-0">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/bookings">Bookings</Link> / <span>Channels</span>
-          </div>
-          <h1>Booking channels</h1>
-          <p className="text-[13.5px] text-ink-3 mt-2 max-w-[540px]">
-            Connect villas to booking platforms. A direct connection sends dates and prices
-            and receives bookings; a calendar link only copies taken dates.
-          </p>
-        </div>
-        <div className="actions">
-          <SourceBadge source={source} />
-          {canWrite && (
-            <ConnectVillaWizardButton
-              villas={wizardVillas}
-              channels={wizardChannels}
-              direct={direct}
-              triggerClassName="btn btn-accent btn-sm"
-              triggerLabel="Connect villa"
-            />
-          )}
-          <ChannelModalButton
-            mode="create"
-            triggerClassName="btn btn-secondary btn-sm"
-            triggerLabel="New channel"
-          />
-        </div>
-      </div>
-
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/bookings", label: "Bookings" }}
+        title="Booking channels"
+        lead="A direct connection sends dates and prices and receives bookings. A calendar link only copies taken dates."
+        actions={
+          <>
+            {addChannel}
+            {connect}
+          </>
+        }
+      />
       <ChannelSectionNav current="channels" />
-
       {status && <DeliveryBanner status={status} canWrite={canWrite} />}
-
-      <section className="ch-screen mt-[18px]" aria-labelledby="direct-heading">
-        <h2 id="direct-heading" className="mb-2">Direct connections</h2>
-        {!status ? (
-          <div className="ch-banner is-warn" role="alert">
-            <span>The connection status could not be read. Reload the page.</span>
-          </div>
-        ) : !status.connected ? (
-          <div className="card card-pad">
-            <p className="text-[13.5px] text-ink-2">
-              <strong>Not connected yet.</strong>{" "}
-              {direct.isAdmin ? (
-                <>
-                  Add your company&apos;s key in <Link href={SETTINGS_HREF} className="underline">Connection settings</Link>.
-                </>
-              ) : (
-                "Ask your administrator."
-              )}{" "}
-              Until then, only calendar links work, and prices have to be kept by hand on each platform.
-            </p>
-          </div>
-        ) : prepared.length === 0 ? (
-          <div className="card card-pad">
-            <p className="text-[13.5px] text-ink-2">
-              No villa is connected yet. Press <strong>Connect villa</strong>. A new villa starts in observation: nothing is sent
-              until you press Go live.
-            </p>
-          </div>
-        ) : (
-          <ul className="ch-list">
-            {prepared.map((v) => (
-              <li key={v.villaId} className="card card-pad">
-                <div className="ch-row">
-                  <div className="ch-label">
-                    <strong>{v.name}</strong>
-                    <span className="ch-sub">{v.project}</span>
-                  </div>
-                  <VillaStateBadge state={v.state} companyStopped={status.companyStopped} />
-                  <Link href={`/dashboard/channels/connect/${v.villaId}`} className="btn btn-secondary btn-sm">
-                    {v.state === "observing" ? "Compare and go live" : "Compare with platforms"}
-                  </Link>
-                </div>
-                <div className="ch-chips">
-                  {v.channels.length === 0 && <span className="ch-sub">No platform added yet.</span>}
-                  {v.channels.map((c) => (
-                    <span key={c.connectionId} className="ch-chip">
-                      <ChannelName name={c.name} /> <ChannelStateBadge channel={c} />
-                    </span>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {channels.length > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mt-[18px] mb-[18px]">
-          <Kpi label="connected" value={String(connected)} sub="active channels" tone={connected > 0 ? "success" : undefined} />
-          <Kpi label="channels · total" value={String(channels.length)} sub="configured" />
-          <Kpi
-            label="OTA channels"
-            value={String(otaChannels.length)}
-            sub="commission-bearing"
-            tone={otaChannels.length > 0 ? "accent" : undefined}
-          />
-          <Kpi
-            label="avg OTA commission"
-            value={avgCommission !== null ? `${avgCommission.toFixed(1)}%` : "—"}
-            sub="default rate"
-          />
-        </div>
-      )}
-
       <DbStatusNotice />
 
-      <h2 className="display text-[22px] font-normal mt-6 mb-1">Commission by channel</h2>
-      <div className="mt-[10px] overflow-x-auto">
-        <Table>
-          <THead>
-            <TR>
-              <TH>Channel</TH>
-              <TH>Key</TH>
-              <TH>Type</TH>
-              <TH>Commission model</TH>
-              <TH className="text-right">Default %</TH>
-              <TH>Status</TH>
-              <TH className="text-right">Actions</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {channels.length === 0 ? (
-              <TR>
-                <TD colSpan={7} className="text-ink-tertiary text-center py-8">
-                  No channels yet.
-                </TD>
-              </TR>
-            ) : (
-              channels.map((c) => (
-                <TR key={c.id}>
-                  <TD className="text-ink font-medium"><ChannelName name={c.name} /></TD>
-                  <TD className="font-mono text-xs text-ink-tertiary">{c.key}</TD>
-                  <TD>
-                    <Badge tone={typeTone[c.type] ?? "neutral"}>{humanize(c.type)}</Badge>
-                  </TD>
-                  <TD className="text-ink-secondary">{c.commissionModel ?? "—"}</TD>
-                  <TDNum>
-                    {c.defaultCommissionPct !== null
-                      ? `${c.defaultCommissionPct.toFixed(2)}%`
-                      : "—"}
-                  </TDNum>
-                  <TD>
-                    <Badge tone={c.status === "active" ? "success" : "neutral"}>
-                      {humanize(c.status)}
-                    </Badge>
-                  </TD>
-                  <TD className="text-right">
+      {channels.length === 0 ? (
+        <WorkEmpty photo="bali-coast" title="No channels yet" actions={addChannel}>
+          Add the places guests book through: Airbnb, Booking.com, agents, your own site. Then every booking shows where it came from and what it cost you.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{
+              label: "Villas sending dates and prices",
+              value: villaCount > 0 ? `${live} of ${villaCount}` : "No villas",
+              share: villaCount > 0 ? live / villaCount : 0,
+              sub: live === 0 ? "Prices are kept by hand on each platform" : "The rest work through calendar links",
+            }}
+            rest={[
+              { label: "Channels in use", value: active.length, sub: active.length < channels.length ? `${channels.length - active.length} put away` : "all switched on" },
+              { label: "With calendar links", value: withLinks, sub: withLinks === 0 ? "no taken dates copied" : "taken dates are copied" },
+              { label: "Average commission", value: commission !== null ? `${commission.toFixed(1)}%` : "Not set", sub: "booking platforms" },
+            ]}
+          />
+
+          <WorkCard
+            title="Channels"
+            count={channels.length}
+            aside={
+              <Link className="btn btn-ghost btn-sm" href="/dashboard/integrations/calendar-feeds">
+                Calendar links
+              </Link>
+            }
+          >
+            <ul className="stays apps">
+              {shown.map((c) => {
+                const n = linked(c.id);
+                return (
+                  <li key={c.id} data-past={c.status !== "active" || undefined}>
+                    <span className="app">
+                      <ChannelMark channel={c.key} name={c.name} />
+                    </span>
+                    <div className="who">
+                      <b>{c.name}</b>
+                      <small>{KIND[c.type] ?? humanize(c.type)}</small>
+                    </div>
+                    <div className="cover">
+                      <span aria-hidden>
+                        {Array.from({ length: Math.min(villaCount, 24) }, (_, i) => (
+                          <i key={i} data-on={i < (villaCount > 24 ? Math.round((n / villaCount) * 24) : n) || undefined} />
+                        ))}
+                      </span>
+                      <small>
+                        {villaCount > 0 ? `${n} of ${villaCount} villas with a calendar link` : "no villas yet"}
+                      </small>
+                    </div>
+                    <div className="when">
+                      <b>{c.defaultCommissionPct !== null ? `${c.defaultCommissionPct.toFixed(c.defaultCommissionPct % 1 ? 2 : 0)}% commission` : "Commission not set"}</b>
+                      <small>{c.commissionModel ? humanize(c.commissionModel) : "usual rate"}</small>
+                    </div>
+                    <StateDot tone={c.status === "active" ? "ok" : "quiet"}>{c.status === "active" ? "In use" : humanize(c.status)}</StateDot>
                     <ChannelRowActions
                       channel={{
                         id: c.id,
@@ -227,58 +130,58 @@ export default async function ChannelsPage() {
                         status: c.status,
                       }}
                     />
-                  </TD>
-                </TR>
-              ))
-            )}
-          </TBody>
-        </Table>
-      </div>
-
-      {/* Per-villa connection coverage (listing matcher) */}
-      {channels.length > 0 && (
-        <>
-          <h2 className="display text-[22px] font-normal mt-8 mb-1">Calendar links by villa</h2>
-          <p className="text-[13px] text-ink-3 mb-3.5 max-w-[760px]">
-            Coverage across {villaCount} active villa{villaCount === 1 ? "" : "s"} — which
-            channels have a calendar feed wired per villa.{" "}
-            <Link
-              href="/dashboard/integrations/calendar-feeds"
-              className="underline hover:text-ink"
-            >
-              Manage feeds
-            </Link>
-          </p>
-          <div className="listing-matcher mb-[18px]">
-            {buckets.map((b) => (
-              <div key={b.cls} className={`lm-bucket lm-${b.cls}`}>
-                <div className="lm-bucket-head">
-                  <span className="lm-bucket-label">{b.label}</span>
-                  <span className="lm-bucket-count">{b.rows.length}</span>
-                </div>
-                {b.rows.length === 0 ? (
-                  <div className="lm-row">
-                    <span className="lm-listing-name text-ink-3">None</span>
-                    <span />
-                  </div>
-                ) : (
-                  b.rows.map((r) => (
-                    <div key={r.id} className="lm-row">
-                      <span className="lm-listing-name">
-                        {r.name}{" "}
-                        <span className="font-mono text-[11px] text-ink-4">· {r.key}</span>
-                      </span>
-                      <span className="lm-listing-id">
-                        {r.connectedCount}/{villaCount} villas connected
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            ))}
-          </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </WorkCard>
         </>
       )}
-    </>
+
+      <WorkCard title="Direct connections" count={prepared.length > 0 ? prepared.length : undefined}>
+        {!status ? (
+          <p className="case-none" role="alert" data-tone="danger">
+            The connection status could not be read. Reload the page.
+          </p>
+        ) : !status.connected ? (
+          <div className="ask">
+            <p className="case-text">
+              Not connected yet. Until then only calendar links work, and prices have to be kept by hand on each platform.
+              {!direct.isAdmin && " Ask your administrator to add the company's key."}
+            </p>
+            {direct.isAdmin && (
+              <Link href={SETTINGS_HREF} className="btn btn-primary">
+                Add the company&apos;s key
+              </Link>
+            )}
+          </div>
+        ) : prepared.length === 0 ? (
+          <p className="case-text">
+            No villa is connected yet. Press Connect a villa. A new villa starts in observation: nothing is sent until you press Go live.
+          </p>
+        ) : (
+          <ul className="stays linked">
+            {prepared.map((v) => (
+              <li key={v.villaId}>
+                <div className="who">
+                  <Link href={`/dashboard/channels/connect/${v.villaId}`}>{v.name}</Link>
+                  <small>{v.project}</small>
+                </div>
+                <div className="ch-chips">
+                  {v.channels.length === 0 && <span className="case-none">No platform added yet</span>}
+                  {v.channels.map((c) => (
+                    <span key={c.connectionId} className="ch-chip">
+                      <ChannelName name={c.name} /> <ChannelStateBadge channel={c} />
+                    </span>
+                  ))}
+                </div>
+                <VillaStateBadge state={v.state} companyStopped={status.companyStopped} />
+                <span className="go">{v.state === "observing" ? "Compare and go live" : "Compare"}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </WorkCard>
+    </div>
   );
 }

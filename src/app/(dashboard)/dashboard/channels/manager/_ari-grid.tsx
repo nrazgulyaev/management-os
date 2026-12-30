@@ -1,8 +1,8 @@
 "use client";
 
-import type { CSSProperties } from "react";
 import { useMemo, useState, useTransition } from "react";
 import { formatMoneyMinor } from "@/lib/money";
+import { stayDay } from "@/lib/stay-dates";
 import { sendVillaToChannelAction } from "@/features/channels/manager-actions";
 import type { AriGridData } from "@/features/channels/manager";
 
@@ -10,18 +10,17 @@ function fmtDay(iso: string): { dow: string; dn: string; weekend: boolean } {
   const d = new Date(`${iso}T00:00:00.000Z`);
   const day = d.getUTCDay();
   return {
-    dow: d.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }).toLowerCase(),
-    dn: String(d.getUTCDate()).padStart(2, "0"),
+    dow: d.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
+    dn: String(d.getUTCDate()),
     weekend: day === 0 || day === 6,
   };
 }
 
-/** Compact rate label from minor units (e.g. 4250000 → "425" for k display). */
-function rateLabel(minor: string, currency: string): string {
-  if (BigInt(minor) === 0n) return "open";
+/** "270" or "4.3m": the currency is said once, above the grid. */
+function rateLabel(minor: string): string {
   const major = Number(BigInt(minor)) / 100;
-  if (major >= 1000) return `${Math.round(major / 1000)}k`;
-  return formatMoneyMinor(BigInt(minor), currency).replace(/[^\d.,]/g, "");
+  if (major === 0) return "No price";
+  return new Intl.NumberFormat("en-GB", major >= 10_000 ? { notation: "compact", maximumFractionDigits: 1 } : { maximumFractionDigits: 0 }).format(major);
 }
 
 export function AriPushGrid({ data }: { data: AriGridData }) {
@@ -32,8 +31,6 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
     null,
   );
 
-  const dateStart = data.dates[0];
-  const dateEnd = data.dates[data.dates.length - 1];
   const today = data.anchor;
   const headerDays = useMemo(() => data.dates.map(fmtDay), [data.dates]);
 
@@ -67,127 +64,75 @@ export function AriPushGrid({ data }: { data: AriGridData }) {
 
   const connectedCount = data.villas.filter((v) => v.connected.includes(channelKey)).length;
 
+  const currency = data.villas[0].cells[0]?.currency;
+
   return (
-    <div className="flex flex-col gap-3.5">
-      {/* Toolbar — mirrors the mock filter-bar */}
-      <div className="filter-bar mb-0">
-        <label className="field-label" htmlFor="ari-channel">
-          Channel
-        </label>
-        <select
-          id="ari-channel"
-          value={channelKey}
-          onChange={(e) => setChannelKey(e.target.value)}
-          className="select max-w-[200px]"
-        >
-          {data.channelKeys.length === 0 ? (
-            <option value="">No active OTA channels</option>
-          ) : (
-            data.channelKeys.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.name}
-              </option>
-            ))
-          )}
-        </select>
-        <span className="divider" />
-        <span className="font-mono text-[11px] text-ink-3">
-          {dateStart} — {dateEnd} · {data.dates.length} nights
-        </span>
-        <span className="font-mono text-[11px] text-ink-3">
-          {connectedCount} of {data.villas.length} villas connected to {channelName}
-        </span>
+    <>
+      <div className="nights-top">
+        {data.channelKeys.length > 0 && (
+          <label>
+            <span>Channel</span>
+            <select value={channelKey} onChange={(e) => setChannelKey(e.target.value)} className="select">
+              {data.channelKeys.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <p className="case-none">
+          {connectedCount === 0 ? `No villa is linked to ${channelName}` : `${connectedCount} of ${data.villas.length} villas linked to ${channelName}`}.
+          {currency ? ` Prices in ${currency}, from your price rules.` : ""}
+        </p>
       </div>
 
       {flash && (
-        <p role="status" className={"text-[12.5px] " + (flash.ok ? "text-ok" : "text-danger")}>
+        <p role="status" className={flash.ok ? "text-ok" : "text-danger"}>
           {data.villas.find((v) => v.villaId === flash.villaId)?.villaName}: {flash.msg}
         </p>
       )}
 
-      {/* ChannelGrid-styled ARI matrix */}
-      <div className="overflow-x-auto">
-        <div
-          className="channel-grid"
-          style={{ "--cols": data.dates.length } as CSSProperties}
-        >
-          <div className="cg-head">
-            <div className="corner">villa · {channelName}</div>
-            {data.dates.map((iso, i) => {
-              const d = headerDays[i];
-              const cls = `day${d.weekend ? " weekend" : ""}${iso === today ? " today" : ""}`;
-              return (
-                <div key={iso} className={cls}>
-                  <div className="dow">{d.dow}</div>
-                  <div className="dn">{d.dn}</div>
-                </div>
-              );
-            })}
-          </div>
-
-          {data.villas.map((v) => (
-            <div className="cg-row ch-terra" key={v.villaId}>
-              <div className="label">
-                <span className="ch" aria-hidden />
-                <span className="truncate">{v.villaName}</span>
-                {v.connected.includes(channelKey) && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm ml-auto !px-2.5 !py-1"
-                    disabled={pending && busyVilla === v.villaId}
-                    onClick={() => pushVilla(v.villaId)}
-                  >
-                    {pending && busyVilla === v.villaId ? "Sending…" : "Send now"}
-                  </button>
-                )}
-              </div>
-              {v.cells.map((c, i) => {
-                const d = headerDays[i];
-                const cls = [
-                  "cg-cell",
-                  d?.weekend ? "weekend" : "",
-                  c.available ? "" : "booked",
-                ]
-                  .filter(Boolean)
-                  .join(" ");
-                return (
-                  <div
+      <div className="nights-scroll" tabIndex={0} role="region" aria-label="Free nights by villa">
+        <table className="nights">
+          <thead>
+            <tr>
+              <th scope="col">
+                <span className="sr-only">Villa</span>
+              </th>
+              {data.dates.map((iso, i) => (
+                <th key={iso} scope="col" data-weekend={headerDays[i].weekend || undefined} data-today={iso === today || undefined}>
+                  <small>{headerDays[i].dow}</small>
+                  {i === 0 || headerDays[i].dn === "1" ? stayDay(iso) : headerDays[i].dn}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.villas.map((v) => (
+              <tr key={v.villaId}>
+                <th scope="row">
+                  {v.villaName}
+                  {v.connected.includes(channelKey) && (
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={pending && busyVilla === v.villaId} onClick={() => pushVilla(v.villaId)}>
+                      {pending && busyVilla === v.villaId ? "Sending…" : "Send now"}
+                    </button>
+                  )}
+                </th>
+                {v.cells.map((c) => (
+                  <td
                     key={c.date}
-                    className={cls}
-                    title={
-                      c.available
-                        ? `Open · ${BigInt(c.rateMinor) === 0n ? "no nightly rate set" : formatMoneyMinor(BigInt(c.rateMinor), c.currency)}`
-                        : `Closed · ${(c.reason ?? "unavailable").replaceAll("_", " ")}`
-                    }
+                    data-shut={!c.available || undefined}
+                    title={c.available ? (BigInt(c.rateMinor) === 0n ? "Free, no price set" : `Free, ${formatMoneyMinor(BigInt(c.rateMinor), c.currency)}`) : c.reason === "guest_booking" ? "Booked" : "Closed"}
                   >
-                    {c.available ? (
-                      <span className="rate">{rateLabel(c.rateMinor, c.currency)}</span>
-                    ) : (
-                      <span className="rate text-[9.5px] uppercase tracking-wide">
-                        {c.reason === "guest_booking" ? "bk" : "—"}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-
-          <div className="cg-legend">
-            <span className="item">
-              <span className="sw sw-ink" />
-              open · current nightly rate, if set
-            </span>
-            <span className="item">
-              <span className="sw sw-ok" />
-              closed
-            </span>
-            <span className="ml-auto font-mono text-[10.5px] text-ink-4">
-              prices sent to a channel come from the pricing rules
-            </span>
-          </div>
-        </div>
+                    <span>{c.available ? rateLabel(c.rateMinor) : c.reason === "guest_booking" ? "Booked" : "Closed"}</span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-    </div>
+    </>
   );
 }

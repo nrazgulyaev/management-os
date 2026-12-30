@@ -1,9 +1,10 @@
 import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card, Kpi } from "@/components/dashboard/primitives";
-import { MaintenanceStatusPill } from "@/components/operations/task-status-pill";
-import { PriorityPill } from "@/components/operations/priority-pill";
+import { StateDot, WorkCard } from "@/components/dashboard/work-page";
+import { repairDeadline, repairState } from "@/features/maintenance/repair-words";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { stayMoment } from "@/lib/stay-dates";
 import { MaintenanceStatusActions } from "@/components/operations/maintenance-status-actions";
 import { MaintenanceAssignDropdown } from "@/components/operations/maintenance-assign";
 import { AttachmentUploader } from "@/components/attachments/attachment-uploader";
@@ -14,13 +15,12 @@ import { listAppUsers } from "@/features/auth/users-service";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { formatMoneyMinor } from "@/lib/money";
 import { MaintenanceTriagePanel } from "@/components/operations/maintenance-triage-panel";
-import { TriageBadge } from "@/components/operations/triage-badge";
 import { suggestTriageForTicket } from "@/features/maintenance/triage-service";
 import { isTriageLevel } from "@/features/maintenance/triage-pure";
 import { requireOrgId } from "@/features/auth/require-org";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 
-export const metadata = { title: "Maintenance ticket" };
+export const metadata = { title: "Repair" };
 export const dynamic = "force-dynamic";
 
 export default async function MaintenanceTicketDetail({
@@ -43,96 +43,96 @@ export default async function MaintenanceTicketDetail({
     ? (await listAppUsers()).filter((u) => u.status === "active")
     : [];
 
+  const state = repairState(ticket.status);
+  const due = repairDeadline(ticket);
+  const photo = ticket.villaId
+    ? (await getVillaHeroUrls([ticket.villaId]).catch((): Record<string, string> => ({})))[ticket.villaId]
+    : undefined;
+  const cost = (minor: bigint | null) => (minor !== null && ticket.currency ? formatMoneyMinor(minor, ticket.currency) : null);
+  const spent = cost(ticket.actualCostMinor);
+  const planned = cost(ticket.estimatedCostMinor);
+  const endedAt = ticket.resolvedAt ?? ticket.closedAt;
+
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/operations">Operations</Link> /{" "}
-            <Link href="/dashboard/operations/maintenance">Maintenance</Link> /{" "}
-            <span>{ticket.ticketCode}</span>
+    <div className="work case-page">
+      <nav className="case-crumb" aria-label="Breadcrumb">
+        <Link href="/dashboard/operations">Operations</Link>
+        <Link href="/dashboard/operations/maintenance">Repairs</Link>
+        <span>{ticket.ticketCode}</span>
+      </nav>
+
+      <section className="case">
+        <div className="shot" style={photo ? { backgroundImage: `url(${JSON.stringify(photo)})` } : undefined}>
+          <span className="glass">
+            <b>{ticket.villaCode ?? "No villa"}</b>
+            {humanize(ticket.issueCategory)}
+          </span>
+        </div>
+        <div className="body">
+          <div className="top">
+            <div>
+              <h1>{ticket.title}</h1>
+              <p>
+                <StateDot tone={state.tone}>{state.label}</StateDot>
+                {suggestion.guestInHouse && ticketOpen && <span>A guest is in the villa</span>}
+                <span>{ticket.assigneeName ?? "Nobody is on it yet"}</span>
+              </p>
+            </div>
+            <div className="sum">
+              <b data-none={(!spent && !planned) || undefined}>{spent ?? planned ?? "No cost yet"}</b>
+              <span>
+                {spent ? "spent" : planned ? "planned" : ""}
+                {spent || planned ? ", " : ""}
+                {ticket.ownerChargeable ? "the owner pays" : "the company pays"}
+              </span>
+            </div>
           </div>
-          <h1>{ticket.title}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {humanize(ticket.issueCategory)} · {ticket.ticketCode}
-          </p>
-        </div>
-        <div className="actions">
-          <MaintenanceStatusActions id={ticket.id} status={ticket.status} />
-        </div>
-      </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi label="Status" value={<MaintenanceStatusPill status={ticket.status} />} />
-        <Kpi label="Severity" value={<PriorityPill priority={ticket.severity} />} />
-        <Kpi
-          label="Villa"
-          value={
-            ticket.villaCode ? (
-              <span className="font-mono tabular-nums text-ink">{ticket.villaCode}</span>
-            ) : (
-              <span className="text-ink-tertiary">—</span>
-            )
-          }
-        />
-        <Kpi
-          label="Owner chargeable"
-          value={ticket.ownerChargeable ? "Yes" : "No"}
-        />
-        <Kpi
-          label="Estimated cost"
-          value={
-            ticket.estimatedCostMinor !== null && ticket.currency
-              ? formatMoneyMinor(ticket.estimatedCostMinor, ticket.currency)
-              : <span className="text-ink-tertiary">—</span>
-          }
-        />
-        <Kpi
-          label="Actual cost"
-          value={
-            ticket.actualCostMinor !== null && ticket.currency
-              ? formatMoneyMinor(ticket.actualCostMinor, ticket.currency)
-              : <span className="text-ink-tertiary">—</span>
-          }
-        />
-        <Kpi
-          label="Reported"
-          value={ticket.reportedAt.slice(0, 16).replace("T", " ")}
-        />
-        <Kpi
-          label="Resolved"
-          value={ticket.resolvedAt ? ticket.resolvedAt.slice(0, 16).replace("T", " ") : <span className="text-ink-tertiary">—</span>}
-        />
-      </div>
+          <div className="span">
+            <div>
+              <small>Reported</small>
+              <b>{stayMoment(ticket.reportedAt)}</b>
+            </div>
+            <div className="run" data-late={due?.late || undefined}>
+              <span>{due ? due.label : state.label}</span>
+              <i aria-hidden>
+                <u className="time">
+                  <s style={{ width: `${Math.round((due?.share ?? 1) * 100)}%` }} />
+                </u>
+              </i>
+            </div>
+            <div>
+              <small>{due ? "Fix by" : "Finished"}</small>
+              <b>{due ? stayMoment(due.dueAt) : endedAt ? stayMoment(endedAt) : "No date"}</b>
+            </div>
+          </div>
 
-      <div>
-        <div className="flex items-center gap-3 mb-2.5">
-          <div className="label">Triage</div>
-          <TriageBadge
-            triageLevel={ticket.triageLevel}
-            severity={ticket.severity}
-            status={ticket.status}
-            reportedAt={ticket.reportedAt}
-          />
+          <div className="acts">
+            <MaintenanceStatusActions id={ticket.id} status={ticket.status} />
+          </div>
         </div>
-        <Card padding="default">
+      </section>
+
+      {ticket.description && (
+        <WorkCard title="What happened">
+          <p className="case-text">{ticket.description}</p>
+        </WorkCard>
+      )}
+
+      <div className="work-pair" data-single={!canAssign || undefined}>
+        <WorkCard title="How urgent is it">
           <MaintenanceTriagePanel
             ticketId={ticket.id}
             suggestedLevel={suggestion.level}
             suggestedReason={suggestion.reason}
-            guestInHouse={suggestion.guestInHouse}
             currentLevel={isTriageLevel(ticket.triageLevel) ? ticket.triageLevel : null}
             currentReason={ticket.triageReason}
             triagedAt={ticket.triageAt}
             disabled={!canTriage || !ticketOpen}
           />
-        </Card>
-      </div>
-
-      {canAssign && (
-        <div>
-          <h2 className="section-title">Assignment</h2>
-          <Card padding="default">
+        </WorkCard>
+        {canAssign && (
+          <WorkCard title="Who fixes it">
             <MaintenanceAssignDropdown
               ticketId={ticket.id}
               ticketStatus={ticket.status}
@@ -145,32 +145,13 @@ export default async function MaintenanceTicketDetail({
                 roles: u.roles,
               }))}
             />
-          </Card>
-        </div>
-      )}
-
-      {ticket.description && (
-        <div>
-          <h2 className="section-title">Description</h2>
-          <Card padding="default">
-            <p className="text-sm text-ink-secondary leading-relaxed whitespace-pre-line">
-              {ticket.description}
-            </p>
-          </Card>
-        </div>
-      )}
-
-      <div>
-        <div className="flex items-center justify-between gap-3 mb-2.5">
-          <div className="label">Evidence</div>
-          {canUpload ? (
-            <AttachmentUploader target="maintenance_ticket" targetId={ticket.id} />
-          ) : null}
-        </div>
-        <Card padding="default">
-          <AttachmentGallery attachments={attachments} />
-        </Card>
+          </WorkCard>
+        )}
       </div>
+
+      <WorkCard title="Photos and files" count={attachments.length} aside={canUpload && <AttachmentUploader target="maintenance_ticket" targetId={ticket.id} />}>
+        <AttachmentGallery attachments={attachments} emptyLabel="Add a photo before and after the repair. The owner can then see what the money went on." />
+      </WorkCard>
     </div>
   );
 }

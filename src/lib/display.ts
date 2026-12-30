@@ -3,6 +3,7 @@ import { APP_TIME_ZONE } from "@/lib/timezone";
 /** Stored code → words: "partially_paid" → "Partially paid". Other values pass through. */
 export function humanize<T>(value: T): T | string {
   if (typeof value !== "string" || !/^[A-Za-z][A-Za-z0-9]*([_ .-][A-Za-z0-9]+)*$/.test(value)) return value;
+  if (value === "ac") return "Air conditioning";
   if (/[A-Z]/.test(value.slice(1)) && !/^[A-Z]+(_[A-Z]+)+$/.test(value)) return value;
   const words = (/^[A-Z]+_/.test(value) ? value.toLowerCase() : value).replace(/[_.]/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
