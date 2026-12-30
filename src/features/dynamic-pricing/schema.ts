@@ -27,12 +27,18 @@ export const createPricingRuleSetSchema = z
   })
   .refine(
     (v) => v.scopeType !== "project" || !!v.projectId,
-    { message: "Project ID required for project-scoped rule sets" },
+    { message: "Choose the project these prices are for" },
   )
   .refine(
     (v) => v.scopeType !== "villa" || !!v.villaId,
-    { message: "Villa ID required for villa-scoped rule sets" },
+    { message: "Choose the villa these prices are for" },
   );
+
+/** An empty field takes the limit away; a missing one leaves it as it is. */
+const clearableRate = z.preprocess(
+  (v) => (v === "" ? null : v),
+  z.union([z.null(), z.coerce.number().int().min(0)]).optional(),
+);
 
 export const updatePricingRuleSetSchema = z.object({
   id: z.string().uuid(),
@@ -40,8 +46,8 @@ export const updatePricingRuleSetSchema = z.object({
   priority: z.coerce.number().int().min(0).max(10000).optional(),
   currency: z.string().trim().min(3).max(8).optional(),
   baseRateMinor: z.coerce.number().int().min(0).optional(),
-  minRateMinor: z.coerce.number().int().min(0).optional(),
-  maxRateMinor: z.coerce.number().int().min(0).optional(),
+  minRateMinor: clearableRate,
+  maxRateMinor: clearableRate,
   status: statusEnum.optional(),
 });
 

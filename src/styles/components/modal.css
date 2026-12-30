@@ -124,6 +124,7 @@
 }
 [data-product] .modal-body .field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
 [data-product] .modal-body .field:last-child { margin-bottom: 0; }
+[data-product] .modal-body .pop-form.even .field { margin-bottom: 0; }
 [data-product] .modal-body .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
 
 /* ---------- Buttons ---------- */

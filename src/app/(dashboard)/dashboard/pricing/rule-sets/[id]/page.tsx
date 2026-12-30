@@ -1,305 +1,262 @@
-import { humanize } from "@/lib/display";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { HandoffBadge } from "@/components/dashboard/primitives";
-import {
-  getApplicablePricingRuleSet,
-  getPricingRuleSetById,
-  listPricingRulesForSet,
-} from "@/features/dynamic-pricing/services";
+import { ChannelName } from "@/components/channels/channel-mark";
+import { FigureStrip, StateDot, WorkCard, WorkHead } from "@/components/dashboard/work-page";
+import { applyModifierMinor, clampRateMinor, type ModifierLike } from "@/features/dynamic-pricing/quote-pure";
+import { minorToMajor } from "@/features/dynamic-pricing/rule-form-pure";
+import { getApplicablePricingRuleSet, getPricingRuleSetById, listPricingRulesForSet } from "@/features/dynamic-pricing/services";
 import { listVillas } from "@/features/villas/services";
 import { requireOrgId } from "@/features/auth/require-org";
-import {
-  AddRuleEditor,
-  ArchiveRuleButton,
-  RuleSetLifecycle,
-  RuleSetSettingsForm,
-  type RuleFamily,
-} from "./_editor";
+import { humanize } from "@/lib/display";
+import { formatMoneyMinor } from "@/lib/money";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { stayDay } from "@/lib/stay-dates";
+import { AddRuleButton, ArchiveRuleSetButton, EditRuleSetButton, RemoveRuleButton, RuleSetSwitch, type RuleFamily } from "./_editor";
 
-export const metadata = { title: "Rule set detail" };
+export const metadata = { title: "Price rules" };
 export const dynamic = "force-dynamic";
 
-type RuleStackRow = {
-  ruleType: RuleFamily;
-  id: string;
-  status: string;
-  kind: string;
-  kindClass?: string;
-  cond: string;
-  window: string;
-  delta: string;
-  pinned?: boolean;
-};
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const CHANNEL_NAMES: Record<string, string> = { direct: "Direct", airbnb: "Airbnb", booking_com: "Booking.com", booking: "Booking.com", vrbo: "Vrbo", manual: "Added by hand" };
+const STOP_REASONS: Record<string, string> = { maintenance_buffer: "repairs", owner_hold: "kept for the owner", operational_risk: "not safe to host", channel_strategy: "sales plan" };
 
-export default async function RuleSetDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+type Row = { family: RuleFamily; id: string; status: string; what: string; show?: ReactNode; when?: string; effect: string; closed?: boolean };
+
+const channelName = (key: string) => CHANNEL_NAMES[key] ?? String(humanize(key));
+
+function dates(from: string | null, to: string | null): string {
+  if (from && to) return `${stayDay(from)} to ${stayDay(to)}`;
+  return from ? `From ${stayDay(from)}` : to ? `Until ${stayDay(to)}` : "All year";
+}
+
+export default async function RuleSetDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
   const organizationId = await requireOrgId();
   const set = await getPricingRuleSetById(id);
   if (!set) notFound();
-  const [rules, villas] = await Promise.all([
-    listPricingRulesForSet(id, organizationId),
-    listVillas().catch(() => []),
-  ]);
+  const [rules, allVillas] = await Promise.all([listPricingRulesForSet(id, organizationId), listVillas().catch(() => [])]);
+  const villas = allVillas.filter((v) => v.status !== "archived");
   const cur = set.currency;
 
-  /* ---- live-preview link: first covered villa whose APPLICABLE set is this one ---- */
-  const coveredVillas =
-    set.scopeType === "villa"
-      ? villas.filter((v) => v.id === set.villaId)
-      : set.scopeType === "project"
-        ? villas.filter((v) => v.projectId === set.projectId)
-        : villas;
-  let previewVilla: (typeof villas)[number] | null = null;
+  const covered = set.scopeType === "villa" ? villas.filter((v) => v.id === set.villaId) : set.scopeType === "project" ? villas.filter((v) => v.projectId === set.projectId) : villas;
+  /* The first villa that really takes its prices from here: a closer set may win. */
+  let preview: (typeof villas)[number] | null = null;
   if (set.status === "active") {
-    for (const v of coveredVillas.slice(0, 4)) {
-      const applicable = await getApplicablePricingRuleSet(v.id, organizationId).catch(() => null);
-      if (applicable?.id === set.id) {
-        previewVilla = v;
+    for (const v of covered.slice(0, 4)) {
+      const used = await getApplicablePricingRuleSet(v.id, organizationId).catch(() => null);
+      if (used?.id === set.id) {
+        preview = v;
         break;
       }
     }
   }
 
-  /* ---- flatten every rule family into one ordered stack (mock §03) ---- */
-  const stack: RuleStackRow[] = [];
-  for (const r of rules.dayOfWeek)
-    stack.push({
-      ruleType: "day_of_week",
-      id: r.id,
-      status: r.status,
-      kind: "day",
-      cond: weekdayLabel(r.weekday),
-      window: r.minLos != null ? `min LOS ${r.minLos}` : "every week",
-      delta: formatModifier(r.modifierType, r.modifierValueNumeric, r.modifierAmountMinor),
-    });
-  for (const r of rules.occupancy)
-    stack.push({
-      ruleType: "occupancy",
-      id: r.id,
-      status: r.status,
-      kind: "occupancy",
-      cond: `${pct(r.occupancyMin)} – ${pct(r.occupancyMax)} forward occupancy`,
-      window: "whenever condition true",
-      delta: formatModifier(r.modifierType, r.modifierValueNumeric, r.modifierAmountMinor),
-    });
-  for (const r of rules.closeOut)
-    stack.push({
-      ruleType: "close_out",
-      id: r.id,
-      status: r.status,
-      kind: r.modifierType === "stop_sell" ? "close-out" : "lead time",
-      kindClass: r.modifierType === "stop_sell" ? "rr-kind-floor" : undefined,
-      cond: `${r.daysBeforeCheckinMin}–${r.daysBeforeCheckinMax} days before check-in`,
-      window: r.minLos != null ? `min LOS ${r.minLos}` : "rolling window",
-      delta:
-        r.modifierType === "stop_sell"
-          ? "stop-sell"
-          : formatModifier(r.modifierType, r.modifierValueNumeric, r.modifierAmountMinor),
-    });
-  for (const r of rules.channels)
-    stack.push({
-      ruleType: "channel",
-      id: r.id,
-      status: r.status,
-      kind: "channel",
-      cond: r.channelKey,
-      window: r.commissionModel ?? "channel rate",
-      delta: formatModifier(r.modifierType, r.modifierValueNumeric, r.modifierAmountMinor),
-    });
-  for (const r of rules.minStay)
-    stack.push({
-      ruleType: "min_stay",
-      id: r.id,
-      status: r.status,
-      kind: "min-stay",
-      cond: r.name,
-      window:
-        ([r.startsOn, r.endsOn].filter(Boolean).join(" → ") || "always") +
-        (r.weekdayMask?.length ? ` · weekdays ${r.weekdayMask.join(",")}` : "") +
-        ` · P${r.priority}`,
-      delta: `min ${r.minLos}n`,
-    });
-  for (const r of rules.stopSell)
-    stack.push({
-      ruleType: "stop_sell",
-      id: r.id,
-      status: r.status,
-      kind: "stop-sell",
-      kindClass: "rr-kind-floor",
-      cond: r.name,
-      window: `${r.startsOn} → ${r.endsOn}${r.channelKey ? ` · ${r.channelKey}` : " · all channels"}`,
-      delta: r.reason.replace(/_/g, " "),
-      pinned: true,
-    });
+  const change = (r: { modifierType: string; modifierValueNumeric: string | null; modifierAmountMinor: bigint | null }): string => {
+    if (r.modifierType === "stop_sell") return "Closed";
+    const value = r.modifierType === "percent" ? Number(r.modifierValueNumeric ?? 0) : Number(r.modifierAmountMinor ?? 0n);
+    if (value === 0) return "No change";
+    const sign = value > 0 ? "+" : "−";
+    return r.modifierType === "percent" ? `${sign}${Math.abs(Math.round(value * 1000) / 10)}%` : `${sign}${formatMoneyMinor(Math.abs(value), cur)}`;
+  };
+
+  /* In the order the prices are worked out. */
+  const groups: { title: string; note: string; rows: Row[] }[] = [
+    {
+      title: "Days of the week",
+      note: "Applied first",
+      rows: [...rules.dayOfWeek]
+        .sort((a, b) => a.weekday - b.weekday)
+        .map((r) => ({ family: "day_of_week", id: r.id, status: r.status, what: WEEKDAYS[r.weekday - 1] ?? `Day ${r.weekday}`, when: "Every week", effect: change(r) })),
+    },
+    {
+      title: "How full the villa is",
+      note: "Share of nights already booked",
+      rows: rules.occupancy.map((r) => ({
+        family: "occupancy",
+        id: r.id,
+        status: r.status,
+        what: `${Math.round(Number(r.occupancyMin) * 100)} to ${Math.round(Number(r.occupancyMax) * 100)}% booked`,
+        effect: change(r),
+      })),
+    },
+    {
+      title: "Days before arrival",
+      note: "The closer the night, the more it matters",
+      rows: rules.closeOut.map((r) => ({
+        family: "close_out",
+        id: r.id,
+        status: r.status,
+        what: `${r.daysBeforeCheckinMin} to ${r.daysBeforeCheckinMax} days before`,
+        effect: change(r),
+        closed: r.modifierType === "stop_sell",
+      })),
+    },
+    {
+      title: "Booking channels",
+      note: "On top of everything above",
+      rows: rules.channels.map((r) => ({ family: "channel", id: r.id, status: r.status, what: channelName(r.channelKey), show: <ChannelName channel={r.channelKey} name={channelName(r.channelKey)} />, effect: change(r) })),
+    },
+    {
+      title: "Shortest stay",
+      note: "Does not change the price",
+      rows: rules.minStay.map((r) => ({
+        family: "min_stay",
+        id: r.id,
+        status: r.status,
+        what: r.name,
+        when: `${dates(r.startsOn, r.endsOn)}${r.weekdayMask?.length ? `, ${r.weekdayMask.map((d) => WEEKDAYS[d - 1]?.slice(0, 3)).join(", ")}` : ""}`,
+        effect: `${r.minLos} ${r.minLos === 1 ? "night" : "nights"}`,
+      })),
+    },
+    {
+      title: "Closed dates",
+      note: "Nobody can book these nights",
+      rows: rules.stopSell.map((r) => ({
+        family: "stop_sell",
+        id: r.id,
+        status: r.status,
+        what: r.name,
+        when: `${dates(r.startsOn, r.endsOn)}${STOP_REASONS[r.reason] ? `, ${STOP_REASONS[r.reason]}` : ""}${r.channelKey ? `, ${channelName(r.channelKey)} only` : ""}`,
+        effect: "Closed",
+        closed: true,
+      })),
+    },
+  ];
+  const live = groups.map((g) => ({ ...g, rows: g.rows.filter((r) => r.status === "active") })).filter((g) => g.rows.length > 0);
+  const removed = groups.flatMap((g) => g.rows.filter((r) => r.status !== "active").map((r) => ({ ...r, title: g.title })));
+  const liveCount = live.reduce((n, g) => n + g.rows.length, 0);
+
+  const week = WEEKDAYS.map((day, i) => {
+    const rule = rules.dayOfWeek.find((r) => r.weekday === i + 1 && r.status === "active");
+    const price = rule ? applyModifierMinor(set.baseRateMinor, rule as ModifierLike) : set.baseRateMinor;
+    return { day: day.slice(0, 3), price: clampRateMinor(price, set.minRateMinor, set.maxRateMinor).value };
+  });
+
+  const forWhom =
+    set.scopeType === "villa" ? (covered[0] ? `Prices of ${covered[0].unitCode}` : "Prices of one villa") : set.scopeType === "project" ? `Prices of ${covered[0]?.projectName ?? "one project"}` : "Prices of every villa without its own rules";
+  const archived = set.status === "archived";
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="page-header !mb-0">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/pricing">Dynamic pricing</Link> /{" "}
-            <Link href="/dashboard/pricing/rule-sets">Rule sets</Link> /{" "}
-            <span>{set.name}</span>
-          </div>
-          <h1>{set.name}</h1>
-          <p className="font-mono text-[12px] text-ink-3 mt-2">
-            {humanize(set.scopeType)} · priority {humanize(set.priority)} · {set.ruleSetCode} · base{" "}
-            {formatMoney(set.baseRateMinor)} {cur}
-          </p>
-        </div>
-        <div className="actions">
-          <HandoffBadge
-            tone={set.status === "active" ? "ok" : set.status === "paused" ? "warn" : "soft"}
-          >
-            {humanize(set.status)}
-          </HandoffBadge>
-          {previewVilla && (
-            <Link
-              href={`/dashboard/pricing?villa=${previewVilla.id}`}
-              className="btn btn-secondary btn-sm"
-            >
-              Preview curve · {previewVilla.unitCode}
-            </Link>
-          )}
-          <RuleSetLifecycle id={set.id} status={set.status} />
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/pricing/rule-sets", label: "Price rules" }}
+        title={set.name}
+        lead={`${forWhom}. ${set.status === "active" ? "In use now." : archived ? "Archived, sets no prices." : "Paused, sets no prices."}`}
+        actions={
+          !archived && (
+            <>
+              {preview && (
+                <Link href={`/dashboard/pricing?villa=${preview.id}`} className="btn btn-secondary">
+                  See prices of {preview.unitCode}
+                </Link>
+              )}
+              <RuleSetSwitch id={set.id} status={set.status} />
+              <AddRuleButton ruleSetId={set.id} currency={cur} variant={set.status === "active" ? "accent" : "primary"} />
+            </>
+          )
+        }
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-4 items-start">
-        {/* Rule stack — every family, in engine application order */}
-        <div>
-          <div className="label text-[9.5px] mb-2.5">
-            Rules · {stack.length} · order matters (top wins)
+      <FigureStrip
+        lead={{ label: "Base price of a night", value: formatMoneyMinor(set.baseRateMinor, cur), sub: "Every rule starts from here" }}
+        rest={[
+          { label: "Never below", value: set.minRateMinor === null ? "No limit" : formatMoneyMinor(set.minRateMinor, cur), sub: "lowest price of a night" },
+          { label: "Never above", value: set.maxRateMinor === null ? "No limit" : formatMoneyMinor(set.maxRateMinor, cur), sub: "highest price of a night" },
+          { label: set.scopeType === "villa" ? "Villa" : "Villas", value: set.scopeType === "villa" ? (covered[0]?.unitCode ?? "1") : covered.length, sub: set.scopeType === "global" ? "unless one has its own rules" : (covered[0]?.projectName ?? undefined) },
+        ]}
+      />
+
+      <WorkCard title="A usual week" note={`Base price and days of the week, in ${cur}`} aside={!archived && <EditRuleSetButton set={{ id: set.id, name: set.name, priority: set.priority, currency: cur, base: minorToMajor(set.baseRateMinor), min: minorToMajor(set.minRateMinor), max: minorToMajor(set.maxRateMinor) }} />}>
+        <WeekLine week={week} />
+      </WorkCard>
+
+      <WorkCard title="Rules" count={liveCount} note={liveCount > 0 ? "In the order they are applied" : undefined}>
+        {liveCount === 0 ? (
+          <div className="ask">
+            <p className="case-text">{archived ? "No rules were in use when this was archived." : "No rules yet, so every night costs the base price. Start with weekends or the last days before arrival."}</p>
           </div>
-          {stack.length === 0 ? (
-            <p className="rounded-card border border-dashed border-line-soft bg-cream-warm/40 px-5 py-6 text-sm text-ink-3">
-              No rules configured — base rate applies. Add the first rule with the editor on
-              the right.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-2">
-              {stack.map((d, i) => (
-                <div
-                  key={`${d.ruleType}-${d.id}`}
-                  className={`rule-row${d.status !== "active" ? " is-disabled" : ""}${d.pinned ? " is-pinned" : ""}`}
-                >
-                  <span className="rr-prio">#{i + 1}</span>
-                  <span className={`rr-kind${d.kindClass ? ` ${d.kindClass}` : ""}`}>{humanize(d.kind)}</span>
-                  <span className="rr-cond">{d.cond}</span>
-                  <span className="rr-effect">{d.window}</span>
-                  <span className="rr-delta">{d.delta}</span>
-                  <span className="rr-actions">
-                    <HandoffBadge tone={d.status === "active" ? "ok" : "soft"}>
-                      {humanize(d.status)}
-                    </HandoffBadge>
-                    {d.status === "active" && (
-                      <ArchiveRuleButton ruleType={d.ruleType} id={d.id} />
-                    )}
-                  </span>
-                </div>
+        ) : (
+          <div className="rule-groups">
+            {live.map((g) => (
+              <section key={g.title}>
+                <h3>{g.title}</h3>
+                <p>{g.note}</p>
+                <ul className="rules">
+                  {g.rows.map((r) => (
+                    <li key={r.id}>
+                      <div>
+                        <b>{r.show ?? r.what}</b>
+                        {r.when && <small>{r.when}</small>}
+                      </div>
+                      <span data-closed={r.closed || undefined}>{r.effect}</span>
+                      {!archived && <RemoveRuleButton ruleType={r.family} id={r.id} what={r.what} />}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+        {removed.length > 0 && (
+          <details className="rules-gone">
+            <summary>
+              Removed rules <span>{removed.length}</span>
+            </summary>
+            <ul className="rules">
+              {removed.map((r) => (
+                <li key={r.id} data-off>
+                  <div>
+                    <b>{r.what}</b>
+                    <small>{r.title}</small>
+                  </div>
+                  <StateDot tone="quiet">{r.effect}</StateDot>
+                </li>
               ))}
-            </div>
-          )}
-          <p className="font-mono text-[10.5px] text-ink-4 mt-3 mb-0">
-            No per-rule enable/disable toggle exists in the backend — archive is one-way;
-            re-add a rule via the editor to replace it.
-          </p>
-        </div>
+            </ul>
+          </details>
+        )}
+      </WorkCard>
 
-        {/* Side editor + settings (mock §03 right rail) */}
-        <div className="flex flex-col gap-4">
-          <AddRuleEditor ruleSetId={set.id} />
-
-          <div className="card card-pad">
-            <div className="label text-[9.5px] mb-3.5">Rule set · settings</div>
-            <RuleSetSettingsForm
-              id={set.id}
-              name={set.name}
-              priority={set.priority}
-              currency={set.currency}
-              baseRateMinor={set.baseRateMinor.toString()}
-            />
-          </div>
-
-          <div className="card card-pad">
-            <div className="label text-[9.5px] mb-3.5">Scope / clamps · current</div>
-            <dl className="flex flex-col gap-3 m-0">
-              <Field label="Scope" value={humanize(set.scopeType)} />
-              <Field
-                label="Covers"
-                value={
-                  set.scopeType === "villa"
-                    ? coveredVillas[0]?.unitCode ?? "1 villa"
-                    : `${coveredVillas.length} villa${coveredVillas.length === 1 ? "" : "s"}`
-                }
-              />
-              <Field label="Project" value={set.projectId ?? "—"} />
-              <Field label="Villa" value={set.villaId ?? "—"} />
-              <Field
-                label="Min clamp"
-                value={set.minRateMinor != null ? `${formatMoney(set.minRateMinor)} ${cur}` : "—"}
-              />
-              <Field
-                label="Max clamp"
-                value={set.maxRateMinor != null ? `${formatMoney(set.maxRateMinor)} ${cur}` : "—"}
-              />
-            </dl>
-          </div>
-        </div>
-      </div>
+      {!archived && (
+        <p className="set-end">
+          <span>
+            {set.ruleSetCode}, order {set.priority}
+          </span>
+          <ArchiveRuleSetButton id={set.id} />
+        </p>
+      )}
     </div>
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+/** Seven prices on one smooth line; the figures stay text. */
+function WeekLine({ week }: { week: { day: string; price: bigint }[] }) {
+  const prices = week.map((d) => Number(d.price) / 100);
+  const low = Math.min(...prices);
+  const high = Math.max(...prices);
+  const at = prices.map((p, i) => ({ x: (i + 0.5) * 100, y: high === low ? 40 : 60 - ((p - low) / (high - low)) * 54 }));
+  const line = at.reduce((d, p, i) => {
+    if (i === 0) return `M0 ${p.y} L${p.x} ${p.y}`;
+    const from = at[i - 1];
+    return `${d} C${from.x + 50} ${from.y} ${p.x - 50} ${p.y} ${p.x} ${p.y}`;
+  }, "");
+  const whole = `${line} L700 ${at[6].y}`;
   return (
-    <div className="flex items-baseline justify-between gap-3 pb-3 border-b border-line-soft last:border-b-0 last:pb-0">
-      <dt className="field-label">{label}</dt>
-      <dd className="m-0 font-mono text-[12px] text-ink tabular-nums text-right break-all">{value}</dd>
+    <div className="week-line">
+      <svg viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden>
+        <path className="area" d={`${whole} L700 100 L0 100 Z`} />
+        <path className="line" d={whole} vectorEffect="non-scaling-stroke" />
+      </svg>
+      <ol>
+        {week.map((d, i) => (
+          <li key={d.day} data-top={(prices[i] === high && high > low) || undefined}>
+            <b>{prices[i].toLocaleString("en-GB", { notation: prices[i] >= 100_000 ? "compact" : "standard", maximumFractionDigits: prices[i] >= 100_000 ? 2 : 0 })}</b>
+            <span>{d.day}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
-}
-
-function weekdayLabel(w: number): string {
-  return ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][w] ?? `Day ${w}`;
-}
-
-function pct(n: string | number | null): string {
-  if (n == null) return "—";
-  return `${Math.round(Number(n) * 100)}%`;
-}
-
-function formatModifier(
-  type: string,
-  valueNumeric: string | null,
-  amountMinor: bigint | null,
-): string {
-  if (type === "percent") {
-    if (valueNumeric == null) return "0%";
-    const v = Number(valueNumeric);
-    return `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
-  }
-  if (type === "fixed") {
-    if (amountMinor == null) return "0";
-    const sign = amountMinor < 0n ? "-" : "+";
-    const abs = amountMinor < 0n ? -amountMinor : amountMinor;
-    return `${sign}${formatMoney(abs)}`;
-  }
-  return type;
-}
-
-function formatMoney(amount: bigint): string {
-  const major = amount / 100n;
-  const minor = amount % 100n;
-  const sign = amount < 0n ? "-" : "";
-  const abs = amount < 0n ? -major : major;
-  const minorAbs = amount < 0n ? -minor : minor;
-  return `${sign}${abs.toString()}.${String(minorAbs).padStart(2, "0")}`;
 }

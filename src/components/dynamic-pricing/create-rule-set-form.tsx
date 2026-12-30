@@ -1,84 +1,110 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import * as React from "react";
 import { useRouter } from "next/navigation";
 import { createPricingRuleSetAction } from "@/features/dynamic-pricing/actions";
+import { majorToMinor, ruleSetCodeFrom } from "@/features/dynamic-pricing/rule-form-pure";
+import { filledFields } from "@/lib/forms/form-values-pure";
 import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 
-export function CreateRuleSetForm({
-  onSuccess,
-  onCancel,
-}: {
-  onSuccess?: () => void;
-  onCancel?: () => void;
-} = {}) {
-  const [state, dispatch, pending] = useActionState(createPricingRuleSetAction, null);
+export interface RulePlaces {
+  projects: { id: string; label: string }[];
+  villas: { id: string; label: string }[];
+}
+
+/** The first step: who the prices are for and the base price. Rules are added on the next page. */
+export function CreateRuleSetForm({ projects, villas, onCancel }: RulePlaces & { onSuccess?: () => void; onCancel?: () => void }) {
   const router = useRouter();
-  useEffect(() => {
-    if (state?.ok && state.id) {
-      if (onSuccess) onSuccess();
-      else router.push(`/dashboard/pricing/rule-sets/${state.id}`);
+  const [scope, setScope] = React.useState("global");
+  const [error, setError] = React.useState<string | null>(null);
+  const [busy, start] = React.useTransition();
+
+  function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const { base, min, max, ...rest } = filledFields(new FormData(e.currentTarget)) as Record<string, string>;
+    if (min && max && Number(min) > Number(max)) {
+      setError("The lowest price is above the highest one.");
+      return;
     }
-  }, [state, router, onSuccess]);
+    setError(null);
+    const out = new FormData();
+    for (const [key, value] of Object.entries(rest)) out.append(key, value);
+    out.append("ruleSetCode", ruleSetCodeFrom(rest.name ?? "", Math.random().toString(36).slice(2, 7)));
+    out.append("baseRateMinor", String(majorToMinor(base)));
+    if (min) out.append("minRateMinor", String(majorToMinor(min)));
+    if (max) out.append("maxRateMinor", String(majorToMinor(max)));
+    start(async () => {
+      const result = await createPricingRuleSetAction(null, out);
+      if (!result.ok) setError(result.error);
+      else router.push(`/dashboard/pricing/rule-sets/${result.id}`);
+    });
+  }
+
   return (
-    <form action={dispatch} className="flex flex-col gap-3.5">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <Field label="Code">
-          <Input name="ruleSetCode" required />
+    <form className="pop-form even" onSubmit={save}>
+      <Field label="Name" htmlFor="new-set-name">
+        <input id="new-set-name" className="input" name="name" required minLength={2} placeholder="Prices for this year" />
+      </Field>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field label="Who it is for" htmlFor="new-set-scope">
+          <select id="new-set-scope" className="select" name="scopeType" value={scope} onChange={(e) => setScope(e.target.value)}>
+            <option value="global">All villas</option>
+            {projects.length > 0 && <option value="project">One project</option>}
+            {villas.length > 0 && <option value="villa">One villa</option>}
+          </select>
         </Field>
-        <Field label="Name">
-          <Input name="name" required />
+        {scope === "project" && (
+          <Field label="Project" htmlFor="new-set-project">
+            <select id="new-set-project" className="select" name="projectId" required>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {scope === "villa" && (
+          <Field label="Villa" htmlFor="new-set-villa">
+            <select id="new-set-villa" className="select" name="villaId" required>
+              {villas.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-4">
+        <Field label="Base price of a night" htmlFor="new-set-base">
+          <input id="new-set-base" className="input" name="base" type="number" min={0} step="any" inputMode="decimal" required placeholder="250" />
+        </Field>
+        <Field label="Currency" htmlFor="new-set-currency">
+          <input id="new-set-currency" className="input" name="currency" required minLength={3} maxLength={8} defaultValue="USD" />
         </Field>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <Field label="Scope">
-          <Select name="scopeType" defaultValue="global">
-            <option value="global">global</option>
-            <option value="project">project</option>
-            <option value="villa">villa</option>
-          </Select>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field label="Never below (optional)" htmlFor="new-set-min">
+          <input id="new-set-min" className="input" name="min" type="number" min={0} step="any" inputMode="decimal" />
         </Field>
-        <Field label="Project ID (optional)">
-          <Input name="projectId" />
-        </Field>
-        <Field label="Villa ID (optional)">
-          <Input name="villaId" />
+        <Field label="Never above (optional)" htmlFor="new-set-max">
+          <input id="new-set-max" className="input" name="max" type="number" min={0} step="any" inputMode="decimal" />
         </Field>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <Field label="Priority">
-          <Input name="priority" type="number" defaultValue="100" />
-        </Field>
-        <Field label="Currency">
-          <Input name="currency" defaultValue="USD" />
-        </Field>
-        <Field label="Base rate (minor)">
-          <Input name="baseRateMinor" type="number" required defaultValue="50000" />
-        </Field>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <Field label="Min rate (minor, optional)">
-          <Input name="minRateMinor" type="number" />
-        </Field>
-        <Field label="Max rate (minor, optional)">
-          <Input name="maxRateMinor" type="number" />
-        </Field>
-      </div>
-      <div className="flex items-center gap-2 mt-1 pt-3.5 border-t border-line-soft">
-        {state && !state.ok && <span className="text-[12px] text-danger">{state.error}</span>}
+      {error && (
+        <p className="pop-problem" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="pop-foot">
         {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="btn btn-secondary btn-sm ml-auto"
-          >
+          <button type="button" className="btn btn-secondary" onClick={onCancel}>
             Cancel
           </button>
         )}
-        <button type="submit" disabled={pending} className={`btn btn-accent btn-sm${onCancel ? "" : " ml-auto"}`}>
-          Create rule set
+        <button type="submit" className="btn btn-accent" disabled={busy}>
+          {busy ? "Making" : "Make price rules"}
         </button>
       </div>
     </form>
