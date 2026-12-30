@@ -7,9 +7,7 @@
  */
 
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Card } from "@/components/dashboard/primitives";
-import { EmptyState } from "@/components/ui/empty-state";
+import { WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { ClaudeConnectorPanel } from "@/components/integrations/claude-connector-panel";
@@ -38,28 +36,13 @@ export default async function ClaudeConnectorPage() {
   ]);
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/settings">Settings</Link> / <span>Claude connector</span>
-          </div>
-          <h1>Claude connector</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Ask Claude about your villas, bookings and operations in plain language. Read-only.
-          </p>
-        </div>
-      </div>
-      <Card padding="default">
-        {canManage ? (
-          <ClaudeConnectorPanel endpointUrl={endpointUrl} keys={keys} connections={connections} />
-        ) : (
-          <EmptyState
-            title="Admins only"
-            description="Ask a director or operations manager to create a Claude connector key."
-          />
-        )}
-      </Card>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/settings", label: "Settings" }} title="Claude" lead="Ask Claude about your villas, bookings and work in plain words. It reads, it does not change anything." />
+      {canManage ? (
+        <ClaudeConnectorPanel endpointUrl={endpointUrl} keys={keys} connections={connections} />
+      ) : (
+        <WorkEmpty title="An administrator connects Claude">Ask a director or an operations manager to do it.</WorkEmpty>
+      )}
     </div>
   );
 }

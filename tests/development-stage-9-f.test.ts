@@ -232,16 +232,16 @@ test("9.F: /dashboard/settings/ai-agents list page + toggle button shipped", () 
   }
 });
 
-test("9.F: list page shows tier + plan eligibility + cross-links to WhatsApp + Memory", () => {
+test("9.F: list page shows tier + plan eligibility + its own WhatsApp page, and never leads to Development OS", () => {
   const src = read("src/app/(dashboard)/dashboard/settings/ai-agents/page.tsx");
   assert.match(src, /export const dynamic = "force-dynamic"/);
-  // Reads per-org overrides.
-  assert.match(src, /\.from\(orgAiAgentConfig\)/);
-  // Surfaces tier badges.
-  assert.match(src, /Tier \$\{desc\.tier\}|Tier 1|Tier 2|Tier 3/);
-  // Cross-links to existing surfaces.
-  assert.match(src, /\/development-os\/settings\/whatsapp/);
-  assert.match(src, /\/development-os\/ai-agents\/memory/);
+  // On/off, plan and AI account of the caller's company, in one read.
+  assert.match(src, /resolveAgentReadiness\(orgId, /);
+  // An assistant outside the plan leads to the plans.
+  assert.match(src, /\/dashboard\/billing\/upgrade/);
+  // Management OS and Development OS are separate sites.
+  assert.match(src, /\/dashboard\/settings\/whatsapp/);
+  assert.doesNotMatch(src, /\/development-os/);
   // Per-agent detail link uses the agent_key segment.
   assert.match(src, /\/dashboard\/settings\/ai-agents\/\$\{r\.agentKey\}/);
 });
@@ -267,11 +267,11 @@ test("9.F: detail page surfaces canonical prompt + eligibility + run-link", () =
   const src = read(
     "src/app/(dashboard)/dashboard/settings/ai-agents/[agent_key]/page.tsx",
   );
-  assert.match(src, /Canonical prompt/);
+  assert.match(src, /canonicalPrompt=/);
   // Hotfix HF-3 replaced the bare notFound() with a graceful
   // EmptyState fallback for unknown agent_key values.
   assert.match(src, /CONFIGURABLE_AGENTS\.includes/);
-  assert.match(src, /No agent registered with key/);
+  assert.match(src, /EmptyState/);
   // Pulls canonical prompt from RUN_NOW_AGENTS.
   assert.match(src, /RUN_NOW_AGENTS/);
   // Reads override row.

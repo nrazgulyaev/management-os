@@ -1,259 +1,142 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { RotateCcw, Save, Check } from "lucide-react";
+import { WorkCard } from "@/components/dashboard/work-page";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
-import {
-  MATRIX_CABINETS,
-  MATRIX_ROLES,
-  roleLabel,
-  defaultAccess,
-  cellKey,
-} from "@/features/keystone/matrix";
+import { MATRIX_CABINETS, MATRIX_ROLES, cellKey, defaultAccess } from "@/features/keystone/matrix";
 import { saveRoleAccessMatrixAction } from "@/features/keystone/actions";
 import type { RoleKey } from "@/features/auth/permission-matrix";
+import { roleAbout, roleName } from "@/features/team/role-name";
 
-/** Cells the page hands us: only those that DIFFER from the code default. */
-export type InitialOverride = {
-  cabinet: string;
-  roleKey: string;
-  canAccess: boolean;
-};
+/** Cells the page hands us: only those that differ from the usual rights. */
+export type InitialOverride = { cabinet: string; roleKey: string; canAccess: boolean };
 
-export function MatrixEditor({
-  initialOverrides,
-  readOnly,
-  viewerRoles = [],
-}: {
-  initialOverrides: InitialOverride[];
-  /** When the viewer lacks roles.assign — render but disable the toggles. */
-  readOnly: boolean;
-  /**
-   * The current user's role(s) that appear as matrix columns — those
-   * columns get the accent highlight + a "you" tag (mock: «твоя колонка
-   * подсвечена»). Empty for super-admins / demo mode (always all-access,
-   * not shown as a column).
-   */
-  viewerRoles?: RoleKey[];
-}) {
-  const viewerRoleSet = useMemo(() => new Set<RoleKey>(viewerRoles), [viewerRoles]);
+const GROUPS: { title: string; keys: string[] }[] = [
+  { title: "Guests and bookings", keys: ["bookings", "availability", "channels", "guests", "front_office", "pricing"] },
+  { title: "Villas and daily work", keys: ["projects", "villas", "operations", "housekeeping", "maintenance", "inventory", "procurement", "documents"] },
+  { title: "Money and owners", keys: ["finance", "owners", "owner_statement"] },
+];
+const placed = new Set(GROUPS.flatMap((g) => g.keys));
+const SECTIONS = [
+  ...GROUPS.map((g) => ({ title: g.title, items: MATRIX_CABINETS.filter((c) => g.keys.includes(c.key)) })),
+  { title: "The system itself", items: MATRIX_CABINETS.filter((c) => !placed.has(c.key)) },
+];
+
+function build(overrides: InitialOverride[]): Map<string, boolean> {
+  const m = new Map<string, boolean>();
+  for (const c of MATRIX_CABINETS) for (const r of MATRIX_ROLES) m.set(cellKey(c.key, r), defaultAccess(c.key, r));
+  for (const o of overrides) m.set(cellKey(o.cabinet, o.roleKey as RoleKey), o.canAccess);
+  return m;
+}
+
+/** Choose a role on the left, see and change what it opens on the right. */
+export function MatrixEditor({ initialOverrides, readOnly, viewerRoles = [] }: { initialOverrides: InitialOverride[]; readOnly: boolean; viewerRoles?: RoleKey[] }) {
+  const [saved, setSaved] = useState(() => build(initialOverrides));
+  const [state, setState] = useState(saved);
+  const [role, setRole] = useState<RoleKey>(viewerRoles[0] ?? MATRIX_ROLES[0]!);
   const [pending, startTransition] = useTransition();
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // Effective state per cell (cabinet::role -> boolean).
-  const [state, setState] = useState<Map<string, boolean>>(() => {
-    const m = new Map<string, boolean>();
-    for (const c of MATRIX_CABINETS) {
-      for (const r of MATRIX_ROLES) {
-        m.set(cellKey(c.key, r), defaultAccess(c.key, r));
-      }
-    }
-    for (const o of initialOverrides) {
-      m.set(cellKey(o.cabinet, o.roleKey as RoleKey), o.canAccess);
-    }
-    return m;
-  });
+  const opens = (r: RoleKey) => MATRIX_CABINETS.filter((c) => state.get(cellKey(c.key, r))).length;
+  const unsaved = useMemo(() => [...state].filter(([k, v]) => saved.get(k) !== v).length, [state, saved]);
+  const unusual = MATRIX_CABINETS.filter((c) => state.get(cellKey(c.key, role)) !== defaultAccess(c.key, role)).length;
 
-  const dirtyCount = useMemo(() => {
-    let n = 0;
-    for (const c of MATRIX_CABINETS) {
-      for (const r of MATRIX_ROLES) {
-        const k = cellKey(c.key, r);
-        if (state.get(k) !== defaultAccess(c.key, r)) n++;
-      }
-    }
-    return n;
-  }, [state]);
-
-  const toggle = (cabinet: string, role: RoleKey) => {
-    if (readOnly) return;
-    setSaved(false);
+  const change = (next: (m: Map<string, boolean>) => void) => {
+    setSaid(null);
     setState((prev) => {
-      const next = new Map(prev);
-      const k = cellKey(cabinet, role);
-      next.set(k, !next.get(k));
-      return next;
-    });
-  };
-
-  const resetToDefaults = () => {
-    if (readOnly) return;
-    setSaved(false);
-    setState(() => {
-      const m = new Map<string, boolean>();
-      for (const c of MATRIX_CABINETS) {
-        for (const r of MATRIX_ROLES) {
-          m.set(cellKey(c.key, r), defaultAccess(c.key, r));
-        }
-      }
+      const m = new Map(prev);
+      next(m);
       return m;
     });
   };
 
-  const save = () => {
-    setError(null);
-    const cells = MATRIX_CABINETS.flatMap((c) =>
-      MATRIX_ROLES.map((r) => ({
-        cabinet: c.key,
-        roleKey: r,
-        canAccess: state.get(cellKey(c.key, r)) ?? defaultAccess(c.key, r),
-      })),
-    );
+  const save = () =>
     startTransition(async () => {
-      const res = await saveRoleAccessMatrixAction({ cells });
-      if (res.ok) {
-        setSaved(true);
-      } else {
-        setError(res.error);
-      }
+      const res = await saveRoleAccessMatrixAction({
+        cells: MATRIX_CABINETS.flatMap((c) => MATRIX_ROLES.map((r) => ({ cabinet: c.key, roleKey: r, canAccess: state.get(cellKey(c.key, r)) ?? false }))),
+      });
+      if (res.ok) setSaved(state);
+      setSaid(res.ok ? { ok: true, text: "Saved. People see the change on the next page they open." } : { ok: false, text: res.error });
     });
-  };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2 text-sm text-ink-secondary">
-          {dirtyCount > 0 ? (
-            <Badge tone="warning">{dirtyCount} cell{dirtyCount === 1 ? "" : "s"} differ from default</Badge>
-          ) : (
-            <Badge tone="neutral">Matches code defaults</Badge>
-          )}
-          {saved && (
-            <span className="inline-flex items-center gap-1 text-success">
-              <Check className="h-4 w-4" /> Saved
-            </span>
-          )}
-        </div>
-        {!readOnly && (
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" onClick={resetToDefaults} disabled={pending}>
-              <RotateCcw className="h-4 w-4" />
-              Reset to defaults
+    <div className="role-cols">
+      <WorkCard title="Roles" count={MATRIX_ROLES.length}>
+        <label className="role-pick">
+          <span className="sr-only">Role</span>
+          <select className="select" value={role} onChange={(e) => setRole(e.target.value as RoleKey)}>
+            {MATRIX_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {roleName(r)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ul className="role-list">
+          {MATRIX_ROLES.map((r) => (
+            <li key={r}>
+              <button type="button" aria-pressed={r === role} onClick={() => setRole(r)}>
+                <b>
+                  {roleName(r)}
+                  {viewerRoles.includes(r) && <em>you</em>}
+                </b>
+                <span>
+                  {opens(r)} of {MATRIX_CABINETS.length}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </WorkCard>
+
+      <WorkCard
+        title={roleName(role)}
+        note={roleAbout(role)}
+        aside={
+          !readOnly && unusual > 0 ? (
+            <Button type="button" variant="ghost" disabled={pending} onClick={() => change((m) => MATRIX_CABINETS.forEach((c) => m.set(cellKey(c.key, role), defaultAccess(c.key, role))))}>
+              Return to the usual rights
             </Button>
-            <Button onClick={save} disabled={pending}>
-              <Save className="h-4 w-4" />
-              {pending ? "Saving…" : "Save matrix"}
+          ) : undefined
+        }
+      >
+        <div className="role-sections">
+          {SECTIONS.map((s) => (
+            <fieldset key={s.title} disabled={readOnly || pending}>
+              <legend>{s.title}</legend>
+              {s.items.map((c) => {
+                const k = cellKey(c.key, role);
+                const on = state.get(k) ?? false;
+                const usual = defaultAccess(c.key, role);
+                return (
+                  <label key={c.key}>
+                    <input type="checkbox" checked={on} onChange={() => change((m) => m.set(k, !on))} />
+                    <span>{c.label}</span>
+                    {on !== usual && <small>usually {usual ? "open" : "closed"}</small>}
+                  </label>
+                );
+              })}
+            </fieldset>
+          ))}
+        </div>
+        {readOnly ? (
+          <p className="case-none">Only a company administrator can change this.</p>
+        ) : (
+          <div className="role-save">
+            <p role="status" data-bad={said && !said.ok ? true : undefined}>
+              {said ? said.text : unsaved > 0 ? `${unsaved} ${unsaved === 1 ? "change" : "changes"} not saved yet` : "A tick opens the section: the person sees it in the menu and can read it."}
+            </p>
+            {unsaved > 0 && (
+              <Button type="button" variant="ghost" disabled={pending} onClick={() => change((m) => saved.forEach((v, k) => m.set(k, v)))}>
+                Undo
+              </Button>
+            )}
+            <Button type="button" disabled={pending || unsaved === 0} onClick={save}>
+              {pending ? "Saving…" : "Save"}
             </Button>
           </div>
         )}
-      </div>
-
-      {error && (
-        <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
-          {error}
-        </div>
-      )}
-
-      <div className="overflow-x-auto rounded-md border border-line-soft bg-surface">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line-soft">
-              <th className="sticky left-0 z-10 bg-surface px-4 py-3 text-left text-[11px] uppercase tracking-widest text-ink-tertiary">
-                Cabinet
-              </th>
-              {MATRIX_ROLES.map((r) => {
-                const isViewer = viewerRoleSet.has(r);
-                return (
-                  <th
-                    key={r}
-                    className={cn(
-                      "px-3 py-3 text-center text-[11px] font-medium align-bottom",
-                      isViewer ? "bg-accent/10 text-accent" : "text-ink-secondary",
-                    )}
-                  >
-                    {isViewer && (
-                      <span className="mb-1.5 inline-block rounded-full bg-accent px-1.5 py-px text-[9px] font-semibold uppercase tracking-wider text-on-accent">
-                        you
-                      </span>
-                    )}
-                    <span className="block whitespace-nowrap [writing-mode:vertical-rl] rotate-180 mx-auto h-24 leading-none">
-                      {roleLabel(r)}
-                    </span>
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line-soft">
-            {MATRIX_CABINETS.map((c) => (
-              <tr key={c.key}>
-                <th
-                  scope="row"
-                  className="sticky left-0 z-10 bg-surface px-4 py-2 text-left font-medium text-ink whitespace-nowrap"
-                >
-                  {c.label}
-                </th>
-                {MATRIX_ROLES.map((r) => {
-                  const k = cellKey(c.key, r);
-                  const on = state.get(k) ?? false;
-                  const def = defaultAccess(c.key, r);
-                  const overridden = on !== def;
-                  return (
-                    <td
-                      key={r}
-                      className={cn(
-                        "px-3 py-2 text-center",
-                        viewerRoleSet.has(r) && "bg-accent/5",
-                      )}
-                    >
-                      <button
-                        type="button"
-                        aria-pressed={on}
-                        aria-label={`${c.label} · ${roleLabel(r)} · ${on ? "can access" : "no access"}`}
-                        disabled={readOnly || pending}
-                        onClick={() => toggle(c.key, r)}
-                        className={cn(
-                          "inline-flex h-6 w-6 items-center justify-center rounded-sm border transition-colors",
-                          on
-                            ? "border-success/40 bg-success/15 text-success"
-                            : "border-line-soft bg-canvas text-transparent hover:bg-muted/40",
-                          overridden && "ring-2 ring-warning/50",
-                          (readOnly || pending) && "opacity-60 cursor-not-allowed",
-                        )}
-                      >
-                        <Check className="h-4 w-4" />
-                      </button>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-secondary">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-flex h-4 w-4 items-center justify-center rounded-sm border border-success/40 bg-success/15 text-success">
-            <Check className="h-3 w-3" />
-          </span>
-          Visible — role sees the cabinet
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-4 w-4 rounded-sm border border-line-soft bg-canvas" />
-          Hidden — cabinet is gated off
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-4 w-4 rounded-sm border border-line-soft bg-canvas ring-2 ring-warning/50" />
-          Differs from the built-in default
-        </span>
-        {viewerRoles.length > 0 && (
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-4 w-4 rounded-sm bg-accent/10 border border-accent/30" />
-            Your role&apos;s column
-          </span>
-        )}
-      </div>
-
-      <p className="text-xs text-ink-tertiary leading-relaxed">
-        A checked cell means the role can <strong>see</strong> that cabinet (its
-        read access) — the same rule that filters the sidebar and gates each
-        cabinet route. Super admin always has full access and is not shown.
-        Saving stores only the cells that deviate from the defaults.
-      </p>
+      </WorkCard>
     </div>
   );
 }

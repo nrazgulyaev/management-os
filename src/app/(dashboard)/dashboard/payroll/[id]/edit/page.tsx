@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { WorkHead } from "@/components/dashboard/work-page";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { listVillas } from "@/features/villas/services";
 import { listProjects } from "@/features/projects/services";
@@ -28,28 +28,15 @@ export default async function EditStaffPage({ params }: { params: Promise<{ id: 
   if (!member) notFound();
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/finance">Finance</Link> /{" "}
-            <Link href="/dashboard/payroll">Payroll</Link> /{" "}
-            <span>{member.fullName}</span>
-          </div>
-          <h1>Edit staff member</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Update the rate or allocation. Changes apply to the next payroll run;
-            already-posted runs are unchanged.
-          </p>
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/payroll", label: "Payroll" }} title={member.fullName} lead="Changes count from the next payroll. Months that are already posted stay as they are." />
       <DbStatusNotice />
       <StaffForm
         mode="edit"
         action={updateStaffAction}
         cancelHref="/dashboard/payroll"
         orgStatutoryEnabled={settings?.statutoryEnabled ?? false}
-        villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }))}
+        villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode}, ${v.projectName}` }))}
         projects={projects.map((p) => ({ id: p.id, label: p.name }))}
         defaults={{
           id: member.id,

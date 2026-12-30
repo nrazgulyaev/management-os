@@ -269,9 +269,11 @@ function FieldRow<T extends Record<string, unknown>>({
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-err` : field.helper ? `${id}-helper` : undefined}
         >
-          <option value="" disabled>
-            {field.placeholder ?? "Select…"}
-          </option>
+          {!field.options?.some((o) => o.value === "") && (
+            <option value="" disabled>
+              {field.placeholder ?? "Select…"}
+            </option>
+          )}
           {field.options?.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}

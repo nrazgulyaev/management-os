@@ -6,6 +6,7 @@ import {
   listPricingRuleSets,
 } from "@/features/dynamic-pricing/services";
 import { listVillas } from "@/features/villas/services";
+import { rulePlaces } from "@/features/dynamic-pricing/rule-places";
 import { RuleSetAddButton } from "@/components/dynamic-pricing/rule-set-add-button";
 
 export const metadata = { title: "Price rules" };
@@ -17,6 +18,7 @@ export default async function RuleSetsPage() {
     countPricingRulesPerSet(),
     listVillas().catch(() => []),
   ]);
+  const places = rulePlaces(villas);
   const active = sets.filter((rs) => rs.status === "active").length;
 
   /* ---- villas covered (scope-based; engine precedence is villa > project > global) ---- */
@@ -46,10 +48,10 @@ export default async function RuleSetsPage() {
         crumb={{ href: "/dashboard/pricing", label: "Prices" }}
         title="Price rules"
         lead="A villa's own rules come first, then its project's, then the ones for all villas."
-        actions={sets.length > 0 && <RuleSetAddButton />}
+        actions={sets.length > 0 && <RuleSetAddButton {...places} />}
       />
       {sets.length === 0 ? (
-        <WorkEmpty photo="bali-coast" title="No price rules yet" actions={<RuleSetAddButton />}>
+        <WorkEmpty photo="bali-coast" title="No price rules yet" actions={<RuleSetAddButton {...places} />}>
           Set a base price once, then say how it changes: weekends, busy weeks, last days before arrival.
         </WorkEmpty>
       ) : (
@@ -62,9 +64,7 @@ export default async function RuleSetsPage() {
                 <li key={rs.id} data-past={rs.status !== "active" || undefined}>
                   <div className="who">
                     <Link href={`/dashboard/pricing/rule-sets/${rs.id}`}>{rs.name}</Link>
-                    <small>
-                      {rs.ruleSetCode}, order {rs.priority}
-                    </small>
+                    <small>{rs.scopeType === "global" ? "For all villas" : rs.scopeType === "project" ? "For one project" : "For one villa"}</small>
                   </div>
                   <div className="when">
                     <b>{cov.main}</b>

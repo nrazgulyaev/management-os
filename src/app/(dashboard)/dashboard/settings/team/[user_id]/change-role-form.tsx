@@ -1,118 +1,76 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Field } from "@/components/admin/form-shell";
+import { Button } from "@/components/ui/button";
 import { updateUserRoleAction } from "@/features/team/actions";
-import {
-  ROLE_DESCRIPTIONS,
-} from "@/features/team/role-descriptions";
-import {
-  VALID_CABINET_ROLES,
-  type CabinetRoleKey,
-} from "@/features/team/role-keys";
+import { ROLE_DESCRIPTIONS } from "@/features/team/role-descriptions";
+import { VALID_CABINET_ROLES, type CabinetRoleKey } from "@/features/team/role-keys";
 
-interface Props {
-  userId: string;
-  userEmail: string;
-  currentRoleKey: string | null;
-}
-
-export function ChangeRoleForm({ userId, userEmail, currentRoleKey }: Props) {
+/** The one role in Development OS. A new one replaces the old one. */
+export function ChangeRoleForm({ userId, userName, currentRoleKey, canManage }: { userId: string; userName: string; currentRoleKey: string | null; canManage: boolean }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [selectedRole, setSelectedRole] = useState<CabinetRoleKey>(
-    (currentRoleKey as CabinetRoleKey) ?? "marketing_staff",
-  );
-  const selectedDesc = ROLE_DESCRIPTIONS[selectedRole];
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const [selectedRole, setSelectedRole] = useState<CabinetRoleKey | "">((currentRoleKey as CabinetRoleKey) ?? "");
+  const [reason, setReason] = useState("");
+  const selectedDesc = selectedRole ? ROLE_DESCRIPTIONS[selectedRole] : null;
 
-  function submit(formData: FormData) {
-    setError(null);
-    setSuccess(null);
-    const reason = String(formData.get("reason") ?? "").trim();
+  if (!canManage) {
+    return <p className="case-none">{currentRoleKey ? ROLE_DESCRIPTIONS[currentRoleKey as CabinetRoleKey]?.label : "No role there."}</p>;
+  }
+
+  function submit() {
+    if (!selectedRole) return;
     startTransition(async () => {
-      const result = await updateUserRoleAction({
-        userId,
-        newRoleKey: selectedRole,
-        scope: "company_wide",
-        reason: reason || undefined,
-      });
+      const result = await updateUserRoleAction({ userId, newRoleKey: selectedRole, scope: "company_wide", reason: reason.trim() || undefined });
       if (!result.ok) {
-        setError(result.error);
+        setSaid({ ok: false, text: result.error });
         return;
       }
-      setSuccess(
-        result.previousRoleKey === result.newRoleKey
-          ? `${userEmail} already has the ${selectedDesc.label} role — no change.`
-          : `${userEmail} is now ${selectedDesc.label}.`,
-      );
+      setReason("");
+      setSaid({ ok: true, text: `${userName} is now ${ROLE_DESCRIPTIONS[selectedRole].label} in Development OS.` });
+      router.refresh();
     });
   }
 
   return (
-    <form action={submit} className="space-y-4 max-w-2xl">
-      <div>
-        <label className="block text-sm">
-          <span className="text-ink-secondary">New role</span>
-          <select
-            value={selectedRole}
-            onChange={(e) => setSelectedRole(e.target.value as CabinetRoleKey)}
-            className="mt-1 w-full rounded border border-line-soft bg-canvas px-3 py-2 text-sm"
-          >
+    <form action={submit} className="sheet-form">
+      <div className="sheet-row">
+        <Field label="Role">
+          <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value as CabinetRoleKey)}>
+            <option value="" disabled>
+              No role there
+            </option>
             {VALID_CABINET_ROLES.map((r) => (
               <option key={r} value={r}>
                 {ROLE_DESCRIPTIONS[r].label}
               </option>
             ))}
           </select>
-        </label>
+        </Field>
+        <Field label="Why it changes" hint="Stays in the history. You can leave it empty.">
+          <input type="text" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
       </div>
-
-      <div className="rounded border border-line-soft bg-muted/20 p-4 text-sm">
-        <p className="font-medium">{selectedDesc.label}</p>
-        <p className="mt-1 text-xs text-ink-secondary">{selectedDesc.blurb}</p>
-        <ul className="mt-3 space-y-1 text-xs text-ink-secondary list-disc list-inside">
+      {selectedDesc && (
+        <ul className="set-ticks">
           {selectedDesc.highlights.map((h) => (
             <li key={h}>{h}</li>
           ))}
         </ul>
+      )}
+      {said && (
+        <p className={said.ok ? "sheet-note" : "sheet-problem"} role={said.ok ? "status" : "alert"}>
+          {said.text}
+        </p>
+      )}
+      <div className="sheet-foot">
+        <Button type="submit" variant="secondary" disabled={pending || !selectedRole || selectedRole === currentRoleKey}>
+          {pending ? "Saving…" : currentRoleKey ? "Change role" : "Give role"}
+        </Button>
       </div>
-
-      <div>
-        <label className="block text-sm">
-          <span className="text-ink-secondary">Reason (optional)</span>
-          <input
-            type="text"
-            name="reason"
-            maxLength={500}
-            className="mt-1 w-full rounded border border-line-soft bg-canvas px-3 py-2 text-sm"
-            placeholder="e.g. promotion to admin · project handoff"
-          />
-        </label>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex items-center rounded-full bg-accent px-4 py-2 text-sm font-medium text-ink-inverse hover:bg-accent/90 disabled:opacity-60"
-        >
-          {pending ? "Updating…" : "Save role change"}
-        </button>
-        {error && (
-          <p className="text-xs text-danger" role="alert">
-            {error}
-          </p>
-        )}
-        {success && (
-          <p className="text-xs text-success" role="status">
-            {success}
-          </p>
-        )}
-      </div>
-
-      <p className="text-xs text-ink-tertiary">
-        The new role replaces the current one. The old one stays in the history below.
-      </p>
     </form>
   );
 }

@@ -1303,5 +1303,5 @@ export async function ownerInviteLinkAction(ownerId: string): Promise<{ ok: true
     .orderBy(desc(teamInvitations.expiresAt))
     .limit(1);
   if (!row || row.expiresAt < new Date()) return { ok: false, error: "The invitation has expired. Take it back under Manage access and invite again." };
-  return { ok: true, acceptUrl: inviteUrl(row.token), email: row.email };
+  return { ok: true, acceptUrl: await inviteUrl(row.token, "owner"), email: row.email };
 }

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Field, inputCls } from "@/components/admin/form-shell";
+import { Field } from "@/components/admin/form-shell";
 import {
   removeBrandingLogoAction,
   saveBrandingAction,
@@ -11,7 +11,6 @@ import {
 } from "@/features/branding/branding-actions";
 import {
   accentCssVars,
-  contrastRatio,
   ensureAccessibleAccent,
   footerLines,
   normalizeHex,
@@ -86,101 +85,111 @@ export function BrandingForm({ initial, canEdit }: { initial: BrandRow; canEdit:
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6">
-      <div className="flex flex-col gap-4">
-        <Field label="Display name" hint="Shown to investors, buyers, owners and guests instead of Arconique.">
-          <input className={inputCls} value={v.displayName} disabled={!canEdit} maxLength={60}
-            onChange={(e) => set("displayName", e.target.value)} placeholder="Your company" />
-          {errors.displayName && <p className="text-xs text-danger mt-1">{errors.displayName}</p>}
-        </Field>
-        <Field label="Accent colour" hint="Hex like #0e3b2e. Colours too light for readable text are darkened automatically (WCAG AA).">
-          <div className="flex items-center gap-3">
-            <input type="color" aria-label="Pick accent colour" disabled={!canEdit}
-              value={typed ?? "#0e3b2e"} onChange={(e) => set("accentHex", e.target.value)}
-              className="h-9 w-12 rounded border border-line-soft bg-transparent" />
-            <input className={inputCls} value={v.accentHex} disabled={!canEdit} maxLength={7}
-              onChange={(e) => set("accentHex", e.target.value)} placeholder="#0e3b2e" />
-          </div>
-          {errors.accentHex && <p className="text-xs text-danger mt-1">{errors.accentHex}</p>}
-          {accent && (
-            <p className="text-xs text-ink-3 mt-1">
-              {accent.adjusted
-                ? `Too light for white text; will be saved as ${accent.hex} (contrast ${accent.ratio.toFixed(1)}:1).`
-                : `Contrast with white ${contrastRatio(accent.hex, "#ffffff").toFixed(1)}:1 — passes WCAG AA.`}
-            </p>
-          )}
-        </Field>
-        <Field label="Logo" hint="PNG, JPEG or WebP, up to 2 MB. PDFs embed PNG/JPEG logos only; a WebP logo shows as the display name in PDFs.">
-          <div className="flex items-center gap-3">
-            {initial.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- org-supplied public asset URL
-              <img src={initial.logoUrl} alt="Current logo" className="h-10 w-auto max-w-[160px] object-contain border border-line-soft rounded p-1" />
-            ) : (
-              <span className="text-xs text-ink-3">No logo uploaded.</span>
-            )}
-            {canEdit && (
-              <>
-                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} disabled={busy} className="text-xs" />
-                {initial.logoUrl && (
-                  <Button type="button" variant="secondary" size="sm" onClick={removeLogo} disabled={busy}>
-                    Remove
-                  </Button>
-                )}
-              </>
-            )}
-          </div>
-        </Field>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Support email">
-            <input className={inputCls} value={v.supportEmail} disabled={!canEdit} onChange={(e) => set("supportEmail", e.target.value)} placeholder="support@company.com" />
-            {errors.supportEmail && <p className="text-xs text-danger mt-1">{errors.supportEmail}</p>}
+    <div className="brand-cols">
+      <form
+        className="sheet-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <fieldset disabled={!canEdit} className="contents">
+          <Field label="Company name" hint="Guests, owners, buyers and investors see it instead of Arconique." error={errors.displayName}>
+            <input type="text" value={v.displayName} maxLength={60} onChange={(e) => set("displayName", e.target.value)} placeholder="Your company" />
           </Field>
-          <Field label="Support phone">
-            <input className={inputCls} value={v.supportPhone} disabled={!canEdit} onChange={(e) => set("supportPhone", e.target.value)} placeholder="+62 ..." />
-            {errors.supportPhone && <p className="text-xs text-danger mt-1">{errors.supportPhone}</p>}
+          <div className="brand-logo">
+            <span className="shot">
+              {initial.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- org-supplied public asset URL
+                <img src={initial.logoUrl} alt="Your logo" />
+              ) : (
+                "No logo yet"
+              )}
+            </span>
+            <div>
+              <b>Logo</b>
+              <small>PNG, JPEG or WebP up to 2 MB. In PDF statements a WebP logo is replaced by the company name.</small>
+              {canEdit && (
+                <span>
+                  <label className="btn btn-secondary">
+                    {initial.logoUrl ? "Change logo" : "Upload logo"}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} disabled={busy} className="sr-only" />
+                  </label>
+                  {initial.logoUrl && (
+                    <Button type="button" variant="ghost" onClick={removeLogo} disabled={busy}>
+                      Remove
+                    </Button>
+                  )}
+                </span>
+              )}
+            </div>
+          </div>
+          <Field
+            label="Colour of buttons and links"
+            error={errors.accentHex}
+            hint={accent?.adjusted ? `White text is hard to read on this colour, so it will be saved a little darker: ${accent.hex}.` : accent ? "White text is easy to read on it." : "Leave empty to keep ours."}
+          >
+            <span className="brand-colour">
+              <input type="color" aria-label="Pick a colour" value={typed ?? "#0e3b2e"} onChange={(e) => set("accentHex", e.target.value)} />
+              <input type="text" aria-label="Colour code" value={v.accentHex} maxLength={7} onChange={(e) => set("accentHex", e.target.value)} placeholder="#0e3b2e" />
+            </span>
           </Field>
-        </div>
-        <Field label="Footer legal name" hint="e.g. PT Paradise Villas. Shown in emails, PDFs and portal footers.">
-          <input className={inputCls} value={v.legalName} disabled={!canEdit} maxLength={120} onChange={(e) => set("legalName", e.target.value)} />
-          {errors.legalName && <p className="text-xs text-danger mt-1">{errors.legalName}</p>}
-        </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={v.showPoweredBy} disabled={!canEdit} onChange={(e) => set("showPoweredBy", e.target.checked)} />
-          Show “Powered by Arconique” in footers
-        </label>
+          <div className="sheet-row">
+            <Field label="Email for questions" error={errors.supportEmail}>
+              <input type="text" value={v.supportEmail} onChange={(e) => set("supportEmail", e.target.value)} placeholder="help@company.com" />
+            </Field>
+            <Field label="Phone for questions" error={errors.supportPhone}>
+              <input type="text" value={v.supportPhone} onChange={(e) => set("supportPhone", e.target.value)} placeholder="+62" />
+            </Field>
+          </div>
+          <Field label="Legal name" hint="At the bottom of emails, PDF statements and cabinets. For example: PT Paradise Villas." error={errors.legalName}>
+            <input type="text" value={v.legalName} maxLength={120} onChange={(e) => set("legalName", e.target.value)} />
+          </Field>
+          <label className="sheet-switch">
+            <input type="checkbox" checked={v.showPoweredBy} onChange={(e) => set("showPoweredBy", e.target.checked)} />
+            <span>
+              <b>Keep the line &ldquo;Powered by Arconique&rdquo;</b>
+              <small>A small line at the very bottom.</small>
+            </span>
+          </label>
+        </fieldset>
         {msg && (
-          <p role="status" className={`text-sm ${msg.ok ? "text-ok" : "text-danger"}`}>{msg.text}</p>
+          <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "sheet-note" : "sheet-problem"}>
+            {msg.text}
+          </p>
         )}
         {canEdit ? (
-          <div><Button type="button" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save branding"}</Button></div>
+          <div className="sheet-foot">
+            <Button type="submit" disabled={busy}>
+              {busy ? "Saving…" : "Save branding"}
+            </Button>
+          </div>
         ) : (
-          <p className="text-xs text-ink-3">Only company admins and directors can change branding.</p>
+          <p className="sheet-note">Only an administrator or a director can change this.</p>
         )}
-      </div>
+      </form>
 
-      <div>
-        <div className="label mb-2">Preview (external surfaces)</div>
-        <div className="rounded-lg border border-line-soft p-4 bg-canvas" style={vars}>
-          <div className="flex items-center gap-2 mb-3">
+      <aside className="brand-look" aria-label="How it looks" style={vars}>
+        <small>How it looks</small>
+        <div>
+          <header>
             {initial.logoUrl && (
               // eslint-disable-next-line @next/next/no-img-element -- org-supplied public asset URL
-              <img src={initial.logoUrl} alt="" className="h-7 w-auto max-w-[110px] object-contain" />
+              <img src={initial.logoUrl} alt="" />
             )}
-            <span className="font-medium text-ink">{preview.displayName}</span>
-          </div>
-          <button type="button" tabIndex={-1} className="rounded px-3 py-1.5 text-sm" style={{ background: "var(--accent, #0e3b2e)", color: "var(--accent-contrast, #fff)" }}>
-            Primary action
-          </button>
-          <div className="mt-3 text-sm" style={{ color: "var(--accent, #0e3b2e)" }}>Link text</div>
-          <div className="mt-4 pt-3 border-t border-line-soft text-[11px] text-ink-3">
-            {footerLines(preview).map((l) => (<div key={l}>{l}</div>))}
-          </div>
+            <b>{preview.displayName}</b>
+          </header>
+          <p>Your villa is ready. Check-in is from 15:00.</p>
+          <span className="go">Open my stay</span>
+          <span className="link">Ask a question</span>
+          <footer>
+            {footerLines(preview).map((l) => (
+              <span key={l}>{l}</span>
+            ))}
+          </footer>
         </div>
-        <p className="text-xs text-ink-3 mt-2">
-          Applies to investor, buyer and owner portals, the guest stay app, outgoing emails and PDF statements.
-          Management OS and Development OS themselves are not rebranded.
-        </p>
-      </div>
+        <p>Used in the cabinets of guests, owners, buyers and investors, in emails and PDF statements. Your own working system keeps its look.</p>
+      </aside>
     </div>
   );
 }

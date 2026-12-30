@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { WorkHead } from "@/components/dashboard/work-page";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { listVillas } from "@/features/villas/services";
 import { listProjects } from "@/features/projects/services";
@@ -16,28 +16,15 @@ export default async function NewStaffPage() {
     getOrgPayrollSettings(),
   ]);
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/finance">Finance</Link> /{" "}
-            <Link href="/dashboard/payroll">Payroll</Link> /{" "}
-            <span>Add staff</span>
-          </div>
-          <h1>Add staff member</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Record who costs what + how their cost should be allocated. Payroll
-            runs turn this into expense lines.
-          </p>
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/payroll", label: "Payroll" }} title="Add a person" lead="Who they are, how they are paid and who carries the cost." />
       <DbStatusNotice />
       <StaffForm
         mode="create"
         action={createStaffAction}
         cancelHref="/dashboard/payroll"
         orgStatutoryEnabled={settings?.statutoryEnabled ?? false}
-        villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }))}
+        villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode}, ${v.projectName}` }))}
         projects={projects.map((p) => ({ id: p.id, label: p.name }))}
       />
     </div>

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Field, FormShell, inputCls, selectCls, textareaCls } from "@/components/admin/form-shell";
+import { Field } from "@/components/admin/form-shell";
+import { WorkCard } from "@/components/dashboard/work-page";
 import { SubmitButton } from "@/components/admin/submit-button";
-import { Button } from "@/components/ui/button";
 import { MoneyInput } from "@/components/finance/money-input";
 import { useModalOrRouteForm } from "@/lib/forms/use-modal-or-route-form";
 import { THR_HOLIDAY_NAMES } from "@/features/payroll/thr-pure";
@@ -56,14 +56,14 @@ export interface StaffFormProps {
 }
 
 const PTKP_OPTIONS: { value: PtkpStatus; label: string }[] = [
-  { value: "TK/0", label: "TK/0 — single, 0 dependents (TER A)" },
-  { value: "TK/1", label: "TK/1 — single, 1 dependent (TER A)" },
-  { value: "TK/2", label: "TK/2 — single, 2 dependents (TER B)" },
-  { value: "TK/3", label: "TK/3 — single, 3 dependents (TER B)" },
-  { value: "K/0", label: "K/0 — married, 0 dependents (TER A)" },
-  { value: "K/1", label: "K/1 — married, 1 dependent (TER B)" },
-  { value: "K/2", label: "K/2 — married, 2 dependents (TER B)" },
-  { value: "K/3", label: "K/3 — married, 3 dependents (TER C)" },
+  { value: "TK/0", label: "TK/0: single, no dependents" },
+  { value: "TK/1", label: "TK/1: single, 1 dependent" },
+  { value: "TK/2", label: "TK/2: single, 2 dependents" },
+  { value: "TK/3", label: "TK/3: single, 3 dependents" },
+  { value: "K/0", label: "K/0: married, no dependents" },
+  { value: "K/1", label: "K/1: married, 1 dependent" },
+  { value: "K/2", label: "K/2: married, 2 dependents" },
+  { value: "K/3", label: "K/3: married, 3 dependents" },
 ];
 
 /** Preset role list from STAFF-COST-MODEL.md with sensible default comp_mode + bearer. */
@@ -90,16 +90,33 @@ const ROLE_PRESETS: RolePreset[] = [
   { role: "IT / network", compMode: "per_service", costBearer: "management" },
 ];
 
-const COMP_MODE_LABEL: Record<CompMode, string> = {
-  salaried: "Salaried — flat monthly amount",
-  per_villa_fixed: "Per villa (fixed) — rate × number of assigned villas",
-  per_service: "Per service — ad-hoc, not in the monthly run",
-};
-const COST_BEARER_LABEL: Record<CostBearer, string> = {
-  owner: "Owner — itemised on the owner statement at cost",
-  management: "Management — absorbed by the company P&L",
-  shared_pool: "Shared pool — split across the complex's owners",
-};
+const COMP_MODES: { value: CompMode; label: string; hint: string }[] = [
+  { value: "salaried", label: "Monthly salary", hint: "The same amount every month" },
+  { value: "per_villa_fixed", label: "By villa", hint: "A fixed amount for each villa they look after" },
+  { value: "per_service", label: "By job", hint: "Paid for each job, not in the monthly payroll" },
+];
+const COST_BEARERS: { value: CostBearer; label: string; hint: string }[] = [
+  { value: "owner", label: "Villa owner", hint: "Shown on the owner's statement at cost" },
+  { value: "management", label: "Our company", hint: "Our own expense, owners do not see it" },
+  { value: "shared_pool", label: "All owners together", hint: "Split between the owners of the complex" },
+];
+
+function Choice<T extends string>({ name, legend, value, options, onChange }: { name: string; legend: string; value: T; options: { value: T; label: string; hint: string }[]; onChange: (v: T) => void }) {
+  return (
+    <fieldset className="pick-one">
+      <legend>{legend}</legend>
+      {options.map((o) => (
+        <label key={o.value}>
+          <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
+          <span>
+            <b>{o.label}</b>
+            <small>{o.hint}</small>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
 export function StaffForm({
   mode,
@@ -131,47 +148,21 @@ export function StaffForm({
   }
 
   return (
-    <form action={submitAction}>
-      {mode === "edit" && defaults?.id ? (
-        <input type="hidden" name="id" value={defaults.id} />
-      ) : null}
-      <FormShell
-        title={mode === "edit" ? "Edit staff member" : "Add staff member"}
-        footer={
-          <>
-            <Button asChild variant="ghost">
-              <Link href={cancelHref}>Cancel</Link>
-            </Button>
-            <SubmitButton>{mode === "edit" ? "Save changes" : "Add staff"}</SubmitButton>
-          </>
-        }
-      >
-        {state && !state.ok && (
-          <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
-            {state.error}
-          </div>
-        )}
+    <form action={submitAction} className="sheet-form">
+      {mode === "edit" && defaults?.id ? <input type="hidden" name="id" value={defaults.id} /> : null}
+      {state && !state.ok && (
+        <p className="sheet-problem" role="alert">
+          {state.error}
+        </p>
+      )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <WorkCard title="Person">
+        <div className="sheet-row">
           <Field label="Full name" required error={errs.fullName?.[0]}>
-            <input
-              name="fullName"
-              required
-              defaultValue={defaults?.fullName ?? ""}
-              className={inputCls}
-              placeholder="e.g. Putu Adi"
-            />
+            <input name="fullName" required defaultValue={defaults?.fullName ?? ""} placeholder="Putu Adi" />
           </Field>
-          <Field label="Role" required error={errs.roleLabel?.[0]} hint="Pick a preset to default comp mode + bearer (editable).">
-            <input
-              name="roleLabel"
-              required
-              list="role-suggestions"
-              defaultValue={defaults?.roleLabel ?? ""}
-              onChange={(e) => applyPreset(e.target.value)}
-              className={inputCls}
-              placeholder="Housekeeper / cleaner"
-            />
+          <Field label="Role" required error={errs.roleLabel?.[0]} hint="Pick one from the list to fill in the usual way of paying.">
+            <input name="roleLabel" required list="role-suggestions" defaultValue={defaults?.roleLabel ?? ""} onChange={(e) => applyPreset(e.target.value)} placeholder="Housekeeper / cleaner" />
             <datalist id="role-suggestions">
               {ROLE_PRESETS.map((p) => (
                 <option key={p.role} value={p.role} />
@@ -179,79 +170,51 @@ export function StaffForm({
             </datalist>
           </Field>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <Field
-            label="Compensation mode"
-            required
-            error={errs.compMode?.[0]}
-            hint="How the monthly cost is computed."
-          >
-            <select
-              name="compMode"
-              value={compMode}
-              onChange={(e) => setCompMode(e.target.value as CompMode)}
-              className={selectCls}
-            >
-              {(Object.keys(COMP_MODE_LABEL) as CompMode[]).map((m) => (
-                <option key={m} value={m}>
-                  {COMP_MODE_LABEL[m]}
-                </option>
-              ))}
-            </select>
+        <div className="sheet-row">
+          <Field label="First day" error={errs.hiredOn?.[0]} hint="The first month is paid by days worked.">
+            <input type="date" name="hiredOn" defaultValue={defaults?.hiredOn ?? ""} />
           </Field>
-          <Field
-            label="Cost bearer"
-            required
-            error={errs.costBearer?.[0]}
-            hint="Who actually pays — independent of which villa it's attributed to."
-          >
-            <select
-              name="costBearer"
-              value={costBearer}
-              onChange={(e) => setCostBearer(e.target.value as CostBearer)}
-              className={selectCls}
-            >
-              {(Object.keys(COST_BEARER_LABEL) as CostBearer[]).map((b) => (
-                <option key={b} value={b}>
-                  {COST_BEARER_LABEL[b]}
-                </option>
-              ))}
-            </select>
+          <Field label="Last day" error={errs.endedOn?.[0]} hint="Leave empty while they work here.">
+            <input type="date" name="endedOn" defaultValue={defaults?.endedOn ?? ""} />
           </Field>
+          {mode === "edit" && (
+            <Field label="In the payroll">
+              <select name="active" defaultValue={defaults?.active === false ? "false" : "true"}>
+                <option value="true">Yes, paid every month</option>
+                <option value="false">No, skipped</option>
+              </select>
+            </Field>
+          )}
         </div>
+      </WorkCard>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <WorkCard title="Pay">
+        <Choice name="compMode" legend="How they are paid" value={compMode} options={COMP_MODES} onChange={setCompMode} />
+        {errs.compMode?.[0] && <p className="sheet-problem">{errs.compMode[0]}</p>}
+        <div className="sheet-row">
           {compMode === "per_villa_fixed" ? (
             <MoneyInput
-              label="Per-villa rate"
+              key="villa"
+              label="For one villa, each month"
               name="perVillaRateMinor"
               currency={currency}
               defaultValue={defaults?.perVillaRateMinor ?? null}
               error={errs.perVillaRateMinor?.[0]}
-              hint="Charged once per assigned villa (× weight)."
+              hint="Counted for every villa chosen below."
             />
           ) : (
             <MoneyInput
-              label="Monthly rate"
+              key="month"
+              label={compMode === "per_service" ? "Usual price (optional)" : "Salary a month, before deductions"}
               name="monthlyRateMinor"
               currency={currency}
               defaultValue={defaults?.monthlyRateMinor ?? null}
               error={errs.monthlyRateMinor?.[0]}
-              hint={
-                compMode === "per_service"
-                  ? "Optional reference rate — per-service staff are not posted in the monthly run."
-                  : "What this person costs per month (gross)."
-              }
+              hint={compMode === "per_service" ? "For reference only, it is not paid automatically." : undefined}
             />
           )}
           <Field label="Currency" required error={errs.currency?.[0]}>
-            <select
-              name="currency"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              className={selectCls}
-            >
+            <select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
               {["IDR", "USD", "EUR", "GBP", "AUD", "SGD"].map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -259,113 +222,86 @@ export function StaffForm({
               ))}
             </select>
           </Field>
-        </div>
-
-        {/* Effective-dating — drives mid-month proration in the run. */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <Field
-            label="Hired on"
-            error={errs.hiredOn?.[0]}
-            hint="Optional. Prorates the first month by active days."
-          >
-            <input
-              type="date"
-              name="hiredOn"
-              defaultValue={defaults?.hiredOn ?? ""}
-              className={inputCls}
-            />
-          </Field>
-          <Field
-            label="Ended on"
-            error={errs.endedOn?.[0]}
-            hint="Optional. Prorates the last month; nothing posts after this."
-          >
-            <input
-              type="date"
-              name="endedOn"
-              defaultValue={defaults?.endedOn ?? ""}
-              className={inputCls}
-            />
-          </Field>
-          <Field
-            label="Rate effective from"
-            error={errs.rateEffectiveFrom?.[0]}
-            hint="Optional reference only — not used in the proration math."
-          >
-            <input
-              type="date"
-              name="rateEffectiveFrom"
-              defaultValue={defaults?.rateEffectiveFrom ?? ""}
-              className={inputCls}
-            />
+          <Field label="This pay is valid from" error={errs.rateEffectiveFrom?.[0]} hint="A note for you, it does not change the payroll.">
+            <input type="date" name="rateEffectiveFrom" defaultValue={defaults?.rateEffectiveFrom ?? ""} />
           </Field>
         </div>
+        <Choice name="costBearer" legend="Who pays for them" value={costBearer} options={COST_BEARERS} onChange={setCostBearer} />
+        {errs.costBearer?.[0] && <p className="sheet-problem">{errs.costBearer[0]}</p>}
+      </WorkCard>
 
-        {/* Indonesian statutory (BPJS / PPh21). */}
-        {compMode !== "per_service" && (
-          <div className="rounded-lg border border-line bg-surface-2/40 p-4 flex flex-col gap-4">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <div className="text-[13px] font-medium text-ink">
-                  Indonesian statutory (BPJS &amp; PPh21)
-                </div>
-                <p className="text-[12px] text-ink-3 mt-1 max-w-[560px] m-0">
-                  When enabled, payroll posts the <em>total employer cost</em> (gross + employer
-                  BPJS) for this person, and records a payslip with the employee BPJS + PPh21
-                  withholdings. Rates/caps are configurable org defaults (2026 figures); the December
-                  annual reconciliation is out of scope.
-                </p>
-              </div>
-            </div>
-            {!orgStatutoryEnabled && (
-              <div className="rounded-md border border-warn/30 bg-warn-weak/30 px-3 py-2 text-[12px] text-ink-2">
-                Your org has not turned on statutory yet. Enable it in{" "}
-                <Link href="/dashboard/payroll/settings" className="underline">
-                  Payroll settings
-                </Link>{" "}
-                for BPJS/PPh21 to actually compute on runs.
-              </div>
-            )}
-            <label className="flex items-center gap-2.5 text-[13px] text-ink cursor-pointer">
-              <input
-                type="checkbox"
-                name="statutoryEnabled"
-                value="true"
-                checked={statutoryEnabled}
-                onChange={(e) => setStatutoryEnabled(e.target.checked)}
-                className="h-4 w-4 accent-terra"
-              />
-              Enable BPJS / PPh21 for this staff member
-            </label>
-            {statutoryEnabled && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <Field label="BPJS programmes" hint="Pension may be left out for small companies and people past pension age.">
-                  <div className="flex flex-wrap gap-x-5 gap-y-1">
-                    {(
-                      [
-                        ["bpjsHealth", "Health", defaults?.bpjsHealth],
-                        ["bpjsWork", "Work and old age", defaults?.bpjsWork],
-                        ["bpjsPension", "Pension", defaults?.bpjsPension],
-                      ] as const
-                    ).map(([name, label, on]) => (
-                      <label key={name} className="flex items-center gap-2.5 text-[13px] text-ink h-[38px] cursor-pointer">
-                        <input type="checkbox" name={name} value="true" defaultChecked={on ?? true} className="h-4 w-4 accent-terra" />
-                        {label}
-                      </label>
-                    ))}
-                  </div>
-                </Field>
-                <Field
-                  label="PTKP status"
-                  error={errs.ptkpStatus?.[0]}
-                  hint="Marital + dependents at year start — picks the PPh21 TER category."
-                >
-                  <select
-                    name="ptkpStatus"
-                    defaultValue={defaults?.ptkpStatus ?? ""}
-                    className={selectCls}
-                  >
-                    <option value="">— Choose PTKP status —</option>
+      <WorkCard title="Where they work" note={compMode === "per_villa_fixed" ? "Add every villa they are paid for" : "The first place carries the cost"}>
+        <AssignmentEditor villas={villas} projects={projects} initial={defaults?.assignments ?? []} weightRelevant={compMode === "per_villa_fixed"} />
+        <div className={scope === "company" ? "sheet-row one" : "sheet-row"}>
+          <Field label="If no place is chosen, the cost goes to" required error={errs.allocationScope?.[0]}>
+            <select name="allocationScope" value={scope} onChange={(e) => setScope(e.target.value as typeof scope)}>
+              <option value="company">The company</option>
+              <option value="villa">One villa</option>
+              <option value="project_pool">A whole project</option>
+            </select>
+          </Field>
+          {scope === "villa" && (
+            <Field label="Villa" error={errs.villaId?.[0]}>
+              <select name="villaId" defaultValue={defaults?.villaId ?? ""}>
+                <option value="">Choose a villa</option>
+                {villas.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {scope === "project_pool" && (
+            <Field label="Project" error={errs.projectId?.[0]}>
+              <select name="projectId" defaultValue={defaults?.projectId ?? ""}>
+                <option value="">Choose a project</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+        </div>
+      </WorkCard>
+
+      {compMode !== "per_service" && (
+        <WorkCard title="Insurance, tax and THR" note="BPJS and PPh 21">
+          <label className="sheet-switch">
+            <input type="checkbox" name="statutoryEnabled" value="true" checked={statutoryEnabled} onChange={(e) => setStatutoryEnabled(e.target.checked)} />
+            <span>
+              <b>Count BPJS and income tax for this person</b>
+              <small>The payroll then takes the full cost with the company&apos;s BPJS share, and the payslip shows what is withheld.</small>
+            </span>
+          </label>
+          {statutoryEnabled && !orgStatutoryEnabled && (
+            <p className="sheet-note">
+              BPJS and tax are switched off for the whole company, so nothing is counted yet. Switch them on in <Link href="/dashboard/payroll/settings">payroll settings</Link>.
+            </p>
+          )}
+          {statutoryEnabled && (
+            <>
+              <fieldset className="pop-days">
+                <legend>BPJS programmes</legend>
+                {(
+                  [
+                    ["bpjsHealth", "Health", defaults?.bpjsHealth],
+                    ["bpjsWork", "Work and old age", defaults?.bpjsWork],
+                    ["bpjsPension", "Pension", defaults?.bpjsPension],
+                  ] as const
+                ).map(([name, label, on]) => (
+                  <label key={name}>
+                    <input type="checkbox" name={name} value="true" defaultChecked={on ?? true} />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+              <div className="sheet-row">
+                <Field label="Family status (PTKP)" error={errs.ptkpStatus?.[0]} hint="On 1 January. It sets the income tax rate.">
+                  <select name="ptkpStatus" defaultValue={defaults?.ptkpStatus ?? ""}>
+                    <option value="">Not chosen</option>
                     {PTKP_OPTIONS.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
@@ -373,112 +309,43 @@ export function StaffForm({
                     ))}
                   </select>
                 </Field>
-                <Field label="NPWP" hint="Tick if the employee has no NPWP (adds the +20% PPh21 surcharge).">
-                  <label className="flex items-center gap-2.5 text-[13px] text-ink h-[38px] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      name="noNpwp"
-                      value="true"
-                      defaultChecked={defaults?.noNpwp ?? false}
-                      className="h-4 w-4 accent-terra"
-                    />
-                    No NPWP (apply +20% surcharge)
-                  </label>
-                </Field>
+                <label className="sheet-switch">
+                  <input type="checkbox" name="noNpwp" value="true" defaultChecked={defaults?.noNpwp ?? false} />
+                  <span>
+                    <b>Has no tax number (NPWP)</b>
+                    <small>Income tax is higher then.</small>
+                  </span>
+                </label>
               </div>
-            )}
+            </>
+          )}
+          <div className="sheet-row one">
+            <Field label="Holiday allowance (THR) is paid for" error={errs.thrHoliday?.[0]} hint="The amount depends on the first day of work.">
+              <select name="thrHoliday" defaultValue={defaults?.thrHoliday ?? ""}>
+                <option value="">Not chosen</option>
+                {THR_HOLIDAYS.map((h) => (
+                  <option key={h} value={h}>
+                    {THR_HOLIDAY_NAMES[h]}
+                  </option>
+                ))}
+              </select>
+            </Field>
           </div>
-        )}
+        </WorkCard>
+      )}
 
-        {compMode !== "per_service" && (
-          <Field label="THR is paid for" error={errs.thrHoliday?.[0]} hint="The holiday this person gets the yearly allowance for. The amount depends on the start date above.">
-            <select name="thrHoliday" defaultValue={defaults?.thrHoliday ?? ""} className={selectCls}>
-              <option value="">Not chosen</option>
-              {THR_HOLIDAYS.map((h) => (
-                <option key={h} value={h}>
-                  {THR_HOLIDAY_NAMES[h]}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-
-        {/* Multi-target assignment editor */}
-        <Field
-          label="Assignments"
-          hint="Attach this person to villas and/or projects. Salaried uses the first as its single target; per-villa-fixed posts one line per assignment."
-        >
-          <AssignmentEditor
-            villas={villas}
-            projects={projects}
-            initial={defaults?.assignments ?? []}
-            weightRelevant={compMode === "per_villa_fixed"}
-          />
+      <WorkCard title="Notes">
+        <Field label="Anything worth remembering" error={errs.notes?.[0]}>
+          <textarea name="notes" defaultValue={defaults?.notes ?? ""} rows={3} placeholder="Contract terms, schedule" />
         </Field>
+      </WorkCard>
 
-        <Field
-          label="Fallback allocation scope"
-          required
-          error={errs.allocationScope?.[0]}
-          hint="Used only when there are no assignments above (single-target staff)."
-        >
-          <select
-            name="allocationScope"
-            value={scope}
-            onChange={(e) => setScope(e.target.value as typeof scope)}
-            className={selectCls}
-          >
-            <option value="company">Company-level (no specific villa/project)</option>
-            <option value="villa">Villa-specific</option>
-            <option value="project_pool">Project pool (shared across the project)</option>
-          </select>
-        </Field>
-
-        {scope === "villa" && (
-          <Field label="Fallback villa" error={errs.villaId?.[0]}>
-            <select name="villaId" defaultValue={defaults?.villaId ?? ""} className={selectCls}>
-              <option value="">— Choose a villa —</option>
-              {villas.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-
-        {scope === "project_pool" && (
-          <Field label="Fallback project" error={errs.projectId?.[0]}>
-            <select name="projectId" defaultValue={defaults?.projectId ?? ""} className={selectCls}>
-              <option value="">— Choose a project —</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-
-        {mode === "edit" && (
-          <Field label="Status">
-            <select name="active" defaultValue={defaults?.active === false ? "false" : "true"} className={selectCls}>
-              <option value="true">Active (included in payroll runs)</option>
-              <option value="false">Inactive (skipped)</option>
-            </select>
-          </Field>
-        )}
-
-        <Field label="Notes" error={errs.notes?.[0]}>
-          <textarea
-            name="notes"
-            defaultValue={defaults?.notes ?? ""}
-            className={textareaCls}
-            rows={2}
-            placeholder="Optional — contract terms, schedule, etc."
-          />
-        </Field>
-      </FormShell>
+      <div className="sheet-foot">
+        <Link href={cancelHref} className="btn btn-secondary">
+          Cancel
+        </Link>
+        <SubmitButton variant="accent">{mode === "edit" ? "Save changes" : "Add person"}</SubmitButton>
+      </div>
     </form>
   );
 }

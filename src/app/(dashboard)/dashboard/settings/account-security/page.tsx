@@ -1,70 +1,41 @@
-import { humanize } from "@/lib/display";
+/** Your own sign-in: password, two-step sign-in, other devices, and who tried to get in. */
+
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
+import { FigureStrip, StateDot, WorkCard, WorkHead, type Tone } from "@/components/dashboard/work-page";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { getCurrentAuthUser } from "@/lib/supabase/server";
 import { getMfaStatus } from "@/features/security-baseline/mfa-services";
-import {
-  listMyLoginAttempts,
-  listMySecurityEvents,
-  summarizeMyAccountSecurity,
-} from "@/features/auth/account-security-services";
-import {
-  eventTypeLabel,
-  severityTone,
-  type SecurityEventType,
-  type SecurityEventSeverity,
-} from "@/features/security-baseline/security-events-pure";
-import {
-  DisableMfaButton,
-  StartEnrolmentButton,
-} from "@/components/security/mfa-buttons";
-import {
-  ChangePasswordForm,
-  SignOutOtherSessionsButton,
-} from "@/components/settings/account-security-buttons";
+import { listMyLoginAttempts, listMySecurityEvents, summarizeMyAccountSecurity } from "@/features/auth/account-security-services";
+import { eventTypeLabel, type SecurityEventType } from "@/features/security-baseline/security-events-pure";
+import { DisableMfaButton, StartEnrolmentButton } from "@/components/security/mfa-buttons";
+import { ChangePasswordForm, SignOutOtherSessionsButton } from "@/components/settings/account-security-buttons";
+import { showDate, showMoment } from "@/lib/display";
+import { baliDate, stayDay } from "@/lib/stay-dates";
 
-export const metadata = { title: "Account security · Settings" };
+export const metadata = { title: "Your security · Settings" };
 export const dynamic = "force-dynamic";
 
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return iso.slice(0, 10);
-}
-
-function formatDateTime(iso: string | null): string {
-  if (!iso) return "—";
-  return iso.slice(0, 16).replace("T", " ");
-}
+const EVENT: Partial<Record<SecurityEventType, string>> = {
+  login_failed: "Sign-in failed",
+  login_locked: "Sign-in locked for a while",
+  login_succeeded: "Signed in",
+  mfa_enrolled: "Two-step sign-in started",
+  mfa_verified: "Code from the app accepted",
+  mfa_failed: "Wrong code from the app",
+  mfa_recovery_used: "Backup code used",
+  mfa_disabled: "Two-step sign-in switched off",
+  mfa_revoked: "Two-step sign-in removed",
+};
+const SEVERITY: Record<string, Tone> = { info: "quiet", warning: "warn", critical: "danger" };
+const WHY: Record<string, string> = { invalid_credentials: "Wrong email or password", email_locked: "Too many tries", ip_locked: "Too many tries" };
 
 export default async function AccountSecurityPage() {
   const me = await getCurrentAppUser();
-
   if (!me) {
     return (
-      <>
-        <div className="page-header">
-          <div className="left">
-            <div className="crumb">
-              <Link href="/dashboard/settings">Settings</Link> /{" "}
-              <span>Account security</span>
-            </div>
-            <h1>Account security</h1>
-            <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-              Sign in to manage your password, two-factor authentication,
-              sessions, and security audit log.
-            </p>
-          </div>
-        </div>
-        <div className="card card-pad mt-[18px]">
-          <p className="text-sm text-ink-3">
-            No signed-in user. Sign in to view this page.
-          </p>
-        </div>
-      </>
+      <div className="work">
+        <WorkHead crumb={{ href: "/dashboard/settings", label: "Settings" }} title="Your security" lead="Sign in to manage your password and two-step sign-in." />
+      </div>
     );
   }
 
@@ -75,275 +46,109 @@ export default async function AccountSecurityPage() {
     listMyLoginAttempts(me.id, 20),
     listMySecurityEvents(me.id, 20),
   ]);
-
-  const lastSignInAt =
-    (auth?.last_sign_in_at as string | null | undefined) ?? null;
-  const sessionCreatedAt = lastSignInAt;
-
-  const mfaKpiTone: "success" | "warn" | "danger" = mfa.verified
-    ? "success"
-    : mfa.pendingEnrolment
-      ? "warn"
-      : "danger";
+  const since = (auth?.last_sign_in_at as string | null | undefined) ?? null;
+  const day = (iso: string) => stayDay(baliDate(new Date(iso)));
+  // Sign-ins are in their own list, so the second list keeps only the rest.
+  const other = events.filter((e) => !["login_failed", "login_succeeded"].includes(e.eventType));
 
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/settings">Settings</Link> /{" "}
-            <span>Account security</span>
-          </div>
-          <h1>Account security</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Personal security center for {me.email}. Sign-in monitoring for the whole company is in Security (administrators only).
-          </p>
-        </div>
-        <div className="actions">
-          <Link
-            href="/dashboard/settings"
-            className="btn btn-secondary btn-sm"
-          >
-            Settings
-          </Link>
-        </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/settings", label: "Settings" }} title="Your security" lead={`Only about your own login, ${me.email}.`} />
+
+      <FigureStrip
+        lead={{
+          label: "Two-step sign-in",
+          value: mfa.verified ? "On" : mfa.pendingEnrolment ? "Half done" : "Off",
+          sub: mfa.verified ? "A password alone does not open your account" : mfa.pendingEnrolment ? "Enter one code from the app to finish" : "Anyone with your password can get in",
+        }}
+        rest={[
+          { label: "Backup codes left", value: mfa.activeRecoveryCodeCount, sub: mfa.verified ? `${mfa.usedRecoveryCodeCount} used so far` : "You get 10 when you switch it on", tone: mfa.verified && mfa.activeRecoveryCodeCount < 3 ? "warn" : undefined },
+          { label: "Failed sign-ins, 30 days", value: summary.failedAttemptsLast30Days, sub: summary.lastFailedLoginAt ? `Last one ${day(summary.lastFailedLoginAt)}` : "Nobody has tried", tone: summary.failedAttemptsLast30Days > 0 ? "warn" : undefined },
+          { label: "Last sign-in", value: summary.lastSuccessfulLoginAt ? day(summary.lastSuccessfulLoginAt) : "None yet", sub: summary.lastSuccessfulLoginAt ? showMoment(summary.lastSuccessfulLoginAt).split(", ")[1] : "Recorded from your next sign-in" },
+        ]}
+      />
+
+      <div className="set-pair">
+        <WorkCard title="Two-step sign-in">
+          {mfa.verified ? (
+            <>
+              <p className="case-none">
+                On since {showDate(mfa.verifiedAt)}. If you lose the phone with the app, use a backup code instead of the code from the app.
+              </p>
+              <div className="set-go">{mfa.factorId && <DisableMfaButton factorId={mfa.factorId} />}</div>
+            </>
+          ) : mfa.pendingEnrolment ? (
+            <>
+              <p className="case-none">One step is left: a six-digit code from the app. If you did not add the account to the app, start again and you get a new key.</p>
+              <div className="set-go">
+                <Link href="/setup/mfa/verify" className="btn btn-accent">
+                  Enter the code
+                </Link>
+                <StartEnrolmentButton again />
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="case-none">After the password you enter a six-digit code from an app on your phone, such as Google Authenticator or 1Password. It takes about two minutes to set up.</p>
+              <StartEnrolmentButton />
+            </>
+          )}
+        </WorkCard>
+
+        <WorkCard title="New password">
+          <ChangePasswordForm />
+        </WorkCard>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-[18px] mb-[18px]">
-        <Kpi
-          label="MFA"
-          value={mfa.verified ? "On" : mfa.pendingEnrolment ? "Pending" : "Off"}
-          tone={mfaKpiTone}
-          sub={
-            mfa.verified
-              ? "TOTP factor verified"
-              : "Enrol an authenticator below"
-          }
-        />
-        <Kpi
-          label="Recovery codes"
-          value={String(mfa.activeRecoveryCodeCount)}
-          tone={
-            mfa.activeRecoveryCodeCount === 0
-              ? undefined
-              : mfa.activeRecoveryCodeCount < 3
-                ? "warn"
-                : "success"
-          }
-          sub={`${mfa.usedRecoveryCodeCount} used so far`}
-        />
-        <Kpi
-          label="Failed logins · 30d"
-          value={String(summary.failedAttemptsLast30Days)}
-          tone={summary.failedAttemptsLast30Days > 0 ? "warn" : "success"}
-          sub={
-            summary.lastFailedLoginAt
-              ? `Last: ${formatDate(summary.lastFailedLoginAt)}`
-              : "None recently"
-          }
-        />
-        <Kpi
-          label="Last successful sign-in"
-          value={formatDate(summary.lastSuccessfulLoginAt)}
-          sub={
-            summary.lastSuccessfulLoginAt
-              ? formatDateTime(summary.lastSuccessfulLoginAt)
-              : "—"
-          }
-        />
+      <WorkCard title="Other devices" aside={<SignOutOtherSessionsButton />}>
+        <p className="case-none">
+          {since ? `You have been signed in here since ${showMoment(since)}. ` : ""}
+          We cannot list your other phones and computers, but one button signs you out on all of them. This device stays signed in.
+        </p>
+      </WorkCard>
+
+      <div className="set-pair">
+        <WorkCard title="Sign-ins" count={attempts.length || undefined} note={attempts.length > 0 ? "The last 20" : undefined}>
+          {attempts.length === 0 ? (
+            <p className="case-none">Nothing recorded yet. Your next sign-in will be here.</p>
+          ) : (
+            <ul className="stays entries">
+              {attempts.map((a) => (
+                <li key={a.id}>
+                  <div className="when">
+                    <b>{showMoment(a.createdAt)}</b>
+                    {/* A shortened fingerprint, never the address itself. */}
+                    {a.ipHash && <small>IP fingerprint {a.ipHash.slice(0, 12)}</small>}
+                  </div>
+                  <StateDot tone={a.lockedUntil ? "danger" : a.succeeded ? "ok" : "warn"}>
+                    {a.lockedUntil ? `Locked until ${showMoment(a.lockedUntil).split(", ")[1]}` : a.succeeded ? "Signed in" : (WHY[a.failureReason ?? ""] ?? "Failed")}
+                  </StateDot>
+                </li>
+              ))}
+            </ul>
+          )}
+        </WorkCard>
+
+        <WorkCard title="Changes to your login" count={other.length || undefined}>
+          {other.length === 0 ? (
+            <p className="case-none">Nothing yet. A new password, two-step sign-in and used backup codes will be here.</p>
+          ) : (
+            <ul className="stays entries">
+              {other.map((e) => (
+                <li key={e.id}>
+                  <div className="when">
+                    <b>{EVENT[e.eventType as SecurityEventType] ?? eventTypeLabel(e.eventType as SecurityEventType)}</b>
+                    <small>{showMoment(e.createdAt)}</small>
+                  </div>
+                  {e.severity !== "info" && <StateDot tone={SEVERITY[e.severity] ?? "warn"}>{e.severity === "critical" ? "Check this" : "Worth a look"}</StateDot>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </WorkCard>
       </div>
 
-      <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
-        Password
-      </h2>
-      <p className="text-[12px] text-ink-3 mb-3.5">
-        Change the password used to sign in to Arconique. Updates take effect
-        immediately on every active session.
-      </p>
-      <div className="card card-pad mb-[18px]">
-        <ChangePasswordForm />
-      </div>
-
-      <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
-        Authenticator app (TOTP)
-      </h2>
-      <p className="text-[12px] text-ink-3 mb-3.5">
-        Adds a 6-digit code from an authenticator app to every sign-in.
-        Strongly recommended for all internal users.
-      </p>
-      {mfa.verified ? (
-        <div className="card card-pad mb-[18px] flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <Badge tone="success">enrolled</Badge>
-            <span className="text-sm text-ink">
-              MFA is active on your account.
-            </span>
-          </div>
-          <p className="text-xs text-ink-3 leading-relaxed">
-            Verified {formatDate(mfa.verifiedAt)}. Last used{" "}
-            {formatDate(mfa.lastUsedAt)}. If you lose access to your
-            authenticator, use one of your recovery codes when prompted.
-          </p>
-          {mfa.factorId && <DisableMfaButton factorId={mfa.factorId} />}
-        </div>
-      ) : mfa.pendingEnrolment ? (
-        <div className="card card-pad mb-[18px] flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <Badge tone="info">pending</Badge>
-            <span className="text-sm text-ink">
-              Enrolment started — verify a code from your authenticator to
-              finish.
-            </span>
-          </div>
-          <Link
-            href="/setup/mfa/verify"
-            className="text-xs text-ink hover:underline underline-offset-4"
-          >
-            Continue verification
-          </Link>
-          {mfa.factorId && <DisableMfaButton factorId={mfa.factorId} />}
-        </div>
-      ) : (
-        <div className="card card-pad mb-[18px] flex flex-col gap-3">
-          <p className="text-sm text-ink leading-relaxed">
-            Set up an authenticator app (Google Authenticator, 1Password,
-            Authy, etc.). After scanning the QR code we generate, you&apos;ll
-            receive 10 single-use recovery codes — store them safely.
-          </p>
-          <StartEnrolmentButton />
-        </div>
-      )}
-
-      <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
-        Active sessions
-      </h2>
-      <p className="text-[12px] text-ink-3 mb-3.5">
-        We can&apos;t list your other devices here, but you can sign out of all of them at once.
-      </p>
-      <div className="card card-pad mb-[18px] flex flex-col gap-3">
-        <div className="text-sm flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <Badge tone="success">current</Badge>
-            <span className="text-ink">This device</span>
-          </div>
-          <p className="text-xs text-ink-3">
-            Signed in as <span className="text-ink">{me.email}</span>.
-            {sessionCreatedAt &&
-              ` This session started ${formatDateTime(sessionCreatedAt)}.`}
-          </p>
-        </div>
-        <SignOutOtherSessionsButton />
-      </div>
-
-      <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
-        Recent sign-in attempts
-      </h2>
-      <p className="text-[12px] text-ink-3 mb-3.5">
-        The last 20 sign-in attempts on your account. IP addresses are stored
-        hashed.
-      </p>
-      <div className="card p-0 overflow-hidden mb-[18px]">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">When</th>
-              <th scope="col">Result</th>
-              <th scope="col">Reason / lock</th>
-              <th scope="col">IP fingerprint</th>
-            </tr>
-          </thead>
-          <tbody>
-            {attempts.length === 0 ? (
-              <TableEmpty colSpan={4}>
-                No sign-in attempts have been recorded against your account
-                yet.
-              </TableEmpty>
-            ) : (
-              attempts.map((a) => (
-                <tr key={a.id}>
-                  <td className="tabular-nums">
-                    {formatDateTime(a.createdAt)}
-                  </td>
-                  <td>
-                    <Badge tone={a.succeeded ? "success" : "warning"}>
-                      {a.succeeded ? "succeeded" : "failed"}
-                    </Badge>
-                  </td>
-                  <td className="text-xs">
-                    {a.lockedUntil ? (
-                      <span className="inline-flex items-center gap-1 text-danger">
-                        <AlertTriangle className="w-3 h-3" />
-                        locked until {formatDateTime(a.lockedUntil)}
-                      </span>
-                    ) : (
-                      (a.failureReason ?? <span className="text-ink-3">—</span>)
-                    )}
-                  </td>
-                  <td className="mono text-[11px] text-ink-3">
-                    {a.ipHash ? a.ipHash.slice(0, 12) : "—"}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
-        Recent security events
-      </h2>
-      <p className="text-[12px] text-ink-3 mb-3.5">
-        MFA enrolment, password changes, session revokes, and
-        suspicious-request flags. Last 20 events for your account.
-      </p>
-      <div className="card p-0 overflow-hidden mb-[18px]">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">When</th>
-              <th scope="col">Event</th>
-              <th scope="col">Severity</th>
-              <th scope="col">IP fingerprint</th>
-            </tr>
-          </thead>
-          <tbody>
-            {events.length === 0 ? (
-              <TableEmpty colSpan={4}>
-                No security events have been recorded for your account yet.
-              </TableEmpty>
-            ) : (
-              events.map((e) => (
-                <tr key={e.id}>
-                  <td className="tabular-nums">
-                    {formatDateTime(e.createdAt)}
-                  </td>
-                  <td className="text-ink">
-                    {eventTypeLabel(e.eventType as SecurityEventType)}
-                  </td>
-                  <td>
-                    <Badge
-                      tone={severityTone(
-                        e.severity as SecurityEventSeverity,
-                      )}
-                    >
-                      {humanize(e.severity)}
-                    </Badge>
-                  </td>
-                  <td className="mono text-[11px] text-ink-3">
-                    {e.ipHash ? e.ipHash.slice(0, 12) : "—"}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <p className="text-xs text-ink-3">
-        Suspect a compromised account? Sign out other sessions, rotate your
-        password, and message your workspace admin to review the org-wide
-        security event log.
-      </p>
-    </>
+      <p className="set-side">See something you did not do? Sign out on other devices, set a new password, then tell your administrator.</p>
+    </div>
   );
 }

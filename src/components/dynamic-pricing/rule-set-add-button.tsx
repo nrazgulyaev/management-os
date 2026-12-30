@@ -1,18 +1,18 @@
 "use client";
 
 import { ModalFirstAddButton } from "@/components/ui/primitives/modal-first-add-button";
-import { CreateRuleSetForm } from "./create-rule-set-form";
+import { CreateRuleSetForm, type RulePlaces } from "./create-rule-set-form";
 
-export function RuleSetAddButton() {
+export function RuleSetAddButton(places: RulePlaces) {
   return (
     <ModalFirstAddButton
-      label="New rule set"
-      modalTitle="New pricing rule set"
-      modalDescription="Pick a scope (global / project / villa) and a base rate. Add modifier rules from the detail page after creation."
+      label="New price rules"
+      modalTitle="New price rules"
+      modalDescription="Set the base price first. Weekends, busy weeks and last days are added on the next page."
       formComponent={CreateRuleSetForm}
-      formProps={{}}
+      formProps={places}
       newRouteHref="/dashboard/pricing/rule-sets/new"
-      size="lg"
+      size="md"
       testId="rule-set-add-trigger"
     />
   );

@@ -14,7 +14,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Field } from "@/components/admin/form-shell";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/primitives";
 import {
@@ -35,11 +35,11 @@ export function ChangePasswordForm() {
     setError(null);
     setSuccess(null);
     if (newPassword !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError("The two passwords are different.");
       return;
     }
     if (newPassword.length < 12) {
-      setError("Password must be at least 12 characters.");
+      setError("Use at least 12 characters.");
       return;
     }
     startTransition(async () => {
@@ -59,41 +59,30 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3 max-w-md">
-      <label className="block text-sm">
-        <span className="text-ink-secondary">New password</span>
-        <input
-          type="password"
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          autoComplete="new-password"
-          minLength={12}
-          required
-          className="mt-1 block w-full rounded border border-line-soft p-2 text-sm font-mono"
-        />
-      </label>
-      <label className="block text-sm">
-        <span className="text-ink-secondary">Confirm new password</span>
-        <input
-          type="password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          autoComplete="new-password"
-          minLength={12}
-          required
-          className="mt-1 block w-full rounded border border-line-soft p-2 text-sm font-mono"
-        />
-      </label>
-      <Button type="submit" disabled={pending}>
-        {pending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-        Change password
-      </Button>
-      {error && <p className="text-xs text-danger">{error}</p>}
-      {success && <p className="text-xs text-success">{success}</p>}
-      <p className="text-xs text-ink-tertiary">
-        Minimum 12 characters. Use a passphrase plus a digit + symbol; or
-        let your password manager generate one.
-      </p>
+    <form onSubmit={submit} className="sheet-form">
+      <div className="sheet-row">
+        <Field label="New password" hint="At least 12 characters. A few unrelated words with a digit work well.">
+          <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" minLength={12} required />
+        </Field>
+        <Field label="The same once more">
+          <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" minLength={12} required />
+        </Field>
+      </div>
+      {error && (
+        <p className="sheet-problem" role="alert">
+          {error}
+        </p>
+      )}
+      {success && (
+        <p className="sheet-note" role="status">
+          {success}
+        </p>
+      )}
+      <div className="sheet-foot">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : "Change password"}
+        </Button>
+      </div>
     </form>
   );
 }
@@ -109,11 +98,11 @@ export function SignOutOtherSessionsButton() {
     <>
       <Button
         type="button"
-        variant="destructive"
+        variant="secondary"
         disabled={pending}
         onClick={() => setConfirmOpen(true)}
       >
-        {pending ? "Signing out…" : "Sign out other sessions"}
+        {pending ? "Signing out…" : "Sign out on other devices"}
       </Button>
       {error && (
         <p className="text-xs text-danger mt-2">{error}</p>
@@ -124,11 +113,11 @@ export function SignOutOtherSessionsButton() {
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Sign out other sessions?"
-        description="Every other browser, tab, or device currently signed in as you will be signed out and will need to authenticate again. The current device stays signed in."
-        confirmLabel="Sign out everywhere else"
+        title="Sign out on other devices?"
+        description="Every other phone, computer and browser where you are signed in will ask for the password again. This device stays signed in."
+        confirmLabel="Sign out there"
         tone="destructive"
-        warning="If you suspect a compromised session, also rotate your password right after."
+        warning="If you think somebody else got in, change your password right after."
         onConfirm={async () => {
           await new Promise<void>((resolve, reject) => {
             startTransition(async () => {
