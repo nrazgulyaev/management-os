@@ -1,10 +1,7 @@
 /**
  * Phase 2.3 owner-06 / Phase 2 data-wiring PR 3 — getOwnerDocuments.
  *
- * Ownership-scoped read against the `documents` table. Filters to:
- *   - entity_type = 'owner' AND entity_id = ownerId, OR
- *   - visible_to_owner = true (set by migration 0114 from
- *     `visibility = 'owner'`)
+ * Ownership-scoped read against the `documents` table: see `documentsForOwners`.
  *
  * Maps the existing `document_type` column to the UI's DocKind
  * (msa / annex / legal / tax_summary / tax_cert / statement_pdf /
@@ -12,10 +9,11 @@
  */
 
 import "server-only";
-import { and, desc, eq, isNotNull, or } from "drizzle-orm";
+import { and, desc, eq, notExists, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { documents } from "@/lib/db/schema/documents";
-import { getOwnerOrgId } from "@/features/owner-portal/owner-context";
+import { ownerAgreements } from "@/lib/db/schema/owner-agreements";
+import { documentsForOwners } from "@/features/owner-portal/document-access";
 import type { DocKind, DocStatus } from "@/components/owner-portal/doc-row";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
@@ -142,25 +140,6 @@ export async function getOwnerDocuments(ownerId: string): Promise<OwnerDocuments
     };
   }
 
-  // TENANCY: resolve the owner's org from its villa-ownership chain. The
-  // `visibleToOwner = true` branch is an org-wide boolean (no owner/entity
-  // predicate), so without an org bound it returns EVERY owner-visible
-  // document across ALL tenants. When the org can't be resolved (orphan
-  // owner), drop the global branch entirely so we never leak cross-tenant.
-  const organizationId = await getOwnerOrgId(ownerId);
-
-  const ownerTaggedScope = and(
-    eq(documents.entityType, "owner"),
-    eq(documents.entityId, ownerId),
-  );
-  // Org-bounded "visible to owner" branch — only included when we have an org.
-  const orgVisibleScope = organizationId
-    ? and(
-        eq(documents.visibleToOwner, true),
-        eq(documents.organizationId, organizationId),
-      )
-    : null;
-
   const rows = await db
     .select({
       id: documents.id,
@@ -176,9 +155,9 @@ export async function getOwnerDocuments(ownerId: string): Promise<OwnerDocuments
     .from(documents)
     .where(
       and(
-        // Ownership scope: tagged to this owner, OR org-bounded owner-visible.
-        orgVisibleScope ? or(ownerTaggedScope, orgVisibleScope) : ownerTaggedScope,
-        eq(documents.status, "active"),
+        documentsForOwners([ownerId]),
+        // The contract of an agreement opens from the agreement itself.
+        notExists(db.select({ one: sql`1` }).from(ownerAgreements).where(eq(ownerAgreements.documentId, documents.id))),
       ),
     )
     .orderBy(desc(documents.createdAt))
@@ -212,7 +191,6 @@ export async function getOwnerDocuments(ownerId: string): Promise<OwnerDocuments
     if (kind === "tax_cert") hasTaxCert = true;
   }
 
-  void isNotNull; // imported for future filters
   return {
     groups,
     bundles: {

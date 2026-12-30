@@ -22,6 +22,7 @@ import { commissionAsOf } from "@/features/owners/commission-pure";
 import { loadOwnerCommission } from "@/features/owners/commission-rates";
 import { requireOwnerWrite } from "@/features/owner-portal/require-owner-write";
 import { pickApplicablePolicy } from "@/features/owner-stays/policy";
+import { logger } from "@/lib/observability/logger";
 import { deleteDocument, uploadDocument } from "@/features/storage/storage-service";
 import { FILE_MAX, fileKind, firstOfMonth, missingForAgreement, periodsOverlap, readPercent } from "./pure";
 import { currentTerms, hashTerms, type AgreementRow } from "./queries";
@@ -94,7 +95,10 @@ async function attach(organizationId: string, by: string | null, a: Pick<Agreeme
     organizationId, entityType: "owner", entityId: a.ownerId, documentType: "contract", title: `Management agreement ${a.number}`,
     fileName: file.name, mimeType: file.mime, bytes: file.bytes, visibility: ownerSees ? "owner_visible" : "operator_only", uploadedBy: by,
   });
-  if (!up.ok || !up.documentId) throw new Refused("The file could not be stored. Try again.");
+  if (!up.ok || !up.documentId) {
+    logger.error("agreement file not stored", { area: "owner-agreements", error: up.error });
+    throw new Refused("The file could not be stored. Try again.");
+  }
   return { documentId: up.documentId, documentSha256: createHash("sha256").update(file.bytes).digest("hex") };
 }
 

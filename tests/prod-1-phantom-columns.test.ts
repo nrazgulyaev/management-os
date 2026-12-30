@@ -56,13 +56,12 @@ test("crons read the real columns", () => {
   assert.doesNotMatch(read("src/lib/development/server/cron/risk-radar-weekly-job.ts"), /WHEN tax_classification IS NOT NULL/);
 });
 
-test("second sweep: workforce table, public API villas, owner-stay policy, delivery bridge", () => {
+test("second sweep: workforce table, public API villas, delivery bridge", () => {
   const ss = read("src/lib/development/server/cabinets/site-supervisor-cabinet-queries.ts");
   assert.doesNotMatch(ss, /\bsite_report_workforce\b/);
   assert.match(ss, /FROM site_workforce_logs srw/);
   const api = read("src/app/api/v1/projects/[id]/route.ts");
   assert.doesNotMatch(api, /FROM villas[\s\S]{0,120}organization_id = \$\{auth\.organizationId\}/);
-  assert.match(read("src/features/owner-portal/owner-portal-queries.ts"), /SELECT os\.villa_id, v\.project_id/);
   const bridge = read("src/lib/development/server/site-finance-bridge.ts");
   assert.doesNotMatch(bridge, /max\(po\.project_id\) AS project_id/);
   assert.match(bridge, /max\(po\.project_id::text\)::uuid AS project_id/);

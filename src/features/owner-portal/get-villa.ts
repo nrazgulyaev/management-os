@@ -24,6 +24,8 @@ import { getDb, rowsOf } from "@/lib/db/client";
 import { villas } from "@/lib/db/schema/projects";
 import { villaPhotos } from "@/lib/db/schema/villa-photos";
 import { maintenanceTickets } from "@/lib/db/schema/operations";
+import { acOfVillas } from "@/features/villas/ac";
+import { acTotal } from "@/features/villas/ac-pure";
 import { listMyVillas } from "@/features/owner-portal/owner-portal-queries";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
@@ -115,6 +117,7 @@ export async function getVillaForOwner(
         bathrooms: villas.bathrooms,
         poolAreaSqm: villas.poolAreaSqm,
         viewType: villas.viewType,
+        area: villas.builtAreaSqm,
       })
       .from(villas)
       .where(eq(villas.id, villaId))
@@ -125,6 +128,7 @@ export async function getVillaForOwner(
       // Honest feature chips: only emit a chip when the underlying real
       // column is populated. Never fabricate amenities the row doesn't carry.
       const chips: string[] = [];
+      if (vr.area != null && Number(vr.area) > 0) chips.push(`${Number(vr.area)} m²`);
       const bathroomsNum = vr.bathrooms != null ? Number(vr.bathrooms) : 0;
       if (bathroomsNum > 0) {
         const rounded = Math.round(bathroomsNum * 10) / 10;
@@ -138,6 +142,8 @@ export async function getVillaForOwner(
         const label = vr.viewType.replace(/_/g, " ");
         chips.push(`${label.charAt(0).toUpperCase()}${label.slice(1)} view`);
       }
+      const ac = acTotal((await acOfVillas(db, [villaId])).get(villaId) ?? []);
+      if (ac > 0) chips.push(`${ac} air ${ac === 1 ? "conditioner" : "conditioners"}`);
       amenities = chips;
     }
 

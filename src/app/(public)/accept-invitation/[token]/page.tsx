@@ -62,6 +62,7 @@ export default async function AcceptInvitationPage({
 }) {
   const { token } = await params;
   const { invitation, brand } = await loadInvitation(token);
+  const forOwner = invitation?.roleKey === "owner";
 
   return (
     <div data-product="management" className="invite min-h-screen grid lg:grid-cols-2 bg-canvas">
@@ -117,9 +118,11 @@ export default async function AcceptInvitationPage({
       </div>
       <div className="invite-photo hidden lg:flex">
         <div>
-          <h2>{brand.isCustom ? "Your owner portal" : "Operate together"}</h2>
+          <h2>{forOwner ? "Your villas in one place" : brand.isCustom ? "Your owner portal" : "Operate together"}</h2>
           <p>
-            {brand.isCustom ? (
+            {forOwner ? (
+              "Your agreement, the calendar of every villa, dates for your own stay and your statements."
+            ) : brand.isCustom ? (
               `Your villas, bookings and statements with ${brand.displayName}, in one place.`
             ) : (
               <>

@@ -358,7 +358,7 @@ export function OwnerHomeView({
               Plan a stay of your own, or talk to your manager
             </div>
             <div className="flex flex-wrap gap-2 mt-4">
-              <Link href="/owner/stays/new" className="inline-flex items-center justify-center min-h-[44px] px-4" style={{ borderRadius: 999, background: "#fff", color: "var(--t-second, #16402F)", fontSize: 13.5, fontWeight: 600 }}>
+              <Link href="/owner/calendar" className="inline-flex items-center justify-center min-h-[44px] px-4" style={{ borderRadius: 999, background: "#fff", color: "var(--t-second, #16402F)", fontSize: 13.5, fontWeight: 600 }}>
                 Book an owner stay
               </Link>
               <Link href="/owner/inbox" className="tx-glass inline-flex items-center justify-center min-h-[44px] px-4" style={{ borderRadius: 999, color: "#fff", fontSize: 13.5, fontWeight: 600 }}>

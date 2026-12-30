@@ -80,6 +80,7 @@ export function startFakeSupabase() {
     if (p.startsWith("/storage/v1/object/sign/")) {
       return send(200, { signedURL: `/object/public/fake${p.slice("/storage/v1/object/sign".length)}?token=t`, signedUrls: [] });
     }
+    if (p.startsWith("/storage/v1/object/") && req.method !== "GET") return send(200, { Id: randomUUID(), Key: p.slice("/storage/v1/object/".length) });
     if (p.startsWith("/storage/v1/object/")) {
       res.writeHead(200, { "content-type": "image/png" });
       return res.end(PNG);

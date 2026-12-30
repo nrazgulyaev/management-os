@@ -165,7 +165,7 @@ export function CabinetAccessButton({ owner, invited, className = "btn btn-ghost
       setError(null);
       const res = await (invited ? ownerInviteLinkAction(owner.id) : inviteOwnerToPortalAction({ ownerId: owner.id })).catch(() => ({ ok: false as const, error: "That did not work. Try again." }));
       if (!res.ok) return setError(res.error);
-      setLink({ url: res.acceptUrl, mailed: "emailDelivered" in res && res.emailDelivered });
+      setLink({ url: res.acceptUrl, mailed: "emailDelivered" in res && res.emailDelivered === true });
     });
   const close = () => {
     setOpen(false);

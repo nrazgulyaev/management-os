@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { agreementsForOwner } from "@/features/owner-agreements/queries";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { getOwnerHome } from "@/features/owner-portal/get-home";
 import { OwnerHomeView } from "@/components/owner-portal/owner-home-view";
@@ -17,7 +19,8 @@ export default async function OwnerHomePage() {
   const owner = await getCurrentOwnerContext();
   if (!owner) redirect("/dashboard");
 
-  const home = await getOwnerHome(owner.ownerId);
+  const [home, agreements] = await Promise.all([getOwnerHome(owner.ownerId), agreementsForOwner(owner.ownerId)]);
+  const toConfirm = agreements.filter((a) => a.state === "sent");
   const now = new Date();
   const dateLine = new Intl.DateTimeFormat("en-GB", {
     timeZone: APP_TIME_ZONE,
@@ -30,5 +33,20 @@ export default async function OwnerHomePage() {
     new Intl.DateTimeFormat("en-CA", { timeZone: APP_TIME_ZONE, year: "numeric" }).format(now),
   );
 
-  return <OwnerHomeView ownerName={owner.ownerName} dateLine={dateLine} year={year} home={home} />;
+  return (
+    <>
+      {toConfirm.map(({ row, terms }) => (
+        <section key={row.id} className="agr-call">
+          <div>
+            <h2>Your agreement is ready</h2>
+            <p>
+              {row.number} for {terms.villas.map((v) => v.name ?? v.code).join(", ")}. It starts to work once you confirm it.
+            </p>
+          </div>
+          <Link href={`/owner/agreements/${row.id}`}>Read and confirm</Link>
+        </section>
+      ))}
+      <OwnerHomeView ownerName={owner.ownerName} dateLine={dateLine} year={year} home={home} />
+    </>
+  );
 }

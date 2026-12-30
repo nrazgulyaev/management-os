@@ -62,7 +62,7 @@ export function OwnerQuickActions({ villas }: { villas: OwnerVillaOption[] }) {
   return (
     <>
       <div className="act-grid four">
-        <Link href="/owner/stays/new">
+        <Link href="/owner/calendar">
           <CalendarHeart width={21} height={21} strokeWidth={1.6} aria-hidden />
           <span>Book your own stay<small>Pick dates, the manager confirms</small></span>
         </Link>

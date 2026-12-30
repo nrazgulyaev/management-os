@@ -1,7 +1,6 @@
-import { stayDay, stayMoment } from "@/lib/stay-dates";
+import { baliDate, stayDay, stayMoment } from "@/lib/stay-dates";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
 import { getOwnerStayRequestById } from "@/features/owner-stays/services";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { OwnerCancelStayButton } from "@/components/owner-stays/owner-cancel-button";
@@ -22,23 +21,11 @@ import { notFoundUnlessUuid } from "@/lib/route-params";
 export const metadata = { title: "Owner stay" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONES: Record<string, "neutral" | "info" | "warning" | "success" | "danger"> = {
-  requested: "info",
-  availability_check: "info",
-  requires_relocation: "warning",
-  pending_admin_approval: "warning",
-  approved: "success",
-  confirmed: "success",
-  rejected: "danger",
-  cancelled: "neutral",
-  completed: "neutral",
-};
-
 const PUBLIC_STATUS: Record<string, string> = {
-  requested: "Submitted — checking availability",
-  availability_check: "Checking availability",
-  requires_relocation: "Awaiting admin review",
-  pending_admin_approval: "Awaiting admin review",
+  requested: "Waiting for an answer",
+  availability_check: "Waiting for an answer",
+  requires_relocation: "Waiting for an answer",
+  pending_admin_approval: "Waiting for an answer",
   approved: "Approved",
   confirmed: "Confirmed",
   rejected: "Not approved",
@@ -46,8 +33,7 @@ const PUBLIC_STATUS: Record<string, string> = {
   completed: "Completed",
 };
 
-// Mirrors cancelOwnerStayRequestAction's accepted statuses — approved /
-// confirmed stays are cancelled from the calendar's grid control instead.
+// `cancelStayAction` also takes back an approved stay that has not begun.
 const CANCELLABLE = new Set([
   "requested",
   "availability_check",
@@ -92,36 +78,21 @@ export default async function OwnerStayDetail({
           <Link href="/owner/stays" className="btn btn-secondary btn-sm">
             My stays
           </Link>
-          {CANCELLABLE.has(request.status) && (
-            <OwnerCancelStayButton id={request.id} />
+          {(CANCELLABLE.has(request.status) || (request.status === "approved" && request.requestedStart > baliDate())) && (
+            <OwnerCancelStayButton id={request.id} approved={request.status === "approved"} />
           )}
         </div>
       </div>
 
       {/* Status panel */}
       <section className="flex flex-col gap-4">
-        <div className="flex items-baseline gap-3">
-          <h2 className="section-title">
-            {PUBLIC_STATUS[request.status] ?? request.status}
-          </h2>
-          <Badge tone={STATUS_TONES[request.status] ?? "neutral"}>
-            {PUBLIC_STATUS[request.status] ?? request.status}
-          </Badge>
-        </div>
+        <h2 className="section-title">{PUBLIC_STATUS[request.status] ?? request.status}</h2>
         <div className="rounded-lg border border-line-soft bg-surface p-5 grid grid-cols-2 md:grid-cols-3 gap-5 text-sm">
-          <Field label="Allowance nights" value={String(request.allowanceNightsApplied)} />
-          <Field label="Billable nights" value={String(request.billableNights)} />
+          <Field label="From your free nights" value={String(request.allowanceNightsApplied)} />
+          <Field label="Outside your free nights" value={String(request.billableNights)} />
           <Field
-            label="Operational cost"
-            value={formatMoney(request.estimatedOperationalCostMinor, request.currency)}
-          />
-          <Field
-            label="Pool / mgmt compensation"
-            value={formatMoney(request.estimatedManagementCompensationMinor, request.currency)}
-          />
-          <Field
-            label="Estimated total charge"
-            value={formatMoney(request.estimatedTotalOwnerChargeMinor, request.currency)}
+            label="Cost"
+            value={request.estimatedTotalOwnerChargeMinor > 0 ? `About ${formatMoney(request.estimatedTotalOwnerChargeMinor, request.currency)}` : "Counted after the stay"}
           />
         </div>
       </section>
@@ -140,7 +111,7 @@ export default async function OwnerStayDetail({
           label="Confirmed"
           title="Your stay is on the calendar"
           tone="forest"
-          body="Your stay has been approved and added to the villa calendar. The estimated charges above will appear on your statement after the stay is completed."
+          body="Your stay has been approved and added to the villa calendar. What it costs appears on your statement after the stay."
         />
       )}
 

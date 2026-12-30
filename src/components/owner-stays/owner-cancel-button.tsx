@@ -3,9 +3,9 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { cancelOwnerStayRequestAction } from "@/features/owner-stays/actions";
+import { cancelStayAction } from "@/features/owner-portal/stay-actions";
 
-export function OwnerCancelStayButton({ id }: { id: string }) {
+export function OwnerCancelStayButton({ id, approved }: { id: string; approved?: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -20,9 +20,7 @@ export function OwnerCancelStayButton({ id }: { id: string }) {
         onClick={() => {
           setError(null);
           startTransition(async () => {
-            const fd = new FormData();
-            fd.set("id", id);
-            const res = await cancelOwnerStayRequestAction(null, fd);
+            const res = await cancelStayAction(id);
             if (!res.ok) {
               setError(res.error);
               return;
@@ -31,7 +29,7 @@ export function OwnerCancelStayButton({ id }: { id: string }) {
           });
         }}
       >
-        {pending ? "Cancelling…" : "Cancel request"}
+        {pending ? "Cancelling…" : approved ? "Cancel stay" : "Cancel request"}
       </Button>
     </span>
   );

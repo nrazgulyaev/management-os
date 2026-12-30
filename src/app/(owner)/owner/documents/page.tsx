@@ -2,6 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { getOwnerDocuments, type OwnerDocument } from "@/features/owner-portal/get-documents";
+import { StateDot, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { agreementsForOwner } from "@/features/owner-agreements/queries";
+import { showDate } from "@/lib/display";
 import { SectionHeading } from "@/components/dashboard/primitives";
 import { DocGroup } from "@/components/owner-portal/doc-group";
 import { DocRow } from "@/components/owner-portal/doc-row";
@@ -32,7 +35,7 @@ export default async function OwnerDocumentsPage() {
   const owner = await getCurrentOwnerContext();
   if (!owner) redirect("/dashboard");
 
-  const { groups } = await getOwnerDocuments(owner.ownerId);
+  const [{ groups }, agreements] = await Promise.all([getOwnerDocuments(owner.ownerId), agreementsForOwner(owner.ownerId)]);
   const totalDocs = groups.reduce((n, g) => n + g.documents.length, 0);
 
   return (
@@ -42,27 +45,38 @@ export default async function OwnerDocumentsPage() {
         subtitle={
           <span className="owner-narr block mt-0 max-w-[640px]">
             {totalDocs === 0
-              ? "Management agreements, tax filings and insurance certificates for your villas appear here."
+              ? "Agreements, tax papers and certificates for your villas."
               : `${totalDocs} ${totalDocs === 1 ? "document" : "documents"} ready to download.`}
           </span>
         }
       />
 
+      {agreements.length > 0 && (
+        <WorkCard title={agreements.length === 1 ? "Your agreement" : "Your agreements"}>
+          <ul className="my-stays agr-list">
+            {agreements.map(({ row, state, terms }) => (
+              <li key={row.id}>
+                <div>
+                  <Link href={`/owner/agreements/${row.id}`}>Management agreement {row.number}</Link>
+                  <span>
+                    {terms.villas.map((v) => v.name ?? v.code).join(", ")}, from {showDate(row.startsOn)}
+                  </span>
+                </div>
+                <StateDot tone={state === "sent" ? "warn" : state === "ended" ? "quiet" : "ok"}>
+                  {state === "sent" ? "Please confirm" : state === "ended" ? "Ended" : state === "upcoming" ? "Confirmed" : "In force"}
+                </StateDot>
+              </li>
+            ))}
+          </ul>
+        </WorkCard>
+      )}
+
       {totalDocs === 0 ? (
-        <div className="rounded-[14px] border border-dashed border-line-strong p-8 flex flex-col gap-2">
-          <p className="empty-note">
-            Nothing shared yet. Your operator can upload management agreements,
-            financial filings, insurance certificates, and building permits —
-            they appear here, grouped by type.
-          </p>
-          <p className="text-xs text-ink-tertiary">
-            Statement PDFs are always available on the{" "}
-            <Link href="/owner/statements" className="text-terra hover:underline">
-              Statements
-            </Link>{" "}
-            page.
-          </p>
-        </div>
+        agreements.length === 0 && (
+          <WorkEmpty title="No documents yet" actions={<Link href="/owner/statements" className="btn btn-primary">Open statements</Link>}>
+            Your agreement, tax papers and insurance certificates appear here when the team shares them. Statements have their own page.
+          </WorkEmpty>
+        )
       ) : (
         <>
           {groups.map((g) => (
