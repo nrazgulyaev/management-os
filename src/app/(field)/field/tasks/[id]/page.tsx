@@ -20,10 +20,12 @@ import { taskHours, VillaVisit } from "@/components/field/villa-visit";
 import { requireOrgId } from "@/features/auth/require-org";
 import { fieldPhrase, fieldWords } from "@/features/field/i18n";
 import { readFieldLang } from "@/features/field/lang";
+import { baliClock } from "@/features/stay-times/stay-times-pure";
+import { loadCleaningReports } from "@/features/operations/cleaning-report";
 import { loadCleaningPlan } from "@/features/operations/cleaning-plan";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { baliDate } from "@/lib/stay-dates";
-import { listChecklistPhotos, listTaskAttachments } from "@/features/attachments/services";
+import { listTaskAttachments } from "@/features/attachments/services";
 import {
   listInventoryItems,
   listInventoryLocations,
@@ -109,14 +111,20 @@ export default async function FieldTaskDetail({
     ] as const, 4);
 
   if (task.category === "housekeeping") {
-    const [photos, hero, plan] = await Promise.all([
-      listChecklistPhotos(id),
+    const [report, hero, plan] = await Promise.all([
+      requireOrgId().then(async (org) => (await loadCleaningReports(org, [id], { links: true }))[id]).catch(() => undefined),
       task.villaId ? getVillaHeroUrls([task.villaId]).catch((): Record<string, string> => ({})) : ({} as Record<string, string>),
       task.villaId ? requireOrgId().then((org) => loadCleaningPlan(org, task.scheduledFor && task.scheduledFor > baliDate() ? task.scheduledFor : undefined)).catch(() => null) : null,
     ]);
     const villa = plan?.villas.find((v) => v.villaId === task.villaId);
     const photo = task.villaId ? hero[task.villaId] : undefined;
     const hours = taskHours(task);
+    const photosOf = (itemId: string) => (report?.photos ?? []).filter((p) => p.itemId === itemId);
+    const advice = (itemId: string) => {
+      const last = photosOf(itemId).at(-1);
+      if (!last || !last.verdict || last.verdict === "ok") return null;
+      return last.verdict === "unclear" ? t.unclearPhoto : lang === "id" ? last.findingId : last.finding;
+    };
     const waiting = !["in_progress", "needs_review", "completed", "approved"].includes(task.status);
     return (
       <div className="fl-task">
@@ -162,8 +170,11 @@ export default async function FieldTaskDetail({
               required: i.isRequired,
               photo: i.photoRequired,
               notes: i.notes,
-              photos: photos[i.id] ?? [],
+              photos: photosOf(i.id).flatMap((p) => (p.url ? [p.url] : [])),
+              advice: advice(i.id),
             }))}
+            step={report?.onWayAt ? "on_way" : report?.acceptedAt ? "accepted" : "new"}
+            notes={(report?.notes ?? []).filter((n) => n.kind === "note").map((n) => ({ id: n.id, body: n.body, at: baliClock(n.at.toISOString()) }))}
           />
         )}
       </div>
