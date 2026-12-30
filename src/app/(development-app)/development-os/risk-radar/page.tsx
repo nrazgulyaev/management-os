@@ -72,11 +72,7 @@ export default async function RiskRadarPage() {
         {alerts.length === 0 ? (
           <EmptyState
             title="No alerts yet"
-            description="Risks appear here once a week. You can also start the check from Jobs."
-          
-          action={
-            <Link href="/dashboard/jobs" className="btn btn-secondary btn-sm">View jobs</Link>
-          }
+            description="Risks appear here once a week."
         />
         ) : (
           <Card padding="none" overflowHidden>

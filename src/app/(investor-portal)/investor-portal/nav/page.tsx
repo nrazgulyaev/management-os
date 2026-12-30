@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function NavPage() {
   const ctx = await getCurrentInvestorContext();
-  if (!ctx) redirect("/dashboard/investors");
+  if (!ctx) redirect("/no-product-access?from=investor-portal");
   const series = await getNavSeries(ctx.investorId).catch(() => []);
   const values = series.map((p) => p.totalNavUsdMinor);
 

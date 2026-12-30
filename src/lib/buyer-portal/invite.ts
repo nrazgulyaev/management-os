@@ -8,7 +8,7 @@ import { appUsers } from "@/lib/db/schema/identity";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { requireInternalUser } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
-import { authEmailLinkOrigin } from "@/lib/auth/email-link-origin";
+import { linkOrigin } from "@/lib/platform-hosts";
 import { getRecipientBrand } from "@/lib/branding/recipient-brand";
 import { sendDevOsEmail } from "@/lib/development/server/email";
 import {
@@ -152,7 +152,7 @@ export async function inviteBuyerToPortal(
       `Access is enabled, but the sign-in link could not be created: ${generated.error?.message ?? "unknown error"}. Try "Invite to portal" again.`,
     );
   }
-  const link = buildBuyerInviteLink(await authEmailLinkOrigin(), hashedToken);
+  const link = buildBuyerInviteLink(linkOrigin("development"), hashedToken);
 
   const brand = await getRecipientBrand(organizationId, email);
   const text = [
@@ -163,7 +163,7 @@ export async function inviteBuyerToPortal(
     `Open this link to set your password (it works once and expires in about an hour):`,
     link,
     ``,
-    `Afterwards, sign in any time at ${(await authEmailLinkOrigin()).replace(/\/+$/, "")}/buyer-portal/login with ${email}.`,
+    `Afterwards, sign in any time at ${linkOrigin("development")}/buyer-portal/login with ${email}.`,
     ``,
     `The ${brand.displayName} team`,
   ].join("\n");

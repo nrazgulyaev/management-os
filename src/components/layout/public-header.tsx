@@ -76,7 +76,7 @@ export function PublicHeader() {
         </nav>
         <div className="hidden md:flex items-center gap-2">
           <Button asChild variant="ghost" size="sm">
-            <Link href="/login">Sign in</Link>
+            <a href={subscriptionUrl("/login")}>Sign in</a>
           </Button>
           <Button asChild size="sm" variant="primary">
             <a href={subscriptionUrl("/signup")}>Get started free</a>
@@ -108,7 +108,7 @@ export function PublicHeader() {
             })}
             <div className="border-t border-line-soft mt-2 p-4 flex gap-2">
               <Button asChild variant="secondary" size="sm" className="flex-1">
-                <Link href="/login">Sign in</Link>
+                <a href={subscriptionUrl("/login")}>Sign in</a>
               </Button>
               <Button asChild size="sm" className="flex-1">
                 <a href={subscriptionUrl("/signup")}>Get started free</a>

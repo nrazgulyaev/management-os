@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 export default async function QuarterBriefPage() {
   const ctx = await getCurrentInvestorContext();
-  if (!ctx) redirect("/dashboard/investors");
+  if (!ctx) redirect("/no-product-access?from=investor-portal");
   const [nav, dists, narrative, sites] = await Promise.all([
     getNavSeries(ctx.investorId).catch(() => []),
     getInvestorDistributions(ctx.investorId).catch(() => []),

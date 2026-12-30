@@ -29,12 +29,20 @@ import {
   formatCurrencyMinor,
   formatUsdMinor,
 } from "@/lib/development/constants/investor-constants";
+import { isSuperAdminContext } from "@/features/auth/require-super-admin";
+import { startImpersonatingInvestor } from "@/features/investor-portal/impersonation-actions";
 import { APP_TIME_ZONE } from "@/lib/timezone";
 
 export const metadata: Metadata = {
   title: "Investor detail · Development OS",
 };
 export const dynamic = "force-dynamic";
+
+async function viewAsInvestorAction(formData: FormData) {
+  "use server";
+  const investorId = formData.get("investorId");
+  if (typeof investorId === "string" && investorId) await startImpersonatingInvestor(investorId);
+}
 
 export default async function InvestorDetailPage({
   params,
@@ -81,6 +89,9 @@ export default async function InvestorDetailPage({
   // Stage 3.B — Investor Q&A drafts (HITL).
   const qaDrafts = await getInvestorDrafts(investor.id, 20).catch(() => []);
 
+  // Platform operators only; a company administrator does not see the button.
+  const { ok: canViewAsInvestor } = await isSuperAdminContext();
+
   // Add-commitment modal: this investor is locked (single-element list), and
   // real DB projects are offered (the action org-scopes the project check).
   const projects = await getDevelopmentProjects().catch(() => []);
@@ -121,6 +132,14 @@ export default async function InvestorDetailPage({
                 Portal access
               </Link>
             </Button>
+            {canViewAsInvestor ? (
+              <form action={viewAsInvestorAction}>
+                <input type="hidden" name="investorId" value={investor.id} />
+                <Button type="submit" variant="secondary">
+                  View as investor
+                </Button>
+              </form>
+            ) : null}
             <Button asChild variant="secondary">
               <Link href="/development-os/investors">
                 <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />

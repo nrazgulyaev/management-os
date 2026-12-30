@@ -18,9 +18,8 @@
  * Read-only v1: the org-scoped job runner only exposes manual-run /
  * lock actions behind org RBAC (`requirePermission("jobs.run")`) which
  * revalidate /dashboard/jobs paths — there is no platform-scoped
- * pause-workers / dead-letter-replay primitive. So actions deep-link
- * to the existing /dashboard job + lock action cabinets rather than
- * re-gating an org write onto a super-admin surface.
+ * pause-workers / dead-letter-replay primitive. Actions
+ * show only for operators who hold that permission.
  */
 
 import { humanize } from "@/lib/display";
@@ -246,15 +245,7 @@ export default async function PlatformSystemHealthPage() {
                   <TD className="text-right">
                     {canClearLocks ? (
                       <ClearLockButton jobKey={l.jobKey} />
-                    ) : (
-                      <Link
-                        href="/dashboard/jobs/locks"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-ink hover:text-accent"
-                      >
-                        Clear in jobs cabinet
-                        <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} />
-                      </Link>
-                    )}
+                    ) : <span className="text-xs text-ink-tertiary">Administrators only</span>}
                   </TD>
                 </TR>
               ))}
@@ -350,12 +341,7 @@ export default async function PlatformSystemHealthPage() {
                   {jobHealth.deadLetters.map((d) => (
                     <TR key={d.runId}>
                       <TD className="font-mono text-xs">
-                        <Link
-                          href={`/dashboard/jobs/runs/${d.runId}`}
-                          className="hover:text-accent"
-                        >
-                          {d.jobKey}
-                        </Link>
+                        {d.jobKey}
                       </TD>
                       <TD className="text-xs text-ink-tertiary tabular-nums whitespace-nowrap">
                         {fmtDateTime(d.failedAt)}
@@ -370,18 +356,7 @@ export default async function PlatformSystemHealthPage() {
                             label="Replay"
                             replay
                           />
-                        ) : (
-                          <Link
-                            href="/dashboard/jobs"
-                            className="inline-flex items-center gap-1 text-xs font-medium text-ink hover:text-accent justify-end"
-                          >
-                            Replay in jobs cabinet
-                            <ArrowUpRight
-                              className="w-3.5 h-3.5"
-                              strokeWidth={1.75}
-                            />
-                          </Link>
-                        )}
+                        ) : <span className="text-xs text-ink-tertiary">Administrators only</span>}
                       </TD>
                     </TR>
                   ))}
@@ -412,15 +387,6 @@ export default async function PlatformSystemHealthPage() {
         <div className="pf-card-h">
           <h3>Recent job runs</h3>
           <span className="meta">JOB QUEUE · {recentRuns.length}</span>
-          <div className="ml-auto">
-            <Link
-              href="/dashboard/jobs"
-              className="inline-flex items-center gap-1 text-xs font-medium text-ink hover:text-accent"
-            >
-              Dispatch / manage jobs
-              <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} />
-            </Link>
-          </div>
         </div>
         {recentRuns.length === 0 ? (
           <div className="px-6 py-10 text-center text-sm text-ink-tertiary">
@@ -446,12 +412,7 @@ export default async function PlatformSystemHealthPage() {
                     {fmtDateTime(r.startedAt)}
                   </TD>
                   <TD className="font-mono text-xs">
-                    <Link
-                      href={`/dashboard/jobs/runs/${r.id}`}
-                      className="hover:text-accent"
-                    >
-                      {r.jobKey}
-                    </Link>
+                    {r.jobKey}
                   </TD>
                   <TD>
                     <Badge tone="outline">{humanize(r.triggerType)}</Badge>

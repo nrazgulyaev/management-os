@@ -4,7 +4,7 @@
  * The integrations page used to be a read-only status grid driven only
  * by env-var presence. This server section makes it HONEST for the three
  * per-org, DB-backed integration families that already have real
- * connect/disconnect/test wiring over in /development-os:
+ * connect/disconnect/test wiring:
  *
  *   - Channel managers   (Booking.com / Airbnb / Agoda / Expedia / …)
  *   - Banking sync       (Revolut / Wise / Mandiri / BCA / manual)
@@ -89,13 +89,13 @@ function fmtWhen(d: Date | string | null): string {
   return `Last data ${stayDay(baliDate(typeof d === "string" ? new Date(d) : d))}`;
 }
 
-function Row({ mark, href, name, account, status, at, children }: { mark: React.ReactNode; href: string; name: string; account: React.ReactNode; status: string; at: Date | string | null; children: React.ReactNode }) {
+function Row({ mark, href, name, account, status, at, children }: { mark: React.ReactNode; href?: string; name: string; account: React.ReactNode; status: string; at: Date | string | null; children: React.ReactNode }) {
   const tier = TIER[trustTier(status)];
   return (
     <li>
       {mark}
       <div className="who">
-        <Link href={href}>{name}</Link>
+        {href ? <Link href={href}>{name}</Link> : <span>{name}</span>}
         <small>{account}</small>
       </div>
       <div className="when">
@@ -135,7 +135,7 @@ export async function ConnectedIntegrations() {
   return (
     <>
       {channels.length > 0 && (
-        <Family title="Villas on booking platforms" count={channels.length} addHref="/development-os/channels" addLabel="All channels">
+        <Family title="Villas on booking platforms" count={channels.length} addHref="/dashboard/channels" addLabel="All channels">
           {channels.map((c) => (
             <Row
               key={c.id}
@@ -144,7 +144,7 @@ export async function ConnectedIntegrations() {
                   <ChannelMark channel={c.channel} name={platform(c.channel)} />
                 </span>
               }
-              href={`/development-os/channels/${c.id}`}
+              href="/dashboard/channels"
               name={platform(c.channel)}
               account={c.villaName ?? c.villaCode ?? c.externalPropertyId}
               status={c.status}
@@ -156,7 +156,7 @@ export async function ConnectedIntegrations() {
         </Family>
       )}
       {banks.length > 0 && (
-        <Family title="Banks" count={banks.length} addHref="/development-os/banking/new" addLabel="Add a bank">
+        <Family title="Banks" count={banks.length}>
           {banks.map((b) => (
             <Row
               key={b.id}
@@ -165,7 +165,6 @@ export async function ConnectedIntegrations() {
                   <Banknote className="h-6 w-6" strokeWidth={1.75} />
                 </span>
               }
-              href={`/development-os/banking/${b.id}`}
               name={humanize(b.provider)}
               account={`${b.accountName ?? b.externalAccountId}, ${b.currency}`}
               status={b.status}
@@ -177,7 +176,7 @@ export async function ConnectedIntegrations() {
         </Family>
       )}
       {marketing.length > 0 && (
-        <Family title="Advertising and analytics" count={marketing.length} addHref="/development-os/marketing/connections/new" addLabel="Add a service">
+        <Family title="Advertising and analytics" count={marketing.length}>
           {marketing.map((m) => (
             <Row
               key={m.id}
@@ -186,7 +185,6 @@ export async function ConnectedIntegrations() {
                   <TrendingUp className="h-6 w-6" strokeWidth={1.75} />
                 </span>
               }
-              href={`/development-os/marketing/connections/${m.id}`}
               name={humanize(m.provider)}
               account={m.accountName ?? m.externalAccountId}
               status={m.status}
@@ -201,16 +199,17 @@ export async function ConnectedIntegrations() {
   );
 }
 
-function Family({ title, count, addHref, addLabel, children }: { title: string; count: number; addHref: string; addLabel: string; children: React.ReactNode }) {
+function Family({ title, count, addHref, addLabel, children }: { title: string; count: number; addHref?: string; addLabel?: string; children: React.ReactNode }) {
   return (
     <WorkCard
       title={title}
       count={count}
       aside={
-        // Another subdomain in production, so a plain link and no prefetch.
-        <a href={addHref} className="btn btn-ghost btn-sm">
-          {addLabel}
-        </a>
+        addHref ? (
+          <Link href={addHref} className="btn btn-ghost btn-sm">
+            {addLabel}
+          </Link>
+        ) : undefined
       }
     >
       <ul className="stays services">{children}</ul>

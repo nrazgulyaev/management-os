@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 
 export default async function InvestorPortalHomePage() {
   const ctx = await getCurrentInvestorContext();
-  if (!ctx) redirect("/dashboard/investors");
+  if (!ctx) redirect("/no-product-access?from=investor-portal");
 
   const [kpis, ledger, interest, nav, dists, construction, costs, calls, narrative] = await mapPoolAll([
     () => getInvestorDashboard(ctx.investorId).catch(() => null),

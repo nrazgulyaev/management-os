@@ -43,7 +43,7 @@ test("duplicated Dev OS platform pages redirect to Platform OS", () => {
   assert.match(read(`${DEV}/organizations/[code]/page.tsx`), /redirect\(`\/platform\/\$\{encodeURIComponent\(code\)\}`\)/);
 });
 
-test("branding stays, gated to platform admins and linked from Platform OS", () => {
-  assert.match(read(`${DEV}/branding/page.tsx`), /if \(!isPlatformAdmin\) redirect\("\/platform"\)/);
-  assert.match(read("src/components/layout/platform-sidebar.tsx"), /\/development-os\/platform\/branding/);
+test("branding stays, gated to platform admins and lives in the Subscription console", () => {
+  assert.match(read("src/app/(platform-app)/platform/branding/page.tsx"), /if \(!isPlatformAdmin\) redirect\("\/platform"\)/);
+  assert.match(read("src/components/layout/platform-sidebar.tsx"), /"\/platform\/branding"/);
 });

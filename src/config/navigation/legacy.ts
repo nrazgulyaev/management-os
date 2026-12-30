@@ -25,8 +25,6 @@ import {
   WashingMachine,
 } from "lucide-react";
 import {
-  developmentUrl,
-  managementUrl,
   subscriptionUrl,
 } from "@/lib/marketing/cross-product-links";
 
@@ -54,8 +52,8 @@ export interface NavGroup {
 // host without triggering RSC prefetch CORS failures (see
 // `src/lib/marketing/cross-product-links.ts`).
 export const marketingNav: NavItem[] = [
-  { href: managementUrl("/products/management-os"), label: "Management OS" },
-  { href: developmentUrl("/products/development-os"), label: "Development OS" },
+  { href: subscriptionUrl("/products/management-os"), label: "Management OS" },
+  { href: subscriptionUrl("/products/development-os"), label: "Development OS" },
   { href: subscriptionUrl("/pricing/management-os"), label: "Pricing" },
   { href: subscriptionUrl("/portfolio"), label: "Portfolio" },
   { href: subscriptionUrl("/customers"), label: "Case studies" },

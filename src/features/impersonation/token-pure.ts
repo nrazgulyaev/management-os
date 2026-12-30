@@ -146,6 +146,9 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 /** The one endpoint that must keep working while viewing as a customer. */
 export const IMPERSONATION_EXIT_PATH = "/api/platform/impersonation/end";
 
+/** Opens the customer view on the platform the customer uses. */
+export const IMPERSONATION_ENTER_PATH = "/api/platform/impersonation/enter";
+
 /**
  * Should this request be refused because a (cryptographically valid)
  * impersonation session is active? Pure decision — the caller supplies the

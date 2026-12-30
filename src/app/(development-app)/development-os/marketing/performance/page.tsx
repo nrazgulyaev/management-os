@@ -112,16 +112,7 @@ export default async function RepPerformancePage() {
         <EmptyState
           variant="first-run"
           title="No performance snapshots yet"
-          body="Figures are collected every Monday at 04:00 from sales conversations. You can also start it from Jobs."
-          actions={
-            <Link
-              href="/dashboard/jobs"
-              prefetch={false}
-              className="btn btn-dark btn-sm"
-            >
-              View jobs
-            </Link>
-          }
+          body="Figures are collected every Monday at 04:00 from sales conversations."
         />
       ) : (
         <div className="grid grid-cols-1 gap-x-7 gap-y-6 lg:grid-cols-[1.2fr_1fr]">

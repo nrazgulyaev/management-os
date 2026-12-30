@@ -94,12 +94,6 @@ export default async function AgentsInboxPage() {
                 >
                   Pick an agent to run
                 </Link>
-                <Link
-                  href="/dashboard/ai/runs"
-                  className="btn btn-secondary btn-sm"
-                >
-                  View past runs
-                </Link>
               </div>
             }
           />

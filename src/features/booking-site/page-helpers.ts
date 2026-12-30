@@ -1,12 +1,13 @@
 import "server-only";
 
 import type { Metadata } from "next";
+import { platformOrigin } from "@/lib/platform-hosts";
 import { getOrgBranding } from "@/lib/branding/branding-queries";
 import { OUR_PHOTO, SITE_LANGS, type SiteLang } from "./pure";
 import type { PublicSite } from "./services";
 
 /** One public address for search engines, whatever host served the page. */
-export const siteOrigin = () => `https://${process.env.NEXT_PUBLIC_OS_HOST || "subscription.arconique.com"}`;
+export const siteOrigin = () => platformOrigin("subscription");
 
 export const langUrl = (path: string, site: { defaultLanguage: string }, lang: SiteLang) =>
   `${siteOrigin()}${path}${lang === site.defaultLanguage ? "" : `?lang=${lang}`}`;

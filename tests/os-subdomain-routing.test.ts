@@ -1,9 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-// os.arconique.com (2026-12) — alias of the subscription marketing surface.
+// os.arconique.com (2026-12) — the public website.
 import {
-  canonicalHostFor as _canonicalHostFor,
   detectProductSubdomain as _detect,
   extractTenantSlug as _tenantSlug,
   isPathAllowedOnProduct as _allowed,
@@ -21,13 +20,3 @@ test("new marketing pages are allowed on the marketing surface", () => {
   }
 });
 
-test("canonicalHostFor: subscription honours NEXT_PUBLIC_OS_HOST", () => {
-  const prev = process.env.NEXT_PUBLIC_OS_HOST;
-  delete process.env.NEXT_PUBLIC_OS_HOST;
-  assert.equal(_canonicalHostFor("subscription"), "subscription.arconique.com");
-  process.env.NEXT_PUBLIC_OS_HOST = "os.arconique.com";
-  assert.equal(_canonicalHostFor("subscription"), "os.arconique.com");
-  assert.equal(_canonicalHostFor("management"), "management.arconique.com");
-  if (prev === undefined) delete process.env.NEXT_PUBLIC_OS_HOST;
-  else process.env.NEXT_PUBLIC_OS_HOST = prev;
-});

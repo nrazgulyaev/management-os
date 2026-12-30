@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import {
-  developmentUrl,
   managementUrl,
   subscriptionUrl,
 } from "@/lib/marketing/cross-product-links";
@@ -17,8 +16,8 @@ const groups = [
   {
     label: "Products",
     links: [
-      { label: "Management OS", href: managementUrl("/products/management-os") },
-      { label: "Development OS", href: developmentUrl("/products/development-os") },
+      { label: "Management OS", href: subscriptionUrl("/products/management-os") },
+      { label: "Development OS", href: subscriptionUrl("/products/development-os") },
       { label: "Pricing — Management OS", href: subscriptionUrl("/pricing/management-os") },
       { label: "Pricing — Development OS", href: subscriptionUrl("/pricing/development-os") },
     ],
@@ -38,7 +37,7 @@ const groups = [
     label: "Access",
     links: [
       { label: "Get started free", href: subscriptionUrl("/signup") },
-      { label: "Sign in", href: "/login" },
+      { label: "Sign in", href: subscriptionUrl("/login") },
       { label: "Contact", href: subscriptionUrl("/contact") },
       { label: "Owner portal", href: managementUrl("/owner") },
       { label: "Staff field", href: managementUrl("/field") },

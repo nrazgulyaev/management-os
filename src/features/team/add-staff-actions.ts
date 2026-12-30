@@ -34,6 +34,7 @@ import { getProductsEnabledForOrg } from "@/features/auth/products-access";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { sendDevOsEmail } from "@/lib/development/server/email";
 import { env } from "@/lib/env";
+import { linkOrigin } from "@/lib/platform-hosts";
 import { findStaffRole, formatTempPassword } from "./product-staff-roles";
 
 const INVITE_EXPIRY_DAYS = 7;
@@ -70,8 +71,9 @@ export type AddStaffResult =
     }
   | { ok: false; error: string };
 
-function baseUrl(): string {
-  return (env.server.APP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+/** Staff sign in on the address of the system they are added to. */
+function baseUrl(product: "mgmt" | "dev"): string {
+  return linkOrigin(product === "dev" ? "development" : "management");
 }
 
 function emailReallyDelivered(status: string): boolean {
@@ -213,7 +215,7 @@ export async function addStaffMemberAction(
       },
     });
     revalidateTeamPages();
-    return { ok: true, mode: "existing", email, loginUrl: `${baseUrl()}/login` };
+    return { ok: true, mode: "existing", email, loginUrl: `${baseUrl(data.product)}/login` };
   }
 
   if (data.mode === "invite") {
@@ -250,7 +252,7 @@ export async function addStaffMemberAction(
         notes: `Name: ${data.fullName}`,
       })
       .returning({ id: teamInvitations.id });
-    const acceptUrl = `${baseUrl()}/accept-invitation/${encodeURIComponent(token)}`;
+    const acceptUrl = `${baseUrl(data.product)}/accept-invitation/${encodeURIComponent(token)}`;
     const bodyText =
       `Hi ${data.fullName},\n\n` +
       `You've been added to ${org.name} on Arconique as ${option.label}.\n\n` +
@@ -344,7 +346,7 @@ export async function addStaffMemberAction(
     mode: "password",
     email,
     temporaryPassword,
-    loginUrl: `${baseUrl()}/login`,
+    loginUrl: `${baseUrl(data.product)}/login`,
   };
 }
 

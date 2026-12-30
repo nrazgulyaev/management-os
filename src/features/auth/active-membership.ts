@@ -40,16 +40,14 @@ export const getActiveAppUserRow = cache(async (): Promise<AppUserRow | null> =>
   return pickActiveMembership(rows, await readCookieOrg());
 });
 
-/** Persist the switcher choice (same cross-subdomain scope as the session). */
+/** Persist the switcher choice for this address (same scope as the session). */
 export async function setActiveOrgCookie(organizationId: string): Promise<void> {
-  const prod = process.env.VERCEL_ENV === "production";
   (await cookies()).set(ACTIVE_ORG_COOKIE, organizationId, {
     httpOnly: true,
     sameSite: "lax",
-    secure: prod,
+    secure: process.env.VERCEL_ENV === "production",
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
-    ...(prod ? { domain: ".arconique.com" } : {}),
   });
 }
 

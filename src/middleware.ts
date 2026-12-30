@@ -1,46 +1,23 @@
 /**
- * Sprint ARCH-1 — host-aware subdomain routing.
+ * Routing by address. Three separate systems and one public website; the
+ * list of addresses is in src/lib/platform-hosts.ts.
  *
- * Layered on top of Sprint 2's per-product subdomain table.
+ * On a platform address the middleware:
+ *   - sends `/` to that platform's own home (the login wall catches visitors),
+ *   - shows only the pages that belong to it (PRODUCT_SUBDOMAINS below),
+ *   - never forwards between Management OS and Development OS: each one treats
+ *     the other's pages as unknown,
+ *   - forwards public pages to the website and /platform to the Subscription
+ *     console,
+ *   - lets /api/* through (data, not pages).
  *
- * Four concerns, layered top → bottom:
+ * app.arconique.com is the old shared address: its pages forward to the
+ * platform that owns them (legacyAppTarget).
  *
- *  0. Cross-product canonicalisation (ARCH-1, new)
- *     If the visitor lands on `management.arconique.com/development-os/…`
- *     (i.e. a path that uniquely belongs to a different product), we
- *     307-redirect to the right product subdomain preserving the
- *     pathname + search. Skipped on localhost / *.vercel.app preview
- *     hosts so dev convenience stays intact.
+ * `<tenant>.arconique.com` stamps `x-tenant-slug`; reserved names pass through.
  *
- *  1. Per-product subdomain (Sprint 2, extended)
- *     `<product>.arconique.com` routes the user into one of three
- *     product surfaces (management / development / subscription).
- *     The middleware:
- *       - parses the host
- *       - matches against the PRODUCT_SUBDOMAINS table
- *       - rewrites `/` to a product-specific landing (mgmt + dev get
- *         placeholder pages under `src/app/landing/*`; subscription
- *         keeps the existing umbrella sales home)
- *       - if the pathname is allowed on that product → stamps an
- *         `x-product: <name>` header and passes through
- *       - if NOT allowed → 307-redirects to the product's defaultLanding
- *       - `/api/*` is always allowed (data plane, not UI)
- *
- *  2. Per-tenant slug (Stage 7.E)
- *     `<tenant>.arconique.com` stamps an `x-tenant-slug: <slug>` header.
- *
- *  3. Reserved subdomains (Stage 7.E)
- *     `app, www, api, marketing, status, docs, public, investors` pass
- *     through with `x-reserved: true`.
- *
- * Platform admin role gate: enforced server-side in
- * `src/app/(platform-app)/layout.tsx` via `getCurrentUserContext()`.
- * PLATFORM-ROUTING-FIX (2026-05-19) — there is no `platform.*`
- * subdomain. `/platform/*` paths serve from whichever subdomain the
- * super_admin signs in on (Mgmt / Dev / tenant); the layout's
- * super_admin gate IS the security boundary, not the hostname. Vercel
- * doesn't have DNS for `platform.arconique.com`, so the previous
- * cross-product redirect produced a "Deployment not found" page.
+ * Roles are checked by the route-group layouts, not here. Localhost and
+ * preview addresses render any page as is.
  */
 
 import { type NextRequest, NextResponse } from "next/server";
@@ -64,15 +41,39 @@ import {
   isImpersonationWriteBlocked,
   verifyImpersonationToken,
 } from "@/features/impersonation/token-pure";
+import {
+  LEGACY_APP_HOST,
+  PLATFORM_HOME,
+  PLATFORM_HOSTS,
+  RECOVERY_PLATFORM_COOKIE,
+  ROOT_DOMAIN,
+  isPlatformKey,
+  isSessionCookie,
+  platformForHost,
+  sessionCookieName,
+  sharedSessionCookieName,
+  type PlatformKey,
+  requestHost,
+} from "@/lib/platform-hosts";
 
 // ============================================================================
-// Product subdomain configuration
+// What each platform serves
 // ============================================================================
 
 export interface ProductSubdomainConfig {
   allowedPrefixes: readonly string[];
   defaultLanding: string;
 }
+
+/** Sign-in pages every platform serves on its own address. */
+const ENTRY_PREFIXES = [
+  "/login",
+  "/forgot-password",
+  "/reset-password",
+  "/auth",
+  "/setup",
+  "/no-product-access",
+] as const;
 
 export const PRODUCT_SUBDOMAINS = {
   management: {
@@ -81,31 +82,12 @@ export const PRODUCT_SUBDOMAINS = {
       "/owner",
       "/field",
       "/stay",
-      // HF-13 — canonical Mgmt landing on this subdomain. `/` rewrites
-      // here; direct hits at `/products/management-os` must pass the
-      // allow-list without bouncing to defaultLanding.
-      "/products/management-os",
-      "/login",
-      "/forgot-password",
-      "/reset-password",
-      "/auth",
-      "/setup",
-      "/sign-up",
+      ...ENTRY_PREFIXES,
       "/accept-invitation",
-      "/no-product-access",
       "/billing-locked",
-      "/legal",
-      // PLATFORM-ROUTING-HOTFIX-2 — completes 681fd6d. The `platform`
-      // subdomain entry was removed but /platform was not added to the
-      // surviving subdomains' allow-lists, so super_admin requests were
-      // 307'd to `/` by the deny path at the bottom of middleware()
-      // before the (platform-app)/layout.tsx role gate could fire. The
-      // layout's `isSuperAdminContext()` check is the real security
-      // boundary; the host is not.
-      "/platform",
-      // Lead nurture email unsubscribe (migration 0209) — public, token-gated.
+      // Lead nurture email unsubscribe (migration 0209): public, token-gated.
       "/unsubscribe",
-      // Company booking sites and guest booking pages; also served on the marketing host.
+      // Company booking sites and guest booking pages; also on the website.
       "/book",
     ],
     defaultLanding: "/",
@@ -113,39 +95,26 @@ export const PRODUCT_SUBDOMAINS = {
   development: {
     allowedPrefixes: [
       "/development-os",
-      // Shareable buyer offer links (sales_offers, migration 0207) — public, token-gated.
+      // Public, token-gated links: buyer offers, e-signing, data rooms, unsubscribe.
       "/offer",
-      // Buyer-contract e-sign links (esign_envelopes, migration 0224) — public, token-gated.
       "/esign",
-      // Data-room prospect links (data_room_grants, migration 0232) — public, token-gated.
       "/data-room",
-      // Lead nurture email unsubscribe (migration 0209) — public, token-gated.
       "/unsubscribe",
       "/investor-portal",
       "/buyer-portal",
       "/vendor",
-      "/products/development-os",
-      "/login",
-      "/forgot-password",
-      "/reset-password",
-      "/auth",
-      "/setup",
-      "/sign-up",
+      ...ENTRY_PREFIXES,
       "/accept-invitation",
-      "/no-product-access",
       "/billing-locked",
-      "/legal",
-      // PLATFORM-ROUTING-HOTFIX-2 — see management entry for rationale.
-      "/platform",
     ],
     defaultLanding: "/",
   },
+  // The public website (os.arconique.com).
   subscription: {
-    // Public sales surface — content inventory at docs/audits/
-    // 2026-05-13-sprint-3a-content-inventory.md.
     allowedPrefixes: [
       "/pricing",
       "/signup",
+      "/sign-up",
       "/products",
       "/portfolio",
       "/case-studies",
@@ -156,35 +125,25 @@ export const PRODUCT_SUBDOMAINS = {
       "/owner-portal",
       "/book",
       "/features",
-      // os.arconique.com redesign (2026-12) — new marketing pages.
       "/bundle",
       "/ai",
       "/demo",
       "/security",
       "/customers",
-      "/login",
-      "/forgot-password",
-      "/reset-password",
-      "/auth",
-      "/accept-invitation",
-      "/no-product-access",
-      "/billing-locked",
       "/legal",
-      // PLATFORM-ROUTING-HOTFIX-2 — see management entry for rationale.
-      "/platform",
+      // "Which system do you use?" page; no sign-in form here.
+      "/login",
+      // Claude connector authorisation, served wherever /api/mcp is.
+      "/auth",
     ],
     defaultLanding: "/",
   },
-  // PLATFORM-ROUTING-FIX (2026-05-19) — `platform` subdomain removed.
-  // Vercel doesn't have DNS for `platform.arconique.com`, and the
-  // cross-product canonicalisation sweep at line ~384 was 307-redirecting
-  // every `/platform/*` request to it, producing "Deployment not found"
-  // for super_admins. Solution: keep `/platform/*` as a regular route
-  // group inside whichever subdomain the super_admin signed in on. The
-  // (platform-app)/layout.tsx already gates super_admin via
-  // getCurrentUserContext(); that role check is the actual security
-  // boundary, not the hostname.
-} as const satisfies Record<string, ProductSubdomainConfig>;
+  // The Subscription console (subscription.arconique.com).
+  platform: {
+    allowedPrefixes: ["/platform", ...ENTRY_PREFIXES],
+    defaultLanding: "/",
+  },
+} as const satisfies Record<PlatformKey, ProductSubdomainConfig>;
 
 export type ProductSubdomain = keyof typeof PRODUCT_SUBDOMAINS;
 
@@ -201,8 +160,9 @@ const RESERVED_SUBDOMAINS = new Set([
   "docs",
   "public",
   "investors",
-  // os.arconique.com is an alias of the subscription (marketing) surface.
+  // Platform addresses (src/lib/platform-hosts.ts).
   "os",
+  "subscription",
 ]);
 
 const APEX_DOMAINS = new Set([
@@ -229,35 +189,16 @@ export function isLocalOrPreviewHost(hostname: string): boolean {
 // Pure helpers — exported for tests
 // ============================================================================
 
-/** Extra subdomain labels that resolve to an existing product surface.
- *  `os` (os.arconique.com, founder decision 2026-12-19) is the public home
- *  of Arconique OS and serves the subscription marketing surface. */
-const SUBDOMAIN_ALIASES: Record<string, ProductSubdomain> = {
-  os: "subscription",
-};
-
 export function detectProductSubdomain(
   host: string,
 ): ProductSubdomain | null {
-  const lower = host.toLowerCase().split(":")[0];
-  if (APEX_DOMAINS.has(lower)) return null;
-  const parts = lower.split(".");
-  if (parts.length < 2) return null;
-  const first = parts[0];
-  if (first in PRODUCT_SUBDOMAINS) return first as ProductSubdomain;
-  if (first in SUBDOMAIN_ALIASES) return SUBDOMAIN_ALIASES[first];
-  return null;
+  if (APEX_DOMAINS.has(host.toLowerCase().split(":")[0])) return null;
+  return platformForHost(host);
 }
 
-/** Production host for a product surface. The marketing (subscription)
- *  surface moves to os.arconique.com once its DNS exists: set
- *  NEXT_PUBLIC_OS_HOST=os.arconique.com on Vercel. Until then cross-host
- *  redirects keep pointing at subscription.arconique.com. */
+/** Production address of a platform. */
 export function canonicalHostFor(product: ProductSubdomain): string {
-  if (product === "subscription") {
-    return process.env.NEXT_PUBLIC_OS_HOST || "subscription.arconique.com";
-  }
-  return `${product}.arconique.com`;
+  return PLATFORM_HOSTS[product];
 }
 
 export function isPathAllowedOnProduct(
@@ -273,14 +214,7 @@ export function isPathAllowedOnProduct(
   return false;
 }
 
-/** ARCH-1 — every prefix that appears under exactly one product. Used
- *  to cross-redirect: a request to `management.arconique.com/dashboard`
- *  matches `/dashboard` uniquely under `management`, so a hit at
- *  `/dashboard` from the `development` subdomain bounces to
- *  `management.arconique.com/dashboard`.
- *
- *  Computed once at module load — the PRODUCT_SUBDOMAINS table is a
- *  `const`, so this set is effectively static. */
+/** Every prefix that belongs to exactly one platform. Computed once. */
 function buildUniquePrefixMap(): Map<string, ProductSubdomain> {
   const counts = new Map<string, ProductSubdomain[]>();
   for (const product of Object.keys(PRODUCT_SUBDOMAINS) as ProductSubdomain[]) {
@@ -333,48 +267,53 @@ export function extractTenantSlug(hostname: string): string | null {
   return null;
 }
 
-/** ARCH-1 + HF-13 — rewrite target for `/` on a product subdomain.
- *  Returns null when `/` should pass through (subscription keeps the
- *  umbrella sales home; localhost / preview keeps current behaviour).
- *
- *  HF-13: `/` on the mgmt/dev subdomains rewrites to the canonical
- *  `_handoff/` landing (Tasks 3+4) under `/products/<slug>` instead
- *  of the original `/landing/<slug>` placeholders. The placeholder
- *  routes were retired in this hotfix. */
-function rootRewriteTarget(product: ProductSubdomain): string | null {
-  switch (product) {
-    case "management":
-      return "/products/management-os";
-    case "development":
-      return "/products/development-os";
-    case "subscription":
-      return null;
-  }
-}
-
-/** HF-13 — direct cross-product landing redirects. Sending the user
- *  who lands on `management.arconique.com/products/development-os` to
- *  `development.arconique.com/` (canonical root) is cleaner than
- *  bouncing to `subscription.arconique.com/products/development-os`,
- *  which is where the generic unique-prefix routing would otherwise
- *  send them (since `/products` is a subscription-owned prefix).
- *
- *  Checked BEFORE the generic `detectPathProduct` so it wins for
- *  these two specific paths. */
-const PRODUCT_LANDING_TO_SUBDOMAIN: Record<string, ProductSubdomain> = {
-  "/products/management-os": "management",
-  "/products/development-os": "development",
-};
-
-function landingTargetForPath(
+/**
+ * Where a page asked for on the wrong address should open instead, or null to
+ * stay. Management OS and Development OS never point at each other.
+ */
+export function crossPlatformTarget(
+  product: ProductSubdomain,
   pathname: string,
 ): ProductSubdomain | null {
-  for (const [prefix, product] of Object.entries(PRODUCT_LANDING_TO_SUBDOMAIN)) {
-    if (pathname === prefix || pathname.startsWith(prefix + "/")) {
-      return product;
-    }
-  }
-  return null;
+  const owner = detectPathProduct(pathname);
+  if (!owner || owner === product) return null;
+  const isProductPair =
+    (product === "management" || product === "development") &&
+    (owner === "management" || owner === "development");
+  return isProductPair ? null : owner;
+}
+
+/** Claude connector sign-in started on the old address has to finish there. */
+function isConnectorPath(pathname: string, next: string | null): boolean {
+  return (
+    pathname === CONNECTOR_PATH ||
+    pathname === "/login/mfa" ||
+    (pathname === "/login" && (next ?? "").startsWith(`${CONNECTOR_PATH}?`))
+  );
+}
+const CONNECTOR_PATH = "/auth/claude-connect";
+
+/**
+ * Old shared address (app.arconique.com): which platform a page now lives on,
+ * or null when it stays there.
+ */
+export function legacyAppTarget(
+  pathname: string,
+  searchParams: URLSearchParams,
+  recoveryPlatform?: string,
+): ProductSubdomain | null {
+  const next = searchParams.get("next");
+  if (isConnectorPath(pathname, next)) return null;
+  if (pathname === "/") return "subscription";
+  if (pathname === "/auth/confirm" && isPlatformKey(recoveryPlatform)) return recoveryPlatform;
+  // Unsubscribe links are sent by Development OS sales.
+  if (pathname.startsWith("/unsubscribe/")) return "development";
+  if (pathname.startsWith("/book/")) return "subscription";
+  const own = detectPathProduct(pathname);
+  if (own) return own;
+  // /login?next=/development-os → the platform the person was heading for.
+  if (next?.startsWith("/")) return detectPathProduct(next.split("?")[0]) ?? "management";
+  return "management";
 }
 
 // ============================================================================
@@ -391,8 +330,36 @@ function withProductHeaders(
   return response;
 }
 
-function routeMiddleware(request: NextRequest) {
-  const hostname = request.headers.get("host") ?? "";
+function redirectToPlatform(request: NextRequest, platform: ProductSubdomain): NextResponse {
+  const url = new URL(request.nextUrl.toString());
+  url.protocol = "https:";
+  url.host = canonicalHostFor(platform);
+  url.port = "";
+  return NextResponse.redirect(url, { status: 307 });
+}
+
+/**
+ * Sessions used to live in one cookie shared by every *.arconique.com address.
+ * Each address now has its own, so the shared one is removed when seen.
+ */
+function dropSharedSession(request: NextRequest, response: NextResponse): NextResponse {
+  if (request.nextUrl.pathname.startsWith("/api/")) return response;
+  const shared = sharedSessionCookieName(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  if (!shared || !sessionCookieName(requestHost(request.headers))) return response;
+  for (const { name } of request.cookies.getAll()) {
+    if (isSessionCookie(name, shared) || name === `${shared}-code-verifier`) {
+      response.cookies.set(name, "", { domain: `.${ROOT_DOMAIN}`, path: "/", maxAge: 0, secure: true });
+    }
+  }
+  return response;
+}
+
+function routeMiddleware(request: NextRequest): NextResponse {
+  return dropSharedSession(request, routeRequest(request));
+}
+
+function routeRequest(request: NextRequest): NextResponse {
+  const hostname = requestHost(request.headers) ?? "";
   const pathname = request.nextUrl.pathname;
 
   // `/.well-known/*` (OAuth discovery for the MCP connector) is machine
@@ -400,19 +367,41 @@ function routeMiddleware(request: NextRequest) {
   const isApiRoute =
     pathname === "/api" || pathname.startsWith("/api/") || pathname.startsWith("/.well-known/");
 
+  const isPageLoad = request.method === "GET" || request.method === "HEAD";
+  const isLiveHost = !isLocalOrPreviewHost(hostname);
+
+  // ---- Old shared address: pages open on the platform they belong to ----
+  if (!isApiRoute && isPageLoad && hostname.toLowerCase().split(":")[0] === LEGACY_APP_HOST) {
+    const target = legacyAppTarget(
+      pathname,
+      request.nextUrl.searchParams,
+      request.cookies.get(RECOVERY_PLATFORM_COOKIE)?.value,
+    );
+    if (target) return redirectToPlatform(request, target);
+  }
+
+  // ---- Page of another system: forward before asking for a login ----
+  const product = detectProductSubdomain(hostname);
+  if (product && !isApiRoute && isLiveHost) {
+    const target = crossPlatformTarget(product, pathname);
+    if (target) return redirectToPlatform(request, target);
+  }
+  const isOwnPage = !product || !isLiveHost || isPathAllowedOnProduct(product, pathname);
+
   // ---- Layer 0: auth wall (SEC-1, Stage 10.7 audit) ----
-  // /dashboard, /development-os and /platform used to render for anonymous
-  // visitors (the internal org's data leaked to plain `curl`). Without a
-  // Supabase session cookie, send the visitor to /login and remember where
-  // they were going. Cookie presence is only the fast first gate — the
-  // route-group layouts validate the session itself (enforceProductAccess /
-  // the platform gate). Skipped when Supabase is not configured (local demo
-  // mode has no login).
+  // Without a session cookie for THIS address, send the visitor to its /login
+  // and remember where they were going. Cookie presence is only the fast first
+  // gate: the route-group layouts validate the session itself. Skipped when
+  // Supabase is not configured (local demo mode has no login).
   if (
     !isApiRoute &&
+    isOwnPage &&
     isProtectedAppPath(pathname) &&
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
-    !hasSupabaseSessionCookie(request.cookies.getAll().map((c) => c.name))
+    !hasSupabaseSessionCookie(
+      request.cookies.getAll().map((c) => c.name),
+      sessionCookieName(hostname),
+    )
   ) {
     return NextResponse.redirect(
       new URL(loginRedirectPath(pathname, request.nextUrl.search), request.url),
@@ -420,89 +409,23 @@ function routeMiddleware(request: NextRequest) {
     );
   }
 
-  // ---- Layer 1: product subdomain ----
-  const product = detectProductSubdomain(hostname);
+  // ---- Layer 1: platform address ----
   if (product) {
-    // /api/* — always pass through, before any rewrite or redirect.
     if (isApiRoute) {
       return withProductHeaders(NextResponse.next(), product, hostname);
     }
 
-    // Root path → product-specific landing rewrite.
-    if (pathname === "/") {
-      const target = rootRewriteTarget(product);
-      if (target) {
-        return withProductHeaders(
-          NextResponse.rewrite(new URL(target, request.url)),
-          product,
-          hostname,
-        );
-      }
-      return withProductHeaders(NextResponse.next(), product, hostname);
+    // `/` is the platform's own front door: home when signed in, /login when
+    // not. The website keeps its home page.
+    if (pathname === "/" && product !== "subscription") {
+      return withProductHeaders(
+        NextResponse.redirect(new URL(PLATFORM_HOME[product], request.url), { status: 307 }),
+        product,
+        hostname,
+      );
     }
 
-    // HF-13 — `/products/<slug>` is authoritative routing. Three cases:
-    //
-    //   1. current product matches the slug         → pass through,
-    //      this is the canonical landing on its own subdomain.
-    //   2. current product is subscription          → pass through,
-    //      subscription serves /products/* as the marketing umbrella
-    //      (don't bounce deep-linked customer URLs).
-    //   3. current product is anything else (mgmt, dev) on a different
-    //      slug                                     → 307 to the
-    //      canonical subdomain ROOT (not the /products path), in
-    //      production only (skip on localhost / preview).
-    //
-    // Runs BEFORE the generic unique-prefix sweep AND short-circuits
-    // it for these paths — otherwise the generic sweep would see
-    // `/products/management-os` as uniquely management-owned (after
-    // adding it to management.allowedPrefixes for HF-13) and bounce
-    // subscription's umbrella surface away.
-    const landingProduct = landingTargetForPath(pathname);
-    if (landingProduct) {
-      if (landingProduct === product || product === "subscription") {
-        // Fall through to the allow-list check below.
-      } else if (!isLocalOrPreviewHost(hostname)) {
-        const canonical = new URL(request.nextUrl.toString());
-        canonical.protocol = "https:";
-        canonical.port = "";
-        const isLandingRoot =
-          pathname === "/products/management-os" || pathname === "/products/development-os";
-        if (isLandingRoot) {
-          canonical.host = canonicalHostFor(landingProduct);
-          canonical.pathname = "/";
-          canonical.search = "";
-        } else {
-          // Product sub-pages (portal pages etc.) live on the marketing host.
-          canonical.host = canonicalHostFor("subscription");
-        }
-        return NextResponse.redirect(canonical, { status: 307 });
-      }
-      // On localhost / preview: pass through (render the path as-is).
-      // Fall through to the allow-list check.
-    }
-
-    // Cross-product canonicalisation — only in production. Localhost +
-    // *.vercel.app render the path as-is so devs/previews never need DNS
-    // for sibling subdomains.
-    //
-    // HF-13: skip this entire block when the path is `/products/<slug>`
-    // — it was already handled definitively above. Without this guard
-    // the generic sweep would treat `/products/management-os` as
-    // uniquely management-owned (after the HF-13 allowedPrefixes
-    // addition) and bounce subscription's umbrella surface to mgmt.
-    if (!isLocalOrPreviewHost(hostname) && landingProduct === null) {
-      const pathProduct = detectPathProduct(pathname);
-      if (pathProduct && pathProduct !== product) {
-        const canonical = new URL(request.nextUrl.toString());
-        canonical.protocol = "https:";
-        canonical.host = canonicalHostFor(pathProduct);
-        canonical.port = "";
-        return NextResponse.redirect(canonical, { status: 307 });
-      }
-    }
-
-    // Allowed on this product? If not, bounce to its defaultLanding.
+    // Unknown here: back to this platform's own start page.
     if (!isPathAllowedOnProduct(product, pathname)) {
       return withProductHeaders(
         NextResponse.redirect(
@@ -591,7 +514,10 @@ async function demoReadOnlyGate(request: NextRequest): Promise<NextResponse | nu
   if (isSafeMethod(request.method)) return null;
   const pathname = request.nextUrl.pathname;
   if (isWriteAllowedPath(pathname)) return null;
-  const token = extractAccessToken(request.cookies.getAll());
+  const token = extractAccessToken(
+    request.cookies.getAll(),
+    sessionCookieName(requestHost(request.headers)),
+  );
   if (!token) return null;
   const result = await verifySupabaseJwt(token);
   if (result.status === "unavailable") return null;
@@ -634,6 +560,6 @@ export const config = {
     // /manifest.json or /icons/* to `/` (defaultLanding), so the browser
     // receives HTML when it expects JSON / an image and surfaces a
     // "Manifest: Syntax error" or broken icon.
-    "/((?!_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|robots\\.txt|sitemap\\.xml|icons/|fonts/|landing/|os/).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|manifest\\.json|manifest-development\\.json|sw\\.js|robots\\.txt|sitemap\\.xml|icons/|fonts/|landing/|os/).*)",
   ],
 };

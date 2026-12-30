@@ -1,7 +1,8 @@
+import { platformOrigin } from "@/lib/platform-hosts";
 import type { Metadata } from "next";
 
 /** Public host of the Arconique OS marketing site (os.arconique.com). */
-export const OS_SITE_ORIGIN = `https://${process.env.NEXT_PUBLIC_OS_HOST || "os.arconique.com"}`;
+export const OS_SITE_ORIGIN = platformOrigin("subscription");
 
 type PageMeta = {
   title: string | { absolute: string };

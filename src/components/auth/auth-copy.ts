@@ -49,7 +49,7 @@ export const AUTH_PLATFORMS: Record<string, AuthPlatform> = {
   owner: {
     dataProduct: "owner",
     wordmarkSub: "Owner Portal",
-    domain: "owner.arconique.com",
+    domain: "management.arconique.com",
     badge: "Owner access",
     headPre: "Your villas, ",
     headEm: "in clear view.",
@@ -83,7 +83,7 @@ export const AUTH_PLATFORMS: Record<string, AuthPlatform> = {
   investor: {
     dataProduct: "development",
     wordmarkSub: "Investor Portal",
-    domain: "invest.arconique.com",
+    domain: "development.arconique.com",
     badge: "Investor access",
     headPre: "Your capital, ",
     headEm: "transparent.",
@@ -100,7 +100,7 @@ export const AUTH_PLATFORMS: Record<string, AuthPlatform> = {
   buyer: {
     dataProduct: "development",
     wordmarkSub: "Buyer Portal",
-    domain: "buyer.arconique.com",
+    domain: "development.arconique.com",
     badge: "Buyer access",
     headPre: "Your home, ",
     headEm: "tracked.",
@@ -117,15 +117,15 @@ export const AUTH_PLATFORMS: Record<string, AuthPlatform> = {
   subscription: {
     dataProduct: "subscription",
     wordmarkSub: "Arconique",
-    domain: "arconique.com",
-    badge: "Get started",
-    headPre: "Two systems, ",
-    headEm: "one platform.",
-    sub: "Sign in to your Arconique workspace — Management OS and Development OS, together.",
+    domain: "os.arconique.com",
+    badge: "Sign in",
+    headPre: "Choose your ",
+    headEm: "system.",
+    sub: "Management OS and Development OS are separate systems, each with its own address and sign-in.",
     panelKicker: "One operating company",
     tone: "warm",
     testimonial: {
-      quote: "Build it. Run it. Without switching browser tabs — or operating companies.",
+      quote: "One system to build. Another to run what you built.",
       who: "Arconique",
     },
     sso: false,
@@ -133,20 +133,16 @@ export const AUTH_PLATFORMS: Record<string, AuthPlatform> = {
   },
   platform: {
     dataProduct: "platform",
-    wordmarkSub: "Platform Admin OS",
-    domain: "admin.arconique.com",
-    badge: "Restricted",
-    headPre: "System ",
-    headEm: "control.",
-    sub: "Operator access to organizations, AI agents, billing, usage and system health.",
+    wordmarkSub: "Subscription",
+    domain: "subscription.arconique.com",
+    badge: "Arconique team only",
+    headPre: "Customers and ",
+    headEm: "plans.",
+    sub: "Sign in to manage customer companies, their plans, billing and system health.",
     panelKicker: "Operator console",
     tone: "premium",
     testimonial: null,
-    stats: [
-      { k: "Organizations", v: "38" },
-      { k: "Active agents", v: "112" },
-      { k: "Uptime · 30d", v: "99.98%" },
-    ],
+    stats: null,
     sso: true,
     signup: false,
   },
@@ -163,6 +159,19 @@ export function resolveAuthPlatform(product: string | null | undefined): AuthPla
   const plat = (product && AUTH_PLATFORMS[product]) || AUTH_PLATFORMS.management;
   return plat;
 }
+
+/** Copy for the sign-in page: client portals have their own look on their platform's address. */
+export function resolveLoginPlatform(
+  product: string | null | undefined,
+  next: string | null | undefined,
+): AuthPlatform {
+  const portal = (["owner", "investor", "buyer"] as const).find((key) => {
+    const prefix = PORTAL_PATH[key];
+    return next === prefix || next?.startsWith(`${prefix}/`) || next?.startsWith(`${prefix}?`);
+  });
+  return portal ? AUTH_PLATFORMS[portal] : resolveAuthPlatform(product);
+}
+const PORTAL_PATH = { owner: "/owner", investor: "/investor-portal", buyer: "/buyer-portal" } as const;
 
 /** Token scopes that actually exist in Layer B (tokens.css). */
 const TOKEN_SCOPES = new Set([

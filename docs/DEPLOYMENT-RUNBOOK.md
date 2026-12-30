@@ -15,7 +15,7 @@ Suggested domain layout:
 |---|---|---|
 | `arconique.com` | Marketing site (separate Next deployment or static). | Outside this repo. |
 | `management.arconique.com` | Management OS (this repo). | Initial single-domain deployment.  All route groups (`/dashboard`, `/owner`, `/stay`, `/field`, `/vendor`, `/book`, `/api`) live here. |
-| `app.arconique.com` | Optional alias for `management.arconique.com`. | Useful when you eventually split owner / guest portals onto subdomains. |
+| `app.arconique.com` | Old shared address: forwards pages to the right system, keeps `/api`, feeds and webhooks. | See `docs/PLATFORM-ADDRESSES.md`. |
 | `owner.arconique.com` | Optional CNAME → `/owner` route group. | Add later if you want owners to land on a friendly subdomain. |
 | `stay.arconique.com` | Optional CNAME → `/stay` route group. | Same idea for guests. |
 | `vendor.arconique.com` | Optional CNAME → `/vendor` route group. | Same idea for vendors. |

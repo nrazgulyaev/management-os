@@ -1,3 +1,5 @@
+import { platformOrigin } from "@/lib/platform-hosts";
+
 /**
  * Cross-product CTA URLs.
  *
@@ -16,18 +18,15 @@
  * On the canonical host these still resolve as same-origin navigations —
  * safe to use unconditionally from shared layouts.
  */
-const SUBSCRIPTION_ORIGIN = "https://subscription.arconique.com";
-const MANAGEMENT_ORIGIN = "https://management.arconique.com";
-const DEVELOPMENT_ORIGIN = "https://development.arconique.com";
-
+/** Public website (os.arconique.com). */
 export function subscriptionUrl(path: string): string {
-  return `${SUBSCRIPTION_ORIGIN}${path}`;
+  return `${platformOrigin("subscription")}${path}`;
 }
 
 export function managementUrl(path: string): string {
-  return `${MANAGEMENT_ORIGIN}${path}`;
+  return `${platformOrigin("management")}${path}`;
 }
 
 export function developmentUrl(path: string): string {
-  return `${DEVELOPMENT_ORIGIN}${path}`;
+  return `${platformOrigin("development")}${path}`;
 }

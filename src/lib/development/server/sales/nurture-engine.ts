@@ -2,7 +2,8 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
-import { env, isResendConfigured } from "@/lib/env";
+import { isResendConfigured } from "@/lib/env";
+import { linkOrigin } from "@/lib/platform-hosts";
 import { sendDevOsEmail } from "@/lib/development/server/email";
 import { loadOrgWhatsAppCredentials, getWhatsAppProviderForOrg } from "@/lib/whatsapp/org-credentials";
 import { queueNotification } from "@/features/notifications/services";
@@ -50,7 +51,7 @@ export interface NurtureRunMetrics {
 }
 
 export function unsubscribeUrl(token: string): string {
-  const base = (env.server.APP_BASE_URL ?? "https://development.arconique.com").replace(/\/+$/, "");
+  const base = linkOrigin("development");
   return `${base}/unsubscribe/${token}`;
 }
 

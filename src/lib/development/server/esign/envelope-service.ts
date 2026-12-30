@@ -7,7 +7,7 @@ import "server-only";
 
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { env } from "@/lib/env";
+import { linkOrigin } from "@/lib/platform-hosts";
 import { contacts } from "@/lib/db/schema/contacts";
 import { capitalCommitments, investors } from "@/lib/db/schema/investor-capital";
 import { projects, villas } from "@/lib/db/schema/projects";
@@ -227,7 +227,7 @@ async function audit(
 }
 
 function baseUrl(): string {
-  return (env.server.APP_BASE_URL ?? "https://development.arconique.com").replace(/\/+$/, "");
+  return linkOrigin("development");
 }
 
 // ---- internal (operator) side -------------------------------------------------------

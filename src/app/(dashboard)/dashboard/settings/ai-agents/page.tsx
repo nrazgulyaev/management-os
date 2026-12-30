@@ -256,29 +256,9 @@ export default async function AiAgentSettingsPage() {
               Credentials are stored encrypted.
             </div>
           </div>
-          {/* Cross-subdomain in prod — plain <a> (Link prefetch dies on CORS). */}
-          <a
-            href="/development-os/settings/whatsapp"
-            className="btn btn-secondary btn-sm shrink-0"
-          >
+          <Link href="/dashboard/settings/whatsapp" className="btn btn-secondary btn-sm shrink-0">
             Open
-          </a>
-        </li>
-        <li className="card card-pad flex items-center justify-between gap-4">
-          <div>
-            <div className="font-medium text-ink">Project memory</div>
-            <div className="text-xs text-ink-3 mt-0.5">
-              Per-project knowledge layer feeding agent retrieval. Populated
-              automatically by agent runs and document ingestion.
-            </div>
-          </div>
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- cross-subdomain target, Link prefetch dies on CORS */}
-          <a
-            href="/development-os/ai-agents/memory"
-            className="btn btn-secondary btn-sm shrink-0"
-          >
-            Open
-          </a>
+          </Link>
         </li>
       </ul>
     </>

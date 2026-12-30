@@ -167,10 +167,6 @@ export default async function DocumentExtractionsPage({
           <EmptyState
             title="No extractions yet"
             description="Upload a receipt or invoice and the AI will queue an extraction. You can also trigger one manually from a document detail page."
-
-          action={
-            <Link href="/dashboard/jobs" className="btn btn-secondary btn-sm">View jobs</Link>
-          }
         />
         ) : (
           <Table>

@@ -1,21 +1,37 @@
-import Link from "next/link";
 import { Lock, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { currentPlatform } from "@/features/auth/landing";
 import { signOutAction } from "@/features/auth/actions";
 
 export const metadata = { title: "No product access" };
 export const dynamic = "force-dynamic";
 
+const SYSTEM: Record<string, string> = {
+  management: "Management OS",
+  development: "Development OS",
+  platform: "Subscription",
+};
+const FROM: Record<string, string> = {
+  mgmt: "management",
+  dev: "development",
+  "owner-portal": "management",
+  "investor-portal": "development",
+  "buyer-portal": "development",
+};
+
 /**
- * Stage 10.H — Landing page for users whose org has zero
- * `products_enabled`. Reached when a workspace is provisioned without
- * Mgmt OS or Dev OS access (a billing-flow edge case once Stage 11 ships)
- * or when an admin temporarily revokes both products.
- *
- * Distinct from /login (sign-in CTA) and /sign-up (provision a new org)
- * — the user IS signed in; they just have nothing to use.
+ * Stage 10.H — signed in, but this account cannot use the system on this
+ * address (company has no such product, no staff role, not an operator).
+ * It says so and offers to sign out; it never forwards to another system.
  */
-export default function NoProductAccessPage() {
+export default async function NoProductAccessPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string }>;
+}) {
+  const { from } = await searchParams;
+  const platform = (await currentPlatform()) ?? FROM[from ?? ""];
+  const system = SYSTEM[platform ?? ""] ?? "this system";
   return (
     <div className="min-h-[60vh] flex items-center justify-center px-6 py-16">
       <div className="max-w-md w-full">
@@ -30,10 +46,8 @@ export default function NoProductAccessPage() {
           </div>
 
           <p className="text-sm text-ink-secondary leading-relaxed">
-            You&apos;re signed in, but your workspace doesn&apos;t have any
-            Arconique product enabled. This usually means the workspace
-            owner needs to choose a plan or grant your account access to
-            Management OS or Development OS.
+            You&apos;re signed in, but this account can&apos;t open {system}.
+            If you use another Arconique system, sign in on its own address.
           </p>
 
           <div className="rounded-md bg-muted/40 px-4 py-3 text-xs text-ink-secondary leading-relaxed flex items-start gap-2">
@@ -42,10 +56,8 @@ export default function NoProductAccessPage() {
               strokeWidth={1.75}
             />
             <span>
-              Email your workspace administrator with the URL of this page.
-              They can enable a product from{" "}
-              <span className="font-mono text-ink">/dashboard/admin/orgs</span>
-              .
+              If you should have access, ask the administrator of your
+              company to add you.
             </span>
           </div>
 
@@ -55,9 +67,6 @@ export default function NoProductAccessPage() {
                 Sign out
               </Button>
             </form>
-            <Button asChild variant="ghost">
-              <Link href="/">Return to landing</Link>
-            </Button>
           </div>
         </div>
       </div>

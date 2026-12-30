@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarHeart, Check, CircleAlert, FileText, Landmark, RadioTower, type LucideIcon } from "lucide-react";
+import { CalendarHeart, Check, CircleAlert, FileText, RadioTower, type LucideIcon } from "lucide-react";
 import type { AttentionFeed, AttentionItem, AttentionSource } from "@/features/dashboard/attention-feed";
 
 const SOURCE: Record<AttentionSource, { icon: LucideIcon; label: string }> = {
@@ -7,7 +7,6 @@ const SOURCE: Record<AttentionSource, { icon: LucideIcon; label: string }> = {
   sla_breach: { icon: CircleAlert, label: "Operations" },
   owner_stay: { icon: CalendarHeart, label: "Owner stays" },
   channel_conflict: { icon: RadioTower, label: "Channels" },
-  capital_call: { icon: Landmark, label: "Capital" },
 };
 const SHOWN = 4;
 

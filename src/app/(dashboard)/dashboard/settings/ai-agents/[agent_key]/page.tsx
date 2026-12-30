@@ -300,27 +300,6 @@ export default async function AiAgentDetailPage({
         </>
       )}
 
-      {runSlug && (
-        <>
-          <h2 className="display text-[22px] font-normal mt-[18px] mb-1">
-            Trigger the agent
-          </h2>
-          <p className="text-[12px] text-ink-3 mb-3.5 max-w-[760px]">
-            The Run-now button lives on the agent&apos;s dashboard page. It
-            uses the canonical prompt unless you&apos;ve set an override
-            above.
-          </p>
-          <div className="mb-[18px]">
-            <Link
-              href={`/development-os/ai-agents/${runSlug}`}
-              className="btn btn-secondary btn-sm"
-            >
-              Open {desc.label} dashboard
-            </Link>
-          </div>
-        </>
-      )}
-
       {desc.category === "system" && (
         <>
           <h2 className="display text-[22px] font-normal mt-[18px] mb-3.5">
@@ -333,27 +312,6 @@ export default async function AiAgentDetailPage({
               its associated machinery (queue / memory ingestion) are active
               for your workspace.
             </p>
-            <div className="mt-4">
-              {/* Cross-subdomain in prod — plain <a> (Link prefetch dies on CORS). */}
-              {agentKey === "inbox" && (
-                // eslint-disable-next-line @next/next/no-html-link-for-pages -- cross-subdomain target, Link prefetch dies on CORS
-                <a
-                  href="/development-os/ai-agents/inbox"
-                  className="btn btn-secondary btn-sm"
-                >
-                  Open inbox
-                </a>
-              )}
-              {agentKey === "memory" && (
-                // eslint-disable-next-line @next/next/no-html-link-for-pages -- cross-subdomain target, Link prefetch dies on CORS
-                <a
-                  href="/development-os/ai-agents/memory"
-                  className="btn btn-secondary btn-sm"
-                >
-                  Open memory
-                </a>
-              )}
-            </div>
           </div>
         </>
       )}

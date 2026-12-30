@@ -10,6 +10,8 @@
  * in unit tests.
  */
 
+import { isSessionCookie } from "@/lib/platform-hosts";
+
 /** Path prefixes that always require a signed-in user. */
 export const PROTECTED_APP_PREFIXES = ["/dashboard", "/development-os", "/platform"] as const;
 
@@ -26,7 +28,9 @@ export function isProtectedAppPath(pathname: string): boolean {
  */
 const SUPABASE_SESSION_COOKIE = /^sb-[a-z0-9]+-auth-token(?:\.\d+)?$/i;
 
-export function hasSupabaseSessionCookie(cookieNames: readonly string[]): boolean {
+/** `expected`: the cookie this address uses (platform-hosts.ts); any Supabase session cookie when omitted. */
+export function hasSupabaseSessionCookie(cookieNames: readonly string[], expected?: string): boolean {
+  if (expected) return cookieNames.some((name) => isSessionCookie(name, expected));
   return cookieNames.some((name) => SUPABASE_SESSION_COOKIE.test(name));
 }
 

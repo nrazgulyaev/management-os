@@ -20,7 +20,8 @@
  * createCheckoutSession.
  */
 
-import { billingReturnPaths } from "@/lib/billing/return-paths-pure";
+import { platformOrigin } from "@/lib/platform-hosts";
+import { billingPlatform, billingReturnPaths } from "@/lib/billing/return-paths-pure";
 import { NextResponse, type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
@@ -104,8 +105,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   const baseUrl =
-    env.server.APP_BASE_URL?.replace(/\/$/, "") ??
-    new URL(request.url).origin;
+    process.env.VERCEL_ENV === "production"
+      ? platformOrigin(billingPlatform(new URL(request.url).searchParams.get("from")))
+      : env.server.APP_BASE_URL?.replace(/\/$/, "") ?? new URL(request.url).origin;
   const returnUrl = `${baseUrl}${returnPaths.portal}`;
 
   const client = new StripeClient({

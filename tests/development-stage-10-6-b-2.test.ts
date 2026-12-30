@@ -61,7 +61,7 @@ const CONTRACTS: PageContract[] = [
     labels: ["marketing-connections-new.getOrganizationByCode"],
   },
   {
-    path: "src/app/(development-app)/development-os/platform/branding/page.tsx",
+    path: "src/app/(platform-app)/platform/branding/page.tsx",
     labels: ["platform-branding.listOrganizations"],
   },
   {

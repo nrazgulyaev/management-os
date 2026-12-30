@@ -90,7 +90,7 @@ const CATALOG_META: Record<
       "Messages from your WhatsApp Business number, with Twilio as a backup.",
     icon: <MessageSquare className="w-6 h-6" />,
     scope: "per-org",
-    configureHref: "/development-os/settings/whatsapp",
+    configureHref: "/dashboard/settings/whatsapp",
   },
   twilio_sms: {
     name: "SMS",
@@ -112,7 +112,7 @@ const CATALOG_META: Record<
       "Dates and prices to Booking.com, Airbnb and Agoda.",
     icon: <Plug className="w-6 h-6" />,
     scope: "per-org",
-    configureHref: "/development-os/channels",
+    configureHref: "/dashboard/channels",
   },
   document_storage: {
     name: "Files",

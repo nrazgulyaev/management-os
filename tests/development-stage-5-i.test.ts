@@ -482,7 +482,7 @@ test("public/manifest.json exists + valid JSON with required keys", () => {
   // /dashboard. short_name + display + icons contract unchanged.
   assert.ok(exists("public/manifest.json"));
   const obj = JSON.parse(read("public/manifest.json"));
-  assert.equal(obj.name, "Arconique");
+  assert.equal(obj.name, "Arconique Management OS");
   assert.equal(obj.short_name, "Arconique");
   assert.equal(obj.display, "standalone");
   assert.ok(Array.isArray(obj.icons));
@@ -495,7 +495,7 @@ test("manifest start_url points at the Mgmt OS dashboard (Stage 10.K)", () => {
 });
 
 test("manifest has shortcuts for Site Supervisor + Quick Photo", () => {
-  const obj = JSON.parse(read("public/manifest.json"));
+  const obj = JSON.parse(read("public/manifest-development.json"));
   assert.ok(Array.isArray(obj.shortcuts));
   const urls = obj.shortcuts.map((s: { url: string }) => s.url);
   assert.ok(urls.includes("/development-os/cabinets/site-supervisor"));
@@ -544,7 +544,8 @@ test("service worker uses IndexedDB for queue + photos", () => {
 
 test("layout includes manifest reference", () => {
   const src = read("src/app/layout.tsx");
-  assert.match(src, /manifest: "\/manifest\.json"/);
+  assert.match(src, /management: "\/manifest\.json"/);
+  assert.match(src, /development: "\/manifest-development\.json"/);
 });
 
 test("dev-app layout mounts ServiceWorkerRegister", () => {

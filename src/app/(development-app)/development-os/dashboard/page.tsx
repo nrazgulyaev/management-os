@@ -96,15 +96,7 @@ export default async function ExecutiveDashboardPage() {
         <ExecutiveHeader title="Executive dashboard" />
         <EmptyState
           title="No snapshots yet"
-          description="Figures are collected every morning at 04:00. You can also start it from Jobs."
-          action={
-            <Link
-              href="/dashboard/jobs"
-              className="inline-flex items-center justify-center rounded-md border border-line-soft bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-muted/60"
-            >
-              View jobs
-            </Link>
-          }
+          description="Figures are collected every morning at 04:00."
         />
         {salesBlock}
       </DevelopmentShell>

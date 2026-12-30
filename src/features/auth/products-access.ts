@@ -12,7 +12,6 @@ import { appUserRoles } from "@/lib/db/schema/role-cabinets";
 import { getCurrentAuthUser } from "@/lib/supabase/server";
 import {
   coerceProductSlugs,
-  PRODUCT_HOME,
   type ProductSlug,
 } from "@/lib/products";
 import { getCurrentUserContext } from "@/features/auth/permissions";
@@ -126,9 +125,8 @@ export async function enforcePortalProduct(
  * - No signed-in user: pass through (the existing auth-guard surfaces
  *   render the sign-in CTA / dashboard skeleton).
  * - Org has access: pass through.
- * - Org has access to a different product: 308 redirect to that
- *   product's home.
- * - Org has zero products: redirect to /no-product-access.
+ * - Otherwise: /no-product-access. Never the other product: the two are
+ *   separate systems on separate addresses, with separate sign-ins.
  */
 export async function enforceProductAccess(product: ProductSlug): Promise<void> {
   const ctx = await getCurrentUserContext();
@@ -156,8 +154,7 @@ export async function enforceProductAccess(product: ProductSlug): Promise<void> 
   if (ctx.mode !== "demo" && !ctx.isSuperAdmin) {
     const allowed = allowedProductsFromMetadata((await getCurrentAuthUser())?.app_metadata);
     if (allowed && !allowed.includes(product)) {
-      const alt = allowed.find((p): p is ProductSlug => p === "mgmt" || p === "dev");
-      redirect(alt ? PRODUCT_HOME[alt] : `/no-product-access?from=${product}&reason=product_not_enabled`);
+      redirect(`/no-product-access?from=${product}&reason=product_not_enabled`);
     }
   }
 
@@ -166,7 +163,10 @@ export async function enforceProductAccess(product: ProductSlug): Promise<void> 
   // actual staff role: an internal role (user_roles) or an active cabinet
   // role (app_user_roles). Portal-only accounts have neither.
   if (!ctx.isSuperAdmin && !ctx.isOrgAdmin && !ctx.isInternal && !(await hasActiveCabinetRole(ctx.appUser.id))) {
-    redirect(`/no-product-access?from=${product}&reason=no_staff_role`);
+    // Owners, investors and buyers open their own portal on this platform.
+    const { clientPortalPath } = await import("./landing");
+    const portal = await clientPortalPath(product === "dev" ? "development" : "management");
+    redirect(portal ?? `/no-product-access?from=${product}&reason=no_staff_role`);
   }
 
   // Stage 6 — unpaid company: after the 7-day grace everything is closed.
@@ -183,18 +183,8 @@ export async function enforceProductAccess(product: ProductSlug): Promise<void> 
 
   if (decision.allowed) return;
 
-  // Sprint 3c — stamp `?from=<product>&reason=…` so the destination
-  // layout can surface a "you lost access to X" banner (e.g. Bundle
-  // → Mgmt-only customer who just got bumped off /development-os).
-  // Stage 10.H's existing redirect target picks the first alternative
-  // product the org still has access to; we just enrich the URL.
-  if (decision.alternativeProducts.length > 0) {
-    const alt = decision.alternativeProducts[0];
-    redirect(
-      `${PRODUCT_HOME[alt]}?from=${product}&reason=${decision.reason ?? "product_not_enabled"}`,
-    );
-  }
-  redirect(`/no-product-access?from=${product}`);
+  // Sprint 3c — `from` and `reason` let the page explain what happened.
+  redirect(`/no-product-access?from=${product}&reason=${decision.reason ?? "product_not_enabled"}`);
 }
 
 

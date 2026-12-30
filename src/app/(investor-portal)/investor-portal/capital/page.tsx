@@ -24,7 +24,7 @@ const EVENT_TONE: Record<string, "success" | "info" | "gold"> = {
 
 export default async function CapitalLedgerPage() {
   const ctx = await getCurrentInvestorContext();
-  if (!ctx) redirect("/dashboard/investors");
+  if (!ctx) redirect("/no-product-access?from=investor-portal");
   const ledger = await getCapitalLedger(ctx.investorId, 100).catch(() => []);
 
   return (

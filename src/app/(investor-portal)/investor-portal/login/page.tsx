@@ -5,6 +5,8 @@ import { ReplaceRoute } from "@/components/owner-portal/replace-route";
 import { getInvestorSession } from "@/lib/investor-portal/session";
 import { getCurrentAuthUser } from "@/lib/supabase/server";
 import { getPortalStrings } from "@/lib/investor-portal/translations";
+import { signOutAction } from "@/features/auth/actions";
+import { PendingButton } from "@/components/admin/pending-button";
 import { AuthShell, AuthHead } from "@/components/auth/auth-shell";
 import { AUTH_PLATFORMS, resolveTokenProduct } from "@/components/auth/auth-copy";
 
@@ -68,16 +70,11 @@ export default async function LoginPage() {
             <p className="field-help">
               Signed in as <span className="font-mono">{auth.email}</span>
             </p>
-            <Link
-              href="/development-os"
-              className="btn btn-accent btn-lg auth-submit"
-            >
-              Go to internal app{" "}
-              <ArrowRight className="w-4 h-4" strokeWidth={1.8} />
-            </Link>
-            <a href="/login" className="btn btn-secondary btn-lg auth-submit">
-              Sign out
-            </a>
+            <form action={signOutAction}>
+              <PendingButton className="btn btn-secondary btn-lg auth-submit">
+                Sign out
+              </PendingButton>
+            </form>
           </div>
         </>
       ) : (

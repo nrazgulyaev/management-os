@@ -3,18 +3,6 @@
 import { useState, useTransition } from "react";
 import { switchOrganizationAction } from "@/features/auth/switch-org-actions";
 
-/** Absolute URL on the right product subdomain in production. */
-function hrefFor(path: string): string {
-  const host = window.location.host;
-  const target = path.startsWith("/development-os") ? "development" : "management";
-  for (const sub of ["management", "development"]) {
-    if (host.startsWith(`${sub}.`)) {
-      return `${window.location.protocol}//${host.replace(`${sub}.`, `${target}.`)}${path}`;
-    }
-  }
-  return path;
-}
-
 export function CompanySwitcherMenu({
   options,
   activeId,
@@ -41,7 +29,7 @@ export function CompanySwitcherMenu({
               setError(res.error);
               return;
             }
-            window.location.assign(hrefFor(res.href));
+            window.location.assign(res.href);
           });
         }}
       >

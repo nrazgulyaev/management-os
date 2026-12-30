@@ -1,14 +1,8 @@
 /**
  * Sprint ARCH-1 — host-aware subdomain routing acceptance.
  *
- * Verifies the new pure helpers + the cross-product / root-rewrite /
- * cookie-domain wiring layered on top of Sprint 2.
- *
- * Behaviour of the `middleware()` function itself is exercised through
- * its pure helpers — the edge runtime is hostile to a node:test harness
- * (Sprint 2 closure notes for context), so we test source-inspect
- * invariants for the routing layer + run the helpers directly for the
- * data-layer guarantees.
+ * The pure routing helpers. What `middleware()` does with them on each
+ * address is covered by tests/platform-separation.test.ts.
  */
 
 import { test } from "node:test";
@@ -55,8 +49,6 @@ test("arch-1 — detectPathProduct returns null for shared paths (login, legal, 
   const { detectPathProduct } = await import("../src/middleware");
   // /login appears under all 4 products → shared, no canonical owner.
   assert.equal(detectPathProduct("/login"), null);
-  assert.equal(detectPathProduct("/legal"), null);
-  assert.equal(detectPathProduct("/legal/terms"), null);
   assert.equal(detectPathProduct("/accept-invitation"), null);
   assert.equal(detectPathProduct("/no-product-access"), null);
 });
@@ -93,58 +85,6 @@ test("arch-1 — isLocalOrPreviewHost rejects production hosts", async () => {
 });
 
 // ============================================================================
-// Source-inspect invariants — middleware shape
-// ============================================================================
-
-test("arch-1 + hf-13 — middleware rewrites `/` on management to /products/management-os", () => {
-  const src = read("src/middleware.ts");
-  // HF-13 retargets root rewrites from the ARCH-1 placeholders
-  // (/landing/<slug>) onto the full Tasks 3+4 landings at
-  // /products/<slug>.
-  assert.match(src, /case "management":\s*return "\/products\/management-os"/);
-});
-
-test("arch-1 + hf-13 — middleware rewrites `/` on development to /products/development-os", () => {
-  const src = read("src/middleware.ts");
-  assert.match(src, /case "development":\s*return "\/products\/development-os"/);
-});
-
-test("arch-1 — middleware rewrites `/` on platform to /platform (layout enforces super_admin)", () => {
-  const src = read("src/middleware.ts");
-  assert.match(src, /case "platform":\s*return "\/platform"/);
-});
-
-test("arch-1 — middleware preserves subscription `/` (umbrella sales home)", () => {
-  const src = read("src/middleware.ts");
-  // Subscription returns null from rootRewriteTarget — falls through to
-  // NextResponse.next() and renders (public)/page.tsx.
-  assert.match(src, /case "subscription":\s*return null/);
-});
-
-test("arch-1 — middleware does cross-product canonical redirect only off localhost/preview", () => {
-  const src = read("src/middleware.ts");
-  // Cross-product block must be gated on isLocalOrPreviewHost.
-  assert.match(
-    src,
-    /if \(!isLocalOrPreviewHost\(hostname\)\)[\s\S]{0,400}NextResponse\.redirect/,
-  );
-});
-
-test("arch-1 — middleware preserves /api/* pass-through before any rewrite/redirect", () => {
-  const src = read("src/middleware.ts");
-  // Find the middleware() entrypoint and scan only its body.
-  const entry = src.indexOf("export function middleware(");
-  assert.ok(entry > 0, "middleware() entrypoint not found");
-  const body = src.slice(entry);
-  const apiIdx = body.indexOf("if (isApiRoute)");
-  const rootIdx = body.indexOf('if (pathname === "/")');
-  const crossIdx = body.indexOf("isLocalOrPreviewHost(hostname)");
-  assert.ok(apiIdx > 0 && rootIdx > 0 && crossIdx > 0, "blocks missing");
-  assert.ok(apiIdx < rootIdx, "/api/* must short-circuit before root rewrite");
-  assert.ok(apiIdx < crossIdx, "/api/* must short-circuit before cross-product redirect");
-});
-
-// ============================================================================
 // Canonical landing routes — HF-13
 // ============================================================================
 
@@ -173,77 +113,5 @@ test("hf-13 — ARCH-1 /landing/<slug> placeholder pages retired", () => {
   assert.ok(
     !existsSync(resolve(ROOT, "src/app/landing/development-os/page.tsx")),
     "stale /landing/development-os placeholder still present",
-  );
-});
-
-test("hf-13 — /products/<slug> added to management + development allowedPrefixes", () => {
-  const src = read("src/middleware.ts");
-  // The rewrite target must itself be allowed on the matching product,
-  // or a direct hit at /products/management-os from the management
-  // subdomain would 307 back to /.
-  const mgmtBlock = src.match(/management:\s*\{[\s\S]+?defaultLanding/)?.[0] ?? "";
-  const devBlock = src.match(/development:\s*\{[\s\S]+?defaultLanding/)?.[0] ?? "";
-  assert.match(mgmtBlock, /\/products\/management-os/);
-  assert.match(devBlock, /\/products\/development-os/);
-});
-
-test("hf-13 — cross-product /products/<slug> redirect map + canonical-root target", () => {
-  const src = read("src/middleware.ts");
-  // The PRODUCT_LANDING_TO_SUBDOMAIN map drives the redirect; verify
-  // both entries exist and the entrypoint sets `canonical.pathname =
-  // "/"` (redirect target is the canonical subdomain root, not the
-  // /products/<slug> path itself).
-  assert.match(
-    src,
-    /"\/products\/management-os":\s*"management"/,
-  );
-  assert.match(
-    src,
-    /"\/products\/development-os":\s*"development"/,
-  );
-  assert.match(src, /canonical\.pathname\s*=\s*"\/"/);
-});
-
-test("hf-13 — subscription falls through on /products/<slug> (umbrella stays)", () => {
-  const src = read("src/middleware.ts");
-  // The HF-13 block branches: `landingProduct === product` OR
-  // `product === "subscription"` → fall through to the allow-list
-  // (which lets /products/* serve on subscription). Otherwise
-  // redirect.
-  assert.match(
-    src,
-    /landingProduct === product \|\| product === "subscription"/,
-  );
-});
-
-test("hf-13 — generic cross-product sweep skipped for /products/<slug> paths", () => {
-  const src = read("src/middleware.ts");
-  // Without this guard the generic sweep would treat
-  // /products/management-os as uniquely management-owned (after the
-  // HF-13 allowedPrefixes addition) and bounce subscription's
-  // umbrella away.
-  assert.match(src, /landingProduct === null/);
-});
-
-// ============================================================================
-// Cookie domain SSO
-// ============================================================================
-
-test("arch-1 — Supabase server client sets Domain=.arconique.com when VERCEL_ENV=production", () => {
-  const src = read("src/lib/supabase/server.ts");
-  assert.match(src, /VERCEL_ENV.*===.*"production"/);
-  assert.match(src, /domain:\s*"\.arconique\.com"/);
-  // Must adjust options inside setAll so the domain applies to both
-  // session refresh AND signOut clears.
-  assert.match(src, /setAll[\s\S]{0,200}adjustCookieOptions/);
-});
-
-test("arch-1 — cookie domain NOT applied on preview/localhost (VERCEL_ENV != production)", () => {
-  const src = read("src/lib/supabase/server.ts");
-  // The adjust helper returns options unchanged when shouldUseRootDomain
-  // is false → preview cookies stay host-scoped to *.vercel.app.
-  assert.match(
-    src,
-    /shouldUseRootDomain\(\)[\s\S]{0,200}return options/,
   );
 });

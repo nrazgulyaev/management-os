@@ -63,5 +63,5 @@ export async function stopImpersonatingInvestor(): Promise<void> {
     path: "/",
     maxAge: 0,
   });
-  redirect("/dashboard/investors");
+  redirect("/development-os/investors");
 }

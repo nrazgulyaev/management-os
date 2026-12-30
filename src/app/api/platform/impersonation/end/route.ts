@@ -16,6 +16,7 @@ import {
   verifyImpersonationToken,
 } from "@/features/impersonation/token-pure";
 import { securityEncryptionSecret } from "@/lib/env";
+import { urlOnPlatform, requestHost } from "@/lib/platform-hosts";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
     returnTo = `/platform/${encodeURIComponent(payload.oc)}`;
   }
 
-  const res = NextResponse.redirect(new URL(returnTo, request.url), 303);
+  const res = NextResponse.redirect(new URL(urlOnPlatform("platform", returnTo, requestHost(request.headers)), request.url), 303);
   res.cookies.set(IMPERSONATION_COOKIE, "", {
     maxAge: 0,
     httpOnly: true,

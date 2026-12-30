@@ -224,6 +224,4 @@ Arconique OS  (бренд софта, os.arconique.com)
 **Шаги для основателя:**
 1. До слияния PR: `git pull` и `npm run db:migrate` (миграция 0205).
 2. Vercel → Domains: добавить `os.arconique.com`. В Cloudflare или у регистратора — CNAME на Vercel.
-3. Когда домен заработает: Vercel → Environment Variables → `NEXT_PUBLIC_OS_HOST=os.arconique.com` → Redeploy.
-
-   Без этой переменной ссылки между доменами ведут на subscription.arconique.com. Сам сайт при этом работает на обоих доменах.
+3. Переменная `NEXT_PUBLIC_OS_HOST` больше не нужна: адреса заданы в `src/lib/platform-hosts.ts`, см. `docs/PLATFORM-ADDRESSES.md`.

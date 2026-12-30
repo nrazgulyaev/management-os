@@ -36,7 +36,7 @@ function Kpi({ label, value }: { label: string; value: string }) {
 
 export default async function InvestorCostsPage() {
   const ctx = await getCurrentInvestorContext();
-  if (!ctx) redirect("/dashboard/investors");
+  if (!ctx) redirect("/no-product-access?from=investor-portal");
   const projects = await getInvestorProjectCosts({
     investorId: ctx.investorId,
     organizationId: ctx.organizationId,
