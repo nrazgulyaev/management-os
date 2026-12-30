@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
+import { WorkHead } from "@/components/dashboard/work-page";
 import { MovementTable } from "@/components/inventory/movement-table";
 import { MovementAddButton } from "@/components/inventory/movement-add-button";
 import {
@@ -8,7 +8,7 @@ import {
   listInventoryMovements,
 } from "@/features/inventory/services";
 
-export const metadata = { title: "Inventory · Movements" };
+export const metadata = { title: "Stock movements" };
 export const dynamic = "force-dynamic";
 
 export default async function MovementsPage() {
@@ -23,25 +23,15 @@ export default async function MovementsPage() {
   }));
   const locationOpts = locations.map((l) => ({ id: l.id, label: l.name }));
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/inventory">Inventory</Link> /{" "}
-            <span>Movements</span>
-          </div>
-          <h1>Inventory movements</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Receive, consume, transfer, adjust, write-off — every change to
-            stock is here.
-          </p>
-        </div>
-        <div className="actions">
-          <MovementAddButton items={itemOpts} locations={locationOpts} />
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/inventory", label: "Stock" }}
+        title="Movements"
+        lead="Every delivery, use, move and correction."
+        actions={<MovementAddButton items={itemOpts} locations={locationOpts} />}
+      />
       <DbStatusNotice />
-      <MovementTable rows={rows} />
+      <MovementTable rows={rows} title="Latest first" />
     </div>
   );
 }

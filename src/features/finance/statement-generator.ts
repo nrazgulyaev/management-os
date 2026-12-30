@@ -33,6 +33,8 @@ import {
 } from "./statement-net-pure";
 import { getStatementSettings, type StatementSettings } from "./statement-settings";
 import { resolveOwnerCommissionAsOf } from "@/features/owners/commission-rates";
+import { ownerRules } from "@/features/owner-taxes/queries";
+import { rulesOf, taxOf } from "@/features/owner-taxes/pure";
 import { requireOrgId } from "@/features/auth/require-org";
 import { resolveOrCreatePeriod } from "./statement-generation";
 import { ownedRow, orgOfProject, orgOfVilla } from "@/lib/tenancy/row-owner";
@@ -1285,6 +1287,29 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
     });
   }
 
+  // Taxes set for this owner that we hold back and pay (migration 0262). None unless
+  // somebody added one. All are taken from the same base, before the first of them and
+  // before the reserve, which stays the owner's money.
+  const netBeforeOwnerTaxes = computeStatementNet({
+    grossRevenueMinor, totalFeesMinor, totalExpensesMinor, totalTaxesMinor, totalReservesMinor: 0n, managementFeeMinor, totalCustomDeductionsMinor,
+  });
+  for (const rule of rulesOf(await ownerRules(db, input.organizationId, input.ownerId), periodMonth)) {
+    if (rule.paidBy !== "company") continue;
+    const magnitude = taxOf(rule, grossRevenueMinor, netBeforeOwnerTaxes);
+    if (magnitude <= 0n) continue;
+    totalTaxesMinor += magnitude;
+    pushLine({
+      line_type: "tax",
+      source_table: "owner_tax_rules",
+      source_id: rule.id,
+      category: "owner_tax",
+      description: `${rule.name} · ${rule.percent}% of ${rule.base === "gross" ? "gross" : "income after costs"}`,
+      amount_minor: -magnitude,
+      currency,
+      owner_visible: true,
+    });
+  }
+
   // MONEY-CORRECTNESS — canonical ledger net (mirrors statement-generation.ts):
   // deductions are stored as positive magnitudes and SUBTRACTED. The prior code
   // SUMMED them, adding positive expenses/fees/taxes to the payout → overpaying
@@ -1597,7 +1622,10 @@ export async function listStatementTargets(
                        WHERE b.villa_id = v.id AND b.status IN ('confirmed','checked_in','checked_out')
                          AND date_trunc('month', b.check_in)::date = ${periodMonth}::date)
               OR EXISTS (SELECT 1 FROM expense_lines e
-                          WHERE e.villa_id = v.id AND e.status = 'posted' AND e.owner_chargeable
+                          WHERE (e.villa_id = v.id
+                                 -- a cost of the complex, split between all its villas
+                                 OR (e.project_id = v.project_id AND e.allocation_scope = 'project_pool' AND e.cost_bearer = 'shared_pool'))
+                            AND e.status = 'posted' AND e.owner_chargeable
                             AND date_trunc('month', e.expense_date)::date = ${periodMonth}::date))`),
   );
 }

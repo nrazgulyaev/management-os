@@ -23,9 +23,9 @@ export interface RateCurveProps {
   cells: RateCurveCell[];
 }
 
-const W = 920,
-  H = 280,
-  padL = 50,
+const MIN_W = 680,
+  H = 300,
+  padL = 66,
   padR = 14,
   padT = 18,
   padB = 32;
@@ -48,6 +48,16 @@ function dLabel(iso: string): string {
 export function RateCurve({ villaId, currency, baseRate, cells }: RateCurveProps) {
   const router = useRouter();
   const svgRef = React.useRef<SVGSVGElement>(null);
+  // Drawn at the width it gets, so nothing is stretched and the pointer meets the line.
+  const boxRef = React.useRef<HTMLDivElement>(null);
+  const [W, setW] = React.useState(920);
+  React.useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const watch = new ResizeObserver(([entry]) => setW(Math.max(MIN_W, Math.round(entry.contentRect.width))));
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, []);
   const [drag, setDrag] = React.useState<{ i: number; date: string } | null>(null);
   const [dragValue, setDragValue] = React.useState<number | null>(null);
   const movedRef = React.useRef(false);
@@ -123,14 +133,16 @@ export function RateCurve({ villaId, currency, baseRate, cells }: RateCurveProps
   }
 
   return (
-    <div className="overflow-x-auto py-2">
-      <div className="flex items-center justify-end px-1 pb-1.5 h-4 font-mono text-[10.5px] text-ink-4">
-        {pending && <span className="text-terra">saving…</span>}
+    <div ref={boxRef} className="overflow-x-auto py-2">
+      <div className="flex items-center justify-end h-4 text-[13px] text-ink-3" role="status">
+        {pending && <span className="text-terra">Saving…</span>}
       </div>
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full min-w-[680px] h-[280px] touch-none select-none"
+        width={W}
+        height={H}
+        className="block max-w-none touch-pan-x select-none"
         onPointerMove={onPointerMove}
         onPointerUp={commit}
         onPointerCancel={commit}
@@ -138,7 +150,7 @@ export function RateCurve({ villaId, currency, baseRate, cells }: RateCurveProps
         {yTicks.map((p, k) => (
           <g key={k}>
             <line x1={padL} y1={yAt(p)} x2={W - padR} y2={yAt(p)} stroke="var(--line-soft)" strokeWidth="1" />
-            <text x={padL - 8} y={yAt(p) + 3} textAnchor="end" fontFamily="var(--mono-font)" fontSize="10" fill="var(--ink-4)">
+            <text x={padL - 8} y={yAt(p) + 3} textAnchor="end" fontSize="11.5" fill="var(--ink-4)">
               {fmtMoney(p, currency)}
             </text>
           </g>
@@ -149,18 +161,17 @@ export function RateCurve({ villaId, currency, baseRate, cells }: RateCurveProps
             x={xAt(i)}
             y={H - 8}
             textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"}
-            fontFamily="var(--mono-font)"
-            fontSize="9"
+            fontSize="11.5"
             fill="var(--ink-4)"
           >
             {dLabel(cells[i].date)}
           </text>
         ))}
-        {areaPath && <path d={areaPath} fill="var(--terra)" fillOpacity="0.06" />}
+        {areaPath && <path d={areaPath} fill="var(--terra)" fillOpacity="0.09" />}
         {baseRate > 0 && (
           <line x1={padL} y1={baseY} x2={W - padR} y2={baseY} stroke="var(--ink-3)" strokeWidth="1.5" strokeDasharray="3 4" />
         )}
-        <path d={activePath} fill="none" stroke="var(--terra)" strokeWidth="2.5" strokeLinejoin="round" />
+        <path d={activePath} fill="none" stroke="var(--terra)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
 
         {/* stop-sell markers (top), non-draggable */}
         {cells.map((c, i) =>
@@ -195,7 +206,7 @@ export function RateCurve({ villaId, currency, baseRate, cells }: RateCurveProps
                 pointerEvents="none"
               />
               {isDragging && dragValue !== null && (
-                <text x={cx} y={cy - 10} textAnchor="middle" fontFamily="var(--mono-font)" fontSize="10" fill="var(--terra)" pointerEvents="none">
+                <text x={cx} y={cy - 10} textAnchor="middle" fontSize="11.5" fill="var(--terra)" pointerEvents="none">
                   {fmtMoney(dragValue, currency)}
                 </text>
               )}
@@ -204,8 +215,7 @@ export function RateCurve({ villaId, currency, baseRate, cells }: RateCurveProps
                   x={cx}
                   y={cy - 9}
                   textAnchor="middle"
-                  fontFamily="var(--mono-font)"
-                  fontSize="11"
+                        fontSize="11"
                   fill="var(--ink-3)"
                   className="cursor-pointer"
                   onClick={() => clearOverride(c.date)}
@@ -217,10 +227,6 @@ export function RateCurve({ villaId, currency, baseRate, cells }: RateCurveProps
           );
         })}
 
-        <line x1={padL} y1={padT} x2={padL} y2={H - padB} stroke="var(--terra)" strokeWidth="1" />
-        <text x={padL + 4} y={H - padB - 6} fontFamily="var(--mono-font)" fontSize="9" fill="var(--terra)">
-          today
-        </text>
       </svg>
     </div>
   );

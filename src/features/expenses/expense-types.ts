@@ -1,0 +1,52 @@
+/** Kinds of expense, who carries them, and how both are stored on a line. */
+
+export const EXPENSE_TYPES: Record<string, string> = {
+  utilities: "Utilities",
+  electricity: "Electricity",
+  water: "Water",
+  internet: "Internet",
+  gas: "Gas",
+  cleaning: "Cleaning",
+  laundry: "Laundry",
+  toiletries: "Toiletries",
+  pool: "Pool",
+  garden: "Garden",
+  pest_control: "Pest control",
+  maintenance: "Maintenance",
+  repair: "Repairs",
+  capex: "Large purchases",
+  renovation: "Renovation",
+  linen_replacement: "New linen",
+  towel_replacement: "New towels",
+  staff_allocation: "Staff",
+  security: "Security",
+  software: "Software",
+  marketing: "Marketing",
+  transport: "Transport",
+  other: "Other",
+};
+
+export function expenseTypeName(type: string): string {
+  const name = EXPENSE_TYPES[type] ?? type.replace(/_/g, " ").trim();
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+export const BEARERS = {
+  owner: "The villa's owner",
+  shared: "All owners of the complex",
+  company: "Our company",
+} as const;
+export type Bearer = keyof typeof BEARERS;
+export const BEARER_KEYS = Object.keys(BEARERS) as [Bearer, ...Bearer[]];
+
+/** The columns that make a line reach one owner, every owner of the complex, or nobody but us. */
+export function bearerColumns(bearer: Bearer) {
+  if (bearer === "company") return { costBearer: "management", allocationScope: "company", ownerChargeable: false } as const;
+  if (bearer === "shared") return { costBearer: "shared_pool", allocationScope: "project_pool", ownerChargeable: true } as const;
+  return { costBearer: "owner", allocationScope: "villa", ownerChargeable: true } as const;
+}
+
+export function bearerOf(costBearer: string, ownerChargeable: boolean): Bearer {
+  if (costBearer === "management" || !ownerChargeable) return "company";
+  return costBearer === "shared_pool" ? "shared" : "owner";
+}

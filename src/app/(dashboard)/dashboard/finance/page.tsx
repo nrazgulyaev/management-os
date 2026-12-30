@@ -307,9 +307,13 @@ export default async function FinancePage({ searchParams }: FinancePageProps) {
       <WorkLinks
         label="More in finance"
         links={[
+          { href: "/dashboard/finance/reports", label: "Financial reports" },
+          { href: "/dashboard/finance/expenses", label: "Expenses" },
+          { href: "/dashboard/finance/taxes", label: "Taxes" },
+          { href: "/dashboard/finance/split", label: "Owners and us" },
+          { href: "/dashboard/finance/owner-terms", label: "Owner schemes" },
           { href: "/dashboard/finance/management-pnl", label: "Management P&L" },
           { href: "/dashboard/payroll", label: "Payroll" },
-          { href: "/dashboard/finance/expenses", label: "Expenses" },
           { href: "/dashboard/finance/statement-settings", label: "Statement settings" },
         ]}
       />

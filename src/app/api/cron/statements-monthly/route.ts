@@ -86,7 +86,8 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
                     WHERE b.villa_id = v.id AND b.status IN ('confirmed','checked_in','checked_out')
                       AND date_trunc('month', b.check_in)::date = ${periodMonth}::date)
         OR EXISTS (SELECT 1 FROM expense_lines e
-                    WHERE e.villa_id = v.id AND e.status = 'posted' AND e.owner_chargeable
+                    WHERE (e.villa_id = v.id OR (e.project_id = p.id AND e.allocation_scope = 'project_pool' AND e.cost_bearer = 'shared_pool'))
+                      AND e.status = 'posted' AND e.owner_chargeable
                       AND date_trunc('month', e.expense_date)::date = ${periodMonth}::date)
   `);
   const orgs = rowsOf<{ id: string; name: string | null }>(orgRows);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BEARER_KEYS } from "@/features/expenses/expense-types";
 import { formBool } from "@/lib/forms/form-bool-pure";
 
 // Not z.coerce.bigint(): that reads an empty field as 0.
@@ -50,6 +51,8 @@ export const expenseLineSchema = z.object({
   allocationScope: z.enum(["villa", "project_pool", "company", "booking", "owner_direct"]).default("villa"),
   capitalized: formBool(false),
   ownerChargeable: formBool(true),
+  /** Who carries the cost. When given, it decides the scope and who is charged. */
+  bearer: z.enum(BEARER_KEYS).optional(),
   notes: optionalString,
   status: z.enum(["draft", "posted", "voided", "reversed"]).default("posted"),
 });

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Kpi } from "@/components/dashboard/primitives";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { Forbidden } from "@/components/ui/state";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import type { SendCounts, VillaStatusRow } from "@/features/channels/delivery-queries";
@@ -33,24 +33,13 @@ export default async function ChannelStatusPage() {
   const rest = (status?.villas.length ?? 0) - prepared.length;
 
   return (
-    <div className="ch-screen">
-      <div className="page-header mb-0">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/channels">Channels</Link> / <span>Status</span>
-          </div>
-          <h1>Channel status</h1>
-          <p className="text-[13.5px] text-ink-3 mt-2 max-w-[560px]">
-            What was sent to the platforms, what is waiting and what was refused. Times are Bali time.
-          </p>
-        </div>
-        {status?.connected && canWrite && !status.companyStopped && (
-          <div className="actions">
-            <SendingSwitch scope="company" stopped={false} />
-          </div>
-        )}
-      </div>
-
+    <div className="work ch-screen">
+      <WorkHead
+        crumb={{ href: "/dashboard/channels", label: "Channels" }}
+        title="Channel status"
+        lead="What went to the platforms, what is waiting and what was refused. Times are Bali time."
+        actions={status?.connected && canWrite && !status.companyStopped && <SendingSwitch scope="company" stopped={false} />}
+      />
       <ChannelSectionNav current="status" />
 
       {!status ? (
@@ -58,33 +47,41 @@ export default async function ChannelStatusPage() {
           <span>The status could not be read. Reload the page. If it keeps failing, check the platforms by hand.</span>
         </div>
       ) : !status.connected ? (
-        <div className="card card-pad">
-          <p className="text-[13.5px] text-ink-2">
-            <strong>Not connected yet.</strong> Nothing is sent from here to any platform.{" "}
-            {direct.isAdmin ? <Link href={SETTINGS_HREF} className="underline">Add the connection in settings.</Link> : "Ask your administrator."}
-          </p>
-        </div>
+        <WorkEmpty
+          photo="bali-coast"
+          title="Not connected yet"
+          actions={
+            direct.isAdmin && (
+              <Link href={SETTINGS_HREF} className="btn btn-primary">
+                Add the company&apos;s key
+              </Link>
+            )
+          }
+        >
+          Once connected, dates and prices go to Airbnb, Booking.com and others by themselves, and this page shows that each change arrived.
+          {!direct.isAdmin && " Ask your administrator to connect it."}
+        </WorkEmpty>
       ) : (
         <>
           <DeliveryBanner status={status} canWrite={canWrite} />
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mt-[18px]">
-            <Kpi
-              label="sent within a minute"
-              value={status.speed ? `${status.speed.withinMinutePct}%` : "—"}
-              sub={status.speed ? `typically ${status.speed.medianSeconds}s` : "nothing sent in 24 h"}
-            />
-            <Kpi label="errors · 24 h" value={status.speed ? `${status.speed.failedPct}%` : "—"} sub="of changes" tone={status.speed && status.speed.failedPct > 0 ? "warn" : undefined} />
-            <Kpi label="waiting to go" value={String(status.queue)} sub="changes" />
-            <Kpi label="bookings last read" value={status.lastBookingsReadAt ? baliTime(status.lastBookingsReadAt) : "never"} sub="every 15 min or sooner" />
-          </div>
+          <FigureStrip
+            lead={{
+              label: "Sent within a minute",
+              value: status.speed ? `${status.speed.withinMinutePct}%` : "Nothing sent",
+              share: status.speed ? status.speed.withinMinutePct / 100 : undefined,
+              sub: status.speed ? `Usually in ${status.speed.medianSeconds} seconds` : "in the last 24 hours",
+            }}
+            rest={[
+              { label: "Refused", value: status.speed ? `${status.speed.failedPct}%` : "None", sub: "of changes in 24 hours", tone: status.speed && status.speed.failedPct > 0 ? "danger" : undefined },
+              { label: "Waiting to go", value: status.queue, sub: status.queue === 1 ? "change" : "changes" },
+              { label: "Bookings last read", value: status.lastBookingsReadAt ? baliTime(status.lastBookingsReadAt) : "Never", sub: "every 15 minutes or sooner" },
+            ]}
+          />
 
-          <section className="mt-6" aria-labelledby="alerts-heading">
-            <h2 id="alerts-heading" className="mb-2">
-              Open problems{status.alerts.length > 0 ? ` · ${status.alerts.length}` : ""}
-            </h2>
+          <WorkCard title="Open problems" count={status.alerts.length}>
             {status.alerts.length === 0 ? (
-              <p className="text-[13.5px] text-ink-3">No open problems.</p>
+              <p className="case-none">No open problems.</p>
             ) : (
               <ul className="ch-list">
                 {status.alerts.map((a) => (
@@ -101,17 +98,13 @@ export default async function ChannelStatusPage() {
                 ))}
               </ul>
             )}
-          </section>
+          </WorkCard>
 
-          <section className="mt-6" aria-labelledby="villas-heading">
-            <h2 id="villas-heading" className="mb-1">Villas</h2>
-            <p className="ch-sub mb-2">Counts cover the last 24 hours. Free dates are one list for all platforms of a villa.</p>
+          <WorkCard title="Villas" count={prepared.length} note="The last 24 hours. Free dates are one list for all platforms of a villa.">
             {prepared.length === 0 ? (
-              <div className="card card-pad">
-                <p className="text-[13.5px] text-ink-2">
-                  No villa is connected yet. <Link href="/dashboard/channels" className="underline">Connect the first one in Channels.</Link>
-                </p>
-              </div>
+              <p className="case-text">
+                No villa is connected yet. <Link href="/dashboard/channels">Connect the first one in Channels.</Link>
+              </p>
             ) : (
               <ul className="ch-list">
                 {prepared.map((v) => (
@@ -127,7 +120,7 @@ export default async function ChannelStatusPage() {
                 )}
               </div>
             )}
-          </section>
+          </WorkCard>
         </>
       )}
     </div>

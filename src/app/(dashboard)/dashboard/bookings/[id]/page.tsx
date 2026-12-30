@@ -1,13 +1,12 @@
-import { ChannelMark, ChannelName } from "@/components/channels/channel-mark";
+import { ChannelName } from "@/components/channels/channel-mark";
 import { humanize } from "@/lib/display";
 import { sentenceCase } from "@/lib/utils";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
-import { DetailPage, DetailMainAndSide } from "@/components/dashboard/detail/detail-page";
-import { DetailHeader } from "@/components/dashboard/detail/detail-header";
-import { DetailSide, type SideCard } from "@/components/dashboard/detail/detail-side";
-import { DetailRelated, type RelatedItem } from "@/components/dashboard/detail/detail-related";
+import { StateDot, WorkCard, type Tone } from "@/components/dashboard/work-page";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { baliDate, nightsBetween, stayDay, stayPhase } from "@/lib/stay-dates";
 import { BookingDetailTabs } from "./_detail-client";
 import { IdentityDocsSection } from "@/components/identity-docs/identity-docs-section";
 import { canManageEntity } from "@/features/auth/permissions";
@@ -100,62 +99,42 @@ function initials(name: string): string {
 }
 
 function makeMoney(currency: string) {
-  const full = (n: number) =>
-    `${currency} ${Math.round(Math.abs(n)).toLocaleString("en-US")}`;
-  const compact = (n: number) => {
-    const a = Math.abs(n);
-    if (a >= 1e9) return `${currency} ${(a / 1e9).toFixed(1)}B`;
-    if (a >= 1e6) return `${currency} ${(a / 1e6).toFixed(1)}M`;
-    if (a >= 1e3) return `${currency} ${(a / 1e3).toFixed(0)}K`;
-    return `${currency} ${Math.round(a)}`;
-  };
-  return { full, compact };
+  return (n: number) => `${currency} ${Math.round(Math.abs(n)).toLocaleString("en-US")}`;
+}
+
+/** The stay in one short phrase, as the team would say it today. */
+function stayState(b: BookingDetail, today: string): { label: string; tone: Tone } {
+  if (b.status === "cancelled") return { label: "Cancelled", tone: "quiet" };
+  if (b.status === "no_show") return { label: "Did not arrive", tone: "danger" };
+  if (b.status === "checked_out") return { label: "Checked out", tone: "quiet" };
+  if (b.status === "inquiry" || b.status === "tentative") return { label: "Waiting for confirmation", tone: "warn" };
+  const phase = stayPhase(b.checkIn, b.checkOut, today);
+  if (b.status === "checked_in")
+    return phase === "after" ? { label: "Should have left", tone: "danger" } : phase === "departure" ? { label: "Leaves today", tone: "warn" } : { label: "In the villa", tone: "ok" };
+  if (phase === "arrival") return { label: "Arrives today", tone: "danger" };
+  if (phase === "before") {
+    const days = nightsBetween(today, b.checkIn);
+    return { label: days === 1 ? "Arrives tomorrow" : `Arrives in ${days} days`, tone: "ok" };
+  }
+  return { label: sentenceCase(b.status), tone: "ok" };
 }
 
 /* ------------------------------- pieces ------------------------------- */
 
-function ChargeRow({
-  type,
-  desc,
-  date,
-  display,
-  note,
-  muted,
-}: {
-  type: string;
-  desc: string;
-  date: string;
-  display: string;
-  note?: string;
-  muted?: boolean;
-}) {
+function MoneyLine({ title, sub, value, muted, struck }: { title: ReactNode; sub?: ReactNode; value: string; muted?: boolean; struck?: boolean }) {
   return (
-    <tr>
-      <td className="px-5 py-3 w-[92px] align-middle">
-        <span className="inline-flex items-center rounded-md border border-line-soft bg-muted/40 px-2 py-0.5 font-mono text-[10px] tracking-wide text-ink-secondary uppercase">
-          {humanize(type)}
-        </span>
-      </td>
-      <td className="px-2 py-3 text-ink-secondary">{desc}</td>
-      <td className="px-2 py-3 font-mono text-[12px] text-ink-tertiary tabular-nums whitespace-nowrap">
-        {date}
-      </td>
-      <td
-        className={`px-5 py-3 text-right font-mono tabular-nums whitespace-nowrap ${muted ? "text-ink-tertiary" : "text-ink"}`}
-      >
-        {display}
-        {note && (
-          <span className="ml-3 font-sans text-[11px] uppercase tracking-wide text-ink-tertiary">
-            {note}
-          </span>
-        )}
-      </td>
-    </tr>
+    <li data-muted={muted || undefined} data-struck={struck || undefined}>
+      <div>
+        <b>{title}</b>
+        {sub && <small>{sub}</small>}
+      </div>
+      <span>{value}</span>
+    </li>
   );
 }
 
 function chargesPanel(b: BookingDetail, realLines: BookingChargeLine[]) {
-  const m = makeMoney(b.currency);
+  const money = makeMoney(b.currency);
   type Line = {
     type: string;
     desc: string;
@@ -186,7 +165,7 @@ function chargesPanel(b: BookingDetail, realLines: BookingChargeLine[]) {
     lines = [
       {
         type: "Nightly",
-        desc: `${b.nights} night${b.nights === 1 ? "" : "s"} × ${m.compact(b.grossAmount / Math.max(1, b.nights))}`,
+        desc: `${b.nights} night${b.nights === 1 ? "" : "s"} × ${money(b.grossAmount / Math.max(1, b.nights))}`,
         amount: b.grossAmount,
         sign: "+",
         note: "Base",
@@ -201,7 +180,7 @@ function chargesPanel(b: BookingDetail, realLines: BookingChargeLine[]) {
       });
     if (b.channelFeeAmount > 0)
       lines.push({
-        type: "FEE",
+        type: "Fee",
         desc: `${b.channelName ?? "Channel"} commission`,
         amount: b.channelFeeAmount,
         sign: "−",
@@ -209,7 +188,7 @@ function chargesPanel(b: BookingDetail, realLines: BookingChargeLine[]) {
       });
     if (b.paymentFeeAmount > 0)
       lines.push({
-        type: "FEE",
+        type: "Fee",
         desc: "Payment processing",
         amount: b.paymentFeeAmount,
         sign: "−",
@@ -220,47 +199,24 @@ function chargesPanel(b: BookingDetail, realLines: BookingChargeLine[]) {
       b.grossAmount + b.cleaningFeeAmount - b.channelFeeAmount - b.paymentFeeAmount;
   }
 
-  const dateStr = dateLong(b.createdAt.slice(0, 10));
-
   return (
-    <div className="rounded-lg border border-line-soft bg-surface overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-line-soft flex items-center justify-between">
-        <span className="text-label">
-          Charges <span className="text-ink-tertiary">· {lines.length} lines</span>
-        </span>
-      </div>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-line-soft text-label">
-            <th className="px-5 py-2 text-left font-normal">Type</th>
-            <th className="px-2 py-2 text-left font-normal">Description</th>
-            <th className="px-2 py-2 text-left font-normal">Date</th>
-            <th className="px-5 py-2 text-right font-normal">Amount ({b.currency})</th>
-          </tr>
-        </thead>
-        <tbody className="[&_tr]:border-b [&_tr]:border-line-soft">
-          {lines.map((l, i) => (
-            <ChargeRow
-              key={i}
-              type={l.type}
-              desc={l.desc}
-              date={l.date ?? dateStr}
-              display={`${l.sign}${m.full(l.amount)}`}
-              note={l.note}
-              muted={l.muted}
-            />
-          ))}
-        </tbody>
-      </table>
-      <div className="px-5 py-3.5 border-t border-line-soft flex items-center justify-between bg-muted/20">
-        <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-tertiary">
-          Net to operator after fees
-        </span>
-        <span className="font-mono tabular-nums text-terra font-semibold">
-          {m.full(net)}
-        </span>
-      </div>
-    </div>
+    <WorkCard title="Charges" count={lines.length}>
+      <ul className="money-lines">
+        {lines.map((l, i) => (
+          <MoneyLine
+            key={i}
+            title={l.desc}
+            sub={[humanize(l.type), l.note, l.date].filter(Boolean).join(" · ")}
+            value={`${l.sign}${money(l.amount)}`}
+            muted={l.muted}
+          />
+        ))}
+      </ul>
+      <p className="money-total">
+        <span>Left after fees</span>
+        <b>{money(net)}</b>
+      </p>
+    </WorkCard>
   );
 }
 
@@ -288,44 +244,28 @@ function settlementPanel(b: BookingDetail, payment: BookingPaymentRow | null) {
     : null;
 
   return (
-    <div className="rounded-lg border border-line-soft bg-surface overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-line-soft flex items-center justify-between">
-        <span className="text-label">Settlement</span>
-        {(payment || b.statement) && (
-          <Badge tone={statusTone}>
-            {sentenceCase(payment?.status ?? b.statement?.status ?? "")}
-          </Badge>
-        )}
-      </div>
-      <div className="px-5 py-4 text-sm flex flex-col gap-2">
-        {payment && (
-          <>
-            {methodLine && (
-              <Row k="Method">
-                <span className="font-mono capitalize">{methodLine}</span>
-              </Row>
-            )}
-            {payment.capturedAt && (
-              <Row k="Captured">
-                {dateTimeLabel(payment.capturedAt)}
-                {payment.captureNote ? ` · ${payment.captureNote}` : ""}
-              </Row>
-            )}
-          </>
-        )}
-        {b.statement ? (
-          <Row k="Settles into">
-            <span className="font-mono text-terra">{b.statement.code}</span>
-            <span className="text-ink-tertiary"> · owner statement · {humanize(b.statement.status)}</span>
+    <WorkCard
+      title="Settlement"
+      aside={(payment || b.statement) && <Badge tone={statusTone}>{sentenceCase(payment?.status ?? b.statement?.status ?? "")}</Badge>}
+    >
+      <dl className="case-facts">
+        {methodLine && <Row k="Method">{methodLine}</Row>}
+        {payment?.capturedAt && (
+          <Row k="Captured">
+            {dateTimeLabel(payment.capturedAt)}
+            {payment.captureNote ? ` · ${payment.captureNote}` : ""}
           </Row>
-        ) : !payment ? (
-          <p className="text-[13px] text-ink-secondary leading-relaxed">
-            No owner statement linked yet — revenue posts to the owner statement on
-            the checkout date.
-          </p>
-        ) : null}
-      </div>
-    </div>
+        )}
+        {b.statement && (
+          <Row k="Owner statement">
+            <Link href={`/dashboard/finance/statements/${b.statement.id}`}>{b.statement.code}</Link>, {humanize(b.statement.status).toLowerCase()}
+          </Row>
+        )}
+      </dl>
+      {!payment && !b.statement && (
+        <p className="case-none">No owner statement yet. The income goes into it on the check-out date.</p>
+      )}
+    </WorkCard>
   );
 }
 
@@ -352,7 +292,7 @@ function paymentsPanel(
   fallbackCurrency: string,
 ) {
   const currency = summary?.currency ?? fallbackCurrency;
-  const m = makeMoney(currency);
+  const money = makeMoney(currency);
   const gross = summary?.grossAmount ?? 0;
   const paid = summary?.paidAmount ?? 0;
   const outstanding = summary?.outstandingAmount ?? gross;
@@ -360,108 +300,51 @@ function paymentsPanel(
   const lines = summary?.payments ?? [];
 
   return (
-    <div className="rounded-lg border border-line-soft bg-surface overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-line-soft flex items-center justify-between">
-        <span className="text-label">
-          Payments <span className="text-ink-tertiary">· {lines.length} recorded</span>
-        </span>
-        <div className="flex items-center gap-3">
-          <Badge tone={paidStatusTone(status)}>
-            {sentenceCase(status)}
-          </Badge>
-          <AddPaymentButton
-            bookingId={bookingId}
-            currency={currency}
-            outstanding={outstanding}
-          />
-        </div>
-      </div>
-
-      <div className="px-5 py-4 grid grid-cols-1 sm:grid-cols-3 gap-4 border-b border-line-soft">
-        <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-tertiary">
-            Gross due
-          </div>
-          <div className="font-mono tabular-nums text-ink mt-1">{m.full(gross)}</div>
-        </div>
-        <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-tertiary">
-            Paid
-          </div>
-          <div className="font-mono tabular-nums text-ink mt-1">{m.full(paid)}</div>
-        </div>
-        <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-tertiary">
-            Outstanding
-          </div>
-          <div
-            className={`font-mono tabular-nums mt-1 ${outstanding > 0.005 ? "text-terra font-semibold" : "text-ink-tertiary"}`}
-          >
-            {m.full(outstanding)}
-          </div>
-        </div>
-      </div>
-
+    <WorkCard
+      title="Payments"
+      count={lines.length}
+      aside={
+        <>
+          <Badge tone={paidStatusTone(status)}>{sentenceCase(status)}</Badge>
+          <AddPaymentButton bookingId={bookingId} currency={currency} outstanding={outstanding} />
+        </>
+      }
+    >
       {lines.length === 0 ? (
-        <p className="px-5 py-4 text-[13px] text-ink-secondary leading-relaxed">
-          No payments recorded yet — use <span className="text-ink font-medium">Add payment</span>{" "}
-          to log cash, a transfer, or a manual card receipt.
-        </p>
+        <p className="case-none">Nothing recorded yet. Add cash, a transfer or a card receipt with “Add payment”.</p>
       ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-line-soft text-label">
-              <th className="px-5 py-2 text-left font-normal">Method</th>
-              <th className="px-2 py-2 text-left font-normal">Received</th>
-              <th className="px-2 py-2 text-left font-normal">Note</th>
-              <th className="px-5 py-2 text-right font-normal">Amount ({currency})</th>
-            </tr>
-          </thead>
-          <tbody className="[&_tr]:border-b [&_tr]:border-line-soft">
-            {lines.map((p) => {
-              const refunded = p.status === "refunded" || p.status === "failed";
-              return (
-                <tr key={p.id}>
-                  <td className="px-5 py-3 align-middle">
-                    <span className="inline-flex items-center rounded-md border border-line-soft bg-muted/40 px-2 py-0.5 text-[11px] text-ink-secondary">
-                      {methodLabel(p.method, p.provider)}
-                    </span>
-                    {refunded && (
-                      <span className="ml-2 font-mono text-[10px] uppercase tracking-wide text-ink-tertiary">
-                        {humanize(p.status)}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-2 py-3 font-mono text-[12px] text-ink-tertiary tabular-nums whitespace-nowrap">
-                    {p.receivedAt
-                      ? dateTimeLabel(p.receivedAt)
-                      : p.capturedAt
-                        ? dateTimeLabel(p.capturedAt)
-                        : "—"}
-                  </td>
-                  <td className="px-2 py-3 text-ink-secondary">{p.captureNote ?? "—"}</td>
-                  <td
-                    className={`px-5 py-3 text-right font-mono tabular-nums whitespace-nowrap ${refunded ? "text-ink-tertiary line-through" : "text-ink"}`}
-                  >
-                    {m.full(p.amount)}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <ul className="money-lines">
+          {lines.map((p) => {
+            const back = p.status === "refunded" || p.status === "failed";
+            const at = p.receivedAt ?? p.capturedAt;
+            return (
+              <MoneyLine
+                key={p.id}
+                title={methodLabel(p.method, p.provider)}
+                sub={[at && dateTimeLabel(at), p.captureNote, back && humanize(p.status)].filter(Boolean).join(" · ")}
+                value={money(p.amount)}
+                muted={back}
+                struck={back}
+              />
+            );
+          })}
+        </ul>
       )}
-    </div>
+      <p className="money-total" data-due={outstanding > 0.005 || undefined}>
+        <span>
+          Paid {money(paid)} of {money(gross)}
+        </span>
+        <b>{outstanding > 0.005 ? `${money(outstanding)} to pay` : "Paid in full"}</b>
+      </p>
+    </WorkCard>
   );
 }
 
 function Row({ k, children }: { k: string; children: ReactNode }) {
   return (
-    <div className="flex items-baseline gap-4">
-      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-tertiary w-[120px] shrink-0">
-        {k}
-      </span>
-      <span className="text-sm text-ink min-w-0">{children}</span>
+    <div>
+      <dt>{k}</dt>
+      <dd>{children}</dd>
     </div>
   );
 }
@@ -598,7 +481,10 @@ export default async function BookingDetailPage({
     : null;
   // Cleaners, technicians and security read bookings; what they cost is not theirs to see.
   const seesMoney = hasPermission(ctx, "finance.read") || hasPermission(ctx, "bookings.write");
-  const m = makeMoney(b.currency);
+  const money = makeMoney(b.currency);
+  const today = baliDate();
+  const state = stayState(b, today);
+  const photo = (await getVillaHeroUrls([b.villaId]).catch(() => ({}) as Record<string, string>))[b.villaId];
   const pax = (b.adults ?? 0) + (b.children ?? 0);
   const hasPax = b.adults !== null || b.children !== null;
   const selfOwner =
@@ -613,191 +499,90 @@ export default async function BookingDetailPage({
   const railEmail = primaryParty?.email ?? b.guestEmail;
   const railPhone = primaryParty?.phone ?? b.guestPhone;
 
-  const channelPill = (
-    <span className="channel-pill">
-      <ChannelMark channel={b.channelKey} name={b.channelName} />
-      {b.channelName ?? "Direct"}
-      {b.sourceReference ? ` · ${b.sourceReference}` : ""}
-    </span>
-  );
-
   const timeline = buildTimeline(audit, runs);
   const latestRun = runs[0];
 
-  /* -------- side rail -------- */
-  const sideCards: SideCard[] = [
-    {
-      id: "villa",
-      eyebrow: "Villa",
-      title: b.villaName ?? b.villaCode ?? "Villa",
-      body: (
-        <div className="flex flex-col gap-1">
-          <span className="text-ink-secondary">
-            {b.villaCode ?? "—"}
-            {b.projectName ? ` · ${b.projectName}` : ""}
-          </span>
-          <span className="text-[11px] text-ink-tertiary">
-            Recommended way to change villa — checks availability before moving.
-          </span>
-        </div>
-      ),
-      footer:
-        villaOptions.length > 0 ? (
-          <MoveToVillaControl
-            bookingId={b.id}
-            currentVillaId={b.villaId}
-            villas={villaOptions}
-          />
-        ) : null,
-    },
-    {
-      id: "guest",
-      eyebrow: "Primary guest",
-      title: railGuestName,
-      body: (
-        <div className="flex flex-col gap-0.5">
-          <span className="text-ink">{railPhone ?? "—"}</span>
-          <span className="text-ink truncate">{railEmail ?? "—"}</span>
-        </div>
-      ),
-      footer: (
-        <div className="flex gap-2">
-          {railEmail ? (
-            <a className="btn btn-secondary btn-sm flex-1" href={`mailto:${railEmail}`}>
-              Email
-            </a>
-          ) : (
-            <button className="btn btn-secondary btn-sm flex-1 opacity-50 cursor-not-allowed" disabled title="No guest email on file">
-              Email
-            </button>
-          )}
-          {railPhone ? (
-            <a
-              className="btn btn-secondary btn-sm flex-1"
-              href={`sms:${railPhone.replace(/[^\d+]/g, "")}`}
-            >
-              SMS
-            </a>
-          ) : (
-            <button className="btn btn-secondary btn-sm flex-1 opacity-50 cursor-not-allowed" disabled title="No guest phone on file">
-              SMS
-            </button>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: "channel",
-      eyebrow: "Channel sync",
-      title: <ChannelName channel={b.channelKey} name={b.channelName ?? "Direct"} />,
-      body: (
-        <span className="text-ink-secondary">
-          {(() => {
-            const syncedAt = meta?.syncLastAt ?? b.lastSyncedAt;
-            if (!syncedAt)
-              return b.channelName
-                ? "No calendar sync recorded"
-                : "Direct booking — no channel";
-            const parts = [`Synced ${ago(syncedAt)}`];
-            if (meta) {
-              parts.push(`${meta.syncMessagesAutoReplied} messages auto-replied`);
-              parts.push(`${meta.syncMessagesRouted} routed`);
-            }
-            return parts.join(" · ");
-          })()}
-        </span>
-      ),
-    },
-    {
-      id: "owner",
-      eyebrow: "Owner",
-      title: b.owner?.name ?? "—",
-      body: (
-        <span className="text-ink-secondary">
-          {b.owner
-            ? `${selfOwner ? "Self-owner" : b.owner.model} · joined ${b.owner.startsOn ? dateLong(b.owner.startsOn).slice(3) : "—"}`
-            : "No active owner on record"}
-        </span>
-      ),
-    },
-  ];
-
-  /* -------- related -------- */
-  const related: RelatedItem[] = [
-    {
-      id: "guest-r",
-      href: "/dashboard/guests",
-      title: <>{railGuestName}</>,
-      meta: primaryParty?.ownerVillaCode
-        ? `Owner of ${primaryParty.ownerVillaCode}`
-        : selfOwner && b.villaCode
-          ? `Owner of ${b.villaCode}`
-          : "Primary guest",
-    },
-    {
-      id: "villa-r",
-      href: `/dashboard/villas/${b.villaId}`,
-      title: <>{b.villaName ?? b.villaCode ?? "Villa"}</>,
-      meta: `Open ${b.villaCode ?? "villa"}`,
-    },
-  ];
-  if (b.statement)
-    related.push({
-      id: "stmt-r",
-      href: "/dashboard/finance",
-      title: <>{b.statement.code}</>,
-      meta: `Owner statement · ${sentenceCase(b.statement.status)}`,
-    });
+  const syncedAt = meta?.syncLastAt ?? b.lastSyncedAt;
+  const side = (
+    <aside className="case-side">
+      <section>
+        <h2>Guest</h2>
+        <b>{railGuestName}</b>
+        {railPhone && <p>{railPhone}</p>}
+        {railEmail && <p>{railEmail}</p>}
+        {!railPhone && !railEmail && <p>No phone or email yet</p>}
+        {(railPhone || railEmail) && (
+          <p className="ways">
+            {railPhone && <a href={`tel:${railPhone.replace(/[^\d+]/g, "")}`}>Call</a>}
+            {railPhone && <a href={`sms:${railPhone.replace(/[^\d+]/g, "")}`}>SMS</a>}
+            {railEmail && <a href={`mailto:${railEmail}`}>Email</a>}
+          </p>
+        )}
+      </section>
+      <section>
+        <h2>Villa</h2>
+        <b>
+          <Link href={`/dashboard/villas/${b.villaId}`}>{b.villaName ?? b.villaCode ?? "Villa"}</Link>
+        </b>
+        <p>{[b.villaCode, b.projectName].filter(Boolean).join(", ")}</p>
+        {villaOptions.length > 1 && (
+          <details>
+            <summary>Move to another villa</summary>
+            <p>Free dates are checked before the move.</p>
+            <MoveToVillaControl bookingId={b.id} currentVillaId={b.villaId} villas={villaOptions} />
+          </details>
+        )}
+      </section>
+      <section>
+        <h2>Booked through</h2>
+        <b>
+          <ChannelName channel={b.channelKey} name={b.channelName ?? "Direct"} />
+        </b>
+        <p>
+          {[
+            b.sourceReference && `Reference ${b.sourceReference}`,
+            syncedAt ? `Synced ${ago(syncedAt)}` : b.channelName ? "Not synced with a calendar yet" : null,
+            syncedAt && meta && `${meta.syncMessagesAutoReplied} messages answered automatically, ${meta.syncMessagesRouted} passed to the team`,
+          ]
+            .filter(Boolean)
+            .join(". ") || "Booked with the company directly"}
+        </p>
+      </section>
+      <section>
+        <h2>Owner</h2>
+        <b>{b.owner?.name ?? "No owner on record"}</b>
+        {b.owner && (
+          <p>
+            {selfOwner ? "Staying in their own villa" : sentenceCase(b.owner.model)}
+            {b.owner.startsOn ? `, since ${dateLong(b.owner.startsOn).slice(3)}` : ""}
+          </p>
+        )}
+      </section>
+    </aside>
+  );
 
   /* -------- panels -------- */
   const registration = hasPermission(ctx, "bookings.write") && (await requireOrgId().then(getWorkTools).catch(() => null))?.stayTax;
 
   const overviewPanel = (
-    <div className="flex flex-col gap-6 px-7 py-6">
+    <div className="work">
       {stayMoney && <StayMoneyPanel money={stayMoney} canRefund={hasPermission(ctx, "direct_booking.deposit.refund")} showLink />}
-      <div className="rounded-lg border border-line-soft bg-surface overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-line-soft">
-          <span className="text-label">Stay details</span>
-        </div>
-        <div className="px-5 py-4 flex flex-col gap-3">
-          <Row k="Check-in">{dateLong(b.checkIn)}</Row>
-          <Row k="Check-out">{dateLong(b.checkOut)}</Row>
-          <Row k="Notes">
-            <BookingNotesEditor bookingId={b.id} initial={b.notes ?? ""} />
-          </Row>
-          <Row k="Channel ref">
-            {b.sourceReference ? (
-              <span className="font-mono">{b.sourceReference}</span>
-            ) : (
-              "—"
-            )}
-            {b.channelName ? ` · ${b.channelName}` : ""}
-          </Row>
-          <Row k="Arrival prep">
-            {latestRun ? (
-              <span className="inline-flex items-center gap-2">
-                <Badge tone={latestRun.runStatus === "created" ? "success" : "neutral"}>
-                  {humanize(latestRun.runStatus)}
-                </Badge>
-                <span className="text-ink-secondary">{latestRun.reason ?? "—"}</span>
-              </span>
-            ) : (
-              <span className="text-ink-tertiary">No automation runs yet</span>
-            )}
-          </Row>
-        </div>
-      </div>
-
+      <WorkCard title="Notes">
+        <BookingNotesEditor bookingId={b.id} initial={b.notes ?? ""} />
+        {latestRun && (
+          <p className="case-none">
+            Arrival tasks: {humanize(latestRun.runStatus).toLowerCase()}
+            {latestRun.reason ? `. ${latestRun.reason}` : ""}
+          </p>
+        )}
+      </WorkCard>
       <CommitmentsPanel bookingId={b.id} />
-
       {seesMoney && chargesPanel(b, chargeLines)}
-
-      <DetailRelated eyebrow="Also see" items={related} />
     </div>
   );
 
   const chargesTabPanel = (
-    <div className="flex flex-col gap-6 px-7 py-6">
+    <div className="work">
       {chargesPanel(b, chargeLines)}
       {paymentsPanel(b.id, paymentSummary, b.currency)}
       {settlementPanel(b, payment)}
@@ -864,116 +649,71 @@ export default async function BookingDetailPage({
   const namedCount = adultCards.length;
 
   const guestsPanel = (
-    <div className="flex flex-col gap-5 px-7 py-6">
-      <div className="flex items-center justify-between">
-        <span className="text-label">
-          Guests <span className="text-ink-tertiary">· {namedCount} named · party of {pax}</span>
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
-          {registration && (
-            <Link href={`/dashboard/bookings/${b.id}/registration`} className="btn btn-secondary btn-sm">
-              Registration
-            </Link>
-          )}
-          <AddGuestButton bookingId={b.id} />
-        </div>
-      </div>
-
-      {adultCards.length === 0 && partyChildren.length === 0 ? (
-        <div className="rounded-lg border border-line-soft bg-surface p-5 text-sm text-ink-secondary">
-          No named guest yet — use <span className="text-ink font-medium">Add guest</span>.
-        </div>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="work">
+      <WorkCard
+        title="Guests"
+        count={namedCount}
+        note={pax > namedCount ? `${pax} people are coming, ${namedCount} named so far` : undefined}
+        aside={
+          <>
+            {registration && <Link href={`/dashboard/bookings/${b.id}/registration`}>Registration</Link>}
+            <AddGuestButton bookingId={b.id} />
+          </>
+        }
+      >
+        {adultCards.length === 0 && partyChildren.length === 0 ? (
+          <p className="case-none">Nobody is named yet. Start with “Add guest”.</p>
+        ) : (
+          <ul className="party">
             {adultCards.map((g) => (
-              <div key={g.key} className="rounded-lg border border-line-soft bg-surface p-5">
-                <div className="flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-full bg-gradient-coral-soft border border-line-soft inline-flex items-center justify-center font-mono text-[12px] text-ink">
-                    {initials(g.name)}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-display text-[17px] text-ink">{g.name}</span>
-                      {g.isPrimary && <Badge tone="neutral">Primary</Badge>}
-                    </div>
-                    <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-tertiary mt-0.5">
-                      Adult · {g.roleLabel}
-                      {g.ownerVillaCode ? ` · Owner of ${g.ownerVillaCode}` : ""}
-                    </div>
-                  </div>
+              <li key={g.key}>
+                <i aria-hidden>{initials(g.name)}</i>
+                <div className="who">
+                  <b>{g.name}</b>
+                  <small>
+                    {g.roleLabel}
+                    {g.ownerVillaCode ? `, owner of ${g.ownerVillaCode}` : ""}
+                    {g.nationality ? `, ${g.nationality}` : ""}
+                  </small>
                 </div>
-                <div className="mt-4 flex flex-col gap-2">
-                  <Row k="Email">{g.email ?? "—"}</Row>
-                  <Row k="Phone">{g.phone ?? "—"}</Row>
-                  <Row k="Nationality">{g.nationality ?? "—"}</Row>
-                  <Row k="ID">
-                    {g.idType ? (
-                      <span className="inline-flex items-center gap-2">
-                        <Badge tone={g.idVerified ? "success" : "neutral"}>
-                          {sentenceCase(g.idType)}
-                          {g.idVerified ? " VERIFIED" : ""}
-                        </Badge>
-                        {g.idLast4 && (
-                          <span className="font-mono text-ink-tertiary">···· {g.idLast4}</span>
-                        )}
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                  </Row>
+                <div className="how">
+                  {g.phone && <span>{g.phone}</span>}
+                  {g.email && <span>{g.email}</span>}
+                  {!g.phone && !g.email && <span>No contacts</span>}
                 </div>
-              </div>
+                <StateDot tone={g.idVerified ? "ok" : g.idType ? "warn" : "quiet"}>
+                  {g.idType ? `${sentenceCase(g.idType)}${g.idLast4 ? ` ···· ${g.idLast4}` : ""}${g.idVerified ? ", checked" : ""}` : "No document"}
+                </StateDot>
+              </li>
             ))}
-          </div>
+            {partyChildren.map((g) => (
+              <li key={g.id}>
+                <i aria-hidden>{initials(g.fullName)}</i>
+                <div className="who">
+                  <b>{g.fullName}</b>
+                  <small>Child{g.ageYears != null ? `, ${g.ageYears} years` : ""}</small>
+                </div>
+                <div className="how" />
+                <StateDot tone="quiet">No document needed</StateDot>
+              </li>
+            ))}
+          </ul>
+        )}
+        {hasReq && (
+          <dl className="case-facts">
+            {meta?.dietary && <Row k="Food">{meta.dietary}</Row>}
+            {meta?.mobility && <Row k="Mobility">{meta.mobility}</Row>}
+            {meta?.opsNotes && <Row k="For the team">{meta.opsNotes}</Row>}
+          </dl>
+        )}
+      </WorkCard>
 
-          {partyChildren.length > 0 && (
-            <div className="rounded-lg border border-line-soft bg-surface p-5">
-              <div className="text-label mb-3">Children in party · no ID required</div>
-              <div className="flex flex-wrap gap-6">
-                {partyChildren.map((g) => (
-                  <div key={g.id} className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-full bg-muted border border-line-soft inline-flex items-center justify-center font-mono text-[10px] text-ink-secondary">
-                      {initials(g.fullName)}
-                    </span>
-                    <div>
-                      <div className="text-sm text-ink">{g.fullName}</div>
-                      <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-tertiary">
-                        Child{g.ageYears != null ? ` · age ${g.ageYears}` : ""}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {hasReq && (
-            <div className="rounded-lg border border-line-soft bg-surface p-5">
-              <div className="text-label mb-3">Special requirements</div>
-              <div className="flex flex-col gap-2">
-                {meta?.dietary && <Row k="Dietary">{meta.dietary}</Row>}
-                {meta?.mobility && <Row k="Mobility">{meta.mobility}</Row>}
-                {meta?.opsNotes && <Row k="Ops notes">{meta.opsNotes}</Row>}
-              </div>
-            </div>
-          )}
-        </>
-      )}
-
-      <div className="rounded-lg border border-line-soft bg-surface p-5">
-        <div className="text-label mb-1">Passports / IDs (guest registration)</div>
-        <p className="mb-3 text-xs text-ink-tertiary">
-          Uploaded by guests in online check-in, one per adult. Files are private; opening one is
-          logged. They are deleted automatically after checkout per your retention setting.
-        </p>
-        <IdentityDocsSection
-          subjectType="guest"
-          subjectId={b.id}
-          adults={b.adults}
-          canReview={canReviewIds}
-        />
-      </div>
+      <WorkCard
+        title="Passports and IDs"
+        note="Guests upload them in online check-in, one per adult. Every opening is logged, and files are deleted after check-out."
+      >
+        <IdentityDocsSection subjectType="guest" subjectId={b.id} adults={b.adults} canReview={canReviewIds} />
+      </WorkCard>
     </div>
   );
 
@@ -992,129 +732,111 @@ export default async function BookingDetailPage({
   );
 
   const documentsPanel = (
-    <div className="flex flex-col gap-4 px-7 py-6">
-      <div className="flex items-center justify-between">
-        <span className="text-label">
-          Documents <span className="text-ink-tertiary">· {docs.length} files</span>
-        </span>
-        <UploadDocButton bookingId={b.id} />
-      </div>
-
-      {docs.length === 0 ? (
-        <p className="empty-note">No documents on this booking yet.</p>
-      ) : (
-        <div className="rounded-lg border border-line-soft bg-surface overflow-hidden">
-          {docs.map((d) => {
-            const kind = docKind(d);
-            const badge = docBadge(d);
-            const size = sizeLabel(d.sizeBytes);
-            const verb = d.signedAt ? "Signed" : "Added";
-            const when = dateShort((d.signedAt ?? d.createdAt).slice(0, 10));
-            return (
-              <div
-                key={d.id}
-                className="flex items-center gap-4 px-5 py-3.5 border-b border-line-soft last:border-0"
-              >
-                <span
-                  className={`shrink-0 w-9 h-9 rounded-md border border-line-soft bg-muted/40 inline-flex items-center justify-center font-mono text-[10px] font-medium ${kind.tone}`}
-                >
-                  {kind.ext}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm text-ink truncate">{d.title}</div>
-                  <div className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-ink-tertiary mt-0.5">
-                    {verb} {when}
-                    {size ? ` · ${size}` : ""}
+    <div className="work">
+      <WorkCard title="Documents" count={docs.length} note="PDF, JPG or PNG up to 25 MB" aside={<UploadDocButton bookingId={b.id} />}>
+        {docs.length === 0 ? (
+          <p className="case-none">No files on this booking yet.</p>
+        ) : (
+          <ul className="party files">
+            {docs.map((d) => {
+              const badge = docBadge(d);
+              return (
+                <li key={d.id}>
+                  <i aria-hidden>{docKind(d).ext}</i>
+                  <div className="who">
+                    <b>{d.title}</b>
+                    <small>
+                      {[`${d.signedAt ? "Signed" : "Added"} ${dateShort((d.signedAt ?? d.createdAt).slice(0, 10))}`, sizeLabel(d.sizeBytes)].filter(Boolean).join(", ")}
+                    </small>
                   </div>
-                </div>
-                <Badge tone={badge.tone}>{badge.label}</Badge>
-                <DocViewButton documentId={d.id} hasFile={d.hasFile} />
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="rounded-lg border border-dashed border-line-soft bg-muted/20 px-5 py-8 text-center">
-        <p className="text-sm text-ink-secondary">Add a document</p>
-        <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-tertiary mt-1">
-          PDF · JPG · PNG up to 25 MB · use Upload above
-        </p>
-      </div>
+                  <Badge tone={badge.tone}>{badge.label}</Badge>
+                  <DocViewButton documentId={d.id} hasFile={d.hasFile} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </WorkCard>
     </div>
   );
 
+  const spent = Math.min(b.nights, Math.max(0, nightsBetween(b.checkIn, today)));
+  const gross = paymentSummary?.grossAmount ?? b.grossAmount;
+  const due = paymentSummary?.outstandingAmount ?? null;
+  const people = hasPax
+    ? [`${b.adults ?? 0} ${b.adults === 1 ? "adult" : "adults"}`, b.children ? `${b.children} ${b.children === 1 ? "child" : "children"}` : null].filter(Boolean).join(", ")
+    : null;
+
   return (
-    <DetailPage>
-      <DetailHeader
-        breadcrumb={[
-          { label: "Bookings", href: "/dashboard/bookings" },
-          { label: b.bookingCode },
-        ]}
-        title={
-          <>
-            {b.guestName || "Guest"}{" "}
-            <span className="text-[18px] text-ink-3">
-              · {b.villaName ?? b.villaCode ?? "—"}
-            </span>
-          </>
-        }
-        meta={
-          <>
-            <Badge
-              tone={b.status === "cancelled" || b.status === "no_show" ? "neutral" : "success"}
-            >
-              {b.status.replace(/_/g, " ")}
-            </Badge>
-            <span>
-              {dateShort(b.checkIn)} → {dateShort(b.checkOut)} · {b.nights}N
-            </span>
-            <span>·</span>
-            {channelPill}
-            {hasPax && <span>· {pax} PAX</span>}
-            {hasPax && (
+    <div className="work case-page">
+      <nav className="case-crumb" aria-label="Breadcrumb">
+        <Link href="/dashboard/bookings">Bookings</Link>
+        <span>{b.bookingCode}</span>
+      </nav>
+
+      <section className="case">
+        <Link className="shot" href={`/dashboard/villas/${b.villaId}`} style={photo ? { backgroundImage: `url(${JSON.stringify(photo)})` } : undefined}>
+          <span className="glass">
+            <b>{b.villaCode ?? "Villa"}</b>
+            {b.villaName ?? ""}
+          </span>
+        </Link>
+        <div className="body">
+          <div className="top">
+            <div>
+              <h1>{b.guestName || "Guest"}</h1>
+              <p>
+                <StateDot tone={state.tone}>{state.label}</StateDot>
+                <ChannelName channel={b.channelKey} name={b.channelName ?? "Direct"} />
+                {people && <span>{people}</span>}
+              </p>
+            </div>
+            {seesMoney && (
+              <div className="sum">
+                <b>{money(gross)}</b>
+                <span data-due={(due ?? 0) > 0.005 || undefined}>{due === null ? "For the stay" : due > 0.005 ? `${money(due)} to pay` : "Paid in full"}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="span">
+            <div>
+              <small>Check-in</small>
+              <b>{stayDay(b.checkIn)}</b>
+            </div>
+            <div className="run" aria-label={`${b.nights} nights`}>
               <span>
-                · {b.adults ?? 0} adults + {b.children ?? 0} children
+                {b.nights} {b.nights === 1 ? "night" : "nights"}
               </span>
-            )}
-            {seesMoney && <span>· {m.compact(b.grossAmount)} gross</span>}
-          </>
-        }
-        actions={
-          <div className="flex items-center gap-2 flex-wrap">
+              <i aria-hidden>
+                {b.nights <= 31 ? Array.from({ length: b.nights }, (_, n) => <u key={n} data-on={n < spent || undefined} />) : <u data-on={spent >= b.nights || undefined} />}
+              </i>
+            </div>
+            <div>
+              <small>Check-out</small>
+              <b>{stayDay(b.checkOut)}</b>
+            </div>
+          </div>
+
+          <div className="acts">
             <BookingStatusActions bookingId={b.id} status={b.status} />
-            <PrintFolioButton />
-            {railEmail ? (
-              <a className="btn btn-secondary btn-sm" href={`mailto:${railEmail}`}>
-                Message guest
-              </a>
-            ) : (
-              <button
-                className="btn btn-secondary btn-sm opacity-50 cursor-not-allowed"
-                disabled
-                title="No guest email on file"
-              >
-                Message guest
-              </button>
-            )}
             <ExtendStayButton bookingId={b.id} checkIn={b.checkIn} checkOut={b.checkOut} />
             {seesMoney && <AddChargeButton bookingId={b.id} currency={b.currency} />}
-            <Link className="btn btn-secondary btn-sm" href={`/dashboard/bookings/${b.id}/guest-stay`}>
-              Guest stay
+            <Link className="btn btn-sm" href={`/dashboard/bookings/${b.id}/guest-stay`}>
+              Guest page
             </Link>
+            <PrintFolioButton />
           </div>
-        }
-      />
+        </div>
+      </section>
 
-      <DetailMainAndSide>
+      <div className="case-cols">
         <BookingDetailTabs
           tabs={[
             { id: "overview", label: "Overview" },
-            ...(seesMoney
-              ? [{ id: "charges", label: "Charges", count: chargeLines.length > 0 ? chargeLines.length : chargeLineCount(b) }]
-              : []),
+            ...(seesMoney ? [{ id: "charges", label: "Money", count: chargeLines.length > 0 ? chargeLines.length : chargeLineCount(b) }] : []),
             { id: "guests", label: "Guests", count: namedCount },
-            { id: "activity", label: "Activity", count: timeline.length },
+            { id: "activity", label: "History", count: timeline.length },
             { id: "docs", label: "Documents", count: docs.length },
           ]}
           panels={{
@@ -1125,9 +847,9 @@ export default async function BookingDetailPage({
             docs: documentsPanel,
           }}
         />
-        <DetailSide cards={sideCards} />
-      </DetailMainAndSide>
-    </DetailPage>
+        {side}
+      </div>
+    </div>
   );
 }
 

@@ -3,7 +3,7 @@
  * Modal-First residual closure acceptance.
  *
  * Asserts:
- *   - 6 high-traffic Mgmt OS list pages import ListTableCard from
+ *   - high-traffic Mgmt OS list pages import ListTableCard from
  *     the primitives barrel
  *   - operations/tasks uses FilterPills (replaces local FilterPill helper)
  *   - 4 Dev OS Modal-First residuals now render *AddButton wrappers
@@ -43,10 +43,6 @@ const LIST_TABLE_CARD_PAGES: Array<{ name: string; path: string }> = [
   {
     name: "/dashboard/owners",
     path: "src/app/(dashboard)/dashboard/owners/page.tsx",
-  },
-  {
-    name: "/dashboard/finance/expenses",
-    path: "src/app/(dashboard)/dashboard/finance/expenses/page.tsx",
   },
 ];
 

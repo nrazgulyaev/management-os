@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { triageMaintenanceTicketAction } from "@/features/operations/actions";
 import { TRIAGE_LABEL, TRIAGE_TO_PRIORITY, TRIAGE_LEVELS, type TriageLevel } from "@/features/maintenance/triage-pure";
 import { SLA_TARGET_MS } from "@/features/maintenance/sla";
+import { stayMoment } from "@/lib/stay-dates";
 import { selectCls, textareaCls } from "@/components/admin/form-shell";
 
 function slaText(level: TriageLevel): string {
@@ -17,7 +18,6 @@ export function MaintenanceTriagePanel({
   ticketId,
   suggestedLevel,
   suggestedReason,
-  guestInHouse,
   currentLevel,
   currentReason,
   triagedAt,
@@ -26,7 +26,6 @@ export function MaintenanceTriagePanel({
   ticketId: string;
   suggestedLevel: TriageLevel;
   suggestedReason: string;
-  guestInHouse: boolean;
   currentLevel: TriageLevel | null;
   currentReason: string | null;
   triagedAt: string | null;
@@ -55,17 +54,13 @@ export function MaintenanceTriagePanel({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-ink-2">
-        Suggested: <strong>{TRIAGE_LABEL[suggestedLevel]}</strong> (SLA {slaText(suggestedLevel)}).{" "}
-        <span className="text-ink-3">
-          {suggestedReason}. Rule-based suggestion from category and keywords
-          {guestInHouse ? ", guest currently in house" : ""}; you decide.
-        </span>
+      <p className="case-text">
+        We suggest <strong>{TRIAGE_LABEL[suggestedLevel].toLowerCase()}</strong>, fixed within {slaText(suggestedLevel)}. Why: {suggestedReason}.
       </p>
       {currentLevel && triagedAt && (
-        <p className="text-xs text-ink-3">
-          Confirmed as {TRIAGE_LABEL[currentLevel]} on {triagedAt.slice(0, 16).replace("T", " ")}
-          {currentReason ? ` — ${currentReason}` : ""}
+        <p className="case-none">
+          Confirmed as {TRIAGE_LABEL[currentLevel].toLowerCase()} on {stayMoment(triagedAt)}
+          {currentReason ? `. ${currentReason}` : ""}
         </p>
       )}
       {!disabled && (
@@ -80,12 +75,12 @@ export function MaintenanceTriagePanel({
             >
               {TRIAGE_LEVELS.map((l) => (
                 <option key={l} value={l}>
-                  {TRIAGE_LABEL[l]} — SLA {slaText(l)}
+                  {TRIAGE_LABEL[l]}, within {slaText(l)}
                 </option>
               ))}
             </select>
             <Button size="sm" disabled={pending} onClick={submit}>
-              {overridden ? "Override and confirm" : currentLevel ? "Re-confirm" : "Confirm triage"}
+              {overridden ? "Change and confirm" : currentLevel ? "Confirm again" : "Confirm"}
             </Button>
           </div>
           {overridden && (
@@ -100,7 +95,7 @@ export function MaintenanceTriagePanel({
         </>
       )}
       {error && <p className="text-xs text-danger">{error}</p>}
-      {saved && <p className="text-xs text-ok">Triage saved. Ticket priority is now {TRIAGE_TO_PRIORITY[level].toUpperCase()}.</p>}
+      {saved && <p className="text-xs text-ok">Saved.</p>}
     </div>
   );
 }

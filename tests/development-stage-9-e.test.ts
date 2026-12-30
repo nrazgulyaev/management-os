@@ -161,8 +161,8 @@ test("9.E: change-role-form is a client component + posts to updateUserRoleActio
 
 test("9.E: team list page links to /dashboard/settings/team/<id>", () => {
   const src = read("src/app/(dashboard)/dashboard/settings/team/page.tsx");
-  assert.match(src, /\/dashboard\/settings\/team\/\$\{u\.id\}/);
-  assert.match(src, /Manage/);
+  // The person's name is the link.
+  assert.match(src, /href=\{`\/dashboard\/settings\/team\/\$\{u\.id\}`\}>\{u\.fullName\}/);
 });
 
 // ============================================================================
