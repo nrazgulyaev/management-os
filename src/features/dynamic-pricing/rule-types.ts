@@ -114,7 +114,7 @@ export interface RuleBundle {
   stopSell: StopSellRule[];
 }
 
-/** What a person set for one night of one villa. It wins over the rules. */
+/** What a person, or the price autopilot, set for one night of one villa. */
 export interface NightSetting {
   /** Null = no price typed. */
   priceMinor: bigint | null;
@@ -124,6 +124,8 @@ export interface NightSetting {
   closed: boolean;
   closedToArrival: boolean;
   closedToDeparture: boolean;
+  /** What the price autopilot does to the night. A typed price or minimum stay wins over it. */
+  auto?: { percent: number; minStay: number | null; reason: string };
 }
 
 /** Pure: convenience to identify active rules quickly. */

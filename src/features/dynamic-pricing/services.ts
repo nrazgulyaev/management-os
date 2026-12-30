@@ -1,7 +1,9 @@
 import "server-only";
 
 import { and, desc, eq, gte, inArray, isNotNull, lt, lte, sql } from "drizzle-orm";
-import { getDb, rowsOf } from "@/lib/db/client";
+import { getDb, rowsOf, type DB } from "@/lib/db/client";
+import { pgErrorCode } from "@/lib/db/errors";
+import { villaPriceMoves } from "@/lib/db/schema/price-autopilot";
 import { requireOrgId } from "@/features/auth/require-org";
 import { orgOfVilla, ownedRow } from "@/lib/tenancy/row-owner";
 import {
@@ -390,7 +392,7 @@ export async function loadNightSettings(
   const out = new Map<string, Record<string, NightSetting>>(villaIds.map((id) => [id, {}]));
   const db = getDb();
   if (!db || villaIds.length === 0) return out;
-  const rows = await db
+  const typed = db
     .select({
       villaId: villaRateOverrides.villaId,
       stayDate: villaRateOverrides.stayDate,
@@ -411,10 +413,38 @@ export async function loadNightSettings(
           : undefined,
       ),
     );
+  const [rows, moves] = await Promise.all([typed, loadLiveMoves(db, villaIds, startIso, endIso, organizationId)]);
   for (const { villaId, stayDate, ...set } of rows) {
     out.get(villaId)![stayDate] = { ...set, priceMinor: set.priceMinor === null ? null : BigInt(set.priceMinor) };
   }
+  for (const m of moves) {
+    const night = (out.get(m.villaId)![m.stayDate] ??= { priceMinor: null, minStay: null, closed: false, closedToArrival: false, closedToDeparture: false });
+    night.auto = { percent: m.percent, minStay: m.minStay, reason: m.reasons.map((r) => r.name).join(" and ") || "easing back to your rules" };
+  }
   return out;
+}
+
+/** What the price autopilot does to these nights right now. Ideas and past moves stay out. */
+async function loadLiveMoves(db: DB, villaIds: string[], startIso: string, endIso: string, organizationId?: string) {
+  try {
+    return await db
+      .select({ villaId: villaPriceMoves.villaId, stayDate: villaPriceMoves.stayDate, percent: villaPriceMoves.percent, minStay: villaPriceMoves.minStay, reasons: villaPriceMoves.reasons })
+      .from(villaPriceMoves)
+      .where(
+        and(
+          inArray(villaPriceMoves.villaId, villaIds),
+          gte(villaPriceMoves.stayDate, startIso),
+          lte(villaPriceMoves.stayDate, endIso),
+          eq(villaPriceMoves.state, "live"),
+          organizationId ? eq(villaPriceMoves.organizationId, organizationId) : undefined,
+        ),
+      );
+  } catch (err) {
+    // Every quote and every channel price passes here. Until migration 0270 is
+    // applied there is no autopilot, and guests must still get a price.
+    if (pgErrorCode(err) === "42P01") return [];
+    throw err;
+  }
 }
 
 const typedPrices = (settings: Record<string, NightSetting>): Record<string, bigint> =>

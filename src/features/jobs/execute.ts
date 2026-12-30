@@ -127,6 +127,9 @@ import { runWarmRoutesJob } from "./warm-routes-job";
 import { runTrialStatusJob } from "./trial-status-job";
 import { runBillingDunningJob } from "./billing-dunning-job";
 import { runConciergeCommitmentsJob } from "./concierge-commitments-job";
+import { runJobPerOrganization } from "./per-org";
+import { runAutopilotJob } from "@/features/price-autopilot/run";
+import { runPriceReviewJob } from "@/features/price-autopilot/assistant";
 import { runTurnoverSlaJob } from "@/features/operations/turnover-sla-job";
 import { runTrialExpiryReminderJob } from "./trial-expiry-reminder-job";
 import { runComplianceExpiryAlertsJob } from "@/features/compliance/job";
@@ -245,6 +248,8 @@ export const KNOWN_JOBS = new Set([
   "dev_os_bulk_import_processor",
   // Development OS · Stage 6.P1.G — channel manager
   "channel_delivery",
+  "price_autopilot",
+  "price_review",
   "channel_inventory_sync",
   "channel_rates_sync",
   "channel_reservations_pull",
@@ -374,6 +379,8 @@ export type JobKey =
   | "dev_os_rate_limit_cleanup"
   | "dev_os_bulk_import_processor"
   | "channel_delivery"
+  | "price_autopilot"
+  | "price_review"
   | "channel_inventory_sync"
   | "channel_rates_sync"
   | "channel_reservations_pull"
@@ -632,6 +639,10 @@ export async function executeJob(
         return runDevOsBulkImportProcessor(handle);
       case "channel_delivery":
         return runChannelDelivery(handle);
+      case "price_autopilot":
+        return runJobPerOrganization(handle, runAutopilotJob);
+      case "price_review":
+        return runJobPerOrganization(handle, runPriceReviewJob);
       case "channel_inventory_sync":
         return runChannelInventorySync(handle);
       case "channel_rates_sync":
