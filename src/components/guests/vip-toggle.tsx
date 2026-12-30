@@ -37,14 +37,11 @@ export function VipToggle({
       onClick={toggle}
       disabled={pending}
       aria-pressed={isVip}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
-        isVip
-          ? "border-warning/30 bg-warning-weak text-warning"
-          : "border-line-soft text-ink-tertiary hover:text-ink"
-      } disabled:opacity-50`}
+      className="vip"
+      title={isVip ? "Take the VIP mark off" : "Mark as VIP"}
     >
-      <Star className="size-3.5" fill={isVip ? "currentColor" : "none"} strokeWidth={1.75} />
-      {isVip ? "VIP" : "Mark VIP"}
+      <Star width={17} height={17} fill={isVip ? "currentColor" : "none"} strokeWidth={1.75} aria-hidden />
+      VIP
     </button>
   );
 }

@@ -1,9 +1,11 @@
 import "server-only";
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNotNull, lt, lte, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { villas, projects } from "@/lib/db/schema/projects";
+import { bookings, guests } from "@/lib/db/schema/bookings";
+import { baliDate } from "@/lib/stay-dates";
 import { mockVillas } from "@/lib/mock/villas";
 import type { VillaStatus } from "@/components/ui/status-pill";
 import type { WithSource } from "@/features/types";
@@ -190,4 +192,47 @@ export async function getVillaById(id: string): Promise<WithSource<VillaDetail> 
     createdAt: r.v.createdAt.toISOString(),
     updatedAt: r.v.updatedAt.toISOString(),
   };
+}
+
+/** The stay going on now and the next ones in one villa of the caller's company. */
+export async function listVillaStays(villaId: string, limit = 5) {
+  const db = getDb();
+  if (!db) return [];
+  const organizationId = await requireOrgId();
+  return db
+    .select({ id: bookings.id, checkIn: bookings.checkIn, checkOut: bookings.checkOut, nights: bookings.nights, guest: guests.fullName })
+    .from(bookings)
+    .leftJoin(guests, and(eq(guests.id, bookings.guestId), eq(guests.organizationId, organizationId)))
+    .where(and(eq(bookings.villaId, villaId), eq(bookings.organizationId, organizationId), gte(bookings.checkOut, baliDate()), inArray(bookings.status, ["tentative", "confirmed", "checked_in"])))
+    .orderBy(asc(bookings.checkIn))
+    .limit(limit);
+}
+
+/**
+ * Villas with guests inside now. The state saved on the villa is changed by
+ * hand and can lag behind: a stay that has started says more than "available".
+ */
+export async function villasWithGuests(): Promise<Set<string>> {
+  const db = getDb();
+  if (!db) return new Set();
+  const organizationId = await requireOrgId();
+  const today = baliDate();
+  const rows = await db
+    .selectDistinct({ villaId: bookings.villaId })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.organizationId, organizationId),
+        isNotNull(bookings.villaId),
+        lte(bookings.checkIn, today),
+        gt(bookings.checkOut, today),
+        or(eq(bookings.status, "checked_in"), and(eq(bookings.status, "confirmed"), lt(bookings.checkIn, today))),
+      ),
+    );
+  return new Set(rows.map((r) => r.villaId!));
+}
+
+/** The state to show: a stay going on wins over "available" and "ready". */
+export function shownState(villa: { id: string; status: VillaStatus }, withGuests: Set<string>): VillaStatus {
+  return withGuests.has(villa.id) && (villa.status === "available" || villa.status === "ready") ? "occupied" : villa.status;
 }

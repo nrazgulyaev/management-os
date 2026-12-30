@@ -1,82 +1,79 @@
 import Link from "next/link";
-import { SectionHeading } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
+import { StateDot, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { EmptyState } from "@/components/ui/empty-state";
 import { listProjects } from "@/features/projects/services";
+import { listVillas } from "@/features/villas/services";
+import { PROJECT_STATE } from "@/features/villas/state-words";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { ProjectAddButton } from "@/components/projects/project-add-button";
 
 export const metadata = { title: "Projects" };
 export const dynamic = "force-dynamic";
 
-const statusTone: Record<string, "success" | "gold" | "neutral" | "warning" | "info"> = {
-  managed: "success",
-  active: "gold",
-  under_construction: "info",
-  planning: "neutral",
-  archived: "warning",
-};
-
+/** Complexes and their villas. */
 export default async function ProjectsPage() {
-  const projects = await listProjects();
-  const source = projects[0]?.source ?? "mock";
+  const [projects, villas] = await Promise.all([listProjects(), listVillas()]);
+  const live = villas.filter((v) => v.status !== "archived");
+  const photos = projects[0]?.source === "db" ? await getVillaHeroUrls(live.map((v) => v.id)).catch((): Record<string, string> => ({})) : {};
+  const actions = (
+    <>
+      <Link href="/dashboard/projects/new-complex" className="btn btn-secondary">
+        New complex with villas
+      </Link>
+      <ProjectAddButton />
+    </>
+  );
 
   return (
-    <div className="flex flex-col gap-10">
-      <SectionHeading
-        eyebrow="Portfolio · projects"
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/villas", label: "Villas" }}
         title="Projects"
-        subtitle="Each project carries its own ownership model, allocation rules, and reserve policy. Click through for villas, owners, and the reserve ledger."
+        lead="A project is one complex: its villas, owners and reserve money together."
         actions={
-          <div className="flex gap-2 items-center">
-            <SourceBadge source={source} />
-            <Link href="/dashboard/projects/new-complex" className="btn btn-secondary btn-sm">
-              New complex
-            </Link>
-            <ProjectAddButton />
-          </div>
+          projects.length > 0 ? (
+            <>
+              <SourceBadge source={projects[0]!.source} />
+              {actions}
+            </>
+          ) : undefined
         }
       />
-
       <DbStatusNotice />
-
       {projects.length === 0 ? (
-        <EmptyState
-          title="No projects yet"
-          description="A project groups its villas and organises reporting, ownership, and handover. Create your first project to start building your portfolio."
-          action={<ProjectAddButton />}
-        />
+        <WorkEmpty photo="project-aerial" title="Add your first complex" actions={actions}>
+          Villas, owners and reports are grouped by it.
+        </WorkEmpty>
       ) : (
-        <div className="pf-proj-grid">
-          {projects.map((p) => (
-          <Link key={p.id} href={`/dashboard/projects/${p.slug}`} className="pf-proj group">
-            <div className="tags">
-              <Badge tone="outline">{p.area ?? "—"}</Badge>
-              <Badge tone={statusTone[p.status] ?? "neutral"}>
-                {p.status.replace("_", " ")}
-              </Badge>
-            </div>
-            <h3>{p.name}</h3>
-            <p className="line-clamp-3">{p.concept ?? p.description ?? "—"}</p>
-            <div className="stats">
-              <Stat label="Villas" value={p.totalVillas?.toString() ?? "—"} />
-              <Stat label="Location" value={p.area ?? p.location} />
-              <Stat label="Management" value={p.managementStatus.replace("_", " ")} />
-            </div>
-          </Link>
-          ))}
-        </div>
+        <ul className="villa-cards" data-wide>
+          {projects.map((p) => {
+            const own = live.filter((v) => v.projectId === p.id);
+            const photo = own.map((v) => photos[v.id]).find(Boolean) ?? "/os/bands/project-aerial.webp";
+            const state = PROJECT_STATE[p.status];
+            const text = p.concept ?? p.description;
+            return (
+              <li key={p.id}>
+                <div className="pic" style={{ backgroundImage: `url(${JSON.stringify(photo)})` }} aria-hidden />
+                <div className="txt">
+                  <h2>
+                    <Link href={`/dashboard/projects/${p.slug}`}>{p.name}</Link>
+                  </h2>
+                  <p>{p.area ?? p.location}</p>
+                  {text && <p className="more">{text}</p>}
+                </div>
+                <div className="foot">
+                  <span>
+                    <b>{own.length}</b> {own.length === 1 ? "villa" : "villas"} here
+                    {p.totalVillas && p.totalVillas !== own.length ? `, ${p.totalVillas} planned` : ""}
+                  </span>
+                  <StateDot tone={state?.tone ?? "quiet"}>{state?.label ?? p.status}</StateDot>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="st min-w-0">
-      <div className="l">{label}</div>
-      <div className="v truncate capitalize">{value}</div>
     </div>
   );
 }

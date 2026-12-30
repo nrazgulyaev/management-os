@@ -1,208 +1,144 @@
 import Link from "next/link";
-import { SectionHeading, Card, Kpi } from "@/components/dashboard/primitives";
-import { StatusPill } from "@/components/ui/status-pill";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { FigureStrip, StateDot, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { Filter } from "lucide-react";
-import { listVillas } from "@/features/villas/services";
+import { listVillas, shownState, villasWithGuests } from "@/features/villas/services";
 import { listProjects } from "@/features/projects/services";
+import { NOT_FOR_RENT, VILLA_STATE } from "@/features/villas/state-words";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { VillaRowActions } from "@/components/villas/villa-row-actions";
 import { VillaAddButton } from "@/components/villas/villa-add-button";
 
 export const metadata = { title: "Villas" };
 export const dynamic = "force-dynamic";
 
-const BOOKABLE = new Set(["available", "occupied", "ready", "owner_stay"]);
-const OUT_OF_SERVICE = new Set(["maintenance_blocked", "out_of_service", "archived"]);
-
-// Status options for the list filter — mirrors the statuses the StatusPill
-// renders across the portfolio.
-const STATUS_FILTERS: { value: string; label: string }[] = [
-  { value: "available", label: "Available" },
-  { value: "occupied", label: "Occupied" },
-  { value: "ready", label: "Ready" },
-  { value: "owner_stay", label: "Owner stay" },
-  { value: "maintenance_blocked", label: "Maintenance" },
-  { value: "out_of_service", label: "Out of service" },
-  { value: "archived", label: "Archived" },
-];
-
 type SearchParams = Record<string, string | string[] | undefined>;
 
-function firstParam(v: string | string[] | undefined): string {
-  return (Array.isArray(v) ? v[0] : v) ?? "";
-}
+const first = (v: string | string[] | undefined): string => (Array.isArray(v) ? v[0] : v) ?? "";
 
-export default async function VillasPage({
-  searchParams,
-}: {
-  searchParams?: Promise<SearchParams>;
-}) {
+/** Every villa as a card with its photo, state and price. ?project= and ?status= narrow the list. */
+export default async function VillasPage({ searchParams }: { searchParams?: Promise<SearchParams> }) {
   const params = (await searchParams) ?? {};
-  const projectFilter = firstParam(params.project);
-  const statusFilter = firstParam(params.status);
+  const project = first(params.project);
+  const status = first(params.status);
 
-  const [allVillas, projects] = await Promise.all([
-    // Project filter is applied at the query layer; status is applied below
-    // so the dropdown options stay stable regardless of the active status.
-    listVillas(projectFilter ? { projectId: projectFilter } : undefined),
-    listProjects(),
-  ]);
-  const villas = statusFilter
-    ? allVillas.filter((v) => v.status === statusFilter)
-    : allVillas;
-  const source = allVillas[0]?.source ?? "mock";
+  const [stored, projects, withGuests] = await Promise.all([listVillas(), listProjects(), villasWithGuests()]);
+  const all = stored.map((v) => ({ ...v, state: shownState(v, withGuests) }));
+  const inProject = project ? all.filter((v) => v.projectId === project) : all;
+  const villas = inProject.filter((v) => (status ? v.state === status : v.status !== "archived"));
+  const photos = all[0]?.source === "db" ? await getVillaHeroUrls(villas.map((v) => v.id)).catch((): Record<string, string> => ({})) : {};
   const projectOptions = projects.map((p) => ({ id: p.id, name: p.name }));
-  const hasFilters = Boolean(projectFilter || statusFilter);
 
-  const projectCount = new Set(villas.map((v) => v.projectName)).size;
-  const activeCount = villas.filter((v) => BOOKABLE.has(v.status)).length;
-  const outOfServiceCount = villas.filter((v) => OUT_OF_SERVICE.has(v.status)).length;
-  const rates = villas
-    .map((v) => v.currentNightlyRateUsd)
-    .filter((r): r is number => r !== null && r > 0);
-  const avgNightly = rates.length
-    ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length)
-    : null;
+  const live = inProject.filter((v) => v.status !== "archived");
+  const open = live.filter((v) => !NOT_FOR_RENT.has(v.status)).length;
+  const rates = live.map((v) => v.currentNightlyRateUsd).filter((r): r is number => r !== null && r > 0);
+  const average = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null;
+  const hidden = live.filter((v) => !v.ownerVisible).length;
+  const states = [...new Set(inProject.map((v) => v.state))];
+
+  const to = (next: { project?: string; status?: string }) => {
+    const q = new URLSearchParams();
+    const p = next.project ?? project;
+    const s = next.status ?? status;
+    if (p) q.set("project", p);
+    if (s) q.set("status", s);
+    return `/dashboard/villas${q.size ? `?${q}` : ""}`;
+  };
 
   return (
-    <div className="flex flex-col gap-10">
-      <SectionHeading
-        eyebrow="Portfolio · villas"
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard", label: "Home" }}
         title="Villas"
-        subtitle="All villas with their status, nightly rate and what owners can see."
-        actions={<SourceBadge source={source} />}
+        lead="Open a villa to see its photos, place, calendar and settings."
+        actions={
+          <>
+            <SourceBadge source={all[0]?.source ?? "db"} />
+            <VillaAddButton projects={projectOptions} />
+          </>
+        }
       />
-
       <DbStatusNotice />
 
-      <section className="flex flex-col gap-[22px]">
-        <div className="pf-kpis">
-          <Kpi label="Total villas" value={villas.length} sub={`across ${projectCount} projects`} />
-          <Kpi tone="success" label="Active" value={activeCount} sub="bookable" />
-          <Kpi
-            tone="gold"
-            label="Avg nightly"
-            value={avgNightly !== null ? `$${avgNightly.toLocaleString()}` : "—"}
-            sub="portfolio mean"
+      {all.length === 0 ? (
+        <WorkEmpty photo="villa-pool" title="Add your first villa" actions={<VillaAddButton projects={projectOptions} />}>
+          Bookings, cleaning, repairs and owner statements all start from a villa.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Can be rented", value: `${open} of ${live.length}`, share: live.length ? open / live.length : 0, sub: live.length - open > 0 ? `${live.length - open} closed now` : "None is closed" }}
+            rest={[
+              { label: "Usual price a night", value: average === null ? "Not set" : `$${average.toLocaleString("en-US")}`, sub: average === null ? "Set it on the villa" : "Average, before price rules" },
+              { label: "Bedrooms", value: live.reduce((n, v) => n + v.bedrooms, 0), sub: "In all these villas" },
+              { label: "Hidden from owners", value: hidden, sub: hidden > 0 ? "Owners do not see them" : "Owners see all of theirs" },
+            ]}
           />
-          <Kpi tone="warn" label="Out of service" value={outOfServiceCount} sub="maintenance · reno" />
-        </div>
 
-        <Card padding="lg">
-          <div className="pf-card-h">
-            <h3>All villas · {villas.length}</h3>
-            {/* GET filter — server-side status/project narrowing via the URL,
-                deep-linkable like the other list pages. Submit with Apply;
-                Clear resets to the unfiltered list. */}
-            <form method="get" className="flex items-center gap-2 ml-auto">
-              <Filter className="w-4 h-4 text-ink-tertiary" strokeWidth={1.75} aria-hidden />
-              <select
-                name="project"
-                defaultValue={projectFilter}
-                className="input h-8 text-[13px] py-0"
-                aria-label="Filter by project"
-              >
-                <option value="">All projects</option>
-                {projectOptions.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                name="status"
-                defaultValue={statusFilter}
-                className="input h-8 text-[13px] py-0"
-                aria-label="Filter by status"
-              >
-                <option value="">All statuses</option>
-                {STATUS_FILTERS.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-              <Button type="submit" variant="secondary" size="sm">
-                Apply
-              </Button>
-              {hasFilters && (
-                <Link href="/dashboard/villas" className="btn btn-ghost btn-sm">
-                  Clear
-                </Link>
+          {(projects.length > 1 || states.length > 1) && (
+            <div className="villa-picks">
+              {projects.length > 1 && (
+                <nav className="work-seg" aria-label="Project">
+                  <Link href={to({ project: "" })} aria-current={!project || undefined}>
+                    All projects
+                  </Link>
+                  {projects.map((p) => (
+                    <Link key={p.id} href={to({ project: p.id })} aria-current={project === p.id || undefined}>
+                      {p.name}
+                    </Link>
+                  ))}
+                </nav>
               )}
-            </form>
-            <VillaAddButton projects={projectOptions} />
-          </div>
+              {states.length > 1 && (
+                <nav className="work-seg" aria-label="State">
+                  <Link href={to({ status: "" })} aria-current={!status || undefined}>
+                    Any state
+                  </Link>
+                  {states.map((s) => (
+                    <Link key={s} href={to({ status: s })} aria-current={status === s || undefined}>
+                      {VILLA_STATE[s]?.label ?? s}
+                    </Link>
+                  ))}
+                </nav>
+              )}
+            </div>
+          )}
 
-          <div className="overflow-x-auto">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>Villa</th>
-                  <th>Project</th>
-                  <th>Status</th>
-                  <th>Model</th>
-                  <th className="num">Beds</th>
-                  <th className="num">Nightly · USD</th>
-                  <th>Owner-visible</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {villas.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="text-center text-ink-tertiary py-8">
-                      {hasFilters
-                        ? "No villas match the current filters."
-                        : "No villas yet."}
-                    </td>
-                  </tr>
-                ) : (
-                  villas.map((v) => (
-                    <tr key={v.id}>
-                      <td className="row-title">
-                        <Link
-                          href={`/dashboard/villas/${v.id}`}
-                          className="hover:text-accent transition-colors"
-                        >
-                          {v.name ?? v.unitCode}
-                        </Link>
-                        <div className="mono text-[11px] text-ink-tertiary">{v.unitCode}</div>
-                      </td>
-                      <td className="text-ink-secondary">{v.projectName}</td>
-                      <td>
-                        <StatusPill status={v.status} />
-                      </td>
-                      <td>
-                        <Badge tone="outline">{v.managementModel}</Badge>
-                      </td>
-                      <td className="num">{v.bedrooms}</td>
-                      <td className="num">
-                        {v.currentNightlyRateUsd !== null
-                          ? `$${v.currentNightlyRateUsd.toLocaleString()}`
-                          : "—"}
-                      </td>
-                      <td>
-                        {v.ownerVisible ? (
-                          <Badge tone="success">Visible</Badge>
-                        ) : (
-                          <Badge tone="neutral">Hidden</Badge>
-                        )}
-                      </td>
-                      <td className="text-right">
-                        <VillaRowActions villa={v} projects={projectOptions} />
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      </section>
+          {villas.length === 0 ? (
+            <p className="case-none">
+              No villa fits. <Link href="/dashboard/villas">Show all villas</Link>
+            </p>
+          ) : (
+            <ul className="villa-cards">
+              {villas.map((v) => {
+                const state = VILLA_STATE[v.state];
+                const name = v.name ?? v.unitCode;
+                return (
+                  <li key={v.id}>
+                    <div className="pic" style={photos[v.id] ? { backgroundImage: `url(${JSON.stringify(photos[v.id])})` } : undefined} aria-hidden>
+                      {!photos[v.id] && v.unitCode}
+                    </div>
+                    <div className="txt">
+                      <h2>
+                        <Link href={`/dashboard/villas/${v.id}`}>{name}</Link>
+                      </h2>
+                      <p>
+                        {name !== v.unitCode ? `${v.unitCode}, ` : ""}
+                        {v.projectName}, {v.bedrooms} {v.bedrooms === 1 ? "bedroom" : "bedrooms"}
+                      </p>
+                      <StateDot tone={state?.tone ?? "quiet"}>{state?.label ?? v.state}</StateDot>
+                    </div>
+                    <div className="foot">
+                      <span>{v.currentNightlyRateUsd !== null ? <><b>${v.currentNightlyRateUsd.toLocaleString("en-US")}</b> a night</> : "No price yet"}</span>
+                      <VillaRowActions villa={v} projects={projectOptions} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
     </div>
   );
 }

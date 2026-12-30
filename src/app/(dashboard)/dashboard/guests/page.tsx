@@ -1,132 +1,138 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { Card } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { Star } from "lucide-react";
-import { listGuests } from "@/features/guests/services";
+import { guestStays, listGuests } from "@/features/guests/services";
 import { canManageEntity } from "@/features/auth/permissions";
 import { VipToggle } from "@/components/guests/vip-toggle";
 import { GuestsRowActions } from "@/components/guests/guests-row-actions";
+import { showDate } from "@/lib/display";
+import { initials } from "@/lib/initials";
+import { baliDate } from "@/lib/stay-dates";
 
 export const metadata = { title: "Guests" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONE: Record<string, "success" | "outline"> = {
-  active: "success",
-  archived: "outline",
-};
+const SHOWN = 100;
 
-export default async function GuestsPage() {
-  const [guests, canManage] = await Promise.all([
-    listGuests(),
-    canManageEntity("guest"),
-  ]);
-  const source = guests[0]?.source ?? "mock";
+/** People who stayed or will stay. ?q= looks in name, email and phone. */
+export default async function GuestsPage({ searchParams }: { searchParams?: Promise<{ q?: string | string[] }> }) {
+  const raw = (await searchParams)?.q;
+  const q = ((Array.isArray(raw) ? raw[0] : raw) ?? "").trim();
+  const [guests, stays, canManage] = await Promise.all([listGuests(), guestStays(), canManageEntity("guest")]);
+  const today = baliDate();
+
+  const needle = q.toLowerCase();
+  const digits = q.replace(/\D/g, "");
+  const found = q
+    ? guests.filter((g) => [g.fullName, g.email, g.nationality].some((t) => t?.toLowerCase().includes(needle)) || (digits.length > 3 && [g.phone, g.whatsapp].some((t) => t?.replace(/\D/g, "").includes(digits))))
+    : guests;
+  const back = guests.filter((g) => (stays.get(g.id)?.count ?? 0) > 1).length;
+  const unreachable = guests.filter((g) => !g.email && !g.phone && !g.whatsapp).length;
+  const add = canManage ? (
+    <Link href="/dashboard/guests/new" className="btn btn-primary">
+      Add a guest
+    </Link>
+  ) : undefined;
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/bookings">Bookings</Link> / <span>Guests</span>
-          </div>
-          <h1>Guests</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Stored guest contact records. Linked to bookings; PII is access-controlled.
-          </p>
-        </div>
-        <div className="actions">
-          <SourceBadge source={source} />
-          {canManage && (
-            <Link href="/dashboard/guests/new" className="btn btn-primary btn-sm">
-              Add guest +
-            </Link>
-          )}
-        </div>
-      </div>
-
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/bookings", label: "Bookings" }}
+        title="Guests"
+        lead="Everyone who stayed with you or has booked."
+        actions={
+          guests.length > 0 ? (
+            <>
+              <SourceBadge source={guests[0]!.source} />
+              {add}
+            </>
+          ) : undefined
+        }
+      />
       <DbStatusNotice />
-
-      <Card padding="none" overflowHidden>
-        {guests.length === 0 ? (
-          <p className="empty-note">No guests yet.</p>
-        ) : (
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Email</th>
-                <th scope="col">Phone</th>
-                <th scope="col">Nationality</th>
-                <th scope="col">Language</th>
-                <th scope="col">VIP</th>
-                <th scope="col">Status</th>
-                {canManage && (
-                  <th scope="col" className="text-right">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {guests.map((g) => (
-                <tr key={g.id}>
-                  <td className="row-title">{g.fullName}</td>
-                  <td className="text-ink-secondary text-sm">{g.email ?? "—"}</td>
-                  <td className="mono text-[12px] tabular-nums">
-                    {g.phone ?? "—"}
-                  </td>
-                  <td className="text-ink-secondary">{g.nationality ?? "—"}</td>
-                  <td className="text-ink-secondary">{g.preferredLanguage ?? "—"}</td>
-                  <td>
-                    {canManage && g.source === "db" ? (
-                      <VipToggle guestId={g.id} initial={g.isVip} />
-                    ) : g.isVip ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-warning">
-                        <Star className="size-3.5" fill="currentColor" strokeWidth={1.75} />
-                        VIP
+      {guests.length === 0 ? (
+        <WorkEmpty title="Guests appear with their first booking" actions={add}>
+          You can also add someone yourself, for example a friend of an owner.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Guests", value: guests.length, sub: `${guests.filter((g) => stays.has(g.id)).length} with a booking` }}
+            rest={[
+              { label: "Came back", value: back, sub: "Two stays or more" },
+              { label: "VIP", value: guests.filter((g) => g.isVip).length, sub: "Front desk sees a reminder" },
+              { label: "No contacts", value: unreachable, sub: unreachable > 0 ? "No email and no phone" : "Everyone can be reached", tone: unreachable > 0 ? "warn" : undefined },
+            ]}
+          />
+          <WorkCard
+            title={q ? "Found" : "Everyone"}
+            count={found.length}
+            aside={
+              <form method="get" role="search" className="guest-find">
+                <input type="search" name="q" defaultValue={q} placeholder="Name, email or phone" aria-label="Find a guest" />
+                <button type="submit" className="btn btn-secondary">
+                  Find
+                </button>
+              </form>
+            }
+          >
+            {found.length === 0 ? (
+              <p className="case-none">
+                Nobody fits. <Link href="/dashboard/guests">Show everyone</Link>
+              </p>
+            ) : (
+              <ul className="stays team guests">
+                {found.slice(0, SHOWN).map((g) => {
+                  const s = stays.get(g.id);
+                  const archived = g.status === "archived";
+                  return (
+                    <li key={g.id} data-past={archived || undefined}>
+                      <span className="face" aria-hidden>
+                        {initials(g.fullName)}
                       </span>
-                    ) : (
-                      <span className="text-ink-3">—</span>
-                    )}
-                  </td>
-                  <td>
-                    <Badge tone={STATUS_TONE[g.status] ?? "outline"}>
-                      {humanize(g.status)}
-                    </Badge>
-                  </td>
-                  {canManage && (
-                    <td className="text-right">
-                      {g.source === "db" ? (
-                        <GuestsRowActions
-                          row={{
-                            id: g.id,
-                            fullName: g.fullName,
-                            values: {
-                              fullName: g.fullName,
-                              email: g.email ?? "",
-                              phone: g.phone ?? "",
-                              nationality: g.nationality ?? "",
-                              preferredLanguage: g.preferredLanguage ?? "",
-                              whatsapp: g.whatsapp ?? "",
-                              status: g.status,
-                            },
-                          }}
-                          canWrite={canManage}
-                        />
-                      ) : (
-                        <span className="text-ink-3">—</span>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+                      <div className="who">
+                        {canManage && g.source === "db" ? <Link href={`/dashboard/guests/${g.id}`}>{g.fullName}</Link> : <b>{g.fullName}</b>}
+                        <small>{archived ? "Archived" : [g.email, g.phone ?? g.whatsapp].filter(Boolean).join(", ") || "No contacts yet"}</small>
+                      </div>
+                      <div className="when">
+                        <b>{s ? `${s.count} ${s.count === 1 ? "stay" : "stays"}` : "No stays"}</b>
+                        <small>{[s && `${s.lastCheckIn > today ? "arrives" : "last came"} ${showDate(s.lastCheckIn)}`, g.nationality !== "—" && g.nationality].filter(Boolean).join(", ")}</small>
+                      </div>
+                      <div className="menu">
+                        {canManage && g.source === "db" ? (
+                          <>
+                            <VipToggle guestId={g.id} initial={g.isVip} />
+                            <GuestsRowActions
+                              row={{
+                                id: g.id,
+                                fullName: g.fullName,
+                                values: {
+                                  fullName: g.fullName,
+                                  email: g.email ?? "",
+                                  phone: g.phone ?? "",
+                                  nationality: g.nationality ?? "",
+                                  preferredLanguage: g.preferredLanguage ?? "",
+                                  whatsapp: g.whatsapp ?? "",
+                                  status: g.status,
+                                },
+                              }}
+                              canWrite={canManage}
+                            />
+                          </>
+                        ) : (
+                          g.isVip && <b>VIP</b>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {found.length > SHOWN && <p className="case-none">The first {SHOWN} are shown. Use the search to find the others.</p>}
+          </WorkCard>
+        </>
+      )}
     </div>
   );
 }

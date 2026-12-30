@@ -1,0 +1,72 @@
+/* Villas, projects, guests. Cards and rows come from theme-work.css. */
+
+.villa-picks { display: flex; flex-wrap: wrap; gap: 10px; }
+.villa-picks .work-seg { max-width: 100%; overflow-x: auto; background: var(--t-paper); box-shadow: inset 0 0 0 1px var(--t-line); scrollbar-width: none; }
+.villa-picks .work-seg a { flex: none; }
+.villa-picks .work-seg a[aria-current] { background: var(--t-second); color: #fff; box-shadow: none; }
+
+.villa-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.villa-cards[data-wide] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+.villa-cards > li { position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--t-line); border-radius: 26px; background: var(--t-paper); transition: box-shadow 0.2s; }
+.villa-cards > li:hover { box-shadow: 0 18px 40px -26px rgba(43, 33, 26, 0.45); }
+.villa-cards .pic { display: grid; place-items: center; aspect-ratio: 16 / 10; background: var(--t-second-weak) center / cover; font-family: var(--t-display); font-size: 34px; color: var(--t-second); }
+.villa-cards[data-wide] .pic { aspect-ratio: 16 / 7; }
+.villa-cards .txt { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 5px; padding: 18px 22px 16px; }
+.work .villa-cards .txt > h2 { margin: 0; font-family: var(--t-display); font-size: 24px; font-weight: 400; line-height: 1.15; color: var(--t-ink); }
+.villa-cards .txt > h2 a::after { content: ""; position: absolute; inset: 0; border-radius: 26px; }
+.villa-cards .txt > h2 a:focus-visible { outline: 0; }
+.villa-cards > li:has(.txt > h2 a:focus-visible) { outline: 2px solid var(--t-accent); outline-offset: 2px; }
+.villa-cards .txt > p { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--t-ink-3); }
+.villa-cards .txt > .more { display: -webkit-box; overflow: hidden; margin-top: 6px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--t-ink-2); }
+.villa-cards .txt .desk-state { margin-top: 6px; }
+.villa-cards .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 62px; margin: 0 22px; padding: 8px 0; border-top: 1px solid var(--t-line-soft); font-size: 14.5px; color: var(--t-ink-3); }
+.villa-cards .foot b { font-family: var(--t-display); font-size: 21px; font-weight: 400; color: var(--t-ink); }
+.villa-cards .foot > div { position: relative; z-index: 1; margin-right: -10px; }
+
+/* One villa: photos beside the price */
+.villa-top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; overflow: hidden; border-radius: 28px; background: var(--t-hero); color: #fff; }
+.villa-top .pics { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; gap: 3px; min-height: 340px; }
+.villa-top .pics > div { background: var(--t-second-weak) center / cover; }
+.villa-top .pics > :first-child { grid-row: 1 / -1; }
+.villa-top:is([data-photos="0"], [data-photos="1"]) .pics > div { grid-column: 1 / -1; }
+.villa-top[data-photos="2"] .pics > :last-child { grid-row: 1 / -1; }
+.villa-top .none { display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--t-second); }
+.villa-top .none p { margin: 0; font-family: var(--t-display); font-size: 25px; }
+.villa-top .none a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.villa-top .say { display: flex; flex-direction: column; justify-content: flex-end; padding: 28px 30px; }
+.villa-top .say .desk-state { margin-bottom: auto; color: #fff; }
+.villa-top .say .desk-state::before { background: #f3e3c3; }
+.villa-top strong { margin-top: 28px; font-family: var(--t-display); font-size: clamp(44px, 4vw, 60px); font-weight: 400; line-height: 1; letter-spacing: -0.02em; }
+.villa-top .say p { margin: 8px 0 0; font-size: 15px; color: rgba(255, 255, 255, 0.86); }
+.villa-top dl { display: flex; gap: 32px; margin: 24px 0 0; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.22); }
+.villa-top dt { font-size: 14px; color: rgba(255, 255, 255, 0.82); }
+.villa-top dd { margin: 3px 0 0; font-family: var(--t-display); font-size: 25px; }
+.villa-map { display: block; width: 100%; height: 340px; border: 0; border-radius: 18px; }
+.villa-ways { display: grid; margin: 0; padding: 0; list-style: none; }
+.villa-ways li + li { border-top: 1px solid var(--t-line-soft); }
+.villa-ways a { display: flex; align-items: center; min-height: 48px; font-size: 15.5px; color: var(--t-ink); }
+.villa-ways a:hover { color: var(--t-accent-deep); }
+.stays .sum { font-family: var(--t-display); font-size: 20px; font-weight: 400; white-space: nowrap; color: var(--t-ink); }
+.stays.talks.villas > li { grid-template-columns: 78px minmax(0, 1fr) auto; }
+
+/* Guests */
+.guest-find { display: flex; gap: 8px; }
+.guest-find input { width: 260px; min-height: 44px; padding: 0 16px; border: 1px solid var(--t-line); border-radius: 14px; background: var(--t-raised); font-size: 15px; color: var(--t-ink); }
+.guest-find .btn { min-height: 44px; }
+.stays.guests .menu { display: flex; align-items: center; gap: 8px; }
+.vip { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--t-ink-3); }
+.vip:hover { background: var(--t-canvas); color: var(--t-ink); }
+.vip[aria-pressed="true"] { color: var(--t-accent-deep); }
+.vip:focus-visible { outline: 2px solid var(--t-accent); }
+
+@media (max-width: 1100px) {
+  .villa-top { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .villa-top .pics { min-height: 230px; }
+  .stays.talks.villas > li > .desk-state { grid-area: 2 / 2; }
+  .guest-find { width: 100%; }
+  .guest-find input { flex: 1; width: 0; }
+  .work-card > .head .aside:has(.guest-find) { width: 100%; }
+  .stays.guests > li > .menu { grid-area: 3 / 2 / auto / -1; margin-left: -12px; }
+}
