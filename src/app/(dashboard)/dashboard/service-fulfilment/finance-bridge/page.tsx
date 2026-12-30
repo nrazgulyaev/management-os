@@ -1,92 +1,57 @@
-import Link from "next/link";
-import { HandoffBadge } from "@/components/dashboard/primitives";
-import { listGuestServiceFulfilments } from "@/features/service-fulfilment/services";
-import { formatFulfilmentAmountForAdmin } from "@/features/service-fulfilment/pricing-pure";
-import {
-  BridgeFulfilmentButton,
-  BridgePendingButton,
-} from "@/components/service-fulfilment/buttons";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { BridgeFulfilmentButton, BridgePendingButton } from "@/components/service-fulfilment/buttons";
+import { JobRows } from "@/components/service-fulfilment/job-rows";
+import { sumsSaid } from "@/features/guest-services/service-words";
+import { loadJobPictures } from "@/features/service-fulfilment/job-pictures";
+import { listGuestServiceFulfilments, type FulfilmentRow } from "@/features/service-fulfilment/services";
 
-export const metadata = { title: "Service fulfilment — finance bridge" };
+export const metadata = { title: "Sums of service jobs" };
 export const dynamic = "force-dynamic";
 
+const SETTLED = ["bridged", "skipped_no_amount", "reversed"];
+
+function ours(rows: FulfilmentRow[]) {
+  const by = new Map<string, bigint>();
+  for (const { fulfilment: f } of rows) if (f.marginMinor !== null) by.set(f.currency, (by.get(f.currency) ?? 0n) + f.marginMinor);
+  return sumsSaid([...by].map(([currency, minor]) => ({ currency, minor })));
+}
+
 export default async function FinanceBridgePage() {
-  const completed = await listGuestServiceFulfilments({
-    status: "completed",
-    limit: 200,
-  });
+  const done = await listGuestServiceFulfilments({ status: "completed", limit: 200 });
+  const pictures = await loadJobPictures(done);
+  const waiting = done.filter((j) => !SETTLED.includes(j.income ?? "pending"));
+  const settled = done.filter((j) => SETTLED.includes(j.income ?? "pending"));
+  const added = settled.filter((j) => j.income === "bridged");
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/service-fulfilment">Service fulfilment</Link> /{" "}
-            <span>Finance bridge</span>
-          </div>
-          <h1>Finance bridge</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Add completed services to revenue and expenses. Nothing is added twice.
-          </p>
-        </div>
-        <div className="actions">
-          <BridgePendingButton />
-        </div>
-      </div>
-      <div>
-        <h2 className="section-title">Completed</h2>
-        <div className="rounded-md border border-line-soft bg-surface overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-canvas/50 text-left">
-              <tr className="text-[11px] uppercase tracking-widest text-ink-tertiary">
-                <th className="px-4 py-3">Fulfilment</th>
-                <th className="px-4 py-3">Service</th>
-                <th className="px-4 py-3">Guest price</th>
-                <th className="px-4 py-3">Internal cost</th>
-                <th className="px-4 py-3">Margin</th>
-                <th className="px-4 py-3">Bridge</th>
-              </tr>
-            </thead>
-            <tbody>
-              {completed.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center text-ink-tertiary">
-                    No completed fulfilments to bridge.
-                  </td>
-                </tr>
-              )}
-              {completed.map(({ fulfilment: f, service }) => (
-                <tr key={f.id} className="border-t border-line-soft">
-                  <td className="px-4 py-3 font-mono text-xs">
-                    <Link
-                      href={`/dashboard/service-fulfilment/fulfilments/${f.id}`}
-                      className="text-ink hover:underline"
-                    >
-                      {f.fulfilmentCode}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-sm">{service?.name ?? "—"}</td>
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {formatFulfilmentAmountForAdmin(f.guestPriceMinor, f.currency)}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {formatFulfilmentAmountForAdmin(f.internalCostMinor, f.currency)}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {formatFulfilmentAmountForAdmin(f.marginMinor, f.currency)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <BridgeFulfilmentButton fulfilmentId={f.id} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-3 text-xs text-ink-tertiary">
-          The guest price is added to revenue and the internal cost to expenses. If the period is closed, the order gets the status{" "}
-          <HandoffBadge tone="soft">skipped, period closed</HandoffBadge>.
-        </p>
-      </div>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/service-fulfilment", label: "Who does the work" }}
+        title="Sums in the accounts"
+        lead="The guest's price goes into income and our cost into expenses. If the order has added the price already, only the cost is added."
+        actions={waiting.length > 0 && <BridgePendingButton />}
+      />
+      {done.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="No finished jobs yet">
+          When a job is done, its sums wait here until you add them to the accounts.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "To add", value: waiting.length, sub: waiting.length > 0 ? `Our part ${ours(waiting)}` : "Everything is in the accounts" }}
+            rest={[{ label: "In the accounts", value: added.length, sub: added.length > 0 ? `Our part ${ours(added)}` : "Nothing is added yet" }]}
+          />
+          {waiting.length > 0 && (
+            <WorkCard title="To add" count={waiting.length}>
+              <JobRows jobs={waiting} {...pictures} money action={(j) => <BridgeFulfilmentButton fulfilmentId={j.fulfilment.id} />} />
+            </WorkCard>
+          )}
+          {settled.length > 0 && (
+            <WorkCard title="Settled" count={settled.length}>
+              <JobRows jobs={settled} {...pictures} money />
+            </WorkCard>
+          )}
+        </>
+      )}
     </div>
   );
 }

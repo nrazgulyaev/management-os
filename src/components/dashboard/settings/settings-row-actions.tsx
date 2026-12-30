@@ -45,6 +45,7 @@ import {
   updateServiceVendorAction,
   archiveServiceVendorAction,
 } from "@/features/service-fulfilment/actions";
+import { SUPPLIER_KINDS } from "@/features/service-fulfilment/fulfilment-words";
 import {
   editCalendarFeedAction,
   archiveCalendarFeedAction,
@@ -110,13 +111,14 @@ function fieldsFor(kind: SettingsEntityKind): EntityFormField<Record<string, unk
   }
   if (kind === "service_vendor") {
     return [
-      { name: "displayName", label: "Display name", required: true, span: 2 },
-      { name: "legalName", label: "Legal name" },
-      { name: "contactName", label: "Contact name" },
-      { name: "contactPhone", label: "Contact phone", type: "tel" },
-      { name: "contactEmail", label: "Contact email", type: "email" },
-      { name: "serviceArea", label: "Service area" },
-      { name: "internalNotes", label: "Internal notes", type: "textarea", span: 2 },
+      { name: "displayName", label: "Name", required: true, span: 2 },
+      { name: "vendorType", label: "What they do", type: "select", options: choices(SUPPLIER_KINDS) },
+      { name: "serviceArea", label: "Where they work" },
+      { name: "contactName", label: "Who to call" },
+      { name: "contactPhone", label: "Phone or WhatsApp", type: "tel" },
+      { name: "contactEmail", label: "Email", type: "email" },
+      { name: "legalName", label: "Company name for bills" },
+      { name: "internalNotes", label: "Notes for the team", type: "textarea", span: 2 },
     ];
   }
   // calendar_feed
@@ -147,7 +149,7 @@ function entityWord(kind: SettingsEntityKind): string {
     case "payment_connection":
       return "payment connection";
     case "service_vendor":
-      return "service vendor";
+      return "supplier";
     case "calendar_feed":
       return "calendar feed";
   }

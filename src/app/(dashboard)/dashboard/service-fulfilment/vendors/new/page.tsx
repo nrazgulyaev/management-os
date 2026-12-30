@@ -1,29 +1,14 @@
-import Link from "next/link";
-import { CreateVendorForm } from "@/components/service-fulfilment/create-vendor-form";
+import { WorkHead } from "@/components/dashboard/work-page";
+import { SupplierForm } from "@/components/service-fulfilment/supplier-form";
 
-export const metadata = { title: "New vendor" };
+export const metadata = { title: "New supplier" };
 export const dynamic = "force-dynamic";
 
 export default function NewVendorPage() {
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/service-fulfilment">Service fulfilment</Link> /{" "}
-            <Link href="/dashboard/service-fulfilment/vendors">Vendors</Link> /{" "}
-            <span>New</span>
-          </div>
-          <h1>New service vendor</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Register a new vendor. Map them to specific guest services on the vendor detail page.
-          </p>
-        </div>
-      </div>
-      <div>
-        <h2 className="section-title">Profile</h2>
-        <CreateVendorForm />
-      </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/service-fulfilment/vendors", label: "Suppliers" }} title="New supplier" lead="After saving, add what they do for us and what they take for it." />
+      <SupplierForm />
     </div>
   );
 }

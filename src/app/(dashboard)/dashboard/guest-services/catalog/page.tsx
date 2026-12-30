@@ -1,207 +1,66 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
-import {
-  listAllCatalogServices,
-  listCategories,
-} from "@/features/guest-services/services";
-import { listVillas } from "@/features/villas/services";
-import { listProjects } from "@/features/projects/services";
-import {
-  describePricingModel,
-  formatMinorMoney,
-  type PricingModel,
-} from "@/features/guest-services/pricing";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { ServiceAddButton } from "@/components/guest-services/service-add-button";
 import { ServiceEditButton } from "@/components/guest-services/service-edit-button";
+import { ServiceMenu } from "@/components/guest-services/service-menu";
+import { listAllCatalogServices, listCategories, type CatalogServiceRow } from "@/features/guest-services/services";
+import { listProjects } from "@/features/projects/services";
+import { listVillas } from "@/features/villas/services";
 
-export const metadata = { title: "Guest services catalog" };
+export const metadata = { title: "Service menu" };
 export const dynamic = "force-dynamic";
 
-export default async function CatalogPage({
-  searchParams,
-}: {
-  searchParams: Promise<{
-    status?: string;
-    categoryId?: string;
-    search?: string;
-  }>;
-}) {
-  const sp = await searchParams;
-  const [services, categories, villas, projects] = await Promise.all([
-    listAllCatalogServices({
-      status:
-        sp.status === "active" ||
-        sp.status === "paused" ||
-        sp.status === "archived"
-          ? sp.status
-          : undefined,
-      categoryId: sp.categoryId || undefined,
-      search: sp.search || undefined,
-      limit: 500,
-    }),
-    listCategories({ includeArchived: false }),
-    listVillas(),
-    listProjects(),
-  ]);
-  const categoryOpts = categories.map((c) => ({ id: c.id, name: c.name }));
-  const projectOpts = projects.map((p) => ({ id: p.id, name: p.name }));
-  const villaOpts = villas.map((v) => ({
-    id: v.id,
-    unitCode: v.unitCode,
-    projectName: v.projectName,
-  }));
-  const activeCount = services.filter((s) => s.status === "active").length;
-  const pausedCount = services.filter((s) => s.status === "paused").length;
-  const quoteCount = services.filter(
-    (s) => s.pricingModel === "quote_required"
-  ).length;
+export default async function CatalogPage() {
+  const [services, categories, villas, projects] = await Promise.all([listAllCatalogServices({ limit: 500 }), listCategories(), listVillas(), listProjects()]);
+  const lists = {
+    categories: categories.map((c) => ({ id: c.id, name: c.name })),
+    projects: projects.map((p) => ({ id: p.id, name: p.name })),
+    villas: villas.map((v) => ({ id: v.id, unitCode: v.unitCode, projectName: v.projectName })),
+  };
+  // Groups stand in the order the guest sees them, services without a group come last.
+  const place = new Map(categories.map((c, i) => [c.id, i]));
+  const sorted = [...services].sort((a, b) => (place.get(a.categoryId ?? "") ?? 999) - (place.get(b.categoryId ?? "") ?? 999));
+  const active = sorted.filter((s) => s.status === "active");
+  const paused = sorted.filter((s) => s.status === "paused");
+  const removed = sorted.filter((s) => s.status === "archived");
+  const add = <ServiceAddButton {...lists} known={services.map((s) => ({ name: s.name, serviceKey: s.serviceKey }))} />;
+  const edit = (s: CatalogServiceRow) => <ServiceEditButton service={s} {...lists} />;
+
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/guest-services">Guest services</Link> /{" "}
-            <span>Catalog</span>
-          </div>
-          <h1>Catalog</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Services guests can order. A villa&apos;s own version replaces the project one, and that replaces the general one. You can hide a service without archiving it.
-          </p>
-        </div>
-        <div className="actions">
-          <ServiceAddButton
-            categories={categoryOpts}
-            projects={projectOpts}
-            villas={villaOpts}
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/guest-services", label: "Guest services" }} title="Service menu" lead="What guests can order from their stay page, and for how much." actions={services.length > 0 && add} />
+      {services.length === 0 ? (
+        <WorkEmpty photo="villa-pool" title="The menu is empty" actions={add}>
+          Start with what guests ask for most: a ride from the airport, a massage, breakfast at the villa.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Guests can order", value: active.filter((s) => s.guestVisible).length, sub: `In ${new Set(active.map((s) => s.categoryId)).size} groups` }}
+            rest={[
+              { label: "Price on request", value: active.filter((s) => s.pricingModel === "quote_required").length, sub: "You name it for each order" },
+              { label: "For one villa only", value: active.filter((s) => s.villaId).length, sub: "Replace the general ones there" },
+              { label: "Paused", value: paused.length, sub: "Guests do not see them" },
+            ]}
           />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-[18px]">
-        <Kpi label="Services · in view" value={String(services.length)} sub={`${categories.length} categories`} />
-        <Kpi
-          label="Active"
-          value={String(activeCount)}
-          tone={activeCount > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="Paused"
-          value={String(pausedCount)}
-          tone={pausedCount > 0 ? "warn" : undefined}
-        />
-        <Kpi label="Quote required" value={String(quoteCount)} sub="priced on request" />
-      </div>
-
-      <form className="flex flex-wrap items-end gap-3 mb-[14px]" method="get">
-        <label className="field flex-1 min-w-[200px]">
-          <span className="field-label">Search</span>
-          <input
-            name="search"
-            defaultValue={sp.search ?? ""}
-            className="input"
-            placeholder="airport transfer…"
-          />
-        </label>
-        <label className="field min-w-[160px]">
-          <span className="field-label">Category</span>
-          <select
-            name="categoryId"
-            defaultValue={sp.categoryId ?? ""}
-            className="select"
-          >
-            <option value="">All</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field min-w-[140px]">
-          <span className="field-label">Status</span>
-          <select name="status" defaultValue={sp.status ?? ""} className="select">
-            <option value="">All</option>
-            <option value="active">Active</option>
-            <option value="paused">Paused</option>
-            <option value="archived">Archived</option>
-          </select>
-        </label>
-        <button type="submit" className="btn btn-secondary">
-          Apply
-        </button>
-      </form>
-
-      <div className="card p-0 overflow-hidden">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Service</th>
-              <th scope="col">Scope</th>
-              <th scope="col">Pricing</th>
-              <th scope="col" className="num">Base</th>
-              <th scope="col">Status</th>
-              <th scope="col" className="num">Options</th>
-              <th scope="col" />
-            </tr>
-          </thead>
-          <tbody>
-            {services.length === 0 ? (
-              <TableEmpty colSpan={7}>No services match these filters.</TableEmpty>
-            ) : (
-              services.map((s) => (
-                <tr key={s.id}>
-                  <td>
-                    <div className="font-medium">{s.name}</div>
-                    <div className="mono text-[11px] text-ink-4 mt-0.5">
-                      {s.serviceKey} · {humanize(s.serviceType)}
-                    </div>
-                  </td>
-                  <td className="text-[12px] text-ink-3">
-                    {s.villaCode
-                      ? `Villa ${s.villaCode}`
-                      : s.projectName
-                        ? `Project · ${s.projectName}`
-                        : "Global"}
-                  </td>
-                  <td className="text-[12px] text-ink-3">
-                    {describePricingModel(s.pricingModel as PricingModel)}
-                  </td>
-                  <td className="num mono text-[12px]">
-                    {s.pricingModel === "quote_required"
-                      ? "—"
-                      : formatMinorMoney(s.basePriceMinor, s.currency)}
-                  </td>
-                  <td>
-                    <Badge
-                      tone={
-                        s.status === "active"
-                          ? "success"
-                          : s.status === "paused"
-                            ? "warning"
-                            : "neutral"
-                      }
-                    >
-                      {humanize(s.status)}
-                    </Badge>
-                  </td>
-                  <td className="num mono text-[12px]">{s.optionCount}</td>
-                  <td className="num">
-                    <ServiceEditButton
-                      service={s}
-                      categories={categoryOpts}
-                      projects={projectOpts}
-                      villas={villaOpts}
-                    />
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </>
+          <WorkCard title="Menu" count={active.length} aside={<Link href="/dashboard/guest-services/categories">Groups</Link>}>
+            {active.length > 0 ? <ServiceMenu services={active} action={edit} /> : <p className="case-none">Nothing is on the menu now.</p>}
+            {[
+              { title: "Paused", rows: paused },
+              { title: "Removed", rows: removed },
+            ]
+              .filter((g) => g.rows.length > 0)
+              .map((g) => (
+                <details key={g.title} className="work-group">
+                  <summary>
+                    {g.title} <span>{g.rows.length}</span>
+                  </summary>
+                  <ServiceMenu services={g.rows} action={edit} />
+                </details>
+              ))}
+          </WorkCard>
+        </>
+      )}
+    </div>
   );
 }

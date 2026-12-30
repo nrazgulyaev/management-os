@@ -1,7 +1,7 @@
 import "server-only";
 
 import { orgOfPlace } from "@/lib/tenancy/row-owner";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   guestServiceFulfilments,
@@ -16,6 +16,7 @@ import { revenueLines, expenseLines } from "@/lib/db/schema/finance";
 import { findLockingPeriod } from "@/features/finance/validation";
 import {
   calculateFinanceBridgeAmounts,
+  calculateServiceMargin,
   shouldBridgeFinance,
 } from "./pricing-pure";
 
@@ -128,8 +129,12 @@ export async function bridgeFulfilmentToFinance(
     return { ok: false, status: "failed", reason: "order_not_found" };
   }
 
+  // The order may have put its price into the income already (it does so by
+  // itself when it is done). Then only our cost is added here, so one service
+  // never counts as income twice.
+  const incomePosted = order.financeBridgeStatus === "bridged";
   const amounts = calculateFinanceBridgeAmounts({
-    guestPriceMinor: fulfilment.guestPriceMinor,
+    guestPriceMinor: incomePosted ? 0n : fulfilment.guestPriceMinor,
     internalCostMinor: fulfilment.internalCostMinor,
   });
   if (!amounts.hasAmount) {
@@ -251,7 +256,7 @@ export async function bridgeFulfilmentToFinance(
     await db
       .update(guestServiceFulfilments)
       .set({
-        marginMinor: amounts.marginMinor,
+        marginMinor: calculateServiceMargin(fulfilment.guestPriceMinor, fulfilment.internalCostMinor),
         updatedAt: new Date(),
       })
       .where(eq(guestServiceFulfilments.id, fulfilmentId));
@@ -318,12 +323,15 @@ export async function bridgePendingFulfilmentsToFinance(
       ),
     )
     .where(
-      organizationId
-        ? and(
-            eq(guestServiceFulfilments.status, "completed"),
-            eq(guestServices.organizationId, organizationId),
-          )
-        : eq(guestServiceFulfilments.status, "completed"),
+      and(
+        eq(guestServiceFulfilments.status, "completed"),
+        // Finished ones used to fill the whole batch, so new jobs never got their turn.
+        or(
+          isNull(serviceFulfilmentFinanceLinks.id),
+          inArray(serviceFulfilmentFinanceLinks.status, ["pending", "failed", "skipped_locked_period"]),
+        ),
+        organizationId ? eq(guestServices.organizationId, organizationId) : undefined,
+      ),
     )
     .limit(limit);
   let bridged = 0;

@@ -1,178 +1,81 @@
-import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
-import { listGuestServiceOrders } from "@/features/guest-services/services";
-import {
-  formatMinorMoney,
-} from "@/features/guest-services/pricing";
-import {
-  ORDER_STATUS_LABELS,
-  toneForStatus,
-  type OrderStatus,
-} from "@/features/guest-services/status";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { OrderRows } from "@/components/guest-services/order-rows";
+import { ASKING, OPEN_ORDERS } from "@/features/guest-services/service-words";
+import { getOrderStats, listGuestServiceOrders } from "@/features/guest-services/services";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { listVillas } from "@/features/villas/services";
+import { baliDate } from "@/lib/stay-dates";
 
-export const metadata = { title: "Guest service orders" };
+export const metadata = { title: "Service orders" };
 export const dynamic = "force-dynamic";
 
-const ALL_STATUSES: OrderStatus[] = [
-  "requested",
-  "reviewing",
-  "confirmed",
-  "scheduled",
-  "fulfilled",
-  "cancelled",
-  "rejected",
-];
+export default async function OrdersPage() {
+  // Open orders are read on their own, so a long history never pushes one out of the list.
+  const [open, over, stats, villas] = await Promise.all([
+    listGuestServiceOrders({ status: OPEN_ORDERS, limit: 500 }),
+    listGuestServiceOrders({ status: ["fulfilled", "cancelled", "rejected"], limit: 100 }),
+    getOrderStats(),
+    listVillas(),
+  ]);
+  const orders = [...open, ...over];
+  const names = new Map(villas.map((v) => [v.id, v.name]));
+  const photos = await getVillaHeroUrls([...new Set(orders.flatMap((o) => (o.villaId ? [o.villaId] : [])))]).catch((): Record<string, string> => ({}));
+  const today = baliDate();
+  const asking = open.filter((o) => ASKING.includes(o.status));
+  const coming = open.filter((o) => !ASKING.includes(o.status)).sort((a, b) => (a.requestedDate ?? "9").localeCompare(b.requestedDate ?? "9"));
+  const now = open.filter((o) => o.requestedDate === today).length;
 
-export default async function OrdersPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string }>;
-}) {
-  const sp = await searchParams;
-  const status =
-    sp.status && ALL_STATUSES.includes(sp.status as OrderStatus)
-      ? (sp.status as OrderStatus)
-      : undefined;
-  const orders = await listGuestServiceOrders({
-    status,
-    limit: 200,
-  });
-  const liveCount = orders.filter((o) =>
-    ["requested", "reviewing", "confirmed", "scheduled"].includes(o.status)
-  ).length;
-  const fulfilledCount = orders.filter((o) => o.status === "fulfilled").length;
-  const bridgedCount = orders.filter(
-    (o) => o.financeBridgeStatus === "bridged"
-  ).length;
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/guest-services">Guest services</Link> /{" "}
-            <span>Orders</span>
-          </div>
-          <h1>Orders</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Orders from guests, from request to completion. Completed orders are added to revenue, unless they are free or the period is closed.
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-[18px]">
-        <Kpi label="Orders · in view" value={String(orders.length)} />
-        <Kpi
-          label="Live"
-          value={String(liveCount)}
-          sub="requested → scheduled"
-          tone={liveCount > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Fulfilled"
-          value={String(fulfilledCount)}
-          tone={fulfilledCount > 0 ? "success" : undefined}
-        />
-        <Kpi label="Bridged" value={String(bridgedCount)} sub="to revenue lines" />
-      </div>
-
-      <div className="flex flex-wrap gap-2 mb-[14px]">
-        <FilterPill href="/dashboard/guest-services/orders" active={!status}>
-          All
-        </FilterPill>
-        {ALL_STATUSES.map((s) => (
-          <FilterPill
-            key={s}
-            href={`/dashboard/guest-services/orders?status=${s}`}
-            active={status === s}
-          >
-            {ORDER_STATUS_LABELS[s]}
-          </FilterPill>
-        ))}
-      </div>
-
-      <div className="card p-0 overflow-hidden">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Code</th>
-              <th scope="col">Service</th>
-              <th scope="col">Villa</th>
-              <th scope="col">Date</th>
-              <th scope="col">Status</th>
-              <th scope="col" className="num">Price</th>
-              <th scope="col">Bridge</th>
-              <th scope="col" />
-            </tr>
-          </thead>
-          <tbody>
-            {orders.length === 0 ? (
-              <TableEmpty colSpan={8}>No orders match.</TableEmpty>
-            ) : (
-              orders.map((o) => (
-                <tr key={o.id}>
-                  <td className="mono text-[11px] text-ink-3">{o.orderCode}</td>
-                  <td>
-                    <div className="font-medium">{o.serviceName ?? "—"}</div>
-                    <div className="text-[11px] text-ink-4">
-                      {humanize(o.serviceType) ?? ""}
-                    </div>
-                  </td>
-                  <td className="text-[12px] text-ink-3">
-                    <span className="mono">{o.villaCode ?? "—"}</span>
-                    {o.bookingCode && (
-                      <div className="mono text-[11px] text-ink-4 mt-0.5">
-                        {o.bookingCode}
-                      </div>
-                    )}
-                  </td>
-                  <td className="text-[12px] text-ink-3">
-                    {showDate(o.requestedDate)}
-                    {o.requestedTime && ` ${o.requestedTime}`}
-                  </td>
-                  <td>
-                    <Badge tone={toneForStatus(o.status as OrderStatus)}>
-                      {ORDER_STATUS_LABELS[o.status as OrderStatus]}
-                    </Badge>
-                  </td>
-                  <td className="num mono text-[12px]">
-                    {formatMinorMoney(o.guestPriceMinor, o.currency)}
-                  </td>
-                  <td className="text-[11px] text-ink-4">
-                    {humanize(o.financeBridgeStatus)}
-                  </td>
-                  <td className="num">
-                    <Link
-                      href={`/dashboard/guest-services/orders/${o.id}`}
-                      className="btn btn-ghost btn-sm"
-                    >
-                      Open
-                    </Link>
-                  </td>
-                </tr>
-              ))
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/guest-services", label: "Guest services" }} title="Service orders" lead="From the moment a guest asks to the moment it is done." />
+      {orders.length === 0 ? (
+        <WorkEmpty
+          photo="villa-pool-2"
+          title="No orders yet"
+          actions={
+            <Link href="/dashboard/guest-services/catalog" className="btn btn-primary">
+              Open the menu
+            </Link>
+          }
+        >
+          Guests order from the services page of their stay. Each order appears here at once.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Waiting for an answer", value: asking.length, sub: asking.length > 0 ? "Confirm or decline" : "Every guest has an answer" }}
+            rest={[
+              { label: "Coming up", value: coming.length, sub: "Confirmed or planned" },
+              { label: "For today", value: now, sub: "Of all open orders", tone: now > 0 ? "warn" : undefined },
+              { label: "Done", value: stats.fulfilled, sub: `${stats.cancelled} cancelled or declined` },
+            ]}
+          />
+          <WorkCard title="Orders" count={stats.total}>
+            {[
+              { title: "Waiting for an answer", rows: asking },
+              { title: "Coming up", rows: coming },
+            ]
+              .filter((g) => g.rows.length > 0)
+              .map((g) => (
+                <section key={g.title} className="work-group">
+                  <h3>
+                    {g.title} <span>{g.rows.length}</span>
+                  </h3>
+                  <OrderRows orders={g.rows} photos={photos} names={names} />
+                </section>
+              ))}
+            {over.length > 0 && (
+              <details className="work-group" open={open.length === 0}>
+                <summary>
+                  Finished <span>{stats.fulfilled + stats.cancelled}</span>
+                </summary>
+                <OrderRows orders={over} photos={photos} names={names} />
+              </details>
             )}
-          </tbody>
-        </table>
-      </div>
-    </>
-  );
-}
-
-function FilterPill({
-  href,
-  active,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link href={href} className={active ? "filter-chip on" : "filter-chip"}>
-      {children}
-    </Link>
+          </WorkCard>
+        </>
+      )}
+    </div>
   );
 }

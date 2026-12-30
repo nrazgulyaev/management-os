@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { ActButton } from "@/components/direct-booking/act-button";
 import {
   vendorAcceptFulfilmentAction,
   vendorDeclineFulfilmentAction,
@@ -9,109 +11,60 @@ import {
   vendorUpdateEtaAction,
 } from "@/features/service-fulfilment/actions";
 
-export function VendorAcceptButton({ token }: { token: string }) {
-  const [state, dispatch] = useActionState(
-    vendorAcceptFulfilmentAction,
-    null,
-  );
+/** What the supplier can answer from the link: yes or no, then when they come, started, done. */
+export function VendorSteps({ token, waiting, working, started, arrives }: { token: string; waiting: boolean; working: boolean; started: boolean; arrives: string }) {
+  if (waiting) {
+    return (
+      <div className="go">
+        <ActButton action={vendorAcceptFulfilmentAction} values={{ token }} label="Yes, I will do it" look="btn-primary" />
+        <ActButton action={vendorDeclineFulfilmentAction} values={{ token }} label="No, I cannot" ask={{ text: "Tell us why, so we can plan better", name: "reason", label: "A few words", min: 0 }} />
+      </div>
+    );
+  }
   return (
-    <form action={dispatch} className="inline-flex items-center gap-2">
-      <input type="hidden" name="token" value={token} />
-      <button
-        type="submit"
-        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
-      >
-        Accept
-      </button>
-      {state && !state.ok && (
-        <span className="text-xs text-danger">{state.error}</span>
-      )}
-    </form>
+    <>
+      <div className="go">
+        {started ? (
+          <ActButton action={vendorMarkCompletedAction} values={{ token }} label="It is done" look="btn-primary" confirm={{ text: "Is everything done? The guest is told." }} />
+        ) : (
+          working && <ActButton action={vendorMarkInProgressAction} values={{ token }} label="I have started" look="btn-primary" />
+        )}
+      </div>
+      {working && <ArrivalForm token={token} arrives={arrives} />}
+    </>
   );
 }
 
-export function VendorDeclineButton({ token }: { token: string }) {
-  const [state, dispatch] = useActionState(
-    vendorDeclineFulfilmentAction,
-    null,
-  );
+function ArrivalForm({ token, arrives }: { token: string; arrives: string }) {
+  const router = useRouter();
+  const [busy, start] = React.useTransition();
+  const [said, say] = React.useState<{ bad: boolean; text: string } | null>(null);
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = new FormData();
+    form.set("token", token);
+    // The field has no zone; everybody here reads it as Bali time.
+    form.set("etaAt", `${new FormData(e.currentTarget).get("at")}:00+08:00`);
+    start(async () => {
+      const res = await vendorUpdateEtaAction(null, form).catch(() => null);
+      say(res?.ok ? { bad: false, text: "Saved, we see it." } : { bad: true, text: (res && !res.ok && res.error) || "That did not work. Try again." });
+      router.refresh();
+    });
+  };
   return (
-    <form action={dispatch} className="inline-flex items-center gap-2">
-      <input type="hidden" name="token" value={token} />
-      <input
-        name="reason"
-        placeholder="reason (optional)"
-        className="h-9 px-3 rounded-md border border-line-soft bg-canvas text-xs"
-      />
-      <button
-        type="submit"
-        className="h-9 px-4 rounded-full border border-line-soft text-xs hover:border-line-strong"
-      >
-        Decline
-      </button>
-      {state && !state.ok && (
-        <span className="text-xs text-danger">{state.error}</span>
-      )}
-    </form>
-  );
-}
-
-export function VendorEtaForm({ token }: { token: string }) {
-  const [state, dispatch] = useActionState(vendorUpdateEtaAction, null);
-  return (
-    <form action={dispatch} className="flex items-end gap-3">
-      <input type="hidden" name="token" value={token} />
-      <label className="flex flex-col gap-1 text-xs text-ink-tertiary">
-        ETA (UTC)
-        <input
-          name="etaAt"
-          type="datetime-local"
-          required
-          className="h-9 px-3 rounded-md border border-line-soft bg-canvas text-xs"
-        />
+    <form onSubmit={submit} className="when">
+      <label>
+        When will you arrive?
+        <input type="datetime-local" name="at" required defaultValue={arrives} />
       </label>
-      <button
-        type="submit"
-        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
-      >
-        Update ETA
+      <button type="submit" className="btn btn-secondary" disabled={busy}>
+        {busy ? "Saving…" : "Save"}
       </button>
-      {state && !state.ok && (
-        <span className="text-xs text-danger">{state.error}</span>
+      {said && (
+        <p className="said" data-bad={said.bad || undefined} role={said.bad ? "alert" : "status"}>
+          {said.text}
+        </p>
       )}
-    </form>
-  );
-}
-
-export function VendorMarkInProgressButton({ token }: { token: string }) {
-  const [, dispatch] = useActionState(
-    vendorMarkInProgressAction,
-    null,
-  );
-  return (
-    <form action={dispatch} className="inline-flex">
-      <input type="hidden" name="token" value={token} />
-      <button
-        type="submit"
-        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
-      >
-        Mark in progress
-      </button>
-    </form>
-  );
-}
-
-export function VendorMarkCompletedButton({ token }: { token: string }) {
-  const [, dispatch] = useActionState(vendorMarkCompletedAction, null);
-  return (
-    <form action={dispatch} className="inline-flex">
-      <input type="hidden" name="token" value={token} />
-      <button
-        type="submit"
-        className="h-9 px-4 rounded-full bg-success text-ink-inverse text-xs font-medium hover:bg-success/90"
-      >
-        Mark completed
-      </button>
     </form>
   );
 }

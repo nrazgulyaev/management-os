@@ -16,13 +16,15 @@ export interface Figure {
   share?: number;
 }
 
+const isLong = (value: React.ReactNode) => (typeof value === "string" && value.length > 9) || undefined;
+
 /** One lead figure on green, the rest (or a small chart as children) beside it in the same strip. */
 export function FigureStrip({ lead, rest = [], children }: { lead: Figure; rest?: Figure[]; children?: React.ReactNode }) {
   return (
     <section className="figs" aria-label="Figures">
       <div className="lead">
         <span className="k">{lead.label}</span>
-        <span className="v">{lead.value}</span>
+        <span className="v" data-long={isLong(lead.value)}>{lead.value}</span>
         {lead.share !== undefined && (
           <span className="bar" aria-hidden>
             <i style={{ width: `${Math.round(Math.min(1, Math.max(0, lead.share)) * 100)}%` }} />
@@ -35,7 +37,7 @@ export function FigureStrip({ lead, rest = [], children }: { lead: Figure; rest?
           {rest.map((f) => (
             <div key={f.label} data-tone={f.tone}>
               <dt>{f.label}</dt>
-              <dd>{f.value}</dd>
+              <dd data-long={isLong(f.value)}>{f.value}</dd>
               {f.sub && <span className="s">{f.sub}</span>}
             </div>
           ))}

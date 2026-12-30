@@ -28,6 +28,9 @@
 .figs dl > div:first-child { border-left: 0; }
 .figs dt { color: var(--t-ink-2); }
 .figs dd { margin: 8px 0 6px; font-family: var(--t-display); font-size: clamp(28px, 2.7vw, 38px); line-height: 1.05; letter-spacing: -0.01em; color: var(--t-ink); overflow-wrap: anywhere; }
+/* A full sum in rupiah must stay on one line */
+.figs .lead .v[data-long] { font-size: clamp(32px, 3vw, 50px); }
+.figs dd[data-long] { font-size: clamp(20px, 1.9vw, 32px); }
 .figs [data-tone="danger"] dd { color: var(--t-accent-deep); }
 @media (max-width: 900px) {
   .figs { grid-template-columns: minmax(0, 1fr); }

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { baliDate } from "@/lib/stay-dates";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -114,6 +115,8 @@ export interface FulfilmentRow {
   service: GuestService | null;
   vendor: ServiceVendor | null;
   villa: Villa | null;
+  /** Where the money of the job is. Only the list of jobs fills it in. */
+  income?: string | null;
 }
 
 export async function listGuestServiceFulfilments(opts?: {
@@ -140,6 +143,7 @@ export async function listGuestServiceFulfilments(opts?: {
       service: guestServices,
       vendor: serviceVendors,
       villa: villas,
+      income: serviceFulfilmentFinanceLinks.status,
     })
     .from(guestServiceFulfilments)
     .leftJoin(
@@ -155,6 +159,10 @@ export async function listGuestServiceFulfilments(opts?: {
       eq(serviceVendors.id, guestServiceFulfilments.vendorId),
     )
     .leftJoin(villas, eq(villas.id, guestServiceOrders.villaId))
+    .leftJoin(
+      serviceFulfilmentFinanceLinks,
+      eq(serviceFulfilmentFinanceLinks.fulfilmentId, guestServiceFulfilments.id),
+    )
     .where(filters.length > 0 ? and(...filters) : undefined)
     .orderBy(desc(guestServiceFulfilments.createdAt))
     .limit(opts?.limit ?? 200);
@@ -164,6 +172,7 @@ export async function listGuestServiceFulfilments(opts?: {
     service: r.service ?? null,
     vendor: r.vendor ?? null,
     villa: r.villa ?? null,
+    income: r.income ?? null,
   }));
 }
 
@@ -307,6 +316,7 @@ export interface VendorInvoiceRow {
   invoice: ServiceVendorInvoice;
   vendor: ServiceVendor | null;
   fulfilment: GuestServiceFulfilment | null;
+  serviceName: string | null;
 }
 
 export async function listVendorInvoices(opts?: {
@@ -329,6 +339,7 @@ export async function listVendorInvoices(opts?: {
       invoice: serviceVendorInvoices,
       vendor: serviceVendors,
       fulfilment: guestServiceFulfilments,
+      serviceName: guestServices.name,
     })
     .from(serviceVendorInvoices)
     .leftJoin(
@@ -339,6 +350,8 @@ export async function listVendorInvoices(opts?: {
       guestServiceFulfilments,
       eq(guestServiceFulfilments.id, serviceVendorInvoices.fulfilmentId),
     )
+    .leftJoin(guestServiceOrders, eq(guestServiceOrders.id, guestServiceFulfilments.orderId))
+    .leftJoin(guestServices, eq(guestServices.id, guestServiceOrders.serviceId))
     .where(filters.length > 0 ? and(...filters) : undefined)
     .orderBy(desc(serviceVendorInvoices.createdAt))
     .limit(opts?.limit ?? 200);
@@ -346,14 +359,21 @@ export async function listVendorInvoices(opts?: {
     invoice: r.invoice,
     vendor: r.vendor ?? null,
     fulfilment: r.fulfilment ?? null,
+    serviceName: r.serviceName ?? null,
   }));
+}
+
+export interface RatingRow {
+  rating: GuestServiceRating;
+  vendorName: string | null;
+  serviceName: string | null;
 }
 
 export async function listGuestServiceRatings(opts?: {
   vendorId?: string;
   status?: GuestServiceRating["status"];
   limit?: number;
-}): Promise<GuestServiceRating[]> {
+}): Promise<RatingRow[]> {
   const db = getDb();
   if (!db) return [];
   const organizationId = await requireOrgId();
@@ -365,8 +385,11 @@ export async function listGuestServiceRatings(opts?: {
   if (opts?.status)
     filters.push(eq(guestServiceRatings.status, opts.status));
   return db
-    .select()
+    .select({ rating: guestServiceRatings, vendorName: serviceVendors.displayName, serviceName: guestServices.name })
     .from(guestServiceRatings)
+    .leftJoin(serviceVendors, eq(serviceVendors.id, guestServiceRatings.vendorId))
+    .leftJoin(guestServiceOrders, eq(guestServiceOrders.id, guestServiceRatings.orderId))
+    .leftJoin(guestServices, eq(guestServices.id, guestServiceOrders.serviceId))
     .where(filters.length > 0 ? and(...filters) : undefined)
     .orderBy(desc(guestServiceRatings.createdAt))
     .limit(opts?.limit ?? 200);
@@ -393,7 +416,8 @@ export async function getFulfilmentByVendorToken(
       ),
     )
     .limit(1);
-  if (!token) return null;
+  // The link stops working on its last day, also for reading.
+  if (!token || token.expiresAt.getTime() <= Date.now()) return null;
   const [fulfilment] = await db
     .select()
     .from(guestServiceFulfilments)
@@ -508,8 +532,8 @@ export interface FulfilmentMetrics {
   failedCount: number;
   cancelledCount: number;
   unbridgedCompletedCount: number;
-  totalMarginMinor: bigint;
-  marginCurrency: string | null;
+  /** Our part of the finished jobs, one sum for each currency. */
+  margins: { currency: string; minor: bigint }[];
 }
 
 export async function getFulfilmentMetrics(
@@ -525,14 +549,13 @@ export async function getFulfilmentMetrics(
       failedCount: 0,
       cancelledCount: 0,
       unbridgedCompletedCount: 0,
-      totalMarginMinor: 0n,
-      marginCurrency: null,
+      margins: [],
     };
   }
   const organizationId = await requireOrgId();
-  const todayIso = now.toISOString().slice(0, 10);
-  const startOfDay = new Date(`${todayIso}T00:00:00.000Z`);
-  const endOfDay = new Date(`${todayIso}T23:59:59.999Z`);
+  const today = baliDate(now);
+  const startOfDay = new Date(`${today}T00:00:00.000+08:00`);
+  const endOfDay = new Date(`${today}T23:59:59.999+08:00`);
 
   const statusCounts = await db
     .select({
@@ -585,13 +608,9 @@ export async function getFulfilmentMetrics(
         eq(guestServiceFulfilments.organizationId, organizationId),
       ),
     );
-  let totalMargin = 0n;
-  let marginCurrency: string | null = null;
+  const margins = new Map<string, bigint>();
   for (const r of marginRows) {
-    if (r.marginMinor != null) {
-      totalMargin += r.marginMinor;
-      marginCurrency ??= r.currency;
-    }
+    if (r.marginMinor != null) margins.set(r.currency, (margins.get(r.currency) ?? 0n) + r.marginMinor);
   }
 
   const byStatus = (k: string) =>
@@ -605,8 +624,7 @@ export async function getFulfilmentMetrics(
     failedCount: byStatus("failed"),
     cancelledCount: byStatus("cancelled"),
     unbridgedCompletedCount: unbridgedCount,
-    totalMarginMinor: totalMargin,
-    marginCurrency,
+    margins: [...margins].map(([currency, minor]) => ({ currency, minor })),
   };
 }
 

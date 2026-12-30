@@ -1,277 +1,197 @@
-import { humanize, showDate, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
-import { getOrderById } from "@/features/guest-services/services";
-import {
-  describePricingModel,
-  formatMinorMoney,
-  type PricingModel,
-} from "@/features/guest-services/pricing";
-import {
-  ORDER_STATUS_LABELS,
-  toneForStatus,
-  type OrderStatus,
-} from "@/features/guest-services/status";
-import {
-  AddOrderNoteForm,
-  BridgeOrderForm,
-  OrderTransitionForm,
-} from "@/components/guest-services/order-controls";
-import { getFulfilmentForGuestOrder } from "@/features/service-fulfilment/services";
+import { StateDot, WorkCard } from "@/components/dashboard/work-page";
+import { AddOrderNoteForm, BridgeOrderForm, OrderTransitionForm } from "@/components/guest-services/order-controls";
 import { CreateFulfilmentForOrderButton } from "@/components/service-fulfilment/buttons";
+import { listAppUsers } from "@/features/auth/users-service";
+import { eventSaid, incomeSaid, kindSaid, orderSaid, orderSum } from "@/features/guest-services/service-words";
+import { getOrderById } from "@/features/guest-services/services";
+import type { OrderStatus } from "@/features/guest-services/status";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { fulfilmentSaid } from "@/features/service-fulfilment/fulfilment-words";
+import { getFulfilmentForGuestOrder } from "@/features/service-fulfilment/services";
+import { formatMoneyMinor } from "@/lib/money";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { baliDate, stayDay, stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Order detail" };
+export const metadata = { title: "Service order" };
 export const dynamic = "force-dynamic";
 
-export default async function OrderDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+const STEPS = ["requested", "confirmed", "scheduled", "fulfilled"];
+
+export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
   const detail = await getOrderById(id);
   if (!detail) notFound();
   const { order, service, selectedOption, financeLink, events } = detail;
-  const fulfilment = await getFulfilmentForGuestOrder(order.id);
+  const [fulfilment, team, photos] = await Promise.all([
+    getFulfilmentForGuestOrder(order.id),
+    listAppUsers(),
+    getVillaHeroUrls(order.villaId ? [order.villaId] : []).catch((): Record<string, string> => ({})),
+  ]);
+  const state = orderSaid(order.status);
+  const income = incomeSaid(order.financeBridgeStatus);
+  const photo = order.villaId ? photos[order.villaId] : undefined;
+  const stopped = order.status === "cancelled" || order.status === "rejected";
+  const at = STEPS.indexOf(order.status === "reviewing" ? "requested" : order.status);
+  const facts = [
+    selectedOption && { k: "Choice", v: selectedOption.label },
+    order.guestCount && { k: "People", v: order.guestCount },
+    order.quantity > 1 && { k: "How many", v: order.quantity },
+    { k: "Kind", v: kindSaid(service?.serviceType ?? null) },
+  ].filter((f) => typeof f === "object" && f !== null);
+
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/guest-services">Guest services</Link> /{" "}
-            <Link href="/dashboard/guest-services/orders">Orders</Link> /{" "}
-            <span>{order.orderCode}</span>
-          </div>
-          <h1>{service?.name ?? "Service order"}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            {order.orderCode} · {detail.villaCode ?? "—"} ·{" "}
-            {detail.bookingCode ?? "no booking"}
+    <div className="work case-page">
+      <nav className="case-crumb" aria-label="Where you are">
+        <Link href="/dashboard/guest-services/orders">Service orders</Link>
+        <span>{order.orderCode}</span>
+      </nav>
+      <section className="case">
+        <div className="shot" style={photo ? { backgroundImage: `url(${JSON.stringify(photo)})` } : undefined}>
+          <p className="glass">
+            <b>{detail.villaCode ?? "No villa"}</b>
+            {detail.guestDisplay}
           </p>
         </div>
-        <div className="actions">
-          <Badge tone={toneForStatus(order.status as OrderStatus)}>
-            {ORDER_STATUS_LABELS[order.status as OrderStatus]}
-          </Badge>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-[18px]">
-        <div className="lg:col-span-2 flex flex-col gap-[18px]">
-          <div>
-            <h2 className="display text-[22px] font-normal mb-3.5">
-              Request details
-            </h2>
-            <dl className="card px-5 py-[18px] grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
-              <Pair label="Service">
-                {service?.name ?? "—"}
-                <div className="text-[11px] text-ink-4 mt-0.5">
-                  {service ? describePricingModel(service.pricingModel as PricingModel) : ""}
-                </div>
-              </Pair>
-              <Pair label="Option">
-                {selectedOption?.label ?? "—"}
-              </Pair>
-              <Pair label="Quantity">{String(order.quantity)}</Pair>
-              <Pair label="Guest count">
-                {order.guestCount ?? "—"}
-              </Pair>
-              <Pair label="Date">
-                {showDate(order.requestedDate)}
-                {order.requestedTime && ` · ${order.requestedTime}`}
-              </Pair>
-              <Pair label="Currency">{order.currency}</Pair>
-              <Pair label="Guest price">
-                {formatMinorMoney(order.guestPriceMinor, order.currency)}
-              </Pair>
-              <Pair label="Internal cost">
-                {order.internalCostMinor !== null
-                  ? formatMinorMoney(order.internalCostMinor, order.currency)
-                  : "—"}
-              </Pair>
-              <Pair label="Margin">
-                {order.marginMinor !== null
-                  ? formatMinorMoney(order.marginMinor, order.currency)
-                  : "—"}
-              </Pair>
-              <Pair label="Assigned to" className="md:col-span-2">
-                {detail.assignedToName ?? "Unassigned"}
-              </Pair>
-              <Pair label="Guest" className="md:col-span-1">
-                {detail.guestDisplay ?? "—"}
-              </Pair>
-              {order.guestNote && (
-                <Pair label="Guest note" className="md:col-span-3">
-                  <span className="block text-ink-2 whitespace-pre-wrap">
-                    {order.guestNote}
-                  </span>
-                </Pair>
-              )}
-              {order.internalNote && (
-                <Pair label="Internal note" className="md:col-span-3">
-                  <span className="block text-ink-2 whitespace-pre-wrap">
-                    {order.internalNote}
-                  </span>
-                </Pair>
-              )}
-            </dl>
+        <div className="body">
+          <div className="top">
+            <div>
+              <h1>{service?.name ?? "Service"}</h1>
+              <p>
+                <StateDot tone={state.tone}>{state.label}</StateDot>
+                {(detail.assignedToName || (!stopped && order.status !== "fulfilled")) && <span>{detail.assignedToName ? `${detail.assignedToName} does it` : "Nobody is chosen yet"}</span>}
+              </p>
+            </div>
+            <div className="sum">
+              <b data-none={order.guestPriceMinor === 0n || undefined}>{orderSum(order)}</b>
+              <span>{service?.pricingModel === "quote_required" && order.guestPriceMinor === 0n ? "Name the price when you confirm" : "The guest pays"}</span>
+            </div>
           </div>
+          <div className="span">
+            <div>
+              <small>Ordered</small>
+              <b>{stayDay(baliDate(order.createdAt))}</b>
+            </div>
+            <div className="run">
+              <i aria-hidden>
+                {STEPS.map((s, i) => (
+                  <u key={s} data-on={(!stopped && i <= at) || undefined} />
+                ))}
+              </i>
+              {stopped ? state.label : `Step ${at + 1} of ${STEPS.length}`}
+            </div>
+            <div>
+              <small>Wanted{order.requestedTime ? ` at ${order.requestedTime}` : ""}</small>
+              <b>{order.requestedDate ? stayDay(order.requestedDate) : "Any day"}</b>
+            </div>
+          </div>
+          <OrderTransitionForm
+            order={{
+              id: order.id,
+              status: order.status as OrderStatus,
+              currency: order.currency,
+              pricingModel: service?.pricingModel ?? "fixed",
+              guestPriceMinor: order.guestPriceMinor,
+              internalCostMinor: order.internalCostMinor,
+              assignedTo: order.assignedTo,
+            }}
+            team={team.map((u) => ({ id: u.id, name: u.fullName }))}
+          />
+        </div>
+      </section>
 
-          <div>
-            <h2 className="display text-[22px] font-normal mb-3.5">Timeline</h2>
-            <ol className="card p-0 overflow-hidden divide-y divide-[var(--line-soft,var(--line))]">
-              {events.length === 0 && (
-                <li className="px-4 py-4 text-xs text-ink-4">
-                  No events yet.
-                </li>
-              )}
+      <div className="case-cols">
+        <main className="case-stack">
+          <WorkCard title="What the guest wants">
+            <p className={order.guestNote ? "case-text" : "case-none"}>{order.guestNote ?? "The guest left no message."}</p>
+            <dl className="case-facts">
+              {facts.map((f) => (
+                <div key={f.k}>
+                  <dt>{f.k}</dt>
+                  <dd>{f.v}</dd>
+                </div>
+              ))}
+            </dl>
+            {order.internalNote && <p className="sheet-note">For the team: {order.internalNote}</p>}
+          </WorkCard>
+          <WorkCard title="History" count={events.length}>
+            <ol className="money-lines">
               {events.map((e) => (
-                <li
-                  key={e.id}
-                  className="px-4 py-3 grid grid-cols-[120px_1fr_140px] gap-4 text-xs"
-                >
-                  <span className="mono text-ink-4">
-                    {showMoment(e.createdAt)}
-                  </span>
-                  <span>
-                    <span className="font-medium">{humanize(e.eventType)}</span>
-                    {e.message && (
-                      <span className="text-ink-3 ml-2">{e.message}</span>
-                    )}
-                  </span>
-                  <span className="text-ink-4 text-right">
-                    {e.actorName ?? e.actorType}
-                  </span>
+                <li key={e.id} data-muted>
+                  <div>
+                    <b>{eventSaid(e.eventType)}</b>
+                    <small>{[e.actorName ?? (e.actorType === "guest" ? "Guest" : "The system"), e.eventType === "finance_bridged" ? null : e.message].filter(Boolean).join(": ")}</small>
+                  </div>
+                  <span>{stayMoment(e.createdAt)}</span>
                 </li>
               ))}
             </ol>
-          </div>
+            <AddOrderNoteForm orderId={order.id} />
+          </WorkCard>
+        </main>
 
-          <div>
-            <h2 className="display text-[22px] font-normal mb-3.5">Add note</h2>
-            <div className="card px-5 py-[18px]">
-              <AddOrderNoteForm orderId={order.id} />
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-[18px]">
-          <div>
-            <h2 className="display text-[22px] font-normal mb-3.5">
-              Lifecycle
-            </h2>
-            <div className="card px-5 py-[18px]">
-              <OrderTransitionForm
-                orderId={order.id}
-                currentStatus={order.status as OrderStatus}
-                currency={order.currency}
-                pricingModel={service?.pricingModel ?? "fixed"}
-              />
-            </div>
-          </div>
-
-          <div>
-            <h2 className="display text-[22px] font-normal mb-3.5">
-              Finance bridge
-            </h2>
-            <div className="card px-5 py-[18px] flex flex-col gap-3 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-ink-3">Status</span>
-                <Badge
-                  tone={
-                    order.financeBridgeStatus === "bridged"
-                      ? "success"
-                      : order.financeBridgeStatus === "skipped_no_charge"
-                        ? "neutral"
-                        : order.financeBridgeStatus === "skipped_locked_period"
-                          ? "warning"
-                          : "info"
-                  }
-                >
-                  {humanize(order.financeBridgeStatus)}
-                </Badge>
-              </div>
-              {financeLink && (
-                <>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-ink-4">Amount</span>
-                    <span className="mono tabular-nums">
-                      {formatMinorMoney(financeLink.amountMinor, financeLink.currency)}
-                    </span>
-                  </div>
-                  {financeLink.reason && (
-                    <p className="text-[11px] text-ink-4 border-t border-[var(--line-soft,var(--line))] pt-2">
-                      {financeLink.reason}
-                    </p>
-                  )}
-                </>
+        <aside className="case-side">
+          <section>
+            <h2>Our part</h2>
+            <b>{order.marginMinor !== null ? formatMoneyMinor(order.marginMinor, order.currency) : "Not known"}</b>
+            <p>{order.internalCostMinor !== null ? `It costs us ${formatMoneyMinor(order.internalCostMinor, order.currency)}` : "Add what it costs us when you confirm"}</p>
+          </section>
+          {order.status === "fulfilled" && (
+            <section>
+              <h2>Income</h2>
+              <b>{income.label}</b>
+              {order.financeBridgeStatus === "skipped_locked_period" ? (
+                <p>The month of the service is closed. Open it, then add the order.</p>
+              ) : (
+                financeLink?.reason && order.financeBridgeStatus !== "bridged" && <p>{financeLink.reason}</p>
               )}
               {order.linkedRevenueLineId && (
-                <Link
-                  href={`/dashboard/finance/revenue`}
-                  className="text-xs hover:text-terra underline underline-offset-4"
-                >
-                  Open revenue ledger
-                </Link>
-              )}
-              {order.status === "fulfilled" &&
-                order.financeBridgeStatus !== "bridged" && (
-                  <BridgeOrderForm orderId={order.id} />
-                )}
-            </div>
-          </div>
-
-          <div>
-            <h2 className="display text-[22px] font-normal mb-3.5">
-              Fulfilment
-            </h2>
-            {fulfilment ? (
-              <div className="card px-5 py-[18px] flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="mono text-xs">
-                    {fulfilment.fulfilmentCode}
-                  </span>
-                  <Badge tone="neutral">{humanize(fulfilment.status)}</Badge>
+                <div className="ways">
+                  <Link href="/dashboard/finance/revenue">Open the income</Link>
                 </div>
-                <Link
-                  href={`/dashboard/service-fulfilment/fulfilments/${fulfilment.id}`}
-                  className="text-xs hover:text-terra underline underline-offset-4"
-                >
-                  Open fulfilment
-                </Link>
-              </div>
+              )}
+              {!["bridged", "skipped_no_charge"].includes(order.financeBridgeStatus) && (
+                <div className="set-go">
+                  <BridgeOrderForm orderId={order.id} />
+                </div>
+              )}
+            </section>
+          )}
+          <section>
+            <h2>Supplier</h2>
+            {fulfilment ? (
+              <>
+                <b>{fulfilmentSaid(fulfilment.status).label}</b>
+                <div className="ways">
+                  <Link href={`/dashboard/service-fulfilment/fulfilments/${fulfilment.id}`}>Open the job</Link>
+                </div>
+              </>
+            ) : stopped || order.status === "fulfilled" ? (
+              <b>Not used</b>
             ) : (
-              <div className="card px-5 py-[18px] flex items-center justify-between gap-3">
-                <span className="text-xs text-ink-4">
-                  No fulfilment yet — create one to dispatch a vendor.
-                </span>
-                <CreateFulfilmentForOrderButton orderId={order.id} />
-              </div>
+              <>
+                <b>Not given yet</b>
+                <p>Make a job if a supplier or a colleague should do it.</p>
+                <div className="set-go">
+                  <CreateFulfilmentForOrderButton orderId={order.id} />
+                </div>
+              </>
             )}
-          </div>
-        </div>
+          </section>
+          {(order.bookingId || service) && (
+            <section>
+              <h2>Belongs to</h2>
+              <div className="ways">
+                {order.bookingId && <Link href={`/dashboard/bookings/${order.bookingId}`}>Booking</Link>}
+                {order.villaId && <Link href={`/dashboard/villas/${order.villaId}`}>Villa</Link>}
+                {service && <Link href={`/dashboard/guest-services/catalog/${service.id}`}>Menu</Link>}
+              </div>
+            </section>
+          )}
+        </aside>
       </div>
-    </>
-  );
-}
-
-function Pair({
-  label,
-  children,
-  className,
-}: {
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={className}>
-      <dt className="mono text-[10px] uppercase tracking-[0.16em] text-ink-4">
-        {label}
-      </dt>
-      <dd className="mt-1 mono tabular-nums text-[13px]">{children}</dd>
     </div>
   );
 }

@@ -1,30 +1,17 @@
 "use client";
 
 import { ModalFirstAddButton } from "@/components/ui/primitives/modal-first-add-button";
-import {
-  ServiceEditorForm,
-  type CategoryOption,
-  type ProjectOption,
-  type VillaOption,
-} from "./service-editor";
+import { ServiceEditorForm, type CategoryOption, type NamedService, type ProjectOption, type VillaOption } from "./service-editor";
 
-export function ServiceAddButton({
-  categories,
-  projects,
-  villas,
-}: {
-  categories: CategoryOption[];
-  projects: ProjectOption[];
-  villas: VillaOption[];
-}) {
+export function ServiceAddButton(props: { categories: CategoryOption[]; projects: ProjectOption[]; villas: VillaOption[]; known: NamedService[] }) {
   return (
     <ModalFirstAddButton
       label="New service"
-      modalTitle="New guest service"
+      modalTitle="New service"
       formComponent={ServiceEditorForm}
-      formProps={{ categories, projects, villas }}
+      formProps={props}
       newRouteHref="/dashboard/guest-services/catalog/new"
-      size="xl"
+      size="lg"
       testId="guest-service-add-trigger"
     />
   );
