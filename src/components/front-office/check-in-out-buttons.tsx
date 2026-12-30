@@ -15,6 +15,7 @@
  * On click → confirm prompt → submit form → revalidate.
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { setBookingStatusAction } from "@/features/bookings/actions";
 
@@ -31,8 +32,8 @@ export function CheckInButton({ bookingId, bookingStatus }: ButtonProps) {
 
   return (
     <form
-      action={(formData: FormData) => {
-        if (!confirm("Mark this booking as checked in?")) return;
+      action={async (formData: FormData) => {
+        if (!(await askConfirm("Check this guest in?", "Check in"))) return;
         formData.set("id", bookingId);
         formData.set("status", "checked_in");
         startTransition(async () => {
@@ -63,8 +64,8 @@ export function CheckOutButton({ bookingId, bookingStatus }: ButtonProps) {
 
   return (
     <form
-      action={(formData: FormData) => {
-        if (!confirm("Mark this booking as checked out?")) return;
+      action={async (formData: FormData) => {
+        if (!(await askConfirm("Check this guest out?", "Check out"))) return;
         formData.set("id", bookingId);
         formData.set("status", "checked_out");
         startTransition(async () => {

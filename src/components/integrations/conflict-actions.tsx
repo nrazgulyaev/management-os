@@ -31,11 +31,11 @@ export function ConflictActions({ id, status }: { id: string; status: string }) 
           disabled={pending}
           onClick={() => run(acknowledgeBookingConflictAction)}
         >
-          Acknowledge
+          Seen
         </Button>
       )}
       <Button size="sm" disabled={pending} onClick={() => run(resolveBookingConflictAction)}>
-        Resolve
+        Settled
       </Button>
       {error && <span className="text-xs text-danger ml-2">{error}</span>}
     </div>

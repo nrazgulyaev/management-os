@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -20,9 +21,9 @@ export function CompanyAdminToggle({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  function toggle() {
+  async function toggle() {
     const makeAdmin = !isAdmin;
-    if (!makeAdmin && isSelf && !window.confirm("Remove your own administrator rights in this company?")) return;
+    if (!makeAdmin && isSelf && !(await askConfirm("Remove your own administrator rights in this company?", "Remove my rights", { danger: true }))) return;
     setError(null);
     startTransition(async () => {
       const r = await setCompanyAdminAction({ userId, makeAdmin });

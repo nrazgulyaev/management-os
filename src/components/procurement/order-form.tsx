@@ -44,7 +44,7 @@ export function PurchaseOrderForm({
     <form action={dispatch}>
       <FormShell
         title="New purchase order"
-        description="Lines can be added on the detail page after creation."
+        description="You add the items on the next page."
         footer={
           <>
             {onCancel ? (
@@ -52,7 +52,7 @@ export function PurchaseOrderForm({
             ) : (
               <Button asChild variant="ghost"><Link href={cancelHref}>Cancel</Link></Button>
             )}
-            <SubmitButton>Create PO</SubmitButton>
+            <SubmitButton>Create order</SubmitButton>
           </>
         }
       >
@@ -64,7 +64,7 @@ export function PurchaseOrderForm({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Supplier">
             <select name="supplierId" defaultValue="" className={selectCls}>
-              <option value="">— None</option>
+              <option value="">Not chosen</option>
               {suppliers.map((s) => (<option key={s.id} value={s.id}>{s.label}</option>))}
             </select>
           </Field>
@@ -73,13 +73,13 @@ export function PurchaseOrderForm({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="Project">
             <select name="projectId" defaultValue="" className={selectCls}>
-              <option value="">— None</option>
+              <option value="">Not chosen</option>
               {projects.map((p) => (<option key={p.id} value={p.id}>{p.label}</option>))}
             </select>
           </Field>
           <Field label="Villa">
             <select name="villaId" defaultValue="" className={selectCls}>
-              <option value="">— None</option>
+              <option value="">Not chosen</option>
               {villas.map((v) => (<option key={v.id} value={v.id}>{v.label}</option>))}
             </select>
           </Field>

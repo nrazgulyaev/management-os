@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/ask";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -193,8 +194,8 @@ export function SequenceSettings({ sequence, projects }: { sequence: SequenceRow
             size="sm"
             variant="ghost"
             disabled={pending}
-            onClick={() => {
-              if (confirm("Archive this sequence? Running follow-ups stop.")) {
+            onClick={async () => {
+              if ((await askConfirm("Archive this sequence? Running follow-ups stop.", "Archive"))) {
                 run(() => archiveSequenceAction({ sequenceId: sequence.id }), () => router.push("/development-os/sales/nurture"));
               }
             }}
@@ -394,7 +395,7 @@ export function StepsEditor({ sequenceId, steps }: { sequenceId: string; steps: 
                     aria-label="Delete step"
                     disabled={pending}
                     className="p-1 text-ink-3 hover:text-danger"
-                    onClick={() => confirm("Delete this step?") && run(() => deleteStepAction({ sequenceId, stepId: s.id }))}
+                    onClick={async () => (await askConfirm("Delete this step?", "Delete", { danger: true })) && run(() => deleteStepAction({ sequenceId, stepId: s.id }))}
                   >
                     <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                   </button>
@@ -588,7 +589,7 @@ export function LeadNurturePanel({
             type="button"
             className="text-[11px] text-ink-3 underline underline-offset-2 mt-1.5"
             disabled={pending}
-            onClick={() => confirm("Only re-subscribe if the buyer asked for it. Continue?") && run(() => setLeadOptOutAction({ contactRoleId, optedOut: false }))}
+            onClick={async () => (await askConfirm("Send messages to this buyer again? Only do this if the buyer asked for it.", "Subscribe again")) && run(() => setLeadOptOutAction({ contactRoleId, optedOut: false }))}
           >
             Re-subscribe (buyer asked)
           </button>
@@ -634,7 +635,7 @@ export function LeadNurturePanel({
             type="button"
             className="text-[11px] text-ink-3 hover:text-danger self-start"
             disabled={pending}
-            onClick={() => confirm("Mark as unsubscribed? All automatic follow-ups to this buyer stop.") && run(() => setLeadOptOutAction({ contactRoleId, optedOut: true }))}
+            onClick={async () => (await askConfirm("Mark as unsubscribed? All automatic follow-ups to this buyer stop.", "Mark as unsubscribed", { danger: true })) && run(() => setLeadOptOutAction({ contactRoleId, optedOut: true }))}
           >
             Buyer asked not to be contacted
           </button>

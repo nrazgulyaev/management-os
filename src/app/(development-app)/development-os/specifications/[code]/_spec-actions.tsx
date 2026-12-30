@@ -15,6 +15,7 @@
  * refreshes. Both live in a "use server" file so they're imported directly.
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -76,8 +77,8 @@ export function SpecificationLifecycleActions({
   const [modelNumber, setModelNumber] = useState("");
   const [colorCode, setColorCode] = useState("");
 
-  function deactivate() {
-    if (!confirm("Deactivate this specification? It can no longer be selected on new BOQ items.")) return;
+  async function deactivate() {
+    if (!(await askConfirm("Deactivate this specification? It can no longer be selected on new BOQ items.", "Deactivate", { danger: true }))) return;
     setErr(null);
     start(async () => {
       try {

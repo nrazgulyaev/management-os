@@ -11,6 +11,7 @@
  * so it's shown read-only here.
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
@@ -113,11 +114,9 @@ export function ChecklistTemplateRowActions({
     });
   }
 
-  function onDelete() {
+  async function onDelete() {
     if (
-      !window.confirm(
-        `Delete template "${name}"? If it's already been used by checklist runs it will be archived instead of removed.`,
-      )
+      !(await askConfirm(`Delete template "${name}"? If checklists already used it, it is archived instead.`, "Delete", { danger: true }))
     ) {
       return;
     }

@@ -214,8 +214,8 @@
 /* ---------- Payroll, channels, prices, settings --------------- */
 
 .quiet-acts { position: relative; z-index: 1; display: flex; align-items: center; justify-content: flex-end; gap: 2px; font-size: 13.5px; }
-.quiet-acts .btn { min-height: 40px; padding-inline: 12px; border: 0; background: none; box-shadow: none; font-weight: 500; color: var(--t-ink-2); }
-.quiet-acts .btn:hover { background: var(--t-canvas); color: var(--t-accent-deep); }
+.quiet-acts :is(.btn, .ui-btn) { min-height: 40px; padding-inline: 12px; border: 0; background: none; box-shadow: none; font-weight: 500; color: var(--t-ink-2); }
+.quiet-acts :is(.btn, .ui-btn):hover { background: var(--t-canvas); color: var(--t-accent-deep); }
 
 .stays.people > li { grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1.1fr) 146px 150px; }
 .stays .face { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--t-second); font-size: 16px; font-weight: 600; letter-spacing: 0.02em; color: #fff; }
@@ -388,4 +388,73 @@
   .price-days i:not([data-keep]) { display: none; }
   .price-days b { font-size: 17px; }
   .price-days > li[data-shut] { font-size: 11px; }
+}
+
+/* ---------- Purchases ----------------------------------------- */
+
+.stays.buys > li { grid-template-columns: 78px minmax(0, 1.5fr) minmax(0, 1fr) 130px minmax(120px, auto); }
+.stays.buys .sum { white-space: nowrap; }
+.stays.lines > li { grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 1.2fr); }
+.stays.lines > li > :last-child { justify-self: end; }
+.took { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.took .input { width: 92px; }
+.took .select { width: auto; max-width: 200px; }
+.buy-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.buy-steps li { padding: 15px 20px; background: var(--t-line-soft); font-size: 15px; color: var(--t-ink-3); }
+.buy-steps li:first-child { border-radius: 20px 6px 6px 20px; }
+.buy-steps li:last-child { border-radius: 6px 20px 20px 6px; }
+.buy-steps li[data-on] { background: var(--t-second-weak); color: var(--t-ink); }
+.buy-steps li[aria-current] { background: var(--t-second); font-weight: 600; color: #fff; }
+
+@media (max-width: 860px) {
+  .stays.buys > li { grid-template-columns: 60px minmax(0, 1fr) auto; }
+  .stays.buys > li > .desk-date { grid-area: 1 / 1 / span 2; align-self: start; }
+  .stays.buys > li > .who { grid-area: 1 / 2 / auto / -1; }
+  .stays.buys > li > .when { grid-area: 2 / 2; }
+  .stays.buys > li > .desk-state { grid-area: 2 / 3; justify-self: end; }
+  .stays.buys > li > .sum { grid-area: 3 / 2 / auto / -1; justify-self: start; }
+  .stays.lines > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .stays.lines > li > .who { grid-area: 1 / 1; }
+  .stays.lines > li > .when { grid-area: 1 / 2; text-align: right; }
+  .stays.lines > li > :last-child { grid-area: 2 / 1 / auto / -1; justify-self: start; }
+  .took { justify-content: flex-start; }
+  .buy-steps { grid-template-columns: 1fr 1fr; }
+  .buy-steps li { padding: 12px 16px; font-size: 14px; }
+  .buy-steps li:nth-child(n) { border-radius: 14px; }
+}
+
+/* ---------- Calendar links, outside services ------------------ */
+
+.stays.feeds > li { grid-template-columns: 54px minmax(0, 1.2fr) minmax(0, 1.2fr) 130px; }
+.stays.feeds > li:has(> .menu) { grid-template-columns: 54px minmax(0, 1.2fr) minmax(0, 1.2fr) 130px auto; }
+.stays.feeds .menu { position: relative; z-index: 1; }
+.stays.overlaps > li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 110px auto; }
+.stays.overlaps .when a { position: relative; z-index: 1; font-size: 14.5px; font-weight: 600; color: var(--t-accent-deep); }
+.stays.overlaps .when small { font-size: 14.5px; color: var(--t-ink-2); }
+.stays.outs > li { grid-template-columns: minmax(0, 1fr) 90px 260px; }
+.addresses { grid-column: 1 / -1; display: grid; gap: 10px; padding: 18px 20px; border-radius: 20px; background: var(--t-canvas); }
+.addresses p { margin: 0 0 4px; max-width: 760px; font-size: 14.5px; line-height: 1.5; color: var(--t-ink-2); }
+.addresses label { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: 14.5px; }
+.stays.services > li { grid-template-columns: 54px minmax(0, 1.5fr) minmax(0, 0.9fr) auto; }
+.stays.services .quiet-acts { min-width: 170px; }
+.stays.services .face { border-radius: 15px; background: var(--t-second-weak); color: var(--t-second); }
+.stays.services > li[data-trust-tier="real"] .face { background: var(--t-second); color: #fff; }
+.ch-screen > .case-facts { margin: 18px 0; }
+.ch-screen > .case-text + form { max-width: 640px; margin-top: 18px; }
+
+@media (max-width: 860px) {
+  .stays:is(.feeds, .services) > li, .stays.feeds > li:has(> .menu) { grid-template-columns: 54px minmax(0, 1fr) auto; }
+  .stays:is(.feeds, .services) > li > :first-child { grid-area: 1 / 1; align-self: start; }
+  .stays:is(.feeds, .services) > li > .who { grid-area: 1 / 2 / auto / -1; }
+  .stays.feeds > li:has(> .menu) > .who { grid-area: 1 / 2; }
+  .stays.feeds > li > .menu { grid-area: 1 / 3; }
+  .stays:is(.feeds, .services) > li > :is(.when, .desk-state, .quiet-acts) { grid-area: auto; grid-column: 2 / -1; justify-self: start; }
+  .stays:is(.overlaps, .outs) > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .stays:is(.overlaps, .outs) > li > .who { grid-area: 1 / 1; }
+  .stays:is(.overlaps, .outs) > li > .desk-state { grid-area: 1 / 2; justify-self: end; }
+  .stays:is(.overlaps, .outs) > li > :is(.when, .quiet-acts) { grid-area: auto; grid-column: 1 / -1; justify-content: flex-start; }
+  .stays:is(.services, .outs, .overlaps) .quiet-acts { margin-left: -12px; }
+  .stays.overlaps > li > .when small { display: block; }
+  .addresses label { grid-template-columns: minmax(0, 1fr) auto; }
+  .addresses label > span { grid-column: 1 / -1; }
 }

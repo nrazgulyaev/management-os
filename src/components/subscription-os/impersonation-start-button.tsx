@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Eye } from "lucide-react";
 import { startImpersonationAction } from "@/lib/subscription-os/actions";
@@ -12,8 +12,10 @@ export function ImpersonationStartButton({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
 
   return (
+    <span className="inline-flex items-center gap-2">
     <button
       type="button"
       disabled={pending}
@@ -21,7 +23,7 @@ export function ImpersonationStartButton({
         startTransition(async () => {
           const r = await startImpersonationAction(organizationCode);
           if (!r.ok) {
-            alert(r.error ?? "Could not start impersonation");
+            setError(r.error ?? "Could not open the customer view.");
             return;
           }
           // Land on the customer cabinet — the banner stays pinned there.
@@ -34,5 +36,7 @@ export function ImpersonationStartButton({
       <Eye className="w-4 h-4" strokeWidth={1.75} />
       {pending ? "Starting…" : "View as customer"}
     </button>
+    {error && <span role="alert" className="text-xs text-danger">{error}</span>}
+    </span>
   );
 }

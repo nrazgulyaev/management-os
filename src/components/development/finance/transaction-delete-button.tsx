@@ -55,7 +55,7 @@ export function TransactionDeleteButton({
         title={`Delete ${transactionCode}?`}
         size="sm"
       >
-        <div className="px-5 md:px-6 py-5 flex flex-col gap-4">
+        <div className="pop-form">
           <p className="text-sm text-ink">
             This will permanently remove the transaction and reverse the
             bank-account balance change it caused. This action cannot be
@@ -66,7 +66,7 @@ export function TransactionDeleteButton({
               {error}
             </div>
           )}
-          <div className="flex items-center justify-end gap-3 pt-2 border-t border-line-soft -mx-5 md:-mx-6 px-5 md:px-6 pt-4 mt-2">
+          <div className="pop-foot">
             <Button
               type="button"
               variant="ghost"

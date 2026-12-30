@@ -25,6 +25,7 @@
 
 import * as React from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { popHost } from "./pop-host";
 
 // ---------- Modal ----------
 
@@ -85,7 +86,7 @@ export function Modal({
         if (next) onOpenChange(true);
         else attemptClose();
       }}>
-        <Dialog.Portal>
+        <Dialog.Portal container={popHost()}>
           <Dialog.Overlay className="modal-overlay" />
           <Dialog.Content
             className={`modal ${size}${className ? ` ${className}` : ""}`}
@@ -272,7 +273,7 @@ export function ConfirmModal({
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
+      <Dialog.Portal container={popHost()}>
         <Dialog.Overlay className="modal-overlay" />
         <Dialog.Content
           className="modal sm confirm"
@@ -292,7 +293,7 @@ export function ConfirmModal({
             <button
               ref={cancelRef}
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="btn btn-secondary"
               onClick={() => onOpenChange(false)}
               disabled={busy}
             >
@@ -301,7 +302,7 @@ export function ConfirmModal({
             <button
               ref={confirmRef}
               type="button"
-              className={`btn btn-sm ${intent === "destructive" ? "btn-danger" : "btn-primary"}`}
+              className={`btn ${intent === "destructive" ? "btn-danger" : "btn-primary"}`}
               onClick={handleConfirm}
               disabled={busy}
             >

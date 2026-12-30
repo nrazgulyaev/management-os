@@ -203,7 +203,7 @@ export function ResidualUnitControls({
         title="Allocate residual ownership"
         size="lg"
       >
-        <div className="px-5 md:px-6 py-5 flex flex-col gap-5">
+        <div className="pop-form">
           {error && (
             <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
               {error}
@@ -364,7 +364,7 @@ export function ResidualUnitControls({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 pt-4 mt-2 border-t border-line-soft -mx-5 md:-mx-6 px-5 md:px-6">
+          <div className="pop-foot">
             <Button
               type="button"
               variant="ghost"
@@ -394,7 +394,7 @@ export function ResidualUnitControls({
       >
         <form
           action={submitSold}
-          className="px-5 md:px-6 py-5 flex flex-col gap-5"
+          className="pop-form"
         >
           {error && (
             <div className="rounded-md border border-danger/30 bg-danger-weak/40 px-4 py-2.5 text-sm text-ink">
@@ -412,7 +412,7 @@ export function ResidualUnitControls({
               className={inputCls}
             />
           </Field>
-          <div className="flex items-center justify-end gap-3 pt-4 mt-2 border-t border-line-soft -mx-5 md:-mx-6 px-5 md:px-6">
+          <div className="pop-foot">
             <Button
               type="button"
               variant="ghost"

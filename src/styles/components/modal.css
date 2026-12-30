@@ -1,190 +1,363 @@
 /* =============================================================
-   Phase 2.1 PR 3 — Interactions.
+   Pop-up windows: one look for every form, question and side panel
+   in Management OS, Development OS and the cabinets.
 
-   Modal (template 06): .modal-overlay · .modal[.sm|.md|.lg] ·
-     .modal-head[.glyph[.accent|.ok|.warn|.danger]] · .modal-body ·
-     .modal-foot · .modal-steps · .modal.confirm · .btn-danger
-   Command palette (template 08): .ck · .ck-input · .ck-body ·
-     .ck-group · .ck-gt · .ck-item · .ck-foot · .kbd · mark
+   .modal-overlay · .modal[.sm|.md|.lg|.xl] · .modal-head[.glyph] ·
+   .modal-body[.flow] · .modal-foot · .modal-steps · .modal.confirm
+   .pop-form / .pop-foot   a form inside an EntityModal and its buttons
+   .side-pop / .side-sheet a panel that slides in from the right
+   On a phone every one of them is a sheet from the bottom edge.
    ============================================================= */
 
-/* ---------- Modal overlay + animations ---------- */
-.modal-overlay {
+.modal-overlay,
+.side-scrim {
   position: fixed; inset: 0;
   z-index: 60;
-  background: color-mix(in srgb, var(--ink, #14201C) 45%, transparent);
+  background: rgba(33, 26, 20, 0.44);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
   animation: modal-fade-in 180ms ease both;
 }
-[data-product="development"] .modal-overlay {
-  background: color-mix(in srgb, var(--carbon, #14130E) 55%, transparent);
+[data-product] dialog.modal::backdrop {
+  background: rgba(33, 26, 20, 0.44);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  animation: modal-fade-in 180ms ease both;
 }
-@media (prefers-reduced-motion: reduce) {
-  .modal-overlay,
-  [data-product] .modal { animation: none !important; }
-}
-@keyframes modal-fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
+@keyframes modal-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes modal-pop-in {
-  from { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 14px)) scale(0.985); }
   to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
+@keyframes modal-sheet-in { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes modal-side-in { from { transform: translateX(48px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-/* ---------- Modal container ---------- */
+/* ---------- Window ---------- */
 [data-product] .modal {
+  --pop-x: 32px;
   position: fixed;
+  inset: auto;
   top: 50%; left: 50%;
   transform: translate(-50%, -50%);
   z-index: 61;
-  background: var(--paper, var(--panel));
-  border: 1px solid var(--line-soft, var(--line));
-  border-radius: 22px;
-  box-shadow:
-    0 30px 80px -28px rgba(20,32,28,0.45),
-    0 8px 20px -10px rgba(20,32,28,0.2);
+  margin: 0; padding: 0;
   display: flex; flex-direction: column;
-  overflow: hidden;
   width: calc(100vw - 32px);
-  max-height: 92vh;
-  animation: modal-pop-in 220ms cubic-bezier(.22,1,.36,1) both;
+  max-height: min(90dvh, 940px);
+  overflow: hidden;
+  pointer-events: auto;
+  background: var(--t-paper);
+  color: var(--t-ink);
+  border: 0;
+  border-radius: 28px;
+  box-shadow: 0 48px 120px -36px rgba(33, 26, 20, 0.55), 0 12px 32px -16px rgba(33, 26, 20, 0.24);
+  animation: modal-pop-in 260ms cubic-bezier(.22,1,.36,1) both;
 }
-[data-product] .modal.sm { max-width: 400px; }
-[data-product] .modal.md { max-width: 560px; }
-[data-product] .modal.lg { max-width: 760px; }
+[data-product] dialog.modal:not([open]) { display: none; }
+[data-product] .modal:focus { outline: none; }
+[data-product] .modal > form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+[data-product] .modal.sm { max-width: 460px; }
+[data-product] .modal.md { max-width: 600px; }
+[data-product] .modal.lg { max-width: 780px; }
+[data-product] .modal.xl { max-width: 980px; }
 
+/* ---------- Head ---------- */
 [data-product] .modal-head {
-  padding: 20px 24px 14px;
-  display: flex; align-items: flex-start; gap: 12px;
-  border-bottom: 1px solid var(--line-soft, var(--line));
-}
-[data-product] .modal-head .glyph {
-  width: 32px; height: 32px; flex-shrink: 0;
-  border-radius: 10px;
-  display: inline-flex; align-items: center; justify-content: center;
-}
-[data-product="management"] .modal-head .glyph.accent,
-[data-product="owner"] .modal-head .glyph.accent {
-  background: color-mix(in oklab, var(--terra) 14%, transparent);
-  color: var(--terra);
-}
-[data-product="development"] .modal-head .glyph.accent {
-  background: color-mix(in oklab, var(--amber) 14%, transparent);
-  color: var(--amber-ink, var(--amber));
-}
-[data-product] .modal-head .glyph.ok {
-  background: color-mix(in oklab, var(--ok) 14%, transparent);
-  color: var(--ok);
-}
-[data-product] .modal-head .glyph.warn {
-  background: color-mix(in oklab, var(--warn) 14%, transparent);
-  color: var(--warn);
-}
-[data-product] .modal-head .glyph.danger {
-  background: color-mix(in oklab, var(--danger) 14%, transparent);
-  color: var(--danger);
+  flex: none;
+  display: flex; align-items: flex-start; gap: 16px;
+  padding: 28px var(--pop-x) 12px;
 }
 [data-product] .modal-head .body { flex: 1; min-width: 0; }
-[data-product] .modal-head h3 {
+[data-product] .modal-head :is(h2, h3) {
   margin: 0;
-  font-family: var(--display-font), Georgia, serif;
-  font-weight: 400;
-  font-size: 20px;
-  color: var(--ink);
-  line-height: 1.2;
+  padding-top: 3px;
+  font-family: var(--t-display);
+  font-weight: var(--t-display-wt);
+  letter-spacing: var(--t-display-ls);
+  font-size: 28px;
+  line-height: 1.16;
+  color: var(--t-ink);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
-[data-product="development"] .modal-head h3 { font-weight: 500; }
 [data-product] .modal-head .sub {
-  margin: 6px 0 0;
-  font-size: 13.5px;
-  color: var(--ink-3);
-  line-height: 1.55;
+  margin: 8px 0 0;
+  max-width: 62ch;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--t-ink-3);
+  text-wrap: pretty;
 }
-[data-product] .modal-head .close {
-  width: 28px; height: 28px; flex-shrink: 0;
-  background: transparent; border: 0;
-  color: var(--ink-3);
-  border-radius: 8px;
+[data-product] .modal-head .tools { flex: none; display: flex; gap: 8px; }
+[data-product] .modal-head :is(.close, .tool) {
+  flex: none;
+  width: 44px; height: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 999px;
+  background: var(--t-hover);
+  color: var(--t-ink-2);
   cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+[data-product] .modal-head :is(.close, .tool):hover { background: var(--t-line); color: var(--t-ink); }
+[data-product] .modal-head :is(.close, .tool):focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2px; }
+[data-product] .modal-head :is(.close, .tool) svg { width: 18px; height: 18px; }
+[data-product] .modal-head .glyph {
+  flex: none;
+  width: 44px; height: 44px;
   display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 14px;
+  background: var(--t-accent-weak);
+  color: var(--t-accent-deep);
 }
-[data-product] .modal-head .close:hover {
-  background: var(--cream-warm, var(--bg-2));
-  color: var(--ink);
-}
+[data-product] .modal-head .glyph.ok { background: color-mix(in oklab, var(--ok) 14%, transparent); color: var(--ok); }
+[data-product] .modal-head .glyph.warn { background: color-mix(in oklab, var(--warn) 16%, transparent); color: var(--warn); }
+[data-product] .modal-head .glyph.danger { background: color-mix(in oklab, var(--danger) 12%, transparent); color: var(--danger); }
 
+/* ---------- Body ---------- */
 [data-product] .modal-body {
-  padding: 20px 24px;
+  flex: 1; min-height: 0;
+  padding: 12px var(--pop-x) 28px;
   overflow-y: auto;
-  flex: 1;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
-[data-product] .modal-body .field {
-  display: flex; flex-direction: column; gap: 6px;
-  margin-bottom: 14px;
-}
-[data-product] .modal-body .field-row {
-  display: grid; grid-template-columns: 1fr 1fr;
-  gap: 12px; margin-bottom: 14px;
-}
+[data-product] .modal-body .field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+[data-product] .modal-body .field:last-child { margin-bottom: 0; }
+[data-product] .modal-body .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
 
-[data-product] .modal-foot {
-  padding: 14px 24px;
-  display: flex; align-items: center; gap: 8px;
-  border-top: 1px solid var(--line-soft, var(--line));
-  background: var(--cream-warm, var(--bg-2));
+/* ---------- Buttons ---------- */
+[data-product] :is(.modal-foot, .pop-foot, .modal .form-shell-foot, .side-sheet .form-shell-foot) {
+  flex: none;
+  position: sticky; bottom: 0;
+  z-index: 2;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px;
+  padding: 14px var(--pop-x) 26px;
+  border: 0;
+  background: var(--t-paper);
+  box-shadow: 0 -14px 16px -4px var(--t-paper);
 }
-[data-product] .modal-foot .help {
-  font-family: var(--mono-font), monospace;
-  font-size: 12px; color: var(--ink-3);
-  letter-spacing: 0.08em;
-}
+[data-product] .modal-foot .help { font-size: 13px; line-height: 1.4; color: var(--t-ink-3); }
 [data-product] .modal-foot .spacer { flex: 1; }
-
-[data-product] .modal.confirm .modal-head h3 {
-  font-family: var(--sans-font), system-ui, sans-serif;
-  font-size: 17px; font-weight: 500;
-}
-
-[data-product] .modal-steps {
-  display: flex; align-items: center; gap: 0;
-  padding: 14px 24px;
-  background: var(--cream-warm, var(--bg-2));
-  border-bottom: 1px solid var(--line-soft, var(--line));
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  color: var(--ink-3);
-  letter-spacing: 0;
-  text-transform: none;
-}
-[data-product] .modal-steps .step {
-  display: inline-flex; align-items: center; gap: 6px; padding: 0 8px;
-}
-[data-product] .modal-steps .step .n {
-  width: 20px; height: 20px;
+[data-product] :is(.modal-foot, .pop-foot, .modal .form-shell-foot, .side-sheet .form-shell-foot) :is(.btn, .ui-btn) {
+  height: auto;
+  min-height: 46px;
+  padding: 0 24px;
+  justify-content: center;
+  text-align: center;
   border-radius: 999px;
-  background: var(--line-strong, var(--line));
-  color: var(--cream-warm, #fff);
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 12px;
+  font-size: 15px;
+  font-weight: 500;
 }
-[data-product] .modal-steps .step.done .n { background: var(--ok); }
-[data-product="management"] .modal-steps .step.on .n,
-[data-product="owner"] .modal-steps .step.on .n {
-  background: var(--terra);
-  color: var(--cream-warm, #fff);
-}
-[data-product="development"] .modal-steps .step.on .n {
-  background: var(--amber);
-  color: var(--carbon, #14130E);
-}
-[data-product] .modal-steps .step.on { color: var(--ink); }
-[data-product] .modal-steps .sep { color: var(--line-strong, var(--line)); padding: 0 4px; }
+[data-product] :is(.modal-foot, .pop-foot, .modal .form-shell-foot, .side-sheet .form-shell-foot) > :is(.btn, .ui-btn):last-child { min-width: 136px; }
+[data-product] :is(.modal-foot, .pop-foot, .modal .form-shell-foot, .side-sheet .form-shell-foot) :is(.btn-secondary, .ui-btn-secondary) { border-color: transparent; background: var(--t-hover); box-shadow: none; }
+[data-product] :is(.modal-foot, .pop-foot, .modal .form-shell-foot, .side-sheet .form-shell-foot) :is(.btn-secondary, .ui-btn-secondary):hover { background: var(--t-line); }
 
-/* Danger button (used by destructive confirm + bulk-bar cancel) */
-[data-product] .btn-danger {
-  background: var(--danger);
-  color: #fff;
-  border-color: var(--danger);
+/* ---------- Questions ---------- */
+[data-product] .modal.confirm .modal-head { padding: 32px var(--pop-x) 10px; }
+[data-product] .modal.confirm .modal-head .glyph { display: none; }
+[data-product] .modal.confirm .modal-head :is(h2, h3) { font-size: 26px; }
+[data-product] .modal.confirm .modal-body { padding-bottom: 14px; }
+[data-product] .modal.confirm :is(.modal-foot, .pop-foot) { padding-top: 18px; box-shadow: none; }
+[data-product] .modal .tools[hidden] { display: none; }
+[data-product] .modal.confirm .pop-form { padding-top: 0; }
+[data-product] .modal.confirm .modal-foot .spacer { display: none; }
+[data-product] .modal.confirm :is(.modal-foot, .pop-foot) :is(.btn, .ui-btn) { flex: 1 1 0; min-width: 0; padding: 0 16px; }
+[data-product] .modal .pop-warn {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--t-hover);
+  font-size: 14px; line-height: 1.5;
+  color: var(--t-ink-2);
 }
+[data-product] :is(.modal, .side-sheet) .pop-problem {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--danger) 10%, var(--t-paper));
+  font-size: 14px; line-height: 1.5;
+  color: var(--danger);
+}
+[data-product] .modal-body > * + :is(.pop-problem, .pop-warn, .field) { margin-top: 16px; }
+
+/* ---------- Steps ---------- */
+[data-product] .modal-steps {
+  flex: none;
+  display: flex; gap: 8px;
+  padding: 10px var(--pop-x) 8px;
+  font-size: 13px;
+  color: var(--t-ink-3);
+}
+[data-product] .modal-steps .step { flex: 1 1 0; min-width: 0; padding-top: 10px; border-top: 3px solid var(--t-line); }
+[data-product] .modal-steps .step .n { display: none; }
+[data-product] .modal-steps .step.done { border-top-color: var(--t-accent-soft); }
+[data-product] .modal-steps .step.on { border-top-color: var(--t-accent); color: var(--t-ink); font-weight: 500; }
+[data-product] .modal-steps .sep { display: none; }
+
+/* ---------- A form carried by the window ---------- */
+[data-product] .modal-body.flow { padding: 0; }
+[data-product] :is(.modal, .side-sheet) .pop-form {
+  display: flex; flex-direction: column; gap: 20px;
+  padding: 14px var(--pop-x) 0;
+}
+[data-product] :is(.modal, .side-sheet) .pop-form:not(:has(.pop-foot, .modal-foot)) { padding-bottom: 28px; }
+[data-product] :is(.modal, .side-sheet) .pop-form > .pop-foot { margin: 0 calc(var(--pop-x) * -1); }
+[data-product] .modal .pop-wrap:not(:has(.form-shell, .pop-form)) { padding: 14px var(--pop-x) 28px; }
+[data-product] :is(.modal, .side-sheet) .form-shell { border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+[data-product] :is(.modal, .side-sheet) .form-shell-head { padding: 14px var(--pop-x) 4px; border: 0; background: none; }
+[data-product] :is(.modal, .side-sheet) .form-shell-head h3 { font-family: var(--t-display); font-weight: var(--t-display-wt); letter-spacing: var(--t-display-ls); font-size: 21px; }
+[data-product] :is(.modal, .side-sheet) .form-shell-body { padding: 14px var(--pop-x) 18px; gap: 20px; }
+/* One form in the window: the window already carries its name. */
+[data-product] .modal .form-shell:not(.form-shell ~ .form-shell):not(:has(~ .form-shell)) > .form-shell-head h3 { display: none; }
+[data-product] .modal:has(> .modal-head .sub) .form-shell:not(.form-shell ~ .form-shell):not(:has(~ .form-shell)) > .form-shell-head { display: none; }
+
+/* ---------- Fields, whichever way a form writes them ---------- */
+[data-product] :is(.modal, .side-sheet) :is(.text-label, .field-label, .field > span:first-child) {
+  font-family: var(--font-sans);
+  font-size: 14px; font-weight: 500; line-height: 1.35;
+  letter-spacing: 0; text-transform: none;
+  color: var(--t-ink-2);
+}
+[data-product] :is(.modal, .side-sheet) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 50px;
+  padding: 12px 16px;
+  border: 1px solid var(--t-line);
+  border-radius: 14px;
+  background-color: var(--t-raised);
+  font-family: var(--font-sans);
+  font-size: 15.5px; line-height: 1.45;
+  color: var(--t-ink);
+  box-shadow: none;
+  outline: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+[data-product] :is(.modal, .side-sheet) select {
+  appearance: none; -webkit-appearance: none;
+  padding-right: 42px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236A5D51' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  text-overflow: ellipsis;
+}
+[data-product] :is(.modal, .side-sheet) select[multiple] { background-image: none; padding-right: 16px; }
+[data-product] :is(.modal, .side-sheet) textarea { min-height: 104px; resize: vertical; }
+[data-product] :is(.modal, .side-sheet) :is(input, textarea)::placeholder { color: var(--t-ink-4); }
+[data-product] :is(.modal, .side-sheet) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"]), select, textarea):hover { border-color: var(--t-line-strong); }
+[data-product] :is(.modal, .side-sheet) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"]), select, textarea):focus {
+  border-color: var(--t-accent);
+  background-color: var(--t-paper);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--t-accent) 14%, transparent);
+}
+[data-product] :is(.modal, .side-sheet) :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger); }
+[data-product] :is(.modal, .side-sheet) :is(input, select, textarea):disabled { opacity: 0.6; }
+[data-product] :is(.modal, .side-sheet) :is(input[type="checkbox"], input[type="radio"]) { width: 20px; height: 20px; flex: none; accent-color: var(--t-accent); }
+[data-product] :is(.modal, .side-sheet) input[type="file"] {
+  width: 100%;
+  padding: 12px;
+  border: 1.5px dashed var(--t-line-strong);
+  border-radius: 14px;
+  background: var(--t-raised);
+  font-size: 14px;
+  color: var(--t-ink-3);
+}
+[data-product] :is(.modal, .side-sheet) input[type="file"]::file-selector-button {
+  margin-right: 14px; padding: 9px 16px;
+  border: 0; border-radius: 10px;
+  background: var(--t-paper);
+  box-shadow: 0 0 0 1px var(--t-line);
+  font: 500 14px var(--font-sans);
+  color: var(--t-ink);
+  cursor: pointer;
+}
+[data-product] :is(.modal, .side-sheet) :is(.pop-form, .form-shell, .modal-body) :is([class~="text-[11px]"], [class~="text-xs"]):not(.btn, button, a) { font-size: 13px; line-height: 1.45; }
+/* Groups that open inside a form. */
+[data-product] :is(.modal, .side-sheet) details { padding: 0 18px; border: 0; border-radius: 16px; background: none; box-shadow: inset 0 0 0 1px var(--t-line); }
+[data-product] :is(.modal, .side-sheet) details[open] { padding-bottom: 18px; }
+[data-product] :is(.modal, .side-sheet) details > summary {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 52px;
+  list-style: none;
+  font-size: 15px; font-weight: 500;
+  color: var(--t-ink);
+  cursor: pointer;
+}
+[data-product] :is(.modal, .side-sheet) details > summary::-webkit-details-marker { display: none; }
+[data-product] :is(.modal, .side-sheet) details > summary::after {
+  content: "";
+  flex: none;
+  width: 8px; height: 8px;
+  margin: 0 4px 3px 12px;
+  border: solid var(--t-ink-3); border-width: 0 1.8px 1.8px 0;
+  transform: rotate(45deg);
+}
+[data-product] :is(.modal, .side-sheet) details[open] > summary::after { transform: rotate(225deg); margin-bottom: -5px; }
+/* Fields in a table stay compact. */
+[data-product] :is(.modal, .side-sheet) table :is(input:not([type="checkbox"], [type="radio"]), select) { min-height: 40px; padding: 8px 12px; border-radius: 10px; font-size: 14px; }
+[data-product] :is(.modal, .side-sheet) table select { padding-right: 34px; background-position: right 10px center; }
+
+/* ---------- Side panel ---------- */
+.side-pop { position: fixed; inset: 0; z-index: 60; }
+.side-scrim { z-index: auto; width: 100%; border: 0; cursor: default; }
+[data-product] .side-sheet {
+  --pop-x: 28px;
+  position: absolute;
+  top: 12px; right: 12px; bottom: 12px;
+  display: flex; flex-direction: column;
+  width: min(480px, calc(100vw - 24px));
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--t-paper);
+  color: var(--t-ink);
+  box-shadow: 0 48px 120px -36px rgba(33, 26, 20, 0.55);
+  animation: modal-side-in 280ms cubic-bezier(.22,1,.36,1) both;
+}
+[data-product] .side-sheet.md { width: min(560px, calc(100vw - 24px)); }
+[data-product] .side-sheet.lg { width: min(740px, calc(100vw - 24px)); }
+[data-product] .side-sheet > form { flex: 1; min-height: 0; overflow-y: auto; }
+
+/* Danger button (destructive questions, bulk bar) */
+[data-product] .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
 [data-product] .btn-danger:hover { filter: brightness(0.95); }
 
+/* ---------- Phone: a sheet from the bottom ---------- */
+@media (max-width: 640px) {
+  [data-product] .modal,
+  [data-product] .side-sheet {
+    --pop-x: 20px;
+    top: auto; right: 0; bottom: 0; left: 0;
+    width: 100%; max-width: none;
+    max-height: 93dvh;
+    border-radius: 28px 28px 0 0;
+    transform: none;
+    animation-name: modal-sheet-in;
+  }
+  [data-product] .modal:is(.sm, .md, .lg, .xl) { max-width: none; }
+  [data-product] .side-sheet:is(.md, .lg) { width: 100%; }
+  [data-product] :is(.modal, .side-sheet)::before {
+    content: "";
+    flex: none;
+    align-self: center;
+    width: 40px; height: 4px;
+    margin: 10px 0 0;
+    border-radius: 99px;
+    background: var(--t-line-strong);
+  }
+  [data-product] .modal-head,
+  [data-product] .modal.confirm .modal-head { padding-top: 18px; gap: 12px; }
+  [data-product] .modal-head :is(h2, h3) { font-size: 25px; }
+  [data-product] .modal-body .field-row { grid-template-columns: 1fr; }
+  [data-product] :is(.modal-foot, .pop-foot, .modal .form-shell-foot, .side-sheet .form-shell-foot) { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  [data-product] :is(.modal-foot, .pop-foot, .modal .form-shell-foot, .side-sheet .form-shell-foot) .spacer { display: none; }
+  [data-product] :is(.modal-foot, .pop-foot, .modal .form-shell-foot, .side-sheet .form-shell-foot) .help { flex: 1 0 100%; }
+  [data-product] :is(.modal-foot, .pop-foot, .modal .form-shell-foot, .side-sheet .form-shell-foot) > :is(.btn, .ui-btn) { flex: 1 1 auto; min-height: 50px; }
+  [data-product] :is(.modal, .side-sheet) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"]), select, textarea) { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay, .side-scrim,
+  [data-product] :is(.modal, .side-sheet),
+  [data-product] dialog.modal::backdrop { animation: none !important; }
+}

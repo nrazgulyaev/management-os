@@ -13,6 +13,7 @@
  * actions `setEngagementStatus` and `terminateVendorEngagement`.
  */
 
+import { askConfirm, askText } from "@/components/ui/ask";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, XCircle } from "lucide-react";
@@ -37,7 +38,7 @@ export function EngagementRowActions({
   const isTerminal = status === "completed" || status === "terminated";
 
   async function markCompleted() {
-    if (!window.confirm("Mark this engagement as completed?")) return;
+    if (!(await askConfirm("Mark this engagement as completed?", "Mark completed"))) return;
     setError(null);
     setPending(true);
     try {
@@ -51,9 +52,7 @@ export function EngagementRowActions({
   }
 
   async function terminate() {
-    const reason = window.prompt(
-      "Reason for terminating this engagement (required, min 3 chars):",
-    );
+    const reason = await askText("End this engagement early?", { label: "Reason", type: "note", min: 3, confirmLabel: "End engagement", danger: true });
     if (reason === null) return;
     if (reason.trim().length < 3) {
       setError("Termination reason is required (min 3 characters).");

@@ -24,8 +24,9 @@
 
 import * as React from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { popHost } from "@/components/ui/pop-host";
 
 export type ConfirmTone = "destructive" | "warning" | "neutral";
 
@@ -47,15 +48,9 @@ export interface ConfirmDialogProps {
 }
 
 const TONE_BUTTON: Record<ConfirmTone, string> = {
-  destructive: "bg-danger text-white hover:opacity-90",
-  warning: "bg-warning text-white hover:opacity-90",
-  neutral: "bg-accent text-ink-inverse hover:bg-accent/90",
-};
-
-const TONE_ICON: Record<ConfirmTone, string> = {
-  destructive: "text-danger",
-  warning: "text-warning",
-  neutral: "text-ink-tertiary",
+  destructive: "btn-danger",
+  warning: "btn-primary",
+  neutral: "btn-primary",
 };
 
 export function ConfirmDialog({
@@ -101,88 +96,51 @@ export function ConfirmDialog({
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-accent/40 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+      <Dialog.Portal container={popHost()}>
+        <Dialog.Overlay className="modal-overlay" />
         <Dialog.Content
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             cancelRef.current?.focus();
           }}
-          className={cn(
-            "fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 w-full max-w-md rounded-md bg-surface shadow-[var(--shadow-floating)] p-5 flex flex-col gap-4",
-            className,
-          )}
+          className={cn("modal sm confirm text-ink", className)}
         >
-          <header className="flex items-start gap-3">
-            <div
-              className={cn(
-                "w-9 h-9 rounded-full flex items-center justify-center bg-muted shrink-0",
-                TONE_ICON[tone],
-              )}
-            >
-              <AlertTriangle className="w-4 h-4" aria-hidden />
-            </div>
-            <div className="min-w-0">
-              <Dialog.Title className="text-base font-medium text-ink">
-                {title}
+          <div className="modal-head">
+            <div className="body">
+              <Dialog.Title asChild>
+                <h3>{title}</h3>
               </Dialog.Title>
               {description && (
-                <Dialog.Description className="text-sm text-ink-secondary mt-1 leading-relaxed">
-                  {description}
+                <Dialog.Description asChild>
+                  <div className="sub">{description}</div>
                 </Dialog.Description>
               )}
             </div>
-          </header>
-          {warning && (
-            <div className="text-xs text-warning bg-warning-weak/40 rounded-sm px-3 py-2">
-              {warning}
+          </div>
+          {(warning || typeToConfirm || err) && (
+            <div className="modal-body">
+              {warning && <div className="pop-warn">{warning}</div>}
+              {typeToConfirm && (
+                <label className="field">
+                  <span className="field-label">
+                    Type <b>{typeToConfirm}</b> to confirm
+                  </span>
+                  <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
+                </label>
+              )}
+              {err && (
+                <div role="alert" className="pop-problem">
+                  {err}
+                </div>
+              )}
             </div>
           )}
-          {typeToConfirm && (
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span className="text-ink-secondary">
-                Type{" "}
-                <code className="font-mono text-xs bg-muted px-1 py-0.5 rounded-sm text-ink">
-                  {typeToConfirm}
-                </code>{" "}
-                to confirm
-              </span>
-              <input
-                type="text"
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                autoComplete="off"
-                spellCheck={false}
-                className="w-full px-3 py-2 rounded-sm border border-line-soft bg-surface text-ink font-mono text-sm focus:outline-2 focus:outline-accent"
-              />
-            </label>
-          )}
-          {err && (
-            <div role="alert" className="text-sm text-danger bg-danger-weak/40 rounded-sm px-3 py-2">
-              {err}
-            </div>
-          )}
-          <div className="flex items-center justify-end gap-2 mt-1">
-            <button
-              ref={cancelRef}
-              type="button"
-              onClick={() => onOpenChange(false)}
-              disabled={busy}
-              className="inline-flex items-center px-4 py-2 rounded-sm text-sm font-medium border border-line-soft bg-surface text-ink hover:bg-muted disabled:opacity-50"
-            >
+          <div className="modal-foot">
+            <button ref={cancelRef} type="button" onClick={() => onOpenChange(false)} disabled={busy} className="btn btn-secondary">
               {cancelLabel}
             </button>
-            <button
-              type="button"
-              onClick={handleConfirm}
-              disabled={busy || !typedOk}
-              className={cn(
-                "inline-flex items-center gap-1.5 px-4 py-2 rounded-sm text-sm font-medium disabled:opacity-50 disabled:pointer-events-none",
-                TONE_BUTTON[tone],
-              )}
-              data-tone={tone}
-            >
-              {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <button type="button" onClick={handleConfirm} disabled={busy || !typedOk} className={cn("btn", TONE_BUTTON[tone])} data-tone={tone}>
+              {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}
               {confirmLabel}
             </button>
           </div>
