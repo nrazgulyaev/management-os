@@ -261,3 +261,4 @@
 .topic small { display: block; margin: 2px 0 0 30px; font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; color: var(--t-ink-3); }
 @media (max-width: 1080px) { .stays.topics > li { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stays.topics > li > .who { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .stays.topics > li { grid-template-columns: minmax(0, 1fr); } }
+.talk p a { font-weight: 600; color: var(--t-accent-ink, #a03a22); text-decoration: underline; text-underline-offset: 3px; }
