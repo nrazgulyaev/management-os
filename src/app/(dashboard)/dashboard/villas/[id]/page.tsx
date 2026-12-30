@@ -4,18 +4,13 @@ import Link from "next/link";
 import { DateTile, StateDot, WorkCard, WorkHead } from "@/components/dashboard/work-page";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { ArchiveButton } from "@/components/admin/archive-button";
-<<<<<<< HEAD
-import { Pencil, CalendarDays, ListChecks, Images } from "lucide-react";
-import { acOfVillas } from "@/features/villas/ac";
-import { acText } from "@/features/villas/ac-pure";
-import { getDb } from "@/lib/db/client";
-import { getVillaById } from "@/features/villas/services";
-=======
 import { getVillaById, listVillaStays, shownState, villasWithGuests } from "@/features/villas/services";
 import { listVillaPhotos } from "@/features/villas/get-villa-photos";
 import { MODEL_WORDS, VILLA_STATE } from "@/features/villas/state-words";
+import { acOfVillas } from "@/features/villas/ac";
+import { acText } from "@/features/villas/ac-pure";
+import { getDb } from "@/lib/db/client";
 import { baliDate } from "@/lib/stay-dates";
->>>>>>> bc4d2bff (Rework villas, projects and guests)
 import { archiveVillaAction, unarchiveVillaAction } from "@/features/villas/actions";
 import { notFoundUnlessUuid } from "@/lib/route-params";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -40,8 +35,6 @@ export default async function VillaDetailPage({
   notFoundUnlessUuid(id);
   const villa = await getVillaById(id);
   if (!villa) notFound();
-  const db = getDb();
-  const ac = (db && villa.source === "db" ? (await acOfVillas(db, [villa.id])).get(villa.id) : undefined) ?? [];
 
   // External rental-demand signal for the villa's area (org-scoped lookup).
   let signalArea: Awaited<ReturnType<typeof getVillaArea>> = null;
@@ -61,6 +54,8 @@ export default async function VillaDetailPage({
   const [photos, near, withGuests] = real
     ? await Promise.all([listVillaPhotos(villa.id).catch(() => []), listVillaStays(villa.id).catch(() => []), villasWithGuests()])
     : [[], [], new Set<string>()];
+  const db = getDb();
+  const ac = (db && real ? (await acOfVillas(db, [villa.id])).get(villa.id) : undefined) ?? [];
   const state = VILLA_STATE[shownState(villa, withGuests)];
   const today = baliDate();
   const path = `/dashboard/villas/${villa.id}`;
@@ -86,14 +81,6 @@ export default async function VillaDetailPage({
         }
       />
 
-<<<<<<< HEAD
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="Villa area" value={villa.builtAreaSqm ? `${villa.builtAreaSqm} m²` : "Not entered"} />
-        <Stat label="Air conditioners" value={acText(ac) ?? "Not counted"} />
-        <Stat label="Bathrooms" value={villa.bathrooms?.toString() ?? "—"} />
-        <Stat label="Land area" value={villa.landAreaSqm ? `${villa.landAreaSqm} m²` : "—"} />
-      </div>
-=======
       <section className="villa-top" data-photos={Math.min(photos.length, 3)}>
         <div className="pics">
           {photos.slice(0, 3).map((p) => (
@@ -122,7 +109,6 @@ export default async function VillaDetailPage({
           </dl>
         </div>
       </section>
->>>>>>> bc4d2bff (Rework villas, projects and guests)
 
       <div className="case-cols">
         <main className="case-stack">
@@ -198,6 +184,7 @@ export default async function VillaDetailPage({
               {(
                 [
                   ["House", area(villa.builtAreaSqm)],
+                  ["Air conditioners", acText(ac) ?? "Not counted"],
                   ["Land", area(villa.landAreaSqm)],
                   ["Pool", area(villa.poolAreaSqm)],
                   ["View", villa.viewType ? humanize(villa.viewType) : "Not filled in"],

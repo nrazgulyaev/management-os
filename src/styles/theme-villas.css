@@ -48,6 +48,10 @@
 .villa-ways a:hover { color: var(--t-accent-deep); }
 .stays .sum { font-family: var(--t-display); font-size: 20px; font-weight: 400; white-space: nowrap; color: var(--t-ink); }
 .stays.talks.villas > li { grid-template-columns: 78px minmax(0, 1fr) auto; }
+.stays.talks.villas > li:has(> .has) { grid-template-columns: 78px minmax(0, 1fr) minmax(0, 1fr) 150px; }
+.stays.villas .has b { display: block; font-size: 15px; font-weight: 600; color: var(--t-ink); }
+.stays.villas .has small { font-size: 13.5px; color: var(--t-ink-3); }
+.stays.villas .has [data-none] { color: var(--t-accent-deep); }
 
 /* Guests */
 .guest-find { display: flex; gap: 8px; }
@@ -65,6 +69,8 @@
 @media (max-width: 760px) {
   .villa-top .pics { min-height: 230px; }
   .stays.talks.villas > li > .desk-state { grid-area: 2 / 2; }
+  .stays.talks.villas > li:has(> .has) { grid-template-columns: 78px minmax(0, 1fr); }
+  .stays.talks.villas > li > .has { grid-area: 3 / 2; }
   .guest-find { width: 100%; }
   .guest-find input { flex: 1; width: 0; }
   .work-card > .head .aside:has(.guest-find) { width: 100%; }
