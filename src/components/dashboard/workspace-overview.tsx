@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import type { AgentActivitySummary } from "@/features/dashboard/dashboard-cabinet-queries";
 import { humanize } from "@/lib/display";
+import { pageOpener } from "@/features/keystone/section-gate";
 
 /** Lower half of the overview (/dashboard). Presentational: data comes in from the page. */
 
@@ -68,12 +69,13 @@ const QUICK_ACTIONS: { icon: LucideIcon; label: string; href: string }[] = [
   { icon: UserSearch, label: "Find a guest", href: "/dashboard/guests" },
 ];
 
-export function QuickActions() {
+export async function QuickActions() {
+  const opens = await pageOpener();
   return (
     <section className="act-band" style={{ "--band": "url(/os/bands/villa-pool.webp)" } as React.CSSProperties}>
       <h2>Quick <em>actions</em></h2>
       <div className="act-grid">
-        {QUICK_ACTIONS.map(({ icon: Icon, label, href }) => (
+        {QUICK_ACTIONS.filter((a) => opens(a.href)).map(({ icon: Icon, label, href }) => (
           <Link key={label} href={href}>
             <Icon width={21} height={21} strokeWidth={1.6} aria-hidden />
             <span>{label}</span>
@@ -95,7 +97,8 @@ export interface CabinetMapCounts {
   ownerStayRequestsPending: number;
 }
 
-export function CabinetMap({ counts: c }: { counts: CabinetMapCounts }) {
+export async function CabinetMap({ counts: c }: { counts: CabinetMapCounts }) {
+  const opens = await pageOpener();
   const groups: { title: string; items: { icon: LucideIcon; name: string; href: string; note: string; value?: string | number; attn?: boolean }[] }[] = [
     {
       title: "Bookings",
@@ -140,10 +143,13 @@ export function CabinetMap({ counts: c }: { counts: CabinetMapCounts }) {
       ],
     },
   ];
+  const open = groups
+    .map((g) => ({ ...g, items: g.items.filter((i) => opens(i.href)) }))
+    .filter((g) => g.items.length > 0);
   return (
     <section className="soft-card cab-dir">
       <div className="soft-head"><h2>Every <em>cabinet</em></h2></div>
-      {groups.map((g) => (
+      {open.map((g) => (
         <div key={g.title} className="row">
           <h3>{g.title}</h3>
           <ul>
