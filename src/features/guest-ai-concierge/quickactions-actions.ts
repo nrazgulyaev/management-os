@@ -197,7 +197,7 @@ export async function createConciergeCleaningRequestAction(
   if (!res.ok) {
     return { ok: false, error: res.error ?? "Could not raise cleaning request." };
   }
-  await noteOnThread(sessionId, "Cleaning request raised for this stay.");
+  await noteOnThread(sessionId, "The cleaners got a request for this villa.");
   revalidatePath("/dashboard/concierge");
   return { ok: true, message: "The cleaners got the request." };
 }
@@ -229,7 +229,7 @@ export async function createConciergeTechnicianRequestAction(
       error: res.error ?? "Could not raise technician request.",
     };
   }
-  await noteOnThread(sessionId, "Technician dispatch task raised for this stay.");
+  await noteOnThread(sessionId, "A technician got a job for this villa.");
   revalidatePath("/dashboard/concierge");
   return { ok: true, message: "The technician got the job." };
 }
@@ -280,7 +280,7 @@ export async function addConciergeExtraServiceAction(
   }
   await noteOnThread(
     sessionId,
-    `Extra service added to the booking: ${parsed.data.description}.`,
+    `Added to the bill: ${parsed.data.description}.`,
   );
   revalidatePath("/dashboard/concierge");
   return { ok: true, message: "It is on the bill of the booking." };
@@ -311,7 +311,7 @@ export async function handBackConciergeSessionAction(sessionId: string): Promise
   if (!guard.ok) return guard;
   if (!(await handBack(sessionId))) return { ok: true, message: "The assistant already answers here." };
   const me = await getCurrentAppUser();
-  await noteOnThread(sessionId, `${me?.fullName ?? "A staff member"} has handed this conversation back to the AI.`);
+  await noteOnThread(sessionId, `${me?.fullName ?? "A staff member"} gave the chat back to the assistant.`);
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "concierge.session.hand_back",
@@ -384,7 +384,7 @@ export async function escalateConciergeToOperatorAction(
 
   await noteOnThread(
     sessionId,
-    "This conversation has been escalated to an operator for follow-up.",
+    "The manager got this chat.",
   );
 
   // Best-effort operator notification.

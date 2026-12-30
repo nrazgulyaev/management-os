@@ -64,7 +64,7 @@ export async function takeOver(sessionId: string, organizationId: string, me: { 
   await appendMessage({
     sessionId,
     role: "system",
-    content: `${me?.fullName ?? "A staff member"} has taken over this conversation.`,
+    content: `${me?.fullName ?? "A staff member"} answers here now.`,
     safetyStatus: "ok",
     model: "staff",
     toolContextJson: { author: "staff", staffUserId: me?.id ?? null },
