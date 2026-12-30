@@ -1,255 +1,97 @@
 import "server-only";
-
-import { unstable_cache } from "next/cache";
 import { sql } from "drizzle-orm";
-import { getDb, rowsOf } from "@/lib/db/client";
-import { requireOrgId } from "@/features/auth/require-org";
-import { APP_TIME_ZONE } from "@/lib/timezone";
+import { requireDb, rowsOf } from "@/lib/db/client";
+import { addMonths } from "./month-pure";
 
 /**
- * STAFF-COST-MODEL phase 2 — Management P&L / company-margin report.
- *
- * The third leg of the two-axis cost model: lines with cost_bearer='management'
- * (head-office staff, software, coordination — incl. villa-attributed ones) never
- * touch owner payout. Until now they vanished after posting. This report makes
- * them visible as a company cost and computes the operator's net margin:
- *
- *     management commission earned − management-borne costs = company net margin
- *
- * Commission earned = sum of `management_fee` statement lines across the org's
- * statements for the period (the operator fee actually itemised to owners). This
- * is the realised commission, not a re-derivation, so it ties out to statements.
- *
- * Management-borne costs = sum of expense_lines where cost_bearer='management'
- * for the period, org-scoped. expense_lines has no organization_id — tenancy is
- * enforced by joining villa→project→organizations OR project→organizations OR,
- * for company-scope payroll lines (no villa/project), via the payroll_run's
- * organization_id. Every branch ANDs the caller's org.
- *
- * All amounts IDR minor (bigint). Read-only; gated by the Finance cabinet.
+ * What our own company earned and spent. Earned: our fee in the owner statements and the
+ * cleanings we charged to rental pools above the norm. Spent: expenses that only we carry
+ * (cost_bearer = management), salaries from payroll among them. Neither side is in what an
+ * owner gets. Rupiah only; lines in other currencies are counted, not converted.
  */
-
-export interface ManagementPnlBreakdownRow {
-  /** Grouping key — staff name+role, or category for non-payroll lines. */
+export interface ProfitLine {
+  key: string;
   label: string;
-  category: string;
-  source: "payroll" | "expense";
-  costMinor: bigint;
-  lineCount: number;
+  note: string;
+  amountMinor: bigint;
+}
+export interface ProfitMonth {
+  month: string;
+  earnedMinor: bigint;
+  spentMinor: bigint;
+}
+export interface OurProfit {
+  fees: ProfitLine[];
+  cleanings: ProfitLine[];
+  salaries: ProfitLine[];
+  costs: ProfitLine[];
+  /** Statements of the month that are not approved yet. */
+  drafts: number;
+  statements: number;
+  otherCurrencies: number;
+  months: ProfitMonth[];
 }
 
-export interface ManagementPnlReport {
-  periodMonth: string;
-  monthLabel: string;
-  commissionEarnedMinor: bigint;
-  commissionLineCount: number;
-  managementCostMinor: bigint;
-  managementCostLineCount: number;
-  netMarginMinor: bigint;
-  /** Margin as a fraction of commission earned, or null when no commission. */
-  marginPct: number | null;
-  breakdown: ManagementPnlBreakdownRow[];
-}
+const live = sql`s.status not in ('voided', 'cancelled') and s.owner_state <> 'superseded'`;
+/** expense_lines has no company of its own: it is the one of its villa, complex or payroll run. */
+const expenses = sql`
+  expense_lines e
+  left join villas v on v.id = e.villa_id
+  left join projects pv on pv.id = v.project_id
+  left join projects pp on pp.id = e.project_id
+  left join payroll_runs pr on pr.id = e.payroll_run_id`;
+const expenseOrg = sql`coalesce(pv.organization_id, pp.organization_id, pr.organization_id)`;
+const ours = sql`e.status = 'posted' and e.cost_bearer = 'management'`;
+/** What owners paid through an issued service charge is not our cost. */
+const carried = sql`(e.amount_minor - coalesce((select sum(x.charged_minor) from service_charge_run_expenses x join service_charge_runs r on r.id = x.run_id and r.cancelled_at is null where x.expense_line_id = e.id), 0))`;
+const cleaned = sql`e.status = 'posted' and e.import_key like 'pool:clean:%'`;
 
-function monthLabelOf(periodMonth: string): string {
-  const [y, m] = periodMonth.split("-").map(Number);
-  if (!y || !m) return periodMonth;
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en", { timeZone: APP_TIME_ZONE,
-    month: "long",
-    year: "numeric",
-  });
-}
-
-/**
- * List the distinct period months that have either statement management-fee
- * lines or management-borne expense_lines for this org. Powers the period
- * picker so the operator only sees months with data.
- */
-export async function listManagementPnlPeriods(): Promise<string[]> {
-  const db = getDb();
-  if (!db) return [];
-  const orgId = await requireOrgId().catch(() => null);
-  if (!orgId) return [];
-  // PERF (Phase 4): months-with-data change ~once/month; cache the resolved
-  // string[] per-org for 300s. Org resolved OUTSIDE the cache, passed as a
-  // key-part. Output is already plain strings — no bigint.
-  return unstable_cache(
-    async () => {
-      const cdb = getDb();
-      if (!cdb) return [];
-      const rows = await cdb.execute<{ period_month: string }>(sql`
-    WITH stmt_months AS (
-      SELECT DISTINCT s.period_month::date AS pm
-        FROM owner_statements s
-       WHERE s.organization_id = ${orgId}::uuid
-         AND s.period_month IS NOT NULL
-    ),
-    expense_months AS (
-      SELECT DISTINCT date_trunc('month', el.expense_date)::date AS pm
-        FROM expense_lines el
-        LEFT JOIN villas v ON v.id = el.villa_id
-        LEFT JOIN projects pv ON pv.id = v.project_id
-        LEFT JOIN projects pp ON pp.id = el.project_id
-        LEFT JOIN payroll_runs pr ON pr.id = el.payroll_run_id
-       WHERE el.cost_bearer = 'management'
-         AND el.status = 'posted'
-         AND COALESCE(pv.organization_id, pp.organization_id, pr.organization_id)
-             = ${orgId}::uuid
-    )
-    SELECT to_char(pm, 'YYYY-MM-DD') AS period_month
-      FROM (
-        SELECT pm FROM stmt_months
-        UNION
-        SELECT pm FROM expense_months
-      ) u
-     ORDER BY period_month DESC
-     LIMIT 24
-  `);
-      return rowsOf<{ period_month: string }>(rows).map((r) => r.period_month);
-    },
-    ["finance", "mgmt-pnl-periods", orgId],
-    { revalidate: 300 },
-  )();
-}
-
-/**
- * Build the management P&L for a period. Org-scoped throughout.
- *
- * @param periodMonth ISO first-of-month, e.g. "2026-05-01".
- */
-export async function getManagementPnl(periodMonth: string): Promise<ManagementPnlReport> {
-  const empty: ManagementPnlReport = {
-    periodMonth,
-    monthLabel: monthLabelOf(periodMonth),
-    commissionEarnedMinor: 0n,
-    commissionLineCount: 0,
-    managementCostMinor: 0n,
-    managementCostLineCount: 0,
-    netMarginMinor: 0n,
-    marginPct: null,
-    breakdown: [],
-  };
-
-  const db = getDb();
-  if (!db) return empty;
-  const orgId = await requireOrgId().catch(() => null);
-  if (!orgId) return empty;
-
-  // PERF (Phase 4): a closed month never changes, so both heavy aggregates are
-  // cached together per-org+period for 300s. Org resolved OUTSIDE the cache;
-  // org AND periodMonth are key-parts. Only raw ::text rows are cached — every
-  // BigInt()/reduce/netMargin/marginPct computation runs live below.
-  const { commission: commissionRow, cost: costRowsData } = await unstable_cache(
-    async () => {
-      const cdb = getDb();
-      if (!cdb) return { commission: null, cost: [] as Array<{
-        label: string;
-        category: string;
-        source: string;
-        cost_minor: string;
-        line_count: string;
-      }> };
-      // ---------------------------------------------------------------
-      // 1) Commission earned — management_fee statement lines across the org's
-      //    statements for the period. Stored negative on the owner statement
-      //    (a deduction from owner payout); the operator earns the magnitude.
-      // ---------------------------------------------------------------
-      const commissionRows = await cdb.execute<{ total_minor: string; line_count: string }>(sql`
-    SELECT COALESCE(SUM(ABS(sl.amount_minor)), 0)::text AS total_minor,
-           COUNT(*)::text                               AS line_count
-      FROM statement_lines sl
-      JOIN owner_statements s ON s.id = sl.statement_id
-     WHERE s.organization_id = ${orgId}::uuid
-       AND s.period_month = ${periodMonth}::date
-       AND sl.line_type = 'management_fee'
-  `);
-      // ---------------------------------------------------------------
-      // 2) Management-borne costs — expense_lines cost_bearer='management' for the
-      //    period. Org-scoped via villa→project, project, or payroll_run. Grouped
-      //    by staff (payroll lines) or expense_type (non-payroll), so the breakdown
-      //    table reads "by staff / role / category".
-      // ---------------------------------------------------------------
-      const costRows = await cdb.execute<{
-        label: string;
-        category: string;
-        source: string;
-        cost_minor: string;
-        line_count: string;
-      }>(sql`
-    SELECT COALESCE(st.full_name || ' · ' || st.role_label,
-                    el.expense_type,
-                    'Management cost')              AS label,
-           COALESCE(st.role_label, el.expense_type) AS category,
-           CASE WHEN el.payroll_run_id IS NOT NULL THEN 'payroll' ELSE 'expense' END AS source,
-           COALESCE(SUM(el.amount_minor - COALESCE(sc.charged, 0)), 0)::text AS cost_minor,
-           COUNT(*)::text                            AS line_count
-      FROM expense_lines el
-      LEFT JOIN villas v ON v.id = el.villa_id
-      LEFT JOIN projects pv ON pv.id = v.project_id
-      LEFT JOIN projects pp ON pp.id = el.project_id
-      LEFT JOIN payroll_runs pr ON pr.id = el.payroll_run_id
-      LEFT JOIN staff st ON st.id = el.staff_id
-      -- What owners paid through the service charge is not our cost.
-      LEFT JOIN LATERAL (
-        SELECT SUM(x.charged_minor) AS charged
-          FROM service_charge_run_expenses x
-          JOIN service_charge_runs r ON r.id = x.run_id AND r.cancelled_at IS NULL
-         WHERE x.expense_line_id = el.id
-      ) sc ON true
-     WHERE el.cost_bearer = 'management'
-       AND el.status = 'posted'
-       AND date_trunc('month', el.expense_date)::date = ${periodMonth}::date
-       AND COALESCE(pv.organization_id, pp.organization_id, pr.organization_id)
-           = ${orgId}::uuid
-     GROUP BY 1, 2, 3
-     ORDER BY SUM(el.amount_minor - COALESCE(sc.charged, 0)) DESC
-     LIMIT 100
-  `);
-      return {
-        commission:
-          rowsOf<{ total_minor: string; line_count: string }>(commissionRows)[0] ?? null,
-        cost: rowsOf<{
-          label: string;
-          category: string;
-          source: string;
-          cost_minor: string;
-          line_count: string;
-        }>(costRows),
-      };
-    },
-    ["finance", "mgmt-pnl", orgId, periodMonth],
-    { revalidate: 300 },
-  )();
-
-  const commissionEarnedMinor = BigInt(commissionRow?.total_minor ?? "0");
-  const commissionLineCount = Number(commissionRow?.line_count ?? "0");
-
-  const breakdown: ManagementPnlBreakdownRow[] = costRowsData.map((r) => ({
-    label: r.label?.replace(/^\[DEMO\] /, "").replace(/^\[DEMO2\] /, "") ?? "Management cost",
-    category: r.category ?? "Management cost",
-    source: r.source === "payroll" ? "payroll" : "expense",
-    costMinor: BigInt(r.cost_minor ?? "0"),
-    lineCount: Number(r.line_count ?? "0"),
-  }));
-
-  const managementCostMinor = breakdown.reduce<bigint>((acc, b) => acc + b.costMinor, 0n);
-  const managementCostLineCount = breakdown.reduce((acc, b) => acc + b.lineCount, 0);
-
-  const netMarginMinor = commissionEarnedMinor - managementCostMinor;
-  const marginPct =
-    commissionEarnedMinor > 0n
-      ? Number(netMarginMinor) / Number(commissionEarnedMinor)
-      : null;
-
+export async function ourProfit(organizationId: string, month: string): Promise<OurProfit> {
+  const db = requireDb();
+  const from = `${addMonths(month, -5)}-01`;
+  const start = `${month}-01`;
+  const end = `${addMonths(month, 1)}-01`;
+  const [fees, cleanings, spent, other, trend] = await Promise.all([
+    db.execute(sql`
+      select s.id::text as id, coalesce(vi.unit_code, 'All villas') as villa, o.display_name as owner, s.management_fee_minor::text as fee,
+             s.status in ('draft', 'pending_approval', 'issued') as draft
+        from owner_statements s join owners o on o.id = s.owner_id left join villas vi on vi.id = s.villa_id
+       where s.organization_id = ${organizationId}::uuid and s.period_month = ${start}::date and s.currency = 'IDR' and ${live}
+       order by s.management_fee_minor desc`),
+    db.execute(sql`
+      select e.id::text as id, vp.name, e.description, e.amount_minor::text as amount
+        from ${expenses} join villa_pools vp on vp.id = e.villa_pool_id
+       where ${expenseOrg} = ${organizationId}::uuid and ${cleaned} and e.currency = 'IDR' and e.expense_date >= ${start}::date and e.expense_date < ${end}::date`),
+    db.execute(sql`
+      select e.payroll_run_id is not null as salary, coalesce(st.full_name, e.expense_type) as label, coalesce(st.role_label, '') as role,
+             sum(${carried})::text as amount, count(*)::int as n
+        from ${expenses} left join staff st on st.id = e.staff_id
+       where ${expenseOrg} = ${organizationId}::uuid and ${ours} and e.currency = 'IDR' and e.expense_date >= ${start}::date and e.expense_date < ${end}::date
+       group by 1, 2, 3 having sum(${carried}) <> 0 order by sum(${carried}) desc`),
+    db.execute(sql`
+      select ((select count(*) from ${expenses} where ${expenseOrg} = ${organizationId}::uuid and ${ours} and e.currency <> 'IDR' and e.expense_date >= ${start}::date and e.expense_date < ${end}::date)
+            + (select count(*) from owner_statements s where s.organization_id = ${organizationId}::uuid and s.period_month = ${start}::date and s.currency <> 'IDR' and ${live}))::int as n`),
+    db.execute(sql`
+      select to_char(m, 'YYYY-MM') as month, sum(earned)::text as earned, sum(spent)::text as spent from (
+        select s.period_month::date as m, s.management_fee_minor as earned, 0::bigint as spent from owner_statements s
+         where s.organization_id = ${organizationId}::uuid and s.currency = 'IDR' and ${live} and s.period_month >= ${from}::date and s.period_month < ${end}::date
+        union all
+        select date_trunc('month', e.expense_date)::date, case when e.cost_bearer = 'management' then 0 else e.amount_minor end, case when e.cost_bearer = 'management' then ${carried} else 0 end
+          from ${expenses}
+         where ${expenseOrg} = ${organizationId}::uuid and ((${ours}) or (${cleaned})) and e.currency = 'IDR' and e.expense_date >= ${from}::date and e.expense_date < ${end}::date
+      ) x group by 1`),
+  ]);
+  const feeRows = rowsOf<{ id: string; villa: string; owner: string; fee: string; draft: boolean }>(fees);
+  const spentRows = rowsOf<{ salary: boolean; label: string; role: string; amount: string; n: number }>(spent).map((r) => ({ ...r, amountMinor: BigInt(r.amount) }));
+  const byMonth = new Map(rowsOf<{ month: string; earned: string; spent: string }>(trend).map((r) => [r.month, r]));
   return {
-    periodMonth,
-    monthLabel: monthLabelOf(periodMonth),
-    commissionEarnedMinor,
-    commissionLineCount,
-    managementCostMinor,
-    managementCostLineCount,
-    netMarginMinor,
-    marginPct,
-    breakdown,
+    fees: feeRows.map((r) => ({ key: r.id, label: r.villa, note: r.owner, amountMinor: BigInt(r.fee) })),
+    cleanings: rowsOf<{ id: string; name: string; description: string; amount: string }>(cleanings).map((r) => ({ key: r.id, label: r.name, note: r.description, amountMinor: BigInt(r.amount) })),
+    salaries: spentRows.filter((r) => r.salary).map((r) => ({ key: `${r.label}|${r.role}`, label: r.label, note: r.role, amountMinor: r.amountMinor })),
+    costs: spentRows.filter((r) => !r.salary).map((r) => ({ key: r.label, label: r.label, note: r.n === 1 ? "1 cost" : `${r.n} costs`, amountMinor: r.amountMinor })),
+    drafts: feeRows.filter((r) => r.draft).length,
+    statements: feeRows.length,
+    otherCurrencies: rowsOf<{ n: number }>(other)[0]?.n ?? 0,
+    months: Array.from({ length: 6 }, (_, i) => addMonths(month, i - 5)).map((m) => ({ month: m, earnedMinor: BigInt(byMonth.get(m)?.earned ?? 0), spentMinor: BigInt(byMonth.get(m)?.spent ?? 0) })),
   };
 }

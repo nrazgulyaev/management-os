@@ -39,7 +39,10 @@ export async function billedLines(db: DB, organizationId: string, villaIds: stri
          AND (r.month + interval '1 month - 1 day')::date BETWEEN ${from}::date AND ${to}::date
        ORDER BY r.month, b.villa_id, l.sort`),
   );
-  return [...Map.groupBy(rows, (r) => r.bill_id)].flatMap(([billId, own]) =>
+  // Node 20 has no Map.groupBy.
+  const bills = new Map<string, typeof rows>();
+  for (const r of rows) bills.set(r.bill_id, [...(bills.get(r.bill_id) ?? []), r]);
+  return [...bills].flatMap(([billId, own]) =>
     statementGroups(own.map((r) => ({ section: r.section, category: r.category, name: r.name, amountMinor: BigInt(r.amount) }))).map((g) => ({
       billId, villaId: own[0]!.villa_id, category: g.category, description: g.name, amountMinor: g.amountMinor, currency: own[0]!.currency,
     })),

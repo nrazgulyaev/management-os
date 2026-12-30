@@ -12,6 +12,7 @@ export interface ExpenseRow {
   villaId: string | null;
   villaCode: string | null;
   projectName: string | null;
+  poolName: string | null;
   bearer: Bearer;
   fromSheet: boolean;
   fromPayroll: boolean;

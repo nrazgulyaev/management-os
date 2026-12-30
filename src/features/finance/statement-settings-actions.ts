@@ -47,6 +47,7 @@ const statementSettingsSchema = z.object({
   mgmtMode: modeSchema,
   mgmtPct: pctSchema,
   mgmtLabel: z.string().trim().min(1).max(60),
+  mgmtBase: z.enum(["gross", "net"]).default("gross"),
   revenueSource: z.enum(["ledger", "bookings"]),
   statementCurrency: z
     .string()
@@ -103,6 +104,7 @@ export async function updateStatementSettingsAction(
     mgmtMode: data.mgmtMode,
     mgmtPct: data.mgmtPct.toFixed(3),
     mgmtLabel: data.mgmtLabel,
+    mgmtBase: data.mgmtBase,
     revenueSource: data.revenueSource,
     statementCurrency: data.statementCurrency,
     updatedAt: new Date(),
@@ -164,6 +166,7 @@ export async function updateStatementSettingsAction(
       reservePct: data.reservePct,
       mgmtMode: data.mgmtMode,
       mgmtPct: data.mgmtPct,
+      mgmtBase: data.mgmtBase,
       revenueSource: data.revenueSource,
       statementCurrency: data.statementCurrency,
     },

@@ -5,12 +5,11 @@ import { sql } from "drizzle-orm";
 import { getDb, rowsOf } from "@/lib/db/client";
 import { verifyCronAuthFromRequest } from "@/features/jobs/auth";
 import { resolveOrCreatePeriod } from "@/features/finance/statement-generation";
-import { resolveOwnerCommissionAsOf } from "@/features/owners/commission-rates";
+import { postPoolExtras } from "@/features/villa-pools/queries";
 import { runWithOrgContext } from "@/features/auth/org-context";
 import {
   generateOwnerStatement,
   listStatementTargets,
-  reproduceCronStatementSettings,
 } from "@/features/finance/statement-generator";
 import { ownerStatements } from "@/lib/db/schema/finance";
 import { owners } from "@/lib/db/schema/ownership";
@@ -30,14 +29,9 @@ import { sendStatementToOwner } from "@/features/finance/statement-send";
  * the Finance cabinet. Auto-send is intentionally NOT wired this
  * sprint — STATEMENT-1 halt condition mandates manual sign-off.
  *
- * CRON-CONVERGENCE: this cron now calls the CANONICAL engine
- * (statement-generator.ts `generateOwnerStatement`) per (owner, VILLA) with the
- * reproduce-cron `settingsOverride` (revenueSource='bookings', tax/reserve/mgmt
- * formula 11/3/owner-commission%, IDR) instead of the legacy formula generator
- * (`generateStatementForOwnerVilla`, now @deprecated). The override keeps the
- * org's stored ledger settings untouched. Net is byte-exact with the legacy path
- * (tests/statement-cron-replay.test.ts) AND the engine enforces the hard
- * Σ(lines)==net invariant.
+ * The statements are made by the canonical engine (statement-generator.ts) with the
+ * settings each company saved on the Statement settings page; a company that saved none
+ * gets the defaults.
  */
 
 export const dynamic = "force-dynamic";
@@ -87,7 +81,7 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
                     WHERE b.villa_id = v.id AND b.status IN ('confirmed','checked_in','checked_out')
                       AND date_trunc('month', b.check_in)::date = ${periodMonth}::date)
         OR EXISTS (SELECT 1 FROM expense_lines e
-                    WHERE (e.villa_id = v.id OR (e.project_id = p.id AND e.allocation_scope = 'project_pool' AND e.cost_bearer = 'shared_pool'))
+                    WHERE (e.villa_id = v.id OR (e.project_id = p.id AND e.allocation_scope IN ('project_pool', 'rental_pool') AND e.cost_bearer = 'shared_pool'))
                       AND e.status = 'posted' AND e.owner_chargeable
                       AND date_trunc('month', e.expense_date)::date = ${periodMonth}::date)
   `);
@@ -100,6 +94,7 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
     await runWithOrgContext(org.id, async () => {
       // The engine requires an existing period; periods belong to a company.
       const periodId = await resolveOrCreatePeriod(db, org.id, periodMonth);
+      await postPoolExtras(db, org.id, periodMonth);
       const rows = await listStatementTargets(db, org.id, periodMonth);
       const awaitingBill = await villasAwaitingBill(db, org.id, periodMonth);
       const result: RunResult = {
@@ -113,26 +108,11 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
       };
       for (const t of rows) {
         try {
-          // Owner commission in force on the period's first day (mig 0202,
-          // effective-dated; NULL → 0.2 default in the override). Org-scoped.
-          const commissionFraction = await resolveOwnerCommissionAsOf(
-            db,
-            org.id,
-            t.owner_id,
-            periodMonth,
-          );
-
-          // Call the CANONICAL engine per (owner, VILLA) with the reproduce-cron
-          // settingsOverride — byte-exact with the legacy formula generator (proven
-          // by tests/statement-cron-replay.test.ts) but enforcing Σ(lines)==net +
-          // BigInt half-up rounding. settingsOverride means the org's stored ledger
-          // settings are NOT read or mutated.
           const gen = await generateOwnerStatement({
             organizationId: org.id,
             ownerId: t.owner_id,
             villaId: t.villa_id,
             periodId,
-            settingsOverride: reproduceCronStatementSettings(commissionFraction),
           });
           if (!gen.ok) continue;
           const r = { statementId: gen.statementId };

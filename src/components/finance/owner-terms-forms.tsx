@@ -25,6 +25,8 @@ export function OwnerTermsButton({ ownerId, name, terms: t, today, label, classN
         hasNpwp: answer(t.hasNpwp) as "yes" | "no" | "",
         npwp: "",
         taxPaidBy: t.taxPaidBy ?? ("" as const),
+        selfPayConfirmedOn: t.selfPayConfirmedOn ?? "",
+        selfPayProof: t.selfPayProof ?? "",
         notes: t.notes ?? "",
         confirmedByName: t.confirmedByName ?? "",
         confirmedOn: t.confirmedOn ?? "",
@@ -50,6 +52,16 @@ export function OwnerTermsButton({ ownerId, name, terms: t, today, label, classN
             </Row>
           )}
           <Choice label="Tax on the owner's income" name="payer" value={v.taxPaidBy} options={TAX_PAYERS} onChange={(taxPaidBy) => set({ taxPaidBy })} />
+          {v.taxPaidBy === "owner" && (
+            <>
+              <Row label="The owner confirmed it in writing on" hint="Until then the scheme counts as not filled in.">
+                <input type="date" value={v.selfPayConfirmedOn} max={today} onChange={(e) => set({ selfPayConfirmedOn: e.target.value })} />
+              </Row>
+              <Row label="Where it is kept" hint="A contract clause, a letter or an email.">
+                <input value={v.selfPayProof} maxLength={300} placeholder="Contract, clause 7.2" onChange={(e) => set({ selfPayProof: e.target.value })} />
+              </Row>
+            </>
+          )}
           <Row label="Notes" wide>
             <textarea value={v.notes} maxLength={2000} onChange={(e) => set({ notes: e.target.value })} />
           </Row>

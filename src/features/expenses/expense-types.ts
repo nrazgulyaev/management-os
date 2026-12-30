@@ -35,20 +35,23 @@ export function expenseTypeName(type: string): string {
 
 export const BEARERS = {
   owner: "The villa's owner",
+  pool: "All owners of a rental pool",
   shared: "All owners of the complex",
   company: "Our company",
 } as const;
 export type Bearer = keyof typeof BEARERS;
 export const BEARER_KEYS = Object.keys(BEARERS) as [Bearer, ...Bearer[]];
 
-/** The columns that make a line reach one owner, every owner of the complex, or nobody but us. */
+/** The columns that make a line reach one owner, the owners of a pool or of the complex, or nobody but us. A pool line also needs `villaPoolId`. */
 export function bearerColumns(bearer: Bearer) {
   if (bearer === "company") return { costBearer: "management", allocationScope: "company", ownerChargeable: false } as const;
   if (bearer === "shared") return { costBearer: "shared_pool", allocationScope: "project_pool", ownerChargeable: true } as const;
+  if (bearer === "pool") return { costBearer: "shared_pool", allocationScope: "rental_pool", ownerChargeable: true } as const;
   return { costBearer: "owner", allocationScope: "villa", ownerChargeable: true } as const;
 }
 
-export function bearerOf(costBearer: string, ownerChargeable: boolean): Bearer {
+export function bearerOf(costBearer: string, ownerChargeable: boolean, inPool = false): Bearer {
+  if (inPool) return "pool";
   if (costBearer === "management" || !ownerChargeable) return "company";
   return costBearer === "shared_pool" ? "shared" : "owner";
 }

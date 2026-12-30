@@ -26,6 +26,7 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity, requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { bearerColumns } from "@/features/expenses/expense-types";
+import { listPools } from "@/features/villa-pools/queries";
 import { findLockingPeriod } from "./validation";
 import { anchorsInOrg } from "@/lib/tenancy/ownership";
 import {
@@ -232,10 +233,16 @@ export async function createExpenseLineAction(
   if (!db) return { ok: false, error: "Database is not configured." };
   const d = parsed.data;
   if (d.bearer === "owner" && !d.villaId) return { ok: false, error: "Pick the villa whose owner pays." };
-  const refusal = await ledgerRefusal(db, d, d.expenseDate);
+  // A cost of a rental pool hangs on the pool; its complex is the pool's own.
+  let shared: { villaId: null; projectId: string; villaPoolId?: string } | null = null;
+  if (d.bearer === "pool") {
+    const pool = d.poolId ? (await listPools(await requireOrgId())).find((p) => p.id === d.poolId) : null;
+    if (!pool) return { ok: false, error: "Pick the rental pool that shares this cost." };
+    shared = { villaId: null, projectId: pool.projectId, villaPoolId: pool.id };
+  }
+  const refusal = await ledgerRefusal(db, { ...d, ...(shared ? { villaId: "", projectId: shared.projectId } : {}) }, d.expenseDate);
   if (refusal) return { ok: false, error: refusal };
   // A cost of the whole complex is split between its villas, so it hangs on the complex alone.
-  let shared: { villaId: null; projectId: string } | null = null;
   if (d.bearer === "shared") {
     const [villa] = d.villaId ? await db.select({ projectId: villas.projectId }).from(villas).where(eq(villas.id, d.villaId)).limit(1) : [];
     const projectId = villa?.projectId ?? nullable(d.projectId);
@@ -270,6 +277,10 @@ export async function createExpenseLineAction(
   });
   revalidatePath("/dashboard/finance");
   revalidatePath("/dashboard/finance/expenses");
+  if (shared?.villaPoolId) {
+    revalidatePath("/dashboard/finance/pools");
+    redirect(`/dashboard/finance/pools?month=${d.expenseDate.slice(0, 7)}`);
+  }
   redirect("/dashboard/finance/expenses");
 }
 
