@@ -14,6 +14,7 @@ import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { assertHoldDatesStillAvailable } from "@/features/direct-booking/availability";
+import { askPlatformsNow } from "@/features/integrations/calendar-sync/fresh";
 import { withVillaLock } from "@/features/availability/occupancy";
 import { listAvailableVillaTypes, type AvailableVillaType } from "./type-availability";
 import type { ActionResult } from "@/features/projects/actions";
@@ -83,6 +84,7 @@ export async function createBookingByTypeAction(
 
   let id: string;
   try {
+    await askPlatformsNow(villaId);
     const savedId = await withVillaLock(villaId, async (tx) => {
       const avail = await assertHoldDatesStillAvailable(
         villaId, d.checkIn, d.checkOut, undefined, undefined, tx,

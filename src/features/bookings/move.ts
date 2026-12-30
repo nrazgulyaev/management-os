@@ -9,6 +9,7 @@ import { revenueLines } from "@/lib/db/schema/finance";
 import { operationTasks } from "@/lib/db/schema/operations";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { recordAuditEvent } from "@/features/audit/services";
+import { askPlatformsNow } from "@/features/integrations/calendar-sync/fresh";
 import { findVillaConflicts, unavailableMessage, unavailableReason, withVillaLock, type DbExecutor } from "@/features/availability/occupancy";
 import { resyncBookingCalendarBlock } from "@/features/availability/services";
 import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
@@ -169,6 +170,7 @@ export async function moveBooking(input: {
     .limit(1);
   if (!target) return { ok: false, error: "Villa not found." };
 
+  await askPlatformsNow(to.villaId);
   const result = await withVillaLock([to.villaId, expected.villaId], async (tx) => {
     const row = await readBooking(tx, organizationId, bookingId);
     if (!row) return { error: "Booking not found." };
@@ -214,7 +216,7 @@ export async function moveBooking(input: {
 }
 
 /** Cleaning and inspection made for the booking follow it; started or finished ones stay. */
-async function moveTasks(tx: DbExecutor, organizationId: string, b: BookingRow, to: MoveTarget): Promise<number> {
+export async function moveTasks(tx: DbExecutor, organizationId: string, b: BookingRow, to: MoveTarget): Promise<number> {
   const tasks = await tx
     .select({ id: operationTasks.id, category: operationTasks.category, scheduledFor: operationTasks.scheduledFor, dueAt: operationTasks.dueAt })
     .from(operationTasks)

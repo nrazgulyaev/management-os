@@ -111,7 +111,7 @@
       "requestMethod": "GET"
     },
     "calendar-sync": {
-      "schedule": "*/30 * * * *",
+      "schedule": "*/5 * * * *",
       "timezone": "Asia/Makassar",
       "path": "/api/cron/calendar-sync",
       "requestMethod": "GET"
@@ -189,7 +189,7 @@
       "requestMethod": "GET"
     },
     "channel-conflict-detector": {
-      "schedule": "30 * * * *",
+      "schedule": "*/10 * * * *",
       "timezone": "Asia/Makassar",
       "path": "/api/cron/channel-conflict-detector",
       "requestMethod": "GET"

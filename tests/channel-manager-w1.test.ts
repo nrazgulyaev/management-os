@@ -16,6 +16,7 @@ import {
   eventShouldBlock,
   excludedFeedTypesFor,
   feedHealth,
+  hasVanished,
   isFeedDue,
   isOwnExportUid,
 } from "../src/features/integrations/calendar-sync/sync-policy";
@@ -30,6 +31,19 @@ test("isFeedDue: active feeds follow the interval since last success", () => {
   assert.equal(isFeedDue({ ...base, lastSuccessAt: minsAgo(60) }, NOW), false);
   assert.equal(isFeedDue({ ...base, lastSuccessAt: minsAgo(181) }, NOW), true);
   assert.equal(isFeedDue({ ...base, lastSuccessAt: minsAgo(60) }, NOW, false), true);
+});
+
+test("isFeedDue: a 5 minute feed is read by every 5 minute run", () => {
+  const f = { status: "active", lastSyncedAt: null, syncIntervalMinutes: 5 };
+  assert.equal(isFeedDue({ ...f, lastSuccessAt: minsAgo(4.8) }, NOW), true);
+  assert.equal(isFeedDue({ ...f, lastSuccessAt: minsAgo(2) }, NOW), false);
+});
+
+test("hasVanished: one missing answer frees nothing, the second does", () => {
+  assert.equal(hasVanished(minsAgo(5), minsAgo(5), NOW), false); // first miss
+  assert.equal(hasVanished(minsAgo(10), minsAgo(5), NOW), true);
+  assert.equal(hasVanished(minsAgo(2), minsAgo(1), NOW), false); // two reads within seconds
+  assert.equal(hasVanished(minsAgo(10), null, NOW), false);
 });
 
 test("isFeedDue: error feeds are retried (min(interval, 60m) after last attempt)", () => {
@@ -102,7 +116,7 @@ test("export ?exclude= maps channels to feed types", () => {
 test("eventShouldBlock: only active, unbooked events of live feeds hold dates", () => {
   const ok = {
     eventStatus: "active",
-    bookingId: null,
+    booking: null,
     feedStatus: "active",
     checkIn: "2026-12-10",
     checkOut: "2026-12-12",
@@ -113,7 +127,10 @@ test("eventShouldBlock: only active, unbooked events of live feeds hold dates", 
   assert.equal(eventShouldBlock({ ...ok, feedStatus: "archived" }), false);
   assert.equal(eventShouldBlock({ ...ok, eventStatus: "cancelled" }), false);
   assert.equal(eventShouldBlock({ ...ok, eventStatus: "ignored" }), false);
-  assert.equal(eventShouldBlock({ ...ok, bookingId: "b1" }), false);
+  const booking = { checkIn: ok.checkIn, checkOut: ok.checkOut };
+  assert.equal(eventShouldBlock({ ...ok, booking }), false);
+  // The guest added a night on the platform and the booking here has not followed.
+  assert.equal(eventShouldBlock({ ...ok, booking, checkOut: "2026-12-13" }), true);
   assert.equal(eventShouldBlock({ ...ok, checkOut: "2026-12-10" }), false);
 });
 
@@ -137,9 +154,10 @@ test("wiring: sync internals are server-only, not 'use server' exports", () => {
 
 test("wiring: export re-publishes imported events and honours ?exclude=", () => {
   const svc = read("src/features/integrations/calendar-export/services.ts");
-  assert.match(svc, /channelCalendarEvents/);
-  assert.match(svc, /excludedFeedTypesFor\(opts\.excludeChannel\)/);
-  assert.match(svc, /"channel_calendar_event"/);
+  // The link shows what the rest of the system treats as occupied.
+  assert.match(svc, /occupiedRanges\(/);
+  assert.match(svc, /staysOfChannel\(/);
+  assert.match(svc, /excludeChannel/);
   const route = read("src/app/api/ical/[token]/route.ts");
   assert.match(route, /searchParams\.get\("exclude"\)/);
 });

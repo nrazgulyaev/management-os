@@ -1,34 +1,25 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   staff,
   staffAssignments,
-  payrollRuns,
   orgPayrollSettings,
-  payrollPayslips,
 } from "@/lib/db/schema/payroll";
-import { expenseLines } from "@/lib/db/schema/finance";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
-import { findLockingPeriod } from "@/features/finance/validation";
 import {
   createStaffSchema,
   updateStaffSchema,
   setStaffActiveSchema,
-  runPayrollSchema,
   orgPayrollSettingsSchema,
 } from "./schema";
-import { getOrgPayrollSettings, toStatutorySettings } from "./services";
-import { computeStatutory, computeProration, prorateMinor } from "./statutory";
-import type { PtkpStatus } from "@/lib/db/schema/payroll";
 import type { ActionResult } from "@/features/projects/actions";
 
 const nullable = (v: string | undefined) => (v && v !== "" ? v : null);
@@ -218,10 +209,13 @@ export async function createStaffAction(
         hiredOn: d.hiredOn ?? null,
         endedOn: d.endedOn ?? null,
         rateEffectiveFrom: d.rateEffectiveFrom ?? null,
-        // Statutory only makes sense for salaried; force off otherwise.
-        statutoryEnabled: d.compMode === "salaried" ? d.statutoryEnabled : false,
+        statutoryEnabled: d.compMode !== "per_service" && d.statutoryEnabled,
         ptkpStatus: d.ptkpStatus ?? null,
         noNpwp: d.noNpwp,
+        bpjsHealth: d.bpjsHealth,
+        bpjsWork: d.bpjsWork,
+        bpjsPension: d.bpjsPension,
+        thrHoliday: d.thrHoliday ?? null,
         notes: nullable(d.notes),
         createdBy: me?.id ?? null,
       })
@@ -297,9 +291,13 @@ export async function updateStaffAction(
         hiredOn: d.hiredOn ?? null,
         endedOn: d.endedOn ?? null,
         rateEffectiveFrom: d.rateEffectiveFrom ?? null,
-        statutoryEnabled: d.compMode === "salaried" ? d.statutoryEnabled : false,
+        statutoryEnabled: d.compMode !== "per_service" && d.statutoryEnabled,
         ptkpStatus: d.ptkpStatus ?? null,
         noNpwp: d.noNpwp,
+        bpjsHealth: d.bpjsHealth,
+        bpjsWork: d.bpjsWork,
+        bpjsPension: d.bpjsPension,
+        thrHoliday: d.thrHoliday ?? null,
         active: d.active,
         notes: nullable(d.notes),
         updatedAt: new Date(),
@@ -365,376 +363,6 @@ export async function setStaffActiveAction(
 }
 
 // -----------------------------------------------------------------------------
-// Run payroll for a month — posts one expense line per active staff member
-// through the SAME pipeline finance uses, so the cost flows into owner
-// statements / project costs exactly like a manual expense. Idempotent per
-// (org, month): a second run is a no-op (the unique index + pre-check).
-// -----------------------------------------------------------------------------
-export async function runPayrollAction(
-  _prev: ActionResult | null,
-  formData: FormData,
-): Promise<ActionResult> {
-  await ensurePayrollWrite();
-  const parsed = runPayrollSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) return { ok: false, error: "Pick a valid month." };
-  const db = getDb();
-  if (!db) return { ok: false, error: "Database is not configured." };
-  const organizationId = await requireOrgId();
-  const me = await getCurrentAppUser();
-
-  // Normalise to the first day of the month, derive a label + expense date.
-  const periodMonth = parsed.data.periodMonth.slice(0, 7) + "-01";
-  const monthDate = new Date(periodMonth + "T00:00:00Z");
-  const label = monthDate.toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
-  // Post the cost on the last day of the month so it lands inside that
-  // statement period (period-lock is checked below).
-  const expenseDate = new Date(Date.UTC(monthDate.getUTCFullYear(), monthDate.getUTCMonth() + 1, 0))
-    .toISOString()
-    .slice(0, 10);
-
-  // Idempotency: refuse if this org already ran payroll for the month.
-  const [existing] = await db
-    .select({ id: payrollRuns.id })
-    .from(payrollRuns)
-    .where(and(eq(payrollRuns.organizationId, organizationId), eq(payrollRuns.periodMonth, periodMonth)))
-    .limit(1);
-  if (existing) {
-    return { ok: false, error: `Payroll for ${label} has already been posted.` };
-  }
-
-  // Refuse if the target period is closed/locked (same guard manual expenses use).
-  const lock = await findLockingPeriod(db, expenseDate, organizationId);
-  if (lock) {
-    return { ok: false, error: `Period "${lock.label}" is ${lock.status}. Cannot post payroll into it.` };
-  }
-
-  const activeStaff = await db
-    .select()
-    .from(staff)
-    .where(and(eq(staff.organizationId, organizationId), eq(staff.active, true)));
-  if (activeStaff.length === 0) {
-    return { ok: false, error: "No active staff to pay. Add staff with a monthly rate first." };
-  }
-
-  // Active assignments for this org (one query), grouped by staff. Used to fan
-  // out per_villa_fixed staff and to find the single target for salaried staff.
-  const assignmentRows = await db
-    .select({
-      staffId: staffAssignments.staffId,
-      villaId: staffAssignments.villaId,
-      projectId: staffAssignments.projectId,
-      weight: staffAssignments.weight,
-    })
-    .from(staffAssignments)
-    .where(
-      and(
-        eq(staffAssignments.organizationId, organizationId),
-        eq(staffAssignments.active, true),
-      ),
-    );
-  const assignmentsByStaff = new Map<
-    string,
-    { villaId: string | null; projectId: string | null; weight: number }[]
-  >();
-  for (const a of assignmentRows) {
-    const list = assignmentsByStaff.get(a.staffId) ?? [];
-    list.push({ villaId: a.villaId, projectId: a.projectId, weight: Number(a.weight ?? "1") });
-    assignmentsByStaff.set(a.staffId, list);
-  }
-
-  // Org statutory settings (BPJS/PPh21). When the org has never configured them
-  // OR the master switch is off, this resolves to the researched defaults with
-  // statutoryEnabled=false, so NOTHING statutory is computed — existing payroll
-  // behaviour is byte-for-byte unchanged.
-  const statutorySettings = toStatutorySettings(await getOrgPayrollSettings());
-
-  // Build the expense-line specs deterministically per comp_mode BEFORE the
-  // write, so we know up front whether there is anything to post.
-  interface LineSpec {
-    villaId: string | null;
-    projectId: string | null;
-    allocationScope: string;
-    amountMinor: bigint;
-    currency: string;
-    description: string;
-    costBearer: string;
-    ownerChargeable: boolean;
-    staffId: string;
-  }
-  // One payslip row per statutory-computed salaried staff member — the payslip
-  // view source. amountMinor on the matching LineSpec === totalEmployerCostMinor.
-  interface PayslipSpec {
-    staffId: string;
-    currency: string;
-    grossMinor: bigint;
-    prorationNumerator: number;
-    prorationDenominator: number;
-    employerJhtMinor: bigint;
-    employerJkkMinor: bigint;
-    employerJkmMinor: bigint;
-    employerJpMinor: bigint;
-    employerKesehatanMinor: bigint;
-    employerContribMinor: bigint;
-    employeeJhtMinor: bigint;
-    employeeJpMinor: bigint;
-    employeeKesehatanMinor: bigint;
-    employeeBpjsMinor: bigint;
-    pph21Minor: bigint;
-    terCategory: string | null;
-    netTakeHomeMinor: bigint;
-    totalEmployerCostMinor: bigint;
-  }
-  const specs: LineSpec[] = [];
-  const payslipSpecs: PayslipSpec[] = [];
-  let paidStaffCount = 0;
-
-  for (const member of activeStaff) {
-    const bearer = member.costBearer; // owner | management | shared_pool
-    // Phase-2 contract: owner & shared_pool reach the owner statement; only
-    // management is absorbed by the company P&L and never reduces payout.
-    const ownerChargeable = bearer === "owner" || bearer === "shared_pool";
-    const assignments = assignmentsByStaff.get(member.id) ?? [];
-
-    if (member.compMode === "per_service") {
-      // Ad-hoc — posted via charges/expenses, never in the monthly run.
-      continue;
-    }
-
-    // Effective-dating proration: active days in [hired, ended] ∩ this month.
-    // A member not active at all in the month posts nothing.
-    const proration = computeProration(periodMonth, member.hiredOn, member.endedOn);
-    if (!proration.active) continue;
-
-    if (member.compMode === "per_villa_fixed") {
-      const rate = member.perVillaRateMinor ?? 0n;
-      if (rate <= 0n || assignments.length === 0) continue; // nothing to fan out
-      let postedAny = false;
-      for (const a of assignments) {
-        // ONE line per active assignment, attributed to that target. weight is
-        // a numeric multiplier; round the product to whole minor units, then
-        // prorate by active days. (Statutory is salaried-only — not applied here.)
-        const full = BigInt(Math.round(Number(rate) * a.weight));
-        const amount = prorateMinor(full, proration);
-        if (amount <= 0n) continue;
-        const scope = a.villaId ? "villa" : a.projectId ? "project_pool" : "company";
-        specs.push({
-          villaId: a.villaId,
-          projectId: a.projectId,
-          allocationScope: scope,
-          amountMinor: amount,
-          currency: member.currency,
-          description: `Payroll · ${member.fullName} · ${member.roleLabel} · ${label}`,
-          costBearer: bearer,
-          ownerChargeable,
-          staffId: member.id,
-        });
-        postedAny = true;
-      }
-      if (postedAny) paidStaffCount += 1;
-      continue;
-    }
-
-    // salaried → ONE line of monthly_rate to its single target: prefer the
-    // first active assignment, else the fallback allocation_scope/target.
-    if (member.monthlyRateMinor <= 0n) continue;
-
-    // Prorated gross actually earned this month.
-    const grossMinor = prorateMinor(member.monthlyRateMinor, proration);
-    if (grossMinor <= 0n) continue;
-
-    // Statutory (only when org-enabled AND this staff opts in). The COST BORNE
-    // by the owner/management becomes gross + employer BPJS; employee BPJS +
-    // PPh21 are withheld from gross (NOT extra cost). When statutory is off the
-    // posted amount stays the prorated gross — existing behaviour.
-    const statutory = computeStatutory(
-      grossMinor,
-      member.ptkpStatus as PtkpStatus | null,
-      statutorySettings,
-      { noNpwp: member.noNpwp },
-    );
-    const statutoryOn = member.statutoryEnabled && statutorySettings.statutoryEnabled;
-    const postedAmount = statutoryOn ? statutory.totalEmployerCostMinor : grossMinor;
-
-    let villaId: string | null = null;
-    let projectId: string | null = null;
-    let scope: string;
-    const first = assignments[0];
-    if (first && (first.villaId || first.projectId)) {
-      villaId = first.villaId;
-      projectId = first.projectId;
-      scope = first.villaId ? "villa" : "project_pool";
-    } else {
-      scope =
-        member.allocationScope === "villa"
-          ? "villa"
-          : member.allocationScope === "project_pool"
-            ? "project_pool"
-            : "company";
-      villaId = member.allocationScope === "villa" ? member.villaId : null;
-      projectId = member.allocationScope === "project_pool" ? member.projectId : null;
-    }
-    specs.push({
-      villaId,
-      projectId,
-      allocationScope: scope,
-      amountMinor: postedAmount,
-      currency: member.currency,
-      description: `Payroll · ${member.fullName} · ${member.roleLabel} · ${label}`,
-      costBearer: bearer,
-      ownerChargeable,
-      staffId: member.id,
-    });
-    if (statutoryOn) {
-      payslipSpecs.push({
-        staffId: member.id,
-        currency: member.currency,
-        grossMinor,
-        prorationNumerator: proration.numerator,
-        prorationDenominator: proration.denominator,
-        employerJhtMinor: statutory.employer.jhtMinor,
-        employerJkkMinor: statutory.employer.jkkMinor,
-        employerJkmMinor: statutory.employer.jkmMinor,
-        employerJpMinor: statutory.employer.jpMinor,
-        employerKesehatanMinor: statutory.employer.kesehatanMinor,
-        employerContribMinor: statutory.employerContribMinor,
-        employeeJhtMinor: statutory.employee.jhtMinor,
-        employeeJpMinor: statutory.employee.jpMinor,
-        employeeKesehatanMinor: statutory.employee.kesehatanMinor,
-        employeeBpjsMinor: statutory.employeeBpjsMinor,
-        pph21Minor: statutory.pph21Minor,
-        terCategory: statutory.terCategory,
-        netTakeHomeMinor: statutory.netTakeHomeMinor,
-        totalEmployerCostMinor: statutory.totalEmployerCostMinor,
-      });
-    }
-    paidStaffCount += 1;
-  }
-
-  if (specs.length === 0) {
-    return {
-      ok: false,
-      error:
-        "Nothing to post for this month. Active staff are all per-service, or per-villa-fixed staff have no assignments / no rate.",
-    };
-  }
-
-  // Insert the run first (its unique index is the hard idempotency line), then
-  // post the expense lines pointing back at it. Done atomically.
-  let runId = "";
-  let totalMinor = 0n;
-  let expenseCount = 0;
-  const runCurrency = activeStaff[0].currency;
-  try {
-    await db.transaction(async (tx) => {
-      const [run] = await tx
-        .insert(payrollRuns)
-        .values({
-          organizationId,
-          periodMonth,
-          label,
-          currency: runCurrency,
-          status: "posted",
-          postedBy: me?.id ?? null,
-        })
-        .returning({ id: payrollRuns.id });
-      runId = run.id;
-
-      for (const spec of specs) {
-        await tx.insert(expenseLines).values({
-          villaId: spec.villaId,
-          projectId: spec.projectId,
-          bookingId: null,
-          expenseType: "staff_allocation",
-          description: spec.description,
-          amountMinor: spec.amountMinor,
-          currency: spec.currency,
-          expenseDate,
-          allocationScope: spec.allocationScope,
-          capitalized: false,
-          // cost_bearer (the phase-2 contract column) is stamped from the staff
-          // member; owner_chargeable is derived from it (owner|shared_pool).
-          costBearer: spec.costBearer,
-          ownerChargeable: spec.ownerChargeable,
-          status: "posted",
-          payrollRunId: run.id,
-          staffId: spec.staffId,
-          createdBy: me?.id ?? null,
-        });
-        totalMinor += spec.amountMinor;
-        expenseCount += 1;
-      }
-
-      // Statutory payslips (transparency only — they do NOT add money). One row
-      // per statutory-computed staff member; org-scoped insert.
-      for (const ps of payslipSpecs) {
-        await tx.insert(payrollPayslips).values({
-          organizationId,
-          payrollRunId: run.id,
-          staffId: ps.staffId,
-          currency: ps.currency,
-          grossMinor: ps.grossMinor,
-          prorationNumerator: ps.prorationNumerator,
-          prorationDenominator: ps.prorationDenominator,
-          employerJhtMinor: ps.employerJhtMinor,
-          employerJkkMinor: ps.employerJkkMinor,
-          employerJkmMinor: ps.employerJkmMinor,
-          employerJpMinor: ps.employerJpMinor,
-          employerKesehatanMinor: ps.employerKesehatanMinor,
-          employerContribMinor: ps.employerContribMinor,
-          employeeJhtMinor: ps.employeeJhtMinor,
-          employeeJpMinor: ps.employeeJpMinor,
-          employeeKesehatanMinor: ps.employeeKesehatanMinor,
-          employeeBpjsMinor: ps.employeeBpjsMinor,
-          pph21Minor: ps.pph21Minor,
-          terCategory: ps.terCategory,
-          netTakeHomeMinor: ps.netTakeHomeMinor,
-          totalEmployerCostMinor: ps.totalEmployerCostMinor,
-        });
-      }
-
-      await tx
-        .update(payrollRuns)
-        .set({ totalMinor, staffCount: paidStaffCount, expenseCount })
-        .where(and(eq(payrollRuns.id, run.id), eq(payrollRuns.organizationId, organizationId)));
-
-      await recordAuditEvent(
-        {
-          actorUserId: me?.id ?? null,
-          action: "payroll.run.post",
-          entityType: "payroll_run",
-          entityId: run.id,
-          after: {
-            periodMonth,
-            label,
-            staffCount: paidStaffCount,
-            expenseCount,
-            payslipCount: payslipSpecs.length,
-            totalMinor: totalMinor.toString(),
-            currency: runCurrency,
-          },
-        },
-        { tx },
-      );
-    });
-  } catch (err) {
-    // The unique index can still race two clicks — surface it cleanly.
-    // (isUniqueViolation unwraps drizzle's "Failed query" wrapper.)
-    return {
-      ok: false,
-      error: isUniqueViolation(err, "payroll_runs_org_period_unique")
-        ? `Payroll for ${label} has already been posted.`
-        : dbErrorText(err),
-    };
-  }
-
-  void runId;
-  revalidatePath("/dashboard/payroll");
-  revalidatePath("/dashboard/finance");
-  revalidatePath("/dashboard/finance/expenses");
-  return { ok: true, redirectTo: "/dashboard/payroll" };
-}
-
-// -----------------------------------------------------------------------------
 // Org BPJS / PPh21 settings — editable defaults (one row per org, upserted).
 // Gated by finance.write (same money permission); org-scoped; audited.
 // -----------------------------------------------------------------------------
@@ -770,6 +398,7 @@ export async function updateOrgPayrollSettingsAction(
     kesehatanEmployerPct: String(d.kesehatanEmployerPct),
     kesehatanEmployeePct: String(d.kesehatanEmployeePct),
     kesehatanCapMinor: d.kesehatanCapMinor,
+    kesehatanFloorMinor: d.kesehatanFloorMinor,
     pph21Enabled: d.pph21Enabled,
     noNpwpSurchargePct: String(d.noNpwpSurchargePct),
     currency: d.currency,

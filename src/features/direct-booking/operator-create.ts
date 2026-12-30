@@ -10,6 +10,7 @@ import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { quoteDynamicStay, createQuoteLog } from "@/features/dynamic-pricing/services";
 import { buildHoldSnapshotFromQuote, canCreateHold } from "./hold-pure";
+import { askPlatformsNow } from "@/features/integrations/calendar-sync/fresh";
 import { withVillaLock } from "@/features/availability/occupancy";
 import {
   defaultHoldExpiry,
@@ -196,6 +197,7 @@ export async function createDirectBookingOnBehalfAction(
   });
 
   // Checked and held under one lock, so two people cannot hold the same nights.
+  await askPlatformsNow(data.villaId);
   const hold = await withVillaLock(data.villaId, async (tx) => {
     const avail = await assertHoldDatesStillAvailable(
       data.villaId, data.checkIn, data.checkOut, undefined, undefined, tx,

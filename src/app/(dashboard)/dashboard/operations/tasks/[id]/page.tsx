@@ -16,7 +16,7 @@ import {
   getTaskChecklist,
   listChecklistTemplates,
 } from "@/features/operations/services";
-import { listTaskAttachments } from "@/features/attachments/services";
+import { listChecklistPhotos, listTaskAttachments } from "@/features/attachments/services";
 import { mapPoolAll } from "@/lib/db/map-pool";
 import {
   listInventoryItems,
@@ -65,6 +65,7 @@ export default async function OperationTaskDetail({
       () => (canManage ? listAppUsers() : Promise.resolve([])),
     ] as const, 4);
 
+  const itemPhotos = checklist ? await safeQuery("task.checklist-photos", listChecklistPhotos(id), {} as Record<string, string[]>) : {};
   const sharable = canApprove ? await safeQuery("task.owner-photos", listSharablePhotos(await requireOrgId(), id), null) : null;
   const ownerPhotos =
     sharable &&
@@ -160,7 +161,7 @@ export default async function OperationTaskDetail({
       <div>
         <h2 className="section-title">Checklist</h2>
         {checklist ? (
-          <ChecklistRunner checklist={checklist} canApprove={canApprove} variant="internal" />
+          <ChecklistRunner checklist={checklist} canApprove={canApprove} variant="internal" photos={itemPhotos} />
         ) : canManage ? (
           <ChecklistFromTemplateForm
             taskId={task.id}
