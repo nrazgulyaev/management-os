@@ -269,7 +269,7 @@ export async function revokeMfaFactorAction(
     entityType: "auth_mfa_factor",
     entityId: parsed.data.factorId,
   });
-  revalidatePath("/dashboard/security/mfa");
+  revalidatePath("/dashboard/security/auth");
   revalidatePath("/dashboard/settings/account-security");
   return { ok: true };
 }

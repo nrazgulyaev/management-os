@@ -94,7 +94,7 @@ export const COMPLETENESS_SECTIONS: ModuleSection[] = [
       { label: "Storage", href: "/dashboard/system/storage", status: "populated", notes: "" },
       { label: "Background jobs", href: "/dashboard/jobs", status: "populated", notes: "" },
       { label: "Audit log", href: "/dashboard/audit", status: "empty-accepted", notes: "Empty on a fresh DB" },
-      { label: "Security · login attempts", href: "/dashboard/security/login-attempts", status: "empty-accepted", notes: "Empty on a fresh DB" },
+      { label: "Security · login attempts", href: "/dashboard/security/events", status: "empty-accepted", notes: "Empty on a fresh DB" },
     ],
   },
 ];

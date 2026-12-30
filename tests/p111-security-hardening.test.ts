@@ -475,28 +475,12 @@ test("MFA secret never returned from page after enrolment (only via startMfaEnro
   assert.equal(setupPage.includes("secretCiphertext"), false);
 });
 
-test("admin login-attempts page never displays raw IP / user-agent", () => {
-  const body = readFileSync(
-    join(
-      repoRoot,
-      "src/app/(dashboard)/dashboard/security/login-attempts/page.tsx",
-    ),
-    "utf-8",
-  );
-  // We render hashes only.
-  assert.ok(body.includes("ipHash"));
-  // Forbidden raw identifiers.
-  for (const banned of [
-    "ip_address",
-    "userAgent",
-    "user_agent",
-    "rawIp",
-  ]) {
-    assert.equal(
-      body.includes(banned),
-      false,
-      `login-attempts page leaks ${banned}`,
-    );
+test("security pages never show an address or a device, not even as a hash", () => {
+  for (const page of ["page.tsx", "auth/page.tsx", "events/page.tsx"]) {
+    const body = readFileSync(join(repoRoot, "src/app/(dashboard)/dashboard/security", page), "utf-8");
+    for (const banned of ["ipHash", "ip_address", "userAgent", "user_agent", "rawIp"]) {
+      assert.equal(body.includes(banned), false, `security/${page} leaks ${banned}`);
+    }
   }
 });
 

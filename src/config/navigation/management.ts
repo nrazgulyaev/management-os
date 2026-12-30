@@ -192,7 +192,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: "/dashboard/operations/turnover-policy", label: "Check-in and check-out times", more: true },
       { href: "/dashboard/operations/identity-retention", label: "Guest ID retention", more: true },
       { href: "/dashboard/payments/webhooks", label: "Payment webhooks", more: true },
-      { href: "/dashboard/security/auth", label: "Authentication", more: true },
+      { href: "/dashboard/security/auth", label: "Who signs in", more: true },
       { href: "/dashboard/jobs", label: "Background jobs", more: true },
       { href: "/dashboard/system/health", label: "System health", more: true },
     ],

@@ -166,10 +166,8 @@ export const dashboardNav: NavGroup[] = [
     items: [
       { href: "/dashboard/security", label: "Overview", icon: ShieldCheck },
       { href: "/dashboard/security/cameras", label: "Cameras" },
-      { href: "/dashboard/security/auth", label: "Authentication" },
-      { href: "/dashboard/security/login-attempts", label: "Login attempts" },
-      { href: "/dashboard/security/events", label: "Events" },
-      { href: "/dashboard/security/mfa", label: "MFA factors" },
+      { href: "/dashboard/security/auth", label: "Who signs in" },
+      { href: "/dashboard/security/events", label: "History" },
     ],
   },
   {

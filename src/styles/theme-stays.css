@@ -47,7 +47,8 @@
 }
 @media (max-width: 640px) {
   .stays.swaps > li { grid-template-columns: 78px minmax(0, 1fr); }
-  .stays.swaps > li > .acts { grid-column: 2; justify-content: flex-start; margin-left: -12px; }
+  .stays.swaps > li > .acts { grid-column: 2; justify-content: flex-start; }
+  .stays.swaps > li > .acts:has(> .btn) { margin-left: -12px; }
   .asks .txt { padding: 16px 18px 10px; }
 }
 @media (max-width: 1080px) { .stays:is(.own-asks, .follows) .when small { display: block; } }
@@ -63,3 +64,23 @@
   .stays.alarms > li > :is(.said, .acts):empty { display: none; }
   .stays.alarms .acts { margin-left: -12px; }
 }
+
+/* Security: cameras, the team, history */
+.stays.alarms .said small { display: block; font-size: 13.5px; color: var(--t-ink-3); }
+.stays.alarms.cams > li { grid-template-columns: 78px minmax(0, 1fr) minmax(0, 1.2fr) 140px 250px; }
+.stays.folks > li { grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr) 170px 160px; padding: 13px 0; }
+.stays.folks .desk-thumb { width: 52px; height: 52px; border-radius: 50%; }
+.log { margin: 0; padding: 0; list-style: none; }
+.log > li { display: grid; grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr); align-items: baseline; gap: 4px 18px; padding: 13px 0; border-bottom: 1px solid var(--t-line-soft); font-size: 15px; }
+.log > li:last-child { border-bottom: 0; }
+.log time { font-variant-numeric: tabular-nums; color: var(--t-ink-3); }
+.log b { overflow-wrap: anywhere; font-weight: 600; color: var(--t-ink); }
+.log > li > span:last-child { color: var(--t-ink-3); }
+@media (max-width: 1080px) {
+  .stays.alarms.cams > li { grid-template-columns: 78px minmax(0, 1fr); }
+  .stays.folks > li { grid-template-columns: 56px minmax(0, 1fr); }
+  .log > li { grid-template-columns: 52px minmax(0, 1fr); }
+  .log > li > :nth-child(n + 3) { grid-column: 2; }
+  .log > li > :empty { display: none; }
+}
+.work-pair > .work-card > .stays:is(.swaps, .follows) > li { flex: none; }

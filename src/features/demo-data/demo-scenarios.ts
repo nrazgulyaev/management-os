@@ -226,12 +226,7 @@ const SCENARIOS: DemoScenario[] = [
       { href: "/dashboard/jobs/runs", label: "Job runs" },
       { href: "/dashboard/jobs/locks", label: "Job locks" },
       { href: "/dashboard/security/auth", label: "Authentication security" },
-      {
-        href: "/dashboard/security/login-attempts",
-        label: "Login attempts",
-      },
       { href: "/dashboard/security/events", label: "Security events" },
-      { href: "/dashboard/security/mfa", label: "MFA factors" },
       { href: "/dashboard/notifications", label: "Notifications" },
     ],
     envHints: [

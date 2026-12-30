@@ -115,8 +115,8 @@ const STAGE_10_C_REDIRECTS = [
   { source: "/dashboard/rate-plans", destination: "/dashboard/bookings/rates" },
   // Security — drop the /auth/ infix that doesn't exist
   { source: "/dashboard/security/auth/events", destination: "/dashboard/security/events" },
-  { source: "/dashboard/security/auth/login-attempts", destination: "/dashboard/security/login-attempts" },
-  { source: "/dashboard/security/auth/mfa-factors", destination: "/dashboard/security/mfa" },
+  { source: "/dashboard/security/auth/login-attempts", destination: "/dashboard/security/events" },
+  { source: "/dashboard/security/auth/mfa-factors", destination: "/dashboard/security/auth" },
   { source: "/dashboard/sync", destination: "/dashboard/bookings/sync" },
   // System — operator's spec mixed /dashboard/system/* vs shipped /dashboard/jobs
   { source: "/dashboard/system/demo-walkthrough", destination: "/dashboard/demo" },
@@ -138,6 +138,9 @@ const STAGE_10_C_REDIRECTS = [
   { source: "/dashboard/owner-stays/requests", destination: "/dashboard/owner-stays" },
   { source: "/dashboard/owner-stays/policies/new", destination: "/dashboard/owner-stays/policies" },
   { source: "/dashboard/owner-stays/equivalence-groups/new", destination: "/dashboard/owner-stays/equivalence-groups" },
+  { source: "/dashboard/security/login-attempts", destination: "/dashboard/security/events" },
+  { source: "/dashboard/security/mfa", destination: "/dashboard/security/auth" },
+  { source: "/dashboard/security/cameras/new", destination: "/dashboard/security/cameras" },
   { source: "/dashboard/maintenance-intelligence/plans", destination: "/dashboard/maintenance-intelligence" },
   { source: "/dashboard/maintenance-intelligence/plans/new", destination: "/dashboard/maintenance-intelligence" },
   { source: "/dashboard/maintenance-intelligence/windows", destination: "/dashboard/maintenance-intelligence" },
