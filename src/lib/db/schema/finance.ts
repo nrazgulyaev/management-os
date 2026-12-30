@@ -164,6 +164,8 @@ export const expenseLines = pgTable(
     // the key that keeps the same sheet row from being entered twice.
     expenseSheetId: uuid("expense_sheet_id"),
     importKey: text("import_key"),
+    // Migration 0295: the purchase this cost comes from. The FK lives in SQL.
+    purchaseOrderId: uuid("purchase_order_id"),
     createdBy: uuid("created_by").references(() => appUsers.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

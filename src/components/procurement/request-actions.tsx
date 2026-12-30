@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import {
   approvePurchaseRequestAction,
   cancelPurchaseRequestAction,
-  createPurchaseOrderFromRequestAction,
   rejectPurchaseRequestAction,
   submitPurchaseRequestAction,
 } from "@/features/procurement/actions";
@@ -14,10 +13,12 @@ export function RequestActions({
   id,
   status,
   canApprove,
+  canWrite,
 }: {
   id: string;
   status: string;
   canApprove: boolean;
+  canWrite: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +37,7 @@ export function RequestActions({
 
   return (
     <div className="flex items-center gap-2 flex-wrap">
-      {status === "draft" && (
+      {status === "draft" && canWrite && (
         <Button size="sm" disabled={pending} onClick={() => run(submitPurchaseRequestAction)}>
           Ask for a yes
         </Button>
@@ -51,12 +52,7 @@ export function RequestActions({
           </Button>
         </>
       )}
-      {status === "approved" && (
-        <Button size="sm" disabled={pending} onClick={() => run(createPurchaseOrderFromRequestAction)}>
-          Make an order
-        </Button>
-      )}
-      {!["ordered", "cancelled", "rejected"].includes(status) && (
+      {canWrite && !["ordered", "cancelled", "rejected"].includes(status) && (
         <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(cancelPurchaseRequestAction)}>
           Cancel request
         </Button>

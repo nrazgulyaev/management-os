@@ -53,11 +53,12 @@ export function sumByCurrency(rows: { minor: bigint | null; currency: string | n
 
 const items = (n: number) => n > 0 && `${n} ${n === 1 ? "item" : "items"}`;
 
-export function OrderRow({ order, today }: { order: PurchaseOrderRow; today: string }) {
+export function OrderRow({ order, today, needsYes = false }: { order: PurchaseOrderRow; today: string; needsYes?: boolean }) {
   const late = orderLate(order, today);
-  const state = orderState(order.status);
+  const unpaid = order.status === "received" && order.paidMinor === null;
+  const state = needsYes ? { label: "Needs a yes", tone: "warn" as Tone } : unpaid ? { label: "To pay", tone: "warn" as Tone } : order.paidMinor !== null && order.status === "received" ? { label: "Paid", tone: "quiet" as Tone } : orderState(order.status);
   return (
-    <li data-past={!orderOpen(order.status) || undefined}>
+    <li data-past={(!orderOpen(order.status) && !unpaid) || undefined}>
       <DateTile iso={order.expectedDelivery ?? baliDate(new Date(order.createdAt))} tone={late ? "danger" : undefined} />
       <div className="who">
         <Link href={`/dashboard/procurement/orders/${order.id}`}>{order.supplierName ?? "No supplier yet"}</Link>
@@ -71,10 +72,10 @@ export function OrderRow({ order, today }: { order: PurchaseOrderRow; today: str
               ? `${late ? "Was due" : "Due"} ${stayDay(order.expectedDelivery)}`
               : "No delivery date"}
         </b>
-        <small>created {stayDay(baliDate(new Date(order.createdAt)))}</small>
+        <small>{order.paidMinor !== null ? `paid${order.hasReceipt ? "" : ", no receipt"}` : `created ${stayDay(baliDate(new Date(order.createdAt)))}`}</small>
       </div>
       <StateDot tone={late ? "danger" : state.tone}>{late ? "Late" : state.label}</StateDot>
-      <div className="sum">{purchaseSum(order.totalMinor, order.currency)}</div>
+      <div className="sum">{purchaseSum(order.paidMinor ?? order.totalMinor, order.currency)}</div>
     </li>
   );
 }
@@ -98,5 +99,41 @@ export function RequestRow({ request, today }: { request: PurchaseRequestRow; to
       <StateDot tone={state.tone}>{state.label}</StateDot>
       <div className="sum">{purchaseSum(request.totalEstimatedMinor, request.currency)}</div>
     </li>
+  );
+}
+
+/** "V-01 × 6, V-02 × 6": who gets how many. */
+export const forVillas = (split: { code: string; quantity: number }[]) => split.map((x) => `${x.code}\u00a0×\u00a0${x.quantity.toLocaleString("en-GB")}`).join(", ");
+
+const STEP = {
+  asked: ["Asked for", ""],
+  approved: ["Approved", "needs a yes"],
+  ordered: ["Ordered", "not ordered yet"],
+  arrived: ["Arrived", "not here yet"],
+  paid: ["Paid", "not paid yet"],
+} as const;
+
+/** Who did each step and when, so a purchase can always be traced to people. */
+export function Trail({ steps }: { steps: { step: keyof typeof STEP; who: string | null; at: string | null }[] }) {
+  return (
+    <ol className="trail" aria-label="Who did what">
+      {steps.map(({ step, who, at }) => {
+        // A later step that has happened means this one was not needed: a small purchase has no approval.
+        const passed = at === null && step === "approved" && steps.some((s) => s.step === "ordered" && s.at !== null);
+        return (
+          <li key={step} data-on={at !== null || passed || undefined}>
+            <b>{STEP[step][0]}</b>
+            {at !== null ? (
+              <>
+                <span>{who ?? (step === "approved" ? "Within the limit" : "")}</span>
+                {at && <small>{stayDay(at.length === 10 ? at : baliDate(new Date(at)))}</small>}
+              </>
+            ) : (
+              <span>{passed ? "Not needed" : STEP[step][1]}</span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
