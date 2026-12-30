@@ -108,7 +108,7 @@ export const dashboardNav: NavGroup[] = [
       { href: "/dashboard/guest-stays/security", label: "Security" },
       { href: "/dashboard/guest-stays/security/events", label: "Security events" },
       { href: "/dashboard/guest-stays/security/verifications", label: "Verifications" },
-      { href: "/dashboard/villa-guides/wifi/migrate", label: "Wi-Fi migration" },
+      { href: "/dashboard/villa-guides/security/wifi-migration", label: "Wi-Fi passwords" },
       // Mega-Sprint Phase 10 merged the guest-ai / guest-services /
       // guest-journey hubs into a single apex at /dashboard/concierge.
       // Drill-downs (sessions, handoffs, SLA, storage) stay reachable
@@ -201,7 +201,6 @@ export const dashboardNav: NavGroup[] = [
       { href: "/dashboard/owner-intelligence/health", label: "Health reports" },
       { href: "/dashboard/owner-intelligence/reviews", label: "Reviews" },
       { href: "/dashboard/owner-intelligence/preferences", label: "Preferences" },
-      { href: "/dashboard/owner-intelligence/rebuild", label: "Rebuild events" },
       { href: "/dashboard/owner-intelligence/bookings", label: "Booking projection" },
       { href: "/dashboard/owner-intelligence/revenue", label: "Revenue source mix" },
     ],

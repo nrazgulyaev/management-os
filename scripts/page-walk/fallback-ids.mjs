@@ -36,7 +36,6 @@ export const ID_SOURCES = {
   "/dashboard/service-fulfilment/vendors/[id]": ["service_vendors", "id"],
   "/dashboard/settings/support/[threadId]": ["support_threads", "id"],
   "/dashboard/utilities/accounts/[id]": ["utility_accounts", "id"],
-  "/dashboard/villa-guides/wifi/[id]": ["villa_wifi_credentials", "id"],
   "/development-os/agent-digests/[id]": ["executive_digests", "id"],
   ...Object.fromEntries(["executive-business", "marketing-assistant", "procurement-analyst", "qs-cost-analyst", "tax-assistant", "weekly-plan"]
     .map((a) => [`/development-os/ai-agents/${a}/outputs/[code]`, ["agent_outputs", "output_code"]])),

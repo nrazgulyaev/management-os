@@ -1,153 +1,118 @@
-import { showDate } from "@/lib/display";
 import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { listOwnerBookingSummariesForOrg } from "@/features/owner-bookings/services";
-import {
-  publicStatusLabel,
-  type OwnerBookingPublicStatus,
-} from "@/features/owner-bookings/calendar-pure";
-import { formatMoneyMinor } from "@/lib/money";
-import {
-  RebuildAllProjectionsButton,
-  RebuildBookingProjectionButton,
-  RebuildDirectRequestProjectionButton,
-} from "@/components/owner-bookings/projection-buttons";
-import { requireCabinetAccess } from "@/features/keystone/access";
+import { StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { ChannelName } from "@/components/channels/channel-mark";
+import { PickLink } from "@/components/finance/pick-link";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { UpdateCabinetsButton } from "@/components/owner-intelligence/insight-buttons";
+import { SEEN, fromPlatform, seenSum, sourceName } from "@/components/owner-intelligence/seen";
+import { requireCabinetAccess } from "@/features/keystone/access";
+import { listOwnerBookingSummariesForOrg } from "@/features/owner-bookings/services";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { listOwners } from "@/features/owners/services";
+import { baliDate, stayDay } from "@/lib/stay-dates";
 
 export const metadata = { title: "Bookings as owners see them" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONES: Record<
-  OwnerBookingPublicStatus,
-  "soft" | "info" | "warn" | "ok" | "danger" | "gold"
-> = {
-  inquiry: "soft",
-  under_review: "info",
-  deposit_pending: "warn",
-  confirmed: "info",
-  in_house: "ok",
-  completed: "ok",
-  cancelled: "soft",
-  expired: "soft",
-  blocked: "soft",
-  maintenance: "warn",
-  owner_stay: "gold",
-};
+const PAGE = "/dashboard/owner-intelligence/bookings";
+const SHOWN = 40;
 
-export default async function AdminOwnerBookingProjectionPage() {
+export default async function BookingsOwnersSeePage({ searchParams }: { searchParams: Promise<{ owner?: string; when?: string; all?: string }> }) {
   const { allowed } = await requireCabinetAccess("owners");
-  if (!allowed) return <CabinetGate cabinet="Owner intelligence" />;
-  const summaries = await listOwnerBookingSummariesForOrg();
-  const recent = summaries.slice(0, 200);
+  if (!allowed) return <CabinetGate cabinet="Owner insights" />;
+  const sp = await searchParams;
+  const [every, owners] = await Promise.all([listOwnerBookingSummariesForOrg(), listOwners()]);
+  const owner = owners.find((o) => o.id === sp.owner);
+  const past = sp.when === "past";
+  const today = baliDate();
+  const mine = owner ? every.filter((s) => s.ownerId === owner.id) : every;
+  const ahead = mine.filter((s) => s.checkOut >= today).sort((a, b) => a.checkIn.localeCompare(b.checkIn));
+  const over = mine.filter((s) => s.checkOut < today).sort((a, b) => b.checkIn.localeCompare(a.checkIn));
+  const rows = past ? over : ahead;
+  const shown = sp.all === "1" ? rows : rows.slice(0, SHOWN);
+  const photos = await getVillaHeroUrls([...new Set(shown.flatMap((s) => (s.villaId ? [s.villaId] : [])))]).catch((): Record<string, string> => ({}));
+  const nameOf = new Map(owners.map((o) => [o.id, o.displayName]));
+
+  const href = (part: { owner?: string; when?: string; all?: string }) => {
+    const q = new URLSearchParams();
+    const next = { owner: owner?.id, when: past ? "past" : undefined, ...part };
+    for (const [k, v] of Object.entries(next)) if (v) q.set(k, v);
+    return q.size ? `${PAGE}?${q}` : PAGE;
+  };
+  const withBookings = owners.filter((o) => every.some((s) => s.ownerId === o.id));
+
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/owner-intelligence">Owner intelligence</Link>{" "}
-            / <span>Bookings shown to owners</span>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/owner-intelligence", label: "Owner insights" }}
+        title="Bookings as owners see them"
+        lead="The same list owners read in their cabinet. After you correct a booking or a payment, press the button so they see it too."
+        actions={<UpdateCabinetsButton />}
+      />
+      {every.length === 0 ? (
+        <WorkEmpty photo="villa-pool" title="Owners see no bookings yet">
+          Link villas to their owners, then press &ldquo;Update what owners see&rdquo;. Bookings of those villas appear here and in the owner&rsquo;s cabinet.
+        </WorkEmpty>
+      ) : (
+        <>
+          <div className="see-tools">
+            <nav className="work-seg" aria-label="Which bookings">
+              <Link href={href({ when: undefined })} aria-current={!past ? "page" : undefined}>
+                Now and next, {ahead.length}
+              </Link>
+              <Link href={href({ when: "past" })} aria-current={past ? "page" : undefined}>
+                Past, {over.length}
+              </Link>
+            </nav>
+            {withBookings.length > 1 && (
+              <PickLink
+                label="Owner"
+                value={owner?.id ?? ""}
+                options={[{ value: "", label: "All owners", href: href({ owner: undefined }) }, ...withBookings.map((o) => ({ value: o.id, label: o.displayName, href: href({ owner: o.id }) }))]}
+              />
+            )}
           </div>
-          <h1>Bookings as owners see them</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            What owners see in bookings, calendar and revenue. Rebuild after correcting a booking or a payment.
-          </p>
-        </div>
-        <div className="actions">
-          <RebuildAllProjectionsButton />
-        </div>
-      </div>
-      <div>
-        <h2 className="section-title">
-          {summaries.length} bookings, latest check-in first. The linked statement shows once it is issued.
-        </h2>
-        <Card padding="none" overflowHidden>
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Owner / villa</th>
-                <th scope="col">Source</th>
-                <th scope="col">Status</th>
-                <th scope="col">Dates</th>
-                <th scope="col" className="num">Revenue</th>
-                <th scope="col">Statement</th>
-                <th scope="col">Updated</th>
-                <th scope="col">Rebuild</th>
-                <th scope="col"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {recent.map((s) => (
-                <tr key={s.id}>
-                  <td>
-                    <div className="row-title">
-                      {s.villaName ?? s.villaCode ?? "—"}
-                    </div>
-                    <div className="text-[11px] text-ink-tertiary">
-                      Owner {s.ownerId.slice(0, 8)}…
-                    </div>
-                  </td>
-                  <td className="text-xs">{s.ownerLabel}</td>
-                  <td>
-                    <HandoffBadge tone={STATUS_TONES[s.publicStatus]}>
-                      {publicStatusLabel(s.publicStatus)}
-                    </HandoffBadge>
-                  </td>
-                  <td className="mono text-xs">
-                    {showDate(s.checkIn)} → {showDate(s.checkOut)}
-                  </td>
-                  <td className="num mono text-xs">
-                    {s.revenuePosted && s.ownerRevenueMinor !== null && s.currency
-                      ? formatMoneyMinor(s.ownerRevenueMinor, s.currency)
-                      : s.totalAmountMinor !== null && s.currency
-                        ? `${formatMoneyMinor(s.totalAmountMinor, s.currency)} (est)`
-                        : "—"}
-                  </td>
-                  <td className="text-xs">
-                    {s.statementHref ? (
-                      <Link
-                        href={s.statementHref}
-                        className="text-ink hover:underline underline-offset-4"
-                      >
-                        Open
-                      </Link>
-                    ) : s.revenuePosted ? (
-                      <span className="text-info">Posted</span>
-                    ) : (
-                      <span className="text-ink-tertiary">—</span>
-                    )}
-                  </td>
-                  <td className="text-[11px] text-ink-tertiary">
-                    {s.sourceUpdatedAt
-                      ? showDate(new Date(s.sourceUpdatedAt)
-                          )
-                      : "—"}
-                  </td>
-                  <td>
-                    {s.bookingId ? (
-                      <RebuildBookingProjectionButton bookingId={s.bookingId} />
-                    ) : s.directBookingRequestId ? (
-                      <RebuildDirectRequestProjectionButton
-                        requestId={s.directBookingRequestId}
-                      />
-                    ) : (
-                      <span className="text-[11px] text-ink-tertiary">—</span>
-                    )}
-                  </td>
-                  <td className="text-right">
-                    <Link
-                      href={`/dashboard/owner-intelligence/bookings/${s.id}`}
-                      className="text-xs text-ink hover:underline underline-offset-4"
-                    >
-                      Open
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      </div>
+          <WorkCard title={past ? "Past" : "Now and next"} count={rows.length}>
+            {rows.length === 0 ? (
+              <p className="case-none">{past ? "No finished bookings yet." : "Nothing is booked ahead."}</p>
+            ) : (
+              <ul className="stays seen">
+                {shown.map((s) => {
+                  const state = SEEN[s.publicStatus];
+                  const sum = seenSum(s);
+                  return (
+                    <li key={s.id}>
+                      <VillaThumb url={s.villaId ? photos[s.villaId] : undefined} code={s.villaCode} />
+                      <div className="who">
+                        <Link href={`${PAGE}/${s.id}`}>{s.villaName ?? s.villaCode ?? "Villa"}</Link>
+                        <small>{[s.guestLabel, nameOf.get(s.ownerId) && `owner ${nameOf.get(s.ownerId)}`].filter(Boolean).join(", ")}</small>
+                      </div>
+                      <span className="when">
+                        {stayDay(s.checkIn)} to {stayDay(s.checkOut)}
+                        <small>{fromPlatform(s) ? <ChannelName name={sourceName(s)} /> : sourceName(s)}</small>
+                      </span>
+                      <span className="sum">
+                        {sum && (
+                          <>
+                            {sum.value}
+                            <small>{sum.note}</small>
+                          </>
+                        )}
+                      </span>
+                      <StateDot tone={state.tone}>{state.words}</StateDot>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {rows.length > shown.length && (
+              <p className="case-none">
+                <Link href={href({ all: "1" })}>Show all {rows.length}</Link>
+              </p>
+            )}
+          </WorkCard>
+        </>
+      )}
     </div>
   );
 }

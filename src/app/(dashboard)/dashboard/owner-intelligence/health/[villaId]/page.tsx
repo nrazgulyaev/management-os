@@ -1,168 +1,150 @@
-import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
-import {
-  computeVillaHealth,
-  listOwnerVillaHealthSnapshots,
-} from "@/features/owner-intelligence/health-services";
-import { requireOrgId } from "@/features/auth/require-org";
-import { GenerateVillaSnapshotForm } from "@/components/owner-intelligence/snapshot-buttons";
-import { requireCabinetAccess } from "@/features/keystone/access";
+import { StateDot, WorkCard } from "@/components/dashboard/work-page";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { byVillaAndMonth, conditionOf, monthWord, scoreOf } from "@/components/owner-intelligence/condition";
+import { CheckVillaButton } from "@/components/owner-intelligence/insight-buttons";
+import { ValueLine } from "@/components/portal/portal-blocks";
+import { requireOrgId } from "@/features/auth/require-org";
+import { requireCabinetAccess } from "@/features/keystone/access";
+import { HEALTH_WEIGHTS } from "@/features/owner-intelligence/health-pure";
+import { computeVillaHealth, listOwnerVillaHealthSnapshots } from "@/features/owner-intelligence/health-services";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { listVillas } from "@/features/villas/services";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { baliDate, stayDay, stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Villa health detail" };
+export const metadata = { title: "How the villa is doing" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONES: Record<
-  string,
-  "soft" | "info" | "warn" | "ok" | "danger"
-> = {
-  excellent: "ok",
-  good: "info",
-  watch: "warn",
-  attention: "danger",
-  unknown: "soft",
-};
+const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
-export default async function HealthDetailPage({
-  params,
-}: {
-  params: Promise<{ villaId: string }>;
-}) {
+export default async function VillaScorePage({ params }: { params: Promise<{ villaId: string }> }) {
   const { allowed } = await requireCabinetAccess("owners");
-  if (!allowed) return <CabinetGate cabinet="Owner intelligence" />;
+  if (!allowed) return <CabinetGate cabinet="Owner insights" />;
   const { villaId } = await params;
   notFoundUnlessUuid(villaId);
-  const snapshots = await listOwnerVillaHealthSnapshots({
-    villaId,
-    organizationId: await requireOrgId(),
-  });
-  const today = new Date();
-  const periodEnd = formatISODate(today);
-  const periodStart = formatISODate(
-    new Date(today.getFullYear(), today.getMonth(), 1),
-  );
-  const computed = await computeVillaHealth(
-    villaId,
-    periodStart,
-    periodEnd,
-    await requireOrgId(),
-  );
-  if (!computed) notFound();
+  const organizationId = await requireOrgId();
+  const periodEnd = baliDate();
+  const periodStart = `${periodEnd.slice(0, 7)}-01`;
+  const [snapshots, now, villas, photos] = await Promise.all([
+    listOwnerVillaHealthSnapshots({ villaId, organizationId }),
+    computeVillaHealth(villaId, periodStart, periodEnd, organizationId),
+    listVillas(),
+    getVillaHeroUrls([villaId]).catch((): Record<string, string> => ({})),
+  ]);
+  if (!now) notFound();
+  const villa = villas.find((v) => v.id === villaId);
+  const { inputs: is, outcome } = now;
+  const score = Math.round(outcome.score);
+  const state = conditionOf(outcome.status);
+  const months = [...(byVillaAndMonth(snapshots).get(villaId) ?? new Map())].sort(([a], [b]) => a.localeCompare(b)).slice(-8);
+  const saved = snapshots.find((s) => String(s.periodStart).startsWith(periodEnd.slice(0, 7)));
+  const photo = photos[villaId];
+  const lost = Math.min(20, Math.max(0, is.negativeReviewCount) * 4);
+
+  const parts = [
+    { key: "occupancy", label: "Nights booked", said: is.availableNights > 0 ? `${is.bookedNights} of ${is.availableNights} nights so far` : "The month has just begun" },
+    {
+      key: "reviews",
+      label: "Guest reviews",
+      said: is.averageReviewRating === null ? "No reviews this month, so half of the points" : `${is.averageReviewRating.toFixed(1)} on average${is.negativeReviewCount > 0 ? `, ${many(is.negativeReviewCount, "unhappy guest")}` : ""}`,
+    },
+    { key: "maintenance", label: "Repairs", said: is.maintenanceTicketsOpen > 0 ? `${many(is.maintenanceTicketsOpen, "repair")} open` : is.maintenanceTicketsCompleted > 0 ? `${many(is.maintenanceTicketsCompleted, "repair")} finished, none open` : "Nothing is broken" },
+    { key: "preventive", label: "Planned care", said: is.preventiveTasksDue > 0 ? `${many(is.preventiveTasksDue, "job")} due this month` : "Nothing is waiting" },
+    { key: "utilities", label: "Warnings", said: is.utilityRiskCount > 0 ? `${many(is.utilityRiskCount, "open warning")} about bills or equipment` : "No open warnings" },
+  ] as const;
+
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/owner-intelligence">Owner intelligence</Link>{" "}
-            /{" "}
-            <Link href="/dashboard/owner-intelligence/health">
-              Health snapshots
-            </Link>{" "}
-            / <span>{computed.villaName ?? villaId.slice(0, 8)}</span>
+    <div className="work case-page">
+      <nav className="case-crumb" aria-label="Where you are">
+        <Link href="/dashboard/owner-intelligence">Owner insights</Link>
+        <Link href="/dashboard/owner-intelligence/health">Villas by month</Link>
+        <span>{villa?.unitCode ?? now.villaName}</span>
+      </nav>
+      <section className="case">
+        <div className="shot" style={photo ? { backgroundImage: `url(${JSON.stringify(photo)})` } : undefined}>
+          <div className="glass">
+            <b>{villa?.unitCode ?? now.villaName}</b>
+            <span>{villa?.projectName}</span>
           </div>
-          <h1>Villa {computed.villaName ?? villaId.slice(0, 8)}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Live computation for {periodStart} → {periodEnd}. Snapshots store
-            the same numbers and are what the owner sees.
-          </p>
         </div>
-        <div className="actions">
-          <HandoffBadge tone={STATUS_TONES[computed.outcome.status] ?? "soft"}>
-            {humanize(computed.outcome.status)} · {Math.round(computed.outcome.score)}
-            /100
-          </HandoffBadge>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi
-          label="Booked nights"
-          value={String(computed.inputs.bookedNights)}
-          sub={`of ${computed.inputs.availableNights} available`}
-        />
-        <Kpi
-          label="Owner stay nights"
-          value={String(computed.inputs.ownerStayNights)}
-        />
-        <Kpi
-          label="Maintenance blocked"
-          value={String(computed.inputs.maintenanceBlockedNights)}
-        />
-        <Kpi
-          label="Open tickets"
-          value={String(computed.inputs.maintenanceTicketsOpen)}
-          tone={computed.inputs.maintenanceTicketsOpen > 0 ? "accent" : undefined}
-        />
-      </div>
-      <div>
-        <h2 className="section-title">Run</h2>
-        <Card padding="default">
-          <GenerateVillaSnapshotForm
-            villaId={villaId}
-            periodStart={periodStart}
-            periodEnd={periodEnd}
-          />
-          <p className="text-[11px] text-ink-tertiary mt-2">
-            Running it again replaces the figures of the same period.
-          </p>
-        </Card>
-      </div>
-      <div>
-        <h2 className="section-title">
-          History · {snapshots.length} snapshots stored
-        </h2>
-        {snapshots.length === 0 ? (
-          <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-            No snapshots yet. Use the recompute button above.
-          </p>
-        ) : (
-          <ol className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft text-sm">
-            {snapshots.map((s) => (
-              <li
-                key={s.id}
-                className="px-4 py-3 flex items-center justify-between"
-              >
-                <span className="font-mono tabular-nums text-xs">
-                  {showDate(s.periodStart)} → {showDate(s.periodEnd)}
+        <div className="body">
+          <div className="top">
+            <div>
+              <h1>{now.villaName ?? "Villa"}</h1>
+              <p>
+                <StateDot tone={state.tone}>{state.words}</StateDot>
+                <span>
+                  {stayDay(periodStart)} to {stayDay(periodEnd)}
                 </span>
-                <span className="flex items-center gap-2">
-                  <HandoffBadge tone={STATUS_TONES[s.healthStatus] ?? "soft"}>
-                    {humanize(s.healthStatus)}
-                  </HandoffBadge>
-                  <span className="font-mono tabular-nums">
-                    {s.healthScore !== null
-                      ? Number(s.healthScore).toFixed(0)
-                      : "—"}
-                    /100
+              </p>
+            </div>
+            <div className="sum">
+              <b>{score} of 100</b>
+              <span data-due={state.tone === "danger" || undefined}>{saved ? `The owner sees ${scoreOf(saved) ?? "no score"}` : "The owner has no score for this month"}</span>
+            </div>
+          </div>
+          <dl className="case-facts">
+            <div>
+              <dt>Guests</dt>
+              <dd>{many(is.bookedNights, "night")}</dd>
+            </div>
+            <div>
+              <dt>The owner stayed</dt>
+              <dd>{many(is.ownerStayNights, "night")}</dd>
+            </div>
+            <div>
+              <dt>Closed for repairs</dt>
+              <dd>{many(is.maintenanceBlockedNights, "night")}</dd>
+            </div>
+            <div>
+              <dt>Last saved</dt>
+              <dd>{saved ? stayMoment(saved.generatedAt) : "Not this month"}</dd>
+            </div>
+          </dl>
+          <div className="acts">
+            <CheckVillaButton villaId={villaId} periodStart={periodStart} periodEnd={periodEnd} />
+            <Link href={`/dashboard/villas/${villaId}`} className="btn">
+              Open the villa
+            </Link>
+            <Link href={`/dashboard/owner-intelligence/reviews?villa=${villaId}`} className="btn">
+              Its reviews
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <div className="work-pair" data-single={months.length < 2 || undefined}>
+        <WorkCard title="What the score is made of">
+          <ul className="score-parts">
+            {parts.map((p) => {
+              const most = HEALTH_WEIGHTS[p.key];
+              const got = Math.round(outcome.components[p.key] * most);
+              return (
+                <li key={p.key} data-low={outcome.components[p.key] < 0.5 || undefined}>
+                  <div>
+                    <b>{p.label}</b>
+                    <small>{p.said}</small>
+                  </div>
+                  <span>
+                    <b>{got}</b> of {most}
                   </span>
-                </span>
-              </li>
-            ))}
-          </ol>
+                  <i aria-hidden>
+                    <u style={{ width: `${outcome.components[p.key] * 100}%` }} />
+                  </i>
+                </li>
+              );
+            })}
+          </ul>
+          {lost > 0 && <p className="case-none">Minus {lost} for unhappy guests.</p>}
+        </WorkCard>
+        {months.length > 1 && (
+          <WorkCard title="Score by month" note="As the owner saw it">
+            <ValueLine label="Score by month" points={months.map(([m, s]) => ({ label: monthWord(m), value: scoreOf(s) ?? 0, display: String(scoreOf(s) ?? "?") }))} />
+          </WorkCard>
         )}
       </div>
-      <div>
-        <h2 className="section-title">What changed this month</h2>
-        <Card padding="default">
-          <ul className="list-disc list-inside text-sm space-y-1">
-            {computed.explanation.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-        </Card>
-      </div>
-      <Link
-        href="/dashboard/owner-intelligence/health"
-        className="text-xs text-ink hover:underline underline-offset-4"
-      >
-        All snapshots
-      </Link>
     </div>
   );
-}
-
-function formatISODate(d: Date): string {
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }

@@ -75,8 +75,9 @@ test("Wi-Fi: archive + restore mounted; archived network never revealed to guest
   const actions = read("src/features/villa-guides/actions.ts");
   assert.match(actions, /export async function archiveWifiCredentialAction/);
   assert.match(actions, /export async function restoreWifiCredentialAction/);
-  const page = read("src/app/(dashboard)/dashboard/villa-guides/wifi/[id]/page.tsx");
-  assert.match(page, /<ArchiveButton/);
+  const page = read("src/app/(dashboard)/dashboard/villa-guides/wifi/page.tsx");
+  assert.match(page, /<RemoveButton kind="wifi"/);
+  assert.match(page, /<RestoreWifiButton/);
   assert.match(read("src/features/guest-stays/reveal.ts"), /row\.status !== "active"/);
 });
 

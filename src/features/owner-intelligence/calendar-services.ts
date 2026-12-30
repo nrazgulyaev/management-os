@@ -388,7 +388,13 @@ export async function listOwnerCalendarRowsForOrg(args: {
   to: string;
 }): Promise<OwnerCalendarRow[]> {
   const villas = await listOwnerVillasForOrg();
-  return buildCalendarRows(villas, args.from, args.to);
+  // Each owner's own choice of what to see; owners with the same choice are read together.
+  const ownerIds = [...new Set(villas.map((v) => v.ownerId))];
+  const choices = new Map(await Promise.all(ownerIds.map(async (id) => [id, JSON.stringify(preferenceShape(await getOwnerCalendarPreferences(id)))] as const)));
+  const groups = [...new Set(choices.values())].map((c) => villas.filter((v) => choices.get(v.ownerId) === c));
+  const rows = (await Promise.all(groups.map((g) => buildCalendarRows(g, args.from, args.to)))).flat();
+  const place = new Map(villas.map((v, i) => [v.villaId, i]));
+  return rows.sort((a, b) => place.get(a.villa.villaId)! - place.get(b.villa.villaId)!);
 }
 
 async function buildCalendarRows(

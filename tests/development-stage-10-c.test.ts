@@ -60,7 +60,7 @@ const REDIRECT_MAP: Record<string, string> = {
   "/dashboard/operations/command-center": "/dashboard/operations",
   "/dashboard/owner-intelligence/booking-projection": "/dashboard/owner-intelligence/bookings",
   "/dashboard/owner-intelligence/health-reports": "/dashboard/owner-intelligence/health",
-  "/dashboard/owner-intelligence/rebuild-events": "/dashboard/owner-intelligence/rebuild",
+  "/dashboard/owner-intelligence/rebuild-events": "/dashboard/owner-intelligence/bookings",
   "/dashboard/owner-intelligence/revenue-source-mix": "/dashboard/owner-intelligence/revenue",
   "/dashboard/pricing/quote-tester": "/dashboard/pricing/quote",
   "/dashboard/rate-plans": "/dashboard/bookings/rates",

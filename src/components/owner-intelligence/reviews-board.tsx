@@ -1,16 +1,20 @@
-import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { listAdminReviews, getRatingsByVilla, type AdminReviewView } from "@/features/owner-intelligence/reviews-services";
-import { replyBlock } from "@/features/owner-intelligence/review-reply";
-import { listVillas } from "@/features/villas/services";
-import { baliDate } from "@/features/availability/villa-availability";
-import { hasPermission, type CurrentUserContext } from "@/features/auth/permissions";
-import { safeQuery } from "@/lib/development/safe-query";
-import { isPlatformChannel, PLATFORM_CHANNELS } from "@/lib/db/schema/messaging";
 import { ToolSwitch } from "@/components/calendar/tool-switch";
-import { HideReviewButton, PublishReviewButton } from "./snapshot-buttons";
-import { ManualReviewAddButton } from "./manual-review-add-button";
+import { ChannelMark } from "@/components/channels/channel-mark";
+import { FigureStrip, StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead, type Tone } from "@/components/dashboard/work-page";
+import { PickLink } from "@/components/finance/pick-link";
+import { hasPermission, type CurrentUserContext } from "@/features/auth/permissions";
+import { baliDate } from "@/features/availability/villa-availability";
+import { replyBlock } from "@/features/owner-intelligence/review-reply";
+import { getRatingsByVilla, listAdminReviews, type AdminReviewView } from "@/features/owner-intelligence/reviews-services";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { listVillas } from "@/features/villas/services";
+import { isPlatformChannel, PLATFORM_CHANNELS } from "@/lib/db/schema/messaging";
+import { safeQuery } from "@/lib/development/safe-query";
+import { stayDay } from "@/lib/stay-dates";
+import { AddReviewButton } from "./add-review";
+import { monthWord } from "./condition";
+import { OwnerSeesReview } from "./insight-buttons";
 import { ReviewReplyForm } from "./review-reply-form";
 
 const BASE = "/dashboard/owner-intelligence/reviews";
@@ -23,14 +27,17 @@ const SOURCE_NAMES: Record<string, string> = {
   vrbo: "Vrbo",
   hotels_com: "Hotels.com",
   google: "Google",
-  direct: "Direct",
-  manual: "Added by hand",
-  internal_survey: "Survey",
+  direct: "Direct booking",
+  manual: "Told us in person",
+  internal_survey: "Our own survey",
 };
 const CATEGORY_NAMES: Record<string, string> = { clean: "Cleanliness", cleanliness: "Cleanliness", checkin: "Check-in", accuracy: "Accuracy", communication: "Communication", location: "Location", value: "Value" };
+const STATUS: Record<string, { tone: Tone; words: string }> = { draft: { tone: "quiet", words: "Draft" }, hidden: { tone: "quiet", words: "Hidden" }, flagged: { tone: "danger", words: "Needs a look" } };
 const nameOf = (c: string) => CATEGORY_NAMES[c] ?? c.replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase());
 const num = (n: number) => String(Math.round(n * 10) / 10);
-const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" });
+const unhappy = (r: AdminReviewView) => r.sentiment === "negative" || (r.rating ?? 5) < 3.5;
+/** The same colours as the score of a villa. */
+const shade = (rating: number) => (rating >= 4.7 ? "excellent" : rating >= 4.2 ? "good" : rating >= 3.5 ? "watch" : "attention");
 
 export interface ReviewFilters {
   status?: string;
@@ -39,16 +46,19 @@ export interface ReviewFilters {
   unanswered?: string;
 }
 
-export async function ReviewsBoard({ organizationId, ctx, filters }: { organizationId: string; ctx: CurrentUserContext; filters: ReviewFilters }) {
+/** `answers`: platform reviews can be answered from here (the guest inbox is switched on). */
+export async function ReviewsBoard({ organizationId, ctx, filters, answers }: { organizationId: string; ctx: CurrentUserContext; filters: ReviewFilters; answers: boolean }) {
   const status = (["draft", "published", "hidden", "flagged"] as const).find((s) => s === filters.status);
   const villaId = /^[0-9a-f-]{36}$/i.test(filters.villa ?? "") ? filters.villa : undefined;
   const source = filters.source && SOURCE_NAMES[filters.source] ? filters.source : undefined;
-  const unanswered = filters.unanswered === "1";
+  const unanswered = answers && filters.unanswered === "1";
+  const filtered = Boolean(villaId || source || status || unanswered);
   const [reviews, ratings, villaList] = await Promise.all([
     safeQuery("reviews.list", listAdminReviews({ status, source, villaId, unanswered, limit: 100 }), null),
     safeQuery("reviews.ratings", getRatingsByVilla(baliDate()), null),
     safeQuery("reviews.villas", listVillas(), []),
   ]);
+  const photos = await getVillaHeroUrls(villaList.map((v) => v.id)).catch((): Record<string, string> => ({}));
   // One answer per villa and kind of review, not one query per card.
   const blocks = new Map<string, Promise<string | null>>();
   const blockOf = (r: AdminReviewView) => {
@@ -56,190 +66,217 @@ export async function ReviewsBoard({ organizationId, ctx, filters }: { organizat
     if (!blocks.has(key)) blocks.set(key, replyBlock(organizationId, r));
     return blocks.get(key)!;
   };
-  const cards = await Promise.all((reviews ?? []).map(async (r) => ({ r, blocked: r.transportAccountId ? await blockOf(r) : null })));
-  const villaOptions = villaList.map((v) => ({ id: v.id, label: v.name ? `${v.unitCode} · ${v.name} (${v.projectName})` : `${v.unitCode} (${v.projectName})` }));
+  const cards = await Promise.all((reviews ?? []).map(async (r) => ({ r, blocked: answers && r.transportAccountId ? await blockOf(r) : null })));
+  const villas = villaList.map((v) => ({ id: v.id, label: v.name ? `${v.unitCode}, ${v.name}` : `${v.unitCode}, ${v.projectName}` }));
+  const villaById = new Map(villaList.map((v) => [v.id, v]));
   const canPublish = hasPermission(ctx, "guest_review.manage");
   const canDraft = hasPermission(ctx, "guest_review.write");
 
+  const href = (part: ReviewFilters) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries({ villa: villaId, source, status, unanswered: unanswered ? "1" : undefined, ...part })) if (v) q.set(k, v);
+    return q.size ? `${BASE}?${q}` : BASE;
+  };
+
+  const rated = ratings?.villas ?? [];
+  const total = rated.reduce((n, v) => n + v.total.count, 0);
+  const average = total ? rated.reduce((n, v) => n + v.total.average * v.total.count, 0) / total : null;
+  const best = [...rated].sort((a, b) => b.total.average - a.total.average || b.total.count - a.total.count)[0];
+  const worst = [...rated].sort((a, b) => a.total.average - b.total.average || b.total.count - a.total.count)[0];
+  const waiting = (reviews ?? []).filter((r) => r.transportAccountId && !r.responseText && r.replyStatus !== "sent").length;
+  const nobody = reviews?.length === 0 && !filtered && rated.length === 0;
+
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/owner-intelligence">Owner intelligence</Link> / <span>Reviews</span>
-          </div>
-          <h1>Guest reviews</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">Answer platform reviews and choose which reviews owners see. A reply is public on the platform.</p>
-        </div>
-        <div className="actions">
-          <ManualReviewAddButton villas={villaOptions} />
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/owner-intelligence", label: "Owner insights" }}
+        title="Guest reviews"
+        lead={answers ? "Answer guests and choose which reviews owners see. An answer is public on the platform." : "Choose which reviews owners see in their cabinet."}
+        actions={canDraft && villas.length > 0 && <AddReviewButton villas={villas} />}
+      />
 
-      <section>
-        <h2 className="section-title">Rating by villa, out of 5 (number of reviews)</h2>
-        <Card padding="none" overflowHidden>
-          {!ratings || ratings.villas.length === 0 ? (
-            <p className="p-4 text-sm text-ink-3">{ratings ? "No rated reviews in the last six months." : "Ratings could not be loaded. Refresh the page."}</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th scope="col">Villa</th>
-                    {ratings.months.map((m) => (
-                      <th scope="col" className="num" key={m}>
-                        {monthName(m)}
-                      </th>
-                    ))}
-                    <th scope="col" className="num">
-                      6 months
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ratings.villas.map((v) => (
-                    <tr key={v.villaId}>
-                      <th scope="row">{v.villaCode}</th>
-                      {v.months.map((c, i) => (
-                        <td className="num mono" key={ratings.months[i]}>
-                          {c ? `${c.average.toFixed(1)} (${c.count})` : "—"}
-                        </td>
-                      ))}
-                      <td className="num mono">
-                        {v.total.average.toFixed(1)} ({v.total.count})
-                        {v.total.count < 3 && <span className="block text-[11px] text-ink-3">too few to judge</span>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+      {nobody ? (
+        <WorkEmpty photo="villa-pool-2" title="No reviews yet">
+          {answers
+            ? "Reviews from connected platforms come by themselves once guest messages are switched on for a villa on the Channels page. You can also add one by hand."
+            : "Add what guests write to you or say when they leave. Owners like to read it."}
+        </WorkEmpty>
+      ) : (
+        <>
+          {!ratings && <p className="case-none">Ratings could not be loaded. Refresh the page.</p>}
+          {average !== null && (
+            <FigureStrip
+              lead={{ label: "Rating for six months", value: average.toFixed(1), share: average / 5, sub: `out of 5, ${total} ${total === 1 ? "review" : "reviews"}` }}
+              rest={[
+                ...(rated.length > 1 && best && worst && best !== worst
+                  ? [
+                      { label: "Guests like most", value: best.villaCode ?? "Villa", sub: `${best.total.average.toFixed(1)} on average` },
+                      { label: "Needs work", value: worst.villaCode ?? "Villa", sub: `${worst.total.average.toFixed(1)} on average`, tone: worst.total.average < 4.2 ? ("danger" as const) : undefined },
+                    ]
+                  : []),
+                answers
+                  ? { label: "Wait for an answer", value: String(waiting), sub: filtered ? "of those shown below" : "on the platforms", tone: waiting > 0 ? ("warn" as const) : undefined }
+                  : { label: "Owners see", value: `${(reviews ?? []).filter((r) => r.ownerVisible).length} of ${reviews?.length ?? 0}`, sub: filtered ? "of those shown below" : "reviews" },
+              ]}
+            />
           )}
-        </Card>
-      </section>
 
-      <section className="flex flex-col gap-4">
-        <form method="get" action={BASE} className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-xs text-ink-3">
-            Villa
-            <select name="villa" defaultValue={villaId ?? ""} className="select min-h-11 max-w-[260px]">
-              <option value="">All villas</option>
-              {villaOptions.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs text-ink-3">
-            Platform
-            <select name="source" defaultValue={source ?? ""} className="select min-h-11">
-              <option value="">All sources</option>
-              {[...PLATFORM_CHANNELS, "google", "direct", "manual"].map((s) => (
-                <option key={s} value={s}>
-                  {SOURCE_NAMES[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs text-ink-3">
-            Status
-            <select name="status" defaultValue={status ?? ""} className="select min-h-11">
-              <option value="">Any status</option>
-              <option value="published">Published</option>
-              <option value="hidden">Hidden</option>
-              <option value="flagged">Flagged</option>
-              <option value="draft">Draft</option>
-            </select>
-          </label>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" name="unanswered" value="1" defaultChecked={unanswered} />
-            Unanswered only
-          </label>
-          <button type="submit" className="btn btn-secondary btn-sm min-h-11">
-            Show
-          </button>
-        </form>
-
-        {!reviews && <p className="text-sm text-danger">Reviews could not be loaded. Refresh the page.</p>}
-        {reviews?.length === 0 && (
-          <Card padding="default">
-            <p className="text-sm text-ink-3">
-              {villaId || source || status || unanswered
-                ? "No reviews match. Clear the filters to see all."
-                : "No reviews yet. Reviews from connected platforms appear here by themselves once guest messages are switched on for a villa on the Channels page. You can also add one by hand."}
-            </p>
-          </Card>
-        )}
-
-        {cards.map(({ r, blocked }) => (
-          <Card padding="default" key={r.id}>
-            <article className="flex flex-col gap-3 min-w-0">
-              <header className="flex flex-wrap items-baseline justify-between gap-2">
-                <div className="text-sm">
-                  <span className="font-medium">{r.reviewerDisplayName ?? "Guest"}</span>
-                  <span className="text-ink-3">
-                    {" "}
-                    · {SOURCE_NAMES[r.source] ?? r.source} · {showDate(r.reviewDate)}
-                  </span>
-                </div>
-                <div className="mono text-sm">
-                  {r.rating === null ? "No rating" : `${num(r.rating)} of 5`}
-                  {r.rating !== null && r.transportAccountId && <span className="text-ink-3"> ({num(r.rating * 2)} of 10 on the platform)</span>}
-                </div>
-              </header>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
-                {r.villaId ? (
-                  <Link className="underline inline-flex min-h-11 items-center" href={`/dashboard/villas/${r.villaId}`}>
-                    Villa {r.villaCode}
-                  </Link>
-                ) : (
-                  <span className="text-ink-3">No villa</span>
-                )}
-                {r.bookingId && (
-                  <Link className="underline inline-flex min-h-11 items-center" href={`/dashboard/bookings/${r.bookingId}`}>
-                    Booking
-                  </Link>
-                )}
-                {r.platformHidden && <HandoffBadge tone="warn">Hidden by the platform until you review the guest</HandoffBadge>}
-                {r.status !== "published" && <HandoffBadge tone="soft">{humanize(r.status)}</HandoffBadge>}
-                {!r.ownerVisible && <span className="text-ink-3">Not shown to the owner</span>}
+          {ratings && rated.length > 0 && (
+            <WorkCard title="Rating by villa" note="Out of 5, with the number of reviews">
+              <div className="nights-scroll">
+                <table className="score-map">
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        <span className="sr-only">Villa</span>
+                      </th>
+                      {ratings.months.map((m) => (
+                        <th scope="col" key={m}>
+                          {monthWord(m)}
+                        </th>
+                      ))}
+                      <th scope="col">Six months</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rated.map((v) => (
+                      <tr key={v.villaId}>
+                        <th scope="row">
+                          <Link href={href({ villa: v.villaId })}>
+                            <VillaThumb url={photos[v.villaId]} code={v.villaCode} />
+                            <span>
+                              {villaById.get(v.villaId)?.name ?? v.villaCode}
+                              <small>{v.total.count < 3 ? "too few to judge" : v.villaCode}</small>
+                            </span>
+                          </Link>
+                        </th>
+                        {v.months.map((c, i) => (
+                          <td key={ratings.months[i]} data-score={c ? shade(c.average) : undefined}>
+                            {c && (
+                              <>
+                                {c.average.toFixed(1)}
+                                <small>{c.count}</small>
+                              </>
+                            )}
+                          </td>
+                        ))}
+                        <td data-score={shade(v.total.average)}>
+                          {v.total.average.toFixed(1)}
+                          <small>{v.total.count}</small>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-              <p className="text-sm whitespace-pre-line break-words">{r.text || <span className="text-ink-3">No text.</span>}</p>
-              {r.scores.length > 0 && (
-                <dl className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
-                  {r.scores.map((s) => (
-                    <div key={s.category} className="flex gap-1.5">
-                      <dt className="text-ink-3">{nameOf(s.category)}</dt>
-                      <dd className="mono">{num(s.score)}/10</dd>
+            </WorkCard>
+          )}
+
+          <div className="review-filter">
+            <PickLink label="Villa" value={villaId ?? ""} options={[{ value: "", label: "All villas", href: href({ villa: undefined }) }, ...villas.map((v) => ({ value: v.id, label: v.label, href: href({ villa: v.id }) }))]} />
+            <PickLink
+              label="Where it was written"
+              value={source ?? ""}
+              options={[{ value: "", label: "Written anywhere", href: href({ source: undefined }) }, ...[...PLATFORM_CHANNELS, "google", "direct", "manual", "internal_survey"].map((s) => ({ value: s, label: SOURCE_NAMES[s]!, href: href({ source: s }) }))]}
+            />
+            <PickLink
+              label="Which reviews"
+              value={status ?? ""}
+              options={[
+                { value: "", label: "Every review", href: href({ status: undefined }) },
+                { value: "published", label: "Published", href: href({ status: "published" }) },
+                { value: "hidden", label: "Hidden", href: href({ status: "hidden" }) },
+                { value: "flagged", label: "Needs a look", href: href({ status: "flagged" }) },
+                { value: "draft", label: "Drafts", href: href({ status: "draft" }) },
+              ]}
+            />
+            {answers && (
+              <nav className="fin-chips" aria-label="Answers">
+                <Link href={href({ unanswered: unanswered ? undefined : "1" })} aria-current={unanswered ? "true" : undefined}>
+                  Without an answer
+                </Link>
+              </nav>
+            )}
+            {filtered && (
+              <Link href={BASE} className="btn btn-ghost">
+                Clear
+              </Link>
+            )}
+          </div>
+
+          {!reviews && <p className="case-none">Reviews could not be loaded. Refresh the page.</p>}
+          {reviews?.length === 0 && <p className="case-none">No reviews match. Clear the filters to see all.</p>}
+          <ul className="reviews">
+            {cards.map(({ r, blocked }) => (
+              <li key={r.id} className="review" data-bad={unhappy(r) || undefined}>
+                <header>
+                  <ChannelMark channel={r.source === "manual" || r.source === "internal_survey" ? "direct" : r.source} name={SOURCE_NAMES[r.source]} />
+                  <div>
+                    <b>{r.reviewerDisplayName ?? "Guest"}</b>
+                    <small>{[r.reviewerCountry, SOURCE_NAMES[r.source] ?? "Another place", r.reviewDate && stayDay(String(r.reviewDate))].filter(Boolean).join(", ")}</small>
+                  </div>
+                  {r.rating !== null && (
+                    <span className="n" title={r.transportAccountId ? `${num(r.rating * 2)} of 10 on the platform` : "Out of 5"}>
+                      {r.rating.toFixed(1)}
+                    </span>
+                  )}
+                </header>
+                <p data-none={!r.text || undefined}>{r.text || "The guest left no words."}</p>
+                {r.scores.length > 0 && (
+                  <dl className="parts">
+                    {r.scores.map((s) => (
+                      <div key={s.category}>
+                        <dt>{nameOf(s.category)}</dt>
+                        <dd>{num(s.score)} of 10</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {answers && r.transportAccountId ? (
+                  <ReviewReplyForm
+                    reviewId={r.id}
+                    platform={SOURCE_NAMES[r.source] ?? r.source}
+                    status={r.responseText ? "sent" : r.replyStatus}
+                    sentText={r.responseText}
+                    draft={r.replyDraft}
+                    error={r.replyError}
+                    blocked={blocked}
+                    canDraft={canDraft}
+                    canPublish={canPublish}
+                  />
+                ) : (
+                  r.responseText && (
+                    <div className="answer">
+                      <b>Our answer</b>
+                      {r.responseText}
                     </div>
-                  ))}
-                </dl>
-              )}
-              {r.transportAccountId && (
-                <ReviewReplyForm
-                  reviewId={r.id}
-                  platform={SOURCE_NAMES[r.source] ?? r.source}
-                  status={r.responseText ? "sent" : r.replyStatus}
-                  sentText={r.responseText}
-                  draft={r.replyDraft}
-                  error={r.replyError}
-                  blocked={blocked}
-                  canDraft={canDraft}
-                  canPublish={canPublish}
-                />
-              )}
-              {!r.transportAccountId && r.responseText && <p className="text-[13px] text-ink-2 whitespace-pre-line">Reply: {r.responseText}</p>}
-              <div className="flex justify-end">{r.ownerVisible ? <HideReviewButton id={r.id} /> : <PublishReviewButton id={r.id} />}</div>
-            </article>
-          </Card>
-        ))}
-      </section>
+                  )
+                )}
+                <footer>
+                  <span className="where">
+                    {r.villaId && <Link href={`/dashboard/villas/${r.villaId}`}>{villaById.get(r.villaId)?.name ?? r.villaCode ?? "The villa"}</Link>}
+                    {r.bookingId && <Link href={`/dashboard/bookings/${r.bookingId}`}>The booking</Link>}
+                    {STATUS[r.status] && <StateDot tone={STATUS[r.status]!.tone}>{STATUS[r.status]!.words}</StateDot>}
+                    {r.platformHidden && <StateDot tone="warn">The platform shows it after you review the guest</StateDot>}
+                  </span>
+                  {canPublish ? <OwnerSeesReview id={r.id} shown={r.ownerVisible} /> : <small>{r.ownerVisible ? "The owner sees it" : "The owner does not see it"}</small>}
+                </footer>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       {hasPermission(ctx, "channels.write") && (
-        <p className="flex flex-wrap items-center gap-3 text-[13px] text-ink-tertiary">
-          <ToolSwitch tool="guestInbox" on={false} label="Use the previous reviews and inbox" />
+        <p className="review-switch">
+          {answers ? (
+            <ToolSwitch tool="guestInbox" on={false} label="Go back to the previous guest inbox" />
+          ) : (
+            <>
+              <span>Want to answer platform reviews from here? This also opens the new guest inbox for your whole team.</span>
+              <ToolSwitch tool="guestInbox" on label="Switch it on" />
+            </>
+          )}
         </p>
       )}
     </div>

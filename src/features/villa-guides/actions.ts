@@ -2,7 +2,7 @@
 
 import { dbErrorText, isUniqueViolation } from "@/lib/db/errors";
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   villaGuideSections,
@@ -148,7 +148,31 @@ export async function upsertGuideSectionAction(
       ) {
         return { ok: false, error: "Villa or project not found." };
       }
-      const [row] = await db
+      // One page of a kind per villa or complex, removed ones included: writing
+      // it again brings the removed one back with the new text.
+      const [again] = await db
+        .update(villaGuideSections)
+        .set({
+          title: parsed.data.title,
+          bodyMd: parsed.data.bodyMd ?? null,
+          sortOrder: parsed.data.sortOrder,
+          guestVisible: parsed.data.guestVisible ?? true,
+          status: "active",
+          updatedBy: me?.id ?? null,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(villaGuideSections.organizationId, organizationId),
+            eq(villaGuideSections.sectionKey, parsed.data.sectionKey),
+            eq(villaGuideSections.status, "archived"),
+            parsed.data.villaId
+              ? eq(villaGuideSections.villaId, parsed.data.villaId)
+              : and(isNull(villaGuideSections.villaId), parsed.data.projectId ? eq(villaGuideSections.projectId, parsed.data.projectId) : isNull(villaGuideSections.projectId)),
+          ),
+        )
+        .returning({ id: villaGuideSections.id });
+      const [row] = again ? [again] : await db
         .insert(villaGuideSections)
         .values({
           organizationId,
@@ -169,7 +193,7 @@ export async function upsertGuideSectionAction(
     if (isUniqueViolation(err)) {
       return {
         ok: false,
-        error: "A section with this key already exists for this villa or project.",
+        error: "This page is already written for that villa or complex. Edit it in the list.",
       };
     }
     return { ok: false, error: raw.slice(0, 300) };

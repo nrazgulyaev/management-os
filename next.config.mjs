@@ -41,6 +41,17 @@ const INDEX_REDIRECTS = [
   { source: "/dashboard/finance/transparency/statements", destination: "/dashboard/finance/transparency", permanent: true },
   { source: "/dashboard/finance/transparency/warnings", destination: "/dashboard/finance/transparency", permanent: true },
   { source: "/dashboard/finance/transparency/rebuild", destination: "/dashboard/finance/transparency", permanent: true },
+  // Villa guides: forms open on the list they belong to.
+  { source: "/dashboard/villa-guides/sections/new", destination: "/dashboard/villa-guides/sections?add=1", permanent: true },
+  { source: "/dashboard/villa-guides/emergency-contacts/new", destination: "/dashboard/villa-guides/emergency-contacts", permanent: true },
+  { source: "/dashboard/villa-guides/neighborhood/new", destination: "/dashboard/villa-guides/neighborhood", permanent: true },
+  { source: "/dashboard/villa-guides/wifi/migrate", destination: "/dashboard/villa-guides/security/wifi-migration", permanent: true },
+  { source: "/dashboard/villa-guides/wifi/:id([0-9a-f]{8}-[0-9a-f-]{27})", destination: "/dashboard/villa-guides/wifi", permanent: true },
+  // Owner insights: one page for the overview, updates sit on the pages they update.
+  { source: "/dashboard/owner-intelligence/cohort", destination: "/dashboard/owner-intelligence", permanent: true },
+  { source: "/dashboard/owner-intelligence/tier-matrix", destination: "/dashboard/owner-intelligence", permanent: true },
+  { source: "/dashboard/owner-intelligence/rebuild", destination: "/dashboard/owner-intelligence/bookings", permanent: true },
+  { source: "/dashboard/owner-intelligence/:id([0-9a-f]{8}-[0-9a-f-]{27})", destination: "/dashboard/owners/:id?tab=churn", permanent: true },
   { source: "/owner/stays/new", destination: "/owner/calendar", permanent: false },
   { source: "/development-os/inventory", destination: "/development-os/inventory/items", permanent: false },
   { source: "/development-os/procurement", destination: "/development-os/procurement/purchase-requests", permanent: false },
@@ -97,7 +108,7 @@ const STAGE_10_C_REDIRECTS = [
   // Owner intelligence — operator's verbose URLs → shipped slugs
   { source: "/dashboard/owner-intelligence/booking-projection", destination: "/dashboard/owner-intelligence/bookings" },
   { source: "/dashboard/owner-intelligence/health-reports", destination: "/dashboard/owner-intelligence/health" },
-  { source: "/dashboard/owner-intelligence/rebuild-events", destination: "/dashboard/owner-intelligence/rebuild" },
+  { source: "/dashboard/owner-intelligence/rebuild-events", destination: "/dashboard/owner-intelligence/bookings" },
   { source: "/dashboard/owner-intelligence/revenue-source-mix", destination: "/dashboard/owner-intelligence/revenue" },
   // Pricing
   { source: "/dashboard/pricing/quote-tester", destination: "/dashboard/pricing/quote" },

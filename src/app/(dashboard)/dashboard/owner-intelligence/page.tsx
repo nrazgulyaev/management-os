@@ -1,497 +1,238 @@
-import { humanize } from "@/lib/display";
-import type { ReactNode } from "react";
 import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
 import { DbStatusNotice } from "@/components/admin/db-status";
+import { FigureStrip, StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead, WorkLinks } from "@/components/dashboard/work-page";
+import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { byVillaAndMonth, conditionOf, monthOf, monthWord, newest, scoreOf } from "@/components/owner-intelligence/condition";
+import { CheckVillasButton, PlanCallButton } from "@/components/owner-intelligence/insight-buttons";
 import { requireOrgId } from "@/features/auth/require-org";
+import { showTotals } from "@/features/finance/totals";
+import { getLastRunByJobKey } from "@/features/jobs/services";
+import { requireCabinetAccess } from "@/features/keystone/access";
 import { listOwnerVillaHealthSnapshots } from "@/features/owner-intelligence/health-services";
 import { listAdminReviews } from "@/features/owner-intelligence/reviews-services";
-import { listVillas } from "@/features/villas/services";
-import type { VillaHealthSnapshot } from "@/lib/db/schema/owner-intelligence";
-import { requireCabinetAccess } from "@/features/keystone/access";
-import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { listOwnerIntel, type OwnerIntelRow } from "@/features/owners/owner-intel-service";
-import { getLastRunByJobKey } from "@/features/jobs/services";
-import { IntelViewSwitcher } from "./_views";
-import { QuickCallButton } from "./_quick-call";
+import { getOwnerChurnView } from "@/features/owners/retention-churn-service";
+import { listVillas } from "@/features/villas/services";
+import { formatMoneyMinor } from "@/lib/money";
+import { stayDay, stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Owner intelligence" };
+export const metadata = { title: "Owner insights" };
 export const dynamic = "force-dynamic";
 
-const STATUS: {
-  key: string;
-  label: string;
-  tone: "success" | "warning" | "danger" | "neutral";
-  color: string;
-}[] = [
-  { key: "excellent", label: "Excellent", tone: "success", color: "var(--ok)" },
-  { key: "good", label: "Good", tone: "success", color: "var(--sage)" },
-  { key: "watch", label: "Watch", tone: "warning", color: "var(--gold)" },
-  { key: "attention", label: "Attention", tone: "danger", color: "var(--terra)" },
-  { key: "unknown", label: "Unknown", tone: "neutral", color: "var(--ink-4)" },
-];
-const STATUS_BY_KEY = Object.fromEntries(STATUS.map((s) => [s.key, s]));
+const villasWord = (n: number) => `${n} ${n === 1 ? "villa" : "villas"}`;
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
-function num(x: unknown): number | null {
-  if (x === null || x === undefined) return null;
-  const n = Number(x);
-  return Number.isFinite(n) ? n : null;
-}
-/** occupancy stored 0–1 (rate) or 0–100; normalise to a percentage. */
-function pct(rate: number | null): number | null {
-  if (rate === null) return null;
-  return rate <= 1.5 ? rate * 100 : rate;
-}
-function grade(score: number | null): string {
-  if (score === null) return "—";
-  if (score >= 85) return "A";
-  if (score >= 70) return "B";
-  if (score >= 55) return "C";
-  return "D";
-}
-/** Health score → retention-risk score (0–1) + level, mirroring the
- *  mock's per-owner risk column. Lower health ⇒ higher risk. */
-function risk(score: number | null): { value: string; level: "low" | "mid" | "high"; sub: string } {
-  if (score === null) return { value: "—", level: "mid", sub: "no data" };
-  const r = Math.max(0, Math.min(1, (100 - score) / 100));
-  const level: "low" | "mid" | "high" = r >= 0.6 ? "high" : r >= 0.4 ? "mid" : "low";
-  const sub = level === "high" ? "high" : level === "mid" ? "rising" : "low";
-  return { value: r.toFixed(2), level, sub };
-}
-function mean(xs: (number | null)[]): number | null {
-  const v = xs.filter((x): x is number => x !== null);
-  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-}
-function fmtDate(d: Date | string): string {
-  return new Date(d).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+function withUs(years: number | null): string | null {
+  if (years === null) return null;
+  if (years < 1) return "with us less than a year";
+  const n = Math.floor(years);
+  return `with us ${n} ${n === 1 ? "year" : "years"}`;
 }
 
-type Insight = {
-  tone: "up" | "down" | "flag" | "star";
-  icon: string;
-  title: string;
-  body: ReactNode;
-};
+const money = (o: OwnerIntelRow, minor: bigint) => formatMoneyMinor(minor, o.currency, { compact: true });
 
-export default async function OwnerIntelligenceHub() {
+export default async function OwnerInsightsPage() {
   const { allowed } = await requireCabinetAccess("owners");
-  if (!allowed) return <CabinetGate cabinet="Owner intelligence" />;
+  if (!allowed) return <CabinetGate cabinet="Owner insights" />;
   const organizationId = await requireOrgId();
-  const [snapshots, reviews, villas, ownerRows, lastDigestRun] = await Promise.all([
+  const [snapshots, reviews, villas, owners, lastLetter] = await Promise.all([
     listOwnerVillaHealthSnapshots({ organizationId }),
     listAdminReviews({ limit: 100 }),
     listVillas(),
-    listOwnerIntel().catch(() => [] as Awaited<ReturnType<typeof listOwnerIntel>>),
-    // INSIGHTS-PUSH-0600 — last run of the morning-digest job, so the
-    // "06:00" copy reflects reality instead of asserting it.
+    listOwnerIntel().catch(() => [] as OwnerIntelRow[]),
     getLastRunByJobKey("owner_intel_daily").catch(() => null),
   ]);
 
-  // Honest digest stamp: show the real last run (06:00 WITA cron or a
-  // manual run), or say it hasn't run yet — never fake a timestamp.
-  const digestStamp =
-    lastDigestRun && (lastDigestRun.status === "success" || lastDigestRun.status === "partial_success")
-      ? `digest sent ${new Date(lastDigestRun.startedAt).toLocaleString("en-GB", {
-          day: "numeric",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-          timeZone: "Asia/Makassar",
-        })} WITA`
-      : lastDigestRun
-        ? "last 06:00 digest run did not complete"
-        : "06:00 digest not yet run";
+  const worried = owners.filter((o) => o.riskLevel !== "ok").sort((a, b) => (a.riskLevel === b.riskLevel ? b.villaCount - a.villaCount : a.riskLevel === "flag" ? -1 : 1));
+  const [photos, reasons] = await Promise.all([
+    getVillaHeroUrls(villas.map((v) => v.id)).catch((): Record<string, string> => ({})),
+    Promise.all(worried.slice(0, 12).map((o) => getOwnerChurnView(o.id, o.villaIds).catch(() => null))),
+  ]);
 
-  const RISK_ORDER: Record<OwnerIntelRow["riskLevel"], number> = { flag: 0, watch: 1, ok: 2 };
-  const ownersByRisk = [...ownerRows].sort(
-    (a, b) =>
-      RISK_ORDER[a.riskLevel] - RISK_ORDER[b.riskLevel] || b.villaCount - a.villaCount,
-  );
-  const ownersAtRisk = ownerRows.filter((o) => o.riskLevel !== "ok").length;
-  const TIER_LETTER = { platinum: "A", gold: "B", silver: "C" } as const;
+  const villaById = new Map(villas.map((v) => [v.id, v]));
+  const condition = [...byVillaAndMonth(snapshots).values()].map(newest).filter((s) => villaById.has(s.villaId)).sort((a, b) => (scoreOf(a) ?? 999) - (scoreOf(b) ?? 999));
+  const fine = condition.filter((s) => conditionOf(s.healthStatus).tone === "ok").length;
+  const booked = mean(condition.flatMap((s) => (s.occupancyRate === null ? [] : [Number(s.occupancyRate) <= 1.5 ? Number(s.occupancyRate) * 100 : Number(s.occupancyRate)])));
+  const rated = reviews.filter((r) => r.rating !== null && r.status !== "draft");
+  const rating = mean(rated.map((r) => r.rating!));
+  const unhappy = reviews.filter((r) => r.sentiment === "negative" || (r.rating ?? 5) < 3.5);
+  const month = condition.map(monthOf).sort().at(-1);
 
-  const villaMap = new Map(
-    villas.map((v) => [v.id, { code: v.unitCode, project: v.projectName }]),
-  );
+  const currency = owners.find((o) => o.ytdNetMinor > 0n)?.currency ?? "IDR";
+  const earners = owners.filter((o) => o.ytdNetMinor > 0n && o.currency === currency).sort((a, b) => (b.ytdNetMinor > a.ytdNetMinor ? 1 : -1));
+  const others = owners.filter((o) => o.ytdNetMinor > 0n && o.currency !== currency);
+  const total = earners.reduce((sum, o) => sum + o.ytdNetMinor, 0n);
+  const quotes = [...unhappy, ...reviews.filter((r) => !unhappy.includes(r))].filter((r) => r.text).slice(0, 3);
 
-  // Latest snapshot per villa (rows arrive newest-first).
-  const latest = new Map<string, VillaHealthSnapshot>();
-  for (const s of snapshots) if (!latest.has(s.villaId)) latest.set(s.villaId, s);
-  const snaps = [...latest.values()].sort(
-    (a, b) => (num(b.healthScore) ?? -1) - (num(a.healthScore) ?? -1),
-  );
-
-  const attentionSnaps = snaps.filter(
-    (s) => s.healthStatus === "attention" || s.healthStatus === "watch",
-  );
-  const attention = attentionSnaps.length;
-  const avgHealth = mean(snaps.map((s) => num(s.healthScore)));
-  const avgOcc = mean(snaps.map((s) => pct(num(s.occupancyRate))));
-  const avgRating = mean(snaps.map((s) => num(s.averageReviewRating)));
-  const negativeReviews = reviews.filter(
-    (r) => r.sentiment === "negative" || (r.rating ?? 5) < 3.5,
-  ).length;
-
-  const statusCounts = STATUS.map((st) => ({
-    ...st,
-    count: snaps.filter((s) => s.healthStatus === st.key).length,
-  }));
-  const total = snaps.length || 1;
-  const barVillas = snaps.slice(0, 16);
-
-  const codeFor = (id: string) =>
-    villaMap.get(id)?.code ?? id.slice(0, 8);
-
-  // Insights feed — derived from the live health + review signals.
-  const insights: Insight[] = [];
-  const topPerformer = snaps[0];
-  if (topPerformer && (num(topPerformer.healthScore) ?? 0) >= 70) {
-    insights.push({
-      tone: "up",
-      icon: "↗",
-      title: `${codeFor(topPerformer.villaId)} · strongest health (${(num(topPerformer.healthScore) ?? 0).toFixed(0)}/100)`,
-      body: (
-        <>
-          Leading the portfolio ·{" "}
-          <strong>grade {grade(num(topPerformer.healthScore))}</strong> · keep
-          the owner brief on occupancy and review momentum.
-        </>
-      ),
-    });
-  }
-  const perfectRating = snaps.find((s) => (num(s.averageReviewRating) ?? 0) >= 4.9);
-  if (perfectRating) {
-    insights.push({
-      tone: "star",
-      icon: "★",
-      title: `${codeFor(perfectRating.villaId)} · guest rating ${(num(perfectRating.averageReviewRating) ?? 0).toFixed(1)}`,
-      body: (
-        <>
-          Near-perfect reviews · <strong>referral opportunity</strong> · surface
-          at the next owner review.
-        </>
-      ),
-    });
-  }
-  for (const s of attentionSnaps.slice(0, 3)) {
-    const isAttention = s.healthStatus === "attention";
-    insights.push({
-      tone: isAttention ? "flag" : "down",
-      icon: isAttention ? "!" : "↘",
-      title: `${codeFor(s.villaId)} · ${isAttention ? "needs attention" : "on watch"} (${(num(s.healthScore) ?? 0).toFixed(0)}/100)`,
-      body: (
-        <>
-          {s.maintenanceTicketsOpen} open ticket
-          {s.maintenanceTicketsOpen === 1 ? "" : "s"} ·{" "}
-          {pct(num(s.occupancyRate)) !== null
-            ? `${(pct(num(s.occupancyRate)) as number).toFixed(0)}% occupancy`
-            : "occupancy unknown"}{" "}
-          · review the {isAttention ? "save plan" : "health drivers"}.
-        </>
-      ),
-    });
-  }
-  if (negativeReviews > 0) {
-    insights.push({
-      tone: "flag",
-      icon: "!",
-      title: `${negativeReviews} negative review${negativeReviews === 1 ? "" : "s"} on file`,
-      body: (
-        <>
-          Sentiment flagged across recent stays ·{" "}
-          <strong>respond before the next statement</strong>.
-        </>
-      ),
-    });
-  }
-  const activeInsights = insights.length;
-  const churnRisk = snaps.filter((s) => risk(num(s.healthScore)).level === "high").length;
-  const upgradeOpp = perfectRating ? 1 : 0;
+  const letter =
+    lastLetter && (lastLetter.status === "success" || lastLetter.status === "partial_success")
+      ? `The morning summary was sent ${stayMoment(lastLetter.startedAt)}.`
+      : lastLetter
+        ? "The last morning summary was not sent."
+        : "";
 
   return (
-    <>
-      <div className="page-header oi-header-flush">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Dashboard</Link> / <span>Owner intelligence</span>
-          </div>
-          <h1>
-            Insights <em className="text-terra italic">· {activeInsights} active</em>
-          </h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Why each villa earned what it did, and which owners may be unhappy. Owners never see guest contacts.
-          </p>
-        </div>
-        <div className="actions">
-          <Link href="/dashboard/owner-intelligence/rebuild" className="btn btn-secondary btn-sm">
-            Rebuild events
-          </Link>
-          <Link href="/dashboard/owner-intelligence/health" className="btn btn-accent btn-sm">
-            Health reports
-          </Link>
-        </div>
-      </div>
-
-      <div className="mt-[18px]">
-        <IntelViewSwitcher active="insights" />
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-[18px] mb-[18px]">
-        <Kpi
-          label="Owners"
-          value={String(ownerRows.length)}
-          sub={ownersAtRisk > 0 ? `${ownersAtRisk} attention` : `${snaps.length} villas tracked`}
-          tone={ownersAtRisk > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Avg health"
-          value={avgHealth !== null ? `${avgHealth.toFixed(0)}/100` : "—"}
-          sub={avgHealth !== null ? `grade ${grade(avgHealth)}` : "no data"}
-          tone={avgHealth !== null && avgHealth >= 70 ? "success" : undefined}
-        />
-        <Kpi
-          label="On watch / attention"
-          value={String(attention)}
-          sub={attention > 0 ? "need review" : "all healthy"}
-          tone={attention > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Avg occupancy"
-          value={avgOcc !== null ? `${avgOcc.toFixed(0)}%` : "—"}
-          sub="across snapshots"
-        />
-        <Kpi
-          label="Avg guest rating"
-          value={avgRating !== null ? avgRating.toFixed(1) : "—"}
-          sub={`${negativeReviews} negative review${negativeReviews === 1 ? "" : "s"}`}
-          tone={avgRating !== null ? "gold" : undefined}
-        />
-      </div>
-
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/owners", label: "Owners" }}
+        title="Owner insights"
+        lead={`Who may be unhappy and why, and how each villa is doing. ${letter}`}
+        actions={villas.length > 0 && <CheckVillasButton />}
+      />
       <DbStatusNotice />
 
-      {/* Hero body — insights feed + per-villa retention risk */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 mb-[18px]">
-        <div className="card p-5">
-          <h3 className="display-md flex items-baseline gap-2.5">
-            Insights <em className="text-terra text-[16px]">· today</em>
-          </h3>
-          <div className="label mt-1">
-            {churnRisk} churn-risk · {upgradeOpp} upgrade · {digestStamp}
-          </div>
-          <div className="mt-3.5 flex flex-col gap-2.5">
-            {activeInsights === 0 ? (
-              <p className="empty-note">
-                No insights yet — generate health snapshots to surface signals.
-              </p>
-            ) : (
-              insights.map((ins, i) => (
-                <div key={i} className={`oi-insight ${ins.tone}`}>
-                  <div className="ic" aria-hidden>
-                    {ins.icon}
-                  </div>
-                  <div>
-                    <div className="nm">{ins.title}</div>
-                    <div className="body">{ins.body}</div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+      {owners.length === 0 && condition.length === 0 ? (
+        <WorkEmpty photo="villa-hillside" title="Nothing to compare yet" actions={<Link href="/dashboard/owners" className="btn btn-primary">Add an owner</Link>}>
+          Add owners and link their villas. After the first month you see here whose income falls, which villa gets worse and who to call.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{
+              label: "Owners we need not worry about",
+              value: `${owners.length - worried.length} of ${owners.length}`,
+              share: owners.length ? (owners.length - worried.length) / owners.length : 0,
+              sub: worried.length > 0 ? `${worried.length} ${worried.length === 1 ? "needs" : "need"} a call` : "Nobody has a reason to complain",
+            }}
+            rest={[
+              { label: "Villas in good shape", value: condition.length ? `${fine} of ${condition.length}` : "Not checked", sub: month ? `in ${monthWord(month, true)}` : "press Check all villas now", tone: fine < condition.length ? "warn" : undefined },
+              { label: "Nights booked", value: booked === null ? "No data" : `${Math.round(booked)}%`, sub: "all villas on average" },
+              { label: "Guest rating", value: rating === null ? "No reviews" : rating.toFixed(1), sub: unhappy.length ? `${unhappy.length} unhappy of ${reviews.length} ${reviews.length === 1 ? "review" : "reviews"}` : `${reviews.length} ${reviews.length === 1 ? "review" : "reviews"}`, tone: unhappy.length ? "danger" : undefined },
+            ]}
+          />
 
-        <div className="card p-5">
-          <h3 className="display-md flex items-baseline gap-2.5">
-            Retention risk <em className="text-terra text-[16px]">· per owner</em>
-          </h3>
-          <div className="label mt-1">
-            Tier · churn signals · click an owner for the drill-in
-          </div>
-          <div className="mt-3.5 flex flex-col gap-[7px]">
-            {ownersByRisk.length === 0 ? (
-              <p className="empty-note">
-                No owners yet — add them in the Owners cabinet.
-              </p>
-            ) : (
-              ownersByRisk.slice(0, 8).map((o) => {
-                const level =
-                  o.riskLevel === "flag" ? "high" : o.riskLevel === "watch" ? "mid" : "low";
+          {worried.length > 0 && (
+            <ul className="stay-panels">
+              {worried.map((o, i) => {
+                const why = reasons[i]?.breakdown.contributions ?? [];
+                const photo = o.villaIds.map((v) => photos[v]).find(Boolean);
                 return (
-                  <div
-                    key={o.id}
-                    className={`oi-risk-row has-action ${level === "high" ? "high" : level === "mid" ? "mid" : ""}`}
-                  >
-                    <div className="nm">
-                      <Link
-                        href={`/dashboard/owner-intelligence/${o.id}`}
-                        className="hover:text-terra"
-                      >
-                        {o.displayName}
-                      </Link>
-                      <span className="meta">
-                        {o.nationality ?? "—"} · {o.villaCount} villa
-                        {o.villaCount === 1 ? "" : "s"}
-                        {o.tenureYears !== null ? ` · ${o.tenureYears.toFixed(1)}y` : ""}
-                      </span>
+                  <li key={o.id} className="stay-panel">
+                    <div className="shot" style={photo ? { backgroundImage: `url(${JSON.stringify(photo)})` } : undefined}>
+                      <div className="glass">
+                        <b>{o.villaCodes[0] ?? "No villa"}</b>
+                        {o.villaCodes.length > 1 && <span>and {o.villaCodes.length - 1} more</span>}
+                      </div>
                     </div>
-                    <span className={`grade ${TIER_LETTER[o.tier].toLowerCase()}`}>
-                      {TIER_LETTER[o.tier]}
-                    </span>
-                    <span className={`risk ${level}`}>
-                      {level === "high" ? "HIGH" : level === "mid" ? "rising" : "low"}
-                      <span className="sub">
-                        {o.riskSignalCount} signal{o.riskSignalCount === 1 ? "" : "s"}
-                      </span>
-                    </span>
-                    <span className="action-slot">
-                      {o.riskLevel === "flag" ? <QuickCallButton ownerId={o.id} /> : null}
-                    </span>
-                  </div>
+                    <div className="body">
+                      <div className="top">
+                        <div className="who">
+                          <h3>
+                            <Link href={`/dashboard/owners/${o.id}?tab=churn`}>{o.displayName}</Link>
+                          </h3>
+                          <p>{[o.nationality, villasWord(o.villaCount), withUs(o.tenureYears)].filter(Boolean).join(", ")}</p>
+                        </div>
+                        <StateDot tone={o.riskLevel === "flag" ? "danger" : "warn"}>{o.riskLevel === "flag" ? "Needs attention" : "Keep an eye on it"}</StateDot>
+                      </div>
+                      {why.length > 0 && (
+                        <ul className="todo">
+                          {why.map((c) => (
+                            <li key={c.kind} data-tone={c.level === "flag" ? "danger" : "warn"}>
+                              <b>{c.label}</b>
+                              <p>{c.reason}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <div className="acts between">
+                        <span>{o.monthlyRunRateMinor > 0n ? `Receives about ${money(o, o.monthlyRunRateMinor)} a month` : "No payouts this year yet"}</span>
+                        <PlanCallButton ownerId={o.id} />
+                      </div>
+                    </div>
+                  </li>
                 );
-              })
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* 2-up: status mix + per-villa score bars */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 mb-[18px]">
-        <div className="card p-5">
-          <h3 className="display-sm">Health status mix</h3>
-          <div className="label mt-1">Latest snapshot per villa</div>
-          <div className="mt-3.5 flex flex-col gap-2.5">
-            {statusCounts.map((s) => (
-              <div key={s.key}>
-                <div className="flex justify-between text-[12px] mb-1">
-                  <span>{s.label}</span>
-                  <span className="num">{s.count}</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-[var(--cream-deep)]">
-                  <div
-                    className="h-full rounded-full"
-                    style={{ width: `${(s.count / total) * 100}%`, background: s.color }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="card p-5">
-          <h3 className="display-sm">Health score · per villa</h3>
-          <div className="label mt-1">Top {barVillas.length} by score</div>
-          {barVillas.length === 0 ? (
-            <p className="empty-note mt-4">No snapshots yet.</p>
-          ) : (
-            <>
-              <div className="mt-3.5 flex items-end gap-1.5 h-[140px]">
-                {barVillas.map((s) => {
-                  const score = num(s.healthScore) ?? 0;
-                  const color = STATUS_BY_KEY[s.healthStatus]?.color ?? "var(--ink-3)";
-                  return (
-                    <div
-                      key={s.id}
-                      title={`${codeFor(s.villaId)} · ${score.toFixed(0)}/100 · ${s.healthStatus}`}
-                      className="flex-1 rounded-t-[3px]"
-                      style={{ height: `${Math.max(score, 3)}%`, background: color }}
-                    />
-                  );
-                })}
-              </div>
-              <div className="mt-2.5 flex justify-between text-[11px] text-ink-3">
-                <span>highest</span>
-                <span>lowest</span>
-              </div>
-            </>
+              })}
+            </ul>
           )}
-        </div>
-      </div>
 
-      {/* Per-villa health table */}
-      <h2 className="display text-[22px] font-normal mt-8 mb-3.5">Per-villa health</h2>
-      <div className="card p-0 overflow-hidden">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Villa</th>
-              <th scope="col">Project</th>
-              <th scope="col">Health</th>
-              <th scope="col" className="num">Occupancy</th>
-              <th scope="col" className="num">Booked nights</th>
-              <th scope="col" className="num">Open tickets</th>
-              <th scope="col" className="num">Avg rating</th>
-              <th scope="col">Period</th>
-            </tr>
-          </thead>
-          <tbody>
-            {snaps.length === 0 ? (
-              <TableEmpty colSpan={8}>No health snapshots yet. Generate them from the health reports
-                  page.</TableEmpty>
+          {(earners.length > 0 || quotes.length > 0) && (
+            <div className="work-pair" data-single={earners.length === 0 || quotes.length === 0 || undefined}>
+              {earners.length > 0 && (
+                <WorkCard title="Who earns the most" note={`Payouts in ${new Date().getFullYear()}, after fees and costs`}>
+                  <ul className="cost-bars tall">
+                    {earners.slice(0, 8).map((o) => (
+                      <li key={o.id}>
+                        <Link href={`/dashboard/owners/${o.id}`}>
+                          <u style={{ width: `${(Number(o.ytdNetMinor) / Number(earners[0]!.ytdNetMinor)) * 100}%` }} aria-hidden />
+                          <span>
+                            {o.displayName}
+                            <small>{[villasWord(o.villaCount), withUs(o.tenureYears), `${Math.round((Number(o.ytdNetMinor) / Number(total)) * 100)}% of all`].filter(Boolean).join(", ")}</small>
+                          </span>
+                          <b>{money(o, o.ytdNetMinor)}</b>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {others.length > 0 && <p className="case-none">In other currencies: {showTotals(others.map((o) => ({ amountMinor: o.ytdNetMinor, currency: o.currency })))}.</p>}
+                </WorkCard>
+              )}
+              {quotes.length > 0 && (
+                <WorkCard title="What guests say" aside={<Link href="/dashboard/owner-intelligence/reviews">All reviews</Link>}>
+                  <ul className="said-by">
+                    {quotes.map((r) => (
+                      <li key={r.id} data-bad={unhappy.includes(r) || undefined}>
+                        <b>{r.rating === null ? "" : r.rating.toFixed(1)}</b>
+                        <div>
+                          <p>{r.text}</p>
+                          <small>{[r.reviewerDisplayName ?? "Guest", r.villaCode, r.reviewDate ? stayDay(String(r.reviewDate)) : null].filter(Boolean).join(", ")}</small>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </WorkCard>
+              )}
+            </div>
+          )}
+
+          <WorkCard title="How the villas are doing" count={condition.length || undefined} note="Out of 100: nights booked, reviews and repairs" aside={condition.length > 0 && <Link href="/dashboard/owner-intelligence/health">By month</Link>}>
+            {condition.length === 0 ? (
+              <p className="case-none">No villa has been checked yet. Press &ldquo;Check all villas now&rdquo; above.</p>
             ) : (
-              snaps.map((s) => {
-                const v = villaMap.get(s.villaId);
-                const st = STATUS_BY_KEY[s.healthStatus];
-                const score = num(s.healthScore);
-                const occ = pct(num(s.occupancyRate));
-                const rating = num(s.averageReviewRating);
-                return (
-                  <tr key={s.id}>
-                    <td className="mono">
-                      <Link
-                        href={`/dashboard/owner-intelligence/health/${s.villaId}`}
-                        className="hover:text-terra"
-                      >
-                        {v?.code ?? s.villaId.slice(0, 8)}
-                      </Link>
-                    </td>
-                    <td className="text-[12px] text-ink-3">{v?.project ?? "—"}</td>
-                    <td>
-                      <span className="inline-flex items-center gap-2">
-                        <Badge tone={st?.tone ?? "neutral"}>{humanize(s.healthStatus)}</Badge>
-                        <span className="mono text-[11px] text-ink-3">
-                          {score !== null ? `${score.toFixed(0)}/100` : "—"}
+              <ul className="stays condition">
+                {condition.map((s) => {
+                  const v = villaById.get(s.villaId)!;
+                  const c = conditionOf(s.healthStatus);
+                  const score = scoreOf(s);
+                  const occ = s.occupancyRate === null ? null : Number(s.occupancyRate) * (Number(s.occupancyRate) <= 1.5 ? 100 : 1);
+                  return (
+                    <li key={s.id}>
+                      <VillaThumb url={photos[v.id]} code={v.unitCode} />
+                      <div className="who">
+                        <Link href={`/dashboard/owner-intelligence/health/${v.id}`}>{v.name ?? v.unitCode}</Link>
+                        <small>{[v.name && v.unitCode, v.projectName].filter(Boolean).join(", ")}</small>
+                      </div>
+                      <div className="score" data-tone={c.tone}>
+                        <b>{score ?? "?"}</b>
+                        <i aria-hidden>
+                          <u style={{ width: `${score ?? 0}%` }} />
+                        </i>
+                      </div>
+                      <span className="said">
+                        <span>{occ === null ? "Nights not counted" : `${Math.round(occ)}% of nights booked`}</span>
+                        <span>
+                          {[s.maintenanceTicketsOpen > 0 ? `${s.maintenanceTicketsOpen} open ${s.maintenanceTicketsOpen === 1 ? "repair" : "repairs"}` : "no open repairs", s.averageReviewRating !== null ? `rating ${Number(s.averageReviewRating).toFixed(1)}` : null].filter(Boolean).join(", ")}
                         </span>
                       </span>
-                    </td>
-                    <td className="num">{occ !== null ? `${occ.toFixed(0)}%` : "—"}</td>
-                    <td className="num">{s.bookedNights}</td>
-                    <td className="num">{s.maintenanceTicketsOpen}</td>
-                    <td className="num">{rating !== null ? rating.toFixed(1) : "—"}</td>
-                    <td className="mono text-[11px] text-ink-3">
-                      {fmtDate(s.periodStart)} → {fmtDate(s.periodEnd)}
-                    </td>
-                  </tr>
-                );
-              })
+                      <StateDot tone={c.tone}>{c.words}</StateDot>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          </tbody>
-        </table>
-      </div>
+          </WorkCard>
+        </>
+      )}
 
-      {/* Related surfaces */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-8">
-        {[
-          { href: "/dashboard/owner-intelligence/calendar", title: "Calendar", detail: "Internal, full villa context" },
-          { href: "/dashboard/owner-intelligence/reviews", title: "Reviews", detail: `${reviews.length} on file` },
-          { href: "/dashboard/owner-intelligence/revenue", title: "Revenue mix", detail: "Direct vs OTA per owner" },
-          { href: "/dashboard/owner-intelligence/preferences", title: "Owner preferences", detail: "Calendar display defaults" },
-        ].map((c) => (
-          <Link
-            key={c.href}
-            href={c.href}
-            className="card p-4 block hover:border-line-strong transition-colors"
-          >
-            <div className="text-ink font-medium text-[14px]">{c.title}</div>
-            <div className="text-[12px] text-ink-3 mt-1">{c.detail}</div>
-          </Link>
-        ))}
-      </div>
-    </>
+      <WorkLinks
+        label="What owners see in their cabinet"
+        links={[
+          { href: "/dashboard/owner-intelligence/bookings", label: "Bookings as owners see them" },
+          { href: "/dashboard/owner-intelligence/calendar", label: "Calendar as owners see it" },
+          { href: "/dashboard/owner-intelligence/revenue", label: "Where the money comes from" },
+          { href: "/dashboard/owner-intelligence/preferences", label: "What each owner chose to see" },
+        ]}
+      />
+    </div>
   );
 }
