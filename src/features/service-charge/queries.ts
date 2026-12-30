@@ -1,4 +1,5 @@
 import "server-only";
+import { cleaningDays } from "./cleanings";
 
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { requireDb, rowsOf, type DB } from "@/lib/db/client";
@@ -111,9 +112,7 @@ export async function villasOf(db: Reader, organizationId: string, projectId: st
                ${has!.ac ? sql`(SELECT sum(u.units)::int FROM villa_ac_units u WHERE u.villa_id = v.id)` : sql`NULL::int`} AS ac,
                ${has!.pools ? sql`EXISTS (SELECT 1 FROM villa_pool_members m WHERE m.villa_id = v.id AND m.from_date <= ${to}::date AND (m.to_date IS NULL OR m.to_date >= ${to}::date))` : sql`false`} AS pooled,
                c.from_date::text AS from, c.to_date::text AS to,
-               (SELECT count(*)::int FROM operation_tasks t
-                 WHERE t.villa_id = v.id AND t.category = 'housekeeping' AND t.status IN ('completed', 'approved')
-                   AND coalesce(t.scheduled_for, ${day(sql`t.completed_at`)}) BETWEEN ${from}::date AND ${to}::date) AS cleanings,
+               (SELECT count(*)::int FROM ${cleaningDays(sql`(v.id)`, from, to)} d) AS cleanings,
                ARRAY(SELECT DISTINCT o.display_name FROM ownership_shares s JOIN owners o ON o.id = s.owner_id
                       WHERE s.villa_id = v.id AND s.status = 'active' AND s.starts_on <= ${to}::date AND (s.ends_on IS NULL OR s.ends_on >= ${from}::date)) AS owners
           FROM villas v

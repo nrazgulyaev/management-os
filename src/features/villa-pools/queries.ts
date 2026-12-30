@@ -5,6 +5,7 @@ import { projects, villas } from "@/lib/db/schema/projects";
 import { serviceChargeSettings } from "@/lib/db/schema/service-charge";
 import { villaPoolMembers, villaPools } from "@/lib/db/schema/villa-pools";
 import { getUsdToIdr } from "@/features/integrations/fx-service";
+import { billedExtras, cleaningDays } from "@/features/service-charge/cleanings";
 import { findLockingPeriod } from "@/features/finance/validation";
 import { poolOn, equalPart, lastDay, membersOn, poolNorm, type Membership, type PoolableVilla } from "./pure";
 
@@ -82,9 +83,7 @@ async function cleaningsOf(db: DB, villaIds: string[], month: string): Promise<{
   if (villaIds.length === 0) return [];
   return rowsOf<{ villa_id: string; day: string }>(
     await db.execute(sql`
-      select t.villa_id::text as villa_id, t.turnover_date::text as day from turnovers t
-       where t.villa_id in (${ids(villaIds)}) and t.status = 'done'
-         and t.turnover_date between ${`${month}-01`}::date and ${lastDay(month)}::date`),
+      select d.villa_id::text as villa_id, d.day::text as day from ${cleaningDays(sql`(${ids(villaIds)})`, `${month}-01`, lastDay(month))} d`),
   ).map((r) => ({ villaId: r.villa_id, day: r.day }));
 }
 
@@ -119,9 +118,10 @@ export async function postPoolExtras(db: DB, organizationId: string, periodMonth
   const all = await memberships(db, organizationId, `${month}-01`, last);
   if (all.length === 0 || (await findLockingPeriod(db, last, organizationId))) return;
   const villaIds = [...new Set(all.map((m) => m.villaId))];
-  const [done, washed, fixed] = await Promise.all([
+  const [done, washed, billed, fixed] = await Promise.all([
     cleaningsOf(db, villaIds, month),
     extraLaundry(db, villaIds, month),
+    billedExtras(db, organizationId, month),
     db.execute(sql`
       select distinct s.villa_id::text as villa_id from owner_statements s
        where s.organization_id = ${organizationId}::uuid and s.period_month = ${`${month}-01`}::date and s.villa_id in (${ids(villaIds)})
@@ -134,12 +134,13 @@ export async function postPoolExtras(db: DB, organizationId: string, periodMonth
     // Charged on the last day; a pool that has ended by then is charged on its last day.
     const day = all.filter((m) => m.poolId === pool.id).map((m) => (m.to && m.to < last ? m.to : last)).sort().at(-1);
     if (!day) continue;
-    const extra = Math.max(0, cleaningsIn(all, pool.id, done) - poolNorm(all, pool.id, Number(pool.cleaningsPerWeek), month));
+    const already = [...new Set(all.filter((m) => m.poolId === pool.id).map((m) => m.villaId))].reduce((n, id) => n + (billed.get(id)?.cleanings ?? 0), 0);
+    const extra = Math.max(0, cleaningsIn(all, pool.id, done) - poolNorm(all, pool.id, Number(pool.cleaningsPerWeek), month) - already);
     const lines = [
       { key: "clean", type: "cleaning", text: `${extra} ${extra === 1 ? "cleaning" : "cleanings"} above the norm`, currency: pool.currency, amount: BigInt(extra) * (pool.extraCleaningMinor ?? 0n) },
       {
         key: "laundry", type: "laundry", text: "Laundry above the base", currency: "IDR",
-        amount: washed.filter((w) => poolOn(all, w.villaId, w.day) === pool.id).reduce((s, w) => s + w.amountMinor, 0n),
+        amount: washed.filter((w) => !billed.get(w.villaId)?.laundry && poolOn(all, w.villaId, w.day) === pool.id).reduce((s, w) => s + w.amountMinor, 0n),
       },
     ];
     for (const l of lines) {
