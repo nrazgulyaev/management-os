@@ -27,6 +27,7 @@ import { eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { orgSubscriptions } from "@/lib/db/schema/subscriptions";
 import { getCurrentAppUser } from "@/features/auth/current-user";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { StripeClient } from "@/lib/payment-processors/providers/stripe/client";
 import { env } from "@/lib/env";
@@ -57,6 +58,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json(
       { ok: false, reason: "not_signed_in" },
       { status: 401 },
+    );
+  }
+  if (!hasPermission(await getCurrentUserContext(), "billing.read")) {
+    return NextResponse.json(
+      { ok: false, reason: "not_allowed" },
+      { status: 403 },
     );
   }
 

@@ -17,7 +17,7 @@ const opens = (role: RoleKey, href: string) => {
 const menuOf = (role: RoleKey) => MGMT_DASHBOARD_NAV.flatMap((g) => g.items.map((i) => i.href)).filter((h) => opens(role, h));
 
 /** Sections open to the whole office, or that check the person inside the page. */
-const OPEN = new Set(["attention", "billing", "demo", "digests", "export-brief", "inbox", "investors", "notifications", "owner", "settings", "setup", "tasks"]);
+const OPEN = new Set(["attention", "demo", "digests", "export-brief", "inbox", "investors", "notifications", "owner", "settings", "setup", "tasks"]);
 
 test("every section of the dashboard has a rule and a layout that applies it", () => {
   for (const e of readdirSync(DASHBOARD, { withFileTypes: true })) {
@@ -95,4 +95,8 @@ test("the general manager's menu leaves out technical pages", () => {
     assert.ok(!hiddenInMenu(["super_admin"], h), h);
   }
   assert.ok(!hiddenInMenu([], "/dashboard/jobs"));
+});
+
+test("only those who may see billing can change the plan", () => {
+  for (const r of ["portal", "checkout"]) assert.match(readFileSync(`src/app/api/billing/${r}/route.ts`, "utf8"), /hasPermission\([^;]*"billing\.read"\)/, r);
 });
