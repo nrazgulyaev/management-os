@@ -129,7 +129,7 @@ export default async function PayoutsPage() {
           <>
             <Link href="/dashboard/finance/balances" className="btn btn-secondary btn-sm">Owner balances</Link>
             <PayoutLineAddButton owners={ownerOptions} batches={batchOptions} />
-            <PayoutBatchAddButton />
+            <PayoutBatchAddButton month={baliDate().slice(0, 7)} />
           </>
         }
       />

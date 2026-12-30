@@ -709,7 +709,6 @@ test("owner-facing finance components do not surface source_table / source_id", 
     "src/components/finance/statement-warning-list.tsx",
     "src/components/finance/statement-explanation-card.tsx",
     "src/components/finance/statement-linked-activity.tsx",
-    "src/components/finance/transparency-status-badge.tsx",
   ];
   for (const c of candidates) {
     const body = readFileSync(join(repoRoot, c), "utf-8");
@@ -849,4 +848,16 @@ test("formatOwnerSafeSourceLabel trims booking codes + falls back to group label
     description: "",
   });
   assert.equal(fallback, "Direct booking revenue");
+});
+
+test("income and reserves keep their sign in the breakdown", async () => {
+  const { buildStatementSourceGroups } = await import("../src/features/statement-transparency/grouping-pure");
+  const [reserve, other] = buildStatementSourceGroups([
+    makeLine({ id: "a", lineType: "revenue", category: "revenue", description: "AR-1 · Guest · 3n", amountMinor: 900n }),
+    makeLine({ id: "b", lineType: "reserve", category: "reserve_formula", description: "Reserve", amountMinor: -100n }),
+  ]);
+  assert.equal(other?.groupKey, "other");
+  assert.equal(other?.netAmountMinor, 900n);
+  assert.equal(reserve?.groupKey, "reserves");
+  assert.equal(reserve?.netAmountMinor, -100n);
 });

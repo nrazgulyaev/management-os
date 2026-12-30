@@ -173,15 +173,7 @@ const SCENARIOS: DemoScenario[] = [
       { href: "/dashboard/finance/statements", label: "All statements" },
       {
         href: "/dashboard/finance/transparency",
-        label: "Statement transparency hub",
-      },
-      {
-        href: "/dashboard/finance/transparency/statements",
-        label: "Transparency · per statement",
-      },
-      {
-        href: "/dashboard/finance/transparency/warnings",
-        label: "Reconciliation warnings",
+        label: "Statement checks",
       },
       {
         href: "/dashboard/owner-intelligence/revenue",

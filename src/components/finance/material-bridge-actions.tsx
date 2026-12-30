@@ -1,82 +1,53 @@
 "use client";
 
-import { useTransition, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  bridgeMaterialUsageForTaskAction,
-  bridgeOneMaterialUsageAction,
-  bridgePendingMaterialUsageAction,
-} from "@/features/finance/material-usage-bridge-actions";
+import { ActButton } from "@/components/finance/finance-form";
+import { bridgeMaterialUsageForTaskAction, bridgeOneMaterialUsageAction, bridgePendingMaterialUsageAction } from "@/features/finance/material-usage-bridge-actions";
 
-export function BridgePendingButton() {
-  const [pending, startTransition] = useTransition();
-  const [info, setInfo] = useState<string | null>(null);
-  const onClick = () => {
-    setInfo(null);
-    startTransition(async () => {
-      const res = await bridgePendingMaterialUsageAction();
-      if (!res.ok) {
-        setInfo(res.error);
-        return;
-      }
-      const r = res as { created?: number; skipped?: number; failed?: number };
-      setInfo(
-        `Bridged ${r.created ?? 0} usage row${r.created === 1 ? "" : "s"} · ${r.skipped ?? 0} skipped · ${r.failed ?? 0} failed.`,
-      );
-    });
-  };
+const FAILED = "That did not work. Try again.";
+const one = (key: string, id: string) => {
+  const form = new FormData();
+  form.set(key, id);
+  return form;
+};
+
+/** Adds everything that waits to the costs now instead of at the next automatic run. */
+export function AddWaitingSupplies() {
   return (
-    <div className="flex items-center gap-3">
-      <Button onClick={onClick} disabled={pending}>
-        Bridge pending usage
-      </Button>
-      {info && <span className="text-xs text-ink-tertiary">{info}</span>}
-    </div>
+    <ActButton
+      label="Add them now"
+      busyLabel="Adding…"
+      className="btn btn-primary"
+      act={async () => {
+        const res = await bridgePendingMaterialUsageAction();
+        return res.ok ? { ok: true } : { ok: false, error: res.error };
+      }}
+    />
   );
 }
 
 export function BridgeForTaskButton({ taskId }: { taskId: string }) {
-  const [pending, startTransition] = useTransition();
-  const [info, setInfo] = useState<string | null>(null);
-  const onClick = () => {
-    setInfo(null);
-    startTransition(async () => {
-      const fd = new FormData();
-      fd.set("taskId", taskId);
-      const res = await bridgeMaterialUsageForTaskAction(null, fd);
-      if (!res.ok) setInfo(res.error);
-      else setInfo("Bridged.");
-    });
-  };
   return (
-    <div className="flex items-center gap-2">
-      <Button size="sm" variant="secondary" disabled={pending} onClick={onClick}>
-        Bridge to finance
-      </Button>
-      {info && <span className="text-xs text-ink-tertiary">{info}</span>}
-    </div>
+    <ActButton
+      label="Add to costs"
+      busyLabel="Adding…"
+      className="btn btn-secondary btn-sm"
+      act={async () => {
+        const res = await bridgeMaterialUsageForTaskAction(null, one("taskId", taskId));
+        return res.ok ? { ok: true } : { ok: false, error: res.error ?? FAILED };
+      }}
+    />
   );
 }
 
-export function BridgeOneUsageButton({ usageId }: { usageId: string }) {
-  const [pending, startTransition] = useTransition();
-  const [info, setInfo] = useState<string | null>(null);
-  const onClick = () => {
-    setInfo(null);
-    startTransition(async () => {
-      const fd = new FormData();
-      fd.set("usageId", usageId);
-      const res = await bridgeOneMaterialUsageAction(null, fd);
-      if (!res.ok) setInfo(res.error);
-      else setInfo("Bridged.");
-    });
-  };
+export function TrySupplyAgain({ usageId }: { usageId: string }) {
   return (
-    <div className="flex items-center gap-2">
-      <Button size="sm" variant="ghost" disabled={pending} onClick={onClick}>
-        Retry bridge
-      </Button>
-      {info && <span className="text-[11px] text-ink-tertiary">{info}</span>}
-    </div>
+    <ActButton
+      label="Try again"
+      busyLabel="Trying…"
+      act={async () => {
+        const res = await bridgeOneMaterialUsageAction(null, one("usageId", usageId));
+        return res.ok ? { ok: true } : { ok: false, error: res.error ?? FAILED };
+      }}
+    />
   );
 }

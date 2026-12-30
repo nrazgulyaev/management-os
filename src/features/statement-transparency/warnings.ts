@@ -51,11 +51,6 @@ export async function setWarningStatus(
   return { ok: rows.length > 0 };
 }
 
-export const acknowledgeStatementWarning = (
-  id: string,
-  organizationId: string | null = null,
-) => setWarningStatus(id, "acknowledged", organizationId);
-
 export const resolveStatementWarning = (
   id: string,
   organizationId: string | null = null,

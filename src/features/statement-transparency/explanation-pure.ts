@@ -67,6 +67,10 @@ export function ownerFriendlyStatementStatus(status: string): string {
       return "In preparation";
     case "issued":
       return "Issued for your review";
+    case "sent":
+      return "Ready for you to read";
+    case "disputed":
+      return "Being checked after your question";
     case "approved":
       return "Approved";
     case "paid":

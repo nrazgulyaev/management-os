@@ -123,6 +123,8 @@ export interface TaskMaterialUsageRow {
   notes: string | null;
   createdByName: string | null;
   createdAt: string;
+  /** True until it is added to the costs of the villa. */
+  waitsForCosts: boolean;
 }
 
 // -----------------------------------------------------------------------------
@@ -463,6 +465,7 @@ export async function listTaskMaterialUsage(
     notes: r.u.notes,
     createdByName: r.createdByName ?? null,
     createdAt: r.u.createdAt.toISOString(),
+    waitsForCosts: r.u.financeBridgeStatus === "pending",
   }));
 }
 

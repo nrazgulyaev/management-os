@@ -1,15 +1,17 @@
 import "server-only";
 
 import { orgOfPlace } from "@/lib/tenancy/row-owner";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import { taskMaterialUsage, inventoryItems, inventoryCategories } from "@/lib/db/schema/inventory";
 import { operationTasks } from "@/lib/db/schema/operations";
+import { projects, villas } from "@/lib/db/schema/projects";
 import { expenseLines } from "@/lib/db/schema/finance";
 import { financeMaterialUsageLinks } from "@/lib/db/schema/integrations";
+import { bearerColumns } from "@/features/expenses/expense-types";
+import { baliDate } from "@/lib/stay-dates";
 import { findLockingPeriod } from "./validation";
-import type { WithSource } from "@/features/types";
 // Pure helpers (computeBridgeAmount, mapItemToExpenseType, BridgeStatus)
 // live in `material-usage-bridge-pure.ts` so tests can import them without
 // dragging in `server-only`. Re-export here for callers.
@@ -18,6 +20,8 @@ import {
   mapItemToExpenseType,
   type BridgeAttemptInput,
   type BridgeAmountResult,
+  NO_PLACE,
+  NO_PRICE,
   type BridgeStatus,
 } from "./material-usage-bridge-pure";
 export { computeBridgeAmount, mapItemToExpenseType };
@@ -27,79 +31,70 @@ export type { BridgeAttemptInput, BridgeAmountResult, BridgeStatus };
 // Read paths
 // -----------------------------------------------------------------------------
 
-export interface MaterialUsageBridgeRow {
-  id: string; // link id
+export interface UsedSupply {
   usageId: string;
   taskId: string;
-  taskCode: string | null;
+  taskTitle: string;
+  /** When the work was done, or when it was noted if it is still going on. */
+  day: string;
   itemId: string;
   itemName: string;
-  itemUnit: string;
+  unit: string;
   quantity: number;
-  unitCostMinor: bigint | null;
+  amountMinor: bigint | null;
   currency: string | null;
   villaId: string | null;
-  villaCode: string | null;
-  ownerChargeable: boolean;
-  status: string;
-  expenseLineId: string | null;
+  /** Null for something nobody can be charged for: a job without a villa and a complex. */
+  place: string | null;
+  status: BridgeStatus;
   reason: string | null;
-  createdAt: string;
 }
 
-export async function listMaterialUsageFinanceLinks(opts?: {
-  status?: string;
-  limit?: number;
-}): Promise<WithSource<MaterialUsageBridgeRow>[]> {
+/** What was taken from stock on jobs, newest first, with what became of it in the costs. */
+export async function listUsedSupplies(limit = 300): Promise<UsedSupply[]> {
   const db = getDb();
   if (!db) return [];
-  // TENANCY-FINANCE — finance_material_usage_links carries organization_id.
   const organizationId = await requireOrgId();
-
   const rows = await db
     .select({
-      l: financeMaterialUsageLinks,
       u: taskMaterialUsage,
-      task: operationTasks,
-      item: inventoryItems,
+      item: { name: inventoryItems.name, unit: inventoryItems.unit, cost: inventoryItems.unitCostMinor, currency: inventoryItems.currency },
+      task: { title: operationTasks.title, completedAt: operationTasks.completedAt, villaId: operationTasks.villaId },
+      villa: villas.unitCode,
+      project: projects.name,
+      cost: { amountMinor: expenseLines.amountMinor, currency: expenseLines.currency },
+      reason: financeMaterialUsageLinks.reason,
     })
-    .from(financeMaterialUsageLinks)
-    .innerJoin(
-      taskMaterialUsage,
-      eq(taskMaterialUsage.id, financeMaterialUsageLinks.taskMaterialUsageId),
-    )
+    .from(taskMaterialUsage)
     .innerJoin(operationTasks, eq(operationTasks.id, taskMaterialUsage.taskId))
     .innerJoin(inventoryItems, eq(inventoryItems.id, taskMaterialUsage.itemId))
-    .where(
-      and(
-        eq(financeMaterialUsageLinks.organizationId, organizationId),
-        opts?.status ? eq(financeMaterialUsageLinks.status, opts.status) : undefined,
-      ),
-    )
-    .orderBy(desc(financeMaterialUsageLinks.createdAt))
-    .limit(opts?.limit ?? 200);
-
-  return rows.map((r) => ({
-    source: "db" as const,
-    id: r.l.id,
-    usageId: r.u.id,
-    taskId: r.u.taskId,
-    taskCode: r.task.taskCode,
-    itemId: r.u.itemId,
-    itemName: r.item.name,
-    itemUnit: r.item.unit,
-    quantity:
-      typeof r.u.quantity === "string" ? parseFloat(r.u.quantity) : Number(r.u.quantity),
-    unitCostMinor: r.u.unitCostMinor,
-    currency: r.u.currency,
-    villaId: r.task.villaId,
-    villaCode: null,
-    ownerChargeable: r.l.ownerChargeable,
-    status: r.l.status,
-    expenseLineId: r.l.expenseLineId,
-    reason: r.l.reason,
-    createdAt: r.l.createdAt.toISOString(),
-  }));
+    .leftJoin(villas, eq(villas.id, operationTasks.villaId))
+    .leftJoin(projects, eq(projects.id, operationTasks.projectId))
+    .leftJoin(expenseLines, eq(expenseLines.id, taskMaterialUsage.expenseLineId))
+    .leftJoin(financeMaterialUsageLinks, eq(financeMaterialUsageLinks.taskMaterialUsageId, taskMaterialUsage.id))
+    .where(eq(taskMaterialUsage.organizationId, organizationId))
+    .orderBy(desc(sql`coalesce(${operationTasks.completedAt}, ${taskMaterialUsage.createdAt})`))
+    .limit(limit);
+  return rows.map(({ u, item, task, ...r }) => {
+    const quantity = Number(u.quantity);
+    const sum = computeBridgeAmount({ ownerChargeableUsage: true, ownerChargeableItem: true, unitCostMinor: u.unitCostMinor ?? item.cost ?? null, quantity, currency: u.currency ?? item.currency ?? null });
+    return {
+      usageId: u.id,
+      taskId: u.taskId,
+      taskTitle: task.title,
+      day: baliDate(task.completedAt ?? u.createdAt),
+      itemId: u.itemId,
+      itemName: item.name,
+      unit: item.unit,
+      quantity,
+      amountMinor: r.cost?.amountMinor ?? sum?.amountMinor ?? null,
+      currency: r.cost?.currency ?? sum?.currency ?? null,
+      villaId: task.villaId,
+      place: r.villa ?? r.project,
+      status: u.financeBridgeStatus as BridgeStatus,
+      reason: r.reason,
+    };
+  });
 }
 
 export async function getBridgeStatusForUsage(usageId: string): Promise<BridgeStatus | null> {
@@ -138,6 +133,8 @@ export async function createExpenseFromTaskMaterialUsage(
   // is then taken from the usage row itself. Either way the link insert is
   // STAMPED with an org (previously the links were born org-less).
   organizationId?: string,
+  /** A person asks to try again: a missing price or a closed month may be put right by now. */
+  again = false,
 ): Promise<BridgeCreateResult> {
   const db = getDb();
   if (!db) return { status: "failed", reason: "DB unavailable" };
@@ -178,13 +175,7 @@ export async function createExpenseFromTaskMaterialUsage(
         reason: "already linked",
       };
     }
-    // Other terminal states stay sticky — caller can manually retry by
-    // marking the link as `pending` (out of scope for v6).
-    if (
-      existingLink.status === "skipped_locked_period" ||
-      existingLink.status === "skipped_not_chargeable" ||
-      existingLink.status === "failed"
-    ) {
+    if (!again && (existingLink.status === "skipped_locked_period" || existingLink.status === "skipped_not_chargeable" || existingLink.status === "failed")) {
       return {
         status: existingLink.status as BridgeStatus,
         linkId: existingLink.id,
@@ -241,7 +232,7 @@ export async function createExpenseFromTaskMaterialUsage(
     return upsertLink(usageId, {
       status: "failed",
       ownerChargeable,
-      reason: "missing unit cost or currency on usage/item",
+      reason: NO_PRICE,
       taskInfo: { villaId: task.villaId, projectId: task.projectId, bookingId: task.bookingId },
       movementId: usage.movementId,
       actorUserId,
@@ -249,8 +240,20 @@ export async function createExpenseFromTaskMaterialUsage(
     });
   }
 
+  if (!task.villaId && !task.projectId) {
+    return upsertLink(usageId, {
+      status: "failed",
+      ownerChargeable,
+      reason: NO_PLACE,
+      taskInfo: { villaId: null, projectId: null, bookingId: task.bookingId },
+      movementId: usage.movementId,
+      actorUserId,
+      organizationId: linkOrgId,
+    });
+  }
+
   // Period-lock check: refuse to insert into a closed/locked period.
-  const expenseDate = (task.completedAt ?? new Date()).toISOString().slice(0, 10);
+  const expenseDate = baliDate(task.completedAt ?? new Date());
   const lock = await findLockingPeriod(
     db,
     expenseDate,
@@ -269,7 +272,8 @@ export async function createExpenseFromTaskMaterialUsage(
   }
 
   const expenseType = mapItemToExpenseType(item.itemType, category?.key ?? null);
-  const description = `Material usage · ${item.name} · ${quantityNum} ${item.unit} · ${task.taskCode}`;
+  // The owner reads this line in the statement.
+  const description = `${item.name}, ${quantityNum} ${item.unit}`;
 
   const [expense] = await db
     .insert(expenseLines)
@@ -282,9 +286,9 @@ export async function createExpenseFromTaskMaterialUsage(
       amountMinor: amount.amountMinor,
       currency: amount.currency,
       expenseDate,
-      allocationScope: task.villaId ? "villa" : "project_pool",
+      // Common areas: every owner of the complex pays a part, through the service charge.
+      ...bearerColumns(task.villaId ? "owner" : "shared"),
       capitalized: false,
-      ownerChargeable,
       status: "posted",
       createdBy: actorUserId,
     })

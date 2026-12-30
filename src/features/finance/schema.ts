@@ -111,7 +111,8 @@ export const generateStatementSchema = z.object({
   periodId: z.string().uuid(),
   villaId: optionalUuid,
   projectId: optionalUuid,
-  currency: currency.default("USD"),
+  /** Left out: the currency from the statement settings. */
+  currency: currency.optional(),
 });
 
 export const payoutBatchSchema = z.object({

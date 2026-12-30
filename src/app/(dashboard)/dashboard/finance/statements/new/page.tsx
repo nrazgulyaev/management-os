@@ -1,46 +1,21 @@
-import Link from "next/link";
-import { DbStatusNotice } from "@/components/admin/db-status";
-import { listOwners } from "@/features/owners/services";
-import { listVillas } from "@/features/villas/services";
-import { listProjects } from "@/features/projects/services";
-import { listStatementPeriods } from "@/features/finance/services";
-import { GenerateStatementForm } from "./form";
+import { WorkCard, WorkHead } from "@/components/dashboard/work-page";
+import { StatementForm } from "@/components/finance/statement-add-button";
+import { statementChoices } from "@/features/finance/statement-choices";
 
-export const metadata = { title: "Generate statement" };
+export const metadata = { title: "New owner statement" };
 export const dynamic = "force-dynamic";
 
-export default async function GenerateStatementPage() {
-  const [owners, villas, projects, periods] = await Promise.all([
-    listOwners(),
-    listVillas(),
-    listProjects(),
-    listStatementPeriods(),
-  ]);
+export default async function NewStatementPage() {
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/finance">Finance</Link> /{" "}
-            <Link href="/dashboard/finance/statements">Statements</Link> /{" "}
-            <span>Generate</span>
-          </div>
-          <h1>Generate owner statement</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Collects revenue, fees, expenses, taxes and reserves for the period and splits them by ownership. Drafts can be rebuilt.
-          </p>
-        </div>
-      </div>
-      <DbStatusNotice />
-      <GenerateStatementForm
-        owners={owners.map((o) => ({ id: o.id, label: o.displayName }))}
-        villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName}` }))}
-        projects={projects.map((p) => ({ id: p.id, label: p.name }))}
-        periods={periods.map((p) => ({
-          id: p.id,
-          label: `${p.label} (${p.periodStart} → ${p.periodEnd})`,
-        }))}
+    <div className="work sheet-form">
+      <WorkHead
+        crumb={{ href: "/dashboard/finance/statements", label: "Owner statements" }}
+        title="New owner statement"
+        lead="Income, fees, costs and taxes of the month, split by the owner's share. You check it before the owner sees it."
       />
+      <WorkCard title="Who and when">
+        <StatementForm {...await statementChoices()} />
+      </WorkCard>
     </div>
   );
 }

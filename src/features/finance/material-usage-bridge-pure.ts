@@ -12,6 +12,10 @@ export type BridgeStatus =
   | "failed"
   | "reversed";
 
+/** Why something from stock did not become a cost. People read these on the page. */
+export const NO_PRICE = "The item has no price";
+export const NO_PLACE = "The job has no villa and no complex";
+
 export interface BridgeAttemptInput {
   ownerChargeableUsage: boolean;
   ownerChargeableItem: boolean;
