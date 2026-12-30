@@ -9,6 +9,7 @@
  * director-role gate is enforced server-side regardless of this island).
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -274,12 +275,10 @@ function DeactivateButton({
       <button
         type="button"
         disabled={pending}
-        onClick={() => {
+        onClick={async () => {
           setErr(null);
           if (
-            !window.confirm(
-              "Deactivate this approval tier? It will no longer apply to approvals.",
-            )
+            !(await askConfirm("Deactivate this approval tier? It will no longer apply to approvals.", "Deactivate", { danger: true }))
           )
             return;
           start(async () => {

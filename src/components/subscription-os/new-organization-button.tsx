@@ -120,7 +120,7 @@ function NewOrgForm({
   // can copy the one-time credentials before navigating.
   if (created) {
     return (
-      <div className="flex flex-col gap-4 px-5 py-5">
+      <div className="pop-form">
         <div className="rounded-md border border-line-soft bg-surface p-4">
           <p className="text-sm font-medium text-ink">
             Tenant <span className="font-mono">{created.organizationCode}</span> created.
@@ -157,7 +157,7 @@ function NewOrgForm({
             </p>
           )}
         </div>
-        <div className="flex gap-2 justify-end">
+        <div className="pop-foot">
           <Button
             type="button"
             variant="ghost"
@@ -256,7 +256,7 @@ function NewOrgForm({
           });
         });
       }}
-      className="flex flex-col gap-4 px-5 py-5"
+      className="pop-form"
     >
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="text-label">Organization name</span>
@@ -375,7 +375,7 @@ function NewOrgForm({
 
       {err && <p className="text-xs text-danger">{err}</p>}
 
-      <div className="flex gap-2 justify-end">
+      <div className="pop-foot">
         <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
           Cancel
         </Button>

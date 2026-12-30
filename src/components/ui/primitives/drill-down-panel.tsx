@@ -29,12 +29,6 @@ export interface DrillDownPanelProps {
   className?: string;
 }
 
-const WIDTH: Record<NonNullable<DrillDownPanelProps["width"]>, string> = {
-  sm: "w-full sm:max-w-md",
-  md: "w-full sm:max-w-lg",
-  lg: "w-full sm:max-w-2xl",
-};
-
 export function DrillDownPanel({
   open,
   onClose,
@@ -69,31 +63,27 @@ export function DrillDownPanel({
       role="dialog"
       aria-modal="true"
       aria-labelledby="drill-down-title"
-      className="fixed inset-0 z-50 flex"
+      className="side-pop"
     >
       <button
         type="button"
         aria-label="Close panel"
         onClick={onClose}
-        className="flex-1 bg-accent/40 backdrop-blur-[2px] cursor-default"
+        className="side-scrim"
       />
       <aside
         className={cn(
-          "h-full bg-surface shadow-[var(--shadow-floating)] flex flex-col",
-          WIDTH[width],
+          "side-sheet bg-surface", width,
           className,
         )}
       >
-        <header className="flex items-start justify-between gap-2 px-5 py-4 border-b border-line-soft">
-          <div className="min-w-0">
-            <h2
-              id="drill-down-title"
-              className="text-base font-medium text-ink truncate"
-            >
+        <header className="modal-head">
+          <div className="body">
+            <h2 id="drill-down-title">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-ink-tertiary mt-0.5 truncate">
+              <p className="sub">
                 {subtitle}
               </p>
             )}
@@ -103,14 +93,14 @@ export function DrillDownPanel({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="text-ink-tertiary hover:text-ink p-1 rounded-sm focus-visible:outline-2 focus-visible:outline-line-strong"
+            className="close"
           >
-            <X className="w-4 h-4" />
+            <X aria-hidden />
           </button>
         </header>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="modal-body">{children}</div>
         {footer && (
-          <footer className="px-5 py-3 border-t border-line-soft bg-muted/40">
+          <footer className="modal-foot">
             {footer}
           </footer>
         )}

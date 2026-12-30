@@ -9,6 +9,7 @@
  * (or already cancelled) — it is only rendered for in-flight POs.
  */
 
+import { askText } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Ban } from "lucide-react";
@@ -20,19 +21,13 @@ export function CancelPoButton({ poId }: { poId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function handleCancel() {
-    const reason = window.prompt(
-      "Reason for cancelling this PO (required, min 3 chars):",
-    );
+  async function handleCancel() {
+    const reason = await askText("Cancel this purchase order?", { label: "Reason", type: "note", min: 3, confirmLabel: "Cancel order", danger: true });
     if (reason === null) return;
-    if (reason.trim().length < 3) {
-      setError("Cancellation reason is required (min 3 characters).");
-      return;
-    }
     setError(null);
     startTransition(async () => {
       try {
-        await cancelMaterialPO(poId, reason.trim());
+        await cancelMaterialPO(poId, reason);
         router.refresh();
       } catch (e) {
         setError(errorText(e, "Failed to cancel PO"));

@@ -17,6 +17,7 @@
  * UI guard. Server-side FSM enforcement is a follow-up hardening item.
  */
 
+import { askConfirm } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setBookingStatusAction } from "@/features/bookings/actions";
@@ -61,8 +62,8 @@ export function BookingStatusActions({
   const transitions = TRANSITIONS[status] ?? [];
   if (transitions.length === 0) return null;
 
-  function run(to: string, confirmMsg: string) {
-    if (!confirm(confirmMsg)) return;
+  async function run(to: string, confirmMsg: string, confirmLabel: string, danger: boolean) {
+    if (!(await askConfirm(confirmMsg, confirmLabel, { danger }))) return;
     setError(null);
     const fd = new FormData();
     fd.set("id", bookingId);
@@ -84,7 +85,7 @@ export function BookingStatusActions({
           key={t.to}
           type="button"
           disabled={pending}
-          onClick={() => run(t.to, t.confirm)}
+          onClick={() => run(t.to, t.confirm, t.to === "cancelled" ? "Cancel booking" : t.label, t.to === "cancelled" || t.to === "no_show")}
           className={`btn ${t.primary ? "btn-accent" : "btn-secondary"} btn-sm disabled:opacity-50`}
         >
           {pending ? "…" : t.label}

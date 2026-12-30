@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,7 @@ export function PhotoInboxClient({ photos, options }: { photos: InboxPhoto[]; op
             </div>
             <div className="flex items-center justify-between">
               <span className="text-[12px] text-danger">{msg[p.id]}</span>
-              <Button size="sm" variant="secondary" disabled={pending} onClick={() => { if (confirm("Delete this photo?")) run(p.id, () => discardInboxPhotoAction({ id: p.id })); }}>Delete</Button>
+              <Button size="sm" variant="secondary" disabled={pending} onClick={async () => { if ((await askConfirm("Delete this photo?", "Delete", { danger: true }))) run(p.id, () => discardInboxPhotoAction({ id: p.id })); }}>Delete</Button>
             </div>
           </div>
         );

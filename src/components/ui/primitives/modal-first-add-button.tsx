@@ -62,7 +62,7 @@ export interface ModalFirstAddButtonProps<TFormProps extends object> {
   formProps?: TFormProps;
   /**
    * Optional deep-link to the legacy /new route. When supplied, the modal
-   * footer renders a small "Open as full page" link so existing bookmarks
+   * head carries a small "Open as full page" button so existing bookmarks
    * and shared URLs keep working.
    */
   newRouteHref?: string;
@@ -120,24 +120,20 @@ export function ModalFirstAddButton<TFormProps extends object>({
         title={modalTitle}
         description={modalDescription}
         size={size}
+        tools={
+          newRouteHref && (
+            <Link href={newRouteHref} className="tool" aria-label="Open as full page" title="Open as full page">
+              <ExternalLink strokeWidth={1.75} aria-hidden />
+            </Link>
+          )
+        }
       >
-        <div className="px-4 md:px-5 py-4">
+        <div className="pop-wrap">
           <FormComponent
             {...((formProps ?? {}) as TFormProps)}
             onSuccess={handleSuccess}
             onCancel={handleCancel}
           />
-          {newRouteHref && (
-            <div className="mt-4 pt-3 border-t border-line-soft flex justify-end">
-              <Link
-                href={newRouteHref}
-                className="inline-flex items-center gap-1.5 text-xs text-ink-tertiary hover:text-ink transition-colors"
-              >
-                <ExternalLink className="w-3 h-3" strokeWidth={1.75} />
-                Open as full page
-              </Link>
-            </div>
-          )}
         </div>
       </EntityModal>
     </>

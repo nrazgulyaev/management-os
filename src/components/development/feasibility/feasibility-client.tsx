@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/ask";
 import { useDeferredValue, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, Copy, RefreshCw, Save, Send, Star, Undo2 } from "lucide-react";
@@ -248,8 +249,8 @@ export function FeasibilityEditor({ model }: { model: EditorModel }) {
           <Button
             variant="ghost"
             disabled={pending}
-            onClick={() => {
-              if (!confirm(model.sharedAt ? "Archive this model? Investors will stop seeing its forecast." : "Archive this model?")) return;
+            onClick={async () => {
+              if (!(await askConfirm(model.sharedAt ? "Archive this model? Investors will stop seeing its forecast." : "Archive this model?", "Archive"))) return;
               run(() => archiveModelAction({ id: model.id }), () => router.push("/development-os/feasibility"));
             }}
           >
@@ -290,11 +291,9 @@ export function FeasibilityEditor({ model }: { model: EditorModel }) {
                 variant="accent"
                 disabled={pending || dirty || problems.length > 0}
                 title={dirty ? "Save first — investors get the saved numbers." : undefined}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    !confirm(
-                      "Share Base / Downside / Upside of this model with the project's investors? They'll see GDV, total cost, profit and project IRR (before financing and fees) in their portal. It becomes the project baseline.",
-                    )
+                    !(await askConfirm("Share Base / Downside / Upside of this model with the project's investors? They'll see GDV, total cost, profit and project IRR (before financing and fees) in their portal. It becomes the project baseline.", "Share with investors"))
                   )
                     return;
                   run(() => publishToInvestorsAction({ id: model.id }), () => setNotice("Shared with investors."));
@@ -307,8 +306,8 @@ export function FeasibilityEditor({ model }: { model: EditorModel }) {
                   size="sm"
                   variant="ghost"
                   disabled={pending}
-                  onClick={() => {
-                    if (!confirm("Stop showing this forecast to investors?")) return;
+                  onClick={async () => {
+                    if (!(await askConfirm("Stop showing this forecast to investors?", "Stop sharing"))) return;
                     run(() => unpublishAction({ id: model.id }), () => setNotice("No longer shared."));
                   }}
                 >

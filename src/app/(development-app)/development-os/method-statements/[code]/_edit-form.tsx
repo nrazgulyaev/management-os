@@ -13,6 +13,7 @@
  * directly. Pattern mirrors the spec edit form.
  */
 
+import { EntityModal } from "@/components/forms/entity-modal";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
@@ -138,15 +139,8 @@ export function MethodStatementEditForm({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-2xl rounded-lg border border-line-soft bg-surface p-5 shadow-lg max-h-[90vh] overflow-y-auto">
-        <h3 className="text-sm font-medium mb-1">Edit method statement details</h3>
-        <p className="text-xs text-ink-tertiary mb-4">
-          Required tools / materials / PPE, quality checkpoints, and safety
-          hazards / mitigations. One item per line. For checkpoints use
-          <code className="mx-1 font-mono">checkpoint | tolerance</code>.
-        </p>
-        <form onSubmit={save} className="space-y-3">
+    <EntityModal open onClose={() => setOpen(false)} title="Edit method statement" description="Tools, materials, protection, quality checks and hazards. One item per line." size="lg">
+        <form onSubmit={save} className="pop-form">
           <label className="block text-sm">
             <span className="text-ink-secondary">Title</span>
             <input
@@ -246,26 +240,25 @@ export function MethodStatementEditForm({
             />
           </label>
 
-          {err && <p className="text-xs text-danger">{err}</p>}
-          <div className="flex gap-2 pt-1">
-            <button
-              type="submit"
-              disabled={pending}
-              className="text-xs px-3 py-1.5 rounded border bg-surface border-accent/30 text-ink hover:bg-muted/50 disabled:opacity-50"
-            >
-              {pending ? "Saving…" : "Save details"}
-            </button>
+          {err && <p className="pop-problem">{err}</p>}
+          <div className="pop-foot">
             <button
               type="button"
               disabled={pending}
               onClick={() => setOpen(false)}
-              className="text-xs px-3 py-1.5 rounded border bg-surface border-line-soft text-ink-secondary hover:bg-muted/40 disabled:opacity-50"
+              className="btn btn-secondary"
             >
               Cancel
             </button>
+            <button
+              type="submit"
+              disabled={pending}
+              className="btn btn-primary"
+            >
+              {pending ? "Saving…" : "Save details"}
+            </button>
           </div>
         </form>
-      </div>
-    </div>
+    </EntityModal>
   );
 }

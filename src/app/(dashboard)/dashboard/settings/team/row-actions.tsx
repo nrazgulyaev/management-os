@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import {
   resendInvitationAction,
@@ -57,8 +58,8 @@ export function TeamRowActions(props: Props) {
         <button
           type="button"
           disabled={pending}
-          onClick={() => {
-            if (!confirm("Take this invitation back? The link will stop working.")) return;
+          onClick={async () => {
+            if (!(await askConfirm("Take this invitation back? The link will stop working.", "Take back", { danger: true }))) return;
             handle(async () => {
               const r = await revokeAccessAction({
                 invitationId: props.invitationId,
@@ -83,11 +84,9 @@ export function TeamRowActions(props: Props) {
       <button
         type="button"
         disabled={pending}
-        onClick={() => {
+        onClick={async () => {
           if (
-            !confirm(
-              "Close access for this person? Their roles will be switched off and they will not be able to sign in.",
-            )
+            !(await askConfirm("Close access for this person? Their roles will be switched off and they will not be able to sign in.", "Close access", { danger: true }))
           )
             return;
           handle(async () => {
