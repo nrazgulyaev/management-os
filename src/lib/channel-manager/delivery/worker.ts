@@ -23,7 +23,8 @@ import { channelConnections } from "@/lib/db/schema/channel-manager";
  * so a change leaves within seconds, not at the next minute.
  */
 
-const FEED_EVERY_MINUTES = 15;
+/** A signal from the platform side comes first; this is for signals that got lost. */
+const FEED_EVERY_MINUTES = 3;
 const MESSAGES_EVERY_MINUTES = 5;
 const STUCK_MINUTES = 15;
 const PAUSE_MS = 8_000;

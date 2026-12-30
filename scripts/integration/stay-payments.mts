@@ -105,7 +105,7 @@ const [owner] = await sql`insert into owners (organization_id, display_name, ema
 await sql`insert into ownership_shares (owner_id, organization_id, villa_id, share_percent, model, starts_on, status) values (${owner.id}, ${A.orgId}, ${vIdr}, 100, 'individual', '2026-01-01', 'active')`;
 const st = await act(() => generateStatementForOwnerVilla(A.orgId, owner.id, vIdr, "2027-04-01"));
 const [line] = await sql`select amount_minor, currency from statement_lines where source_id = ${b1.id} and line_type = 'revenue'`.catch(() => [undefined]);
-check("owner's report shows the same amount", !!line && BigInt(line.amount_minor) === BigInt(d.total_minor), `${st.error ?? ""} ${JSON.stringify(st.result ?? null)?.slice(0, 200)} ${line?.amount_minor}`);
+check("owner's report shows the same amount", !!line && BigInt(line.amount_minor) === BigInt(d.total_minor), `${st.error ?? ""} ${JSON.stringify(st.result ?? null, (_k, v) => (typeof v === "bigint" ? String(v) : v))?.slice(0, 200)} ${line?.amount_minor}`);
 
 // ── refund ───────────────────────────────────────────────────────────────────
 loginAs(A);

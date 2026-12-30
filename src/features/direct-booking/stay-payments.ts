@@ -19,6 +19,8 @@ import { openCredentials } from "@/lib/secure-connection-credentials";
 import { selectPaymentProvider } from "@/lib/payment-processors/select-provider";
 import type { PaymentCredentials, PaymentProviderInterface } from "@/lib/payment-processors/types";
 import { recordAuditEvent } from "@/features/audit/services";
+import { assertHoldDatesStillAvailable } from "./availability";
+import { askPlatformsNow } from "@/features/integrations/calendar-sync/fresh";
 import { withVillaLock } from "@/features/availability/occupancy";
 import { getFxRate } from "@/features/integrations/fx-service";
 import { queueNotification } from "@/features/notifications/services";
@@ -185,6 +187,7 @@ export async function startStayPayment(input: { token: string; returnUrl: string
 
   const windowMs = online.settings.paymentWindowMinutes * 60_000;
   const externalRef = `apsi_${randomUUID()}`;
+  await askPlatformsNow(hold.villaId);
   // Two taps, two tabs: one of them makes the page, the other gets the same one.
   const claim = await withVillaLock(hold.villaId, async (tx): Promise<{ url: string } | { error: string } | { intentId: string }> => {
     const now = new Date();
@@ -196,6 +199,9 @@ export async function startStayPayment(input: { token: string; returnUrl: string
       if (p.externalStatus === "PENDING_CREATE" && now.getTime() - p.createdAt.getTime() < 45_000) return { error: "The payment page is opening. Try again in a moment." };
     }
     if (pages.filter((p) => p.externalStatus !== "CREATE_FAILED").length >= MAX_PAGES) return { error: "The payment page was opened too many times. Choose your dates again." };
+    // Taking money for nights a platform has sold in the meantime means a refund and an angry guest.
+    const free = await assertHoldDatesStillAvailable(hold.villaId, hold.checkIn, hold.checkOut, hold.id, undefined, tx);
+    if (!free.available) return { error: "These nights were just booked elsewhere. Nothing was charged. Choose other dates." };
     // The nights are ours only while the hold is alive; then it lives as long as the page.
     const [held] = await tx
       .update(directBookingHolds)
