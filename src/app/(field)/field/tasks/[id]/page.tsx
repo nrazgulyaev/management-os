@@ -29,6 +29,7 @@ import {
   listInventoryLocations,
   listTaskMaterialUsage,
 } from "@/features/inventory/services";
+import { isFieldOnly } from "@/features/auth/permission-matrix";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { getDb } from "@/lib/db/client";
@@ -108,7 +109,7 @@ export default async function FieldTaskDetail({
       () => getVillaAnchor(task.villaId),
     ] as const, 4);
 
-  if (task.category === "housekeeping") {
+  if (task.category === "housekeeping" || isFieldOnly(ctx)) {
     const [photos, hero, plan] = await Promise.all([
       listChecklistPhotos(id),
       task.villaId ? getVillaHeroUrls([task.villaId]).catch((): Record<string, string> => ({})) : ({} as Record<string, string>),
@@ -291,7 +292,7 @@ export default async function FieldTaskDetail({
       )}
 
       <Link
-        href={`/dashboard/operations/damage-reports/new?taskId=${task.id}${task.villaId ? `&villaId=${task.villaId}` : ""}`}
+        href={`/field/report?taskId=${task.id}${task.villaId ? `&villaId=${task.villaId}` : ""}`}
         className="field-card px-4 min-h-[56px] flex items-center justify-between text-[15px] text-ink"
       >
         <span className="inline-flex items-center gap-2">

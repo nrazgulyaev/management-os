@@ -5,6 +5,7 @@ import { and, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type DB } from "@/lib/db/client";
 import { maintenanceTemplates, villaMaintenancePlans } from "@/lib/db/schema/maintenance-intelligence";
+import { appUsers, roles, userRoles } from "@/lib/db/schema/identity";
 import { operationTasks, operationTaskTypes } from "@/lib/db/schema/operations";
 import { projects, villas } from "@/lib/db/schema/projects";
 import { recordAuditEvent } from "@/features/audit/services";
@@ -103,6 +104,20 @@ const planSchema = z.object({
   visits: z.array(z.object({ planId: z.string().uuid(), date: z.string().date() })).min(1).max(500),
 });
 
+/** Pools and gardens have their own person on the team; the one with the least planned work gets the visit. */
+async function groundskeepers(tx: DbExecutor, organizationId: string): Promise<{ id: string; load: number }[]> {
+  return tx
+    .select({
+      id: appUsers.id,
+      load: sql<number>`(select count(*)::int from ${operationTasks} t where t.assigned_to = ${appUsers.id} and t.status in ('open', 'scheduled'))`,
+    })
+    .from(appUsers)
+    .innerJoin(userRoles, eq(userRoles.userId, appUsers.id))
+    .innerJoin(roles, eq(roles.id, userRoles.roleId))
+    .where(and(eq(appUsers.organizationId, organizationId), eq(appUsers.status, "active"), eq(roles.key, "groundskeeper")))
+    .groupBy(appUsers.id);
+}
+
 /** Makes a task of each chosen suggestion that still holds. */
 export async function planCareVisitsAction(input: { visits: { planId: string; date: string }[] }): Promise<Outcome<{ planned: number; skipped: number }>> {
   return run<z.infer<typeof planSchema>, { planned: number; skipped: number }>("maintenance_intelligence.generate", planSchema, input, async ({ visits }, who) => {
@@ -114,11 +129,14 @@ export async function planCareVisitsAction(input: { visits: { planId: string; da
       if (chosen.length === 0) return [];
       const [plans, { types }] = [await listCarePlans(tx, who.organizationId), await ensureCatalogue(tx)];
       const planOf = new Map(plans.map((p) => [p.id, p]));
+      const keepers = await groundskeepers(tx, who.organizationId);
       const made = await tx
         .insert(operationTasks)
         .values(
           chosen.map((v) => {
             const plan = planOf.get(v.planId!)!;
+            const keeper = v.kind === "ac" ? undefined : keepers.sort((a, b) => a.load - b.load)[0];
+            if (keeper) keeper.load++;
             return {
               organizationId: who.organizationId,
               taskCode: buildOpsCodeRandom(TASK_CODE_PREFIX),
@@ -129,7 +147,8 @@ export async function planCareVisitsAction(input: { visits: { planId: string; da
               description: `${v.reason}.`,
               category: "maintenance",
               priority: plan.priority,
-              status: "open",
+              status: keeper ? "scheduled" : "open",
+              assignedTo: keeper?.id ?? null,
               source: "preventive",
               scheduledFor: v.date,
               dueAt: baliMoment(v.date, v.time!),

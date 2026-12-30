@@ -15,7 +15,8 @@
 import type { CommandAction, CommandNavigation, CommandSources } from "./types";
 import { MGMT_DASHBOARD_NAV } from "@/config/navigation/management";
 import { DEV_DASHBOARD_NAV } from "@/config/navigation/development";
-import { cabinetForNavHref, canSeeFromAccess } from "@/features/keystone/matrix";
+import { accessKeyFor } from "@/config/navigation/page-access";
+import { canSeeFromAccess } from "@/features/keystone/matrix";
 import type { VisibleCabinetAccess } from "@/features/keystone/matrix";
 
 interface ResolveSourcesInput {
@@ -55,8 +56,8 @@ function navigationFromProduct(
     // only when every item is gated, mirroring the sidebar.
     const visibleItems = isMgmt
       ? group.items.filter((item) => {
-          const cabinet = cabinetForNavHref(item.href);
-          return cabinet === null || canSeeFromAccess(access, cabinet);
+          const key = accessKeyFor(item.href);
+          return key === null || canSeeFromAccess(access, key);
         })
       : group.items;
     for (const item of visibleItems) {

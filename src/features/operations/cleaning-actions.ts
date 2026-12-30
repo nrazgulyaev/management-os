@@ -232,7 +232,7 @@ export async function reportCleaningProblemAction(input: z.input<typeof problemS
   const organizationId = await requireOrgId();
   const me = await getCurrentAppUser();
   const [task] = await db
-    .select({ id: operationTasks.id, assignedTo: operationTasks.assignedTo, villa: villas.unitCode })
+    .select({ id: operationTasks.id, assignedTo: operationTasks.assignedTo, category: operationTasks.category, title: operationTasks.title, villa: villas.unitCode })
     .from(operationTasks)
     .leftJoin(villas, eq(villas.id, operationTasks.villaId))
     .where(and(eq(operationTasks.id, parsed.data.taskId), eq(operationTasks.organizationId, organizationId)))
@@ -259,7 +259,9 @@ export async function reportCleaningProblemAction(input: z.input<typeof problemS
   form.set("notes", said);
   const r = parsed.data.itemId ? await updateChecklistItemAction(null, form) : await updateOperationTaskStatusAction(null, form);
   if (!r.ok) return { ok: false, error: r.error };
-  await tellManagers({ organizationId, taskId: task.id, key: `${parsed.data.itemId ?? "stopped"}:${new Date().toISOString().slice(0, 13)}`, title: `${task.villa ?? "Villa"}: ${parsed.data.itemId ? "problem found while cleaning" : "cleaning has stopped"}`, body: `${me?.fullName ?? "The cleaner"}. ${where}${said}` });
+  const cleaning = task.category === "housekeeping";
+  const work = cleaning ? "cleaning" : task.title;
+  await tellManagers({ organizationId, taskId: task.id, href: cleaning ? undefined : `/dashboard/operations/tasks/${task.id}`, key: `${parsed.data.itemId ?? "stopped"}:${new Date().toISOString().slice(0, 13)}`, title: `${task.villa ?? "Villa"}: ${parsed.data.itemId ? `problem found during ${work}` : `${work} has stopped`}`, body: `${me?.fullName ?? "Staff"}. ${where}${said}` });
   refresh();
   return { ok: true, message: "Sent." };
 }

@@ -60,8 +60,17 @@ const EN = {
   photosWaiting: "Some photos are not sent yet. Find a better signal and tap again.",
   failed: "It did not work. Check the internet and tap again.",
   extra: "More",
-  report: "Report something broken",
+  report: "Report a problem",
   backToday: "Back to today",
+  where: "Where?",
+  commonArea: "Common area",
+  needNow: "Somebody must come now",
+  guest: "Guest",
+  guestHere: "Inside",
+  comingToday: "Coming today",
+  leavingToday: "Leaving today",
+  nobodyComes: "Nobody arrives today.",
+  nobodyLeaves: "Nobody leaves today.",
 } as const;
 
 export type FieldWord = keyof typeof EN;
@@ -120,8 +129,17 @@ const ID: Record<FieldWord, string> = {
   photosWaiting: "Foto belum terkirim semua. Cari sinyal yang lebih baik, lalu tekan lagi.",
   failed: "Belum berhasil. Periksa internet, lalu tekan lagi.",
   extra: "Lainnya",
-  report: "Lapor barang rusak",
+  report: "Lapor masalah",
   backToday: "Kembali ke hari ini",
+  where: "Di mana?",
+  commonArea: "Area umum",
+  needNow: "Harus ada yang datang sekarang",
+  guest: "Tamu",
+  guestHere: "Sudah masuk",
+  comingToday: "Datang hari ini",
+  leavingToday: "Pulang hari ini",
+  nobodyComes: "Hari ini tidak ada tamu datang.",
+  nobodyLeaves: "Hari ini tidak ada tamu pulang.",
 };
 
 export type FieldWords = Record<FieldWord, string>;
@@ -142,6 +160,15 @@ export const TASK_PROBLEMS: Record<string, string> = {
   "Not enough time": "Waktu tidak cukup",
 };
 
+/** The same for a report without a task: anywhere on site, by anyone on the team. */
+export const SITE_PROBLEMS: Record<string, string> = {
+  "Something is broken": "Ada yang rusak",
+  "Water is leaking": "Air bocor",
+  "No electricity": "Listrik mati",
+  "A stranger is on site": "Ada orang asing",
+  "A guest needs help": "Tamu butuh bantuan",
+};
+
 /** The standard checklists, section names and task names. A manager's own wording is shown as written. */
 const PHRASES: Record<string, string> = {
   "Checkout cleaning": "Bersihkan vila setelah tamu keluar",
@@ -150,6 +177,11 @@ const PHRASES: Record<string, string> = {
   "Arrival inspection": "Periksa vila sebelum tamu datang",
   "Turnover clean": "Bersihkan vila",
   "Mid-stay clean": "Bersihkan vila, tamu menginap",
+
+  "Pool cleaning": "Bersihkan kolam renang",
+  "Garden care": "Rawat taman",
+  "AC service": "Servis AC",
+  "Common area cleaning": "Bersihkan area umum",
 
   "Before you start": "Sebelum mulai",
   Bedrooms: "Kamar tidur",

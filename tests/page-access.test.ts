@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { accessKeyFor, PAGE_RULES } from "../src/config/navigation/page-access";
+import { MGMT_DASHBOARD_NAV } from "../src/config/navigation/management";
+import { hasPermission, INTERNAL_ROLES, isFieldOnly, ROLE_CAPABILITIES, type CurrentUserContext, type RoleKey } from "../src/features/auth/permission-matrix";
+import { defaultAccess, isPermissionKey, MATRIX_CABINETS } from "../src/features/keystone/matrix";
+import { roleHomeFor } from "../src/features/workspace/role-home";
+
+const DASHBOARD = "src/app/(dashboard)/dashboard";
+const as = (...roles: RoleKey[]): CurrentUserContext => ({ mode: "live", appUser: null, roles, isInternal: true, isSuperAdmin: false });
+const opens = (role: RoleKey, href: string) => {
+  const key = accessKeyFor(href);
+  return key === null || (isPermissionKey(key) ? hasPermission(as(role), key) : defaultAccess(key, role));
+};
+const menuOf = (role: RoleKey) => MGMT_DASHBOARD_NAV.flatMap((g) => g.items.map((i) => i.href)).filter((h) => opens(role, h));
+
+/** Sections open to the whole office, or that check the person inside the page. */
+const OPEN = new Set(["attention", "billing", "demo", "digests", "export-brief", "inbox", "investors", "notifications", "owner", "settings", "setup", "tasks"]);
+
+test("every section of the dashboard has a rule and a layout that applies it", () => {
+  for (const e of readdirSync(DASHBOARD, { withFileTypes: true })) {
+    if (!e.isDirectory() || e.name.startsWith("_") || OPEN.has(e.name)) continue;
+    const layout = `${DASHBOARD}/${e.name}/layout.tsx`;
+    assert.ok(existsSync(layout), `${e.name} has no layout: add one with sectionGate and a rule in page-access.ts`);
+    assert.match(readFileSync(layout, "utf8"), /sectionGate\(|requireCabinetAccess\(/, e.name);
+    assert.ok(accessKeyFor(`/dashboard/${e.name}`), `${e.name} has no rule in page-access.ts`);
+  }
+});
+
+test("rules name cabinets and permissions that exist; the longest address wins", () => {
+  const cabinets = new Set(MATRIX_CABINETS.map((c) => c.key));
+  for (const r of PAGE_RULES) assert.ok(isPermissionKey(r.key) ? ROLE_CAPABILITIES[r.key] : cabinets.has(r.key), r.key);
+  assert.equal(accessKeyFor("/dashboard/bookings/123"), "bookings");
+  assert.equal(accessKeyFor("/dashboard/bookings/rates/1"), "pricing");
+  assert.equal(accessKeyFor("/dashboard/owners"), "owners");
+  assert.equal(accessKeyFor("/dashboard/owner-stays"), "owner_stay.read");
+  assert.equal(accessKeyFor("/dashboard/tasks"), null);
+});
+
+test("cleaner, gardener and guard work in the phone app only", () => {
+  for (const role of ["housekeeper", "groundskeeper", "security"] as RoleKey[]) {
+    assert.ok(INTERNAL_ROLES.includes(role));
+    assert.equal(roleHomeFor([role]), "field");
+    assert.ok(isFieldOnly(as(role)));
+    for (const p of ["guests.read", "bookings.read", "documents.read", "finance.read", "payroll.read", "owners.read"]) assert.equal(hasPermission(as(role), p), false, `${role} ${p}`);
+    for (const p of ["operations.write", "attachments.write"]) assert.ok(hasPermission(as(role), p), `${role} ${p}`);
+  }
+  assert.equal(isFieldOnly(as("housekeeper", "concierge")), false);
+  assert.equal(isFieldOnly(as("technician")), false);
+  assert.equal(isFieldOnly({ mode: "demo", roles: [] }), false);
+});
+
+test("general manager runs everything but salaries, owner statements and access of others", () => {
+  const menu = menuOf("operations_manager");
+  for (const h of ["/dashboard/bookings", "/dashboard/channels", "/dashboard/procurement/orders", "/dashboard/inventory/suppliers", "/dashboard/documents", "/dashboard/finance/expenses", "/dashboard/utilities/readings"]) assert.ok(menu.includes(h), h);
+  for (const h of ["/dashboard/payroll", "/dashboard/finance/statements", "/dashboard/settings", "/dashboard/audit"]) assert.ok(!menu.includes(h), h);
+  assert.ok(hasPermission(as("operations_manager"), "finance.record_expense"));
+  assert.ok(!hasPermission(as("operations_manager"), "finance.approve_payout"));
+});
+
+test("accountant prepares and records; money leaves only with the owner's approval", () => {
+  const menu = menuOf("accountant");
+  for (const h of ["/dashboard/payroll", "/dashboard/finance/taxes", "/dashboard/finance/statements", "/dashboard/procurement/orders", "/dashboard/utilities"]) assert.ok(menu.includes(h), h);
+  for (const p of ["finance.write", "finance.prepare_statement", "procurement.approve", "utilities.pay", "documents.write"]) assert.ok(hasPermission(as("accountant"), p), p);
+  for (const p of ["finance.issue_statement", "finance.approve_payout", "finance.close_period", "procurement.write", "users.write"]) assert.ok(!hasPermission(as("accountant"), p), p);
+});
+
+test("concierge sees guests, not the company's money or papers", () => {
+  const menu = menuOf("concierge");
+  for (const h of ["/dashboard/front-office", "/dashboard/bookings", "/dashboard/guests", "/dashboard/concierge", "/dashboard/guest-services/orders", "/dashboard/readiness"]) assert.ok(menu.includes(h), h);
+  for (const h of ["/dashboard/finance", "/dashboard/payroll", "/dashboard/owners", "/dashboard/documents", "/dashboard/procurement/orders", "/dashboard/utilities", "/dashboard/jobs", "/dashboard/settings"]) assert.ok(!menu.includes(h), h);
+});

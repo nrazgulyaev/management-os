@@ -11,6 +11,7 @@
  * org-scoped setup state — no money, no PSP.
  */
 
+import { PAGE_RULES } from "@/config/navigation/page-access";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -57,9 +58,8 @@ export async function getVisibleCabinetKeysAction(): Promise<VisibleCabinetAcces
   try {
     const access = await getCabinetAccess();
     if (access.allAccess) return { allAccess: true, visibleKeys: [] };
-    const visibleKeys = MATRIX_CABINETS.map((c) => c.key).filter((k) =>
-      access.canSee(k),
-    );
+    const keys = new Set([...MATRIX_CABINETS.map((c) => c.key), ...PAGE_RULES.map((r) => r.key)]);
+    const visibleKeys = [...keys].filter((k) => access.canSee(k));
     return { allAccess: false, visibleKeys };
   } catch {
     return { allAccess: true, visibleKeys: [] };

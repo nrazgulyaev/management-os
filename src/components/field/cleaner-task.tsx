@@ -92,6 +92,18 @@ export function CleanerTask({
     if (stateOf(i) !== "done") await mark(i, "done");
   }
 
+  /** Work without a checklist: photos belong to the task itself. */
+  async function taskPhoto(file: File) {
+    try {
+      const blob = await shrinkPhoto(file);
+      await queueOfflinePhoto({ blob, metadata: { taskId, target: "task", targetId: taskId, owner: viewerId, fileName: "photo.jpg" } });
+      setTaken((s) => ({ ...s, [taskId]: [...(s[taskId] ?? []), URL.createObjectURL(blob)] }));
+      void drainPendingPhotos();
+    } catch {
+      setError(t.failed);
+    }
+  }
+
   async function finish() {
     setBusy(true);
     if (!checklistId) {
@@ -172,6 +184,35 @@ export function CleanerTask({
             <u style={{ width: `${(items.filter(settled).length / items.length) * 100}%` }} />
           </i>
         </div>
+      )}
+      {items.length === 0 && (
+        <ul>
+          <li data-state={taken[taskId] ? "done" : undefined}>
+            <label className="line">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void taskPhoto(f);
+                }}
+              />
+              <span className="mark">
+                <Camera aria-hidden />
+              </span>
+              <span className="txt">{taken[taskId] ? t.morePhoto : t.takePhoto}</span>
+            </label>
+            {taken[taskId] && (
+              <div className="shots">
+                {taken[taskId].map((u) => (
+                  <span key={u} style={{ backgroundImage: `url(${JSON.stringify(u)})` }} role="img" aria-label={t.takePhoto} />
+                ))}
+              </div>
+            )}
+          </li>
+        </ul>
       )}
       {sections.map((s) => (
         <section key={s}>
