@@ -144,6 +144,8 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: "/dashboard/finance/reports", label: "Financial reports", more: true },
       { href: "/dashboard/finance/taxes", label: "Taxes", more: true },
       { href: "/dashboard/finance/split", label: "Owners and us", more: true },
+      { href: "/dashboard/finance/pools", label: "Rental pools", more: true },
+      { href: "/dashboard/finance/management-pnl", label: "Our profit", more: true },
       { href: "/dashboard/finance/owner-terms", label: "Owner schemes", more: true },
       { href: "/dashboard/finance/periods", label: "Statement periods", more: true },
       { href: "/dashboard/finance/payout-matching", label: "Platform payouts", more: true },

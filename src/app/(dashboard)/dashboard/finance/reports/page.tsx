@@ -86,7 +86,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <WorkLinks
         label="Other reports"
         links={[
-          { href: "/dashboard/finance/management-pnl", label: "Our own profit and loss" },
+          { href: "/dashboard/finance/management-pnl", label: "Our profit" },
           { href: "/dashboard/finance/statements/annual", label: "Year summary for an owner (PDF)" },
           { href: "/dashboard/finance/payout-matching", label: "Platform payouts" },
           { href: "/dashboard/finance/reserves", label: "Reserves" },

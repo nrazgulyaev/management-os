@@ -14,6 +14,7 @@ import { listTaxDues, monthsToTake, ownersWithTerms } from "@/features/owner-tax
 import { minorToDecimal } from "@/lib/development/construction-money/cost-control-pure";
 import { formatMoneyMinor } from "@/lib/money";
 import { baliDate, stayDay } from "@/lib/stay-dates";
+import { groupBy } from "@/lib/group-by";
 
 export const metadata = { title: "Taxes" };
 export const dynamic = "force-dynamic";
@@ -84,7 +85,7 @@ export default async function TaxesPage({ searchParams }: { searchParams: Promis
   const settled = dues.filter((d) => leftOf(d) === 0n);
 
   // The rate in a name differs per owner; "PPh 26 · 20%" and "PPh 26 · 10%" are one tax here.
-  const names = [...Map.groupBy(ours.filter((d) => d.currency === main), (d) => d.name.split(" · ")[0]!)]
+  const names = [...groupBy(ours.filter((d) => d.currency === main), (d) => d.name.split(" · ")[0]!)]
     .map(([name, list]) => ({ name, owed: sum(list, (d) => d.amountMinor), paid: sum(list, paidOf), left: sum(list, leftOf) }))
     .sort((a, b) => (b.owed > a.owed ? 1 : -1));
 

@@ -25,16 +25,18 @@ import {
   type ShareAllocation,
   type ShareInput,
 } from "./allocation";
-import { percentOfMinor } from "@/lib/money";
+import { formatMoneyMinor, percentOfMinor } from "@/lib/money";
 import {
   computeStatementNet,
   assertStatementLinesMatchNet,
   formulaDeductionMagnitudeMinor,
 } from "./statement-net-pure";
-import { getStatementSettings, type StatementSettings } from "./statement-settings";
+import { getStatementSettings } from "./statement-settings";
 import { resolveOwnerCommissionAsOf } from "@/features/owners/commission-rates";
-import { ownerRules } from "@/features/owner-taxes/queries";
+import { ownerPaysTax, ownerRules } from "@/features/owner-taxes/queries";
 import { rulesOf, taxOf } from "@/features/owner-taxes/pure";
+import { equalPart, feeBaseMinor, isOwningCost, membersOn, poolOn } from "@/features/villa-pools/pure";
+import { memberships, postPoolExtras } from "@/features/villa-pools/queries";
 import { requireOrgId } from "@/features/auth/require-org";
 import { resolveOrCreatePeriod } from "./statement-generation";
 import { ownedRow, orgOfProject, orgOfVilla } from "@/lib/tenancy/row-owner";
@@ -61,19 +63,6 @@ export type GenerateInput = {
    * statement created without this is invisible to Issue/Approve/Mark-paid.
    */
   organizationId: string;
-  /**
-   * CRON-CONVERGENCE — a fixed StatementSettings to use INSTEAD of resolving the
-   * org's stored ledger settings via getStatementSettings(). When provided the
-   * generator does NOT touch org_statement_settings; when absent it resolves the
-   * scoped ledger settings exactly as before (the manual "Issue statement" path).
-   *
-   * The monthly cron passes the "reproduce-cron" config (revenueSource='bookings',
-   * tax/reserve/mgmt='formula' 11/3/owner-commission%, all includes on, IDR) so it
-   * deterministically reproduces the legacy FORMULA generator WITHOUT mutating any
-   * org's ledger configuration. customDeductions must be [] in that config — the
-   * formula generator has no custom-deduction concept.
-   */
-  settingsOverride?: StatementSettings;
   /**
    * Recalculate a voided statement into a fresh draft. Only a person asks for this;
    * the monthly job must not bring back a statement somebody voided on purpose.
@@ -114,50 +103,6 @@ export type GenerateOutput =
       totals?: { grossRevenueMinor: bigint; netPayoutMinor: bigint; currency: string };
     }
   | { ok: false; reason: string };
-
-/**
- * CRON-CONVERGENCE — the fixed "reproduce-cron" StatementSettings that makes the
- * canonical engine deterministically reproduce the legacy FORMULA generator
- * (statement-generation.ts). Passed as `settingsOverride` so the cron NEVER reads
- * or mutates the org's stored ledger settings.
- *
- *   revenueSource 'bookings'  → gross from bookings + channel fee + dev_transactions
- *                                + posted owner-chargeable expense_lines.
- *   tax/reserve   'formula'   → 11% / 3% of per-villa gross (BigInt half-up).
- *   mgmt          'formula'   → the OWNER's commission% of per-villa gross.
- *   all includes on, IDR, NO custom deductions (the formula generator has none).
- *
- * @param commissionFraction the owner's operator commission as a FRACTION in
- *   [0,1] (owners.commission_pct, migration 0169); NULL → 0.2 (20% default),
- *   matching statement-generation.ts. Converted to a 0–100 percentage for
- *   mgmtPct because formulaDeductionMagnitudeMinor expects a percentage.
- */
-export function reproduceCronStatementSettings(
-  commissionFraction: number | null | undefined,
-): StatementSettings {
-  const fraction =
-    commissionFraction === null || commissionFraction === undefined
-      ? 0.2
-      : commissionFraction;
-  return {
-    includeFees: true,
-    includeExpenses: true,
-    includeManagementFee: true,
-    taxMode: "formula",
-    taxPct: 11,
-    taxLabel: "Tax",
-    reserveMode: "formula",
-    reservePct: 3,
-    reserveLabel: "Reserve",
-    mgmtMode: "formula",
-    // owner commission FRACTION → percentage for formulaDeductionMagnitudeMinor.
-    mgmtPct: fraction * 100,
-    mgmtLabel: "Management fee",
-    revenueSource: "bookings",
-    statementCurrency: "IDR",
-    customDeductions: [],
-  };
-}
 
 /**
  * Pinned fallback USD→IDR rate, mirroring statement-generation.ts. Only used
@@ -291,24 +236,16 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
   // owner. Returns DEFAULTS (all includes true, tax/reserve/mgmt='ledger',
   // revenue from the ledger) when no row exists → an org WITHOUT a settings row
   // behaves EXACTLY as today.
-  // CRON-CONVERGENCE: when the caller passes a fixed settingsOverride (the cron's
-  // reproduce-cron config) use it verbatim and DO NOT read org_statement_settings
-  // — so the cron reproduces the legacy formula generator without depending on, or
-  // mutating, the org's stored ledger settings. The manual "Issue statement" path
-  // passes no override → resolves the scoped ledger settings exactly as before.
-  const resolvedSettings =
-    input.settingsOverride ??
-    (await getStatementSettings({
-      ownerId: input.ownerId,
-      projectId: input.projectId ?? headlineProjectId,
-    }));
-  // Manual path, FORMULA management fee: the owner's own commission (the rate
-  // in force on the period's first day, mig 0202) wins over the settings'
-  // default %, so "Edit commission" on the owner drives both generators the
-  // same way. Unset → the settings' mgmtPct. (The cron override already
-  // carries the owner's dated commission.)
+  // The monthly run, "generate all" and a single statement all resolve them here, so
+  // what is saved on the Statement settings page is what every statement uses.
+  const resolvedSettings = await getStatementSettings({
+    ownerId: input.ownerId,
+    projectId: input.projectId ?? headlineProjectId,
+  });
+  // The owner's own percentage (the one in force on the first day of the period, mig 0202)
+  // wins over the default in the settings.
   let settings = resolvedSettings;
-  if (!input.settingsOverride && resolvedSettings.mgmtMode === "formula") {
+  if (resolvedSettings.mgmtMode === "formula") {
     const ownerFraction = await resolveOwnerCommissionAsOf(
       db,
       input.organizationId,
@@ -319,8 +256,9 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
   }
 
   // Currency: explicit input precedence (callers may force a currency), else the
-  // org's configured statement currency. Replaces the old hardcoded "USD".
-  const currency = input.currency ?? settings.statementCurrency;
+  // org's configured statement currency. Figures worked out from bookings are always
+  // rupiah (see toIdrMinor below), whatever currency was asked for.
+  const currency = settings.revenueSource === "bookings" ? "IDR" : (input.currency ?? settings.statementCurrency);
 
   // REVENUE_SOURCE (cron-convergence capability): 'ledger' (default) reads posted
   // revenue_lines as today. 'bookings' derives gross from the period's bookings
@@ -565,6 +503,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
   let grossRevenueMinor = 0n;
   let totalFeesMinor = 0n;
   let totalExpensesMinor = 0n;
+  // The part of totalExpensesMinor that does not lower our percentage of net income.
+  let owningCostsMinor = 0n;
   let totalTaxesMinor = 0n;
   let totalReservesMinor = 0n;
   let managementFeeMinor = 0n;
@@ -611,6 +551,10 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
 
     for (const vs of villaShares) {
       const villaId = vs.s.villaId!;
+      // A villa in a rental pool gets an equal part of what every villa of the pool earned
+      // while it was a member, and none of its own bookings whole (migration 0290).
+      const inPools = await memberships(db, input.organizationId, periodStart, periodEnd, villaId);
+      const poolVillaIds = [...new Set([villaId, ...inPools.map((m) => m.villaId)])];
       const sharePct = Number(vs.s.sharePercent);
       const sharePctFactor = sharePct / 100;
       const projectId = vs.s.projectId ?? null;
@@ -618,6 +562,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
       // 1) Bookings → gross + channel fee (loadBookings port).
       const bookingRows = await db.execute<{
         id: string;
+        villa_id: string;
+        villa_code: string;
         booking_code: string;
         notes: string | null;
         check_in: string;
@@ -627,6 +573,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
         currency: string;
       }>(sql`
         SELECT b.id::text          AS id,
+               b.villa_id::text     AS villa_id,
+               v.unit_code          AS villa_code,
                b.booking_code       AS booking_code,
                b.notes              AS notes,
                b.check_in::text     AS check_in,
@@ -635,7 +583,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
                b.channel_fee_amount::text AS channel_fee,
                b.currency           AS currency
           FROM bookings b
-         WHERE b.villa_id = ${villaId}::uuid
+          JOIN villas v ON v.id = b.villa_id
+         WHERE b.villa_id IN (${sql.join(poolVillaIds.map((id) => sql`${id}::uuid`), sql`, `)})
            AND b.status IN ('confirmed','checked_in','checked_out')
            AND date_trunc('month', b.check_in)::date = ${periodMonth}::date
            AND b.check_in <= ${upTo}::date
@@ -645,6 +594,8 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
       let villaChannelFeeMinor = 0n;
       for (const b of rowsOf<{
         id: string;
+        villa_id: string;
+        villa_code: string;
         booking_code: string;
         notes: string | null;
         check_in: string;
@@ -654,8 +605,11 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
         currency: string;
       }>(bookingRows)) {
         const isUsd = b.currency === "USD";
-        const grossIdrMinor = toIdrMinor(Number(b.gross || 0), isUsd);
-        const channelFeeIdrMinor = toIdrMinor(Number(b.channel_fee || 0), isUsd);
+        const poolId = poolOn(inPools, b.villa_id, b.check_in);
+        const members = poolId ? membersOn(inPools, poolId, b.check_in) : [b.villa_id];
+        if (!members.includes(villaId)) continue;
+        const grossIdrMinor = equalPart(toIdrMinor(Number(b.gross || 0), isUsd), members, villaId);
+        const channelFeeIdrMinor = equalPart(toIdrMinor(Number(b.channel_fee || 0), isUsd), members, villaId);
         // Per-booking share split — Math.round to match statement-generation.ts.
         const ownerGross = BigInt(Math.round(Number(grossIdrMinor) * sharePctFactor));
         const ownerChannelFee = BigInt(
@@ -669,7 +623,10 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
           source_table: "bookings",
           source_id: b.id,
           category: "revenue",
-          description: `${b.booking_code} · ${guestName} · ${Number(b.nights || 0)}n from ${b.check_in}`,
+          // The guest of a neighbour's villa is not this owner's business.
+          description: poolId
+            ? `Pool, 1/${members.length} of ${b.booking_code} · villa ${b.villa_code} · ${Number(b.nights || 0)}n from ${b.check_in}`
+            : `${b.booking_code} · ${guestName} · ${Number(b.nights || 0)}n from ${b.check_in}`,
           amount_minor: ownerGross,
           currency,
           owner_visible: true,
@@ -736,6 +693,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
           const ownerShare = BigInt(Math.round(Number(amountIdrMinor) * sharePctFactor));
           if (ownerShare === 0n) continue;
           totalExpensesMinor += ownerShare;
+          owningCostsMinor += ownerShare;
           const desc =
             e.description?.replace(/^\[DEMO\] /, "").replace(/^\[DEMO2\] /, "") ?? "Expense";
           pushLine({
@@ -778,18 +736,53 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
           return amountIdrMinor;
         };
 
+        // Costs of the rental pool: guest costs above the Service Charge, in equal parts.
+        const poolCosts = inPools.length
+          ? await db
+              .select()
+              .from(expenseLines)
+              .where(
+                and(
+                  inArray(expenseLines.villaPoolId, [...new Set(inPools.map((m) => m.poolId))]),
+                  eq(expenseLines.status, "posted"),
+                  gte(expenseLines.expenseDate, periodStart),
+                  lte(expenseLines.expenseDate, upTo),
+                ),
+              )
+              .orderBy(expenseLines.expenseDate, expenseLines.id)
+          : [];
+        for (const e of poolCosts) {
+          const members = membersOn(inPools, e.villaPoolId!, e.expenseDate);
+          const part = equalPart(expenseLineToIdrMinor(e.amountMinor.toString(), e.currency), members, villaId);
+          const ownerShare = BigInt(Math.round(Number(part) * sharePctFactor));
+          if (ownerShare === 0n) continue;
+          totalExpensesMinor += ownerShare;
+          pushLine({
+            line_type: "expense",
+            source_table: "expense_lines",
+            source_id: e.id,
+            category: `${e.expenseType} (pool)`,
+            description: `Pool, 1/${members.length} of ${e.description}`,
+            amount_minor: -ownerShare,
+            currency,
+            owner_visible: true,
+          });
+        }
+
         // 3a) Villa-attributed owner-chargeable lines (owner|shared_pool bearer);
         //     perVillaFactor = 1.
         const villaExpLineRows = await db.execute<{
           id: string;
           description: string;
           expense_type: string;
+          capitalized: boolean;
           amount_minor: string;
           currency: string;
         }>(sql`
           SELECT el.id::text          AS id,
                  el.description        AS description,
                  el.expense_type       AS expense_type,
+                 el.capitalized        AS capitalized,
                  el.amount_minor::text AS amount_minor,
                  el.currency           AS currency
             FROM expense_lines el
@@ -809,6 +802,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
           id: string;
           description: string;
           expense_type: string;
+          capitalized: boolean;
           amount_minor: string;
           currency: string;
         }>(villaExpLineRows)) {
@@ -817,6 +811,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
           const ownerShare = BigInt(Math.round(Number(amountIdrMinor) * sharePctFactor));
           if (ownerShare === 0n) continue;
           totalExpensesMinor += ownerShare;
+          if (isOwningCost(e.expense_type, e.capitalized)) owningCostsMinor += ownerShare;
           const categoryKey = e.expense_type ?? "expense";
           const desc =
             e.description?.replace(/^\[DEMO\] /, "").replace(/^\[DEMO2\] /, "") ??
@@ -892,6 +887,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             );
             if (ownerShare === 0n) continue;
             totalExpensesMinor += ownerShare;
+            owningCostsMinor += ownerShare;
             const categoryKey = `${e.expense_type ?? "expense"} (shared)`;
             const desc =
               e.description?.replace(/^\[DEMO\] /, "").replace(/^\[DEMO2\] /, "") ??
@@ -996,6 +992,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
     const amount = applyVillaShare(BigInt(e.amountMinor), e.villaId);
     if (amount === 0n) continue;
     totalExpensesMinor += amount;
+    if (isOwningCost(e.expenseType, e.capitalized)) owningCostsMinor += amount;
     pushLine({
       line_type: "expense",
       source_table: "expense_lines",
@@ -1027,6 +1024,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
     const [alloc] = allocateBySharePercent(BigInt(e.amountMinor), [share]);
     if (alloc.amountMinor === 0n) continue;
     totalExpensesMinor += alloc.amountMinor;
+    owningCostsMinor += alloc.amountMinor;
     pushLine({
       line_type: "expense",
       source_table: "expense_lines",
@@ -1230,14 +1228,18 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
     }
   }
 
-  // STATEMENT-SETTINGS: FORMULA management fee. mgmt = round(gross * mgmtPct/100)
+  // STATEMENT-SETTINGS: FORMULA management fee. mgmt = round(base * mgmtPct/100), where the
+  // base is all income or, since 0290, net income (feeBaseMinor),
   // as a POSITIVE magnitude in managementFeeMinor (the net SUBTRACTS it) with ONE
   // NEGATIVE statement line. include_management_fee=false already forced mgmtMode
   // off (mgmtLedger=false and this guard), so 'off' wins. Uses the SAME half-up
   // magnitude helper as the formula tax/reserve so all three round identically.
   if (settings.includeManagementFee && settings.mgmtMode === "formula") {
+    const ofNet = settings.mgmtBase === "net";
     const mgmtMagnitude = formulaDeductionMagnitudeMinor(
-      grossRevenueMinor,
+      ofNet
+        ? feeBaseMinor({ grossMinor: grossRevenueMinor, platformMinor: totalFeesMinor, taxMinor: totalTaxesMinor, guestCostsMinor: totalExpensesMinor - owningCostsMinor })
+        : grossRevenueMinor,
       settings.mgmtPct,
     );
     if (mgmtMagnitude !== 0n) {
@@ -1247,7 +1249,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
         source_table: "org_statement_settings",
         source_id: "00000000-0000-0000-0000-000000000000",
         category: "management_fee",
-        description: `${settings.mgmtLabel} · ${settings.mgmtPct}% of gross`,
+        description: `${settings.mgmtLabel} · ${settings.mgmtPct}% of ${ofNet ? "income after platform fees, tax and guest costs" : "gross"}`,
         // Deduction line: SIGNED negative (canonical model).
         amount_minor: -mgmtMagnitude,
         currency,
@@ -1293,10 +1295,19 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
   const netBeforeOwnerTaxes = computeStatementNet({
     grossRevenueMinor, totalFeesMinor, totalExpensesMinor, totalTaxesMinor, totalReservesMinor: 0n, managementFeeMinor, totalCustomDeductionsMinor,
   });
-  for (const rule of rulesOf(await ownerRules(db, input.organizationId, input.ownerId), periodMonth)) {
-    if (rule.paidBy !== "company") continue;
+  const ownTaxes = rulesOf(await ownerRules(db, input.organizationId, input.ownerId), periodMonth);
+  // The statement itself says when tax is not held back, so the owner cannot say we never told them.
+  const notHeldBack = (source_id: string, description: string) =>
+    pushLine({ line_type: "tax", source_table: "owner_tax_rules", source_id, category: "owner_tax_self", description, amount_minor: 0n, currency, owner_visible: true });
+  if (grossRevenueMinor > 0n && !ownTaxes.length && (await ownerPaysTax(db, input.organizationId, input.ownerId)))
+    notHeldBack("00000000-0000-0000-0000-000000000000", "Tax on your income is not held back. You declare and pay it yourself");
+  for (const rule of ownTaxes) {
     const magnitude = taxOf(rule, grossRevenueMinor, netBeforeOwnerTaxes);
     if (magnitude <= 0n) continue;
+    if (rule.paidBy !== "company") {
+      notHeldBack(rule.id, `${rule.name} · ${rule.percent}% · ${formatMoneyMinor(magnitude, currency)} is not held back. You pay it yourself`);
+      continue;
+    }
     totalTaxesMinor += magnitude;
     pushLine({
       line_type: "tax",
@@ -1368,13 +1379,17 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
   let occupancyRate: number | null = null;
   let adrMinor: bigint | null = null;
   let revparMinor: bigint | null = null;
+  // Pooled income over the villa's own nights would make no sense, so a pooled villa shows
+  // the occupancy and rates of its whole pool.
+  const mates = villaIds.length === 1 && revenueFromBookings ? await memberships(db, input.organizationId, periodStart, periodEnd, villaIds[0]!) : [];
+  const statVillaIds = mates.length ? [...new Set(mates.map((m) => m.villaId))] : villaIds;
   if (villaIds.length > 0) {
     const stayBookings = await db
       .select()
       .from(bookings)
       .where(
         and(
-          inArray(bookings.villaId, villaIds),
+          inArray(bookings.villaId, statVillaIds),
           inArray(bookings.status, ["confirmed", "checked_in", "checked_out"]),
           lt(bookings.checkIn, addOne(periodEnd)),
           gt(bookings.checkOut, periodStart),
@@ -1382,11 +1397,11 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
       );
     const soldNights = stayBookings.reduce((sum, b) => sum + nightsForBooking(b), 0);
     const metrics = calculateRoomMetrics(
-      villaIds.length,
+      statVillaIds.length,
       periodStart,
       periodEnd,
       soldNights,
-      grossRevenueMinor < 0n ? 0n : grossRevenueMinor,
+      grossRevenueMinor < 0n ? 0n : (grossRevenueMinor * BigInt(statVillaIds.length)) / BigInt(villaIds.length),
     );
     occupancyRate = metrics.occupancy;
     adrMinor = metrics.adrMinor;
@@ -1584,23 +1599,6 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
 }
 
 /**
- * CRON-CONVERGENCE — resolve a single owner's operator commission FRACTION
- * (owners.commission_pct, migration 0169) so the reproduce-cron mgmt formula
- * matches the legacy generator's per-owner commission. Org-scoped: NULL org
- * (pre-threading) rows are allowed; a foreign-org owner returns NULL → 0.2
- * default. Returns NULL when unset (caller defaults to 20%).
- */
-async function resolveOwnerCommissionFraction(
-  db: NonNullable<ReturnType<typeof getDb>>,
-  orgId: string,
-  ownerId: string,
-  asOf: string,
-): Promise<number | null> {
-  // Effective-dated (mig 0202): the rate in force on the period's first day.
-  return resolveOwnerCommissionAsOf(db, orgId, ownerId, asOf);
-}
-
-/**
  * Whose statement a month needs: an owner of a villa with a stay that began in it, or
  * with costs the owner pays. A villa nobody rented still has bills, and without a
  * statement they would never reach the owner's balance.
@@ -1626,18 +1624,23 @@ export async function listStatementTargets(
                                  -- a cost of the complex, split between all its villas
                                  OR (e.project_id = v.project_id AND e.allocation_scope = 'project_pool' AND e.cost_bearer = 'shared_pool'))
                             AND e.status = 'posted' AND e.owner_chargeable
-                            AND date_trunc('month', e.expense_date)::date = ${periodMonth}::date))`),
+                            AND date_trunc('month', e.expense_date)::date = ${periodMonth}::date)
+              -- a stay in another villa of its pool, or a cost of the pool, while it was a member
+              OR EXISTS (SELECT 1 FROM villa_pool_members me
+                          WHERE me.villa_id = v.id
+                            AND (EXISTS (SELECT 1 FROM villa_pool_members mate JOIN bookings b ON b.villa_id = mate.villa_id
+                                          WHERE mate.pool_id = me.pool_id AND b.status IN ('confirmed','checked_in','checked_out')
+                                            AND date_trunc('month', b.check_in)::date = ${periodMonth}::date
+                                            AND daterange(me.from_date, me.to_date, '[]') @> b.check_in
+                                            AND daterange(mate.from_date, mate.to_date, '[]') @> b.check_in)
+                                 OR EXISTS (SELECT 1 FROM expense_lines e
+                                             WHERE e.villa_pool_id = me.pool_id AND e.status = 'posted'
+                                               AND date_trunc('month', e.expense_date)::date = ${periodMonth}::date
+                                               AND daterange(me.from_date, me.to_date, '[]') @> e.expense_date))))`),
   );
 }
 
-/**
- * CRON-CONVERGENCE — engine-backed replacement for
- * statement-generation.ts `generateAllPendingStatements`. Same org-scoped target
- * query (see listStatementTargets) but
- * each (owner, villa) is generated via the CANONICAL engine with the
- * reproduce-cron settingsOverride (byte-exact net, Σ(lines)==net invariant,
- * BigInt half-up). The org's stored ledger settings are NOT read or mutated.
- */
+/** Every statement a month needs (see listStatementTargets), with the settings saved for each owner. */
 export async function generateAllPendingStatementsViaEngine(
   periodMonth: string,
 ): Promise<Array<{ ownerId: string; villaId: string; statementId: string }>> {
@@ -1646,22 +1649,16 @@ export async function generateAllPendingStatementsViaEngine(
   const orgId = await requireOrgId();
   const periodId = await resolveOrCreatePeriod(db, orgId, periodMonth);
 
+  await postPoolExtras(db, orgId, periodMonth);
   const targets = await listStatementTargets(db, orgId, periodMonth);
 
   const out: Array<{ ownerId: string; villaId: string; statementId: string }> = [];
   for (const t of targets) {
-    const commissionFraction = await resolveOwnerCommissionFraction(
-      db,
-      orgId,
-      t.owner_id,
-      periodMonth,
-    );
     const gen = await generateOwnerStatement({
       organizationId: orgId,
       ownerId: t.owner_id,
       villaId: t.villa_id,
       periodId,
-      settingsOverride: reproduceCronStatementSettings(commissionFraction),
     });
     if (gen.ok) {
       out.push({ ownerId: t.owner_id, villaId: t.villa_id, statementId: gen.statementId });
@@ -1670,12 +1667,7 @@ export async function generateAllPendingStatementsViaEngine(
   return out;
 }
 
-/**
- * CRON-CONVERGENCE — engine-backed single (owner, villa) regenerate, for the
- * "regenerate this statement" action. Mirrors the reproduce-cron config so a
- * manual monthly regenerate matches the cron exactly. `orgId` is the caller's
- * org (already resolved + authorised by the action).
- */
+/** One statement again, by the same rules. `orgId` is the caller's company, already checked. */
 export async function regenerateOwnerVillaViaEngine(
   orgId: string,
   ownerId: string,
@@ -1685,14 +1677,13 @@ export async function regenerateOwnerVillaViaEngine(
   const db = getDb();
   if (!db) return { ok: false, reason: "db_missing" };
   const periodId = await resolveOrCreatePeriod(db, orgId, periodMonth);
-  const commissionFraction = await resolveOwnerCommissionFraction(db, orgId, ownerId, periodMonth);
+  await postPoolExtras(db, orgId, periodMonth);
   return generateOwnerStatement({
     organizationId: orgId,
     ownerId,
     villaId,
     periodId,
     replaceVoided: true,
-    settingsOverride: reproduceCronStatementSettings(commissionFraction),
   });
 }
 

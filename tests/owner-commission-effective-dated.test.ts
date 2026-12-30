@@ -33,33 +33,23 @@ test("next scheduled change and as-of normalisation", () => {
   assert.equal(toAsOfDate("2026-12-01T00:00:00Z"), "2026-12-01");
 });
 
-test("manual statement defaults == monthly cron config (owner commission unset → 20%)", () => {
-  const block = (src: string, start: string) => {
-    const i = src.indexOf(start);
-    return src.slice(i, src.indexOf("};", i));
-  };
-  const norm = (b: string) =>
-    Object.fromEntries(
-      [...b.matchAll(/^\s*(\w+): ("[^"]*"|\d+|true|false),?$/gm)].map((m) => [m[1], m[2]]),
-    );
-  const defaults = norm(block(read("src/features/finance/statement-settings.ts"), "export const STATEMENT_SETTINGS_DEFAULTS"));
-  const cron = norm(block(read("src/features/finance/statement-generator.ts"), "export function reproduceCronStatementSettings"));
-  assert.equal(defaults.revenueSource, '"bookings"');
-  assert.equal(cron.revenueSource, '"bookings"');
-  assert.equal(cron.taxMode, '"formula"');
-  for (const k of ["includeFees", "includeExpenses", "includeManagementFee", "taxMode", "taxPct", "reserveMode", "reservePct", "mgmtMode", "revenueSource", "statementCurrency"]) {
-    assert.equal(defaults[k], cron[k], k);
-  }
-  assert.equal(defaults.mgmtPct, "20"); // cron: fraction 0.2 * 100 when unset
+test("every statement, the monthly run included, uses the saved settings", () => {
+  const settings = read("src/features/finance/statement-settings.ts");
+  const at = settings.indexOf("export const STATEMENT_SETTINGS_DEFAULTS");
+  const defaults = settings.slice(at, settings.indexOf("};", at));
+  // What a company that saved nothing has always had.
+  for (const line of ['revenueSource: "bookings"', 'taxMode: "formula"', "taxPct: 11", "reservePct: 3", "mgmtPct: 20", 'mgmtBase: "gross"', 'statementCurrency: "IDR"']) assert.ok(defaults.includes(line), line);
+  // One place reads them, and nobody passes settings of their own.
+  const gen = read("src/features/finance/statement-generator.ts");
+  assert.equal(gen.match(/getStatementSettings\(/g)?.length, 1);
+  assert.doesNotMatch(gen, /settingsOverride/);
+  assert.doesNotMatch(read("src/app/api/cron/statements-monthly/route.ts"), /settingsOverride/);
 });
 
-test("both generators resolve the owner's DATED commission", () => {
+test("the engine resolves the owner's DATED commission", () => {
   const gen = read("src/features/finance/statement-generator.ts");
   assert.match(gen, /resolveOwnerCommissionAsOf\(\s*db,\s*input\.organizationId,\s*input\.ownerId/);
-  assert.match(gen, /resolveOwnerCommissionFraction\(db, orgId, ownerId, periodMonth\)/);
-  const cron = read("src/app/api/cron/statements-monthly/route.ts");
-  assert.match(cron, /resolveOwnerCommissionAsOf\(/);
-  assert.doesNotMatch(cron, /SELECT o\.commission_pct/);
+  assert.doesNotMatch(read("src/app/api/cron/statements-monthly/route.ts"), /SELECT o\.commission_pct/);
 });
 
 test("Edit commission writes a dated, org-scoped rate", () => {
