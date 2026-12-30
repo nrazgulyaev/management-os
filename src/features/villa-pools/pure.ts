@@ -1,5 +1,6 @@
 /** Rental pools: who is in one on a day, equal parts, the cleaning norm and what our fee is taken from. No I/O. */
 import { splitByWeights } from "@/lib/money";
+import { groupBy } from "@/lib/group-by";
 
 export interface Membership {
   poolId: string;
@@ -76,7 +77,7 @@ export interface PoolableVilla {
 
 /** Villas of one size in one complex, when there are at least two of them outside any pool. */
 export function suggestPools(free: PoolableVilla[]): { key: string; name: string; projectId: string; projectName: string; villas: PoolableVilla[] }[] {
-  return [...Map.groupBy(free.filter((v) => v.bedrooms > 0), (v) => `${v.projectId}:${v.bedrooms}`)]
+  return [...groupBy(free.filter((v) => v.bedrooms > 0), (v) => `${v.projectId}:${v.bedrooms}`)]
     .filter(([, villas]) => villas.length > 1)
     .map(([key, villas]) => ({ key, name: `${villas[0]!.bedrooms}-bedroom villas`, projectId: villas[0]!.projectId, projectName: villas[0]!.projectName, villas }));
 }
