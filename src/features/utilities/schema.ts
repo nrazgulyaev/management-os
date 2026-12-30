@@ -23,6 +23,7 @@ export const createUtilityAccountSchema = z.object({
   providerName: z.string().max(160).optional().nullable(),
   accountNumber: z.string().max(80).optional().nullable(),
   tokenMeter: z.boolean().optional().default(false),
+  serves: z.enum(["common", "office"]).optional(),
   billingCycleDay: z.number().int().min(1).max(31).optional().nullable(),
   currency: z.string().length(3).default("IDR"),
   averageMonthlyCostMinor: z.number().int().nonnegative().optional().nullable(),
@@ -30,6 +31,8 @@ export const createUtilityAccountSchema = z.object({
   criticalBalanceThresholdMinor: z.number().int().nonnegative().optional().nullable(),
   notes: z.string().max(1000).optional().nullable(),
 });
+
+export const updateUtilityAccountSchema = createUtilityAccountSchema.extend({ id: z.string().uuid() });
 
 export const recordUtilityReadingSchema = z.object({
   utilityAccountId: z.string().uuid(),
@@ -53,5 +56,7 @@ export const createPaymentReminderSchema = z.object({
 export const markPaymentPaidSchema = z.object({
   id: z.string().uuid(),
   paymentDate: ymd.optional(),
+  /** What was really paid, when it differs from the bill or the bill had no sum. */
+  amountMinor: z.coerce.number().int().nonnegative().optional(),
   notes: z.string().max(500).optional().nullable(),
 });

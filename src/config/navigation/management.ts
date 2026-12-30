@@ -96,6 +96,7 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
       { href: "/dashboard/utilities", label: "Utilities", more: true },
       { href: "/dashboard/utilities/month", label: "Meters and laundry", more: true },
       { href: "/dashboard/utilities/accounts", label: "Utility accounts", more: true },
+      { href: "/dashboard/utilities/payments", label: "Utility bills", more: true },
       { href: "/dashboard/utilities/readings", label: "Meter readings", more: true },
     ],
   },

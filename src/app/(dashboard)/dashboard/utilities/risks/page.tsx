@@ -1,84 +1,79 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
+import { StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { ActButton } from "@/components/direct-booking/act-button";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { acknowledgeRiskEventAction, resolveRiskEventAction } from "@/features/maintenance-intelligence/actions";
+import { scanMaintenanceRisksServerAction } from "@/features/maintenance-intelligence/risk-actions";
 import { listMaintenanceRiskEvents } from "@/features/maintenance-intelligence/services";
-import { RiskRowActions } from "@/components/maintenance-intelligence/risk-row-actions";
-import { ScanRisksButton } from "@/components/maintenance-intelligence/scan-risks-button";
+import { loadUtilities } from "@/features/utilities/overview";
+import { kindName, RISKS, UTILITY_RISKS } from "@/features/utilities/words";
+import { formatMoneyMinor } from "@/lib/money";
+import { baliDate, stayDay } from "@/lib/stay-dates";
 
-export const metadata = { title: "Utility risks" };
+export const metadata = { title: "Utility warnings" };
 export const dynamic = "force-dynamic";
 
-const SEVERITY_TONES: Record<string, "soft" | "info" | "warn" | "ok" | "danger"> = {
-  low: "soft",
-  medium: "info",
-  high: "warn",
-  critical: "danger",
-};
+export default async function UtilityWarnings() {
+  const [events, { accounts, photos }, me] = await Promise.all([
+    listMaintenanceRiskEvents({ status: ["open", "acknowledged"], limit: 500 }),
+    loadUtilities(1),
+    getCurrentUserContext(),
+  ]);
+  const byId = new Map(accounts.map((a) => [a.id, a]));
+  const rows = events.filter((r) => UTILITY_RISKS.includes(r.riskType));
+  const canManage = hasPermission(me, "maintenance_risk.manage");
+  const groups = [
+    { title: "New", list: rows.filter((r) => r.status === "open") },
+    { title: "Somebody is on it", list: rows.filter((r) => r.status === "acknowledged") },
+  ];
 
-export default async function UtilityRisksPage() {
-  const all = await listMaintenanceRiskEvents({ status: "open", limit: 500 });
-  const rows = all.filter(
-    (r) =>
-      r.riskType === "utility_low_balance" ||
-      r.riskType === "utility_critical_balance" ||
-      r.riskType === "no_recent_reading",
-  );
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/utilities">Utilities</Link> /{" "}
-            <span>Risks</span>
-          </div>
-          <h1>Utility risks</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Open risks scoped to utility accounts: low/critical balance + no recent reading. Run the unified scanner to refresh.
-          </p>
-        </div>
-        <div className="actions">
-          <ScanRisksButton />
-        </div>
-      </div>
-      <div>
-        <h2 className="section-title">Open</h2>
-        {rows.length === 0 ? (
-          <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-            No open utility risks.
-          </p>
-        ) : (
-          <Card padding="none" overflowHidden>
-            <ul className="divide-y divide-line-soft">
-              {rows.map((r) => (
-                <li
-                  key={r.id}
-                  className="p-4 flex items-start justify-between gap-4"
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <HandoffBadge tone={SEVERITY_TONES[r.severity] ?? "soft"}>
-                        {humanize(r.severity)}
-                      </HandoffBadge>
-                      <span className="font-mono text-[11px] text-ink-tertiary">
-                        {r.riskType.replace(/_/g, " ")}
-                      </span>
-                    </div>
-                    <div className="text-sm text-ink font-medium mt-1.5">
-                      {r.title}
-                    </div>
-                    {r.description && (
-                      <div className="text-xs text-ink-tertiary mt-1">
-                        {r.description}
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/utilities", label: "Utilities" }}
+        title="Warnings"
+        lead="Meters that run low or were not read. A warning closes by itself after a good reading."
+        actions={canManage && <ActButton action={scanMaintenanceRisksServerAction} values={{}} label="Check now" look="btn-primary" />}
+      />
+      {rows.length === 0 && (
+        <WorkEmpty photo="villa-courtyard" title="No warnings">
+          Every prepaid meter has enough money on it, and all meters were read this month.
+        </WorkEmpty>
+      )}
+      {groups.map(
+        ({ title, list }) =>
+          list.length > 0 && (
+            <WorkCard key={title} title={title} count={list.length}>
+              <ul className="stays repairs svc-jobs ut-warn">
+                {list.map((r) => {
+                  const say = RISKS[r.riskType]!;
+                  const a = r.sourceId ? byId.get(r.sourceId) : undefined;
+                  const left = a?.tokenMeter && a.balanceMinor !== null && r.riskType !== "no_recent_reading" ? `${formatMoneyMinor(a.balanceMinor, a.currency)} left` : null;
+                  return (
+                    <li key={r.id}>
+                      <VillaThumb url={r.villaId ? photos[r.villaId] : undefined} code={r.villaCode ?? "All"} />
+                      <div className="who">
+                        {a ? <Link href={`/dashboard/utilities/accounts/${a.id}`}>{`${kindName(a.utilityType)}, ${a.place}`}</Link> : <b>{r.title}</b>}
+                        <small>{say.why}</small>
                       </div>
-                    )}
-                  </div>
-                  <RiskRowActions id={r.id} status={r.status} />
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-      </div>
+                      <div className="when">
+                        <b>{left ?? `Since ${stayDay(baliDate(new Date(r.createdAt)))}`}</b>
+                        {left && <small>Since {stayDay(baliDate(new Date(r.createdAt)))}</small>}
+                      </div>
+                      <StateDot tone={say.tone}>{say.label}</StateDot>
+                      {canManage && (
+                        <div className="row-acts">
+                          {r.status === "open" && <ActButton action={acknowledgeRiskEventAction} values={{ id: r.id }} label="I am on it" />}
+                          <ActButton action={resolveRiskEventAction} values={{ id: r.id }} label="Done" look="btn-ghost" />
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </WorkCard>
+          ),
+      )}
     </div>
   );
 }

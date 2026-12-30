@@ -1,197 +1,90 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead, WorkLinks } from "@/components/dashboard/work-page";
 import { QueryWarningCard } from "@/components/system/query-warning-card";
-import {
-  listUtilityAccounts,
-  listUtilityPaymentReminders,
-  listUtilityReadings,
-} from "@/features/utilities/services";
-import { listMaintenanceRiskEvents } from "@/features/maintenance-intelligence/services";
+import { AccountRows, accountTrouble } from "@/components/utilities/account-rows";
+import { BillRows } from "@/components/utilities/bill-rows";
+import { VillaTable } from "@/components/utilities/villa-table";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { sumsSaid } from "@/features/guest-services/service-words";
 import { safeList } from "@/features/system/db-health";
+import { loadUtilities, sums, usual, type AccountNow } from "@/features/utilities/overview";
+import { billSaid, isOpenBill } from "@/features/utilities/words";
+import { baliDate } from "@/lib/stay-dates";
 
 export const metadata = { title: "Utilities" };
 export const dynamic = "force-dynamic";
 
-function money(minor: number | null, currency: string | null): string {
-  if (minor === null) return "—";
-  return `${currency ?? ""} ${Math.round(minor / 100).toLocaleString()}`.trim();
-}
-
-function fmtDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
-}
-
 export default async function UtilitiesHub() {
-  const [accountsResult, openPaymentsResult, allRisksResult, readingsResult] =
-    await Promise.all([
-      safeList("utility_accounts", () => listUtilityAccounts({ status: "active" })),
-      safeList("utility_payment_reminders", () =>
-        listUtilityPaymentReminders({ status: ["open", "overdue"], limit: 200 }),
-      ),
-      safeList("maintenance_risk_events", () =>
-        listMaintenanceRiskEvents({ status: "open", limit: 500 }),
-      ),
-      safeList("utility_readings", () => listUtilityReadings({ limit: 12 })),
-    ]);
-  const accounts = accountsResult.value;
-  const openPayments = openPaymentsResult.value;
-  const readings = readingsResult.value;
-  const utilityRisks = allRisksResult.value.filter(
-    (r) => r.riskType.startsWith("utility_") || r.riskType === "no_recent_reading",
-  );
-
-  const tokenMeters = accounts.filter((a) => a.tokenMeter).length;
-  const categories = new Set(accounts.map((a) => a.utilityType)).size;
+  const result = await safeList("utility_accounts", async () => [await loadUtilities(6)]);
+  const { accounts, photos, today } = result.value[0] ?? { accounts: [] as AccountNow[], photos: {}, today: baliDate() };
+  const me = await getCurrentUserContext();
+  const bills = accounts
+    .flatMap((a) => a.bills.filter(isOpenBill).map((b) => ({ ...b, utilityType: a.utilityType, place: a.place, bearer: a.bearer, paidAt: null, notes: null, inExpenses: false })))
+    .sort((x, y) => x.dueDate.localeCompare(y.dueDate));
+  const late = bills.filter((b) => billSaid(b, today).label === "Late").length;
+  const troubled = accounts.filter((a) => accountTrouble(a)).sort((x, y) => accountTrouble(x)!.rank - accountTrouble(y)!.rank);
+  const low = accounts.filter((a) => a.balance !== "ok").length;
+  const jumped = accounts.filter((a) => a.jump).length;
 
   return (
-    <>
-      <div className="page-header" style={{ marginBottom: 0 }}>
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Dashboard</Link> / <span>Utilities</span>
-          </div>
-          <h1>Utilities</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Per-villa accounts (electricity tokens, water, internet, gas…),
-            readings, and payment reminders. The risk scanner watches balances +
-            reading freshness.
-          </p>
-        </div>
-        <div className="actions">
-          <Link href="/dashboard/utilities/villas" className="btn btn-ghost btn-sm">
-            By villa
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/operations", label: "Operations" }}
+        title="Utilities"
+        lead="Power, water, gas and internet of every villa: what to pay, what runs low, what costs more than usual."
+        actions={
+          <Link href="/dashboard/utilities/month" className="btn btn-secondary">
+            Read the meters
           </Link>
-          <Link href="/dashboard/utilities/by-type" className="btn btn-ghost btn-sm">
-            By type
-          </Link>
-          <Link href="/dashboard/utilities/readings" className="btn btn-secondary btn-sm">
-            Readings
-          </Link>
-          <Link href="/dashboard/utilities/accounts" className="btn btn-accent btn-sm">
-            All accounts
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mt-[18px] mb-[18px]">
-        <Kpi label="Accounts" value={String(accounts.length)} sub={`${categories} categories`} />
-        <Kpi
-          label="Open payments"
-          value={String(openPayments.length)}
-          sub={openPayments.length > 0 ? "due / overdue" : "all settled"}
-          tone={openPayments.length > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Utility risks"
-          value={String(utilityRisks.length)}
-          sub={utilityRisks.length > 0 ? "balance / reading" : "all clear"}
-          tone={utilityRisks.length > 0 ? "accent" : undefined}
-        />
-        <Kpi label="Token meters" value={String(tokenMeters)} sub="prepaid" tone="gold" />
-        <Kpi label="Readings logged" value={String(readings.length)} sub="recent window" />
-      </div>
-
-      <QueryWarningCard result={accountsResult} tableName="utility_accounts" />
-      <QueryWarningCard result={openPaymentsResult} tableName="utility_payment_reminders" />
-      <QueryWarningCard result={allRisksResult} tableName="maintenance_risk_events" />
-
-      {/* Accounts */}
-      <div className="flex items-end justify-between mt-2 mb-3.5">
-        <h2 className="display text-[22px] font-normal" id="accounts">Accounts</h2>
-        <Link
-          href="/dashboard/utilities/payments"
-          className="text-[12px] text-ink-3 hover:text-ink underline"
+        }
+      />
+      <QueryWarningCard result={result} tableName="utility_accounts" />
+      {accounts.length === 0 ? (
+        <WorkEmpty
+          photo="villa-courtyard"
+          title="No accounts yet"
+          actions={
+            <Link href="/dashboard/utilities/accounts/new" className="btn btn-primary">
+              Add the first account
+            </Link>
+          }
         >
-          Payments
-        </Link>
-      </div>
-      <div className="card p-0 overflow-hidden mb-[18px]">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Account</th>
-              <th scope="col">Type</th>
-              <th scope="col">Villa / scope</th>
-              <th scope="col">Provider</th>
-              <th scope="col" className="num">Avg / mo</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {accounts.length === 0 ? (
-              <TableEmpty colSpan={6}>No utility accounts yet.</TableEmpty>
-            ) : (
-              accounts.slice(0, 14).map((a) => (
-                <tr key={a.id}>
-                  <td className="mono text-[12px]">{a.accountNumber ?? a.providerName ?? "—"}</td>
-                  <td>
-                    <Badge tone="outline">{humanize(a.utilityType)}</Badge>
-                    {a.tokenMeter && <span className="ml-1.5 text-[10px] text-ink-4">token</span>}
-                  </td>
-                  <td className="mono text-[12px] text-ink-3">
-                    {a.villaCode ?? a.projectName ?? "—"}
-                  </td>
-                  <td className="text-[12px] text-ink-3">{a.providerName ?? "—"}</td>
-                  <td className="num mono text-[12px]">
-                    {money(a.averageMonthlyCostMinor, a.currency)}
-                  </td>
-                  <td>
-                    <Badge tone={a.status === "active" ? "success" : "neutral"}>{humanize(a.status)}</Badge>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Recent readings */}
-      <h2 className="display text-[22px] font-normal mt-8 mb-3.5" id="readings">
-        Recent readings
-      </h2>
-      <div className="card p-0 overflow-hidden">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">When</th>
-              <th scope="col">Villa</th>
-              <th scope="col">Type</th>
-              <th scope="col" className="num">Reading</th>
-              <th scope="col" className="num">Balance</th>
-              <th scope="col">Source</th>
-            </tr>
-          </thead>
-          <tbody>
-            {readings.length === 0 ? (
-              <TableEmpty colSpan={6}>No readings captured yet.</TableEmpty>
-            ) : (
-              readings.map((r) => (
-                <tr key={r.id}>
-                  <td className="mono text-[11px] text-ink-3 whitespace-nowrap">
-                    {fmtDateTime(r.readingAt)}
-                  </td>
-                  <td className="mono">{r.villaCode ?? "—"}</td>
-                  <td className="text-[12px] text-ink-3">{humanize(r.readingType)}</td>
-                  <td className="num mono text-[12px]">{r.readingValue ?? "—"}</td>
-                  <td className="num mono text-[12px]">{money(r.balanceMinor, r.currency)}</td>
-                  <td>
-                    <Badge tone="outline">{humanize(r.source)}</Badge>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </>
+          Add the electricity, water and internet of each villa. Then you see here what to pay and which meter runs low.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Bills to pay", value: bills.length, sub: bills.length === 0 ? "Everything is paid" : `${sumsSaid(sums(bills))}${late > 0 ? `, ${late} late` : ""}` }}
+            rest={[
+              { label: "Usual month", value: sumsSaid(usual(accounts)), sub: accounts.length === 1 ? "1 account" : `${accounts.length} accounts` },
+              { label: "Run low", value: low, sub: low === 0 ? "Prepaid meters are full" : "Top them up", tone: low > 0 ? "danger" : undefined },
+              { label: "Used much more", value: jumped, sub: jumped === 0 ? "No sudden jumps" : "Than the month before", tone: jumped > 0 ? "warn" : undefined },
+            ]}
+          />
+          {troubled.length > 0 && (
+            <WorkCard title="Look at these" count={troubled.length}>
+              <AccountRows accounts={troubled} photos={photos} trouble />
+            </WorkCard>
+          )}
+          {bills.length > 0 && (
+            <WorkCard title="To pay" count={bills.length} aside={<Link href="/dashboard/utilities/payments">All bills</Link>}>
+              <BillRows bills={bills} today={today} canPay={hasPermission(me, "utilities.pay")} canWrite={hasPermission(me, "utilities.write")} />
+            </WorkCard>
+          )}
+          <WorkCard title="Villa by villa" note="The usual cost of a month." aside={<Link href="/dashboard/utilities/accounts">All accounts</Link>}>
+            <VillaTable accounts={accounts} photos={photos} />
+          </WorkCard>
+        </>
+      )}
+      <WorkLinks
+        label="More"
+        links={[
+          { href: "/dashboard/utilities/by-type", label: "Costs by kind" },
+          { href: "/dashboard/utilities/villas", label: "Costs by villa" },
+          { href: "/dashboard/utilities/readings", label: "All readings" },
+          { href: "/dashboard/utilities/risks", label: "Warnings" },
+        ]}
+      />
+    </div>
   );
 }

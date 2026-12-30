@@ -1,125 +1,113 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  FormShell,
-  Field,
-  inputCls,
-  selectCls,
-  textareaCls,
-} from "@/components/admin/form-shell";
-import { SubmitButton } from "@/components/admin/submit-button";
-import { Button } from "@/components/ui/button";
-import { createUtilityAccountAction } from "@/features/utilities/actions";
+import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form-shell";
+import { MoneyInput } from "@/components/finance/money-input";
+import { createUtilityAccountAction, updateUtilityAccountAction } from "@/features/utilities/actions";
+import type { UtilityAccountRow } from "@/features/utilities/services";
+import { KINDS } from "@/features/utilities/words";
+import { Sheet, type SheetProps } from "./sheet";
 
-const TYPES = ["electricity", "water", "internet", "gas", "waste", "security", "other"] as const;
+const CURRENCIES = ["IDR", "USD", "EUR", "AUD", "SGD"];
 
-export function UtilityAccountForm({
-  villas,
-  projects,
-  onSuccess,
-  onCancel,
-}: {
-  villas: { id: string; label: string }[];
-  projects: { id: string; label: string }[];
-  onSuccess?: () => void;
-  onCancel?: () => void;
-}) {
+export interface PlaceChoice {
+  id: string;
+  label: string;
+}
+
+/** A contract with one company: electricity of one villa, internet of the whole complex. */
+export function UtilityAccountForm({ account, villas = [], projects = [], onSuccess, onCancel }: SheetProps & { account?: UtilityAccountRow; villas?: PlaceChoice[]; projects?: PlaceChoice[] }) {
   const router = useRouter();
-  const [state, dispatch] = useActionState(createUtilityAccountAction, null);
-  useEffect(() => {
-    if (state?.ok && state.accountId) {
-      if (onSuccess) onSuccess();
-      else router.push(`/dashboard/utilities/accounts/${state.accountId}`);
-    }
-  }, [state, router, onSuccess]);
+  const [place, setPlace] = React.useState("");
+  const [prepaid, setPrepaid] = React.useState(account?.tokenMeter ?? false);
+  const [currency, setCurrency] = React.useState(account?.currency ?? "IDR");
+  const [kind, id] = place.split(":");
+  const shared = account ? !account.villaId && Boolean(account.projectId) : kind === "project";
+  const where: Record<string, string> = account ? { id: account.id } : { villaId: kind === "villa" ? id! : "", projectId: kind === "project" ? id! : "" };
   return (
-    <form action={dispatch}>
-      <FormShell
-        footer={
-          <>
-            {state && !state.ok && (
-              <span className="text-xs text-danger mr-auto">{state.error}</span>
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => (onCancel ? onCancel() : router.back())}
-            >
-              Cancel
-            </Button>
-            <SubmitButton>Create account</SubmitButton>
-          </>
-        }
-      >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Villa (optional)">
-            <select name="villaId" className={selectCls} defaultValue="">
-              <option value="">— project-level —</option>
+    <Sheet
+      action={async (prev, form) => {
+        const res: { ok: boolean; error?: string; accountId?: string } = await (account ? updateUtilityAccountAction(prev, form) : createUtilityAccountAction(prev, form));
+        return res;
+      }}
+      values={{ ...where, tokenMeter: String(prepaid) }}
+      save={account ? "Save changes" : "Add the account"}
+      onCancel={onCancel}
+      onDone={(res) => (onSuccess ? onSuccess() : res.accountId && router.push(`/dashboard/utilities/accounts/${res.accountId}`))}
+    >
+      {!account && (
+        <Field label="Where" required>
+          <select required value={place} onChange={(e) => setPlace(e.target.value)} className={selectCls}>
+            <option value="" disabled>
+              Choose
+            </option>
+            <optgroup label="One villa">
               {villas.map((v) => (
-                <option key={v.id} value={v.id}>
+                <option key={v.id} value={`villa:${v.id}`}>
                   {v.label}
                 </option>
               ))}
-            </select>
-          </Field>
-          <Field label="Project (optional)">
-            <select name="projectId" className={selectCls} defaultValue="">
-              <option value="">—</option>
+            </optgroup>
+            <optgroup label="Shared by a complex">
               {projects.map((p) => (
-                <option key={p.id} value={p.id}>
+                <option key={p.id} value={`project:${p.id}`}>
                   {p.label}
                 </option>
               ))}
-            </select>
-          </Field>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Field label="Utility type" required>
-            <select name="utilityType" required className={selectCls} defaultValue="">
-              <option value="">Select…</option>
-              {TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Provider name">
-            <input type="text" name="providerName" maxLength={160} className={inputCls} placeholder="e.g. PLN, PDAM, Biznet" />
-          </Field>
-          <Field label="Account number">
-            <input type="text" name="accountNumber" maxLength={80} className={inputCls} />
-          </Field>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="tokenMeter" />
-            Token meter (prepaid)
-          </label>
-          <Field label="Billing cycle day">
-            <input type="number" name="billingCycleDay" min={1} max={31} className={inputCls} />
-          </Field>
-          <Field label="Currency">
-            <input type="text" name="currency" defaultValue="IDR" maxLength={3} className={inputCls} />
-          </Field>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Field label="Avg monthly cost (minor)">
-            <input type="number" name="averageMonthlyCostMinor" min={0} className={inputCls} />
-          </Field>
-          <Field label="Low balance threshold (minor)">
-            <input type="number" name="lowBalanceThresholdMinor" min={0} className={inputCls} />
-          </Field>
-          <Field label="Critical balance threshold (minor)">
-            <input type="number" name="criticalBalanceThresholdMinor" min={0} className={inputCls} />
-          </Field>
-        </div>
-        <Field label="Notes">
-          <textarea name="notes" rows={2} maxLength={1000} className={textareaCls} />
+            </optgroup>
+          </select>
         </Field>
-      </FormShell>
-    </form>
+      )}
+      {shared && (
+        <Field label="Who uses it" required>
+          <select name="serves" defaultValue={account?.serves ?? "common"} className={selectCls}>
+            <option value="common">Common areas, the owners share the bills</option>
+            <option value="office">Our office, our company pays the bills</option>
+          </select>
+        </Field>
+      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field label="What it is for" required>
+          <select name="utilityType" required defaultValue={account?.utilityType ?? "electricity"} className={selectCls}>
+            {Object.entries(KINDS).map(([key, k]) => (
+              <option key={key} value={key}>
+                {k.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Company">
+          <input name="providerName" maxLength={160} defaultValue={account?.providerName ?? ""} className={inputCls} placeholder="PLN" />
+        </Field>
+        <Field label="Customer or meter number">
+          <input name="accountNumber" maxLength={80} defaultValue={account?.accountNumber ?? ""} className={inputCls} />
+        </Field>
+        <Field label="Bill comes on day">
+          <input type="number" name="billingCycleDay" min={1} max={31} defaultValue={account?.billingCycleDay ?? ""} className={inputCls} placeholder="20" />
+        </Field>
+        <MoneyInput key={currency} label="Usual cost of a month" name="averageMonthlyCostMinor" currency={currency} defaultValue={account?.averageMonthlyCostMinor} />
+        <Field label="Currency">
+          <select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className={selectCls}>
+            {[...new Set([currency, ...CURRENCIES])].map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <label className="svc-tick">
+        <input type="checkbox" checked={prepaid} onChange={(e) => setPrepaid(e.target.checked)} />
+        Prepaid meter, we top it up
+      </label>
+      {prepaid && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <MoneyInput label="Warn us when less is left" name="lowBalanceThresholdMinor" currency={currency} defaultValue={account?.lowBalanceThresholdMinor} />
+          <MoneyInput label="Urgent when less is left" name="criticalBalanceThresholdMinor" currency={currency} defaultValue={account?.criticalBalanceThresholdMinor} />
+        </div>
+      )}
+      <Field label="Note for the team">
+        <textarea name="notes" rows={2} maxLength={1000} defaultValue={account?.notes ?? ""} className={textareaCls} />
+      </Field>
+    </Sheet>
   );
 }

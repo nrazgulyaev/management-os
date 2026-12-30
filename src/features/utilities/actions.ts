@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, desc, inArray, ne } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   utilityAccounts,
@@ -10,24 +10,31 @@ import {
   maintenanceRiskEvents,
 } from "@/lib/db/schema/maintenance-intelligence";
 import { expenseLines } from "@/lib/db/schema/finance";
-import { villas } from "@/lib/db/schema/projects";
+import { projects, villas } from "@/lib/db/schema/projects";
 import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { bearerColumns } from "@/features/expenses/expense-types";
 import {
   classifyUtilityBalance,
   balanceLevelToRiskType,
   levelToSeverity,
-  formatBalanceLabel,
 } from "./risk-pure";
 import {
   createPaymentReminderSchema,
   createUtilityAccountSchema,
   markPaymentPaidSchema,
   recordUtilityReadingSchema,
+  updateUtilityAccountSchema,
 } from "./schema";
 import type { ActionResult } from "@/features/projects/actions";
+import { formatMoneyMinor } from "@/lib/money";
+import { baliDate } from "@/lib/stay-dates";
+import { officeInCharge } from "./services";
+import { billBearer, expenseTypeOf, kindName } from "./words";
+
+const seen = () => revalidatePath("/dashboard/utilities", "layout");
 
 // -----------------------------------------------------------------------------
 // Accounts
@@ -41,6 +48,7 @@ function parseAccountForm(form: FormData) {
     utilityType: raw.utilityType,
     providerName: raw.providerName || null,
     accountNumber: raw.accountNumber || null,
+    serves: raw.serves || undefined,
     tokenMeter: raw.tokenMeter === "on" || raw.tokenMeter === "true",
     billingCycleDay: raw.billingCycleDay ? Number(raw.billingCycleDay) : null,
     currency: raw.currency || "IDR",
@@ -57,6 +65,31 @@ function parseAccountForm(form: FormData) {
   };
 }
 
+/** The villa or complex must belong to the company; a villa brings its complex with it. */
+async function placeOf(organizationId: string, villaId: string | null | undefined, projectId: string | null | undefined): Promise<{ villaId: string | null; projectId: string | null } | null> {
+  const db = getDb()!;
+  if (villaId) {
+    const [v] = await db.select({ projectId: villas.projectId }).from(villas).innerJoin(projects, eq(projects.id, villas.projectId)).where(and(eq(villas.id, villaId), eq(projects.organizationId, organizationId))).limit(1);
+    return v ? { villaId, projectId: v.projectId } : null;
+  }
+  if (!projectId) return { villaId: null, projectId: null };
+  const [p] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.organizationId, organizationId))).limit(1);
+  return p ? { villaId: null, projectId } : null;
+}
+
+const accountFields = (v: ReturnType<typeof createUtilityAccountSchema.parse>) => ({
+  utilityType: v.utilityType,
+  providerName: v.providerName ?? null,
+  accountNumber: v.accountNumber ?? null,
+  tokenMeter: v.tokenMeter ?? false,
+  billingCycleDay: v.billingCycleDay ?? null,
+  currency: v.currency,
+  averageMonthlyCostMinor: v.averageMonthlyCostMinor ?? null,
+  lowBalanceThresholdMinor: v.lowBalanceThresholdMinor ?? null,
+  criticalBalanceThresholdMinor: v.criticalBalanceThresholdMinor ?? null,
+  notes: v.notes ?? null,
+});
+
 export async function createUtilityAccountAction(
   _prev: ActionResult | null,
   formData: FormData,
@@ -70,35 +103,12 @@ export async function createUtilityAccountAction(
   const me = await getCurrentAppUser();
   const organizationId = await requireOrgId();
 
-  // If villa supplied, infer project_id.
-  let projectId = parsed.data.projectId ?? null;
-  if (!projectId && parsed.data.villaId) {
-    const [v] = await db
-      .select({ projectId: villas.projectId })
-      .from(villas)
-      .where(eq(villas.id, parsed.data.villaId))
-      .limit(1);
-    projectId = v?.projectId ?? null;
-  }
+  const place = await placeOf(organizationId, parsed.data.villaId, parsed.data.projectId);
+  if (!place) return { ok: false, error: "Choose a villa or a complex of your company." };
 
   const [row] = await db
     .insert(utilityAccounts)
-    .values({
-      organizationId,
-      villaId: parsed.data.villaId ?? null,
-      projectId,
-      utilityType: parsed.data.utilityType,
-      providerName: parsed.data.providerName ?? null,
-      accountNumber: parsed.data.accountNumber ?? null,
-      tokenMeter: parsed.data.tokenMeter ?? false,
-      billingCycleDay: parsed.data.billingCycleDay ?? null,
-      currency: parsed.data.currency,
-      averageMonthlyCostMinor: parsed.data.averageMonthlyCostMinor ?? null,
-      lowBalanceThresholdMinor: parsed.data.lowBalanceThresholdMinor ?? null,
-      criticalBalanceThresholdMinor:
-        parsed.data.criticalBalanceThresholdMinor ?? null,
-      notes: parsed.data.notes ?? null,
-    })
+    .values({ organizationId, ...place, ...accountFields(parsed.data), serves: place.villaId ? "common" : (parsed.data.serves ?? "common") })
     .returning({ id: utilityAccounts.id });
 
   await recordAuditEvent({
@@ -112,8 +122,64 @@ export async function createUtilityAccountAction(
     },
   });
 
-  revalidatePath("/dashboard/utilities/accounts");
+  seen();
   return { ok: true, accountId: row!.id };
+}
+
+/** Changes everything but the place: readings and bills already belong to the villa. */
+export async function updateUtilityAccountAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  await requirePermission("utilities.write");
+  const parsed = updateUtilityAccountSchema.safeParse({ ...parseAccountForm(formData), id: formData.get("id") });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the fields." };
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database is not configured." };
+  const me = await getCurrentAppUser();
+  const organizationId = await requireOrgId();
+  const mine = and(eq(utilityAccounts.id, parsed.data.id), eq(utilityAccounts.organizationId, organizationId));
+  const [before] = await db.select().from(utilityAccounts).where(mine).limit(1);
+  if (!before) return { ok: false, error: "This account is not in your company." };
+  const after = { ...accountFields(parsed.data), serves: before.villaId ? before.serves : (parsed.data.serves ?? before.serves) };
+  await db.update(utilityAccounts).set({ ...after, updatedAt: new Date() }).where(mine);
+  await recordAuditEvent({ actorUserId: me?.id ?? null, action: "utilities.account.update", entityType: "utility_account", entityId: before.id, before: { utilityType: before.utilityType, serves: before.serves, accountNumber: before.accountNumber, tokenMeter: before.tokenMeter }, after: { utilityType: after.utilityType, serves: after.serves, accountNumber: after.accountNumber, tokenMeter: after.tokenMeter } });
+  seen();
+  return { ok: true };
+}
+
+/** A closed account keeps its readings and bills, but nobody is asked to read or pay it. */
+export async function setUtilityAccountStatusAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  await requirePermission("utilities.write");
+  const id = String(formData.get("id") ?? "");
+  const status = formData.get("status") === "active" ? "active" : "archived";
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database is not configured." };
+  const me = await getCurrentAppUser();
+  const organizationId = await requireOrgId();
+  const [row] = await db
+    .update(utilityAccounts)
+    .set({ status, updatedAt: new Date() })
+    .where(and(eq(utilityAccounts.id, id), eq(utilityAccounts.organizationId, organizationId)))
+    .returning({ id: utilityAccounts.id });
+  if (!row) return { ok: false, error: "This account is not in your company." };
+  if (status === "archived") await closeRisks(organizationId, id, null);
+  await recordAuditEvent({ actorUserId: me?.id ?? null, action: `utilities.account.${status === "active" ? "reopen" : "archive"}`, entityType: "utility_account", entityId: id });
+  seen();
+  return { ok: true };
+}
+
+/** Warnings of an account that no longer hold: all of them, or all but `keep`. */
+async function closeRisks(organizationId: string, accountId: string, keep: string | null, types: string[] = ["utility_low_balance", "utility_critical_balance", "no_recent_reading"]) {
+  await getDb()!
+    .update(maintenanceRiskEvents)
+    .set({ status: "resolved", resolvedAt: new Date() })
+    .where(
+      and(
+        eq(maintenanceRiskEvents.organizationId, organizationId),
+        eq(maintenanceRiskEvents.sourceType, "utility_account"),
+        eq(maintenanceRiskEvents.sourceId, accountId),
+        inArray(maintenanceRiskEvents.status, ["open", "acknowledged"]),
+        inArray(maintenanceRiskEvents.riskType, types.filter((t) => t !== keep)),
+      ),
+    );
 }
 
 // -----------------------------------------------------------------------------
@@ -128,7 +194,8 @@ function parseReadingForm(form: FormData) {
     readingValue: raw.readingValue ? Number(raw.readingValue) : null,
     balanceMinor: raw.balanceMinor ? Number(raw.balanceMinor) : null,
     currency: raw.currency || null,
-    readingAt: raw.readingAt || null,
+    // The field has no time zone in it: the team writes Bali time.
+    readingAt: raw.readingAt ? (/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(String(raw.readingAt)) ? `${raw.readingAt}:00+08:00` : raw.readingAt) : null,
     source: raw.source || "manual",
     notes: raw.notes || null,
   };
@@ -142,6 +209,8 @@ export async function recordUtilityReadingAction(
   const parsed = recordUtilityReadingSchema.safeParse(parseReadingForm(formData));
   if (!parsed.success)
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
+  if (parsed.data.readingValue == null && parsed.data.balanceMinor == null && parsed.data.readingType !== "manual_check") return { ok: false, error: "Write what the meter shows." };
+  if (parsed.data.readingAt && Date.parse(parsed.data.readingAt) > Date.now() + 3_600_000) return { ok: false, error: "This time has not come yet." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
@@ -189,13 +258,14 @@ export async function recordUtilityReadingAction(
     lowBalanceThresholdMinor: account.lowBalanceThresholdMinor,
     criticalBalanceThresholdMinor: account.criticalBalanceThresholdMinor,
   });
-  const riskType = balanceLevelToRiskType(level);
+  // Only the newest reading says how things are now; an older one written down later changes nothing.
+  const [newest] = await db.select({ id: utilityReadings.id }).from(utilityReadings).where(eq(utilityReadings.utilityAccountId, account.id)).orderBy(desc(utilityReadings.readingAt), desc(utilityReadings.createdAt)).limit(1);
+  const current = newest?.id === reading!.id;
+  const riskType = current ? balanceLevelToRiskType(level) : null;
+  if (current) await closeRisks(organizationId, account.id, riskType, parsed.data.balanceMinor == null ? ["no_recent_reading"] : undefined);
   if (riskType) {
     const severity = levelToSeverity(level);
-    const balanceLabel = formatBalanceLabel(
-      parsed.data.balanceMinor ?? null,
-      account.currency,
-    );
+    const balanceLabel = formatMoneyMinor(parsed.data.balanceMinor ?? 0, account.currency);
     await db
       .insert(maintenanceRiskEvents)
       .values({
@@ -206,9 +276,9 @@ export async function recordUtilityReadingAction(
         severity,
         title:
           level === "critical"
-            ? `Critical utility balance: ${account.utilityType}`
-            : `Low utility balance: ${account.utilityType}`,
-        description: `${account.utilityType} account is at ${balanceLabel}.`,
+            ? `${kindName(account.utilityType)}: almost empty`
+            : `${kindName(account.utilityType)}: running low`,
+        description: `${balanceLabel} left.`,
         sourceType: "utility_account",
         sourceId: account.id,
         status: "open",
@@ -229,9 +299,7 @@ export async function recordUtilityReadingAction(
     },
   });
 
-  revalidatePath("/dashboard/utilities/readings");
-  revalidatePath(`/dashboard/utilities/accounts/${parsed.data.utilityAccountId}`);
-  revalidatePath("/dashboard/utilities/risks");
+  seen();
   return { ok: true, readingId: reading!.id, riskLevel: level };
 }
 
@@ -301,7 +369,7 @@ export async function createUtilityPaymentReminderAction(
     },
   });
 
-  revalidatePath("/dashboard/utilities/payments");
+  seen();
   return { ok: true, reminderId: row!.id };
 }
 
@@ -313,9 +381,10 @@ export async function markUtilityPaymentPaidAction(
   const parsed = markPaymentPaidSchema.safeParse({
     id: formData.get("id"),
     paymentDate: formData.get("paymentDate") || undefined,
+    amountMinor: formData.get("amountMinor") || undefined,
     notes: formData.get("notes") || null,
   });
-  if (!parsed.success) return { ok: false, error: "Invalid input." };
+  if (!parsed.success) return { ok: false, error: "Check the day and the sum." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
@@ -336,85 +405,95 @@ export async function markUtilityPaymentPaidAction(
     )
     .limit(1);
   if (!reminder) return { ok: false, error: "Reminder not found." };
-  if (reminder.status === "paid")
-    return { ok: false, error: "Already paid." };
+  if (reminder.status === "paid") return { ok: false, error: "This bill is paid already." };
+  if (reminder.status === "cancelled") return { ok: false, error: "This bill was cancelled." };
 
-  const expenseDate =
-    parsed.data.paymentDate ?? (reminder.dueDate as unknown as string);
-
-  // Pull the associated account for context.
+  const paidOn = parsed.data.paymentDate ?? baliDate();
+  const amountMinor = parsed.data.amountMinor ?? reminder.amountMinor;
   const [account] = await db
     .select()
     .from(utilityAccounts)
-    .where(eq(utilityAccounts.id, reminder.utilityAccountId))
+    .where(and(eq(utilityAccounts.id, reminder.utilityAccountId), eq(utilityAccounts.organizationId, organizationId)))
     .limit(1);
 
-  let expenseLineId: string | null = null;
-  let lockedNote: string | null = null;
+  const bearer = account ? billBearer(account, (await officeInCharge(organizationId)).has(`${account.projectId}:${account.utilityType}`)) : "company";
 
-  // Optionally materialise as an expense_line — only when amount + period open.
-  if (
-    reminder.amountMinor != null &&
-    reminder.amountMinor > 0 &&
-    account
-  ) {
-    try {
-      const [exRow] = await db
+  // First the bill is taken, then the expense is written, together: two quick
+  // presses must not leave two expenses.
+  const pay = (withExpense: boolean) =>
+    db.transaction(async (tx) => {
+      const [taken] = await tx
+        .update(utilityPaymentReminders)
+        .set({ status: "paid", paidAt: new Date(), paidBy: me?.id ?? null, amountMinor, notes: parsed.data.notes ?? reminder.notes, updatedAt: new Date() })
+        .where(and(eq(utilityPaymentReminders.id, reminder.id), ne(utilityPaymentReminders.status, "paid")))
+        .returning({ id: utilityPaymentReminders.id });
+      if (!taken) return "taken" as const;
+      if (!withExpense || !account || !amountMinor) return null;
+      const [line] = await tx
         .insert(expenseLines)
         .values({
           villaId: account.villaId,
           projectId: account.projectId,
           bookingId: null,
-          expenseType: "utility_payment",
-          description: `${account.utilityType} payment · ${account.providerName ?? "provider"} · ${expenseDate}`,
-          amountMinor: BigInt(reminder.amountMinor),
+          expenseType: expenseTypeOf(account.utilityType),
+          description: [kindName(account.utilityType), account.providerName, account.accountNumber].filter(Boolean).join(", "),
+          amountMinor: BigInt(amountMinor),
           currency: reminder.currency,
-          expenseDate,
-          allocationScope: "villa",
-          ownerChargeable: true,
+          expenseDate: paidOn,
+          ...bearerColumns(bearer),
           status: "posted",
           createdBy: me?.id ?? null,
         })
         .returning({ id: expenseLines.id });
-      expenseLineId = exRow!.id;
-    } catch (e) {
-      // The locked-period DB trigger raises on insert when the period is
-      // locked. Mark paid anyway, but note the skipped expense.
-      const message = e instanceof Error ? e.message : "expense create failed";
-      if (/period locked/i.test(message)) {
-        lockedNote =
-          "Payment recorded; expense_line skipped because the statement period is locked.";
-      } else {
-        // Any other failure should surface to the operator.
-        return { ok: false, error: message };
-      }
-    }
-  }
+      await tx.update(utilityPaymentReminders).set({ linkedExpenseLineId: line!.id }).where(eq(utilityPaymentReminders.id, reminder.id));
+      return line!.id;
+    });
 
-  await db
-    .update(utilityPaymentReminders)
-    .set({
-      status: "paid",
-      paidAt: new Date(),
-      paidBy: me?.id ?? null,
-      linkedExpenseLineId: expenseLineId,
-      notes: parsed.data.notes ?? lockedNote ?? reminder.notes,
-      updatedAt: new Date(),
-    })
-    .where(eq(utilityPaymentReminders.id, reminder.id));
+  let locked = false;
+  let result: string | null;
+  try {
+    result = await pay(true);
+  } catch (e) {
+    // The month is closed for owners: the bill is still paid, only the expense is left out.
+    const text = [e, (e as { cause?: unknown }).cause].map((x) => (x instanceof Error ? x.message : "")).join(" ");
+    if (!/period locked/i.test(text)) return { ok: false, error: "The payment was not saved. Try again." };
+    locked = true;
+    result = await pay(false);
+  }
+  if (result === "taken") return { ok: false, error: "This bill is paid already." };
+  const expenseLineId = result;
 
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "utilities.payment.paid",
     entityType: "utility_payment_reminder",
     entityId: reminder.id,
-    after: { expenseLineId, locked: !!lockedNote },
+    after: { expenseLineId, amountMinor, paidOn, locked },
   });
 
-  revalidatePath("/dashboard/utilities/payments");
+  seen();
   return {
     ok: true,
     expenseLineId,
-    locked: !!lockedNote,
+    locked,
   };
+}
+
+/** A bill that will not be paid: entered by mistake, or somebody else pays it. */
+export async function cancelUtilityBillAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  await requirePermission("utilities.write");
+  const id = String(formData.get("id") ?? "");
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database is not configured." };
+  const me = await getCurrentAppUser();
+  const organizationId = await requireOrgId();
+  const [row] = await db
+    .update(utilityPaymentReminders)
+    .set({ status: "cancelled", updatedAt: new Date() })
+    .where(and(eq(utilityPaymentReminders.id, id), eq(utilityPaymentReminders.organizationId, organizationId), inArray(utilityPaymentReminders.status, ["open", "overdue"])))
+    .returning({ id: utilityPaymentReminders.id });
+  if (!row) return { ok: false, error: "This bill is closed already." };
+  await recordAuditEvent({ actorUserId: me?.id ?? null, action: "utilities.payment_reminder.cancel", entityType: "utility_payment_reminder", entityId: id });
+  seen();
+  return { ok: true };
 }

@@ -142,8 +142,8 @@ export const dashboardNav: NavGroup[] = [
       { href: "/dashboard/utilities", label: "Overview", icon: Plug },
       { href: "/dashboard/utilities/accounts", label: "Accounts" },
       { href: "/dashboard/utilities/readings", label: "Readings" },
-      { href: "/dashboard/utilities/payments", label: "Payments" },
-      { href: "/dashboard/utilities/risks", label: "Risks" },
+      { href: "/dashboard/utilities/payments", label: "Bills" },
+      { href: "/dashboard/utilities/risks", label: "Warnings" },
     ],
   },
   {
