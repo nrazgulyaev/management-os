@@ -146,7 +146,7 @@ export const SCHEDULES: Record<string, ScheduleEntry> = {
   "subscription-purge-archived": { path: "/api/cron/subscription-purge-archived", cron: "50 10 * * *" },
 
   // ── Afternoon / evening ──────────────────────────────────────────────────
-  "warm-routes": { path: "/api/cron/warm-routes", cron: "0 14 * * *" },
+  "warm-routes": { path: "/api/cron/warm-routes", cron: "2-59/5 * * * *" },
   "dev-os-purchase-request-expiry": { path: "/api/cron/dev-os-purchase-request-expiry", cron: "0 18 * * *" },
   "dev-os-daily-construction-digest": { path: "/api/cron/dev-os-daily-construction-digest", cron: "0 22 * * *" },
 

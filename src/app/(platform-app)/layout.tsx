@@ -5,6 +5,7 @@ import { isPlatformViewerContext } from "@/features/auth/require-super-admin";
 import { enforceMfaChallengeCleared } from "@/features/security-baseline/mfa-gate";
 import { ServiceTemporarilyUnavailable } from "@/components/system/service-temporarily-unavailable";
 import { ImpersonationBanner } from "@/components/subscription-os/impersonation-banner";
+import { PageArrival } from "@/components/navigation/page-arrival";
 import { PlatformShell } from "@/components/layout/platform-shell";
 
 export const metadata: Metadata = {
@@ -62,7 +63,7 @@ export default async function PlatformAppLayout({
         <PlatformShell>
           <main className="platform-main">
             <ImpersonationBanner />
-            {children}
+            <PageArrival>{children}</PageArrival>
           </main>
         </PlatformShell>
       );
@@ -79,7 +80,7 @@ export default async function PlatformAppLayout({
       <PlatformShell>
         <main className="platform-main">
           <ImpersonationBanner />
-          {children}
+          <PageArrival>{children}</PageArrival>
         </main>
       </PlatformShell>
     );

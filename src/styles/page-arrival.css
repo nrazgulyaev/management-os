@@ -1,0 +1,42 @@
+/* From the click to the next page: see components/navigation/page-arrival.tsx */
+
+/* The wrapper must not change how pages lay out inside the frame. */
+.page-arrival { display: contents; }
+.page-arrival[hidden] { display: none; }
+
+.nav-line {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 200;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.nav-line::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--t-accent, var(--accent, currentColor));
+  transform-origin: left;
+  animation: nav-line 6s cubic-bezier(0.1, 0.8, 0.2, 1) forwards;
+}
+@keyframes nav-line { from { transform: scaleX(0.08); } to { transform: scaleX(0.94); } }
+
+.nav-wait { display: grid; gap: 24px; width: 100%; animation: nav-wait-in 160ms ease-out; }
+.nav-wait i {
+  display: block;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--t-ink, #201c15) 7%, transparent);
+  animation: nav-wait-pulse 1.4s ease-in-out infinite alternate;
+}
+.nav-wait .title { width: min(340px, 60%); height: 44px; border-radius: 12px; }
+.nav-wait .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+.nav-wait .tiles i { height: 112px; }
+.nav-wait .block { height: min(52vh, 480px); }
+@keyframes nav-wait-in { from { opacity: 0; } }
+@keyframes nav-wait-pulse { to { opacity: 0.55; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-line::before { animation: none; transform: scaleX(0.6); }
+  .nav-wait, .nav-wait i { animation: none; }
+}

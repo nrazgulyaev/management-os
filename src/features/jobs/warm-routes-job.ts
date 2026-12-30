@@ -1,37 +1,26 @@
 /**
- * Stage 8.E.1 — Vercel cold-start mitigation.
+ * Keeps the pages people open every day loaded on the server.
  *
- * Periodically issues HEAD requests against a small set of high-traffic
- * dashboard routes so their function instances stay warm. Without this
- * the Stage 7.G + 8.C audits observed cold-start latency exceeding
- * Playwright's default timeout for 95+ routes; a customer landing on
- * an unwarmed route can pay 3-5s of cold-start before the first byte.
+ * A page nobody opened for a while takes 1 to 3 seconds instead of 0.2: the
+ * server first has to load its code. Until 2026-12-30 this sweep ran once a
+ * day and without a session, so the auth wall in middleware answered every
+ * request with a redirect and no page behind sign-in was ever warmed.
  *
- * Schedule: every 10 min (cron expression in docs/VERCEL-CRON-CHECKLIST.md).
- * Auth: same `CRON_SECRET` envelope every other cron uses.
- *
- * Deliberately NOT GET — HEAD is enough to wake Next's serverless
- * function and any per-deployment caches without rendering the page or
- * burning DB queries. (If a route doesn't accept HEAD it falls back to
- * GET via the redirect rules.)
- *
- * The route list intentionally excludes the four hub pages still
- * timing out under cold start (`/dashboard/direct-bookings`,
- * `/dashboard/pricing`, etc.) — their cold-start cost is the slow
- * underlying queries, not function spin-up; warming the function
- * doesn't help. Their fix is per-query optimization, tracked in
- * tmp/stage-8-c-workflow-findings.md.
+ * Now it runs every 5 minutes and passes the wall with the cron secret (see
+ * `isWarmUpRequest`). There is still no signed-in user, so the layout sends
+ * the request to /login; by then the page's code is loaded, which is the point.
+ * HEAD means no page body leaves the server.
  */
 
 import "server-only";
 
 import type { JobOutcome, JobRunHandle } from "./runner";
 import { env } from "@/lib/env";
+import { mapPool } from "@/lib/db/map-pool";
+import { MGMT_DASHBOARD_NAV } from "@/config/navigation/management";
+import { DEV_DASHBOARD_NAV } from "@/config/navigation/development";
 
-/**
- * Routes whose function instances should stay warm. Order doesn't matter;
- * fetches are issued in parallel and per-route failures are tolerated.
- */
+/** Pages in no menu, or opened from outside. */
 export const WARM_ROUTES = [
   "/",
   "/pricing",
@@ -44,10 +33,43 @@ export const WARM_ROUTES = [
   "/dashboard/front-office/in-house",
   "/dashboard/operations/maintenance",
   "/dashboard/system/health",
-  "/development-os/ai-agents",
-  "/development-os/marketing/connections",
-  "/development-os/banking",
+  "/owner",
+  "/investor-portal/dashboard",
+  "/buyer-portal/dashboard",
+  "/field",
 ] as const;
+
+/** The fixed list plus every daily page of both menus ("More" is left out). */
+export function warmRoutes(): string[] {
+  const daily = [...MGMT_DASHBOARD_NAV, ...DEV_DASHBOARD_NAV].flatMap((g) =>
+    g.items.filter((i) => !i.more).map((i) => i.href.split("#")[0]),
+  );
+  return [...new Set<string>([...WARM_ROUTES, ...daily])];
+}
+
+/** Few at a time: a burst would start new cold servers instead of warming one. */
+const AT_ONCE = 4;
+
+async function ping(url: string): Promise<Response> {
+  return fetch(url, {
+    method: "HEAD",
+    headers: { "x-warm-up": "1", authorization: `Bearer ${env.server.CRON_SECRET ?? ""}` },
+    redirect: "manual",
+    signal: AbortSignal.timeout(8_000),
+  });
+}
+
+/** Each product has its own address: follow the one hop to it, and no other. */
+async function warm(base: string, route: string): Promise<number> {
+  const url = new URL(route, base);
+  const res = await ping(url.href);
+  const to = res.headers.get("location");
+  if (!to) return res.status;
+  const next = new URL(to, url);
+  const sameSite = next.protocol === "https:" && next.hostname.endsWith(".arconique.com");
+  if (sameSite && next.host !== url.host && next.pathname === url.pathname) return (await ping(next.href)).status;
+  return res.status;
+}
 
 export async function runWarmRoutesJob(
   handle: JobRunHandle,
@@ -66,24 +88,13 @@ export async function runWarmRoutesJob(
   }
 
   const startedAt = Date.now();
-  const results = await Promise.allSettled(
-    WARM_ROUTES.map(async (route) => {
-      const url = `${base.replace(/\/$/, "")}${route}`;
-      const t0 = Date.now();
-      const resp = await fetch(url, {
-        method: "HEAD",
-        headers: { "x-warm-up": "1" },
-        // Keep timeout tight — if a route is genuinely slow we don't
-        // want the warm-up to itself become a slow request.
-        signal: AbortSignal.timeout(8_000),
-      });
-      return {
-        route,
-        status: resp.status,
-        durationMs: Date.now() - t0,
-      };
-    }),
-  );
+  const results = await mapPool(warmRoutes(), AT_ONCE, async (route) => {
+    const t0 = Date.now();
+    const [r] = await Promise.allSettled([warm(base, route)]);
+    return r.status === "fulfilled"
+      ? { status: "fulfilled" as const, value: { route, status: r.value, durationMs: Date.now() - t0 } }
+      : r;
+  });
 
   const ok = results.filter(
     (r) => r.status === "fulfilled" && r.value.status < 500,

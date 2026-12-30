@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useMenuPath } from "@/components/navigation/page-arrival";
+import { useHoverPrefetch } from "@/components/navigation/use-hover-prefetch";
 import type { DashboardNavGroup } from "@/config/navigation/management";
 import { DashboardIcon } from "./icons";
 import { NavPopover } from "./nav-popover";
@@ -23,7 +24,8 @@ export function NavRail({
   /** Section titles this person works in; the rest go behind "More". */
   focus?: string[] | null;
 }) {
-  const active = activeNavHref(groups, usePathname() ?? "", homeHref);
+  const active = activeNavHref(groups, useMenuPath(), homeHref);
+  const ready = useHoverPrefetch();
   const activeTitle = groups.find((g) => g.items.some((i) => i.href === active))?.title ?? null;
   const { shown, rest } = splitRail(groups, focus, activeTitle);
 
@@ -31,6 +33,7 @@ export function NavRail({
     <Link
       key={g.title}
       href={g.items[0].href}
+      {...ready(g.items[0].href)}
       className={"rail-item" + (g.title === activeTitle ? " on" : "") + (g.end ? " end" : "")}
       aria-current={g.title === activeTitle ? "true" : undefined}
     >
@@ -62,7 +65,7 @@ export function NavRail({
             }
           >
             {rest.map((g) => (
-              <Link key={g.title} href={g.items[0].href}>
+              <Link key={g.title} href={g.items[0].href} {...ready(g.items[0].href)}>
                 {g.icon && <DashboardIcon name={g.icon} width={17} height={17} />}
                 {g.title}
               </Link>
