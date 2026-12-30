@@ -293,6 +293,6 @@ export async function cancelDirectBookingHoldAction(
     entityId: hold.id,
   });
   revalidatePath("/dashboard/direct-bookings/holds");
-  revalidatePath(`/dashboard/direct-bookings/holds/${hold.id}`);
+  revalidatePath(`/dashboard/direct-bookings/${hold.id}`);
   return { ok: true };
 }

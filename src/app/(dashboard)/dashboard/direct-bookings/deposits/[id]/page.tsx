@@ -1,122 +1,90 @@
-import { humanize } from "@/lib/display";
-import { notFound } from "next/navigation";
-import { formatMoment } from "@/features/booking-site/pure";
 import Link from "next/link";
-import { Card } from "@/components/dashboard/primitives";
-import {
-  getDepositById,
-  listDepositEvents,
-} from "@/features/direct-booking/deposits";
-import { requireOrgId } from "@/features/auth/require-org";
-import {
-  CancelDepositButton,
-  MarkDepositFailedForm,
-  MarkDepositPaidButton,
-} from "@/components/direct-booking/deposit-buttons";
-import { notFoundUnlessUuid } from "@/lib/route-params";
+import { notFound } from "next/navigation";
 import { AccessForbidden } from "@/components/auth/access-forbidden";
+import { WorkCard, WorkHead } from "@/components/dashboard/work-page";
+import { CancelDepositButton, MarkDepositFailedForm, MarkDepositPaidButton } from "@/components/direct-booking/deposit-buttons";
 import { StayMoneyPanel } from "@/components/direct-booking/stay-money-panel";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getDepositById, listDepositEvents } from "@/features/direct-booking/deposits";
+import { staysOfHolds } from "@/features/direct-booking/services";
 import { getStayMoney } from "@/features/direct-booking/stay-money";
+import { sum } from "@/features/direct-booking/words";
 import { safeQuery } from "@/lib/development/safe-query";
+import { notFoundUnlessUuid } from "@/lib/route-params";
+import { stayMoment } from "@/lib/stay-dates";
+import { History, HOME, stayWhen } from "../../_rows";
 
-export const metadata = { title: "Deposit detail" };
+export const metadata = { title: "Payment" };
 export const dynamic = "force-dynamic";
 
-export default async function DepositDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function DepositDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
   const ctx = await getCurrentUserContext();
-  if (!hasPermission(ctx, "direct_booking.deposit.read")) {
-    return <AccessForbidden backHref="/dashboard" backLabel="Back to dashboard" />;
-  }
+  if (!hasPermission(ctx, "direct_booking.deposit.read")) return <AccessForbidden backHref="/dashboard" backLabel="Back to dashboard" />;
   const organizationId = await requireOrgId();
   const deposit = await getDepositById(id, organizationId);
   if (!deposit) notFound();
-  const events = await listDepositEvents(id, 100, organizationId);
-  const money = await safeQuery("deposit.money", getStayMoney(organizationId, { depositId: id }), null, 8000);
-  const isPayable =
-    deposit.status === "draft" ||
-    deposit.status === "pending" ||
-    deposit.status === "requires_action";
+  const [events, money, stays] = await Promise.all([
+    listDepositEvents(id, 100, organizationId),
+    safeQuery("deposit.money", getStayMoney(organizationId, { depositId: id }), null, 8000),
+    staysOfHolds(organizationId, [deposit.holdId]),
+  ]);
+  const stay = deposit.holdId ? stays.get(deposit.holdId) : undefined;
+  const open = ["draft", "pending", "requires_action"].includes(deposit.status) && hasPermission(ctx, "direct_booking.deposit.write");
+
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/direct-bookings">Direct bookings</Link> /{" "}
-            <Link href="/dashboard/direct-bookings/deposits">Deposits</Link> /{" "}
-            <span>{deposit.depositCode}</span>
-          </div>
-          <h1>{deposit.depositCode}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {deposit.requestId ? "Payment of a direct booking" : "Payment"} · {deposit.currency}
-          </p>
-        </div>
-              </div>
-
-      <div className="flex flex-col gap-10">
-        {money ? (
-          <StayMoneyPanel money={money} canRefund={hasPermission(ctx, "direct_booking.deposit.refund")} />
-        ) : (
-          <p role="alert" className="text-[13px] text-danger m-0">The payment details could not be loaded. Reload the page before you act on it.</p>
-        )}
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
-          {deposit.requestId && (
-            <Link href={`/dashboard/direct-bookings/requests/${deposit.requestId}`} className="inline-flex items-center min-h-[44px] text-accent underline">
-              Open the request
-            </Link>
-          )}
-          {money?.bookingId && (
-            <Link href={`/dashboard/bookings/${money.bookingId}`} className="inline-flex items-center min-h-[44px] text-accent underline">
-              Open the booking
-            </Link>
-          )}
-        </div>
-
-        {isPayable && <div>
-          <h2 className="section-title">Actions</h2>
-          <Card padding="default">
-            <div className="flex flex-col gap-3">
-              {isPayable && <MarkDepositPaidButton id={deposit.id} />}
-              {isPayable && <MarkDepositFailedForm id={deposit.id} />}
-              {isPayable && <CancelDepositButton id={deposit.id} />}
-            </div>
-          </Card>
-        </div>}
-
-        <div>
-          <h2 className="section-title">Timeline</h2>
-          {events.length === 0 ? (
-            <Card padding="default">
-              <p className="text-xs text-ink-tertiary m-0">No events yet.</p>
-            </Card>
+    <div className="work case-page">
+      <WorkHead
+        crumb={{ href: `${HOME}/deposits`, label: "Payments" }}
+        title={stay?.guest ?? stay?.villa ?? deposit.depositCode}
+        lead={stay ? `${stay.villa}, ${stayWhen(stay)}` : `Payment ${deposit.depositCode}`}
+        actions={
+          open && (
+            <>
+              <CancelDepositButton id={deposit.id} />
+              <MarkDepositFailedForm id={deposit.id} />
+              {hasPermission(ctx, "direct_booking.deposit.mark_paid") && <MarkDepositPaidButton id={deposit.id} />}
+            </>
+          )
+        }
+      />
+      <div className="case-cols">
+        <main className="case-stack">
+          {money ? (
+            <StayMoneyPanel money={money} canRefund={hasPermission(ctx, "direct_booking.deposit.refund")} />
           ) : (
-            <ul className="rounded-md border border-line-soft bg-surface divide-y divide-line-soft">
-              {events.map((e) => (
-                <li key={e.id} className="px-4 py-3 flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-ink font-medium">
-                      {e.eventType.replace(/_/g, " ")}
-                    </span>
-                    <span className="text-[11px] font-mono text-ink-tertiary">
-                      {formatMoment(e.createdAt, "en")}
-                    </span>
-                  </div>
-                  <span className="text-xs text-ink-tertiary first-letter:uppercase">
-                    {humanize(e.actorType)}
-                    {e.message ? ` — ${e.message}` : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <p role="alert" className="work-card case-none">
+              The payment could not be loaded. Reload the page before you do anything with it.
+            </p>
           )}
-        </div>
+          <WorkCard title="What happened">
+            <History events={events} />
+          </WorkCard>
+        </main>
+        <aside className="case-side">
+          <section>
+            <h2>Sum</h2>
+            <b>{sum(deposit.amountMinor, deposit.currency)}</b>
+            {deposit.balanceDueMinor != null && deposit.balanceDueMinor > 0n && <p>{sum(deposit.balanceDueMinor, deposit.currency)} to pay later</p>}
+          </section>
+          {open && deposit.expiresAt && (
+            <section>
+              <h2>Pay until</h2>
+              <b>{stayMoment(deposit.expiresAt)}</b>
+            </section>
+          )}
+          <section>
+            <h2>Belongs to</h2>
+            <div className="ways">
+              {deposit.requestId && <Link href={`${HOME}/requests/${deposit.requestId}`}>Request</Link>}
+              {deposit.holdId && <Link href={`${HOME}/${deposit.holdId}`}>Held dates</Link>}
+              {money?.bookingId && <Link href={`/dashboard/bookings/${money.bookingId}`}>Booking</Link>}
+            </div>
+          </section>
+        </aside>
       </div>
-    </>
+    </div>
   );
 }

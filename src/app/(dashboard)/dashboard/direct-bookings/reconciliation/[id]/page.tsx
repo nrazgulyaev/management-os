@@ -1,180 +1,92 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { getDirectBookingFinanceLinkById } from "@/features/direct-booking/finance-reconciliation";
-import { directBookingFinanceStatusLabel } from "@/features/direct-booking/finance-pure";
-import { requireOrgId } from "@/features/auth/require-org";
+import { WorkCard, WorkHead } from "@/components/dashboard/work-page";
 import { ReverseLinkForm } from "@/components/direct-booking/reconcile-buttons";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getDirectBookingFinanceLinkById } from "@/features/direct-booking/finance-reconciliation";
+import { staysOfHolds } from "@/features/direct-booking/services";
+import { incomeSaid, sum } from "@/features/direct-booking/words";
+import { humanize } from "@/lib/display";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { stayMoment } from "@/lib/stay-dates";
+import { HOME, stayWhen } from "../../_rows";
 
-export const metadata = { title: "Finance link" };
+export const metadata = { title: "Income of a direct booking" };
 export const dynamic = "force-dynamic";
 
-/** Map the finance status-label tones onto handoff badge tones. */
-const BADGE_TONE: Record<
-  "info" | "success" | "warning" | "neutral" | "danger",
-  "info" | "ok" | "warn" | "soft" | "danger"
-> = {
-  info: "info",
-  success: "ok",
-  warning: "warn",
-  neutral: "soft",
-  danger: "danger",
+const HELP: Record<string, string> = {
+  pending: "It waits for the next check. You can add it from the request.",
+  posted: "The owner sees this income in the monthly statement.",
+  skipped_no_booking: "The request has not become a booking yet. The income is added after that.",
+  skipped_locked_period: "The month was already closed when the money came. Open the month, then add the income again.",
+  failed: "The income was not added.",
+  reversed: "The income was taken out of the statement.",
 };
 
-export default async function FinanceLinkDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function FinanceLinkDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
   const organizationId = await requireOrgId();
   const link = await getDirectBookingFinanceLinkById(id, organizationId);
   if (!link) notFound();
-  type LinkStatus = Parameters<typeof directBookingFinanceStatusLabel>[0];
-  const lab = directBookingFinanceStatusLabel(link.status as LinkStatus);
+  const [stays, ctx] = await Promise.all([staysOfHolds(organizationId, [link.holdId]), getCurrentUserContext()]);
+  const stay = link.holdId ? stays.get(link.holdId) : undefined;
+  const lab = incomeSaid(link.status);
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/direct-bookings">Direct bookings</Link> /{" "}
-            <Link href="/dashboard/direct-bookings/reconciliation">
-              Reconciliation
-            </Link>{" "}
-            / <span>{link.linkCode}</span>
-          </div>
-          <h1>{link.linkCode}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`${link.currency} · ${(link.grossAmountMinor / 100n).toString()}.${String(link.grossAmountMinor % 100n).padStart(2, "0")} gross`}
-          </p>
-        </div>
-        <div className="actions">
-          <HandoffBadge tone={BADGE_TONE[lab.tone]}>{lab.label}</HandoffBadge>
-        </div>
+    <div className="work case-page">
+      <WorkHead
+        crumb={{ href: `${HOME}/reconciliation`, label: "Income in statements" }}
+        title={stay?.guest ?? stay?.villa ?? link.linkCode}
+        lead={stay ? `${stay.villa}, ${stayWhen(stay)}` : link.linkCode}
+        actions={link.status === "posted" && hasPermission(ctx, "direct_booking.reconcile.reverse") && <ReverseLinkForm id={link.id} />}
+      />
+      <div className="case-cols">
+        <main className="case-stack">
+          <WorkCard title="Money">
+            <ul className="money-lines">
+              <li>
+                <div>
+                  <b>Price of the stay</b>
+                </div>
+                <span>{sum(link.grossAmountMinor, link.currency)}</span>
+              </li>
+              <li>
+                <div>
+                  <b>Paid by the guest</b>
+                </div>
+                <span>{sum(link.depositAmountMinor, link.currency)}</span>
+              </li>
+            </ul>
+            <p className="money-total" data-due={link.balanceDueMinor > 0n || undefined}>
+              {link.balanceDueMinor > 0n ? "Still to pay" : "Paid in full"} <b>{sum(link.balanceDueMinor, link.currency)}</b>
+            </p>
+          </WorkCard>
+          {link.error && (
+            <WorkCard title="What went wrong">
+              <p className="case-text">{humanize(link.error)}</p>
+            </WorkCard>
+          )}
+        </main>
+        <aside className="case-side">
+          <section>
+            <h2>State</h2>
+            <b>{lab.label}</b>
+            <p>{HELP[link.status]}</p>
+            {link.postedAt && <p>Added {stayMoment(link.postedAt)}</p>}
+            {link.reversedAt && <p>Taken back {stayMoment(link.reversedAt)}</p>}
+          </section>
+          <section>
+            <h2>Belongs to</h2>
+            <div className="ways">
+              {link.bookingId && <Link href={`/dashboard/bookings/${link.bookingId}`}>Booking</Link>}
+              {link.requestId && <Link href={`${HOME}/requests/${link.requestId}`}>Request</Link>}
+              {link.depositId && <Link href={`${HOME}/deposits/${link.depositId}`}>Payment</Link>}
+              {link.holdId && <Link href={`${HOME}/${link.holdId}`}>Held dates</Link>}
+            </div>
+          </section>
+        </aside>
       </div>
-      <div>
-        <h2 className="section-title">Summary</h2>
-        <Card padding="default">
-          <dl className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-            <Pair
-              label="Gross"
-              value={`${formatMinor(link.grossAmountMinor)} ${link.currency}`}
-              mono
-            />
-            <Pair
-              label="Deposit"
-              value={`${formatMinor(link.depositAmountMinor)} ${link.currency}`}
-              mono
-            />
-            <Pair
-              label="Balance due"
-              value={`${formatMinor(link.balanceDueMinor)} ${link.currency}`}
-              mono
-            />
-            <Pair
-              label="Posted"
-              value={link.postedAt?.toISOString() ?? "—"}
-              mono
-            />
-            <Pair
-              label="Reversed"
-              value={link.reversedAt?.toISOString() ?? "—"}
-              mono
-            />
-            <Pair label="Currency" value={link.currency} mono />
-          </dl>
-        </Card>
-      </div>
-      <div>
-        <h2 className="section-title">Joins</h2>
-        <Card padding="none">
-          <ul className="divide-y divide-line-soft">
-            <Row label="Request" value={link.requestId ?? "—"} />
-            {link.bookingId && (
-              <Row
-                label="Booking"
-                link={`/dashboard/bookings/${link.bookingId}`}
-                value={link.bookingId}
-              />
-            )}
-            {link.depositId && (
-              <Row
-                label="Deposit"
-                link={`/dashboard/direct-bookings/deposits/${link.depositId}`}
-                value={link.depositId}
-              />
-            )}
-            {link.holdId && (
-              <Row
-                label="Hold"
-                link={`/dashboard/direct-bookings/holds/${link.holdId}`}
-                value={link.holdId}
-              />
-            )}
-            {link.revenueLineId && (
-              <Row label="Revenue line" value={link.revenueLineId} />
-            )}
-            {link.statementPeriodId && (
-              <Row label="Statement period" value={link.statementPeriodId} />
-            )}
-          </ul>
-        </Card>
-      </div>
-      {link.error && (
-        <div>
-          <h2 className="section-title">Error</h2>
-          <Card padding="default">
-            <p className="text-sm text-danger m-0">{link.error}</p>
-          </Card>
-        </div>
-      )}
-      {link.status === "posted" && (
-        <div>
-          <h2 className="section-title">Reverse</h2>
-          <Card padding="default">
-            <ReverseLinkForm id={link.id} />
-          </Card>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Row({ label, value, link }: { label: string; value: string; link?: string }) {
-  return (
-    <li className="px-4 py-3 flex items-center justify-between gap-3">
-      <span className="text-xs text-ink-tertiary">{label}</span>
-      {link ? (
-        <Link
-          href={link}
-          className="font-mono text-xs text-ink hover:underline underline-offset-4 break-all"
-        >
-          {value}
-        </Link>
-      ) : (
-        <span className="font-mono text-xs text-ink break-all">{value}</span>
-      )}
-    </li>
-  );
-}
-
-function formatMinor(amount: bigint): string {
-  const major = amount / 100n;
-  const rest = amount % 100n;
-  return `${major.toString()}.${String(rest).padStart(2, "0")}`;
-}
-
-function Pair({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="rounded-md border border-line-soft bg-surface p-4">
-      <dt className="text-[10px] uppercase tracking-widest text-ink-tertiary">
-        {label}
-      </dt>
-      <dd className={`mt-1 text-ink ${mono ? "font-mono text-xs break-all" : "text-sm"}`}>
-        {value}
-      </dd>
     </div>
   );
 }

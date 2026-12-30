@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Card } from "@/components/dashboard/primitives";
 import { ToolSwitch } from "@/components/calendar/tool-switch";
+import { StateDot, WorkCard } from "@/components/dashboard/work-page";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { paymentRules, siteOf, villaChoices } from "@/features/booking-site/admin-queries";
@@ -12,9 +12,9 @@ import { SiteForbidden, SiteHeader } from "../_site-nav";
 export const metadata = { title: "Booking site" };
 export const dynamic = "force-dynamic";
 
-const Failed = ({ what }: { what: string }) => (
-  <p role="alert" className="m-0 text-sm text-danger">
-    {what} could not be read. Reload the page to try again.
+const Failed = () => (
+  <p role="alert" className="case-none">
+    This could not be loaded. Reload the page.
   </p>
 );
 
@@ -29,75 +29,91 @@ export default async function BookingSiteSettingsPage() {
     safeQuery("site.payments", paymentRules(org), null),
   ]);
   const canSwitch = hasPermission(ctx, "channels.write");
+  const on = Boolean(site) && tools.bookingSite;
   const options = (villas ?? []).map((v) => ({
     id: v.id,
     name: v.name,
-    note: [v.currency ? null : "no price rules yet", v.photos === 0 ? "no photo" : null].filter(Boolean).join(", "),
+    note: [v.currency ? null : "No price rules yet", v.photos === 0 ? "No photo" : null].filter(Boolean).join(", "),
   }));
 
   return (
-    <>
+    <div className="work case-page">
       <SiteHeader
         on="site"
         title="Booking site"
-        sub="Your own pages where a guest searches dates, sees the full price and books. Prices and free dates are the same as the direct channel."
+        sub="Your own pages where a guest picks dates, sees the full price and books."
         actions={
-          <>
-            {site && (
-              <Link href={`/book/${site.slug}`} className="btn btn-secondary btn-sm" target="_blank">
-                {tools.bookingSite ? "Open site" : "Preview"}
+          site && (
+            <>
+              <Link href={`/book/${site.slug}`} className="btn btn-secondary" target="_blank">
+                {on ? "Open the site" : "Look at it"}
               </Link>
-            )}
-            {site && canSwitch && <ToolSwitch tool="bookingSite" on={tools.bookingSite} label={tools.bookingSite ? "Switch site off" : "Switch site on"} />}
-          </>
+              {canSwitch && <ToolSwitch tool="bookingSite" on={tools.bookingSite} label={tools.bookingSite ? "Switch the site off" : "Switch the site on"} main />}
+            </>
+          )
         }
       />
-      <p className="mb-4 text-sm">
-        {!site
-          ? "Save the settings below to create the site. It stays off until you switch it on."
-          : tools.bookingSite
-            ? `The site is on at /book/${site.slug}. ${site.indexing ? "Search engines may show it." : "Search engines are asked not to show it."}`
-            : "The site is off: only you can see it, and nobody can book. Offer links do not work while it is off."}
-        {site && !canSwitch && " A director or operations manager can switch it on or off."}
-      </p>
-
-      <Card padding="default" className="mb-4">
-        <h3 className="mt-0">Site settings</h3>
-        {site === undefined || !villas ? (
-          <Failed what="The settings" />
-        ) : (
-          <SiteSettingsForm
-            villas={options}
-            values={site ?? { slug: "", title: "", intro: {}, defaultLanguage: "en", contactEmail: null, contactPhone: null, contactWhatsapp: null, indexing: false, villaIds: [], balanceDueDays: null }}
-          />
-        )}
-      </Card>
-
-      <Card padding="default">
-        <h3 className="mt-0">Online payment</h3>
-        {!rules ? (
-          <Failed what="The payment rules" />
-        ) : (
-          <div className="flex flex-col gap-3">
-            <p className="m-0 text-sm">
-              {rules.account
-                ? tools.onlinePayments
-                  ? `Guests pay online through ${rules.account.name} (${rules.account.mode === "live" ? "live" : "test mode: no real money"}). A paid stay confirms itself.`
-                  : `Your payment account ${rules.account.name} passed its test. Switch online payment on when you are ready.`
-                : "Connect and test the payment account first. Until then a guest sends a request and your team answers."}
+      <div className="case-cols">
+        <main className="case-stack">
+          {site === undefined || !villas ? (
+            <WorkCard title="The site">
+              <Failed />
+            </WorkCard>
+          ) : (
+            <SiteSettingsForm
+              villas={options}
+              values={site ?? { slug: "", title: "", intro: {}, defaultLanguage: "en", contactEmail: null, contactPhone: null, contactWhatsapp: null, indexing: false, villaIds: [], balanceDueDays: null }}
+            />
+          )}
+        </main>
+        <aside className="case-side">
+          <section>
+            <h2>The site</h2>
+            <StateDot tone={on ? "ok" : "quiet"}>{on ? "On" : site ? "Off" : "Not set up"}</StateDot>
+            <p>
+              {!site
+                ? "Fill in the form and save. The site stays off until you switch it on."
+                : on
+                  ? site.indexing
+                    ? "Guests can book, and search engines may show it."
+                    : "Guests with the link can book. Search engines do not show it."
+                  : "Only your team can see it. Nobody can book, and personal offers do not open."}
             </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link href="/dashboard/payments/providers" className="btn btn-secondary btn-sm">
-                Payment providers
-              </Link>
-              {canSwitch && (rules.account || tools.onlinePayments) && (
-                <ToolSwitch tool="onlinePayments" on={tools.onlinePayments} label={tools.onlinePayments ? "Switch online payment off" : "Switch online payment on"} />
-              )}
-            </div>
-            {hasPermission(ctx, "payments.manage") ? <PaymentRulesForm values={rules} /> : <p className="m-0 text-sm text-ink-3">A director or finance manager sets how much a guest pays.</p>}
-          </div>
-        )}
-      </Card>
-    </>
+            {site && !canSwitch && <p>A director or operations manager can switch it on or off.</p>}
+          </section>
+          <section>
+            <h2>Online payment</h2>
+            {!rules ? (
+              <Failed />
+            ) : (
+              <>
+                <StateDot tone={tools.onlinePayments ? "ok" : "quiet"}>{tools.onlinePayments ? "On" : "Off"}</StateDot>
+                <p>
+                  {rules.account
+                    ? tools.onlinePayments
+                      ? `Guests pay through ${rules.account.name}${rules.account.mode === "live" ? "" : ", in test mode without real money"}. A paid stay confirms itself.`
+                      : `${rules.account.name} passed its test. You can switch online payment on.`
+                    : "Connect and test a payment account first. Until then a guest sends a request and your team answers."}
+                </p>
+                <div className="ways">
+                  <Link href="/dashboard/payments/providers">Payment accounts</Link>
+                </div>
+                {canSwitch && (rules.account || tools.onlinePayments) && (
+                  <div className="set-go">
+                    <ToolSwitch tool="onlinePayments" on={tools.onlinePayments} label={tools.onlinePayments ? "Switch payment off" : "Switch payment on"} />
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+          {rules && (
+            <section>
+              <h2>Payment rules</h2>
+              {hasPermission(ctx, "payments.manage") ? <PaymentRulesForm values={rules} /> : <p>A director or finance manager sets how much a guest pays.</p>}
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
   );
 }

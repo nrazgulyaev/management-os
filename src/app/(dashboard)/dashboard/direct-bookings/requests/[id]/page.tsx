@@ -1,74 +1,30 @@
-import { humanize, showDate } from "@/lib/display";
+import { and, desc, eq } from "drizzle-orm";
 import Link from "next/link";
-import { formatMoment } from "@/features/booking-site/pure";
 import { notFound } from "next/navigation";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { getRequestDetailById } from "@/features/direct-booking/services";
-import { getDepositForRequest } from "@/features/direct-booking/deposits";
-import { requireOrgId } from "@/features/auth/require-org";
-import { adminDepositStatusLabel } from "@/features/direct-booking/deposits-pure";
-import {
-  ApproveRequestForm,
-  ConvertToBookingButton,
-  MarkUnderReviewButton,
-  RejectRequestForm,
-} from "@/components/direct-booking/admin-buttons";
-import {
-  CancelDepositButton,
-  CreateOrRecreateSessionButton,
-  MarkDepositFailedForm,
-  MarkDepositPaidButton,
-} from "@/components/direct-booking/deposit-buttons";
+import { StateDot, WorkCard } from "@/components/dashboard/work-page";
+import { ApproveRequestForm, ConvertToBookingButton, MarkUnderReviewButton, RejectRequestForm } from "@/components/direct-booking/admin-buttons";
+import { CancelDepositButton, CreateOrRecreateSessionButton, MarkDepositFailedForm, MarkDepositPaidButton } from "@/components/direct-booking/deposit-buttons";
 import { PostRevenueButton } from "@/components/direct-booking/reconcile-buttons";
-import {
-  getCurrentUserContext,
-  hasPermission,
-} from "@/features/auth/permissions";
-import {
-  calculateBalanceDue,
-  directBookingFinanceStatusLabel,
-} from "@/features/direct-booking/finance-pure";
-import { and, eq } from "drizzle-orm";
-import { holdChildOwnedByOrg } from "@/features/direct-booking/org-scope";
-import { getDb } from "@/lib/db/client";
-import {
-  directBookingGuestStatusSnapshots,
-  directBookingGuestNotifications,
-  directBookingGuestMessageThreads,
-} from "@/lib/db/schema/direct-booking-guest";
-import { notFoundUnlessUuid } from "@/lib/route-params";
 import { StayMoneyPanel } from "@/components/direct-booking/stay-money-panel";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getDepositForRequest } from "@/features/direct-booking/deposits";
+import { calculateBalanceDue } from "@/features/direct-booking/finance-pure";
+import { holdChildOwnedByOrg } from "@/features/direct-booking/org-scope";
+import { getRequestDetailById } from "@/features/direct-booking/services";
 import { getStayMoney } from "@/features/direct-booking/stay-money";
+import { guestsSaid, incomeSaid, requestSaid, stageSaid, sum } from "@/features/direct-booking/words";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { getDb } from "@/lib/db/client";
+import { directBookingGuestMessageThreads, directBookingGuestNotifications, directBookingGuestStatusSnapshots } from "@/lib/db/schema/direct-booking-guest";
 import { safeQuery } from "@/lib/development/safe-query";
-import { DataView } from "@/components/ui/data-view";
+import { humanize } from "@/lib/display";
+import { notFoundUnlessUuid } from "@/lib/route-params";
+import { stayMoment } from "@/lib/stay-dates";
+import { Crumbs, CRUMB, History, HOME, PriceLines, StayCase } from "../../_rows";
 
 export const metadata = { title: "Direct booking request" };
 export const dynamic = "force-dynamic";
-
-const STATUS_TONES: Record<
-  string,
-  "info" | "ok" | "warn" | "soft" | "danger"
-> = {
-  submitted: "info",
-  under_review: "info",
-  approved: "ok",
-  rejected: "warn",
-  expired: "warn",
-  cancelled: "soft",
-  converted: "ok",
-};
-
-/** Map the shared status-label tones onto handoff badge tones. */
-const BADGE_TONE: Record<
-  "info" | "success" | "warning" | "neutral" | "danger",
-  "info" | "ok" | "warn" | "soft" | "danger"
-> = {
-  info: "info",
-  success: "ok",
-  warning: "warn",
-  neutral: "soft",
-  danger: "danger",
-};
 
 export default async function DirectBookingRequestDetailPage({
   params,
@@ -87,7 +43,7 @@ export default async function DirectBookingRequestDetailPage({
   // may convert without a paid deposit. Same flag the action re-checks.
   const ctx = await getCurrentUserContext();
   const canOverrideConvert = hasPermission(ctx, "direct_booking.manage");
-  const { request: r, hold, villaCode, events, booking } = detail;
+  const { request: r, hold, villaName, villaCode, events, booking } = detail;
   const canSeeMoney = hasPermission(ctx, "direct_booking.deposit.read");
   const deposit = canSeeMoney ? await getDepositForRequest(r.id, organizationId) : null;
   const money = canSeeMoney && deposit ? await safeQuery("request.money", getStayMoney(organizationId, { requestId: r.id }), null, 8000) : null;
@@ -132,7 +88,7 @@ export default async function DirectBookingRequestDetailPage({
           ),
         ),
       )
-      .orderBy(directBookingGuestNotifications.createdAt)
+      .orderBy(desc(directBookingGuestNotifications.createdAt))
       .limit(1);
     lastGuestNotification = latest ?? null;
     const [thread] = await db
@@ -151,330 +107,132 @@ export default async function DirectBookingRequestDetailPage({
       .limit(1);
     guestThread = thread ?? null;
   }
-  const depositLab = deposit
-    ? adminDepositStatusLabel(
-        deposit.status as Parameters<typeof adminDepositStatusLabel>[0],
-      )
-    : null;
-  const depositIsPayable =
-    deposit &&
-    (deposit.status === "draft" ||
-      deposit.status === "pending" ||
-      deposit.status === "requires_action");
-  const depositIsPaid =
-    deposit &&
-    (deposit.status === "paid" || deposit.status === "manually_marked_paid");
+  const photos = await getVillaHeroUrls([r.villaId]).catch((): Record<string, string> => ({}));
+  const canPay = canSeeMoney && hasPermission(ctx, "direct_booking.deposit.write");
+  const payable = !!deposit && ["draft", "pending", "requires_action"].includes(deposit.status);
+  const paid = !!deposit && ["paid", "manually_marked_paid"].includes(deposit.status);
+  const fresh = r.status === "submitted" || r.status === "under_review";
+  const bookable = fresh || r.status === "approved";
+  const balance = hold && deposit ? calculateBalanceDue(hold.totalMinor, deposit.amountMinor) : 0n;
+  const income = incomeSaid(r.financeBridgeStatus);
+  const canApprove = hasPermission(ctx, "direct_booking.approve");
+  const canConvert = hasPermission(ctx, "direct_booking.convert");
+  const canMark = hasPermission(ctx, "direct_booking.deposit.mark_paid");
+  const acts = (
+    <>
+      {canConvert && r.status === "approved" && <ConvertToBookingButton id={r.id} paid={paid} canOverride={canOverrideConvert} />}
+      {canApprove && fresh && <ApproveRequestForm id={r.id} />}
+      {canConvert && fresh && <ConvertToBookingButton id={r.id} paid={paid} canOverride={canOverrideConvert} />}
+      {hasPermission(ctx, "direct_booking.write") && r.status === "submitted" && <MarkUnderReviewButton id={r.id} />}
+      {canApprove && fresh && <RejectRequestForm id={r.id} />}
+    </>
+  );
+  const showActs = (fresh && canApprove) || (r.status === "approved" && canConvert && (paid || canOverrideConvert));
+
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/direct-bookings">Direct bookings</Link> /{" "}
-            <Link href="/dashboard/direct-bookings/requests">Requests</Link> /{" "}
-            <span>{r.requestCode}</span>
-          </div>
-          <h1>{r.requestCode}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`${villaCode ?? "—"} · ${showDate(hold?.checkIn)} → ${showDate(hold?.checkOut)}`}
-          </p>
-        </div>
-        <div className="actions">
-          <HandoffBadge tone={STATUS_TONES[r.status] ?? "soft"}>
-            {r.status.replace("_", " ")}
-          </HandoffBadge>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 flex flex-col gap-6">
-          <div>
-            <h2 className="section-title">Guest</h2>
-            <Card padding="default">
-              <dl className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                <Pair label="Email" value={r.guestEmail} mono />
-                <Pair label="Phone" value={r.guestPhone ?? "—"} mono />
-                <Pair label="Country" value={r.guestCountry ?? "—"} />
-                <Pair label="Guest count" value={String(r.guestCount)} />
-                <Pair label="Arrival time" value={r.arrivalTime ?? "—"} />
-                <Pair label="Purpose" value={r.purposeOfStay ?? "—"} />
-              </dl>
-              {r.specialRequests && (
-                <p className="mt-3 text-sm text-ink-secondary">
-                  {r.specialRequests}
-                </p>
-              )}
-            </Card>
-          </div>
-
-          <div>
-            <h2 className="section-title">Quote snapshot</h2>
-            <Card padding="default">
-              {hold ? (
-                <DataView value={hold.quoteSnapshotJson} />
-              ) : (
-                <p className="text-xs text-ink-tertiary m-0">
-                  Hold no longer exists.
-                </p>
-              )}
-            </Card>
-          </div>
-
-          <div>
-            <h2 className="section-title">Timeline</h2>
-            <Card padding="none">
-              {events.length === 0 ? (
-                <p className="text-xs text-ink-tertiary p-4 m-0">
-                  No events yet.
-                </p>
-              ) : (
-                <ul className="divide-y divide-line-soft">
-                  {events.map((e) => (
-                    <li key={e.id} className="px-4 py-3 flex flex-col gap-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-ink font-medium">
-                          {e.eventType.replace(/_/g, " ")}
-                        </span>
-                        <span className="text-[11px] font-mono text-ink-tertiary">
-                          {formatMoment(e.createdAt, "en")}
-                        </span>
-                      </div>
-                      <span className="text-xs text-ink-tertiary first-letter:uppercase">
-                        {humanize(e.actorType)}
-                        {e.message ? ` — ${e.message}` : ""}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </div>
-        </div>
-
-        <aside className="flex flex-col gap-6">
-          <div>
-            <h2 className="section-title">Decision</h2>
-            <Card padding="default">
-              <div className="flex flex-col gap-3">
-                {r.status === "submitted" && <MarkUnderReviewButton id={r.id} />}
-                {(r.status === "submitted" || r.status === "under_review") && (
-                  <>
-                    <ApproveRequestForm id={r.id} />
-                    <RejectRequestForm id={r.id} />
-                  </>
-                )}
-                {(r.status === "approved" || r.status === "submitted" || r.status === "under_review") && (
-                  <ConvertToBookingButton
-                    id={r.id}
-                    canOverride={canOverrideConvert}
-                  />
-                )}
-              </div>
-            </Card>
-          </div>
-
+    <div className="work case-page">
+      <Crumbs links={[CRUMB, { href: `${HOME}/requests`, label: "Requests" }]} />
+      <StayCase
+        photo={photos[r.villaId]}
+        villa={villaName ?? "Villa"}
+        code={villaCode}
+        title={[r.guestFirstName, r.guestLastName].filter(Boolean).join(" ")}
+        facts={[guestsSaid(r.guestCount), r.requestCode, `Sent ${stayMoment(r.createdAt)}`]}
+        said={requestSaid(r.status)}
+        price={hold ? sum(hold.totalMinor, hold.currency) : "No price"}
+        priceSub={paid ? (balance > 0n ? `${sum(balance, hold!.currency)} to pay later` : "Paid") : "Not paid yet"}
+        due={!paid && bookable}
+        stay={hold}
+        actions={
+          booking ? (
+            <Link href={`/dashboard/bookings/${booking.id}`} className="btn btn-accent">
+              Open booking {booking.bookingCode}
+            </Link>
+          ) : showActs ? (
+            acts
+          ) : undefined
+        }
+      />
+      <div className="case-cols">
+        <main className="case-stack">
+          {r.specialRequests && (
+            <WorkCard title="The guest asked for">
+              <p className="case-text">{r.specialRequests}</p>
+            </WorkCard>
+          )}
           {money && <StayMoneyPanel money={money} canRefund={hasPermission(ctx, "direct_booking.deposit.refund")} showLink />}
-
-          {canSeeMoney && <div>
-            <h2 className="section-title">Payment link</h2>
-            <Card padding="default">
-            {deposit && depositLab ? (
-              <div className="flex flex-col gap-3">
-                <div className="rounded-md border border-line-soft bg-canvas p-3 flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <Link
-                      href={`/dashboard/direct-bookings/deposits/${deposit.id}`}
-                      className="font-mono text-xs text-ink hover:underline underline-offset-4"
-                    >
-                      {deposit.depositCode}
-                    </Link>
-                    <HandoffBadge tone={BADGE_TONE[depositLab.tone]}>
-                      {depositLab.label}
-                    </HandoffBadge>
-                  </div>
-                  <span className="text-xs text-ink-tertiary">
-                    {(deposit.amountMinor / 100n).toString()}.
-                    {String(deposit.amountMinor % 100n).padStart(2, "0")}{" "}
-                    {deposit.currency} · {deposit.providerKey}
-                  </span>
-                  {deposit.paymentUrl && (
-                    <span className="font-mono text-[10px] text-ink-tertiary break-all">
-                      {deposit.paymentUrl}
-                    </span>
-                  )}
-                </div>
-                <CreateOrRecreateSessionButton
-                  requestId={r.id}
-                  totalMinor={hold?.totalMinor.toString() ?? "0"}
-                  currency={hold?.currency ?? "USD"}
-                />
-                {depositIsPayable && (
-                  <>
-                    <MarkDepositPaidButton id={deposit.id} />
-                    <MarkDepositFailedForm id={deposit.id} />
-                    <CancelDepositButton id={deposit.id} />
-                  </>
-                )}
+          {canPay && (payable || (bookable && !paid)) && (
+            <WorkCard title="Payment link" note={deposit?.expiresAt && payable ? `Works until ${stayMoment(deposit.expiresAt)}` : undefined}>
+              {deposit?.paymentUrl && payable ? (
+                <p className="pay-link">{deposit.paymentUrl}</p>
+              ) : (
+                <p className="case-text">{payable ? "The payment is open, but it has no link. The guest pays you directly and you mark it here." : "Make a link and send it to the guest."}</p>
+              )}
+              <div className="set-go">
+                {canMark && deposit && payable && <MarkDepositPaidButton id={deposit.id} />}
+                <CreateOrRecreateSessionButton requestId={r.id} again={payable} />
+                {deposit && payable && <MarkDepositFailedForm id={deposit.id} />}
+                {deposit && payable && <CancelDepositButton id={deposit.id} />}
               </div>
-            ) : (
-              <CreateOrRecreateSessionButton
-                requestId={r.id}
-                totalMinor={hold?.totalMinor.toString() ?? "0"}
-                currency={hold?.currency ?? "USD"}
-              />
-            )}
-            </Card>
-          </div>}
-
-          {canSeeMoney && <div>
-            <h2 className="section-title">Finance</h2>
-            <Card padding="default">
-              <div className="rounded-md border border-line-soft bg-canvas p-3 flex flex-col gap-1 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-ink-tertiary">Bridge status</span>
-                  <HandoffBadge
-                    tone={
-                      BADGE_TONE[
-                        directBookingFinanceStatusLabel(
-                          r.financeBridgeStatus as Parameters<
-                            typeof directBookingFinanceStatusLabel
-                          >[0],
-                        ).tone
-                      ]
-                    }
-                  >
-                    {
-                      directBookingFinanceStatusLabel(
-                        r.financeBridgeStatus as Parameters<
-                          typeof directBookingFinanceStatusLabel
-                        >[0],
-                      ).label
-                    }
-                  </HandoffBadge>
-                </div>
-                {hold && deposit && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-ink-tertiary">Balance due</span>
-                    <span className="font-mono">
-                      {(
-                        calculateBalanceDue(hold.totalMinor, deposit.amountMinor) /
-                        100n
-                      ).toString()}
-                      .
-                      {String(
-                        calculateBalanceDue(hold.totalMinor, deposit.amountMinor) %
-                          100n,
-                      ).padStart(2, "0")}{" "}
-                      {hold.currency}
-                    </span>
-                  </div>
-                )}
-                {r.financeLinkId && (
-                  <Link
-                    href={`/dashboard/direct-bookings/reconciliation/${r.financeLinkId}`}
-                    className="text-ink hover:underline underline-offset-4"
-                  >
-                    Open finance link
-                  </Link>
-                )}
+            </WorkCard>
+          )}
+          {hold && (
+            <WorkCard title="Price">
+              <PriceLines snapshot={hold.quoteSnapshotJson} totalMinor={hold.totalMinor} currency={hold.currency} />
+            </WorkCard>
+          )}
+          <WorkCard title="What happened">
+            <History events={events} />
+          </WorkCard>
+        </main>
+        <aside className="case-side">
+          <section>
+            <h2>Contacts</h2>
+            <b>{r.guestPhone ? <a href={`tel:${r.guestPhone.replace(/[^+\d]/g, "")}`}>{r.guestPhone}</a> : "No phone"}</b>
+            <p>
+              <a href={`mailto:${r.guestEmail}`}>{r.guestEmail}</a>
+            </p>
+          </section>
+          <section>
+            <h2>The stay</h2>
+            <p>{[r.guestCountry && `From ${r.guestCountry}`, r.purposeOfStay && humanize(r.purposeOfStay), r.arrivalTime ? `Arrives at ${r.arrivalTime}` : "Arrival time not known"].filter(Boolean).join(". ")}</p>
+            <div className="ways">
+              <Link href={`${HOME}/${r.holdId}`}>Held dates</Link>
+            </div>
+          </section>
+          {(guestSnapshot || guestThread) && (
+            <section>
+              <h2>What the guest sees</h2>
+              {guestSnapshot && <b>{stageSaid(guestSnapshot.publicStage).label}</b>}
+              {lastGuestNotification && <p>Last note: {lastGuestNotification.publicTitle}</p>}
+              <div className="ways">
+                {guestSnapshot && <Link href={`${HOME}/guest-status/${guestSnapshot.id}`}>Guest&apos;s page</Link>}
+                {guestThread && <Link href={`${HOME}/messages/${guestThread.id}`}>{guestThread.staffUnreadCount > 0 ? `Messages, ${guestThread.staffUnreadCount} new` : "Messages"}</Link>}
               </div>
-              {r.status === "converted" && depositIsPaid && (
-                <div className="mt-3">
-                  <PostRevenueButton requestId={r.id} />
+            </section>
+          )}
+          {canSeeMoney && r.status === "converted" && (
+            <section>
+              <h2>Owner&apos;s statement</h2>
+              <p>
+                <StateDot tone={income.tone}>{income.label}</StateDot>
+              </p>
+              {r.financeLinkId && (
+                <div className="ways">
+                  <Link href={`${HOME}/reconciliation/${r.financeLinkId}`}>Look at the income</Link>
                 </div>
               )}
-            </Card>
-          </div>}
-
-          {(guestSnapshot || lastGuestNotification || guestThread) && (
-            <div>
-              <h2 className="section-title">Guest status</h2>
-              <Card padding="default">
-                <div className="rounded-md border border-line-soft bg-canvas p-3 flex flex-col gap-1 text-xs">
-                  {guestSnapshot && (
-                    <>
-                      <div className="flex items-center justify-between">
-                        <span className="text-ink-tertiary">Public stage</span>
-                        <HandoffBadge tone="info">
-                          {guestSnapshot.publicStage.replace(/_/g, " ")}
-                        </HandoffBadge>
-                      </div>
-                      <div className="text-ink">{guestSnapshot.headline}</div>
-                    </>
-                  )}
-                  {lastGuestNotification && (
-                    <div className="text-ink-tertiary">
-                      Last guest update:{" "}
-                      <span className="text-ink">
-                        {lastGuestNotification.publicTitle}
-                      </span>
-                    </div>
-                  )}
-                  {guestThread && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-ink-tertiary">Unread (staff)</span>
-                      {guestThread.staffUnreadCount > 0 ? (
-                        <HandoffBadge tone="warn">
-                          {guestThread.staffUnreadCount}
-                        </HandoffBadge>
-                      ) : (
-                        <span className="text-ink-tertiary">0</span>
-                      )}
-                    </div>
-                  )}
-                  {guestThread && (
-                    <Link
-                      href={`/dashboard/direct-bookings/messages/${guestThread.id}`}
-                      className="text-ink hover:underline underline-offset-4"
-                    >
-                      Open thread
-                    </Link>
-                  )}
-                  {guestSnapshot && (
-                    <Link
-                      href={`/dashboard/direct-bookings/guest-status/${guestSnapshot.id}`}
-                      className="text-ink hover:underline underline-offset-4"
-                    >
-                      Open snapshot
-                    </Link>
-                  )}
-                </div>
-              </Card>
-            </div>
+              {paid && r.financeBridgeStatus !== "posted" && hasPermission(ctx, "direct_booking.reconcile.write") && <PostRevenueButton requestId={r.id} />}
+            </section>
           )}
-
-          {booking && (
-            <div>
-              <h2 className="section-title">Booking</h2>
-              <Card padding="default">
-                <Link
-                  href={`/dashboard/bookings/${booking.id}`}
-                  className="text-sm text-ink hover:underline underline-offset-4"
-                >
-                  {booking.bookingCode} ({humanize(booking.status)})
-                </Link>
-              </Card>
-            </div>
-          )}
-
           {r.decisionNote && (
-            <div>
-              <h2 className="section-title">Notes</h2>
-              <Card padding="default">
-                <p className="text-xs text-ink-tertiary m-0">{r.decisionNote}</p>
-              </Card>
-            </div>
+            <section>
+              <h2>Note of the team</h2>
+              <p>{r.decisionNote}</p>
+            </section>
           )}
         </aside>
       </div>
-    </div>
-  );
-}
-
-function Pair({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="rounded-md border border-line-soft bg-surface p-4">
-      <dt className="text-[10px] uppercase tracking-widest text-ink-tertiary">{label}</dt>
-      <dd className={`mt-1 text-ink ${mono ? "font-mono text-xs" : "text-sm"}`}>{value}</dd>
     </div>
   );
 }

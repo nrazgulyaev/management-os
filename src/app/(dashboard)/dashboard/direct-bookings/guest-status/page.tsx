@@ -1,134 +1,74 @@
-import { showDate } from "@/lib/display";
-import Link from "next/link";
-import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { requireOrgId } from "@/features/auth/require-org";
 import { listAdminSnapshots } from "@/features/direct-booking/guest-messages";
-import {
-  type PublicGuestStage,
-} from "@/features/direct-booking/guest-status-pure";
+import { staysOfHolds } from "@/features/direct-booking/services";
+import { stageSaid } from "@/features/direct-booking/words";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { stayMoment } from "@/lib/stay-dates";
+import { CRUMB, Groups, HOME, StayRow, stayWhen } from "../_rows";
 
-export const metadata = { title: "Guest status snapshots" };
+export const metadata = { title: "What guests see" };
 export const dynamic = "force-dynamic";
 
-const STAGE_TONES: Record<
-  PublicGuestStage,
-  "soft" | "info" | "warn" | "ok" | "danger"
-> = {
-  quote_held: "soft",
-  request_submitted: "info",
-  under_review: "info",
-  deposit_required: "warn",
-  deposit_pending_confirmation: "info",
-  deposit_confirmed: "ok",
-  approved: "info",
-  confirmed: "ok",
-  in_house: "ok",
-  completed: "ok",
-  expired: "warn",
-  cancelled: "soft",
-  rejected: "warn",
-  failed: "danger",
-};
+const GOOD = ["deposit_confirmed", "approved", "confirmed", "in_house"];
+const OVER = ["completed", "expired", "cancelled", "rejected"];
 
 export default async function GuestStatusOverviewPage() {
-  const snapshots = await listAdminSnapshots();
-  const counts = countStages(snapshots);
+  const organizationId = await requireOrgId();
+  const pages = await listAdminSnapshots();
+  const stays = await staysOfHolds(organizationId, pages.map((p) => p.holdId));
+  const photos = await getVillaHeroUrls([...new Set([...stays.values()].map((s) => s.villaId))]).catch((): Record<string, string> => ({}));
+  const inStage = (stages: string[]) => pages.filter((p) => stages.includes(p.publicStage));
+  const wait = pages.filter((p) => !GOOD.includes(p.publicStage) && !OVER.includes(p.publicStage));
+
+  const line = (list: typeof pages) =>
+    list.map((p) => {
+      const s = stays.get(p.holdId);
+      return (
+        <StayRow
+          key={p.id}
+          photo={s && photos[s.villaId]}
+          code={s?.code ?? null}
+          href={`${HOME}/guest-status/${p.id}`}
+          title={s?.guest ?? p.villaLabel ?? "Guest without a name"}
+          sub={[s?.guest && s.villa, s && stayWhen(s)].filter(Boolean).join(", ")}
+          main={p.headline}
+          mainSub={`Changed ${stayMoment(p.updatedAt)}`}
+          said={stageSaid(p.publicStage)}
+          past={OVER.includes(p.publicStage)}
+        />
+      );
+    });
+
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/direct-bookings">Direct bookings</Link> /{" "}
-            <span>Guest status</span>
-          </div>
-          <h1>Guest status snapshots</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Owner-safe snapshots of every direct-booking chain. Each row backs
-            the public /book/hold/[token]/status page.
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi label="Total" value={String(snapshots.length)} />
-        <Kpi label="Confirmed" value={String(counts.confirmed ?? 0)} />
-        <Kpi
-          label="Awaiting"
-          value={String(
-            (counts.deposit_required ?? 0) +
-              (counts.deposit_pending_confirmation ?? 0) +
-              (counts.under_review ?? 0),
-          )}
-          tone={
-            ((counts.deposit_required ?? 0) + (counts.under_review ?? 0)) > 0
-              ? "accent"
-              : undefined
-          }
-        />
-        <Kpi
-          label="Expired / failed"
-          value={String(
-            (counts.expired ?? 0) +
-              (counts.failed ?? 0) +
-              (counts.cancelled ?? 0),
-          )}
-          tone={(counts.failed ?? 0) > 0 ? "accent" : undefined}
-        />
-      </div>
-
-      <div>
-        <h2 className="section-title">Snapshots · {snapshots.length} total</h2>
-        <Card padding="none" overflowHidden>
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Villa</th>
-                <th scope="col">Stage</th>
-                <th scope="col">Headline</th>
-                <th scope="col">Dates</th>
-                <th scope="col">Updated</th>
-                <th scope="col"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {snapshots.map((s) => (
-                <tr key={s.id}>
-                  <td className="text-xs">{s.villaLabel ?? "—"}</td>
-                  <td>
-                    <HandoffBadge tone={STAGE_TONES[s.publicStage]}>
-                      {s.publicStage.replace(/_/g, " ")}
-                    </HandoffBadge>
-                  </td>
-                  <td className="text-xs">{s.headline}</td>
-                  <td className="mono tabular-nums text-xs">
-                    {showDate(s.checkIn)} → {showDate(s.checkOut)}
-                  </td>
-                  <td className="text-[11px] text-ink-tertiary">
-                    {s.updatedAt.slice(0, 16).replace("T", " ")}
-                  </td>
-                  <td className="text-right">
-                    <Link
-                      href={`/dashboard/direct-bookings/guest-status/${s.id}`}
-                      className="text-xs text-ink hover:underline underline-offset-4"
-                    >
-                      Open
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      </div>
-    </>
+    <div className="work">
+      <WorkHead crumb={CRUMB} title="What guests see" lead="Every guest with a direct booking has a page of the stay. Here is what it says now." />
+      {pages.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="No guest pages yet">
+          The page is made when a guest holds dates. It shows the state of the booking and the payment.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Pages open", value: pages.length - inStage(OVER).length, sub: `${pages.length} in all` }}
+            rest={[
+              { label: "Confirmed", value: inStage(["confirmed", "in_house"]).length, sub: "The guest is coming" },
+              { label: "Payment needed", value: inStage(["deposit_required"]).length, sub: "The guest has to pay" },
+              { label: "Waiting for you", value: inStage(["request_submitted", "under_review", "deposit_pending_confirmation"]).length, sub: "Answer or check the payment" },
+              { label: "Failed", value: inStage(["failed"]).length, sub: "Look at these first", tone: inStage(["failed"]).length > 0 ? "danger" : undefined },
+            ]}
+          />
+          <WorkCard title="Pages" count={pages.length} note={pages.length === 200 ? "The newest 200 are shown." : undefined}>
+            <Groups
+              groups={[
+                { title: "In progress", rows: line(wait) },
+                { title: "Agreed", rows: line(inStage(GOOD)) },
+                { title: "Over", rows: line(inStage(OVER)), folded: true },
+              ]}
+            />
+          </WorkCard>
+        </>
+      )}
+    </div>
   );
-}
-
-function countStages(
-  snapshots: ReadonlyArray<{ publicStage: PublicGuestStage }>,
-): Partial<Record<PublicGuestStage, number>> {
-  const out: Partial<Record<PublicGuestStage, number>> = {};
-  for (const s of snapshots) {
-    out[s.publicStage] = (out[s.publicStage] ?? 0) + 1;
-  }
-  return out;
 }

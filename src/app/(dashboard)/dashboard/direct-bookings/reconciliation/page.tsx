@@ -1,173 +1,86 @@
 import Link from "next/link";
-import { Kpi, HandoffBadge } from "@/components/dashboard/primitives";
-import {
-  getReconciliationMetrics,
-  listDirectBookingFinanceLinks,
-} from "@/features/direct-booking/finance-reconciliation";
-import { directBookingFinanceStatusLabel } from "@/features/direct-booking/finance-pure";
-import { requireOrgId } from "@/features/auth/require-org";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { ReconcilePendingButton } from "@/components/direct-booking/reconcile-buttons";
-import { FilterPills, type FilterPillItem } from "@/components/ui/primitives";
-import { showMoment } from "@/lib/display";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getReconciliationMetrics, listDirectBookingFinanceLinks } from "@/features/direct-booking/finance-reconciliation";
+import { staysOfHolds } from "@/features/direct-booking/services";
+import { incomeSaid, sum } from "@/features/direct-booking/words";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { stayMoment } from "@/lib/stay-dates";
+import { CRUMB, Groups, HOME, LinkBack, StayRow } from "../_rows";
 
-const FINANCE_LINK_STATUSES = [
-  "pending",
-  "posted",
-  "skipped_no_booking",
-  "skipped_locked_period",
-  "failed",
-  "reversed",
-] as const;
-
-export const metadata = { title: "Direct booking reconciliation" };
+export const metadata = { title: "Income of direct bookings" };
 export const dynamic = "force-dynamic";
 
-/** Map the finance status-label tones onto handoff badge tones. */
-const BADGE_TONE: Record<
-  "info" | "success" | "warning" | "neutral" | "danger",
-  "info" | "ok" | "warn" | "soft" | "danger"
-> = {
-  info: "info",
-  success: "ok",
-  warning: "warn",
-  neutral: "soft",
-  danger: "danger",
-};
+const STATES = ["pending", "posted", "skipped_no_booking", "skipped_locked_period", "failed", "reversed"] as const;
+type State = (typeof STATES)[number];
 
-export default async function ReconciliationHub({
-  searchParams,
-}: {
-  searchParams?: Promise<{ status?: string }>;
-}) {
-  const sp = (await searchParams) ?? {};
-  type LinkStatus = Parameters<typeof directBookingFinanceStatusLabel>[0];
-  const status = (sp.status as LinkStatus | undefined) || undefined;
+export default async function ReconciliationHub({ searchParams }: { searchParams?: Promise<{ status?: string }> }) {
+  const asked = (await searchParams)?.status;
+  const status = STATES.includes(asked as State) ? (asked as State) : undefined;
   const organizationId = await requireOrgId();
-  const [metrics, rows] = await Promise.all([
-    getReconciliationMetrics(organizationId),
-    listDirectBookingFinanceLinks(organizationId, { status, limit: 200 }),
-  ]);
-  const statusPills: FilterPillItem[] = [
-    { value: "", label: "All", href: "/dashboard/direct-bookings/reconciliation" },
-    ...FINANCE_LINK_STATUSES.map((s) => ({
-      value: s,
-      label: s.replace(/_/g, " "),
-      href: `/dashboard/direct-bookings/reconciliation?status=${s}`,
-    })),
-  ];
+  const [ctx, m, rows] = await Promise.all([getCurrentUserContext(), getReconciliationMetrics(organizationId), listDirectBookingFinanceLinks(organizationId, { status, limit: 200 })]);
+  const canWrite = hasPermission(ctx, "direct_booking.reconcile.write");
+  const stays = await staysOfHolds(organizationId, rows.map((r) => r.link.holdId));
+  const photos = await getVillaHeroUrls([...new Set([...stays.values()].map((s) => s.villaId))]).catch((): Record<string, string> => ({}));
+
+  const line = (states: string[]) =>
+    rows
+      .filter((r) => states.includes(r.link.status))
+      .map(({ link: l, bookingCode }) => {
+        const s = l.holdId ? stays.get(l.holdId) : undefined;
+        return (
+          <StayRow
+            key={l.id}
+            photo={s && photos[s.villaId]}
+            code={s?.code ?? null}
+            href={`${HOME}/reconciliation/${l.id}`}
+            title={s?.guest ?? s?.villa ?? l.linkCode}
+            sub={[s?.guest && s.villa, bookingCode && `booking ${bookingCode}`].filter(Boolean).join(", ")}
+            main={sum(l.grossAmountMinor, l.currency)}
+            mainSub={l.balanceDueMinor > 0n ? `${sum(l.balanceDueMinor, l.currency)} still to pay` : l.postedAt ? `Added ${stayMoment(l.postedAt)}` : "Paid in full"}
+            said={incomeSaid(l.status)}
+            past={l.status === "reversed"}
+          />
+        );
+      });
+
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/direct-bookings">Direct bookings</Link> /{" "}
-            <span>Reconciliation</span>
-          </div>
-          <h1>Direct booking reconciliation</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Deposit, booking, revenue and statement period of each request.
-          </p>
-        </div>
-        <div className="actions">
-          <ReconcilePendingButton />
-        </div>
-      </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi
-          label="Converted but unposted"
-          value={String(metrics.unposted)}
-          tone={metrics.unposted > 0 ? "accent" : undefined}
-        />
-        <Kpi label="Posted revenue" value={String(metrics.posted)} />
-        <Kpi
-          label="Skipped (locked period)"
-          value={String(metrics.skippedLocked)}
-          tone={metrics.skippedLocked > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Failed"
-          value={String(metrics.failed)}
-          tone={metrics.failed > 0 ? "accent" : undefined}
-        />
-        <Kpi
-          label="Balance due (posted)"
-          value={`${(metrics.totalBalanceDueMinor / 100n).toString()}.${String(metrics.totalBalanceDueMinor % 100n).padStart(2, "0")} ${metrics.currency ?? ""}`}
-        />
-      </div>
-      <FilterPills items={statusPills} current={status ?? ""} label="Status" />
-      <div>
-        <h2 className="section-title">{`${rows.length} finance links`}</h2>
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Code</th>
-              <th scope="col">Request</th>
-              <th scope="col">Booking</th>
-              <th scope="col" className="num">Gross</th>
-              <th scope="col" className="num">Balance due</th>
-              <th scope="col">Status</th>
-              <th scope="col">Posted</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={7} className="text-center text-ink-3">
-                  No finance links yet. Click "Reconcile pending" to sweep
-                  converted requests.
-                </td>
-              </tr>
+    <div className="work">
+      <WorkHead crumb={CRUMB} title="Income in statements" lead="Paid direct bookings go into the owner's monthly statement by themselves. Here you see what got there and what did not." actions={canWrite && <ReconcilePendingButton />} />
+      {status && <LinkBack href={`${HOME}/reconciliation`}>Show everything</LinkBack>}
+      {rows.length === 0 && m.unposted === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title={status ? "Nothing here" : "No income to show yet"}>
+          When a request becomes a booking and the payment arrives, its income appears here.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Not added yet", value: m.unposted, sub: m.unposted > 0 ? "Booked, but not in a statement" : "No booked stay is missing" }}
+            rest={[
+              { label: "In statements", value: m.posted, sub: "Bookings" },
+              { label: "Month is closed", value: m.skippedLocked, sub: "Open the month to add them", tone: m.skippedLocked > 0 ? "warn" : undefined },
+              { label: "Did not work", value: m.failed, sub: m.failed > 0 ? "Open them to see why" : "No errors", tone: m.failed > 0 ? "danger" : undefined },
+              { label: "Guests still owe", value: <span className="figs-words">{sum(m.totalBalanceDueMinor, m.currency)}</span>, sub: "For the added bookings" },
+            ]}
+          />
+          <WorkCard title="Income" count={rows.length || undefined} aside={<Link href="/dashboard/owner-intelligence/bookings">Bookings as owners see them</Link>}>
+            {rows.length === 0 ? (
+              <p className="case-none">Nothing was added yet.</p>
+            ) : (
+              <Groups
+                groups={[
+                  { title: "Look at these", rows: line(["failed", "skipped_locked_period"]) },
+                  { title: "Waiting", rows: line(["pending", "skipped_no_booking"]) },
+                  { title: "In the statement", rows: line(["posted"]) },
+                  { title: "Taken back", rows: line(["reversed"]), folded: !status },
+                ]}
+              />
             )}
-            {rows.map(({ link, requestCode, bookingCode }) => {
-              const lab = directBookingFinanceStatusLabel(
-                link.status as LinkStatus,
-              );
-              return (
-                <tr key={link.id}>
-                  <td className="mono text-[12px]">
-                    <Link
-                      href={`/dashboard/direct-bookings/reconciliation/${link.id}`}
-                      className="text-ink hover:text-terra"
-                    >
-                      {link.linkCode}
-                    </Link>
-                  </td>
-                  <td className="mono text-[12px]">{requestCode ?? "—"}</td>
-                  <td className="mono text-[12px]">{bookingCode ?? "—"}</td>
-                  <td className="num mono text-[12px]">
-                    {(link.grossAmountMinor / 100n).toString()}.
-                    {String(link.grossAmountMinor % 100n).padStart(2, "0")}{" "}
-                    {link.currency}
-                  </td>
-                  <td className="num mono text-[12px]">
-                    {(link.balanceDueMinor / 100n).toString()}.
-                    {String(link.balanceDueMinor % 100n).padStart(2, "0")}
-                  </td>
-                  <td>
-                    <HandoffBadge tone={BADGE_TONE[lab.tone]}>
-                      {lab.label}
-                    </HandoffBadge>
-                  </td>
-                  <td className="mono text-[11px] text-ink-3">
-                    {showMoment(link.postedAt)}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className="text-xs text-ink-tertiary">
-        Owners see these bookings in{" "}
-        <Link
-          href="/dashboard/owner-intelligence/bookings"
-          className="underline"
-        >
-          bookings as owners see them
-        </Link>
-        . Owners never see the raw finance link rows; they see only the
-        owner-safe summary backed by it.
-      </p>
+          </WorkCard>
+        </>
+      )}
     </div>
   );
 }

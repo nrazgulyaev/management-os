@@ -1,135 +1,79 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { listAdminThreads } from "@/features/direct-booking/guest-messages";
+import { StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { requireOrgId } from "@/features/auth/require-org";
+import { lastMessages, listAdminThreads } from "@/features/direct-booking/guest-messages";
+import { staysOfHolds } from "@/features/direct-booking/services";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { stayMoment } from "@/lib/stay-dates";
+import { CRUMB, HOME, stayWhen } from "../_rows";
 
-export const metadata = { title: "Direct booking messages" };
+export const metadata = { title: "Messages of direct guests" };
 export const dynamic = "force-dynamic";
 
-export default async function GuestMessagesInboxPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: "open" | "closed" | "archived" }>;
-}) {
-  const sp = await searchParams;
-  const status = sp.status ?? "open";
+const TABS = [
+  ["open", "Open"],
+  ["closed", "Closed"],
+  ["archived", "Archive"],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+export default async function GuestMessagesInboxPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const asked = (await searchParams).status;
+  const status: Tab = TABS.find(([k]) => k === asked)?.[0] ?? "open";
+  const organizationId = await requireOrgId();
   const threads = await listAdminThreads({ status });
+  const [stays, last] = await Promise.all([staysOfHolds(organizationId, threads.map((t) => t.holdId)), lastMessages(threads.map((t) => t.id))]);
+  const photos = await getVillaHeroUrls([...new Set([...stays.values()].map((s) => s.villaId))]).catch((): Record<string, string> => ({}));
+  const unread = threads.filter((t) => t.staffUnreadCount > 0).length;
+
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/direct-bookings">Direct bookings</Link> /{" "}
-            <span>Messages</span>
-          </div>
-          <h1>Direct booking guest messages</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Concierge ↔ guest threads attached to a direct booking request,
-            hold, or confirmed booking.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2 mb-[18px]">
-        {(["open", "closed", "archived"] as const).map((s) => (
-          <Link
-            key={s}
-            href={`/dashboard/direct-bookings/messages?status=${s}`}
-            className={`h-8 px-3 inline-flex items-center rounded-full text-xs ${
-              status === s
-                ? "bg-accent text-ink-inverse"
-                : "border border-line-soft text-ink-secondary hover:border-line-strong"
-            }`}
-          >
-            {s}
-          </Link>
-        ))}
-      </div>
-
-      <div>
-        <h2 className="section-title">
-          Threads · {threads.length} {humanize(status)} thread
-          {threads.length === 1 ? "" : "s"}
-        </h2>
+    <div className="work">
+      <WorkHead crumb={CRUMB} title="Messages" lead="What guests write on the page of their direct booking." />
+      <WorkCard
+        title={TABS.find(([k]) => k === status)![1]}
+        count={threads.length || undefined}
+        note={unread > 0 ? `${unread} with new messages` : undefined}
+        aside={
+          <nav className="work-seg" aria-label="Which talks">
+            {TABS.map(([key, label]) => (
+              <Link key={key} href={`${HOME}/messages?status=${key}`} aria-current={key === status ? "page" : undefined}>
+                {label}
+              </Link>
+            ))}
+          </nav>
+        }
+      >
         {threads.length === 0 ? (
-          <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-8 text-sm text-ink-tertiary">
-            No threads in this state.
-          </p>
+          status === "open" ? (
+            <WorkEmpty photo="villa-courtyard" title="No open talks">
+              A guest can write to you from the page of the booking. The talk appears here.
+            </WorkEmpty>
+          ) : (
+            <p className="case-none">Nothing here.</p>
+          )
         ) : (
-          <Card padding="none" overflowHidden>
-            <table className="data">
-              <thead>
-                <tr>
-                  <th scope="col">Thread</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Unread (staff)</th>
-                  <th scope="col">Last message</th>
-                  <th scope="col">Last by guest</th>
-                  <th scope="col">Last by staff</th>
-                  <th scope="col"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {threads.map((t) => (
-                  <tr key={t.id}>
-                    <td className="mono text-[12px] text-ink-tertiary">
-                      {t.id.slice(0, 8)}…
-                      <div className="text-[10px] mt-0.5">
-                        {t.requestId
-                          ? `request ${t.requestId.slice(0, 8)}`
-                          : t.holdId
-                            ? `hold ${t.holdId.slice(0, 8)}`
-                            : t.bookingId
-                              ? `booking ${t.bookingId.slice(0, 8)}`
-                              : "—"}
-                      </div>
-                    </td>
-                    <td>
-                      <HandoffBadge
-                        tone={
-                          t.status === "open"
-                            ? "info"
-                            : t.status === "closed"
-                              ? "soft"
-                              : "warn"
-                        }
-                      >
-                        {humanize(t.status)}
-                      </HandoffBadge>
-                    </td>
-                    <td className="text-xs">
-                      {t.staffUnreadCount > 0 ? (
-                        <HandoffBadge tone="warn">
-                          {t.staffUnreadCount}
-                        </HandoffBadge>
-                      ) : (
-                        <span className="text-ink-tertiary">0</span>
-                      )}
-                    </td>
-                    <td className="text-[11px] text-ink-tertiary">
-                      {t.lastMessageAt?.slice(0, 16).replace("T", " ") ?? "—"}
-                    </td>
-                    <td className="text-[11px] text-ink-tertiary">
-                      {t.lastGuestMessageAt?.slice(0, 16).replace("T", " ") ?? "—"}
-                    </td>
-                    <td className="text-[11px] text-ink-tertiary">
-                      {t.lastStaffMessageAt?.slice(0, 16).replace("T", " ") ?? "—"}
-                    </td>
-                    <td className="text-right">
-                      <Link
-                        href={`/dashboard/direct-bookings/messages/${t.id}`}
-                        className="text-xs text-ink hover:underline underline-offset-4"
-                      >
-                        Open
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
+          <ul className="stays letters">
+            {threads.map((t) => {
+              const s = t.holdId ? stays.get(t.holdId) : undefined;
+              const m = last.get(t.id);
+              return (
+                <li key={t.id} data-new={t.staffUnreadCount > 0 || undefined}>
+                  <VillaThumb url={s && photos[s.villaId]} code={s?.code ?? null} />
+                  <div className="who">
+                    <Link href={`${HOME}/messages/${t.id}`}>{s?.guest ?? "Guest without a name"}</Link>
+                    <small>{s ? `${s.villa}, ${stayWhen(s)}` : "The stay was not found"}</small>
+                  </div>
+                  <p>{m ? `${m.from === "staff" ? "You: " : ""}${m.text}` : "No messages yet"}</p>
+                  <div className="end">
+                    {t.staffUnreadCount > 0 && <StateDot tone="danger">{t.staffUnreadCount} new</StateDot>}
+                    <small>{t.lastMessageAt ? stayMoment(t.lastMessageAt) : ""}</small>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </div>
-    </>
+      </WorkCard>
+    </div>
   );
 }

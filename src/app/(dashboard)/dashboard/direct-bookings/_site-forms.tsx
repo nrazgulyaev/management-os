@@ -3,10 +3,11 @@
 import * as React from "react";
 import { useActionState } from "react";
 import { useRouter } from "next/navigation";
+import { WorkCard } from "@/components/dashboard/work-page";
+import { ActButton } from "@/components/direct-booking/act-button";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -84,83 +85,124 @@ export interface SiteValues {
   balanceDueDays: number | null;
 }
 
+/** One line of a page form: what it is, the field, and a word of help. */
+function Line({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
+  return (
+    <label>
+      <span className="text-label">{label}</span>
+      {children}
+      {help && <small>{help}</small>}
+    </label>
+  );
+}
+
+const LANGUAGES = { en: "English", ru: "Russian", id: "Indonesian" } as const;
+
 export function SiteSettingsForm({ values, villas }: { values: SiteValues; villas: VillaOption[] }) {
   const { state, pending, onSubmit } = useForm(saveSiteAction);
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Title" help="Guests see it at the top of every page." htmlFor="site-title">
-          <Input id="site-title" name="title" defaultValue={values.title} maxLength={80} required />
-        </Field>
-        <Field label="Address" help="The page is /book/your-address." htmlFor="site-slug">
-          <Input id="site-slug" name="slug" defaultValue={values.slug} maxLength={40} required autoCapitalize="none" spellCheck={false} />
-        </Field>
-      </div>
-      {(["en", "ru", "id"] as const).map((l) => (
-        <Field key={l} label={`Intro text, ${{ en: "English", ru: "Russian", id: "Indonesian" }[l]}`} htmlFor={`intro-${l}`}>
-          <Textarea id={`intro-${l}`} name={`intro_${l}`} rows={2} maxLength={1000} defaultValue={values.intro[l] ?? ""} />
-        </Field>
-      ))}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="First language" htmlFor="site-lang" help="Villa descriptions are shown as you typed them.">
-          <Select id="site-lang" name="defaultLanguage" defaultValue={values.defaultLanguage}>
-            <option value="en">English</option>
-            <option value="ru">Russian</option>
-            <option value="id">Indonesian</option>
-          </Select>
-        </Field>
-        <Field label="Contact email" htmlFor="site-email">
-          <Input id="site-email" name="contactEmail" type="email" defaultValue={values.contactEmail ?? ""} />
-        </Field>
-        <Field label="Contact phone" htmlFor="site-phone">
-          <Input id="site-phone" name="contactPhone" defaultValue={values.contactPhone ?? ""} />
-        </Field>
-        <Field label="WhatsApp" htmlFor="site-wa">
-          <Input id="site-wa" name="contactWhatsapp" defaultValue={values.contactWhatsapp ?? ""} />
-        </Field>
-        <Field label="Rest of the price is due, days before check-in" htmlFor="site-balance" help="Guests see the date. Leave empty if you agree it with each guest.">
-          <Input id="site-balance" name="balanceDueDays" type="number" inputMode="numeric" min={0} max={365} defaultValue={values.balanceDueDays ?? ""} />
-        </Field>
-      </div>
-      <VillaChecks legend="Villas on the site" villas={villas} chosen={values.villaIds} />
-      <Checkbox name="indexing" defaultChecked={values.indexing} label="Let search engines show this site" />
-      <Result state={state} />
-      <div>
-        <button type="submit" className="btn btn-accent btn-sm" disabled={pending}>
-          {pending ? "Saving…" : "Save site"}
-        </button>
-      </div>
+    <form onSubmit={onSubmit} className="sheet-form site-form">
+      <WorkCard title="What guests read">
+        <div className="two">
+          <Line label="Name of the site" help="Guests see it at the top of every page.">
+            <input name="title" defaultValue={values.title} maxLength={80} required />
+          </Line>
+          <Line label="Address" help="The site opens at /book/your-address.">
+            <input name="slug" defaultValue={values.slug} maxLength={40} required autoCapitalize="none" spellCheck={false} />
+          </Line>
+        </div>
+        <Line label="First language" help="Villa descriptions are shown as you typed them.">
+          <select name="defaultLanguage" defaultValue={values.defaultLanguage}>
+            {Object.entries(LANGUAGES).map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </Line>
+        {(Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[]).map((l) => (
+          <Line key={l} label={`Welcome text in ${LANGUAGES[l]}`}>
+            <textarea name={`intro_${l}`} rows={3} maxLength={1000} defaultValue={values.intro[l] ?? ""} />
+          </Line>
+        ))}
+      </WorkCard>
+      <WorkCard title="Villas on the site" count={villas.length}>
+        {villas.length === 0 ? (
+          <p className="case-none">No villas yet.</p>
+        ) : (
+          <div className="site-villas">
+            {villas.map((v) => (
+              <label key={v.id}>
+                <input type="checkbox" name="villaIds" value={v.id} defaultChecked={values.villaIds.includes(v.id)} />
+                <span>
+                  <b>{v.name}</b>
+                  {v.note && <small>{v.note}</small>}
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
+      </WorkCard>
+      <WorkCard title="Contacts and rules">
+        <div className="two">
+          <Line label="Email">
+            <input name="contactEmail" type="email" defaultValue={values.contactEmail ?? ""} />
+          </Line>
+          <Line label="Phone">
+            <input name="contactPhone" defaultValue={values.contactPhone ?? ""} />
+          </Line>
+          <Line label="WhatsApp">
+            <input name="contactWhatsapp" defaultValue={values.contactWhatsapp ?? ""} />
+          </Line>
+          <Line label="Days before arrival to pay the rest" help="Guests see the date. Leave it empty to agree with each guest.">
+            <input name="balanceDueDays" type="number" inputMode="numeric" min={0} max={365} defaultValue={values.balanceDueDays ?? ""} />
+          </Line>
+        </div>
+        <div className="site-villas" data-one>
+          <label>
+            <input type="checkbox" name="indexing" defaultChecked={values.indexing} />
+            <span>
+              <b>Search engines may show this site</b>
+            </span>
+          </label>
+        </div>
+        <div className="set-go">
+          <button type="submit" className="btn btn-primary" disabled={pending}>
+            {pending ? "Saving…" : "Save the site"}
+          </button>
+        </div>
+        <Result state={state} />
+      </WorkCard>
     </form>
   );
 }
 
 export function PaymentRulesForm({ values }: { values: { chargeMode: string; depositPercent: number; paymentWindowMinutes: number; usdToIdr: string | null } }) {
   const { state, pending, onSubmit } = useForm(savePaymentRulesAction);
+  const [mode, setMode] = React.useState(values.chargeMode);
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="The guest pays" htmlFor="pay-mode">
-          <Select id="pay-mode" name="chargeMode" defaultValue={values.chargeMode}>
-            <option value="full">The full price</option>
-            <option value="deposit">A deposit</option>
-          </Select>
-        </Field>
-        <Field label="Deposit, percent" help="Used only with a deposit." htmlFor="pay-percent">
-          <Input id="pay-percent" name="depositPercent" type="number" min={1} max={100} defaultValue={values.depositPercent} />
-        </Field>
-        <Field label="Minutes to pay" htmlFor="pay-minutes">
-          <Input id="pay-minutes" name="paymentWindowMinutes" type="number" min={30} max={1440} defaultValue={values.paymentWindowMinutes} />
-        </Field>
-        <Field label="Rupiah for one dollar" help="Empty: the daily rate." htmlFor="pay-rate">
-          <Input id="pay-rate" name="usdToIdr" inputMode="decimal" defaultValue={values.usdToIdr?.replace(/\.?0+$/, "") ?? ""} />
-        </Field>
+    <form onSubmit={onSubmit} className="sheet-form site-form">
+      <Line label="The guest pays">
+        <select name="chargeMode" value={mode} onChange={(e) => setMode(e.target.value)}>
+          <option value="full">The full price</option>
+          <option value="deposit">A part of the price</option>
+        </select>
+      </Line>
+      <div hidden={mode !== "deposit"}>
+        <Line label="How much, percent">
+          <input name="depositPercent" type="number" min={1} max={100} defaultValue={values.depositPercent} />
+        </Line>
       </div>
+      <Line label="Minutes to pay" help="After that the dates are free again.">
+        <input name="paymentWindowMinutes" type="number" min={30} max={1440} defaultValue={values.paymentWindowMinutes} />
+      </Line>
+      <Line label="Rupiah for one dollar" help="Leave it empty to use the rate of the day.">
+        <input name="usdToIdr" inputMode="decimal" defaultValue={values.usdToIdr?.replace(/\.?0+$/, "") ?? ""} />
+      </Line>
+      <button type="submit" className="btn btn-secondary" disabled={pending}>
+        {pending ? "Saving…" : "Save payment rules"}
+      </button>
       <Result state={state} />
-      <div>
-        <button type="submit" className="btn btn-secondary btn-sm" disabled={pending}>
-          {pending ? "Saving…" : "Save payment rules"}
-        </button>
-      </div>
     </form>
   );
 }
@@ -169,7 +211,7 @@ export function CouponModalButton({ villas, currencies }: { villas: VillaOption[
   const [open, setOpen] = React.useState(false);
   return (
     <>
-      <button type="button" className="btn btn-accent btn-sm" data-testid="coupon-add-trigger" onClick={() => setOpen(true)}>
+      <button type="button" className="btn btn-primary" data-testid="coupon-add-trigger" onClick={() => setOpen(true)}>
         New coupon
       </button>
       {open && <CouponModal villas={villas} currencies={currencies} close={() => setOpen(false)} />}
@@ -238,10 +280,10 @@ function CouponModal({ villas, currencies, close }: { villas: VillaOption[]; cur
           </div>
         </ModalBody>
         <ModalFooter>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={close}>
+          <button type="button" className="btn btn-ghost" onClick={close}>
             {state?.ok ? "Close" : "Cancel"}
           </button>
-          <button type="submit" className="btn btn-accent btn-sm" disabled={pending || Boolean(state?.ok)}>
+          <button type="submit" className="btn btn-primary" disabled={pending || Boolean(state?.ok)}>
             {pending ? "Saving…" : "Create coupon"}
           </button>
         </ModalFooter>
@@ -254,7 +296,7 @@ export function OfferModalButton({ villas, today }: { villas: VillaOption[]; tod
   const [open, setOpen] = React.useState(false);
   return (
     <>
-      <button type="button" className="btn btn-accent btn-sm" data-testid="offer-add-trigger" onClick={() => setOpen(true)}>
+      <button type="button" className="btn btn-primary" data-testid="offer-add-trigger" onClick={() => setOpen(true)}>
         New offer
       </button>
       {open && <OfferModal villas={villas} today={today} close={() => setOpen(false)} />}
@@ -299,10 +341,10 @@ function OfferModal({ villas, today, close }: { villas: VillaOption[]; today: st
           </div>
         </ModalBody>
         <ModalFooter>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={close}>
+          <button type="button" className="btn btn-ghost" onClick={close}>
             {state?.ok ? "Close" : "Cancel"}
           </button>
-          <button type="submit" className="btn btn-accent btn-sm" disabled={pending || Boolean(state?.ok)}>
+          <button type="submit" className="btn btn-primary" disabled={pending || Boolean(state?.ok)}>
             {pending ? "Saving…" : "Create offer"}
           </button>
         </ModalFooter>
@@ -317,7 +359,7 @@ export function CopyLink({ path }: { path: string }) {
     <span className="inline-flex flex-wrap items-center gap-2">
       <button
         type="button"
-        className="btn btn-secondary btn-sm"
+        className="btn btn-secondary"
         onClick={() => {
           const url = `${window.location.origin}${path}`;
           // Where the clipboard is closed to us, show the link to copy by hand.
@@ -334,34 +376,34 @@ export function CopyLink({ path }: { path: string }) {
   );
 }
 
-function RowButton({ label, run }: { label: string; run: () => Promise<{ ok: boolean; error?: string }> }) {
+/** On or off for guests. */
+export function CouponSwitch({ id, code, active }: { id: string; code: string; active: boolean }) {
   const router = useRouter();
   const [error, setError] = React.useState<string | null>(null);
   const [busy, start] = React.useTransition();
+  const flip = () =>
+    start(async () => {
+      const res = await setCouponActiveAction({ id, active: !active }).catch(() => ({ ok: false, error: undefined }));
+      setError(res.ok ? null : (res.error ?? "That did not work. Try again."));
+      if (res.ok) router.refresh();
+    });
   return (
-    <>
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm"
-        disabled={busy}
-        onClick={() =>
-          start(async () => {
-            const res = await run().catch(() => ({ ok: false, error: "That did not work. Try again." }));
-            if (res.ok) router.refresh();
-            else setError(res.error ?? "That did not work. Try again.");
-          })
-        }
-      >
-        {label}
+    <span className="flip">
+      <button type="button" role="switch" aria-checked={active} aria-label={`Coupon ${code}`} disabled={busy} onClick={flip}>
+        <i aria-hidden />
+        <span aria-hidden>{active ? "On" : "Off"}</span>
       </button>
-      {error && (
-        <span role="alert" className="text-xs text-danger">
-          {error}
-        </span>
-      )}
-    </>
+      {error && <em role="alert">{error}</em>}
+    </span>
   );
 }
 
-export const CouponSwitch = ({ id, active }: { id: string; active: boolean }) => <RowButton label={active ? "Switch off" : "Switch on"} run={() => setCouponActiveAction({ id, active: !active })} />;
-export const RevokeOffer = ({ id }: { id: string }) => <RowButton label="Withdraw" run={() => revokeOfferAction({ id })} />;
+export const RevokeOffer = ({ id }: { id: string }) => (
+  <ActButton
+    action={() => revokeOfferAction({ id })}
+    values={{}}
+    label="Withdraw"
+    look="btn-ghost"
+    confirm={{ text: "The guest's link stops working. Withdraw this offer?", danger: true }}
+  />
+);

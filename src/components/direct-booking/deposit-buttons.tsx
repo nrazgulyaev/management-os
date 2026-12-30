@@ -1,95 +1,32 @@
 "use client";
 
-import { useActionState } from "react";
-import {
-  cancelDepositAction,
-  createOrRecreateDepositSessionAction,
-  markDepositFailedAction,
-  markDepositManuallyPaidAction,
-} from "@/features/direct-booking/deposit-actions";
+import { cancelDepositAction, createOrRecreateDepositSessionAction, markDepositFailedAction, markDepositManuallyPaidAction } from "@/features/direct-booking/deposit-actions";
+import { ActButton } from "./act-button";
 
-export function CreateOrRecreateSessionButton({
-  requestId,
-  totalMinor,
-  currency,
-}: {
-  requestId: string;
-  totalMinor: string;
-  currency: string;
-}) {
-  const [state, dispatch] = useActionState(
-    createOrRecreateDepositSessionAction,
-    null,
-  );
-  return (
-    <form action={dispatch} className="inline-flex items-center gap-2">
-      <input type="hidden" name="requestId" value={requestId} />
-      <input type="hidden" name="currency" value={currency} />
-      <button
-        type="submit"
-        className="text-[11px] text-ink hover:underline underline-offset-4"
-      >
-        Create / recreate session
-      </button>
-      {state && !state.ok && (
-        <span className="text-[10px] text-danger">{state.error}</span>
-      )}
-    </form>
-  );
-}
+export const CreateOrRecreateSessionButton = ({ requestId, again }: { requestId: string; again: boolean }) => (
+  <ActButton
+    action={createOrRecreateDepositSessionAction}
+    values={{ requestId }}
+    label={again ? "Make a new link" : "Make a payment link"}
+    look={again ? "btn-ghost" : "btn-secondary"}
+    confirm={again ? { text: "Make a new payment link? The old one stops working." } : undefined}
+  />
+);
 
-export function MarkDepositPaidButton({ id }: { id: string }) {
-  const [state, dispatch] = useActionState(
-    markDepositManuallyPaidAction,
-    null,
-  );
-  return (
-    <form action={dispatch} className="inline-flex">
-      <input type="hidden" name="id" value={id} />
-      <button
-        type="submit"
-        className="h-8 px-3 rounded-full bg-success text-ink-inverse text-xs font-medium hover:bg-success/90"
-      >
-        Mark paid
-      </button>
-      {state && !state.ok && (
-        <span className="text-[10px] text-danger ml-2">{state.error}</span>
-      )}
-    </form>
-  );
-}
+export const MarkDepositPaidButton = ({ id }: { id: string }) => (
+  <ActButton
+    action={markDepositManuallyPaidAction}
+    values={{ id }}
+    label="Mark as paid"
+    look="btn-primary"
+    confirm={{ text: "Mark this payment as paid? Do it only when the money has reached you." }}
+  />
+);
 
-export function MarkDepositFailedForm({ id }: { id: string }) {
-  const [, dispatch] = useActionState(markDepositFailedAction, null);
-  return (
-    <form action={dispatch} className="flex items-center gap-2">
-      <input type="hidden" name="id" value={id} />
-      <input
-        name="reason"
-        placeholder="reason"
-        className="h-8 px-2 rounded-md border border-line-soft bg-canvas text-xs"
-      />
-      <button
-        type="submit"
-        className="h-8 px-3 rounded-full border border-line-soft text-xs hover:border-line-strong"
-      >
-        Mark failed
-      </button>
-    </form>
-  );
-}
+export const MarkDepositFailedForm = ({ id }: { id: string }) => (
+  <ActButton action={markDepositFailedAction} values={{ id }} label="It failed" look="btn-ghost" ask={{ text: "Mark this payment as failed?", name: "reason", label: "What happened", min: 0 }} />
+);
 
-export function CancelDepositButton({ id }: { id: string }) {
-  const [, dispatch] = useActionState(cancelDepositAction, null);
-  return (
-    <form action={dispatch} className="inline-flex">
-      <input type="hidden" name="id" value={id} />
-      <button
-        type="submit"
-        className="text-[11px] text-ink-tertiary hover:text-danger underline-offset-4 hover:underline"
-      >
-        Cancel deposit
-      </button>
-    </form>
-  );
-}
+export const CancelDepositButton = ({ id }: { id: string }) => (
+  <ActButton action={cancelDepositAction} values={{ id }} label="Cancel payment" look="btn-ghost" confirm={{ text: "Cancel this payment? The guest can no longer pay by this link.", danger: true }} />
+);
