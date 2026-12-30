@@ -166,8 +166,8 @@ export async function villaLaunchReadiness(organizationId: string, villaId: stri
       done: wifi.length > 0 && sections.length > 0,
       detail: `Wi-Fi: ${wifi.length > 0 ? "added" : "missing"}. Guide sections: ${sections.length}.`,
       links: [
-        { href: "/dashboard/villa-guides/wifi/new", label: "Add Wi-Fi" },
-        { href: "/dashboard/villa-guides/sections/new", label: "Add a guide section" },
+        { href: "/dashboard/villa-guides/wifi?add=1", label: "Add Wi-Fi" },
+        { href: "/dashboard/villa-guides/sections?add=1", label: "Add a guide section" },
       ],
     },
     {

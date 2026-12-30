@@ -1,106 +1,59 @@
-import { humanize } from "@/lib/display";
-import Link from "next/link";
-import { HandoffBadge, Card } from "@/components/dashboard/primitives";
+import { Ambulance, Car, CircleUserRound, ConciergeBell, Flame, Hospital, Phone, Shield, Siren, Wrench, type LucideIcon } from "lucide-react";
+import { StateDot, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { ContactButton, RemoveButton } from "@/components/villa-guides/guide-forms";
+import { CONTACTS, wordOf } from "@/components/villa-guides/kinds";
 import { listEmergencyContactsAdmin } from "@/features/villa-guides/services";
-import { listVillas } from "@/features/villas/services";
-import { listProjects } from "@/features/projects/services";
-import { VillaGuidesRowActions } from "@/components/dashboard/villa-guides/villa-guides-row-actions";
-import { ContactAddButton } from "@/components/villa-guides/contact-add-button";
-import { NoItemsYet } from "@/components/ui/primitives";
+import { GuideHead, byPlace, loadGuidePlaces } from "../_parts";
 
-export const metadata = { title: "Emergency contacts" };
+export const metadata = { title: "Contacts for guests" };
 export const dynamic = "force-dynamic";
 
-export default async function EmergencyContactsList() {
-  const [rows, villas, projects] = await Promise.all([
-    listEmergencyContactsAdmin(),
-    listVillas(),
-    listProjects(),
-  ]);
-  const villaOpts = villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName ?? ""}` }));
-  const projectOpts = projects.map((p) => ({ id: p.id, label: p.name }));
+const ICON: Record<string, LucideIcon> = { manager: CircleUserRound, concierge: ConciergeBell, security: Shield, maintenance: Wrench, driver: Car, emergency: Ambulance, hospital: Hospital, police: Siren, fire: Flame, other: Phone };
+const ORDER = Object.keys(CONTACTS);
+
+export default async function GuideContactsPage() {
+  const [{ places, canWrite }, all] = await Promise.all([loadGuidePlaces(), listEmergencyContactsAdmin()]);
+  const rows = all.filter((r) => r.status === "active").sort((a, b) => a.sortOrder - b.sortOrder || ORDER.indexOf(a.contactType) - ORDER.indexOf(b.contactType));
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/villa-guides">Villa guides</Link> /{" "}
-            <span>Emergency contacts</span>
-          </div>
-          <h1>Emergency contacts</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Police, hospital, concierge, manager. The villa-scoped list replaces
-            the project-scoped fallback.
-          </p>
-        </div>
-        <div className="actions">
-          <ContactAddButton villas={villaOpts} projects={projectOpts} />
-        </div>
-      </div>
-      <div>
-        <h2 className="section-title">Catalog · {rows.length} contacts</h2>
-        {rows.length === 0 ? (
-          <NoItemsYet
-            entityLabel="emergency contacts"
-            description="Add police, ambulance, fire, hospital, and concierge contacts so the guest stay app surfaces them."
-            addHref="/dashboard/villa-guides/emergency-contacts/new"
-            addLabel="New contact"
-          />
-        ) : (
-          <Card padding="none" overflowHidden>
-            <table className="data">
-              <thead>
-                <tr>
-                  <th scope="col">Scope</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Label</th>
-                  <th scope="col">Phone</th>
-                  <th scope="col">Visible</th>
-                  <th scope="col" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id}>
-                    <td className="text-ink-3 text-xs">
-                      {r.villaCode ?? r.projectName ?? "global"}
-                    </td>
-                    <td className="text-ink-3">{humanize(r.contactType)}</td>
-                    <td className="row-title">{r.label}</td>
-                    <td className="num">{r.phone ?? "—"}</td>
-                    <td>
-                      <HandoffBadge tone={r.guestVisible ? "ok" : "soft"}>
-                        {r.guestVisible ? "guest" : "internal"}
-                      </HandoffBadge>
-                    </td>
-                    <td className="text-right">
-                      <VillaGuidesRowActions
-                        kind="contact"
-                        row={{
-                          id: r.id,
-                          displayName: r.label,
-                          values: {
-                            villaId: r.villaId ?? "",
-                            projectId: r.projectId ?? "",
-                            label: r.label,
-                            contactType: r.contactType,
-                            phone: r.phone ?? "",
-                            whatsapp: r.whatsapp ?? "",
-                            email: r.email ?? "",
-                            address: r.address ?? "",
-                            sortOrder: r.sortOrder,
-                            guestVisible: r.guestVisible,
-                          },
-                        }}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        )}
-      </div>
+    <div className="work">
+      <GuideHead on="/emergency-contacts" title="Who guests can call" lead="Our team and the emergency services. If a villa has its own list, its guests see only that list, so repeat the important numbers there." actions={canWrite && <ContactButton places={places} />} />
+      {rows.length === 0 ? (
+        <WorkEmpty photo="villa-hillside" title="No contacts yet">
+          Add the concierge, the nearest hospital and the police. Guests can open this list without the internet.
+        </WorkEmpty>
+      ) : (
+        byPlace(rows, places).map((g) => (
+          <WorkCard key={g.key} title={g.title} count={g.rows.length} note={g.note}>
+            <ul className="stays calls">
+              {g.rows.map((r) => {
+                const Icon = ICON[r.contactType] ?? Phone;
+                return (
+                  <li key={r.id}>
+                    <i className="face" aria-hidden>
+                      <Icon />
+                    </i>
+                    <div className="who">
+                      <b>{r.label}</b>
+                      <small>{[wordOf(CONTACTS, r.contactType), r.address].filter(Boolean).join(", ")}</small>
+                    </div>
+                    <span className="num">
+                      {r.phone ? <a href={`tel:${r.phone.replace(/[^\d+]/g, "")}`}>{r.phone}</a> : r.whatsapp ? <a href={`https://wa.me/${r.whatsapp.replace(/\D/g, "")}`}>{r.whatsapp}</a> : (r.email ?? "No number")}
+                      {r.phone && r.whatsapp && <small>{r.whatsapp === r.phone ? "Also WhatsApp" : `WhatsApp ${r.whatsapp}`}</small>}
+                    </span>
+                    {r.guestVisible ? <StateDot tone="ok">Guests see it</StateDot> : <StateDot tone="quiet">Only our team</StateDot>}
+                    {canWrite && (
+                      <span className="acts">
+                        <ContactButton places={places} contact={r} />
+                        <RemoveButton kind="contact" id={r.id} name={r.label} />
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </WorkCard>
+        ))
+      )}
     </div>
   );
 }

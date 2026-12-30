@@ -71,6 +71,7 @@ export function FormButton<V extends object>({
   size = "md",
   initial,
   save,
+  startOpen = false,
   children,
 }: {
   label: React.ReactNode;
@@ -81,9 +82,13 @@ export function FormButton<V extends object>({
   size?: "sm" | "md" | "lg";
   initial: V;
   save: (v: V) => Promise<Result>;
+  /** Opened by a link that asks for the form. */
+  startOpen?: boolean;
   children: (v: V, set: (part: Partial<V>) => void) => React.ReactNode;
 }) {
   const [open, setOpen] = React.useState(false);
+  // After the first paint: the server cannot draw a window over the page.
+  React.useEffect(() => setOpen(startOpen), [startOpen]);
   const [v, setV] = React.useState(initial);
   const [dirty, setDirty] = React.useState(false);
   const { busy, error, setError, run } = useSave(() => setOpen(false));

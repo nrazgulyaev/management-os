@@ -43,7 +43,8 @@ export interface HealthOutcome {
   };
 }
 
-const WEIGHTS = {
+/** How many points out of 100 each part can give. */
+export const HEALTH_WEIGHTS = {
   occupancy: 35,
   reviews: 25,
   maintenance: 20,
@@ -211,11 +212,11 @@ export function calculateVillaHealthScore(
   };
 
   const score =
-    occupancyComponent * WEIGHTS.occupancy +
-    reviewsComponent * WEIGHTS.reviews +
-    maintenanceComponent * WEIGHTS.maintenance +
-    preventiveComponent * WEIGHTS.preventive +
-    utilitiesComponent * WEIGHTS.utilities;
+    occupancyComponent * HEALTH_WEIGHTS.occupancy +
+    reviewsComponent * HEALTH_WEIGHTS.reviews +
+    maintenanceComponent * HEALTH_WEIGHTS.maintenance +
+    preventiveComponent * HEALTH_WEIGHTS.preventive +
+    utilitiesComponent * HEALTH_WEIGHTS.utilities;
 
   // Negative reviews stack on top: each one shaves 4 points, capped.
   const negativePenalty = Math.min(

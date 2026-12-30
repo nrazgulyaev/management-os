@@ -129,7 +129,7 @@ export async function CabinetMap({ counts: c }: { counts: CabinetMapCounts }) {
         { icon: Building2, name: "Projects", href: "/dashboard/projects", value: c.projects, note: "Groups of villas" },
         { icon: Users, name: "Owners", href: "/dashboard/owners", value: c.owners, note: "Villas and payouts" },
         {
-          icon: CalendarPlus, name: "Owner stays", href: "/dashboard/owner-stays/requests", attn: c.ownerStayRequestsPending > 0,
+          icon: CalendarPlus, name: "Owner stays", href: "/dashboard/owner-stays", attn: c.ownerStayRequestsPending > 0,
           value: c.ownerStayRequestsPending, note: "Waiting for you",
         },
       ],

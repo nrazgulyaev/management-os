@@ -1,112 +1,50 @@
-import { humanize } from "@/lib/display";
-import Link from "next/link";
-import { HandoffBadge, Card } from "@/components/dashboard/primitives";
+import { MarkdownBlock } from "@/components/stay/markdown-block";
+import { StateDot, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { PageButton, RemoveButton } from "@/components/villa-guides/guide-forms";
+import { PAGES, wordOf } from "@/components/villa-guides/kinds";
 import { listGuideSectionsAdmin } from "@/features/villa-guides/services";
-import { listVillas } from "@/features/villas/services";
-import { listProjects } from "@/features/projects/services";
-import { VillaGuidesRowActions } from "@/components/dashboard/villa-guides/villa-guides-row-actions";
-import { SectionAddButton } from "@/components/villa-guides/section-add-button";
-import { NoItemsYet } from "@/components/ui/primitives";
+import { stayMoment } from "@/lib/stay-dates";
+import { GuideHead, byPlace, loadGuidePlaces } from "../_parts";
 
-export const metadata = { title: "Guide sections" };
+export const metadata = { title: "Pages of the villa guide" };
 export const dynamic = "force-dynamic";
 
-export default async function SectionsList() {
-  const [rows, villas, projects] = await Promise.all([
-    listGuideSectionsAdmin(),
-    listVillas(),
-    listProjects(),
-  ]);
-  const villaOpts = villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName ?? ""}` }));
-  const projectOpts = projects.map((p) => ({ id: p.id, label: p.name }));
+const ORDER = Object.keys(PAGES);
+
+export default async function GuidePagesPage({ searchParams }: { searchParams: Promise<{ add?: string }> }) {
+  const [{ add }, { places, canWrite }, all] = await Promise.all([searchParams, loadGuidePlaces(), listGuideSectionsAdmin()]);
+  const rows = all.filter((r) => r.status === "active").sort((a, b) => a.sortOrder - b.sortOrder || ORDER.indexOf(a.sectionKey) - ORDER.indexOf(b.sectionKey));
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/villa-guides">Villa guides</Link> /{" "}
-            <span>Sections</span>
-          </div>
-          <h1>Guide sections</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            What guests see about the villa. A villa&apos;s own section replaces the project one.
-          </p>
-        </div>
-        <div className="actions">
-          <SectionAddButton villas={villaOpts} projects={projectOpts} />
-        </div>
-      </div>
-      <div>
-        <h2 className="section-title">Catalog · {rows.length} sections</h2>
-        {rows.length === 0 ? (
-          <NoItemsYet
-            entityLabel="sections"
-            description="Sections appear in the guest cabinet. Add your first one."
-            addHref="/dashboard/villa-guides/sections/new"
-            addLabel="New section"
-          />
-        ) : (
-          <Card padding="none" overflowHidden>
-            <table className="data">
-              <thead>
-                <tr>
-                  <th scope="col">Scope</th>
-                  <th scope="col">Section</th>
-                  <th scope="col">Title</th>
-                  <th scope="col" className="num">Sort</th>
-                  <th scope="col">Visible</th>
-                  <th scope="col">Status</th>
-                  <th scope="col" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id}>
-                    <td className="text-ink-3 text-xs">
-                      {r.villaId
-                        ? `villa ${r.villaId.slice(0, 8)}`
-                        : r.projectId
-                          ? `project ${r.projectId.slice(0, 8)}`
-                          : "global"}
-                    </td>
-                    <td className="mono text-[11px]">{r.sectionKey}</td>
-                    <td className="row-title">{r.title}</td>
-                    <td className="num">{r.sortOrder}</td>
-                    <td>
-                      <HandoffBadge tone={r.guestVisible ? "ok" : "soft"}>
-                        {r.guestVisible ? "guest" : "internal"}
-                      </HandoffBadge>
-                    </td>
-                    <td>
-                      <HandoffBadge tone={r.status === "active" ? "ok" : "soft"}>
-                        {humanize(r.status)}
-                      </HandoffBadge>
-                    </td>
-                    <td className="text-right">
-                      <VillaGuidesRowActions
-                        kind="section"
-                        row={{
-                          id: r.id,
-                          displayName: r.title,
-                          values: {
-                            villaId: r.villaId ?? "",
-                            projectId: r.projectId ?? "",
-                            sectionKey: r.sectionKey,
-                            title: r.title,
-                            bodyMd: r.bodyMd ?? "",
-                            sortOrder: r.sortOrder,
-                            guestVisible: r.guestVisible,
-                          },
-                        }}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        )}
-      </div>
+    <div className="work">
+      <GuideHead on="/sections" title="Pages of the guide" lead="Write once for the whole complex. If one villa is different, write its own page and guests of that villa read it instead." actions={canWrite && <PageButton places={places} startOpen={add === "1"} />} />
+      {rows.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="Nothing is written yet">
+          Start with how to arrive and the house rules. These two are what guests open first.
+        </WorkEmpty>
+      ) : (
+        byPlace(rows, places).map((g) => (
+          <WorkCard key={g.key} title={g.title} count={g.rows.length} note={g.note}>
+            <ul className="guide-pages">
+              {g.rows.map((r) => (
+                <li key={r.id} data-off={!r.guestVisible || undefined}>
+                  <small>{wordOf(PAGES, r.sectionKey)}</small>
+                  <h3>{r.title}</h3>
+                  <div className="text">{r.bodyMd ? <MarkdownBlock source={r.bodyMd} /> : <p>No text yet.</p>}</div>
+                  <footer>
+                    {r.guestVisible ? <span>Changed {stayMoment(r.updatedAt)}</span> : <StateDot tone="quiet">Hidden from guests</StateDot>}
+                    {canWrite && (
+                      <span className="acts">
+                        <PageButton places={places} page={r} />
+                        <RemoveButton kind="page" id={r.id} name={r.title} />
+                      </span>
+                    )}
+                  </footer>
+                </li>
+              ))}
+            </ul>
+          </WorkCard>
+        ))
+      )}
     </div>
   );
 }

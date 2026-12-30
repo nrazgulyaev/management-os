@@ -1,134 +1,74 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { Card, Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { listSecurityEventsForAdmin } from "@/features/security-baseline/mfa-services";
-import {
-  eventTypeLabel,
-  severityTone,
-  type SecurityEventSeverity,
-  type SecurityEventType,
-} from "@/features/security-baseline/security-events-pure";
-import { safeList } from "@/features/system/db-health";
-import { requireCabinetAccess } from "@/features/keystone/access";
+import { StateDot, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { isImportant, isNoise, kindOf, sayEvent, whoIn } from "@/components/security/words";
+import { listAppUsers } from "@/features/auth/users-service";
+import { requireCabinetAccess } from "@/features/keystone/access";
+import { listSecurityEventsForAdmin } from "@/features/security-baseline/mfa-services";
+import { baliDate, stayDay, stayMoment } from "@/lib/stay-dates";
+import { SecurityHead } from "../_parts";
 
-export const metadata = { title: "Security events" };
+export const metadata = { title: "Security history" };
 export const dynamic = "force-dynamic";
 
-export default async function SecurityEventsPage() {
+const SHOW = { all: "Everything", important: "Worth knowing", sign: "Sign-ins", step: "Second step" } as const;
+type Show = keyof typeof SHOW;
+
+export default async function SecurityHistoryPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const { allowed } = await requireCabinetAccess("security");
   if (!allowed) return <CabinetGate cabinet="Security" />;
-  const events = await safeList("security.events", () =>
-    listSecurityEventsForAdmin(200),
-  );
-  const criticalCount = events.value.filter(
-    (e) => e.severity === "critical" || e.severity === "high",
-  ).length;
-  const warningCount = events.value.filter(
-    (e) => e.severity === "warning" || e.severity === "medium",
-  ).length;
-  const infoCount = events.value.filter((e) => e.severity === "info").length;
+  const [{ show: asked }, loaded, team] = await Promise.all([searchParams, listSecurityEventsForAdmin(400), listAppUsers()]);
+  const show: Show = asked && Object.hasOwn(SHOW, asked) ? (asked as Show) : "all";
+  const names = new Map(team.map((u) => [u.id, u.fullName]));
+  const events = loaded.filter((e) => !isNoise(e.eventType));
+  const shown = events.filter((e) => show === "all" || (show === "important" ? isImportant(e) : kindOf(e.eventType) === show));
+  const today = baliDate();
+  const days = [...new Set(shown.map((e) => baliDate(new Date(e.createdAt))))];
+
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/security">Security</Link> /{" "}
-            <Link href="/dashboard/security/auth">Authentication</Link> /{" "}
-            <span>Events</span>
-          </div>
-          <h1>Security events</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Second-factor changes, blocked sign-ins, suspicious requests and job activity.
-          </p>
-        </div>
-        <div className="actions">
-          <span className="mono text-[11px] text-ink-3">
-            {events.value.length} on file
-          </span>
-        </div>
-      </div>
-
-      {!events.ok && (
-        <p className="rounded-md border border-warning/40 bg-warning-weak text-warning p-3 text-xs mb-[18px]">
-          {events.error?.kind === "missing_relation"
-            ? "Migration pending — apply 0033_security_baseline_operational_hardening.sql."
-            : `Could not load events: ${events.error?.message}`}
-        </p>
+    <div className="work">
+      <SecurityHead on="/events" title="History" lead="Who signed in, who could not, and what changed in the protection of accounts." />
+      {events.length === 0 ? (
+        <WorkEmpty photo="villa-hillside" title="Nothing here yet">
+          The first sign-in of your team appears here.
+        </WorkEmpty>
+      ) : (
+        <WorkCard
+          title={SHOW[show]}
+          count={shown.length}
+          aside={
+            <nav className="work-seg" aria-label="What to show">
+              {(Object.keys(SHOW) as Show[]).map((k) => (
+                <Link key={k} href={k === "all" ? "?" : `?show=${k}`} scroll={false} aria-current={k === show ? "page" : undefined}>
+                  {SHOW[k]}
+                </Link>
+              ))}
+            </nav>
+          }
+        >
+          {shown.length === 0 && <p className="case-none">Nothing of this kind happened.</p>}
+          {days.map((d) => (
+            <section key={d} className="work-group">
+              <h3>{d === today ? "Today" : stayDay(d)}</h3>
+              <ul className="log">
+                {shown
+                  .filter((e) => baliDate(new Date(e.createdAt)) === d)
+                  .map((e) => {
+                    const say = sayEvent(e);
+                    return (
+                      <li key={e.id}>
+                        <time>{stayMoment(e.createdAt).split(", ")[1]}</time>
+                        <b>{whoIn(e, names)}</b>
+                        <StateDot tone={say.tone}>{say.label}</StateDot>
+                        <span>{say.note}</span>
+                      </li>
+                    );
+                  })}
+              </ul>
+            </section>
+          ))}
+        </WorkCard>
       )}
-
-      <div className="gs-kpis">
-        <Kpi label="Events" value={String(events.value.length)} sub="on file" />
-        <Kpi
-          label="Critical / high"
-          value={String(criticalCount)}
-          tone={criticalCount > 0 ? "danger" : undefined}
-        />
-        <Kpi
-          label="Warning / medium"
-          value={String(warningCount)}
-          tone={warningCount > 0 ? "warn" : undefined}
-        />
-        <Kpi label="Info" value={String(infoCount)} />
-      </div>
-
-      <Card padding="none" overflowHidden>
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">When</th>
-              <th scope="col">Type</th>
-              <th scope="col">Severity</th>
-              <th scope="col">User</th>
-              <th scope="col">IP hash</th>
-              <th scope="col">Metadata</th>
-            </tr>
-          </thead>
-          <tbody>
-            {events.value.length === 0 ? (
-              <TableEmpty colSpan={6}>No security events on file.</TableEmpty>
-            ) : (
-              events.value.map((e) => (
-                <tr key={e.id}>
-                  <td className="mono text-[11px] text-ink-3 tabular-nums whitespace-nowrap">
-                    {e.createdAt.slice(0, 16).replace("T", " ")}
-                  </td>
-                  <td className="text-[12px]">
-                    {eventTypeLabel(e.eventType as SecurityEventType)}
-                  </td>
-                  <td>
-                    <Badge
-                      tone={severityTone(e.severity as SecurityEventSeverity)}
-                    >
-                      {humanize(e.severity)}
-                    </Badge>
-                  </td>
-                  <td className="mono text-[11px] text-ink-4">
-                    {e.appUserId ? `${e.appUserId.slice(0, 8)}…` : "—"}
-                  </td>
-                  <td className="mono text-[11px] text-ink-4">
-                    {e.ipHash ? `${e.ipHash.slice(0, 8)}…` : "—"}
-                  </td>
-                  <td className="text-[11px] text-ink-4 truncate max-w-xs">
-                    {summariseMetadata(e.metadata)}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </Card>
-    </>
+    </div>
   );
-}
-
-function summariseMetadata(meta: unknown): string {
-  if (!meta || typeof meta !== "object") return "";
-  return Object.entries(meta as Record<string, unknown>)
-    .filter(([k]) => !["password", "secret", "secretCiphertext"].includes(k))
-    .slice(0, 4)
-    .map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`)
-    .join(" · ");
 }

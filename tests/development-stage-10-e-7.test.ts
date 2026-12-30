@@ -50,7 +50,6 @@ const WRAPPERS = [
   "src/components/dashboard/inventory/inventory-row-actions.tsx",
   "src/components/dashboard/operations/operations-row-actions.tsx",
   "src/components/dashboard/owners/owners-row-actions.tsx",
-  "src/components/dashboard/villa-guides/villa-guides-row-actions.tsx",
   "src/components/dashboard/settings/settings-row-actions.tsx",
   "src/components/development/dev-os-row-actions.tsx",
 ];

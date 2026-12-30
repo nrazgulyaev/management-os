@@ -104,7 +104,7 @@ export async function applyMovement(input: {
     const currentQty = asNumber(stock?.quantity);
     if (wouldGoNegative(currentQty, delta, input.allowNegative ?? false)) {
       return {
-        error: `Insufficient stock at source (${currentQty} available, ${Math.abs(delta.fromDelta)} required).`,
+        error: currentQty > 0 ? `Only ${currentQty} left in that place.` : "There is none left in that place.",
       };
     }
   }

@@ -1,0 +1,69 @@
+/* =============================================================
+   Villa guides: what guests read. Built on theme-work.css,
+   theme-case.css and theme-insights.css (.chips, .press).
+   ============================================================= */
+
+.stays.guides > li { grid-template-columns: 78px minmax(0, 1fr) minmax(0, 2.1fr) minmax(150px, 0.9fr); }
+.stays.guides .said { font-size: 14.5px; color: var(--t-ink-2); }
+.chips li:has(> a) { padding: 0; }
+.chips li > a { display: block; padding: 9px 15px; border-radius: 999px; }
+.chips li > a:hover { background: var(--t-line-soft); color: var(--t-ink); }
+
+.guide-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 18px 24px; border-radius: 22px; background: var(--t-accent-weak); font-size: 15.5px; color: var(--t-ink); }
+.guide-alert p { margin: 0; }
+
+.guide-pages { display: flex; flex-wrap: wrap; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.guide-pages > li { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; padding: 22px 24px 12px; border-radius: 22px; background: var(--t-canvas); }
+.guide-pages:has(> :nth-child(4):last-child) > li { flex-basis: min(100%, 460px); }
+.guide-pages > li > small { font-size: 13.5px; color: var(--t-ink-3); }
+.guide-pages h3 { margin: 2px 0 10px; font-family: var(--t-display); font-size: 25px; font-weight: 400; line-height: 1.2; color: var(--t-ink); }
+.guide-pages .text { max-height: 270px; overflow: hidden auto; scrollbar-width: thin; }
+.guide-pages .text :is(p, li) { font-size: 15px; line-height: 1.55; color: var(--t-ink-2); }
+.guide-pages .text :is(ul, ol) { margin: 8px 0; }
+.guide-pages .text strong { font-weight: 600; color: var(--t-ink); }
+.guide-pages footer, .near footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; font-size: 13.5px; color: var(--t-ink-3); }
+.guide-pages .text { flex: 1; }
+.guide-pages footer { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--t-line); }
+.guide-pages .acts, .near .acts { display: flex; margin-right: -12px; }
+.guide-pages [data-off] :is(h3, .text), .near [data-off] .pic { opacity: 0.6; }
+
+.stays.nets > li { grid-template-columns: 52px minmax(0, 1.3fr) minmax(0, 1fr) 230px auto; padding: 15px 0; }
+.stays.calls > li { grid-template-columns: 52px minmax(0, 1.4fr) minmax(170px, 0.8fr) 150px auto; padding: 15px 0; }
+.stays:is(.nets, .calls) .face { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 17px; background: var(--t-second-weak); color: var(--t-second); }
+.stays:is(.nets, .calls) .face svg { width: 22px; height: 22px; stroke-width: 1.7; }
+.stays:is(.nets, .calls) .who b { display: block; font-family: var(--t-display); font-size: 21px; font-weight: 400; line-height: 1.25; }
+.stays:is(.nets, .calls) .acts { display: flex; justify-content: flex-end; }
+.stays.nets .for small { display: block; font-size: 13.5px; color: var(--t-ink-3); }
+.stays.calls .num { font-size: 16.5px; font-variant-numeric: tabular-nums; }
+.stays.calls .num a:hover { color: var(--t-accent-deep); }
+.stays.calls .num small { display: block; font-size: 13.5px; color: var(--t-ink-3); }
+
+.near { display: flex; flex-wrap: wrap; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.near > li:only-child { flex-direction: row; flex-wrap: wrap; }
+.near > li:only-child .pic { flex: 1 1 280px; min-height: 200px; height: auto; }
+.near > li:only-child .txt { flex: 1.4 1 280px; padding: 22px 24px 12px; }
+.near > li { flex: 1 1 290px; min-width: 0; display: flex; flex-direction: column; border-radius: 22px; background: var(--t-canvas); overflow: hidden; }
+.near:has(> :nth-child(4):last-child) > li { flex-basis: min(100%, 440px); }
+.near .pic { position: relative; display: grid; place-items: center; height: 176px; background: var(--t-second-weak) center / cover no-repeat; color: var(--t-second); }
+.near .pic svg { width: 34px; height: 34px; stroke-width: 1.4; }
+.near .pic span { position: absolute; left: 12px; bottom: 12px; padding: 5px 13px; border-radius: 999px; background: var(--t-paper); font-size: 13.5px; color: var(--t-ink); }
+.near .txt { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 16px 20px 10px; }
+.near h3 { margin: 0; font-family: var(--t-display); font-size: 23px; font-weight: 400; line-height: 1.2; color: var(--t-ink); }
+.near p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--t-ink-2); }
+.near .far { color: var(--t-ink-3); }
+.near footer { margin-top: auto; padding-top: 8px; }
+.near footer a { text-decoration: underline; text-underline-offset: 3px; color: var(--t-ink); }
+
+@media (max-width: 1080px) {
+  .stays.guides > li { grid-template-columns: 78px minmax(0, 1fr); }
+  .stays.guides > li > :is(.chips, .said) { grid-column: 1 / -1; }
+  .stays:is(.nets, .calls) > li { grid-template-columns: 52px minmax(0, 1fr) auto; }
+  .stays:is(.nets, .calls) > li > :is(.desk-state, .num, .for) { grid-column: 2; }
+  .stays:is(.nets, .calls) > li > .acts { grid-column: 3; grid-row: 1; }
+}
+@media (max-width: 640px) {
+  .stays:is(.nets, .calls) > li { grid-template-columns: 52px minmax(0, 1fr); }
+  .stays:is(.nets, .calls) > li > .acts { grid-column: 2; grid-row: auto; justify-content: flex-start; margin-left: -12px; }
+  .guide-pages > li { padding: 18px 18px 10px; }
+  .guide-alert .btn { width: 100%; justify-content: center; }
+}

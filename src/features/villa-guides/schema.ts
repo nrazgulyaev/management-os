@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const SECTION_KEYS = [
+export const SECTION_KEYS = [
   "check_in",
   "wifi",
   "house_rules",
@@ -13,7 +13,7 @@ const SECTION_KEYS = [
   "general",
 ] as const;
 
-const CONTACT_TYPES = [
+export const CONTACT_TYPES = [
   "manager",
   "concierge",
   "emergency",
@@ -26,7 +26,7 @@ const CONTACT_TYPES = [
   "other",
 ] as const;
 
-const PLACE_CATEGORIES = [
+export const PLACE_CATEGORIES = [
   "restaurant",
   "cafe",
   "beach",

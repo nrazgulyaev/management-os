@@ -190,33 +190,16 @@ export async function generateAllOwnerHealthSnapshotsAction(
 
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
-  // TENANCY (write-flow IDOR): only sweep villas in the caller's org. The
-  // prior version generated snapshots for EVERY tenant's villas. Snapshots
-  // have a nullable org anchor, so the prior-snapshot sweep includes NULL
-  // (pre-threading) rows but excludes those anchored to a different org; the
-  // canonical org membership for a villa is its project, joined below.
+  // TENANCY (write-flow IDOR): only the caller's villas; a villa belongs to an
+  // org through its project. Also the ones that have never been checked before.
   const organizationId = await requireOrgId();
-  const allVillas = (
+  const target = (
     await db
-      .select({ id: villaHealthSnapshots.villaId })
-      .from(villaHealthSnapshots)
-      .innerJoin(villas, eq(villas.id, villaHealthSnapshots.villaId))
-      .innerJoin(projects, eq(projects.id, villas.projectId))
-      .where(eq(projects.organizationId, organizationId))
-      .groupBy(villaHealthSnapshots.villaId)
-  ).map((r) => r.id);
-
-  // Fall back to listing real villas (scoped to the org via their project)
-  // when there are no prior snapshots.
-  let target = allVillas;
-  if (target.length === 0) {
-    const rows = await db
       .select({ id: villas.id })
       .from(villas)
       .innerJoin(projects, eq(projects.id, villas.projectId))
-      .where(eq(projects.organizationId, organizationId));
-    target = rows.map((r) => r.id);
-  }
+      .where(eq(projects.organizationId, organizationId))
+  ).map((r) => r.id);
   let generated = 0;
   for (const villaId of target) {
     const out = await generateVillaHealthSnapshot(

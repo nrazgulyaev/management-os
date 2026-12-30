@@ -1,130 +1,158 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import {
-  getVillaMaintenancePlanById,
-  listSuggestionsForPlan,
-} from "@/features/maintenance-intelligence/services";
-import { PlanActionBar } from "@/components/maintenance-intelligence/plan-action-bar";
-import { SuggestionRow } from "@/components/maintenance-intelligence/suggestion-row";
+import { DateTile, StateDot, WorkCard } from "@/components/dashboard/work-page";
+import { FindTimeButton, MakeTaskButton, PauseButton, RemovePlanButton, StartAgainButton, TakeTimeButton } from "@/components/maintenance-intelligence/service-buttons";
+import { guestsWord, inDays, kindName, lasts, needsEmpty, whyTime } from "@/components/maintenance-intelligence/words";
+import { getMaintenanceTemplateById, getVillaMaintenancePlanById, listSuggestionsForPlan } from "@/features/maintenance-intelligence/services";
+import { everySaid, prioritySaid, taskSaid } from "@/features/operations/ops-words";
+import { getOperationTaskById } from "@/features/operations/services";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { baliDate, nightsBetween, stayDay, stayMoment } from "@/lib/stay-dates";
+import { HOME, loadService } from "../../_parts";
 
-export const metadata = { title: "Maintenance plan" };
+export const metadata = { title: "Service plan" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONES: Record<string, "soft" | "info" | "warn" | "ok" | "danger"> = {
-  active: "ok",
-  paused: "warn",
-  archived: "soft",
-};
+const hour = (iso: string) => stayMoment(iso).split(", ")[1];
 
-export default async function PlanDetail({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function ServicePlanPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
-  const [plan, suggestions] = await Promise.all([
-    getVillaMaintenancePlanById(id),
-    listSuggestionsForPlan(id),
-  ]);
+  const plan = await getVillaMaintenancePlanById(id);
   if (!plan) notFound();
-
-  const overdue =
-    plan.nextDueAt &&
-    new Date(plan.nextDueAt).getTime() <= Date.now();
+  const [all, kind, task, { photos, nameOf, canWrite, canPlan }] = await Promise.all([
+    listSuggestionsForPlan(id),
+    getMaintenanceTemplateById(plan.templateId),
+    plan.lastGeneratedTaskId ? getOperationTaskById(plan.lastGeneratedTaskId) : null,
+    loadService(),
+  ]);
+  const now = new Date().toISOString();
+  const times = all.filter((t) => t.status === "suggested" && t.suggestedStart > now);
+  const today = baliDate();
+  const due = plan.nextDueAt ? baliDate(new Date(plan.nextDueAt)) : today;
+  const left = nightsBetween(today, due);
+  const works = plan.status === "active";
+  const photo = photos[plan.villaId];
+  const name = nameOf(plan.villaId, plan.villaCode);
+  const best = times[0];
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/maintenance-intelligence">Maintenance intelligence</Link> /{" "}
-            <Link href="/dashboard/maintenance-intelligence/plans">Plans</Link> /{" "}
-            <span>{plan.planName}</span>
+    <div className="work case-page">
+      <nav className="case-crumb" aria-label="Where you are">
+        <Link href="/dashboard/operations">Operations</Link>
+        <Link href={HOME}>Villa service</Link>
+        <span>{plan.planName}</span>
+      </nav>
+      <section className="case">
+        <div className="shot" style={photo ? { backgroundImage: `url(${JSON.stringify(photo)})` } : undefined}>
+          <div className="glass">
+            <b>{plan.villaCode}</b>
+            <span>{plan.projectName}</span>
           </div>
-          <h1>{plan.planName}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`${plan.villaCode ?? "villa"} · ${humanize(plan.templateCategory) ?? "category"} · ${plan.frequency}`}
-          </p>
         </div>
-        <div className="actions">
-          <PlanActionBar id={plan.id} status={plan.status} />
-        </div>
-      </div>
-
-      <div>
-        <h2 className="section-title">Plan</h2>
-        <Card padding="default">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-            <Field label="Status">
-              <HandoffBadge tone={STATUS_TONES[plan.status] ?? "soft"}>
-                {humanize(plan.status)}
-              </HandoffBadge>
-            </Field>
-            <Field label="Frequency" value={`${plan.frequency}${plan.intervalDays ? ` · ${plan.intervalDays}d` : ""}`} />
-            <Field label="Duration" value={`${plan.durationMinutes} min`} />
-            <Field label="Priority" value={humanize(plan.priority)} />
-            <Field label="Disruption" value={plan.guestDisruptionLevel} />
-            <Field label="Requires villa empty" value={plan.requiresVillaEmpty ? "yes" : "no"} />
-            <Field
-              label="Last completed"
-              value={plan.lastCompletedAt?.slice(0, 16).replace("T", " ") ?? "—"}
-            />
-            <Field label="Next due">
-              <span>
-                {plan.nextDueAt ? plan.nextDueAt.slice(0, 16).replace("T", " ") : "—"}
-                {overdue && (
-                  <HandoffBadge tone="warn">overdue</HandoffBadge>
-                )}
-              </span>
-            </Field>
+        <div className="body">
+          <div className="top">
+            <div>
+              <h1>{plan.planName}</h1>
+              <p>
+                <StateDot tone={!works ? "quiet" : left < 0 ? "danger" : left === 0 ? "warn" : "ok"}>{works ? inDays(left) : plan.status === "paused" ? "On pause" : "Removed"}</StateDot>
+              </p>
+            </div>
+            <div className="sum">
+              <b>{stayDay(due)}</b>
+              <span>{left < 0 ? "was the day" : "next visit"}</span>
+            </div>
           </div>
-        </Card>
-      </div>
+          <dl className="case-facts">
+            <div>
+              <dt>Villa</dt>
+              <dd>
+                <Link href={`/dashboard/villas/${plan.villaId}`}>{name}</Link>
+              </dd>
+            </div>
+            <div>
+              <dt>How often</dt>
+              <dd>{everySaid(plan.frequency, plan.intervalDays)}</dd>
+            </div>
+            <div>
+              <dt>How long</dt>
+              <dd>{lasts(plan.durationMinutes)}</dd>
+            </div>
+            <div>
+              <dt>How important</dt>
+              <dd>{prioritySaid(plan.priority)}</dd>
+            </div>
+          </dl>
+          {(canPlan || canWrite) && (
+            <div className="acts">
+              {works && canPlan && (best ? <TakeTimeButton id={best.id} label={`Take ${stayMoment(best.suggestedStart)}`} main /> : <FindTimeButton planId={id} main />)}
+              {works && canPlan && <MakeTaskButton planId={id} day={stayDay(due)} />}
+              {!works && canWrite && <StartAgainButton id={id} />}
+              {works && canWrite && <PauseButton id={id} />}
+              {plan.status !== "archived" && canWrite && <RemovePlanButton id={id} />}
+            </div>
+          )}
+        </div>
+      </section>
 
-      <div>
-        <h2 className="section-title">
-          Suggestions · {suggestions.length} window{suggestions.length === 1 ? "" : "s"}
-        </h2>
-        <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          Best times for the work, around bookings and the plan&apos;s rules. Accept one to create the task.
-        </p>
-        {suggestions.length === 0 ? (
-          <p className="rounded-3xl border border-dashed border-line-soft bg-muted/20 px-7 py-8 text-sm text-ink-tertiary">
-            No suggestions yet. Use the "Refresh suggestions" button to compute candidates over the next 14 days.
-          </p>
-        ) : (
-          <Card padding="none" overflowHidden>
-            <ul className="divide-y divide-line-soft">
-              {suggestions.map((s) => (
-                <SuggestionRow key={s.id} suggestion={s} />
+      <div className="work-pair">
+        <WorkCard title="Good times" note="The next two weeks" aside={works && canPlan && times.length > 0 && <FindTimeButton planId={id} again />}>
+          {times.length === 0 ? (
+            <p className="case-none">{works ? "We look at the bookings of this villa and offer up to five days." : "Start the plan again to look for a time."}</p>
+          ) : (
+            <ul className="stays swaps">
+              {times.map((t, i) => (
+                <li key={t.id}>
+                  <DateTile iso={baliDate(new Date(t.suggestedStart))} />
+                  <div className="who">
+                    <b>
+                      {hour(t.suggestedStart)} to {hour(t.suggestedEnd)}
+                    </b>
+                    <small>{whyTime(t.reason)}</small>
+                  </div>
+                  <span className="acts">{works && canPlan && i > 0 ? <TakeTimeButton id={t.id} label="Take" /> : i === 0 && <StateDot tone="ok">The best one</StateDot>}</span>
+                </li>
               ))}
             </ul>
-          </Card>
-        )}
+          )}
+        </WorkCard>
+        <WorkCard title="What is done">
+          <ul className="money-lines">
+            {kind && (
+              <li>
+                <b>
+                  {kind.name}
+                  {kind.description && <small>{kind.description}</small>}
+                </b>
+                <span>{kindName(kind.category)}</span>
+              </li>
+            )}
+            <li>
+              <b>
+                {guestsWord(plan)}
+                <small>{needsEmpty(plan) ? "The calendar of the villa closes for these hours" : "Tell the guest the evening before"}</small>
+              </b>
+            </li>
+            {plan.lastCompletedAt && (
+              <li>
+                <b>Done last time</b>
+                <span>{stayMoment(plan.lastCompletedAt)}</span>
+              </li>
+            )}
+            <li>
+              <b>
+                {task ? <Link href={`/dashboard/operations/tasks/${task.id}`}>Last task, {task.taskCode}</Link> : "No task was made yet"}
+                {task && <small>{[task.scheduledFor && stayDay(task.scheduledFor), task.assignedToName ?? "nobody is chosen"].filter(Boolean).join(", ")}</small>}
+              </b>
+              {task && (
+                <span>
+                  <StateDot tone={taskSaid(task.status).tone}>{taskSaid(task.status).label}</StateDot>
+                </span>
+              )}
+            </li>
+          </ul>
+        </WorkCard>
       </div>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  value,
-  children,
-}: {
-  label: string;
-  value?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-widest text-ink-tertiary">
-        {label}
-      </div>
-      <div className="mt-1">{children ?? <span>{value}</span>}</div>
     </div>
   );
 }

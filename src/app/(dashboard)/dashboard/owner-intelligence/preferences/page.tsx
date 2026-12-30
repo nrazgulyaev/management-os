@@ -1,116 +1,96 @@
 import Link from "next/link";
-import { eq } from "drizzle-orm";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { getDb } from "@/lib/db/client";
-import { owners } from "@/lib/db/schema/ownership";
-import { ownerCalendarPreferences } from "@/lib/db/schema/owner-intelligence";
+import { asc, eq } from "drizzle-orm";
+import { WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { CabinetGate } from "@/components/keystone/cabinet-gate";
 import { requireOrgId } from "@/features/auth/require-org";
 import { requireCabinetAccess } from "@/features/keystone/access";
-import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { getDb } from "@/lib/db/client";
+import { ownerCalendarPreferences } from "@/lib/db/schema/owner-intelligence";
+import { owners } from "@/lib/db/schema/ownership";
 
-export const metadata = { title: "Owner calendar preferences" };
+export const metadata = { title: "What owners chose to see" };
 export const dynamic = "force-dynamic";
 
-export default async function OwnerPreferencesAdminPage() {
+const SEES = [
+  ["showGuestNames", "Guest names"],
+  ["showGuestCountry", "Guest's country"],
+  ["showChannelLabels", "Where the booking came from"],
+  ["showMaintenanceDetails", "Repair details"],
+] as const;
+const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("");
+
+export default async function WhatOwnersSeePage() {
   const { allowed } = await requireCabinetAccess("owners");
-  if (!allowed) return <CabinetGate cabinet="Owner intelligence" />;
+  if (!allowed) return <CabinetGate cabinet="Owner insights" />;
   const organizationId = await requireOrgId();
   const db = getDb();
-  const ownersAndPrefs = db
+  const rows = db
     ? await db
-        .select({
-          owner: owners,
-          pref: ownerCalendarPreferences,
-        })
+        .select({ id: owners.id, name: owners.displayName, pref: ownerCalendarPreferences })
         .from(owners)
-        .leftJoin(
-          ownerCalendarPreferences,
-          eq(ownerCalendarPreferences.ownerId, owners.id),
-        )
+        .leftJoin(ownerCalendarPreferences, eq(ownerCalendarPreferences.ownerId, owners.id))
         .where(eq(owners.organizationId, organizationId))
+        .orderBy(asc(owners.displayName))
         .limit(200)
     : [];
-  return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/owner-intelligence">Owner intelligence</Link>{" "}
-            / <span>Preferences</span>
-          </div>
-          <h1>Owner calendar preferences</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Each owner can decide how the owner portal displays their calendar —
-            guest names, country, channel labels, maintenance details, density.
-            Defaults are applied when no row exists.
-          </p>
-        </div>
-      </div>
-      <div>
-        <h2 className="section-title">Preferences · {ownersAndPrefs.length} owners</h2>
-        <Card padding="none" overflowHidden>
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Owner</th>
-                <th scope="col">Currency</th>
-                <th scope="col">Guest names</th>
-                <th scope="col">Country</th>
-                <th scope="col">Channel</th>
-                <th scope="col">Maintenance</th>
-                <th scope="col">Density</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ownersAndPrefs.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="text-center text-ink-tertiary"
-                  >
-                    No owners on file.
-                  </td>
-                </tr>
-              )}
-              {ownersAndPrefs.map(({ owner, pref }) => (
-                <tr key={owner.id}>
-                  <td className="text-xs">
-                    <span className="row-title">
-                      {owner.displayName}
-                    </span>
-                    <div className="text-[10px] text-ink-tertiary font-mono">
-                      {owner.id.slice(0, 8)}…
-                    </div>
-                  </td>
-                  <td className="mono text-xs">
-                    {pref?.defaultCurrency ?? "USD"}
-                  </td>
-                  <Cell on={pref?.showGuestNames ?? true} />
-                  <Cell on={pref?.showGuestCountry ?? true} />
-                  <Cell on={pref?.showChannelLabels ?? true} />
-                  <Cell on={pref?.showMaintenanceDetails ?? true} />
-                  <td className="text-xs capitalize">
-                    {pref?.calendarDensity ?? "comfortable"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      </div>
-      <p className="text-xs text-ink-tertiary">
-        Owners change these in their own cabinet. Here you can only read them.
-      </p>
-    </div>
-  );
-}
+  const changed = rows.filter((r) => r.pref);
+  const same = rows.filter((r) => !r.pref);
 
-function Cell({ on }: { on: boolean }) {
   return (
-    <td>
-      <HandoffBadge tone={on ? "ok" : "soft"}>
-        {on ? "shown" : "hidden"}
-      </HandoffBadge>
-    </td>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/owner-intelligence", label: "Owner insights" }}
+        title="What owners chose to see"
+        lead="Owners decide this themselves in their cabinet, on the calendar page. Here you can only look."
+        actions={
+          <Link href="/dashboard/owner-intelligence/calendar" className="btn btn-primary">
+            Open their calendar
+          </Link>
+        }
+      />
+      {rows.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="No owners yet" actions={<Link href="/dashboard/owners" className="btn btn-primary">Add an owner</Link>}>
+          Once owners sign in to their cabinet, you see here what each of them wants on the calendar.
+        </WorkEmpty>
+      ) : (
+        <>
+          {changed.length > 0 && (
+            <WorkCard title="Changed something" count={changed.length}>
+              <ul className="stays chose">
+                {changed.map(({ id, name, pref }) => (
+                  <li key={id}>
+                    <i className="face" aria-hidden>
+                      {initials(name)}
+                    </i>
+                    <div className="who">
+                      <Link href={`/dashboard/owners/${id}`}>{name}</Link>
+                      <small>Sums in {pref!.defaultCurrency}</small>
+                    </div>
+                    <ul className="chips">
+                      {SEES.map(([key, label]) => (
+                        <li key={key} data-off={!pref![key] || undefined}>
+                          {pref![key] ? label : `${label}: hidden`}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </WorkCard>
+          )}
+          {same.length > 0 && (
+            <WorkCard title={changed.length > 0 ? "Everyone else sees everything" : "Every owner sees everything"} count={same.length} note="Guest names, countries, where a booking came from and repair details">
+              <ul className="chips names">
+                {same.map(({ id, name }) => (
+                  <li key={id}>
+                    <Link href={`/dashboard/owners/${id}`}>{name}</Link>
+                  </li>
+                ))}
+              </ul>
+            </WorkCard>
+          )}
+        </>
+      )}
+    </div>
   );
 }

@@ -20,7 +20,7 @@ export async function runWifiMigrationAction(): Promise<MigrationActionResult> {
       actorAppUserId: me?.id ?? null,
     });
     revalidatePath("/dashboard/villa-guides/wifi");
-    revalidatePath("/dashboard/villa-guides/wifi/migrate");
+    revalidatePath("/dashboard/villa-guides/security/wifi-migration");
     return { ok: true, result };
   } catch (err) {
     const error = err instanceof Error ? err.message : "Migration failed.";

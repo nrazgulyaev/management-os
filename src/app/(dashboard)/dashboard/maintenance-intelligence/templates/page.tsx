@@ -1,99 +1,66 @@
-import { humanize } from "@/lib/display";
-import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { listMaintenanceTemplates } from "@/features/maintenance-intelligence/services";
+import { WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { KindStatusButton } from "@/components/maintenance-intelligence/service-buttons";
+import { KindButton } from "@/components/maintenance-intelligence/service-forms";
+import { guestsWord, kindName, lasts } from "@/components/maintenance-intelligence/words";
 import { isSuperAdminContext } from "@/features/auth/require-super-admin";
-import { TemplateAddButton } from "@/components/maintenance-intelligence/template-add-button";
-import { TemplateRowActions } from "@/components/maintenance-intelligence/template-row-actions";
+import { listMaintenanceTemplates, listVillaMaintenancePlans, type MaintenanceTemplateRow } from "@/features/maintenance-intelligence/services";
+import { everySaid } from "@/features/operations/ops-words";
+import { ServiceHead } from "../_parts";
 
-export const metadata = { title: "Maintenance templates" };
+export const metadata = { title: "Kinds of service" };
 export const dynamic = "force-dynamic";
 
-export default async function TemplatesPage() {
-  // The template catalog is shared across all tenants (no organization_id), so
-  // only a PLATFORM super-admin (allowlist) may curate it. Hide the write
-  // affordances for everyone else — including a tenant admin who also holds the
-  // super_admin role — instead of showing buttons that always error.
-  const [templates, { ok: canManage }] = await Promise.all([
-    listMaintenanceTemplates(),
-    isSuperAdminContext(),
-  ]);
+export default async function KindsOfServicePage() {
+  // The catalog is shared by all companies, so only the platform's own admin changes it.
+  const [kinds, plans, { ok: canManage }] = await Promise.all([listMaintenanceTemplates(), listVillaMaintenancePlans({ status: "active" }), isSuperAdminContext()]);
+  const on = kinds.filter((k) => k.status === "active");
+  const off = kinds.filter((k) => k.status !== "active");
+
+  const card = (k: MaintenanceTemplateRow) => {
+    const villas = new Set(plans.filter((p) => p.templateId === k.id).map((p) => p.villaId)).size;
+    return (
+      <li key={k.id} data-off={k.status !== "active" || undefined}>
+        <small>{kindName(k.category)}</small>
+        <h3>{k.name}</h3>
+        <div className="text">
+          <p>{k.description}</p>
+          <p>
+            <strong>{everySaid(k.defaultFrequency, k.defaultIntervalDays)}</strong>, {lasts(k.defaultDurationMinutes)}. {guestsWord(k)}.
+          </p>
+        </div>
+        <footer>
+          <span>{villas === 0 ? "No villa uses it" : villas === 1 ? "In one villa" : `In ${villas} villas`}</span>
+          {canManage && (
+            <span className="acts">
+              <KindStatusButton id={k.id} off={k.status !== "active"} />
+            </span>
+          )}
+        </footer>
+      </li>
+    );
+  };
+
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/maintenance-intelligence">Maintenance intelligence</Link> /{" "}
-            <span>Templates</span>
-          </div>
-          <h1>Maintenance templates</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Catalog of preventive checks (AC, pool, pest, garden, pump, electrical, smart-lock battery…). Plans are villa-specific instances of these templates. This catalog is shared platform-wide and curated by the Arconique team.
-          </p>
-        </div>
-        <div className="actions">
-          {canManage && <TemplateAddButton />}
-        </div>
-      </div>
-      <div>
-        <h2 className="section-title">Catalog · {templates.length} templates</h2>
-        {templates.length === 0 ? (
-          <p className="rounded-3xl border border-dashed border-line-soft bg-muted/20 px-7 py-8 text-sm text-ink-tertiary">
-            No templates yet.
-          </p>
-        ) : (
-          <Card padding="none" overflowHidden>
-            <table className="data">
-              <thead>
-                <tr>
-                  <th scope="col">Key</th>
-                  <th scope="col">Name</th>
-                  <th scope="col">Category</th>
-                  <th scope="col">Frequency</th>
-                  <th scope="col" className="num">Duration</th>
-                  <th scope="col">Disruption</th>
-                  <th scope="col">Status</th>
-                  {canManage && (
-                    <th scope="col" className="text-right">Actions</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {templates.map((t) => (
-                  <tr key={t.id} className={t.status === "archived" ? "opacity-60" : undefined}>
-                    <td className="mono text-[12px] text-ink-3">{t.key}</td>
-                    <td className="row-title">{t.name}</td>
-                    <td>{t.category.replace(/_/g, " ")}</td>
-                    <td>
-                      {humanize(t.defaultFrequency)}
-                      {t.defaultIntervalDays
-                        ? ` · ${t.defaultIntervalDays}d`
-                        : ""}
-                    </td>
-                    <td className="num">{t.defaultDurationMinutes}m</td>
-                    <td>
-                      <HandoffBadge tone={t.guestDisruptionLevel === "high" ? "danger" : t.guestDisruptionLevel === "medium" ? "warn" : "soft"}>
-                        {t.guestDisruptionLevel}
-                        {t.requiresVillaEmpty ? " · empty" : ""}
-                      </HandoffBadge>
-                    </td>
-                    <td>
-                      <HandoffBadge tone={t.status === "active" ? "ok" : "soft"}>
-                        {humanize(t.status)}
-                      </HandoffBadge>
-                    </td>
-                    {canManage && (
-                      <td className="text-right">
-                        <TemplateRowActions id={t.id} status={t.status} />
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        )}
-      </div>
+    <div className="work">
+      <ServiceHead on="/templates" title="Kinds of service" lead="Ready lists of what to do and how often. A plan of a villa starts from one of them, and you can change the days." actions={canManage && kinds.length > 0 && <KindButton />} />
+      {kinds.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="The list is empty" actions={canManage && <KindButton />}>
+          {canManage ? "Add the first kind, for example AC service every two months." : "The Arconique team fills this list. Write to us if you need a kind of service."}
+        </WorkEmpty>
+      ) : (
+        <>
+          {on.length > 0 && (
+            <WorkCard title="In use" count={on.length}>
+              <ul className="guide-pages">{on.map(card)}</ul>
+            </WorkCard>
+          )}
+          {off.length > 0 && (
+            <WorkCard title="Removed" count={off.length}>
+              <ul className="guide-pages">{off.map(card)}</ul>
+            </WorkCard>
+          )}
+        </>
+      )}
     </div>
   );
 }

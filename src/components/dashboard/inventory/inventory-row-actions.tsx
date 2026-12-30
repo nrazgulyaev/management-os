@@ -2,7 +2,7 @@
  * Stage 10.E.1 — Inventory list-page row actions.
  *
  * Drop-in client wrapper used by the 4 inventory list pages
- * (suppliers, locations, categories, items). Renders a kebab menu
+ * (suppliers, locations, categories, items). Fields: inventory-fields.ts. Renders a kebab menu
  * with Edit (opens EntityFormModal) and Archive (opens
  * ArchiveConfirmDialog) on each row. Action wiring is generic over
  * the entity kind via a discriminated `kind` prop.
@@ -19,7 +19,6 @@ import {
   RowActionsMenu,
   EntityFormModal,
   ArchiveConfirmDialog,
-  type EntityFormField,
 } from "@/components/ui/primitives";
 import {
   archiveInventoryCategoryAction,
@@ -31,6 +30,7 @@ import {
   updateInventoryLocationAction,
   updateSupplierAction,
 } from "@/features/inventory/actions";
+import { inventoryFields, inventoryFormData, type InventoryChoices } from "./inventory-fields";
 
 export type InventoryEntityKind = "supplier" | "location" | "category" | "item";
 
@@ -48,12 +48,13 @@ interface LocationRow {
   id: string;
   name: string;
   locationType: string;
+  /** `v:` and a villa, `p:` and a complex, or nothing. */
+  at: string;
   description: string | null;
 }
 
 interface CategoryRow {
   id: string;
-  key: string;
   name: string;
   defaultUnit: string;
   isConsumable: boolean | null;
@@ -67,6 +68,14 @@ interface ItemRow {
   itemType: string;
   description: string | null;
   brand: string | null;
+  categoryId: string | null;
+  defaultSupplierId: string | null;
+  reorderPoint: number | null;
+  reorderQuantity: number | null;
+  /** As people write it, not in cents. */
+  price: string;
+  currency: string | null;
+  ownerChargeable: boolean;
 }
 
 type AnyRow = SupplierRow | LocationRow | CategoryRow | ItemRow;
@@ -74,118 +83,29 @@ type AnyRow = SupplierRow | LocationRow | CategoryRow | ItemRow;
 export interface InventoryRowActionsProps {
   kind: InventoryEntityKind;
   row: AnyRow;
+  /** What the lists in the form are filled with. */
+  choices?: InventoryChoices;
   /** When false the menu items render disabled; default true. */
   canWrite?: boolean;
 }
 
-const SUPPLIER_TYPES = [
-  "general",
-  "manufacturer",
-  "distributor",
-  "service_provider",
-  "retailer",
-];
-const LOCATION_TYPES = [
-  "warehouse",
-  "site_storage",
-  "container",
-  "vehicle",
-  "shop",
-];
-const ITEM_TYPES = ["consumable", "asset", "service", "raw_material"];
-
-function fieldsFor(kind: InventoryEntityKind): EntityFormField<Record<string, unknown>>[] {
-  if (kind === "supplier") {
-    return [
-      { name: "name", label: "Name", required: true, span: 2 },
-      {
-        name: "supplierType",
-        label: "Type",
-        type: "select",
-        options: SUPPLIER_TYPES.map((v) => ({ value: v, label: v.replace(/_/g, " ") })),
-      },
-      { name: "country", label: "Country" },
-      { name: "email", label: "Email", type: "email" },
-      { name: "phone", label: "Phone", type: "tel" },
-      { name: "notes", label: "Notes", type: "textarea", span: 2 },
-    ];
-  }
-  if (kind === "location") {
-    return [
-      { name: "name", label: "Name", required: true, span: 2 },
-      {
-        name: "locationType",
-        label: "Type",
-        type: "select",
-        options: LOCATION_TYPES.map((v) => ({ value: v, label: v.replace(/_/g, " ") })),
-      },
-      { name: "description", label: "Description", type: "textarea", span: 2 },
-    ];
-  }
-  if (kind === "category") {
-    return [
-      {
-        name: "key",
-        label: "Key",
-        required: true,
-        helper: "Stable identifier (lowercase, snake_case)",
-        disabled: true,
-      },
-      { name: "name", label: "Name", required: true },
-      { name: "defaultUnit", label: "Default unit", required: true },
-      {
-        name: "isConsumable",
-        label: "Consumable",
-        type: "checkbox",
-        helper: "Items in this category are consumed (vs. tracked as assets)",
-      },
-    ];
-  }
-  // item
-  return [
-    { name: "name", label: "Name", required: true, span: 2 },
-    { name: "sku", label: "SKU" },
-    {
-      name: "itemType",
-      label: "Type",
-      type: "select",
-      options: ITEM_TYPES.map((v) => ({ value: v, label: v.replace(/_/g, " ") })),
-    },
-    { name: "unit", label: "Unit", required: true },
-    { name: "brand", label: "Brand" },
-    { name: "description", label: "Description", type: "textarea", span: 2 },
-  ];
-}
-
-function entityLabel(kind: InventoryEntityKind): string {
-  return kind === "category"
-    ? "category"
-    : kind === "supplier"
-      ? "supplier"
-      : kind === "location"
-        ? "location"
-        : "item";
-}
+const ENTITY: Record<InventoryEntityKind, string> = { supplier: "supplier", location: "place", category: "kind", item: "item" };
 
 export function InventoryRowActions({
   kind,
   row,
+  choices,
   canWrite = true,
 }: InventoryRowActionsProps) {
   const [editOpen, setEditOpen] = React.useState(false);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
   const router = useRouter();
 
-  const fields = React.useMemo(() => fieldsFor(kind), [kind]);
+  const fields = React.useMemo(() => inventoryFields(kind, choices), [kind, choices]);
   const initial = row as unknown as Record<string, unknown>;
 
   async function onSubmit(values: Record<string, unknown>) {
-    const fd = new FormData();
-    for (const [k, v] of Object.entries(values)) {
-      if (v == null) fd.append(k, "");
-      else if (typeof v === "boolean") fd.append(k, v ? "true" : "false");
-      else fd.append(k, String(v));
-    }
+    const fd = inventoryFormData(kind, values, choices);
     let result;
     if (kind === "supplier") result = await updateSupplierAction({ id: row.id }, null, fd);
     else if (kind === "location")
@@ -234,12 +154,12 @@ export function InventoryRowActions({
       <EntityFormModal
         open={editOpen}
         onOpenChange={setEditOpen}
-        title={`Edit ${entityLabel(kind)}`}
-        description="Changes save immediately. Audit log captures the diff."
+        title={`Change the ${ENTITY[kind]}`}
+        width={kind === "item" ? "lg" : "md"}
         fields={fields}
         initialValues={initial}
         onSubmit={onSubmit}
-        submitLabel="Save changes"
+        submitLabel="Save"
       />
       <ArchiveConfirmDialog
         open={archiveOpen}

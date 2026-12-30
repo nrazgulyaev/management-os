@@ -41,61 +41,27 @@ test("10.6.F.2.deep — listMaintenanceRiskEvents accepts riskType filter", () =
 });
 
 // ============================================================================
-// Page — adopts FilterPills primitive (replaces ad-hoc Link pills)
+// Page: new warnings, the ones somebody works on, and the solved ones
 // ============================================================================
 
-test("10.6.F.2.deep — risks page imports FilterPills primitive", () => {
+test("10.6.F.2.deep — warnings page shows open and acknowledged warnings apart", () => {
   const src = read(PAGE);
-  assert.match(src, /import \{ FilterPills \} from "@\/components\/ui\/primitives"/);
+  assert.match(src, /status: \["open", "acknowledged"\]/);
+  assert.match(src, /e\.status === "open"\)/);
+  assert.match(src, /e\.status === "acknowledged"\)/);
 });
 
-test("10.6.F.2.deep — risks page renders 3 FilterPills (status, severity, risk type)", () => {
-  const src = read(PAGE);
-  const matches = src.match(/<FilterPills/g);
-  assert.ok(
-    matches && matches.length === 3,
-    `expected 3 FilterPills, got ${matches?.length ?? 0}`,
-  );
-  // Verify each axis is labelled
-  assert.match(src, /label="Status"/);
-  assert.match(src, /label="Severity"/);
-  assert.match(src, /label="Risk type"/);
-});
-
-test("10.6.F.2.deep — risks page reads severity + type from searchParams", () => {
-  const src = read(PAGE);
-  assert.match(
-    src,
-    /searchParams: Promise<\{ status\?: string; severity\?: string; type\?: string \}>/,
-  );
-});
-
-test("10.6.F.2.deep — risks page passes severity + riskType to the loader", () => {
-  const src = read(PAGE);
-  assert.match(src, /severity: activeSeverity \|\| undefined/);
-  assert.match(src, /riskType: activeType \|\| undefined/);
-});
-
-test("10.6.F.2.deep — risks page guards URL params against arbitrary values", () => {
-  const src = read(PAGE);
-  // The page validates severity + type against the known enum sets
-  assert.match(src, /SEVERITIES\.includes\(sp\.severity as Severity\)/);
-  assert.match(src, /RISK_TYPES\.includes\(sp\.type as RiskType\)/);
-});
-
-test("10.6.F.2.deep — severity + type pills include accurate counts (from status-filtered set)", () => {
-  const src = read(PAGE);
-  // The buildQuery + status-filtered count source means pill counts
-  // reflect "of the X risks at this status, how many are at this severity/type"
-  assert.match(src, /statusFilteredRows\.filter\(\(r\) => r\.severity === s\)\.length/);
-  assert.match(src, /statusFilteredRows\.filter\(\(r\) => r\.riskType === t\)\.length/);
-});
-
-test("10.6.F.2.deep — filter changes preserve other axes via buildQuery helper", () => {
-  const src = read(PAGE);
-  // Changing one filter axis shouldn't drop the others
-  assert.match(
-    src,
-    /function buildQuery\([\s\S]*?override: Partial<\{ status: string; severity: string; type: string \}>/,
-  );
+test("10.6.F.2.deep — every risk type of the scanner has its words on one of the two pages", () => {
+  const words = read("src/components/maintenance-intelligence/words.ts") + read("src/features/utilities/words.ts");
+  for (const type of [
+    "overdue_maintenance",
+    "utility_low_balance",
+    "utility_critical_balance",
+    "no_recent_reading",
+    "repeated_ticket",
+    "upcoming_guest_conflict",
+    "arrival_not_ready",
+  ]) {
+    assert.match(words, new RegExp(`${type}: \\{ label:`));
+  }
 });

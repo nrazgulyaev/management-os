@@ -529,6 +529,9 @@ export async function rebuildOwnerRevenueSourceMonthlyForOwner(
 ): Promise<{ upserted: number }> {
   const db = getDb();
   if (!db) return { upserted: 0 };
+  // Whole months only: a stay counts in the month it starts. Cutting the first
+  // month in half left its old rows behind and the next insert hit them.
+  const from = `${window.from.slice(0, 7)}-01`;
 
   // Pull the most recent owner summaries and translate them into the
   // input rows the pure helper expects.
@@ -552,7 +555,7 @@ export async function rebuildOwnerRevenueSourceMonthlyForOwner(
     .where(
       and(
         eq(ownerBookingSummaries.ownerId, ownerId),
-        gte(ownerBookingSummaries.checkOut, window.from),
+        gte(ownerBookingSummaries.checkIn, from),
         lte(ownerBookingSummaries.checkIn, window.to),
       ),
     );
@@ -590,7 +593,7 @@ export async function rebuildOwnerRevenueSourceMonthlyForOwner(
     .where(
       and(
         eq(ownerRevenueSourceMonthly.ownerId, ownerId),
-        gte(ownerRevenueSourceMonthly.periodMonth, window.from),
+        gte(ownerRevenueSourceMonthly.periodMonth, from),
         lte(ownerRevenueSourceMonthly.periodMonth, window.to),
       ),
     );

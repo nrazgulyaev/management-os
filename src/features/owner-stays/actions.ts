@@ -732,11 +732,17 @@ export async function addEquivalenceMemberAction(
       qualityRank: parsed.data.qualityRank,
       notes: parsed.data.notes ?? null,
     })
-    .onConflictDoNothing({
+    // A villa that was in the group before comes back; one that is in it gets the new level.
+    .onConflictDoUpdate({
       target: [
         villaEquivalenceGroupMembers.groupId,
         villaEquivalenceGroupMembers.villaId,
       ],
+      set: {
+        qualityRank: parsed.data.qualityRank,
+        notes: parsed.data.notes ?? null,
+        status: "active",
+      },
     });
 
   await recordAuditEvent({

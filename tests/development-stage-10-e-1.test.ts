@@ -216,20 +216,25 @@ test("10.E.1: wrapper handles 4 entity kinds via discriminated `kind` prop", () 
   assert.match(src, /InventoryEntityKind\s*=\s*"supplier"\s*\|\s*"location"\s*\|\s*"category"\s*\|\s*"item"/);
 });
 
-test("10.E.1: wrapper category form disables the immutable `key` field", () => {
-  const src = read(WRAPPER);
-  // key field must have disabled: true (it's the stable identifier for the category).
-  assert.match(
-    src,
-    /name:\s*"key"[\s\S]{0,200}disabled:\s*true/,
-  );
+test("10.E.1: the key of a category never changes after it is made", () => {
+  assert.doesNotMatch(read("src/components/dashboard/inventory/inventory-fields.ts"), /name:\s*"key"/);
+  assert.match(read(ACTIONS), /\.\.\.parsed\.data, key: undefined/);
 });
 
-test("10.E.1: wrapper Archive action uses the danger tone (destructive styling)", () => {
-  const src = read(WRAPPER);
-  // The archive RowAction should be tone: "danger" so the menu surfaces it
-  // distinctly from the neutral Edit action.
-  assert.match(src, /id:\s*"archive"[\s\S]{0,200}tone:\s*"danger"/);
+test("10.E.1: the forms offer only types that the server accepts", async () => {
+  const words = await import("../src/components/inventory/words");
+  const schema = await import("../src/features/inventory/schema");
+  assert.deepEqual(Object.keys(words.SUPPLIER_KIND).sort(), [...schema.supplierTypeEnum.options].sort());
+  assert.deepEqual(Object.keys(words.PLACE_KIND).sort(), [...schema.locationTypeEnum.options].sort());
+  assert.deepEqual(Object.keys(words.ITEM_KIND).sort(), [...schema.itemTypeEnum.options].sort());
+});
+
+test("10.E.1: an empty box is not zero, and an unticked box is not yes", async () => {
+  const schema = await import("../src/features/inventory/schema");
+  const item = schema.createInventoryItemSchema.parse({ name: "Towel", reorderPoint: "", unitCostMinor: "", currency: "" });
+  assert.equal(item.reorderPoint, undefined);
+  assert.equal(item.unitCostMinor, undefined);
+  assert.equal(schema.createInventoryCategorySchema.parse({ name: "Linen", isConsumable: "false" }).isConsumable, false);
 });
 
 // ============================================================================
@@ -280,16 +285,13 @@ test("10.E.1: each list page renders InventoryRowActions with the correct `kind`
 });
 
 test("10.E.1: no fact about a supplier, place or category is lost from the lists", () => {
-  // Suppliers, places and items are rows of cards; categories are still a table.
+  // Suppliers, places and items are rows of cards; categories are rows too.
   const supplierSrc = read(PAGES[0]!.path);
   for (const f of ["name", "supplierType", "email", "phone", "country", "status"]) assert.match(supplierSrc, new RegExp(`\\bs\\.${f}\\b`), f);
   const locationSrc = read(PAGES[1]!.path);
   for (const f of ["name", "locationType", "villaCode", "projectName", "status"]) assert.match(locationSrc, new RegExp(`\\bl\\.${f}\\b`), f);
   const categorySrc = read(PAGES[2]!.path);
-  assert.match(
-    categorySrc,
-    /<TR><TH>Name<\/TH><TH>Key<\/TH><TH>Default unit<\/TH><TH>Consumable<\/TH><TH>Status<\/TH><TH \/><\/TR>/,
-  );
+  for (const f of ["name", "defaultUnit", "isConsumable", "status"]) assert.match(categorySrc, new RegExp(`\\bc\\.${f}\\b`), f);
 });
 
 test("10.E.1: the item row keeps its menu outside the link to the item", () => {

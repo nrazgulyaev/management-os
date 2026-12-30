@@ -108,7 +108,7 @@ export const dashboardNav: NavGroup[] = [
       { href: "/dashboard/guest-stays/security", label: "Security" },
       { href: "/dashboard/guest-stays/security/events", label: "Security events" },
       { href: "/dashboard/guest-stays/security/verifications", label: "Verifications" },
-      { href: "/dashboard/villa-guides/wifi/migrate", label: "Wi-Fi migration" },
+      { href: "/dashboard/villa-guides/security/wifi-migration", label: "Wi-Fi passwords" },
       // Mega-Sprint Phase 10 merged the guest-ai / guest-services /
       // guest-journey hubs into a single apex at /dashboard/concierge.
       // Drill-downs (sessions, handoffs, SLA, storage) stay reachable
@@ -120,20 +120,17 @@ export const dashboardNav: NavGroup[] = [
     label: "Owner stays",
     items: [
       { href: "/dashboard/owner-stays", label: "Overview", icon: Home },
-      { href: "/dashboard/owner-stays/requests", label: "Requests" },
-      { href: "/dashboard/owner-stays/policies", label: "Policies" },
-      { href: "/dashboard/owner-stays/equivalence-groups", label: "Equivalence groups" },
-      { href: "/dashboard/owner-stays/finance-bridge", label: "Finance bridge" },
+      { href: "/dashboard/owner-stays/policies", label: "Rules" },
+      { href: "/dashboard/owner-stays/equivalence-groups", label: "Similar villas" },
+      { href: "/dashboard/owner-stays/finance-bridge", label: "Charges" },
     ],
   },
   {
-    label: "Maintenance intelligence",
+    label: "Villa service",
     items: [
-      { href: "/dashboard/maintenance-intelligence", label: "Overview", icon: Wrench },
-      { href: "/dashboard/maintenance-intelligence/templates", label: "Templates" },
-      { href: "/dashboard/maintenance-intelligence/plans", label: "Plans" },
-      { href: "/dashboard/maintenance-intelligence/windows", label: "Windows" },
-      { href: "/dashboard/maintenance-intelligence/risks", label: "Risk feed" },
+      { href: "/dashboard/maintenance-intelligence", label: "Plans", icon: Wrench },
+      { href: "/dashboard/maintenance-intelligence/risks", label: "Warnings" },
+      { href: "/dashboard/maintenance-intelligence/templates", label: "Kinds of service" },
     ],
   },
   {
@@ -169,10 +166,8 @@ export const dashboardNav: NavGroup[] = [
     items: [
       { href: "/dashboard/security", label: "Overview", icon: ShieldCheck },
       { href: "/dashboard/security/cameras", label: "Cameras" },
-      { href: "/dashboard/security/auth", label: "Authentication" },
-      { href: "/dashboard/security/login-attempts", label: "Login attempts" },
-      { href: "/dashboard/security/events", label: "Events" },
-      { href: "/dashboard/security/mfa", label: "MFA factors" },
+      { href: "/dashboard/security/auth", label: "Who signs in" },
+      { href: "/dashboard/security/events", label: "History" },
     ],
   },
   {
@@ -201,7 +196,6 @@ export const dashboardNav: NavGroup[] = [
       { href: "/dashboard/owner-intelligence/health", label: "Health reports" },
       { href: "/dashboard/owner-intelligence/reviews", label: "Reviews" },
       { href: "/dashboard/owner-intelligence/preferences", label: "Preferences" },
-      { href: "/dashboard/owner-intelligence/rebuild", label: "Rebuild events" },
       { href: "/dashboard/owner-intelligence/bookings", label: "Booking projection" },
       { href: "/dashboard/owner-intelligence/revenue", label: "Revenue source mix" },
     ],

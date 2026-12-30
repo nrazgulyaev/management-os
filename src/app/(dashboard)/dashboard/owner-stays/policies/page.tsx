@@ -1,118 +1,86 @@
-import { humanize } from "@/lib/display";
-import Link from "next/link";
-import { HandoffBadge } from "@/components/dashboard/primitives";
-import { listOwnerStayPolicies } from "@/features/owner-stays/services";
-import { OwnersRowActions } from "@/components/dashboard/owners/owners-row-actions";
-import { AddOwnerStayPolicyButton } from "@/components/dashboard/owners/owners-add-buttons";
-import { NoItemsYet, ListTableCard } from "@/components/ui/primitives";
+import { FigureStrip, VillaThumb, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { RemoveRuleButton, RuleButton } from "@/components/owner-stays/stay-forms";
+import { nightsWord, ruleWords } from "@/components/owner-stays/words";
+import { pickApplicablePolicy } from "@/features/owner-stays/policy";
+import { listOwnerStayPolicies, listOwnerStayRequests, type OwnerStayPolicyRow } from "@/features/owner-stays/services";
+import { baliDate } from "@/lib/stay-dates";
+import { StaysHead, loadVillas } from "../_parts";
 
-export const metadata = { title: "Owner stay policies" };
+export const metadata = { title: "Rules for owner stays" };
 export const dynamic = "force-dynamic";
 
-export default async function PoliciesPage() {
-  const policies = await listOwnerStayPolicies();
-  return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/owner-stays">Owner stays</Link> /{" "}
-            <span>Policies</span>
-          </div>
-          <h1>Owner stay policies</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Per-villa or per-project rules: free nights, blackout, approval,
-            compensation model, operational cost.
-          </p>
-        </div>
-        <div className="actions">
-          <AddOwnerStayPolicyButton />
-        </div>
-      </div>
+export default async function OwnerStayRulesPage() {
+  const [rules, requests, { villas, photos, nameOf, complexes, places, canApprove }] = await Promise.all([listOwnerStayPolicies({ status: "active" }), listOwnerStayRequests({ limit: 500 }), loadVillas()]);
+  const year = Number(baliDate().slice(0, 4));
+  const homes = villas.map((v) => ({ v, rule: pickApplicablePolicy(rules, v.id, v.projectId) }));
+  const covered = homes.filter((h) => h.rule).length;
+  const taken = (villaId: string) => requests.filter((r) => r.villaId === villaId && r.allowanceYear === year && !["rejected", "cancelled"].includes(r.status)).reduce((s, r) => s + r.allowanceNightsApplied, 0);
+  const wide = (p: OwnerStayPolicyRow) => (p.villaId ? 2 : p.projectId ? 1 : 0);
+  const forWhom = (p: OwnerStayPolicyRow) => (p.villaId ? `Only ${nameOf(p.villaId, p.villaCode)}` : p.projectId ? `Every villa of ${p.projectName}` : "All villas");
+  const sorted = [...rules].sort((a, b) => wide(a) - wide(b) || a.policyName.localeCompare(b.policyName));
 
-      <ListTableCard
-        eyebrow="Catalog"
-        title="Policies"
-        count={policies.length}
-        isEmpty={policies.length === 0}
-        emptyState={
-          <NoItemsYet
-            entityLabel="policies"
-            description="Create a policy so owner stays have a default — free nights, approval routing, compensation model."
-            addAction={<AddOwnerStayPolicyButton />}
+  return (
+    <div className="work">
+      <StaysHead on="/policies" title="Rules for owner stays" lead="How many nights an owner lives for free and what the rest costs. Signed agreements add their own rules here." actions={canApprove && <RuleButton complexes={complexes} villas={places} />} />
+      {rules.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="No rules yet">
+          Start with one rule for all villas. Without it owners have no free nights, and we cannot tell them the price.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Villas with a rule", value: `${covered} of ${villas.length}`, share: villas.length ? covered / villas.length : 0, sub: covered === villas.length ? "Every villa has one" : "The others have no free nights" }}
+            rest={[
+              { label: "Rules", value: rules.length, sub: "in use" },
+              { label: `Free nights taken in ${year}`, value: villas.reduce((s, v) => s + taken(v.id), 0), sub: "in all villas" },
+            ]}
           />
-        }
-      >
-        {policies.length === 0 ? null : (
-          <table className="data">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Scope</th>
-                  <th scope="col" className="num">Free nights</th>
-                  <th scope="col">Compensation</th>
-                  <th scope="col">Op cost</th>
-                  <th scope="col">Status</th>
-                  <th scope="col" />
-                </tr>
-              </thead>
-              <tbody>
-                {policies.map((p) => (
-                  <tr key={p.id}>
-                    <td className="row-title">{p.policyName}</td>
-                    <td>
-                      {p.villaCode ? `villa ${p.villaCode}` : p.projectName ? `project ${p.projectName}` : "global"}
-                    </td>
-                    <td className="num">
-                      {p.freeNightsPerYear}
-                      {p.freeNightsApplyToPeak && (
-                        <span className="text-ink-3"> +peak</span>
-                      )}
-                    </td>
-                    <td className="text-ink-3 text-xs">
-                      {p.compensationModel.replace(/_/g, " ")}
-                      {p.compensationPercent ? ` · ${p.compensationPercent}%` : ""}
-                    </td>
-                    <td className="text-ink-3 text-xs">
-                      {p.operationalCostModel.replace(/_/g, " ")}
-                    </td>
-                    <td>
-                      <HandoffBadge tone={p.status === "active" ? "ok" : "soft"}>
-                        {humanize(p.status)}
-                      </HandoffBadge>
-                    </td>
-                    <td className="text-right">
-                      <OwnersRowActions
-                        kind="policy"
-                        row={{
-                          id: p.id,
-                          displayName: p.policyName,
-                          values: {
-                            policyName: p.policyName,
-                            projectId: p.projectId ?? "",
-                            villaId: p.villaId ?? "",
-                            freeNightsPerYear: p.freeNightsPerYear,
-                            freeNightsApplyToPeak: p.freeNightsApplyToPeak,
-                            requiresApproval: p.requiresApproval,
-                            allowDisplacingGuestBookings: p.allowDisplacingGuestBookings,
-                            relocationAllowed: p.relocationAllowed,
-                            operationalCostModel: p.operationalCostModel,
-                            fixedOperationalCostMinor:
-                              p.fixedOperationalCostMinor ?? "",
-                            currency: p.currency ?? "",
-                            compensationModel: p.compensationModel,
-                            compensationPercent: p.compensationPercent ?? "",
-                            fixedCompensationMinor: p.fixedCompensationMinor ?? "",
-                          },
-                        }}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-        )}
-      </ListTableCard>
+          <WorkCard title="The rules" count={rules.length}>
+            <ul className="guide-pages">
+              {sorted.map((p) => (
+                <li key={p.id}>
+                  <small>{p.policyName}</small>
+                  <h3>{forWhom(p)}</h3>
+                  <div className="text">
+                    <ul className="says">
+                      {ruleWords(p).map((w) => (
+                        <li key={w}>{w}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  {canApprove && (
+                    <footer>
+                      <span />
+                      <span className="acts">
+                        <RuleButton complexes={complexes} villas={places} rule={p} />
+                        <RemoveRuleButton id={p.id} name={p.policyName} />
+                      </span>
+                    </footer>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </WorkCard>
+          <WorkCard title="What each villa follows" count={villas.length}>
+            <ul className="stays follows">
+              {homes.map(({ v, rule }) => (
+                <li key={v.id}>
+                  <VillaThumb url={photos[v.id]} code={v.unitCode} />
+                  <div className="who">
+                    <b>{v.name ?? v.unitCode}</b>
+                    <small>{v.projectName}</small>
+                  </div>
+                  <span className="said">{rule ? forWhom(rule) : "No rule"}</span>
+                  <div className="when">
+                    <b>{rule ? `${nightsWord(rule.freeNightsPerYear)} free` : "No free nights"}</b>
+                    <small>{taken(v.id) > 0 ? `${taken(v.id)} taken here in ${year}` : `None taken here in ${year}`}</small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </WorkCard>
+        </>
+      )}
     </div>
   );
 }

@@ -675,7 +675,7 @@ export async function refreshOwnerVisibleEventsAction(
       after: { from: v.from, to: v.to, inserted: out.inserted },
     });
     revalidatePath("/dashboard/owner-intelligence");
-    revalidatePath("/dashboard/owner-intelligence/rebuild");
+    revalidatePath("/dashboard/owner-intelligence/calendar");
     return { ok: true, inserted: out.inserted };
   }
   if (v.villaId) {

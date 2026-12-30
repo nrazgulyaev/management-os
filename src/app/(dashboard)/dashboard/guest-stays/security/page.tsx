@@ -76,7 +76,7 @@ export default async function SecurityHub() {
             detail="Encrypted at rest — manage rotation per row"
           />
           <Card
-            href="/dashboard/villa-guides/wifi/migrate"
+            href="/dashboard/villa-guides/security/wifi-migration"
             title="Migrate plaintext Wi-Fi"
             detail="Run the AES sweep against legacy rows"
           />

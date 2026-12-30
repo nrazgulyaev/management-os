@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, RevokeConfirmDialog } from "@/components/ui/primitives";
@@ -124,6 +125,7 @@ export function DisableMfaButton({ factorId }: { factorId: string }) {
 }
 
 export function RevokeMfaFactorButton({ factorId }: { factorId: string }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -133,11 +135,11 @@ export function RevokeMfaFactorButton({ factorId }: { factorId: string }) {
       <Button
         type="button"
         size="sm"
-        variant="destructive"
+        variant="ghost"
         disabled={pending}
         onClick={() => setConfirmOpen(true)}
       >
-        {pending ? "…" : "Revoke"}
+        {pending ? "…" : "Reset the code"}
       </Button>
       {error && (
         <span className="text-[11px] text-danger ml-2">{error}</span>
@@ -153,17 +155,18 @@ export function RevokeMfaFactorButton({ factorId }: { factorId: string }) {
               fd.set("factorId", factorId);
               const res = await revokeMfaFactorAction(null, fd);
               if (!res || !res.ok) {
-                const msg = res?.error ?? "Revoke failed";
+                const msg = res?.error ?? "That did not work. Try again.";
                 setError(msg);
                 reject(new Error(msg));
                 return;
               }
               resolve();
+              router.refresh();
             });
           });
         }}
-        entityName="this MFA factor"
-        description="The factor will be removed and cannot be used again. The user must re-enrol from scratch."
+        entityName="the second step"
+        description="For a lost phone. The person signs in with the password alone and can switch the second step on again with a new phone."
       />
     </>
   );

@@ -1,202 +1,97 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { FilterPills } from "@/components/ui/primitives";
+import { StateDot, VillaThumb, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { CheckNowButton, OnItButton, SolvedButton } from "@/components/maintenance-intelligence/service-buttons";
+import { WARNINGS } from "@/components/maintenance-intelligence/words";
 import { listMaintenanceRiskEvents } from "@/features/maintenance-intelligence/services";
-import { RiskRowActions } from "@/components/maintenance-intelligence/risk-row-actions";
-import { ScanRisksButton } from "@/components/maintenance-intelligence/scan-risks-button";
+import { UTILITY_RISKS } from "@/features/utilities/words";
+import { baliDate, stayDay } from "@/lib/stay-dates";
+import { HOME, ServiceHead, loadService } from "../_parts";
 
-export const metadata = { title: "Maintenance risk feed" };
+export const metadata = { title: "Villa warnings" };
 export const dynamic = "force-dynamic";
 
-const SEVERITY_TONES: Record<string, "soft" | "info" | "warn" | "ok" | "danger"> = {
-  low: "soft",
-  medium: "info",
-  high: "warn",
-  critical: "danger",
-};
+type Event = Awaited<ReturnType<typeof listMaintenanceRiskEvents>>[number];
+const ORDER = Object.keys(WARNINGS);
 
-const STATUS_TONES: Record<string, "soft" | "info" | "warn" | "ok" | "danger"> = {
-  open: "warn",
-  acknowledged: "info",
-  resolved: "ok",
-  dismissed: "soft",
-};
-
-const RISK_TYPES = [
-  "overdue_maintenance",
-  "utility_low_balance",
-  "utility_critical_balance",
-  "no_recent_reading",
-  "repeated_ticket",
-  "upcoming_guest_conflict",
-  "arrival_not_ready",
-] as const;
-type RiskType = (typeof RISK_TYPES)[number];
-
-const SEVERITIES = ["low", "medium", "high", "critical"] as const;
-type Severity = (typeof SEVERITIES)[number];
-
-function titleCase(s: string): string {
-  return s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+/** Where the cause can be put right. */
+function door(e: Event): { href: string; label: string } | null {
+  if (e.riskType === "repeated_ticket") return { href: "/dashboard/operations/maintenance", label: "Repairs" };
+  if (e.riskType === "upcoming_guest_conflict") return { href: "/dashboard/bookings/calendar", label: "Calendar" };
+  if (!e.sourceId) return null;
+  if (e.riskType === "overdue_maintenance") return { href: `${HOME}/plans/${e.sourceId}`, label: "Plan" };
+  if (e.riskType === "arrival_not_ready") return { href: `/dashboard/bookings/${e.sourceId}`, label: "Booking" };
+  return null;
 }
 
-function buildQuery(
-  base: { status: string; severity: string; type: string },
-  override: Partial<{ status: string; severity: string; type: string }>,
-): string {
-  const merged = { ...base, ...override };
-  const parts: string[] = [];
-  if (merged.status && merged.status !== "open") parts.push(`status=${merged.status}`);
-  if (merged.severity) parts.push(`severity=${merged.severity}`);
-  if (merged.type) parts.push(`type=${merged.type}`);
-  return parts.length ? `?${parts.join("&")}` : "?";
-}
+export default async function VillaWarningsPage() {
+  const [open, closed, { photos, nameOf, canSolve }] = await Promise.all([
+    listMaintenanceRiskEvents({ status: ["open", "acknowledged"], limit: 500 }),
+    listMaintenanceRiskEvents({ status: ["resolved", "dismissed"], limit: 60 }),
+    loadService(),
+  ]);
+  const mine = open.filter((e) => WARNINGS[e.riskType]).sort((a, b) => ORDER.indexOf(a.riskType) - ORDER.indexOf(b.riskType));
+  const meters = open.filter((e) => UTILITY_RISKS.includes(e.riskType)).length;
+  const solved = closed.filter((e) => WARNINGS[e.riskType]).slice(0, 12);
+  const about = (e: Event) => (e.riskType === "overdue_maintenance" ? e.title.replace(/^Overdue maintenance: /, "") : null);
 
-export default async function RisksPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string; severity?: string; type?: string }>;
-}) {
-  const sp = await searchParams;
-  const activeStatus = sp.status || "open";
-  const activeSeverity = SEVERITIES.includes(sp.severity as Severity)
-    ? (sp.severity as Severity)
-    : "";
-  const activeType = RISK_TYPES.includes(sp.type as RiskType)
-    ? (sp.type as RiskType)
-    : "";
+  const row = (e: Event, done = false) => {
+    const say = WARNINGS[e.riskType]!;
+    const to = door(e);
+    return (
+      <li key={e.id} data-past={done || undefined}>
+        <VillaThumb url={e.villaId ? photos[e.villaId] : undefined} code={e.villaCode ?? "All"} />
+        <div className="who">
+          {to ? <Link href={to.href}>{say.label}</Link> : <b>{say.label}</b>}
+          <small>{[nameOf(e.villaId, e.villaCode), about(e)].filter(Boolean).join(", ")}</small>
+        </div>
+        <p className="said">{done ? "" : say.why}</p>
+        <StateDot tone={done ? "quiet" : say.tone}>{done && e.resolvedAt ? `Solved ${stayDay(baliDate(new Date(e.resolvedAt)))}` : `Since ${stayDay(baliDate(new Date(e.createdAt)))}`}</StateDot>
+        <div className="acts">
+          {canSolve && !done && (
+            <>
+              {e.status === "open" && <OnItButton id={e.id} />}
+              <SolvedButton id={e.id} />
+            </>
+          )}
+        </div>
+      </li>
+    );
+  };
 
-  const rows = await listMaintenanceRiskEvents({
-    status: activeStatus,
-    severity: activeSeverity || undefined,
-    riskType: activeType || undefined,
-    limit: 200,
-  });
-  // Counts come from the status-filtered set so severity/type pills
-  // always reflect "of the X risks at this status, how many are Y".
-  // We re-fetch with status-only to get an accurate count baseline.
-  const statusFilteredRows = activeSeverity || activeType
-    ? await listMaintenanceRiskEvents({ status: activeStatus, limit: 500 })
-    : rows;
-  const open = rows.filter((r) => r.status === "open");
-  const critical = rows.filter((r) => r.severity === "critical");
-
-  const filters = { status: activeStatus, severity: activeSeverity, type: activeType };
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/maintenance-intelligence">Maintenance intelligence</Link> /{" "}
-            <span>Risks</span>
-          </div>
-          <h1>Risk feed</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Overdue maintenance, low utility balance, missing readings, repeated tickets and villas not ready for arrival, in one list.
-          </p>
-        </div>
-        <div className="actions">
-          <ScanRisksButton />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi label="Open" value={String(open.length)} tone={open.length > 0 ? "accent" : undefined} />
-        <Kpi label="Critical" value={String(critical.length)} tone={critical.length > 0 ? "accent" : undefined} />
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <FilterPills
-          label="Status"
-          current={activeStatus}
-          items={[
-            { value: "open", label: "Open", href: buildQuery(filters, { status: "open" }) },
-            { value: "acknowledged", label: "Acknowledged", href: buildQuery(filters, { status: "acknowledged" }) },
-            { value: "resolved", label: "Resolved", href: buildQuery(filters, { status: "resolved" }) },
-            { value: "dismissed", label: "Dismissed", href: buildQuery(filters, { status: "dismissed" }) },
-          ]}
-        />
-        <FilterPills
-          label="Severity"
-          current={activeSeverity}
-          items={[
-            { value: "", label: "All", href: buildQuery(filters, { severity: "" }) },
-            ...SEVERITIES.map((s) => ({
-              value: s,
-              label: titleCase(s),
-              count: statusFilteredRows.filter((r) => r.severity === s).length,
-              href: buildQuery(filters, { severity: s }),
-            })),
-          ]}
-        />
-        <FilterPills
-          label="Risk type"
-          current={activeType}
-          items={[
-            { value: "", label: "All", href: buildQuery(filters, { type: "" }) },
-            ...RISK_TYPES.map((t) => ({
-              value: t,
-              label: titleCase(t),
-              count: statusFilteredRows.filter((r) => r.riskType === t).length,
-              href: buildQuery(filters, { type: t }),
-            })),
-          ]}
-        />
-      </div>
-
-      <div>
-        <h2 className="section-title">Risks · {rows.length} rows</h2>
-        {rows.length === 0 ? (
-          <p className="rounded-3xl border border-dashed border-line-soft bg-muted/20 px-7 py-8 text-sm text-ink-tertiary">
-            None.
-          </p>
-        ) : (
-          <Card padding="none" overflowHidden>
-            <ul className="divide-y divide-line-soft">
-              {rows.map((r) => (
-                <li
-                  key={r.id}
-                  className="p-4 flex items-start justify-between gap-4"
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <HandoffBadge tone={SEVERITY_TONES[r.severity] ?? "soft"}>
-                        {humanize(r.severity)}
-                      </HandoffBadge>
-                      <HandoffBadge tone={STATUS_TONES[r.status] ?? "soft"}>
-                        {humanize(r.status)}
-                      </HandoffBadge>
-                      <span className="font-mono text-[11px] text-ink-tertiary">
-                        {r.riskType.replace(/_/g, " ")}
-                      </span>
-                      <span className="text-[11px] text-ink-tertiary tabular-nums">
-                        {r.createdAt.slice(0, 16).replace("T", " ")}
-                      </span>
-                    </div>
-                    <div className="text-sm text-ink font-medium mt-1.5">
-                      {r.title}
-                    </div>
-                    {r.description && (
-                      <div className="text-xs text-ink-tertiary mt-1">
-                        {r.description}
-                      </div>
-                    )}
-                    {r.villaCode && (
-                      <div className="text-[11px] text-ink-tertiary mt-1">
-                        Villa {r.villaCode}
-                      </div>
-                    )}
-                  </div>
-                  {(r.status === "open" || r.status === "acknowledged") && (
-                    <RiskRowActions id={r.id} status={r.status} />
-                  )}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-      </div>
+    <div className="work">
+      <ServiceHead on="/risks" title="Warnings" lead="What can go wrong in a villa before a guest notices it: late service, guests coming to a villa that is not ready, repairs that repeat." actions={canSolve && <CheckNowButton />} />
+      {meters > 0 && (
+        <p className="guide-alert">
+          <span>
+            {meters} more {meters === 1 ? "warning is" : "warnings are"} about electricity and water.
+          </span>
+          <Link href="/dashboard/utilities/risks" className="btn btn-sm">
+            Open meters
+          </Link>
+        </p>
+      )}
+      {mine.length === 0 && (
+        <WorkEmpty photo="villa-hillside" title="No warnings">
+          Service is on time, and every villa with guests today is ready.
+        </WorkEmpty>
+      )}
+      {[
+        { title: "New", rows: mine.filter((e) => e.status === "open") },
+        { title: "Somebody is on it", rows: mine.filter((e) => e.status === "acknowledged") },
+      ].map(
+        (g) =>
+          g.rows.length > 0 && (
+            <WorkCard key={g.title} title={g.title} count={g.rows.length}>
+              <ul className="stays alarms">{g.rows.map((e) => row(e))}</ul>
+            </WorkCard>
+          ),
+      )}
+      {solved.length > 0 && (
+        <WorkCard title="Solved" count={solved.length}>
+          <ul className="stays alarms">{solved.map((e) => row(e, true))}</ul>
+        </WorkCard>
+      )}
     </div>
   );
 }

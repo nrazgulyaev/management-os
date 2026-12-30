@@ -38,11 +38,14 @@ export const dynamic = "force-dynamic";
 
 export default async function OwnerDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
+  const { tab } = await searchParams;
   const owner = await getOwnerById(id);
   if (!owner) notFound();
   const allShares = await listOwnershipShares();
@@ -340,6 +343,7 @@ export default async function OwnerDetailPage({
 
       <div className="case-cols">
         <OwnerDetailTabs
+          initialId={["statements", "churn", "tasks", "activity"].find((t) => t === tab)}
           tabs={[
             { id: "overview", label: "Overview" },
             { id: "statements", label: "Statements", count: statements.length || undefined },
