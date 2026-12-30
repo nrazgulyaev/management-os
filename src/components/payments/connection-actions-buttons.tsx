@@ -2,126 +2,63 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import {
-  testPaymentConnectionAction,
-  disconnectPaymentConnectionAction,
-} from "@/lib/payment-processors/connection-actions";
+import { Problem } from "@/components/finance/finance-form";
 import { ConfirmDialog } from "@/components/ui/primitives";
+import { disconnectPaymentConnectionAction, testPaymentConnectionAction } from "@/lib/payment-processors/connection-actions";
 
-interface Props {
-  connectionId: string;
-  status: string;
-}
-
-/**
- * Stage 10.E.7 — replaced the bespoke `window.prompt()` reason
- * capture with the standard <ConfirmDialog> from the 10.D primitives.
- * Disconnect is destructive (kills active payment intents); the modal
- * gives a consistent confirm UX with the rest of the codebase.
- */
-export function PaymentConnectionActions({ connectionId, status }: Props) {
+/** Check that the account answers, or let it go. */
+export function PaymentConnectionActions({ connectionId, status }: { connectionId: string; status: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [message, setMessage] = useState<{
-    kind: "ok" | "warn" | "err";
-    text: string;
-  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
 
-  const isArchived = status === "archived";
+  if (status === "archived") return <span className="desk-note">Disconnected. Connect it again as a new account.</span>;
 
   const runTest = () => {
-    setMessage(null);
+    setError(null);
+    setSaid(null);
     startTransition(async () => {
-      const r = await testPaymentConnectionAction({ connectionId });
-      if (!r.ok) {
-        setMessage({ kind: "err", text: r.error });
-        return;
-      }
-      setMessage(
-        r.mode === "dry_run"
-          ? {
-              kind: "warn",
-              text: "Dry-run — no live provider wired; nothing will charge.",
-            }
-          : {
-              kind: r.connected ? "ok" : "warn",
-              text: r.connected
-                ? "Connection verified ✓"
-                : "Test returned negative.",
-            },
-      );
+      const r = await testPaymentConnectionAction({ connectionId }).catch(() => ({ ok: false as const, error: "The account did not answer. Try again." }));
+      if (!r.ok) return setError(r.error);
+      if (r.mode === "dry_run") setSaid("Saved, but this service does not take money here yet.");
+      else if (r.connected) setSaid("It works.");
+      else setError(String(r.details?.error ?? "The account refused our keys. Connect it again with new ones."));
       router.refresh();
     });
   };
 
-  if (isArchived) {
-    return (
-      <span className="text-xs text-ink-tertiary">
-        Connection archived — create a fresh one to reconnect.
-      </span>
-    );
-  }
-
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={runTest}
-          disabled={pending}
-          className="text-sm px-3 py-1.5 rounded border border-line-strong bg-white hover:bg-muted disabled:opacity-50"
-        >
-          {pending ? "…" : "Test connection"}
+    <span className="fin-act">
+      <span className="chat-press">
+        {said && <span role="status">{said}</span>}
+        <button type="button" className="btn btn-primary" onClick={runTest} disabled={pending}>
+          {pending ? "Checking…" : "Check it now"}
         </button>
-        <button
-          type="button"
-          onClick={() => setConfirmOpen(true)}
-          disabled={pending}
-          className="text-sm px-3 py-1.5 rounded border border-danger/30 bg-white text-danger hover:bg-danger-weak disabled:opacity-50"
-        >
+        <button type="button" className="btn btn-ghost" onClick={() => setConfirmOpen(true)} disabled={pending}>
           Disconnect
         </button>
-        {message && (
-          <span
-            className={`text-xs ${
-              message.kind === "err"
-                ? "text-danger"
-                : message.kind === "warn"
-                  ? "text-warning"
-                  : "text-success"
-            }`}
-          >
-            {message.text}
-          </span>
-        )}
-      </div>
+      </span>
+      <Problem>{error}</Problem>
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         onConfirm={async () => {
-          await new Promise<void>((resolve, reject) => {
-            startTransition(async () => {
-              const r = await disconnectPaymentConnectionAction({
-                connectionId,
-              });
-              if (!r.ok) {
-                setMessage({ kind: "err", text: r.error });
-                reject(new Error(r.error));
-                return;
-              }
-              router.push("/dashboard/payments/providers");
-              router.refresh();
-              resolve();
-            });
-          });
+          const r = await disconnectPaymentConnectionAction({ connectionId });
+          if (!r.ok) {
+            setError(r.error);
+            throw new Error(r.error);
+          }
+          router.push("/dashboard/payments");
+          router.refresh();
         }}
-        title="Disconnect payment processor?"
-        description="Open payments on this connection will fail, and payment events may stop arriving."
+        title="Disconnect this account?"
+        description="Guests who are paying right now will not finish, and we stop hearing about new payments."
         confirmLabel="Disconnect"
         tone="destructive"
-        warning="Re-connecting requires re-pasting the provider credentials."
+        warning="To connect it again, you need the keys from its site."
       />
-    </>
+    </span>
   );
 }

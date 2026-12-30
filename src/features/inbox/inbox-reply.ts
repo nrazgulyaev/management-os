@@ -69,7 +69,7 @@ export async function replyInfo(org: string, kind: InboxKind, id: string, writab
     return {
       canReply: false,
       via: label,
-      note: `${label} is not connected for this organization, so replies cannot be delivered. Connect it in messaging settings.`,
+      note: `${label} is not connected, so an answer cannot be sent from here. Connect it in Settings, Integrations.`,
     };
   }
   return { canReply: true, via: label, note: null };

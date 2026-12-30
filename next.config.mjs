@@ -109,7 +109,11 @@ const STAGE_10_C_REDIRECTS = [
   { source: "/dashboard/maintenance/templates", destination: "/dashboard/maintenance-intelligence/templates" },
   { source: "/dashboard/maintenance/windows", destination: "/dashboard/maintenance-intelligence" },
   // Notifications + operations
-  { source: "/dashboard/notifications/delivery-log", destination: "/dashboard/notifications/deliveries" },
+  { source: "/dashboard/notifications/delivery-log", destination: "/dashboard/notifications" },
+  { source: "/dashboard/notifications/deliveries", destination: "/dashboard/notifications" },
+  { source: "/dashboard/payments/providers", destination: "/dashboard/payments" },
+  { source: "/dashboard/documents/folders", destination: "/dashboard/documents" },
+  { source: "/dashboard/documents/timeline", destination: "/dashboard/documents" },
   { source: "/dashboard/operations/command-center", destination: "/dashboard/operations" },
   // Owner intelligence — operator's verbose URLs → shipped slugs
   { source: "/dashboard/owner-intelligence/booking-projection", destination: "/dashboard/owner-intelligence/bookings" },
@@ -134,13 +138,16 @@ const STAGE_10_C_REDIRECTS = [
   { source: "/dashboard/villa-guides/concierge-ai", destination: "/dashboard/guest-ai/sessions" },
   // One answer has one page, whichever list it was opened from.
   { source: "/dashboard/ai/:agentCode/outputs/:id", destination: "/dashboard/ai/runs/:id" },
+  // One list of guest links, one page about their safety.
+  { source: "/dashboard/guest-stays/tokens", destination: "/dashboard/guest-stays" },
+  { source: "/dashboard/guest-stays/security/events", destination: "/dashboard/guest-stays/security" },
   // The hub showed the same chats as the list.
   { source: "/dashboard/guest-ai", destination: "/dashboard/guest-ai/sessions" },
   { source: "/dashboard/villa-guides/concierge-ai/attachments", destination: "/dashboard/guest-ai/storage" },
   { source: "/dashboard/villa-guides/concierge-ai/handoff-sla", destination: "/dashboard/guest-ai/handoffs/metrics" },
   { source: "/dashboard/villa-guides/concierge-ai/handoffs", destination: "/dashboard/guest-ai/handoffs" },
   { source: "/dashboard/villa-guides/concierge-ai/sessions", destination: "/dashboard/guest-ai/sessions" },
-  { source: "/dashboard/villa-guides/security/events", destination: "/dashboard/guest-stays/security/events" },
+  { source: "/dashboard/villa-guides/security/events", destination: "/dashboard/guest-stays/security" },
   { source: "/dashboard/villa-guides/security/verifications", destination: "/dashboard/guest-stays/security/verifications" },
   { source: "/dashboard/villa-guides/services", destination: "/dashboard/guest-services" },
   { source: "/dashboard/villa-guides/services/finance-bridge", destination: "/dashboard/guest-services/finance-bridge" },

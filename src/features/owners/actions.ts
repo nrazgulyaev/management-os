@@ -42,7 +42,7 @@ export async function createOwnerAction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: "Please review the form and correct the highlighted fields.",
+      error: "Look at the fields marked in red.",
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
@@ -191,7 +191,7 @@ export async function updateOwnerAction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: "Please review the form and correct the highlighted fields.",
+      error: "Look at the fields marked in red.",
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }

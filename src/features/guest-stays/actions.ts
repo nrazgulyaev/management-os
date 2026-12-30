@@ -132,7 +132,7 @@ export async function issueGuestStayTokenAction(
     },
   });
 
-  revalidatePath("/dashboard/guest-stays/tokens");
+  revalidatePath("/dashboard/guest-stays");
   revalidatePath(`/dashboard/bookings/${parsed.data.bookingId}/guest-stay`);
   return {
     ok: true,
@@ -151,7 +151,7 @@ export async function revokeGuestStayTokenAction(
     id: formData.get("id"),
     reason: formData.get("reason") || null,
   });
-  if (!parsed.success) return { ok: false, error: "Missing token id." };
+  if (!parsed.success) return { ok: false, error: "This link was not found." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
@@ -169,9 +169,9 @@ export async function revokeGuestStayTokenAction(
       ),
     )
     .limit(1);
-  if (!before) return { ok: false, error: "Token not found." };
+  if (!before) return { ok: false, error: "This link was not found." };
   if (before.status !== "active") {
-    return { ok: false, error: `Token is already ${before.status}.` };
+    return { ok: false, error: "This link does not work any more." };
   }
 
   // The UPDATE is ANDed with the org as well so a TOCTOU race can never
@@ -200,7 +200,7 @@ export async function revokeGuestStayTokenAction(
     after: { status: "revoked", reason: parsed.data.reason ?? null },
   });
 
-  revalidatePath("/dashboard/guest-stays/tokens");
+  revalidatePath("/dashboard/guest-stays");
   return { ok: true };
 }
 
@@ -229,7 +229,7 @@ export async function issueConciergeVerificationCodeAction(
 ): Promise<ActionResult & { code?: string; expiresInMinutes?: number }> {
   await requirePermission("guest_stay.token.manage");
   const tokenId = String(formData.get("tokenId") ?? "");
-  if (!tokenId) return { ok: false, error: "Missing token id." };
+  if (!tokenId) return { ok: false, error: "This link was not found." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
@@ -247,9 +247,9 @@ export async function issueConciergeVerificationCodeAction(
       ),
     )
     .limit(1);
-  if (!token) return { ok: false, error: "Token not found." };
+  if (!token) return { ok: false, error: "This link was not found." };
   if (token.status !== "active") {
-    return { ok: false, error: `Token is ${token.status}; cannot issue a code.` };
+    return { ok: false, error: "This link does not work any more, so it cannot get a code." };
   }
 
   // Generate + persist via the SAME mechanism the guest verify flow checks.
@@ -264,10 +264,10 @@ export async function issueConciergeVerificationCodeAction(
       const seconds = Math.ceil((issued.retryAfterMs ?? 60_000) / 1000);
       return {
         ok: false,
-        error: `A code was just issued — wait ${seconds}s before issuing another.`,
+        error: `A code was made a moment ago. Wait ${seconds} seconds.`,
       };
     }
-    return { ok: false, error: "Could not issue a verification code." };
+    return { ok: false, error: "The code was not made. Try again." };
   }
 
   await recordAuditEvent({
@@ -333,7 +333,7 @@ export async function revokeSmartLockStubAction(
     entityType: "smart_lock_access_code",
     entityId: id,
   });
-  revalidatePath("/dashboard/guest-stays/tokens");
+  revalidatePath("/dashboard/guest-stays");
   return { ok: true };
 }
 

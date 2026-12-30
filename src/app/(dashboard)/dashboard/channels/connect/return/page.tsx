@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { getConnectOptions } from "@/features/channels/delivery-queries";
 import { safeQuery } from "@/lib/development/safe-query";
 import { FinishSignIn } from "./_finish-sign-in";
@@ -18,25 +19,14 @@ export default async function SignInReturnPage({ searchParams }: { searchParams:
   const airbnb = options.platforms.find((p) => p.channel === "airbnb")?.name ?? "Airbnb";
 
   return (
-    <div className="ch-screen max-w-[640px]">
-      <div className="page-header mb-0">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/channels">Channels</Link> / <span>Sign-in</span>
-          </div>
-          <h1>{ok ? "Finish connecting" : "Sign-in was not finished"}</h1>
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/channels", label: "Channels" }} title={ok ? `Connect ${airbnb}` : `${airbnb} is not connected`} lead={ok ? "You are signed in. Now choose which listing is which villa." : undefined} />
       {ok ? (
         <FinishSignIn state={state} channelId={channelId} channelName={airbnb} />
       ) : (
-        <div className="card card-pad">
-          <p className="text-[14px] text-ink-2 mb-3">
-            {airbnb} did not connect. You may have pressed cancel, or signed in with an account that may not manage the listing. Nothing was
-            changed. Start again and sign in with the account that holds the listing.
-          </p>
-          <Link href="/dashboard/channels" className="btn btn-accent">Back to Channels</Link>
-        </div>
+        <WorkEmpty photo="villa-hillside" title="The sign-in was not finished" actions={<Link href="/dashboard/channels" className="btn btn-primary">Start again</Link>}>
+          {`Perhaps you pressed cancel, or this account may not manage the listing. Nothing has changed. Sign in with the account that holds the listing.`}
+        </WorkEmpty>
       )}
     </div>
   );

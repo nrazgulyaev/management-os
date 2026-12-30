@@ -1,86 +1,42 @@
-import { humanize } from "@/lib/display";
-import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Badge } from "@/components/ui/badge";
-import { listPaymentWebhookEvents } from "@/features/direct-booking/deposits";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { EventRows } from "@/components/payments/event-rows";
 import { requireOrgId } from "@/features/auth/require-org";
+import { listPaymentWebhookEvents } from "@/features/direct-booking/deposits";
 
-export const metadata = { title: "Payment events" };
+export const metadata = { title: "News from payment accounts" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONES: Record<
-  string,
-  "info" | "success" | "warning" | "neutral" | "danger"
-> = {
-  received: "info",
-  processed: "success",
-  ignored: "neutral",
-  failed: "danger",
-};
+const LIMIT = 200;
 
-function fmtDateTime(d: Date | string): string {
-  return new Date(d).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
-}
-
-export default async function WebhooksPage() {
-  const organizationId = await requireOrgId();
-  const rows = await listPaymentWebhookEvents({ limit: 200, organizationId });
+export default async function PaymentNewsPage() {
+  const events = await listPaymentWebhookEvents({ limit: LIMIT, organizationId: await requireOrgId() });
+  const bad = events.filter((e) => e.status === "failed");
   return (
-    <>
-      <div className="page-header" style={{ marginBottom: 0 }}>
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/payments">Payments</Link> / <span>Event links</span>
-          </div>
-          <h1>Payment events</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Events from payment providers. Repeats are skipped by{" "}
-            <code>UNIQUE (provider_key, external_event_id)</code>. Manual payments don&apos;t appear here.
-          </p>
-        </div>
-        <div className="actions">
-          <span className="mono text-[11px] text-ink-3">{rows.length} events</span>
-        </div>
-      </div>
-
-      <div className="card p-0 overflow-hidden mt-[18px]">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">When</th>
-              <th scope="col">Provider</th>
-              <th scope="col">Type</th>
-              <th scope="col">External ID</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <TableEmpty colSpan={5}>No payment events yet.</TableEmpty>
-            ) : (
-              rows.map((e) => (
-                <tr key={e.id}>
-                  <td className="mono text-[11px] text-ink-3 whitespace-nowrap">
-                    {fmtDateTime(e.createdAt)}
-                  </td>
-                  <td className="mono text-[12px]">{e.providerKey}</td>
-                  <td className="text-[12px]">{humanize(e.eventType)}</td>
-                  <td className="mono text-[11px] text-ink-3">{e.externalEventId ?? "—"}</td>
-                  <td>
-                    <Badge tone={STATUS_TONES[e.status] ?? "neutral"}>{humanize(e.status)}</Badge>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/payments", label: "Payments" }} title="News from payment accounts" lead="Each time a guest pays, the account tells us here. The same news never counts twice." />
+      {events.length === 0 ? (
+        <WorkEmpty photo="villa-hillside" title="No news yet">
+          After you connect Xendit or Stripe, every payment and every refund appears here. Payments marked by hand do not.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Worked out", value: `${events.length - bad.length} of ${events.length}`, share: (events.length - bad.length) / events.length, sub: events.length === LIMIT ? `the last ${LIMIT}` : "all news so far" }}
+            rest={[
+              { label: "Changed a payment", value: events.filter((e) => e.status === "processed").length },
+              { label: "Did not work", value: bad.length, sub: bad.length ? "look at them below" : "none", tone: bad.length ? "danger" : undefined },
+            ]}
+          />
+          {bad.length > 0 && (
+            <WorkCard title="Did not work" count={bad.length}>
+              <EventRows events={bad} />
+            </WorkCard>
+          )}
+          <WorkCard title={bad.length ? "The rest" : "All news"} count={events.length < LIMIT ? events.length - bad.length : undefined}>
+            <EventRows events={events.filter((e) => e.status !== "failed")} />
+          </WorkCard>
+        </>
+      )}
+    </div>
   );
 }

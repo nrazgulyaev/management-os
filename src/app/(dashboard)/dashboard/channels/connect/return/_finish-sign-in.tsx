@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
 import { finishChannelSignInAction } from "@/features/channels/delivery-actions";
 import { ListingPicker } from "../../_listing-picker";
 
@@ -16,31 +17,25 @@ export function FinishSignIn({ state, channelId, channelName }: { state: string;
       .catch(() => setDone({ ok: false, error: "That did not work. Reload the page to try again." }));
   }, [state, channelId]);
 
-  if (!done) return <p className="cw-help" role="status">Finishing the sign-in…</p>;
+  if (!done) {
+    return (
+      <p className="case-none" role="status">
+        Finishing the sign-in…
+      </p>
+    );
+  }
   if (!done.ok) {
     return (
-      <div className="card card-pad">
-        <p role="alert" className="text-[14px] text-ink mb-2">{done.error}</p>
-        <p className="text-[13px] text-ink-3 mb-3">
-          A sign-in works for two hours, and only for the company that started it. Check that you are signed in here as the same person.
-        </p>
-        <Link href="/dashboard/channels" className="btn btn-accent">Back to Channels</Link>
-      </div>
+      <WorkEmpty photo="villa-hillside" title="It did not work" actions={<Link href="/dashboard/channels" className="btn btn-primary">Back to channels</Link>}>
+        {done.error} A sign-in works for two hours, and only for the person and the company that started it.
+      </WorkEmpty>
     );
   }
   return (
-    <div className="card card-pad">
-      <p className="text-[14px] text-ink-2 mb-3">
-        Signed in. <strong>{done.villaName}</strong> is in observation: nothing changes on {channelName} until you press Go live.
-      </p>
-      <ListingPicker
-        villaId={done.villaId}
-        villaName={done.villaName}
-        channel="airbnb"
-        channelName={channelName}
-        connect="sign_in"
-        signedInConnectionId={done.connectionId}
-      />
-    </div>
+    <WorkCard title={done.villaName} note={`Nothing changes on ${channelName} until you press Go live`}>
+      <div className="ch-screen">
+        <ListingPicker villaId={done.villaId} villaName={done.villaName} channel="airbnb" channelName={channelName} connect="sign_in" signedInConnectionId={done.connectionId} />
+      </div>
+    </WorkCard>
   );
 }

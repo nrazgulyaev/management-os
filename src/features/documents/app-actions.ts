@@ -37,7 +37,7 @@ async function guard(): Promise<
   | { ok: false; error: string }
 > {
   if (!(await canManageEntity("document"))) {
-    return { ok: false, error: "Not authorised." };
+    return { ok: false, error: "Your role does not change documents." };
   }
   const me = await getCurrentAppUser();
   // TENANCY-FINANCE-DOCS — operator context; org from the session.
@@ -57,7 +57,7 @@ export async function markDocumentSignedAction(input: {
   signed: boolean;
 }): Promise<AppActionResult> {
   const id = uuid.safeParse(input.documentId);
-  if (!id.success) return { ok: false, error: "Invalid document id." };
+  if (!id.success) return { ok: false, error: "This is no longer here. Reload the page." };
   const g = await guard();
   if (!g.ok) return g;
   const db = getDb();
@@ -68,7 +68,7 @@ export async function markDocumentSignedAction(input: {
     .from(documents)
     .where(and(eq(documents.id, id.data), documentOwnedByOrg(g.organizationId)))
     .limit(1);
-  if (!before) return { ok: false, error: "Document not found." };
+  if (!before) return { ok: false, error: "This is no longer here. Reload the page." };
 
   const next = input.signed ? new Date() : null;
   await db
@@ -93,7 +93,7 @@ export async function deleteDocumentAppAction(input: {
   documentId: string;
 }): Promise<AppActionResult> {
   const id = uuid.safeParse(input.documentId);
-  if (!id.success) return { ok: false, error: "Invalid document id." };
+  if (!id.success) return { ok: false, error: "This is no longer here. Reload the page." };
   const g = await guard();
   if (!g.ok) return g;
   const db = getDb();
@@ -104,7 +104,7 @@ export async function deleteDocumentAppAction(input: {
     .from(documents)
     .where(and(eq(documents.id, id.data), documentOwnedByOrg(g.organizationId)))
     .limit(1);
-  if (!before) return { ok: false, error: "Document not found." };
+  if (!before) return { ok: false, error: "This is no longer here. Reload the page." };
   if (await isAgreementFile(db, id.data, g.organizationId)) return { ok: false, error: AGREEMENT_FILE };
 
   await db
@@ -135,7 +135,7 @@ export async function createSignatureRequestAction(
   input: z.infer<typeof createSigSchema>,
 ): Promise<AppActionResult> {
   const parsed = createSigSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Please complete the signer fields." };
+  if (!parsed.success) return { ok: false, error: "Write who signs." };
   const g = await guard();
   if (!g.ok) return g;
   const db = getDb();
@@ -147,7 +147,7 @@ export async function createSignatureRequestAction(
     .from(documents)
     .where(and(eq(documents.id, d.documentId), eq(documents.organizationId, g.organizationId)))
     .limit(1);
-  if (!doc) return { ok: false, error: "Document not found." };
+  if (!doc) return { ok: false, error: "This is no longer here. Reload the page." };
 
   const now = new Date();
   const [row] = await db
@@ -181,7 +181,7 @@ export async function sendSignatureReminderAction(input: {
   requestId: string;
 }): Promise<AppActionResult> {
   const id = uuid.safeParse(input.requestId);
-  if (!id.success) return { ok: false, error: "Invalid request id." };
+  if (!id.success) return { ok: false, error: "This is no longer here. Reload the page." };
   const g = await guard();
   if (!g.ok) return g;
   const db = getDb();
@@ -195,9 +195,9 @@ export async function sendSignatureReminderAction(input: {
       eq(documentSignatureRequests.organizationId, g.organizationId),
     ))
     .limit(1);
-  if (!req) return { ok: false, error: "Signature request not found." };
+  if (!req) return { ok: false, error: "This is no longer here. Reload the page." };
   if (req.status === "signed" || req.status === "countersigned") {
-    return { ok: false, error: "Already signed — no reminder needed." };
+    return { ok: false, error: "It is signed already." };
   }
 
   const now = new Date();
@@ -228,7 +228,7 @@ export async function markCountersignedAction(input: {
   requestId: string;
 }): Promise<AppActionResult> {
   const id = uuid.safeParse(input.requestId);
-  if (!id.success) return { ok: false, error: "Invalid request id." };
+  if (!id.success) return { ok: false, error: "This is no longer here. Reload the page." };
   const g = await guard();
   if (!g.ok) return g;
   const db = getDb();
@@ -242,7 +242,7 @@ export async function markCountersignedAction(input: {
       eq(documentSignatureRequests.organizationId, g.organizationId),
     ))
     .limit(1);
-  if (!req) return { ok: false, error: "Signature request not found." };
+  if (!req) return { ok: false, error: "This is no longer here. Reload the page." };
 
   const now = new Date();
   await db
@@ -293,7 +293,7 @@ export async function addDocumentVersionAction(
   input: z.infer<typeof addVersionSchema>,
 ): Promise<AppActionResult> {
   const parsed = addVersionSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Please complete the version fields." };
+  if (!parsed.success) return { ok: false, error: "Give the version a name." };
   const g = await guard();
   if (!g.ok) return g;
   const db = getDb();
@@ -305,7 +305,7 @@ export async function addDocumentVersionAction(
     .from(documents)
     .where(and(eq(documents.id, d.documentId), eq(documents.organizationId, g.organizationId)))
     .limit(1);
-  if (!doc) return { ok: false, error: "Document not found." };
+  if (!doc) return { ok: false, error: "This is no longer here. Reload the page." };
 
   const [last] = await db
     .select({ versionNo: documentVersions.versionNo })
@@ -375,7 +375,7 @@ export async function createTemplateAction(
   input: z.infer<typeof createTemplateSchema>,
 ): Promise<AppActionResult> {
   const parsed = createTemplateSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Please complete the template fields." };
+  if (!parsed.success) return { ok: false, error: "Give the template a name." };
   const g = await guard();
   if (!g.ok) return g;
   const db = getDb();
@@ -425,7 +425,7 @@ export async function generateFromTemplateAction(
   input: z.infer<typeof generateSchema>,
 ): Promise<AppActionResult> {
   const parsed = generateSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Please complete the generation fields." };
+  if (!parsed.success) return { ok: false, error: "Give the document a name and choose what it is about." };
   const g = await guard();
   if (!g.ok) return g;
   const db = getDb();
@@ -437,7 +437,7 @@ export async function generateFromTemplateAction(
     .from(documentTemplates)
     .where(and(eq(documentTemplates.id, d.templateId), eq(documentTemplates.organizationId, g.organizationId)))
     .limit(1);
-  if (!tpl) return { ok: false, error: "Template not found." };
+  if (!tpl) return { ok: false, error: "This is no longer here. Reload the page." };
 
   const visibility = tpl.defaultVisibility as
     | "internal"

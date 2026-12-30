@@ -9,8 +9,9 @@ export function CopyFieldButton({ label, value }: { label: string; value: string
   return (
     <Button
       type="button"
-      variant="secondary"
-      className="h-11 shrink-0"
+      variant="ghost"
+      size="sm"
+      className="shrink-0"
       aria-label={`Copy ${label}`}
       onClick={async () => {
         try {

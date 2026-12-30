@@ -28,12 +28,12 @@ export async function createDocumentAction(
   _prev: CreateDocumentResult | null,
   formData: FormData,
 ): Promise<CreateDocumentResult> {
-  if (!(await canManageEntity("document"))) return { ok: false, error: "Not authorised." };
+  if (!(await canManageEntity("document"))) return { ok: false, error: "Your role does not change documents." };
   const parsed = createDocumentSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!parsed.success) {
     return {
       ok: false,
-      error: "Please review the form and correct the highlighted fields.",
+      error: "Fill in the name and choose what the document is about.",
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
@@ -76,7 +76,7 @@ async function transition(
   next: "archived" | "active",
   action: "document.archive" | "document.unarchive",
 ): Promise<ActionResult> {
-  if (!(await canManageEntity("document"))) return { ok: false, error: "Not authorised." };
+  if (!(await canManageEntity("document"))) return { ok: false, error: "Your role does not change documents." };
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
   const me = await getCurrentAppUser();
@@ -88,7 +88,7 @@ async function transition(
     .from(documents)
     .where(and(eq(documents.id, id), eq(documents.organizationId, organizationId)))
     .limit(1);
-  if (!before) return { ok: false, error: "Document not found." };
+  if (!before) return { ok: false, error: "This is no longer here. Reload the page." };
   await db
     .update(documents)
     .set({ status: next })
@@ -110,7 +110,7 @@ export async function archiveDocumentAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) return { ok: false, error: "Missing document id." };
+  if (!id.success) return { ok: false, error: "This is no longer here. Reload the page." };
   return transition(id.data, "archived", "document.archive");
 }
 
@@ -119,6 +119,6 @@ export async function unarchiveDocumentAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) return { ok: false, error: "Missing document id." };
+  if (!id.success) return { ok: false, error: "This is no longer here. Reload the page." };
   return transition(id.data, "active", "document.unarchive");
 }

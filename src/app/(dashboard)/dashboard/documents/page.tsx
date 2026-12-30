@@ -1,108 +1,69 @@
-import { SourceBadge } from "@/components/ui/source-badge";
 import { DbStatusNotice } from "@/components/admin/db-status";
+import { FigureStrip, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 import { DocumentAddButton } from "@/components/documents/document-add-button";
-import { isDbConfigured } from "@/lib/env";
-import {
-  listDocsForApp,
-  listTemplates,
-  getDocCategoryCounts,
-} from "@/features/documents/app-services";
 import { DocumentsApp } from "@/components/documents/documents-app";
+import { TemplateButtons } from "@/components/documents/template-buttons";
+import { waitsForSign } from "@/components/documents/words";
+import { listDocsForApp, listTemplates } from "@/features/documents/app-services";
+import { listDocumentPlaces } from "@/features/documents/places";
 import { getAiKnowledgeData } from "./ai-knowledge-queries";
-import { AiKnowledgePanel } from "./ai-knowledge-panel";
 
 export const metadata = { title: "Documents" };
 export const dynamic = "force-dynamic";
 
-export default async function DocumentsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ doc?: string }>;
-}) {
-  const [{ doc: initialDocId }, docs, templates, counts, aiKnowledge] =
-    await Promise.all([
-      searchParams,
-      listDocsForApp(),
-      listTemplates(),
-      getDocCategoryCounts(),
-      getAiKnowledgeData().catch(() => ({
-        envReady: false,
-        agents: [],
-        assignments: [],
-      })),
-    ]);
-  const source = isDbConfigured() ? "db" : "mock";
-
-  // Org-visible agents for the "Feed to AI agent" controls (upload form
-  // + preview pane). Hidden while ingestion is paused so the select
-  // never becomes a dead control.
-  const agentOptions = aiKnowledge.envReady
-    ? aiKnowledge.agents.map(({ id, displayName }) => ({ id, displayName }))
-    : [];
+export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ doc?: string }> }) {
+  const [{ doc }, rows, templates, places, ai] = await Promise.all([
+    searchParams,
+    listDocsForApp(),
+    listTemplates(),
+    listDocumentPlaces(),
+    getAiKnowledgeData().catch(() => ({ envReady: false, agents: [], assignments: [] })),
+  ]);
+  const names = new Map(Object.values(places).flatMap((list) => list.map((p) => [p.id, p.label] as const)));
+  const docs = rows.map((d) => ({ ...d, place: names.get(d.entityId) ?? null }));
   const active = docs.filter((d) => d.status === "active");
-  const expired = active.filter((d) => d.expired).length;
-  const expiringSoon = active.filter((d) => d.expiringSoon).length;
-  const awaitingSig = active.filter(
-    (d) =>
-      d.signatureStatus &&
-      d.signatureStatus !== "signed" &&
-      d.signatureStatus !== "countersigned" &&
-      d.signatureStatus !== "declined" &&
-      d.signatureStatus !== "cancelled",
-  ).length;
-  const renewalCount = expired + expiringSoon;
+  const [gone, soon, sign] = [active.filter((d) => d.expired).length, active.filter((d) => d.expiringSoon).length, active.filter(waitsForSign).length];
+  const readers = ai.agents.map((a) => ({ id: a.id, name: a.displayName }));
+  // While reading is paused, the choice of an assistant would do nothing.
+  const add = <DocumentAddButton places={places} agents={ai.envReady ? readers : []} />;
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="mono text-[10.5px] uppercase tracking-wide text-ink-tertiary">
-              workspace / documents
-            </p>
-            <h1 className="mt-1.5 text-display text-[30px] font-normal leading-tight text-ink">
-              Documents
-              {renewalCount > 0 && (
-                <span className="italic font-normal text-terra">
-                  {" "}
-                  · {renewalCount} expiring soon
-                </span>
-              )}
-            </h1>
-            <p className="mt-1 text-sm text-ink-tertiary">
-              {counts.all} docs · {expired} expired · {expiringSoon} expiring
-              &lt; 30d · {awaitingSig} awaiting signature ·{" "}
-              {counts.aiKnowledge} in AI knowledge
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <SourceBadge source={source} />
-            <DocumentAddButton agents={agentOptions} />
-          </div>
-        </div>
-      </header>
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard", label: "Home" }}
+        title="Documents"
+        lead="Agreements, permits, insurance and papers of the villas. We say in advance which of them run out."
+        actions={
+          <>
+            <TemplateButtons templates={templates} places={places} />
+            {docs.length > 0 && add}
+          </>
+        }
+      />
       <DbStatusNotice />
-
-      <DocumentsApp
-        docs={docs}
-        templates={templates}
-        counts={counts}
-        initialDocId={initialDocId ?? null}
-      />
-
-      <AiKnowledgePanel
-        docs={active.map((d) => ({
-          id: d.id,
-          title: d.title,
-          documentType: d.documentType,
-          fileName: d.fileName,
-          mimeType: d.mimeType,
-          hasFile: d.hasFile,
-        }))}
-        agents={aiKnowledge.agents}
-        assignments={aiKnowledge.assignments}
-        envReady={aiKnowledge.envReady}
-      />
+      {docs.length === 0 ? (
+        <WorkEmpty photo="villa-hillside" title="No documents yet" actions={add}>
+          Write down the first agreement or permit. When its date comes close, you see it here and on the home page.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "In order", value: `${active.length - gone - soon} of ${active.length}`, share: active.length ? (active.length - gone - soon) / active.length : 0, sub: gone + soon ? "the rest need new dates" : "nothing runs out this month" }}
+            rest={[
+              { label: "Ran out", value: gone, sub: gone ? "renew them now" : "none", tone: gone ? "danger" : undefined },
+              { label: "Run out within 30 days", value: soon, tone: soon ? "warn" : undefined },
+              { label: "Wait for a signature", value: sign, tone: sign ? "warn" : undefined },
+            ]}
+          />
+          <DocumentsApp
+            docs={docs}
+            readers={readers}
+            readings={ai.assignments.map((a) => ({ documentId: a.documentId, agentId: a.agentId, agentName: a.agentName, whole: a.mode === "file", state: a.processingStatus, error: a.processingError }))}
+            canRead={ai.envReady}
+            initialDocId={docs.some((d) => d.id === doc) ? doc! : null}
+          />
+        </>
+      )}
     </div>
   );
 }

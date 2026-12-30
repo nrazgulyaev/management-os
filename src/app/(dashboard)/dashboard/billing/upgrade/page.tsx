@@ -5,7 +5,7 @@
 import type { Metadata } from "next";
 import { UpgradeView, type UpgradeSearchParams } from "./upgrade-view";
 
-export const metadata: Metadata = { title: "Upgrade plan · Billing" };
+export const metadata: Metadata = { title: "Plans" };
 export const dynamic = "force-dynamic";
 
 export default async function UpgradePage({

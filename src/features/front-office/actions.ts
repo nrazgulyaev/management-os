@@ -119,7 +119,7 @@ export async function createCheckinCheckoutRequestAction(
       villaId: parsed.data.villaId ?? null,
       requestType: parsed.data.requestType,
       requestedTime: parsed.data.requestedTime
-        ? new Date(parsed.data.requestedTime)
+        ? new Date(/T\d{2}:\d{2}$/.test(parsed.data.requestedTime) ? `${parsed.data.requestedTime}:00+08:00` : parsed.data.requestedTime) // typed in Bali time
         : null,
       status: "requested",
       feeAmountMinor: parsed.data.feeAmountMinor ?? null,
@@ -179,7 +179,7 @@ export async function reviewCheckinCheckoutRequestAction(
   if (!canTransitionRequestStatus(before.status, parsed.data.decision)) {
     return {
       ok: false,
-      error: `Cannot transition from ${before.status} to ${parsed.data.decision}.`,
+      error: "Somebody has already answered this request. Reload the page.",
     };
   }
 

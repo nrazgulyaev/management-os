@@ -1,242 +1,106 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
-import { DbStatusNotice } from "@/components/admin/db-status";
+import { FigureStrip, StateDot, VillaThumb, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { LinksHead } from "@/components/guest-stays/links-head";
+import { guestOf, linkState, opened, stayOf } from "@/components/guest-stays/words";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { countOpenHighSeverityEvents } from "@/features/guest-stays/security";
 import { listGuestStayTokens } from "@/features/guest-stays/services";
-import {
-  listSecurityEvents,
-  countOpenHighSeverityEvents,
-  type SecurityEventSeverity,
-} from "@/features/guest-stays/security";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { baliDate, stayDay } from "@/lib/stay-dates";
 
-export const metadata = { title: "Guest stays" };
+export const metadata = { title: "Guest links" };
 export const dynamic = "force-dynamic";
 
-const TOKEN_TONE: Record<
-  string,
-  "neutral" | "success" | "danger" | "warning" | "info"
-> = {
-  active: "success",
-  revoked: "danger",
-  expired: "warning",
-  completed: "neutral",
-  pending: "info",
-};
+const LIMIT = 300;
+const SHOW = { "": "Working", ended: "Ended", cancelled: "Cancelled" } as const;
+type Show = keyof typeof SHOW;
 
-const SEVERITY_TONES: Record<
-  SecurityEventSeverity,
-  "neutral" | "info" | "warning" | "danger"
-> = {
-  low: "neutral",
-  medium: "info",
-  high: "warning",
-  critical: "danger",
-};
-
-function fmtDateTime(iso: string | Date | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
-}
-
-function truncateJson(s: string): string {
-  return s.length <= 70 ? s : s.slice(0, 70) + "…";
-}
-
-export default async function GuestStaysHub() {
-  const [recent, active, revoked, securityEvents, highAlerts] = await Promise.all([
-    listGuestStayTokens({ limit: 40 }),
-    listGuestStayTokens({ status: "active", limit: 200 }),
-    listGuestStayTokens({ status: "revoked", limit: 200 }),
-    listSecurityEvents({ limit: 200 }),
-    countOpenHighSeverityEvents(24),
-  ]);
-
-  const villaCount = new Set(active.map((t) => t.villaCode).filter(Boolean)).size;
-  const portalAccesses = active.reduce((s, t) => s + (t.accessCount ?? 0), 0);
-  const since24 = Date.now() - 24 * 60 * 60 * 1000;
-  const events24h = securityEvents.filter(
-    (e) => new Date(e.createdAt).getTime() >= since24,
-  ).length;
-  const recentEvents = securityEvents.slice(0, 12);
+export default async function GuestLinksPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+  const asked = (await searchParams).show ?? "";
+  const show: Show = asked in SHOW ? (asked as Show) : "";
+  const ctx = await getCurrentUserContext();
+  const safety = hasPermission(ctx, "guest_stay_security.read");
+  const [all, alarms] = await Promise.all([listGuestStayTokens({ limit: LIMIT }), safety ? countOpenHighSeverityEvents(24).catch(() => 0) : 0]);
+  const today = baliDate();
+  const working = all.filter((t) => t.works);
+  const used = working.filter((t) => t.accessCount > 0).length;
+  const waiting = working.filter((t) => t.accessCount === 0 && t.checkIn !== null && t.checkIn >= today).length;
+  const rows =
+    show === "cancelled"
+      ? all.filter((t) => t.status === "revoked")
+      : show === "ended"
+        ? all.filter((t) => !t.works && t.status !== "revoked")
+        : [...working].sort((a, b) => (a.checkIn ?? "").localeCompare(b.checkIn ?? ""));
+  const photos = await getVillaHeroUrls([...new Set(rows.flatMap((t) => t.villaId ?? []))]).catch(() => ({}) as Record<string, string>);
 
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Dashboard</Link> / <span>Guest stays</span>
-          </div>
-          <h1>Guest stays</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            {active.length} active token{active.length === 1 ? "" : "s"} ·{" "}
-            {villaCount} villa{villaCount === 1 ? "" : "s"}. One signed token per
-            booking — verifies via 6-digit code, reveals door + Wi-Fi on tap,
-            never a raw booking ID in a public URL.
-          </p>
-        </div>
-        <div className="actions">
-          <Link
-            href="/dashboard/guest-stays/security/events"
-            className="btn btn-secondary btn-sm"
+    <div className="work">
+      <LinksHead on="/dashboard/guest-stays" title="Guest links" lead="Every guest gets a personal link to the villa guide, the chat and the door code. You make it on the booking page." safety={safety} />
+      {all.length === 0 ? (
+        <WorkEmpty
+          photo="villa-pool"
+          title="No links yet"
+          actions={
+            <Link className="btn btn-primary" href="/dashboard/bookings">
+              Open bookings
+            </Link>
+          }
+        >
+          Open a booking and make a link for the guest. It appears here, and you see when the guest opens it.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Guests use their link", value: `${used} of ${working.length}`, share: working.length ? used / working.length : 0, sub: working.length === 0 ? "No link works right now" : "among the links that work now" }}
+            rest={[
+              { label: "Arrive soon, not opened", value: waiting, sub: waiting ? "remind them before arrival" : "everybody has seen it", tone: waiting ? "warn" : undefined },
+              { label: "Opened altogether", value: working.reduce((n, t) => n + t.accessCount, 0), sub: "times, links that work now" },
+              ...(safety ? [{ label: "Safety warnings", value: alarms, sub: "in the last 24 hours", tone: alarms ? ("danger" as const) : undefined }] : []),
+            ]}
+          />
+          <WorkCard
+            title="Links"
+            count={all.length < LIMIT ? rows.length : undefined}
+            aside={
+              <nav className="work-seg" aria-label="Which links">
+                {(Object.keys(SHOW) as Show[]).map((k) => (
+                  <Link key={k} href={k ? `?show=${k}` : "?"} scroll={false} aria-current={k === show ? "page" : undefined}>
+                    {SHOW[k]}
+                  </Link>
+                ))}
+              </nav>
+            }
           >
-            Security events
-          </Link>
-          <Link
-            href="/dashboard/guest-stays/tokens"
-            className="btn btn-accent btn-sm"
-          >
-            Manage tokens
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mb-[18px]">
-        <Kpi
-          label="Active tokens"
-          value={String(active.length)}
-          sub={`across ${villaCount} villa${villaCount === 1 ? "" : "s"}`}
-          tone={active.length > 0 ? "success" : undefined}
-        />
-        <Kpi label="Revoked" value={String(revoked.length)} sub="all-time" />
-        <Kpi
-          label="Portal accesses"
-          value={String(portalAccesses)}
-          sub="guest opens · active tokens"
-        />
-        <Kpi label="Security events · 24h" value={String(events24h)} sub="full log" />
-        <Kpi
-          label="High-severity"
-          value={String(highAlerts)}
-          sub={highAlerts > 0 ? "needs review · 24h" : "all clear · 24h"}
-          tone={highAlerts > 0 ? "accent" : undefined}
-        />
-      </div>
-
-      <DbStatusNotice />
-
-      {/* Active tokens */}
-      <h2 className="display text-[22px] font-normal mt-2 mb-3.5" id="tokens">
-        Tokens · recent
-      </h2>
-      <div className="card p-0 overflow-hidden mb-[18px]">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Token</th>
-              <th scope="col">Booking</th>
-              <th scope="col">Guest</th>
-              <th scope="col">Villa</th>
-              <th scope="col">Project</th>
-              <th scope="col">Accesses</th>
-              <th scope="col">Status</th>
-              <th scope="col" />
-            </tr>
-          </thead>
-          <tbody>
-            {recent.length === 0 ? (
-              <TableEmpty colSpan={8}>No tokens issued yet. Issue one from a booking.</TableEmpty>
+            {rows.length === 0 ? (
+              <p className="case-none">{show === "cancelled" ? "Nobody cancelled a link." : show === "ended" ? "No link has ended yet." : "No link works right now."}</p>
             ) : (
-              recent.map((t) => (
-                <tr key={t.id}>
-                  <td className="mono text-[11px] text-ink-3">{t.tokenPrefix}…</td>
-                  <td className="mono text-[11px]">{t.bookingCode ?? "—"}</td>
-                  <td>{t.issuedToEmail ?? t.issuedToPhone ?? "—"}</td>
-                  <td className="mono">{t.villaCode ?? "—"}</td>
-                  <td className="text-[12px] text-ink-3">{t.projectName ?? "—"}</td>
-                  <td className="text-[12px] text-ink-3">
-                    {t.accessCount}
-                    {t.lastAccessedAt ? ` · ${fmtDateTime(t.lastAccessedAt)}` : ""}
-                  </td>
-                  <td>
-                    <Badge tone={TOKEN_TONE[t.status] ?? "neutral"}>{humanize(t.status)}</Badge>
-                  </td>
-                  <td className="text-right">
-                    <Link
-                      href={`/dashboard/guest-stays/tokens/${t.id}`}
-                      className="text-xs text-ink-secondary hover:text-terra"
-                    >
-                      Open
-                    </Link>
-                  </td>
-                </tr>
-              ))
+              <ul className="stays alarms offers">
+                {rows.map((t) => {
+                  const state = linkState(t);
+                  const to = t.issuedToEmail ?? t.issuedToPhone;
+                  return (
+                    <li key={t.id}>
+                      <VillaThumb url={t.villaId ? photos[t.villaId] : undefined} code={t.villaCode} />
+                      <div className="who">
+                        <Link href={`/dashboard/guest-stays/tokens/${t.id}`}>{guestOf(t)}</Link>
+                        <small>{stayOf(t)}</small>
+                      </div>
+                      <div className="said">
+                        {opened(t)}
+                        <small>{to ? `For ${to}` : "No email or phone, give the code in person"}</small>
+                      </div>
+                      <StateDot tone={state.tone}>{state.label}</StateDot>
+                      <span className="acts at">
+                        {t.works ? "Until" : "Ended"} {stayDay((t.revokedAt ?? t.expiresAt).slice(0, 10))}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Security events */}
-      <h2 className="display text-[22px] font-normal mt-8 mb-3.5" id="security">
-        Security events · <em>recent</em>
-      </h2>
-      <div className="card p-0 overflow-hidden">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">When</th>
-              <th scope="col">Type</th>
-              <th scope="col">Severity</th>
-              <th scope="col">Token</th>
-              <th scope="col">IP hash</th>
-              <th scope="col">Detail</th>
-            </tr>
-          </thead>
-          <tbody>
-            {recentEvents.length === 0 ? (
-              <TableEmpty colSpan={6}>No security events logged. Verifications, rate limits and
-                  lock / Wi-Fi reveals all surface here.</TableEmpty>
-            ) : (
-              recentEvents.map((e) => (
-                <tr key={e.id}>
-                  <td className="mono text-[11px] text-ink-3 whitespace-nowrap">
-                    {fmtDateTime(e.createdAt)}
-                  </td>
-                  <td className="mono text-[12px]">{humanize(e.eventType)}</td>
-                  <td>
-                    <Badge tone={SEVERITY_TONES[e.severity as SecurityEventSeverity] ?? "neutral"}>
-                      {humanize(e.severity)}
-                    </Badge>
-                  </td>
-                  <td className="mono text-[11px] text-ink-3">
-                    {e.tokenPrefix ? `${e.tokenPrefix}…` : "—"}
-                  </td>
-                  <td className="mono text-[11px] text-ink-3">{e.ipHash ?? "—"}</td>
-                  <td className="text-[12px] text-ink-3">
-                    {e.metadata ? truncateJson(JSON.stringify(e.metadata)) : "—"}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Related surfaces */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-8">
-        {[
-          { href: "/dashboard/guest-stays/tokens", title: "Tokens", detail: `${active.length} active` },
-          { href: "/dashboard/villa-guides/sections", title: "Villa guides", detail: "Check-in, rules, amenities" },
-          { href: "/dashboard/guest-services", title: "Guest services", detail: "Catalog, orders, finance bridge" },
-          { href: "/dashboard/guest-stays/security/verifications", title: "Verifications", detail: "6-digit code log" },
-        ].map((c) => (
-          <Link
-            key={c.href}
-            href={c.href}
-            className="card p-4 block hover:border-line-strong transition-colors"
-          >
-            <div className="text-ink font-medium text-[14px]">{c.title}</div>
-            <div className="text-[12px] text-ink-3 mt-1">{c.detail}</div>
-          </Link>
-        ))}
-      </div>
-    </>
+          </WorkCard>
+        </>
+      )}
+    </div>
   );
 }

@@ -43,8 +43,8 @@ export function CalendarFeedForm({
   return (
     <form action={dispatch}>
       <FormShell
-        title="Add a calendar feed"
-        description="iCal/ICS URL from Airbnb, Booking.com, Vrbo, or any external calendar."
+        title="The calendar"
+        description="On Airbnb: Calendar, Availability, Connect to another website. On Booking.com: Rates and availability, Sync calendars."
         footer={
           <>
             {onCancel ? (
@@ -54,7 +54,7 @@ export function CalendarFeedForm({
             ) : (
               <Button asChild variant="ghost"><Link href={cancelHref}>Cancel</Link></Button>
             )}
-            <SubmitButton>Add feed</SubmitButton>
+            <SubmitButton>Add the link</SubmitButton>
           </>
         }
       >
@@ -63,45 +63,45 @@ export function CalendarFeedForm({
             {state.error}
           </div>
         )}
-        <Field label="Feed name" required error={errs.feedName?.[0]}>
+        <Field label="Name" required error={errs.feedName?.[0]}>
           <input
             name="feedName"
             required
             className={inputCls}
-            placeholder="Airbnb · EV-S5"
+            placeholder="Airbnb, Villa Laut"
           />
         </Field>
         <Field label="Villa" required error={errs.villaId?.[0]}>
           <select name="villaId" defaultValue="" required className={selectCls}>
-            <option value="" disabled>Pick a villa</option>
+            <option value="" disabled>Choose the villa</option>
             {villas.map((v) => (
               <option key={v.id} value={v.id}>{v.label}</option>
             ))}
           </select>
         </Field>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Channel">
+          <Field label="Platform">
             <select name="bookingChannelId" defaultValue="" className={selectCls}>
-              <option value="">— None</option>
+              <option value="">Another one</option>
               {channels.map((c) => (
                 <option key={c.id} value={c.id}>{c.label}</option>
               ))}
             </select>
           </Field>
-          <Field label="Feed type">
+          <Field label="Kind of calendar">
             <select name="feedType" defaultValue="ical" className={selectCls}>
-              <option value="ical">iCal (generic)</option>
-              <option value="airbnb_ical">Airbnb iCal</option>
-              <option value="booking_ical">Booking.com iCal</option>
-              <option value="vrbo_ical">Vrbo iCal</option>
-              <option value="manual_ics">Manual ICS</option>
+              <option value="ical">Usual calendar</option>
+              <option value="airbnb_ical">From Airbnb</option>
+              <option value="booking_ical">From Booking.com</option>
+              <option value="vrbo_ical">From Vrbo</option>
+              <option value="manual_ics">A file kept by hand</option>
             </select>
           </Field>
         </div>
         <Field
-          label="Feed URL"
+          label="Address of the calendar"
           required
-          hint="https://… — secrets are never displayed to owners or guests."
+          hint="It starts with https. Owners and guests never see it."
           error={errs.feedUrl?.[0]}
         >
           <input
@@ -112,7 +112,7 @@ export function CalendarFeedForm({
             placeholder="https://www.airbnb.com/calendar/ical/123456.ics?s=..."
           />
         </Field>
-        <Field label="Sync interval (minutes)">
+        <Field label="Read it every, minutes">
           <input
             type="number"
             min={5}

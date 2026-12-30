@@ -10,8 +10,8 @@ export function CheckinCheckoutRequestAddButton({
   return (
     <ModalFirstAddButton
       label="New request"
-      modalTitle="New check-in / check-out request"
-      modalDescription="Log an early check-in, late check-out, expected-checkout update, or early-checkout notice."
+      modalTitle="New request"
+      modalDescription="The guest wants to come earlier or leave later."
       formComponent={CheckinCheckoutRequestForm}
       formProps={{ bookings }}
     />

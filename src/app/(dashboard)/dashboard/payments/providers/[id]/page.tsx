@@ -1,181 +1,72 @@
-import { humanize, showDate } from "@/lib/display";
-import Link from "next/link";
-import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
-import { ArrowLeft } from "lucide-react";
-import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { getDb } from "@/lib/db/client";
-import { requireOrgId } from "@/features/auth/require-org";
-import { paymentProcessorConnections } from "@/lib/db/schema/payment-processors";
+import { notFound } from "next/navigation";
+import { CopyFieldButton } from "@/components/villas/copy-field-button";
+import { FigureStrip, StateDot, WorkCard, WorkHead } from "@/components/dashboard/work-page";
+import { moment } from "@/components/integrations/calendar-link-rows";
 import { PaymentConnectionActions } from "@/components/payments/connection-actions-buttons";
+import { ACCOUNT_STATE, provider } from "@/components/payments/words";
+import { requireOrgId } from "@/features/auth/require-org";
+import { getDb } from "@/lib/db/client";
+import { paymentProcessorConnections } from "@/lib/db/schema/payment-processors";
+import { formatMoneyMinor } from "@/lib/money";
+import { linkOrigin } from "@/lib/platform-hosts";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { baliDate, stayDay } from "@/lib/stay-dates";
 
-export const metadata = { title: "Payment processor connection" };
+export const metadata = { title: "Payment account" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONE: Record<string, "ok" | "danger" | "warn" | "soft"> =
-  {
-    active: "ok",
-    error: "danger",
-    pending: "warn",
-    paused: "warn",
-    dry_run: "warn",
-    archived: "soft",
-  };
-
-export default async function PaymentConnectionDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function PaymentAccountPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
   const db = getDb();
-  if (!db) {
-    return <p className="p-6">Database not configured.</p>;
-  }
-  // Org-scoped read — a connection id from another tenant 404s.
-  let orgId: string;
-  try {
-    orgId = await requireOrgId();
-  } catch {
-    notFound();
-  }
+  if (!db) notFound();
+  // Only an account of this company: an id from another one is not found.
+  const orgId = await requireOrgId();
   const [conn] = await db
     .select()
     .from(paymentProcessorConnections)
-    .where(
-      and(
-        eq(paymentProcessorConnections.id, id),
-        eq(paymentProcessorConnections.organizationId, orgId),
-      ),
-    )
+    .where(and(eq(paymentProcessorConnections.id, id), eq(paymentProcessorConnections.organizationId, orgId)))
     .limit(1);
   if (!conn) notFound();
 
-  // Xendit has a dedicated top-level route (per-org callback-token
-  // verification); the others share the /payments/<provider> envelope.
-  const webhookUrl =
-    conn.provider === "xendit"
-      ? "/api/webhooks/xendit"
-      : `/api/webhooks/payments/${conn.provider}`;
+  const state = ACCOUNT_STATE[conn.status] ?? ACCOUNT_STATE.pending!;
+  const name = provider(conn.provider);
+  // Xendit has its own address; the others share one shape.
+  const path = conn.provider === "xendit" ? "/api/webhooks/xendit" : `/api/webhooks/payments/${conn.provider}`;
+  const address = `${linkOrigin("management")}${path}`;
+  const currency = conn.provider === "xendit" ? "IDR" : conn.supportedCurrencies.length === 1 ? conn.supportedCurrencies[0]! : null;
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/payments">Payments</Link> /{" "}
-            <Link href="/dashboard/payments/providers">Providers</Link> /{" "}
-            <span>{conn.accountName ?? conn.externalAccountId}</span>
-          </div>
-          <h1>{conn.accountName ?? conn.externalAccountId}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Per-connection diagnostics + manual triggers.
-          </p>
-        </div>
-        <div className="actions">
-          <Link
-            href="/dashboard/payments/providers"
-            className="btn btn-secondary btn-sm"
-          >
-            <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
-            All providers
-          </Link>
-        </div>
-      </div>
-
-      <div>
-        <h2 className="section-title">Status</h2>
-        <Card padding="default">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-            <Kpi
-              label="Status"
-              value={
-                <HandoffBadge tone={STATUS_TONE[conn.status] ?? "soft"}>
-                  {humanize(conn.status)}
-                </HandoffBadge>
-              }
-            />
-            <Kpi
-              label="Mode"
-              value={
-                <HandoffBadge tone={conn.mode === "live" ? "ok" : "soft"}>
-                  {humanize(conn.mode)}
-                </HandoffBadge>
-              }
-            />
-            <Kpi
-              label="External account"
-              value={
-                <span className="font-mono text-xs">
-                  {conn.externalAccountId}
-                </span>
-              }
-            />
-            <Kpi
-              label="Connected"
-              value={
-                <span className="text-sm">
-                  {conn.connectedAt
-                    ? showDate(conn.connectedAt)
-                    : "—"}
-                </span>
-              }
-            />
-          </div>
-          <PaymentConnectionActions
-            connectionId={conn.id}
-            status={conn.status}
-          />
-        </Card>
-      </div>
-
-      <div>
-        <h2 className="section-title">Incoming messages</h2>
-        <Card padding="default">
-          <p className="text-[13px] text-ink-3 mb-4 max-w-[680px]">
-            {conn.provider === "xendit"
-              ? "Copy this address into Xendit (Settings → Developers → Webhooks → Invoices), so that payments are confirmed here."
-              : "Copy this URL to the provider's dashboard so they can POST events to us. Signing secret you entered during setup is what verifies inbound events."}
-          </p>
-          <div className="rounded border border-line-soft bg-canvas/30 p-4">
-            <div className="text-[10px] uppercase tracking-widest text-ink-tertiary mb-2">
-              Address for payment events
-            </div>
-            <code className="font-mono text-xs">{webhookUrl}</code>
-            <p className="text-xs text-ink-tertiary mt-2">
-              Prefix with your dashboard origin (e.g.{" "}
-              <code>https://your-domain.com{webhookUrl}</code>) when pasting
-              into the provider console.
-            </p>
-          </div>
-        </Card>
-      </div>
-
-      <div>
-        <h2 className="section-title">Volume</h2>
-        <Card padding="default">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Kpi
-              label="Total payments processed"
-              value={
-                <span className="text-sm tabular-nums">
-                  {conn.totalPaymentsProcessed.toLocaleString()}
-                </span>
-              }
-            />
-            <Kpi
-              label="Total volume (minor)"
-              value={
-                <span className="text-sm tabular-nums font-mono">
-                  {conn.totalVolumeMinor.toString()}
-                </span>
-              }
-            />
-          </div>
-        </Card>
-      </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/payments", label: "Payments" }} title={conn.accountName ?? name} lead={`${name}, ${conn.mode === "live" ? "real money" : "test payments only"}.`} actions={<PaymentConnectionActions connectionId={conn.id} status={conn.status} />} />
+      <FigureStrip
+        lead={{ label: "Payments", value: conn.totalPaymentsProcessed, sub: conn.lastEventAt ? `the last news ${moment(conn.lastEventAt.toISOString())}` : "none yet" }}
+        rest={[
+          { label: "The account", value: state.label, tone: state.tone === "danger" ? "danger" : undefined },
+          ...(currency && conn.totalPaymentsProcessed > 0 ? [{ label: "Money received", value: formatMoneyMinor(conn.totalVolumeMinor, currency) }] : []),
+          { label: "Connected", value: conn.connectedAt ? stayDay(baliDate(conn.connectedAt)) : "Not yet", sub: `Number ${conn.externalAccountId}` },
+        ]}
+      />
+      {conn.provider !== "manual" && (
+        <WorkCard title="Tell the account where to write" note="Without this step we do not learn that a guest has paid">
+          <ul className="stays launch">
+            <li>
+              <div className="who">
+                <b>Our address</b>
+              </div>
+              <div className="said">
+                {address}
+                <small>{conn.provider === "xendit" ? "In Xendit: Settings, Developers, Webhooks, Invoices." : `Paste it on the ${name} site, where it asks for a webhook address.`}</small>
+              </div>
+              <StateDot tone={conn.lastEventAt ? "ok" : "warn"}>{conn.lastEventAt ? "News comes" : "No news yet"}</StateDot>
+              <div className="acts">
+                <CopyFieldButton label="the address" value={address} />
+              </div>
+            </li>
+          </ul>
+        </WorkCard>
+      )}
     </div>
   );
 }

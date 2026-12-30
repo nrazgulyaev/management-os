@@ -1,18 +1,11 @@
 "use client";
 
-import { humanize } from "@/lib/display";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  loadOwnerThreadForMgmtAction,
-  generateOwnerReplyDraftAction,
-  postMgmtThreadReplyAction,
-  setOwnerThreadStatusAction,
-} from "@/features/owner-portal/mgmt-thread-actions";
-import type {
-  MgmtOwnerThreadDetail,
-  MgmtOwnerThreadMessage,
-} from "@/features/owner-portal/mgmt-threads";
+import { StateDot, type Tone } from "@/components/dashboard/work-page";
+import { Problem } from "@/components/finance/finance-form";
+import { generateOwnerReplyDraftAction, loadOwnerThreadForMgmtAction, postMgmtThreadReplyAction, setOwnerThreadStatusAction } from "@/features/owner-portal/mgmt-thread-actions";
+import type { MgmtOwnerThreadDetail } from "@/features/owner-portal/mgmt-threads";
 
 export interface OwnerThreadRow {
   id: string;
@@ -24,317 +17,212 @@ export interface OwnerThreadRow {
   unreadCount: number;
   lastMessageAt: string;
   lastActorKind: string | null;
-  preview: string | null;
-  messageCount: number;
 }
 
-type Filter = "all" | "open" | "needs_reply";
-
-const KIND_LABEL: Record<string, string> = {
+const ABOUT: Record<string, string> = {
   general: "General",
-  dispute: "Dispute",
-  personal_stay_request: "Personal stay",
-  maintenance_question: "Maintenance",
-  tax_question: "Tax / statement",
-  onboarding: "Onboarding",
-  offboarding: "Offboarding",
-  other: "Other",
+  dispute: "Does not agree with a statement",
+  personal_stay_request: "Own stay",
+  maintenance_question: "Repairs",
+  tax_question: "Taxes and statements",
+  onboarding: "Starting with us",
+  offboarding: "Leaving us",
+  other: "Something else",
 };
 
-function fmtTime(iso: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  // Fixed zone: server (UTC) and browser must render the same string or
-  // React reports hydration error #418. Operations run on Bali time.
-  return d.toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Makassar",
-  });
-}
+const STATUS: Record<string, { label: string; tone: Tone }> = {
+  open: { label: "Open", tone: "quiet" },
+  resolved: { label: "Answered", tone: "ok" },
+  escalated: { label: "With the manager", tone: "warn" },
+  archived: { label: "Put away", tone: "quiet" },
+};
 
-function msgClass(m: MgmtOwnerThreadMessage): string {
-  if (m.actorKind === "system") return "";
-  if (m.actorKind === "mgmt_staff") return "ct-msg ct-staff";
-  if (m.actorKind === "concierge_agent") return "ct-msg ct-agent";
-  // owner inbound
-  return "ct-msg ct-guest";
-}
+const SHOW = { wait: "Wait", all: "All" } as const;
 
-export function OwnerThreadsWorkspace({ threads }: { threads: OwnerThreadRow[] }) {
+// Fixed zone: the server and the browser must write the same text.
+const at = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Makassar" });
+const waits = (t: OwnerThreadRow) => t.status !== "archived" && t.status !== "resolved" && (t.lastActorKind === "owner" || t.unreadCount > 0);
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+export function OwnerThreadsWorkspace({ threads, canDraft }: { threads: OwnerThreadRow[]; canDraft: boolean }) {
   const router = useRouter();
-  const [filter, setFilter] = React.useState<Filter>("all");
-  const [activeId, setActiveId] = React.useState<string | null>(
-    threads[0]?.id ?? null,
-  );
-  const [detail, setDetail] = React.useState<MgmtOwnerThreadDetail | null>(null);
-  const [loading, setLoading] = React.useState(false);
+  const waiting = threads.filter(waits);
+  const [show, setShow] = React.useState<keyof typeof SHOW>(waiting.length > 0 ? "wait" : "all");
+  const [openId, setOpenId] = React.useState((waiting[0] ?? threads[0])!.id);
+  const [letter, setLetter] = React.useState<MgmtOwnerThreadDetail | null>(null);
+  const [text, setText] = React.useState("");
+  const [byAi, setByAi] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [draft, setDraft] = React.useState("");
-  const [sending, setSending] = React.useState(false);
-  const [generating, setGenerating] = React.useState(false);
-  const [updatingStatus, setUpdatingStatus] = React.useState(false);
-  const streamRef = React.useRef<HTMLDivElement>(null);
-
-  const active = threads.find((t) => t.id === activeId) ?? null;
-
-  const filtered = threads.filter((t) => {
-    if (filter === "open") return t.status === "open";
-    if (filter === "needs_reply")
-      return t.lastActorKind === "owner" || t.unreadCount > 0;
-    return true;
-  });
-
-  const load = React.useCallback(async (id: string) => {
-    setLoading(true);
-    setError(null);
-    const res = await loadOwnerThreadForMgmtAction(id);
-    if (res.ok) setDetail(res.thread);
-    else {
-      setDetail(null);
-      setError(res.error);
-    }
-    setLoading(false);
-  }, []);
+  const [busy, setBusy] = React.useState<"load" | "draft" | "send" | "status" | null>("load");
+  const end = React.useRef<HTMLUListElement>(null);
+  const open = threads.find((t) => t.id === openId) ?? threads[0]!;
+  // The open letter stays in the list after it is answered.
+  const list = show === "all" ? threads : threads.filter((t) => waits(t) || t.id === openId);
 
   React.useEffect(() => {
-    if (activeId) void load(activeId);
-    else setDetail(null);
-    setDraft("");
-  }, [activeId, load]);
+    let current = true;
+    setLetter(null);
+    setText("");
+    setByAi(false);
+    setError(null);
+    setBusy("load");
+    loadOwnerThreadForMgmtAction(openId)
+      .catch(() => ({ ok: false as const, error: "The letter did not load. Choose it again." }))
+      .then((res) => {
+        if (!current) return;
+        if (res.ok) setLetter(res.thread);
+        else setError(res.error);
+        setBusy(null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [openId]);
 
   React.useEffect(() => {
-    const el = streamRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [detail, loading]);
+    if (end.current) end.current.scrollTop = end.current.scrollHeight;
+  }, [letter]);
 
-  async function generate() {
-    if (!activeId || generating) return;
-    setGenerating(true);
+  async function act<R extends { ok: true } | { ok: false; error: string }>(what: "draft" | "send" | "status", call: () => Promise<R>, done: (r: Extract<R, { ok: true }>) => void) {
+    setBusy(what);
     setError(null);
-    const res = await generateOwnerReplyDraftAction(activeId);
-    if (res.ok) setDraft(res.draft);
-    else setError(res.error);
-    setGenerating(false);
+    const res = await call().catch(() => ({ ok: false as const, error: "That did not work. Try again." }));
+    if (res.ok) done(res as Extract<R, { ok: true }>);
+    else setError((res as { error: string }).error);
+    setBusy(null);
   }
 
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    const body = draft.trim();
-    if (!body || !activeId || sending) return;
-    setSending(true);
-    setError(null);
-    const res = await postMgmtThreadReplyAction(activeId, body);
-    if (res.ok) {
-      setDetail(res.thread);
-      setDraft("");
-      // Re-render the server page so the inbox list (the `threads` prop) drops
-      // the "Awaiting reply" badge + refreshes the last-message preview/KPIs;
-      // the action zeroed unread_count server-side but only `detail` was held
-      // in client state, so the list row was otherwise stale until reload.
+  const send = () =>
+    act("send", () => postMgmtThreadReplyAction(openId, text.trim()), (r) => {
+      setLetter(r.thread);
+      setText("");
+      setByAi(false);
       router.refresh();
-    } else {
-      setError(res.error);
-    }
-    setSending(false);
-  }
+    });
 
-  async function changeStatus(status: string) {
-    if (!activeId || updatingStatus) return;
-    setUpdatingStatus(true);
-    setError(null);
-    const res = await setOwnerThreadStatusAction(activeId, status);
-    if (res.ok) {
-      setDetail(res.thread);
-      router.refresh(); // keep the list filter/status chips in sync
-    } else setError(res.error);
-    setUpdatingStatus(false);
-  }
-
-  const detailStatus = detail?.status ?? active?.status ?? "open";
-  const needsReplyCount = threads.filter(
-    (t) => t.lastActorKind === "owner" || t.unreadCount > 0,
-  ).length;
+  const status = STATUS[letter?.status ?? open.status] ?? STATUS.open!;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.3fr] gap-3.5 mb-[18px] lg:h-[560px]">
-      {/* Thread inbox */}
-      <div className="request-inbox">
-        <div className="ri-head">
-          <h3 className="ri-title">Owner threads</h3>
-          <div className="ri-filters">
-            <button
-              type="button"
-              className={`ri-chip${filter === "all" ? " is-on" : ""}`}
-              onClick={() => setFilter("all")}
-            >
-              All · {threads.length}
+    <div className="chat-desk">
+      <section className="work-card chat-list letters">
+        <div className="chat-who">
+          {(Object.keys(SHOW) as (keyof typeof SHOW)[]).map((k) => (
+            <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)}>
+              {SHOW[k]} {k === "wait" ? waiting.length : threads.length}
             </button>
-            <button
-              type="button"
-              className={`ri-chip${filter === "open" ? " is-on" : ""}`}
-              onClick={() => setFilter("open")}
-            >
-              Open
-            </button>
-            <button
-              type="button"
-              className={`ri-chip${filter === "needs_reply" ? " is-on" : ""}`}
-              onClick={() => setFilter("needs_reply")}
-            >
-              Needs reply{needsReplyCount > 0 ? ` · ${needsReplyCount}` : ""}
-            </button>
+          ))}
+        </div>
+        <ul>
+          {list.length === 0 && <li className="case-none">Everybody has an answer.</li>}
+          {list.map((t) => (
+            <li key={t.id}>
+              <button type="button" aria-pressed={t.id === openId} onClick={() => setOpenId(t.id)}>
+                <span className="desk-thumb">{initials(t.ownerName)}</span>
+                <span className="who">
+                  <b>{t.ownerName}</b>
+                  <StateDot tone={waits(t) ? "danger" : (STATUS[t.status]?.tone ?? "quiet")}>{waits(t) ? "Waits for an answer" : (STATUS[t.status]?.label ?? "Open")}</StateDot>
+                </span>
+                <small>{at(t.lastMessageAt).split(",")[0]}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="work-card chat-open">
+        <div className="head">
+          <h2>{open.subject}</h2>
+          <p>
+            <a href={`/dashboard/owners/${open.ownerId}`}>{open.ownerName}</a>, {(ABOUT[open.kind] ?? "Something else").toLowerCase()}
+          </p>
+          <div className="aside">
+            <StateDot tone={status.tone}>{status.label}</StateDot>
           </div>
         </div>
-        <div className="ri-list">
-          {filtered.length === 0 ? (
-            <div className="ri-empty">
-              {threads.length === 0
-                ? "No owner conversations yet. When an owner messages from their portal inbox, the thread appears here for staff to reply."
-                : "No threads match this filter."}
-            </div>
-          ) : (
-            filtered.map((t) => {
-              const urgent = t.kind === "dispute";
-              const awaiting = t.lastActorKind === "owner" || t.unreadCount > 0;
-              return (
-                <button
-                  type="button"
-                  key={t.id}
-                  onClick={() => setActiveId(t.id)}
-                  className={`ri-row${t.id === activeId ? " is-active" : ""}${urgent ? " is-urgent" : ""}${awaiting ? " is-unread" : ""}`}
-                >
-                  <div className="ri-meta">
-                    <span>{t.ownerName}</span>
-                    <span>{fmtTime(t.lastMessageAt)}</span>
-                  </div>
-                  <div className="ri-name">{t.subject}</div>
-                  <div className="ri-preview">
-                    {t.preview ?? `${t.messageCount} message${t.messageCount === 1 ? "" : "s"}`}
-                  </div>
-                  <div className="ri-foot">
-                    <span className="ri-channel">
-                      {KIND_LABEL[t.kind] ?? t.kind}
-                    </span>
-                    <span className="ri-tag">
-                      {awaiting ? "Awaiting reply" : humanize(t.status)}
-                    </span>
-                  </div>
-                </button>
-              );
-            })
+        <ul className="talk" ref={end} aria-live="polite">
+          {busy === "load" && <li data-note="">Opening the letter…</li>}
+          {letter?.messages.length === 0 && <li data-note="">Nothing is written here yet.</li>}
+          {letter?.messages.map((m) =>
+            m.actorKind === "system" ? (
+              <li key={m.id} data-note="">
+                {m.body}
+              </li>
+            ) : (
+              <li key={m.id} data-them={m.actorKind === "owner" ? "" : undefined}>
+                <small>
+                  <b>{m.actorName}</b> {m.sentAt && at(m.sentAt)}
+                </small>
+                <p>{m.body}</p>
+              </li>
+            ),
           )}
-        </div>
-      </div>
-
-      {/* Transcript + composer */}
-      <div className="concierge-thread">
-        <div className="px-[18px] py-3 border-b border-line flex items-center gap-3 bg-cream-warm">
-          <div className="min-w-0">
-            <div className="text-[14px] font-medium truncate">
-              {active ? active.ownerName : "No thread selected"}
-            </div>
-            <div className="mono text-[11px] text-ink-3 truncate">
-              {active
-                ? `${active.subject} · ${KIND_LABEL[active.kind] ?? active.kind} · ${detailStatus}`
-                : "Pick a thread on the left to view the conversation"}
-            </div>
-          </div>
-          {active && (
-            <select
-              className="select ml-auto w-auto text-[12px] py-1"
-              value={detailStatus}
-              disabled={updatingStatus}
-              onChange={(e) => void changeStatus(e.target.value)}
-              title="Set thread status"
-            >
-              <option value="open">Open</option>
-              <option value="resolved">Resolved</option>
-              <option value="escalated">Escalated</option>
-              <option value="archived">Archived</option>
-            </select>
-          )}
-        </div>
-
-        <div className="ct-stream" ref={streamRef}>
-          {!active ? (
-            <div className="m-auto text-center text-[13px] text-ink-3 max-w-[340px]">
-              Owner conversations land here. Reply as Management, or use AI draft
-              to ground a reply in the owner&apos;s statement / payout context.
-            </div>
-          ) : loading ? (
-            <div className="m-auto text-[12px] text-ink-3">Loading conversation…</div>
-          ) : error && !detail ? (
-            <div className="m-auto text-[12px] text-danger">{error}</div>
-          ) : !detail || detail.messages.length === 0 ? (
-            <div className="empty-note m-auto max-w-[340px]">
-              No messages yet in this thread.
-            </div>
-          ) : (
-            detail.messages.map((m) =>
-              m.actorKind === "system" ? (
-                <div
-                  key={m.id}
-                  className="self-center text-[10px] uppercase tracking-[0.08em] text-ink-4"
-                >
-                  {m.body}
-                </div>
-              ) : (
-                <div key={m.id} className={msgClass(m)}>
-                  <div className="ct-msg-head">
-                    <span>{m.actorName}</span>
-                    <span>{fmtTime(m.sentAt)}</span>
-                  </div>
-                  <div className="ct-msg-body">{m.body}</div>
-                </div>
-              ),
-            )
-          )}
-        </div>
-
-        {error && detail && (
-          <div className="px-[18px] py-1.5 text-[11.5px] text-danger border-t border-line-soft">
-            {error}
-          </div>
-        )}
-
-        <form className="ct-composer" onSubmit={send}>
+        </ul>
+        <Problem>{error}</Problem>
+        <form
+          className="chat-write"
+          data-draft={byAi || undefined}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (text.trim() && !busy) void send();
+          }}
+        >
+          {byAi && <span className="by-ai">Written by the assistant. Read it before you send.</span>}
           <textarea
-            className="textarea"
-            rows={2}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={
-              active
-                ? "Reply to the owner as Management…"
-                : "Select a thread to reply"
-            }
-            disabled={!active || sending}
+            aria-label="Your answer"
+            placeholder={`Answer ${open.ownerName}`}
+            value={text}
+            disabled={!letter || busy === "send"}
+            onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void send(e);
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
             }}
           />
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={generate}
-            disabled={!active || generating || sending}
-            title="Generate an AI draft (grounded in the owner's statement/payout context) for you to review and edit before sending"
-          >
-            {generating ? "Drafting…" : "✨ AI draft"}
-          </button>
-          <button
-            type="submit"
-            className="btn btn-primary btn-sm"
-            disabled={!active || sending || !draft.trim()}
-          >
-            {sending ? "Sending…" : "Send"}
-          </button>
+          <div className="acts">
+            <button type="submit" className="btn btn-primary" disabled={!letter || busy !== null || !text.trim()}>
+              {busy === "send" ? "Sending…" : "Send"}
+            </button>
+            {canDraft && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={!letter || busy !== null}
+                onClick={() =>
+                  act("draft", () => generateOwnerReplyDraftAction(openId), (r) => {
+                    setText(r.draft);
+                    setByAi(true);
+                  })
+                }
+              >
+                {busy === "draft" ? "Writing…" : "Let the assistant write"}
+              </button>
+            )}
+            {letter &&
+              Object.entries(STATUS)
+                .filter(([k]) => k !== letter.status)
+                .map(([k]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={busy !== null}
+                    onClick={() =>
+                      act("status", () => setOwnerThreadStatusAction(openId, k), (r) => {
+                        setLetter(r.thread);
+                        router.refresh();
+                      })
+                    }
+                  >
+                    {{ open: "Open again", resolved: "Mark as answered", escalated: "Pass to the manager", archived: "Put away" }[k]}
+                  </button>
+                ))}
+          </div>
         </form>
-      </div>
+      </section>
     </div>
   );
 }

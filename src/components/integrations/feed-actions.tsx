@@ -33,21 +33,22 @@ export function FeedActions({ id, status }: { id: string; status: string }) {
       else if ("result" in res && res.result) {
         const r = res.result;
         setInfo(
-          `${r.fetched} events · ${r.inserted} new · ${r.updated} updated · ${r.cancelled} cancelled`,
+          `${r.fetched} ${r.fetched === 1 ? "stay" : "stays"} read, ${r.inserted} new, ${r.updated} changed, ${r.cancelled} cancelled.`,
         );
       }
     });
   };
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <Button size="sm" disabled={pending} onClick={() => run(syncCalendarFeedAction)}>
+    <div className="chat-press">
+      {info && <span role="status">{info}</span>}
+      {error && <span className="text-danger" role="alert">{error}</span>}
+      <Button disabled={pending} onClick={() => run(syncCalendarFeedAction)}>
         <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
-        Sync now
+        Read it now
       </Button>
       {status === "active" ? (
         <Button
-          size="sm"
           variant="ghost"
           disabled={pending}
           onClick={() => run(pauseCalendarFeedAction)}
@@ -56,26 +57,22 @@ export function FeedActions({ id, status }: { id: string; status: string }) {
         </Button>
       ) : status === "paused" || status === "error" ? (
         <Button
-          size="sm"
           variant="ghost"
           disabled={pending}
           onClick={() => run(resumeCalendarFeedAction)}
         >
-          Resume
+          Turn on
         </Button>
       ) : null}
       {status !== "archived" && (
         <Button
-          size="sm"
           variant="ghost"
           disabled={pending}
           onClick={() => setConfirmOpen(true)}
         >
-          Archive
+          Put away
         </Button>
       )}
-      {info && <span className="text-xs text-ink-tertiary ml-1">{info}</span>}
-      {error && <span className="text-xs text-danger ml-1">{error}</span>}
       <ArchiveConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
@@ -95,7 +92,7 @@ export function FeedActions({ id, status }: { id: string; status: string }) {
             });
           });
         }}
-        entityName="this calendar feed"
+        entityName="this calendar link"
       />
     </div>
   );

@@ -76,7 +76,7 @@ export async function listJobDefinitions(opts?: {
           'duration_ms', r.duration_ms
         )
           FROM job_runs r
-         WHERE r.job_definition_id = ${jobDefinitions.id}
+         WHERE r.job_definition_id = job_definitions.id
          ORDER BY r.started_at DESC
          LIMIT 1
       )`,

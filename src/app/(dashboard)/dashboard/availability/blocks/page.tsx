@@ -1,114 +1,80 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { listVillaCalendarBlocks } from "@/features/availability/services";
-import { listVillas } from "@/features/villas/services";
-import { CancelBlockButton } from "@/components/availability/cancel-block-button";
 import { CalendarBlockAddButton } from "@/components/availability/block-add-button";
+import { CancelBlockButton } from "@/components/availability/cancel-block-button";
+import { taken } from "@/components/availability/words";
+import { StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { listVillaCalendarBlocks } from "@/features/availability/services";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { listVillas } from "@/features/villas/services";
+import { baliDate, nightsBetween, stayDay } from "@/lib/stay-dates";
 
-export const metadata = { title: "Calendar blocks" };
+export const metadata = { title: "Closed days" };
 export const dynamic = "force-dynamic";
 
-export default async function BlocksListPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string; blockType?: string }>;
-}) {
-  const sp = await searchParams;
-  const [blocks, villas] = await Promise.all([
-    listVillaCalendarBlocks({
-      status: sp.status || undefined,
-      blockType: sp.blockType || undefined,
-      limit: 500,
-    }),
-    listVillas(),
-  ]);
-  const villaOpts = villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName ?? ""}` }));
+const LIMIT = 500;
+const SHOW = { "": "From today", past: "Past", cancelled: "Opened again" } as const;
+type Show = keyof typeof SHOW;
+
+export default async function BlocksListPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+  const asked = (await searchParams).show ?? "";
+  const show: Show = asked in SHOW ? (asked as Show) : "";
+  const [all, villas] = await Promise.all([listVillaCalendarBlocks({ status: show === "cancelled" ? "cancelled" : "active", limit: LIMIT }), listVillas()]);
+  const today = baliDate();
+  const blocks = all
+    .filter((b) => show === "cancelled" || (b.endsAt.slice(0, 10) >= today) === (show === ""))
+    .sort((a, b) => (show === "" ? a.startsAt.localeCompare(b.startsAt) : b.startsAt.localeCompare(a.startsAt)));
+  const photos = await getVillaHeroUrls([...new Set(blocks.map((b) => b.villaId))]).catch(() => ({}) as Record<string, string>);
+  const add = <CalendarBlockAddButton villas={villas.map((v) => ({ id: v.id, label: `${v.unitCode} · ${v.projectName ?? ""}` }))} />;
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/availability">Availability</Link> /{" "}
-            <span>Calendar blocks</span>
-          </div>
-          <h1>Calendar blocks</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            All blocks across the portfolio. Booking-sourced blocks are managed
-            via their booking; cancel manual blocks here when no longer needed.
-          </p>
-        </div>
-        <div className="actions">
-          <CalendarBlockAddButton villas={villaOpts} />
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2 text-[11px] uppercase tracking-widest">
-        {[
-          { label: "All", href: "/dashboard/availability/blocks" },
-          { label: "Active", href: "/dashboard/availability/blocks?status=active" },
-          { label: "Cancelled", href: "/dashboard/availability/blocks?status=cancelled" },
-        ].map((p) => (
-          <Link
-            key={p.href}
-            href={p.href}
-            className="px-3 py-1.5 rounded-full border border-line-soft text-ink-secondary hover:border-line-strong"
-          >
-            {p.label}
-          </Link>
-        ))}
-      </div>
-
-      <div>
-        <h2 className="section-title">Blocks · {blocks.length} rows</h2>
-        {blocks.length === 0 ? (
-          <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-            No blocks.
-          </p>
-        ) : (
-          <Card padding="none" overflowHidden>
-            <table className="data">
-              <thead>
-                <tr>
-                  <th scope="col">Villa</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Title</th>
-                  <th scope="col">From</th>
-                  <th scope="col">To</th>
-                  <th scope="col">Status</th>
-                  <th scope="col"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {blocks.map((b) => (
-                  <tr key={b.id}>
-                    <td className="row-title">{b.villaCode ?? "—"}</td>
-                    <td>{b.blockType.replace(/_/g, " ")}</td>
-                    <td>{b.title}</td>
-                    <td className="num">
-                      {b.startsAt.slice(0, 16).replace("T", " ")}
-                    </td>
-                    <td className="num">
-                      {b.endsAt.slice(0, 16).replace("T", " ")}
-                    </td>
-                    <td>
-                      <HandoffBadge tone={b.status === "active" ? "info" : "soft"}>
-                        {humanize(b.status)}
-                      </HandoffBadge>
-                    </td>
-                    <td className="text-right">
-                      {b.status === "active" && b.sourceType !== "booking" && (
-                        <CancelBlockButton id={b.id} />
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        )}
-      </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/availability", label: "Availability" }} title="Closed days" lead="All days that guests cannot book, and why. Days of a booking open again when the booking is cancelled." actions={add} />
+      {blocks.length === 0 && !show ? (
+        <WorkEmpty photo="villa-pool-2" title="No closed days ahead">
+          All villas are open for booking. Close days when you plan repairs or keep a villa for yourself.
+        </WorkEmpty>
+      ) : (
+        <WorkCard
+          title="Days"
+          count={all.length < LIMIT ? blocks.length : undefined}
+          aside={
+            <nav className="work-seg" aria-label="Which days">
+              {(Object.keys(SHOW) as Show[]).map((k) => (
+                <Link key={k} href={k ? `?show=${k}` : "?"} scroll={false} aria-current={k === show ? "page" : undefined}>
+                  {SHOW[k]}
+                </Link>
+              ))}
+            </nav>
+          }
+        >
+          {blocks.length === 0 ? (
+            <p className="case-none">Nothing here.</p>
+          ) : (
+            <ul className="stays alarms">
+              {blocks.map((b) => {
+                const from = b.startsAt.slice(0, 10);
+                const to = b.endsAt.slice(0, 10);
+                const nights = nightsBetween(from, to);
+                return (
+                  <li key={b.id}>
+                    <VillaThumb url={photos[b.villaId]} code={b.villaCode} />
+                    <div className="who">
+                      <Link href={`/dashboard/villas/${b.villaId}/availability`}>{b.villaCode ?? "Villa"}</Link>
+                      <small>{b.projectName}</small>
+                    </div>
+                    <div className="said">
+                      {from === to ? stayDay(from) : `${stayDay(from)} to ${stayDay(to)}`}
+                      <small>{[nights > 0 && `${nights} ${nights === 1 ? "night" : "nights"}`, b.title].filter(Boolean).join(", ")}</small>
+                    </div>
+                    <StateDot tone={taken(b.blockType).tone}>{taken(b.blockType).label}</StateDot>
+                    <div className="acts">{b.status === "active" && b.sourceType !== "booking" && <CancelBlockButton id={b.id} />}</div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </WorkCard>
+      )}
     </div>
   );
 }

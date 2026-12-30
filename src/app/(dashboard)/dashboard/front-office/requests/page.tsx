@@ -1,144 +1,106 @@
-import { humanize } from "@/lib/display";
-import { CheckinCheckoutRequestAddButton } from "@/components/front-office/checkin-checkout-request-add-button";
 import Link from "next/link";
-import { Card, HandoffBadge, Kpi } from "@/components/dashboard/primitives";
-import { listCheckinCheckoutRequests } from "@/features/front-office/services";
-import { listBookings } from "@/features/bookings/services";
+import { FigureStrip, StateDot, VillaThumb, WorkCard, WorkEmpty, WorkHead, type Tone } from "@/components/dashboard/work-page";
+import { CheckinCheckoutRequestAddButton } from "@/components/front-office/checkin-checkout-request-add-button";
 import { CheckinCheckoutRequestRowActions } from "@/components/front-office/request-row-actions";
-import {
-  type CheckinCheckoutRequestBookingOption,
-} from "@/components/front-office/checkin-checkout-request-form";
+import { listBookings } from "@/features/bookings/services";
+import { listCheckinCheckoutRequests } from "@/features/front-office/services";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
+import { formatMoneyMinor } from "@/lib/money";
+import { baliDate, stayDay, stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Check-in / check-out requests" };
+export const metadata = { title: "Early and late stays" };
 export const dynamic = "force-dynamic";
 
-type FoTone = "ok" | "warn" | "danger" | "gold" | "info" | "ink" | "soft";
-
-const STATUS_TONES: Record<string, FoTone> = {
-  requested: "warn",
-  reviewing: "info",
-  approved: "ok",
-  rejected: "danger",
-  cancelled: "soft",
-  completed: "ok",
+const ASKS: Record<string, string> = {
+  early_checkin: "Wants to come earlier",
+  late_checkout: "Wants to leave later",
+  expected_checkout_time: "Says when they leave",
+  early_checkout_notice: "Leaves before the last day",
 };
 
-export default async function RequestsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string }>;
-}) {
-  const sp = await searchParams;
-  const [rows, bookings] = await Promise.all([
-    listCheckinCheckoutRequests({
-      status: sp.status || undefined,
-      limit: 200,
-    }),
-    listBookings(),
-  ]);
+const STATE: Record<string, { label: string; tone: Tone }> = {
+  requested: { label: "Waits for you", tone: "danger" },
+  reviewing: { label: "Being checked", tone: "warn" },
+  approved: { label: "Agreed", tone: "ok" },
+  rejected: { label: "Said no", tone: "quiet" },
+  cancelled: { label: "Withdrawn", tone: "quiet" },
+  completed: { label: "Done", tone: "quiet" },
+};
 
-  // Booking options for the "New request" form — org-scoped via listBookings().
-  // The villaId travels with the selection so the request row joins cleanly.
-  const bookingOptions: CheckinCheckoutRequestBookingOption[] = bookings.map(
-    (b) => ({
-      id: b.id,
-      label: `${b.bookingCode} — ${b.villaCode}`,
-      villaId: b.villaId,
-    }),
+type Request = Awaited<ReturnType<typeof listCheckinCheckoutRequests>>[number];
+
+function Rows({ rows, photos }: { rows: Request[]; photos: Record<string, string> }) {
+  return (
+    <ul className="stays alarms visits">
+      {rows.map((r) => {
+        const state = STATE[r.status] ?? STATE.requested!;
+        return (
+          <li key={r.id}>
+            <VillaThumb url={r.villaId ? photos[r.villaId] : undefined} code={r.villaCode} />
+            <div className="who">
+              <Link href={`/dashboard/bookings/${r.bookingId}`}>{r.guestName ?? r.bookingCode ?? "Guest"}</Link>
+              <small>{[r.villaCode, r.checkIn && r.checkOut && `${stayDay(r.checkIn)} to ${stayDay(r.checkOut)}`].filter(Boolean).join(", ")}</small>
+            </div>
+            <div className="said">
+              {ASKS[r.requestType] ?? "Asks for a change"}
+              {r.requestedTime && `, ${stayMoment(r.requestedTime)}`}
+              <small>{[r.feeAmountMinor ? formatMoneyMinor(r.feeAmountMinor, r.currency ?? "USD") : "No charge", r.guestMessage].filter(Boolean).join(". ")}</small>
+            </div>
+            <StateDot tone={state.tone}>{state.label}</StateDot>
+            <div className="acts">
+              <CheckinCheckoutRequestRowActions id={r.id} status={r.status} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
+}
 
-  // KPI roll-ups — derived from the rows in view (respects ?status= filter).
-  const awaiting = rows.filter(
-    (r) => r.status === "requested" || r.status === "reviewing",
-  ).length;
-  const approved = rows.filter((r) => r.status === "approved").length;
-  const completed = rows.filter((r) => r.status === "completed").length;
+export default async function RequestsPage() {
+  const [rows, bookings] = await Promise.all([listCheckinCheckoutRequests({ limit: 200 }), listBookings()]);
+  const photos = await getVillaHeroUrls([...new Set(rows.flatMap((r) => r.villaId ?? []))]).catch(() => ({}) as Record<string, string>);
+  const today = baliDate();
+  const options = bookings
+    .filter((b) => b.checkOut >= today && b.status !== "cancelled" && b.status !== "no_show")
+    .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
+    .map((b) => ({ id: b.id, label: `${b.guestName || b.bookingCode}, ${b.villaCode}, ${stayDay(b.checkIn)} to ${stayDay(b.checkOut)}`, villaId: b.villaId }));
+  const waiting = rows.filter((r) => r.status === "requested" || r.status === "reviewing");
+  const agreed = rows.filter((r) => r.status === "approved");
+  const past = rows.filter((r) => !waiting.includes(r) && !agreed.includes(r));
+  const add = <CheckinCheckoutRequestAddButton bookings={options} />;
 
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/front-office">Front office</Link> / <span>Requests</span>
-          </div>
-          <h1>Check-in / check-out requests</h1>
-        </div>
-        <div className="actions">
-          <CheckinCheckoutRequestAddButton bookings={bookingOptions} />
-        </div>
-      </div>
-
-      <p className="mt-3 mb-7 text-[15px] text-ink-3 max-w-[680px]">
-        Early check-in, late check-out, expected-checkout-time updates, and
-        early-checkout notices. Approve, reject, or mark completed.
-      </p>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
-        <Kpi
-          label="In view"
-          value={String(rows.length)}
-          sub={sp.status ? `filter: ${humanize(sp.status)}` : "all statuses"}
-        />
-        <Kpi
-          label="Awaiting decision"
-          value={String(awaiting)}
-          sub="requested or reviewing"
-          tone={awaiting > 0 ? "gold" : undefined}
-        />
-        <Kpi
-          label="Approved"
-          value={String(approved)}
-          sub="not yet completed"
-          tone={approved > 0 ? "success" : undefined}
-        />
-        <Kpi label="Completed" value={String(completed)} sub="closed out" />
-      </div>
-
-      <div className="section-heading">
-        <div className="eyebrow label">Inbox</div>
-        <h2>{rows.length} requests</h2>
-      </div>
-
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/front-office", label: "Front desk" }} title="Early and late stays" lead="Guests who want to come earlier or leave later. Check that the villa is free and clean, then answer." actions={rows.length > 0 && add} />
       {rows.length === 0 ? (
-        <p className="empty m-0 text-sm text-ink-3">No requests.</p>
+        <WorkEmpty photo="villa-courtyard" title="Nobody has asked yet" actions={add}>
+          When a guest wants to come earlier or leave later, write it down here so that cleaning knows too.
+        </WorkEmpty>
       ) : (
-        <Card padding="none" overflowHidden>
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Booking</th>
-                <th>Villa</th>
-                <th>Type</th>
-                <th>Requested time</th>
-                <th>Status</th>
-                <th className="num">Fee</th>
-                <th className="num">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="row-title">{r.bookingCode ?? "—"}</td>
-                  <td className="text-ink-2">{r.villaCode ?? "—"}</td>
-                  <td className="text-ink-2">{r.requestType.replace(/_/g, " ")}</td>
-                  <td className="num text-ink-3">
-                    {r.requestedTime ? r.requestedTime.slice(0, 16).replace("T", " ") : "—"}
-                  </td>
-                  <td>
-                    <HandoffBadge tone={STATUS_TONES[r.status] ?? "soft"}>{humanize(r.status)}</HandoffBadge>
-                  </td>
-                  <td className="num text-ink-3">
-                    {r.feeAmountMinor != null ? `${(r.feeAmountMinor / 100).toFixed(2)} ${r.currency ?? ""}` : "—"}
-                  </td>
-                  <td className="num">
-                    <CheckinCheckoutRequestRowActions id={r.id} status={r.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+        <>
+          <FigureStrip
+            lead={{ label: "Wait for your answer", value: waiting.length, sub: waiting.length ? "the guest does not know yet" : "everybody has an answer" }}
+            rest={[
+              { label: "Agreed", value: agreed.length, sub: "not finished yet" },
+              { label: "Finished", value: rows.filter((r) => r.status === "completed").length },
+            ]}
+          />
+          <WorkCard title="Wait for you" count={waiting.length || undefined}>
+            {waiting.length ? <Rows rows={waiting} photos={photos} /> : <p className="case-none">Nobody waits for an answer.</p>}
+          </WorkCard>
+          {agreed.length > 0 && (
+            <WorkCard title="Agreed" count={agreed.length} note="Press Done after the guest has come or left">
+              <Rows rows={agreed} photos={photos} />
+            </WorkCard>
+          )}
+          {past.length > 0 && (
+            <WorkCard title="Earlier" count={past.length}>
+              <Rows rows={past} photos={photos} />
+            </WorkCard>
+          )}
+        </>
       )}
-    </>
+    </div>
   );
 }

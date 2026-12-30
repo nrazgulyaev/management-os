@@ -99,12 +99,12 @@ export function GuestForm({
               className={inputCls}
             />
           </Field>
-          <Field label="Preferred language">
+          <Field label="Language">
             <input
               name="preferredLanguage"
               defaultValue={v.preferredLanguage ?? ""}
               className={inputCls}
-              placeholder="en / id / ja"
+              placeholder="en, id or ja"
             />
           </Field>
           <Field label="WhatsApp">

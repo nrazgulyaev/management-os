@@ -4,6 +4,8 @@ import type { DashboardNavGroup } from "@/config/navigation/management";
 const BELONGS_TO: [string, string][] = [
   ["/dashboard/guest-ai", "/dashboard/concierge"],
   ["/dashboard/ai-drafts", "/dashboard/ai"],
+  ["/dashboard/digests", "/dashboard/ai"],
+  ["/dashboard/system", "/dashboard/system/health"],
 ];
 
 /** The one page to light up: the most specific href the path lives under, so

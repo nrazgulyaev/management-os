@@ -52,7 +52,7 @@ export function ProjectForm({
       {mode === "edit" && v.id && <input type="hidden" name="id" value={v.id} />}
       <FormShell
         title={mode === "edit" ? "Edit project" : "Project details"}
-        description="All fields marked with * are required."
+        description="Fields with a star have to be filled in."
         footer={
           <>
             {onCancel ? (
@@ -84,7 +84,7 @@ export function ProjectForm({
               placeholder="Eternal Villas"
             />
           </Field>
-          <Field label="Slug" required hint="Lowercase, hyphen-separated" error={errs.slug?.[0]}>
+          <Field label="Name in links" required hint="Small letters, words joined by a dash" error={errs.slug?.[0]}>
             <input
               name="slug"
               required
@@ -102,7 +102,7 @@ export function ProjectForm({
               required
               defaultValue={v.location}
               className={inputCls}
-              placeholder="Bali · Ubud"
+              placeholder="Bali, Ubud"
             />
           </Field>
           <Field label="Area" error={errs.area?.[0]}>
@@ -115,7 +115,7 @@ export function ProjectForm({
           </Field>
         </div>
 
-        <Field label="One-line concept" hint="Used in portfolio cards" error={errs.concept?.[0]}>
+        <Field label="In one line" hint="Stands on the card of the project" error={errs.concept?.[0]}>
           <input
             name="concept"
             defaultValue={v.concept ?? ""}
@@ -126,7 +126,7 @@ export function ProjectForm({
 
         <Field
           label="Description"
-          hint="Long-form copy for the project page"
+          hint="Stands on the page of the project"
           error={errs.description?.[0]}
         >
           <textarea
@@ -138,7 +138,7 @@ export function ProjectForm({
         </Field>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <Field label="Status" required hint="Lifecycle stage of the project" error={errs.status?.[0]}>
+          <Field label="Status" required hint="How far the building is" error={errs.status?.[0]}>
             <select
               name="status"
               defaultValue={v.status ?? "active"}
@@ -152,9 +152,9 @@ export function ProjectForm({
             </select>
           </Field>
           <Field
-            label="Management status"
+            label="Our work with it"
             required
-            hint="Where the project sits in the management funnel"
+            hint="From the first talk to full management"
             error={errs.managementStatus?.[0]}
           >
             <select
@@ -162,14 +162,14 @@ export function ProjectForm({
               defaultValue={v.managementStatus ?? "managed"}
               className={selectCls}
             >
-              <option value="lead">Lead</option>
-              <option value="onboarding">Onboarding</option>
+              <option value="lead">First talks</option>
+              <option value="onboarding">Starting</option>
               <option value="managed">Managed</option>
               <option value="paused">Paused</option>
-              <option value="exited">Exited</option>
+              <option value="exited">We left</option>
             </select>
           </Field>
-          <Field label="Total villas" error={errs.totalVillas?.[0]}>
+          <Field label="How many villas" error={errs.totalVillas?.[0]}>
             <input
               name="totalVillas"
               type="number"
@@ -182,7 +182,7 @@ export function ProjectForm({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <Field label="Target handover date" error={errs.targetHandoverDate?.[0]}>
+          <Field label="Ready by" error={errs.targetHandoverDate?.[0]}>
             <input
               name="targetHandoverDate"
               type="date"
@@ -190,7 +190,7 @@ export function ProjectForm({
               className={inputCls}
             />
           </Field>
-          <Field label="Leasehold until" error={errs.leaseholdUntil?.[0]}>
+          <Field label="Land lease until" error={errs.leaseholdUntil?.[0]}>
             <input
               name="leaseholdUntil"
               type="date"

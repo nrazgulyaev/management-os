@@ -1,176 +1,195 @@
 "use client";
 
-import { askConfirm } from "@/components/ui/ask";
-import Link from "next/link";
-import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { HandoffBadge } from "@/components/dashboard/primitives";
-import { Field, inputCls, selectCls, textareaCls } from "@/components/admin/form-shell";
-import {
-  archiveComplianceItemAction,
-  createComplianceItemAction,
-  markRenewedAction,
-  markRenewingAction,
-  updateComplianceItemAction,
-  type ComplianceItemInput,
-} from "@/features/compliance/actions";
+import { ActButton, FormButton, Row } from "@/components/finance/finance-form";
+import { archiveComplianceItemAction, createComplianceItemAction, markRenewedAction, markRenewingAction, updateComplianceItemAction } from "@/features/compliance/actions";
 import { CATEGORIES, CATEGORY_LABEL, type ComplianceCategory, type RadarEntry } from "@/lib/compliance/compliance-pure";
-import { formatDate } from "@/lib/utils";
 
 type Options = { villas: { id: string; label: string }[]; staff: { id: string; label: string }[]; users: { id: string; label: string }[] };
-type R = { ok: boolean; error?: string };
-
-const SOURCE_LABEL: Record<RadarEntry["source"], string> = {
-  register: "Register", document: "Document", permit: "Permit record", lease: "Project lease", ownership: "Owner share", staff: "Staff record",
+type Answer = { ok: true } | { ok: false; error: string };
+const answer = async (call: Promise<{ ok: boolean; error?: string }>): Promise<Answer> => {
+  const r = await call;
+  return r.ok ? { ok: true } : { ok: false, error: r.error ?? "That did not work. Try again." };
 };
 
-function useRun() {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const run = <T extends R>(fn: () => Promise<T>, onOk?: () => void) => {
-    setError(null);
-    start(async () => {
-      const r = await fn();
-      if (!r.ok) setError(r.error ?? "Something went wrong.");
-      else onOk?.();
-      router.refresh();
-    });
-  };
-  return { pending, error, run };
-}
-
-export type FormState = {
-  category: ComplianceCategory; title: string; referenceNumber: string; issuer: string; issuedOn: string; expiresOn: string;
-  renewalLeadDays: string; villaId: string; staffId: string; responsibleUserId: string; documentUrl: string; notes: string;
+type Values = {
+  category: ComplianceCategory;
+  title: string;
+  referenceNumber: string;
+  issuer: string;
+  issuedOn: string;
+  expiresOn: string;
+  renewalLeadDays: string;
+  villaId: string;
+  staffId: string;
+  responsibleUserId: string;
+  documentUrl: string;
+  notes: string;
 };
-const EMPTY: FormState = {
-  category: "permit", title: "", referenceNumber: "", issuer: "", issuedOn: "", expiresOn: "", renewalLeadDays: "60",
-  villaId: "", staffId: "", responsibleUserId: "", documentUrl: "", notes: "",
+const EMPTY: Values = {
+  category: "permit",
+  title: "",
+  referenceNumber: "",
+  issuer: "",
+  issuedOn: "",
+  expiresOn: "",
+  renewalLeadDays: "60",
+  villaId: "",
+  staffId: "",
+  responsibleUserId: "",
+  documentUrl: "",
+  notes: "",
 };
 
-function ItemForm({ initial, options, onSubmit, pending, error, submitLabel }: {
-  initial: FormState; options: Options; onSubmit: (v: ComplianceItemInput) => void; pending: boolean; error: string | null; submitLabel: string;
-}) {
-  const [f, setF] = useState<FormState>(initial);
-  const set = (k: keyof FormState) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
-    setF((p) => ({ ...p, [k]: e.target.value }));
+function Pick({ value, empty, options, onChange }: { value: string; empty: string; options: { id: string; label: string }[]; onChange: (v: string) => void }) {
   return (
-    <form
-      className="grid grid-cols-1 md:grid-cols-3 gap-4 p-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSubmit({ ...f, renewalLeadDays: Number(f.renewalLeadDays) || 60 });
-      }}
-    >
-      <Field label="Title" required><input className={inputCls} value={f.title} onChange={set("title")} placeholder="e.g. Pondok wisata licence" /></Field>
-      <Field label="Category">
-        <select className={selectCls} value={f.category} onChange={set("category")}>
-          {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
-        </select>
-      </Field>
-      <Field label="Villa" hint="Leave empty for company-wide">
-        <select className={selectCls} value={f.villaId} onChange={set("villaId")}>
-          <option value="">Company-wide</option>
-          {options.villas.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
-        </select>
-      </Field>
-      <Field label="Reference number"><input className={inputCls} value={f.referenceNumber} onChange={set("referenceNumber")} /></Field>
-      <Field label="Issuer"><input className={inputCls} value={f.issuer} onChange={set("issuer")} /></Field>
-      <Field label="Staff member" hint="For visas, KITAS and staff contracts">
-        <select className={selectCls} value={f.staffId} onChange={set("staffId")}>
-          <option value="">None</option>
-          {options.staff.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
-        </select>
-      </Field>
-      <Field label="Issued"><input type="date" className={inputCls} value={f.issuedOn} onChange={set("issuedOn")} /></Field>
-      <Field label="Expires"><input type="date" className={inputCls} value={f.expiresOn} onChange={set("expiresOn")} /></Field>
-      <Field label="Remind from (days before)"><input type="number" min={1} max={730} className={inputCls} value={f.renewalLeadDays} onChange={set("renewalLeadDays")} /></Field>
-      <Field label="Responsible" hint="Gets the alerts. Empty = directors and operations managers.">
-        <select className={selectCls} value={f.responsibleUserId} onChange={set("responsibleUserId")}>
-          <option value="">Not assigned</option>
-          {options.users.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
-        </select>
-      </Field>
-      <Field label="Document link"><input className={inputCls} value={f.documentUrl} onChange={set("documentUrl")} placeholder="https://" /></Field>
-      <div className="md:col-span-3"><Field label="Notes"><textarea className={textareaCls} rows={2} value={f.notes} onChange={set("notes")} /></Field></div>
-      {error && <p className="md:col-span-3 text-[12px] text-danger">{error}</p>}
-      <div className="md:col-span-3"><Button type="submit" disabled={pending}>{pending ? "Saving…" : submitLabel}</Button></div>
-    </form>
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{empty}</option>
+      {options.map((o) => (
+        <option key={o.id} value={o.id}>
+          {o.label}
+        </option>
+      ))}
+    </select>
   );
 }
+
+function Fields({ options, v, set }: { options: Options; v: Values; set: (part: Partial<Values>) => void }) {
+  return (
+    <>
+      <Row label="What it is" wide>
+        <input required maxLength={200} value={v.title} onChange={(e) => set({ title: e.target.value })} placeholder="Pondok wisata licence" />
+      </Row>
+      <Row label="Kind">
+        <select value={v.category} onChange={(e) => set({ category: e.target.value as ComplianceCategory })}>
+          {CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {CATEGORY_LABEL[c]}
+            </option>
+          ))}
+        </select>
+      </Row>
+      <Row label="Villa">
+        <Pick value={v.villaId} empty="The whole company" options={options.villas} onChange={(villaId) => set({ villaId })} />
+      </Row>
+      <Row label="Given on">
+        <input type="date" value={v.issuedOn} onChange={(e) => set({ issuedOn: e.target.value })} />
+      </Row>
+      <Row label="Runs out on">
+        <input type="date" value={v.expiresOn} onChange={(e) => set({ expiresOn: e.target.value })} />
+      </Row>
+      <Row label="Number">
+        <input value={v.referenceNumber} onChange={(e) => set({ referenceNumber: e.target.value })} />
+      </Row>
+      <Row label="Who gave it">
+        <input value={v.issuer} onChange={(e) => set({ issuer: e.target.value })} />
+      </Row>
+      <Row label="Who renews it" hint="Gets the reminders. Nobody means the director and the operations manager.">
+        <Pick value={v.responsibleUserId} empty="Nobody yet" options={options.users} onChange={(responsibleUserId) => set({ responsibleUserId })} />
+      </Row>
+      <Row label="Remind this many days before">
+        <input type="number" min={1} max={730} value={v.renewalLeadDays} onChange={(e) => set({ renewalLeadDays: e.target.value })} />
+      </Row>
+      <Row label="Person" hint="For a visa, a KITAS or a work contract">
+        <Pick value={v.staffId} empty="Not about a person" options={options.staff} onChange={(staffId) => set({ staffId })} />
+      </Row>
+      <Row label="Link to the paper">
+        <input type="url" value={v.documentUrl} onChange={(e) => set({ documentUrl: e.target.value })} placeholder="https://" />
+      </Row>
+      <Row label="Note" wide>
+        <textarea rows={2} value={v.notes} onChange={(e) => set({ notes: e.target.value })} />
+      </Row>
+    </>
+  );
+}
+const toInput = (v: Values) => ({ ...v, renewalLeadDays: Number(v.renewalLeadDays) || 60 });
 
 export function NewItemButton({ options }: { options: Options }) {
-  const [open, setOpen] = useState(false);
-  const { pending, error, run } = useRun();
   return (
-    <div className="flex flex-col items-end gap-3">
-      <Button type="button" onClick={() => setOpen((o) => !o)}>{open ? "Close" : "Add item"}</Button>
-      {open && (
-        <div className="card w-[min(900px,92vw)] text-left">
-          <ItemForm initial={EMPTY} options={options} pending={pending} error={error} submitLabel="Add to register"
-            onSubmit={(v) => run(() => createComplianceItemAction(v), () => setOpen(false))} />
-        </div>
-      )}
-    </div>
+    <FormButton label="Add a paper" title="New paper with a date" submit="Add" initial={EMPTY} save={(v) => answer(createComplianceItemAction(toInput(v)))}>
+      {(v, set) => <Fields options={options} v={v} set={set} />}
+    </FormButton>
   );
 }
 
-export function ComplianceRow({ entry: e, options }: { entry: RadarEntry; options: Options }) {
-  const [mode, setMode] = useState<"none" | "renew" | "edit">("none");
-  const [newExpiry, setNewExpiry] = useState("");
-  const [newRef, setNewRef] = useState("");
-  const { pending, error, run } = useRun();
+export function ItemButtons({ entry: e, options }: { entry: RadarEntry; options: Options }) {
   const id = e.registerId;
-  const dayText = e.days === null ? "" : e.days < 0 ? `${-e.days}d overdue` : e.days === 0 ? "today" : `in ${e.days}d`;
-  const initial: FormState = {
-    ...EMPTY, category: e.category, title: e.title, referenceNumber: e.reference ?? "", expiresOn: e.expiry ?? "",
-    villaId: e.villaId ?? "", issuer: e.extra?.issuer ?? "", issuedOn: e.extra?.issuedOn ?? "", staffId: e.extra?.staffId ?? "",
-    documentUrl: e.extra?.documentUrl ?? "", notes: e.extra?.notes ?? "", responsibleUserId: e.responsibleUserId ?? "", renewalLeadDays: String(e.leadDays),
+  if (!id) return null;
+  const initial: Values = {
+    ...EMPTY,
+    category: e.category,
+    title: e.title,
+    referenceNumber: e.reference ?? "",
+    expiresOn: e.expiry ?? "",
+    villaId: e.villaId ?? "",
+    issuer: e.extra?.issuer ?? "",
+    issuedOn: e.extra?.issuedOn ?? "",
+    staffId: e.extra?.staffId ?? "",
+    documentUrl: e.extra?.documentUrl ?? "",
+    notes: e.extra?.notes ?? "",
+    responsibleUserId: e.responsibleUserId ?? "",
+    renewalLeadDays: String(e.leadDays),
   };
   return (
     <>
-      <tr>
-        <td>
-          <div className="row-title">{e.href ? <Link href={e.href} className="underline">{e.title}</Link> : e.title}</div>
-          <div className="text-[11px] text-ink-3">{SOURCE_LABEL[e.source]}{e.extra?.staffName ? ` · ${e.extra.staffName}` : ""}{e.reference ? ` · ${e.reference}` : ""}</div>
-        </td>
-        <td>{e.villaName ?? "Company-wide"}</td>
-        <td>{CATEGORY_LABEL[e.category]}</td>
-        <td>{e.expiry ? <>{formatDate(e.expiry, "short")} <span className="text-ink-3 text-[11px]">{dayText}</span></> : "Not set"}</td>
-        <td>{e.status === "renewing" ? <HandoffBadge tone="info">Renewing</HandoffBadge> : <HandoffBadge tone="soft">Active</HandoffBadge>}</td>
-        <td className="text-right">
-          {id ? (
-            <div className="flex gap-2 justify-end flex-wrap">
-              {e.status !== "renewing" && (
-                <button className="text-[12px] underline" disabled={pending} onClick={() => run(() => markRenewingAction(id))}>Mark renewing</button>
-              )}
-              <button className="text-[12px] underline" onClick={() => setMode(mode === "renew" ? "none" : "renew")}>Renewed</button>
-              <button className="text-[12px] underline" onClick={() => setMode(mode === "edit" ? "none" : "edit")}>Edit</button>
-              <button className="text-[12px] underline text-ink-3" disabled={pending} onClick={async () => { if ((await askConfirm("Archive this item? It leaves the radar.", "Archive"))) run(() => archiveComplianceItemAction(id)); }}>Archive</button>
+      <FormButton
+        label="Renewed"
+        className="btn btn-sm btn-ghost"
+        title="It is renewed"
+        description={e.title}
+        submit="Save"
+        size="sm"
+        initial={{ until: "", number: "" }}
+        save={(v) => answer(markRenewedAction(id, v.until, v.number))}
+      >
+        {(v, set) => (
+          <>
+            <Row label="Now runs out on" wide>
+              <input type="date" required value={v.until} onChange={(x) => set({ until: x.target.value })} />
+            </Row>
+            <Row label="New number" hint="If it has changed" wide>
+              <input value={v.number} onChange={(x) => set({ number: x.target.value })} />
+            </Row>
+          </>
+        )}
+      </FormButton>
+      <FormButton label="Change" className="btn btn-sm btn-ghost" title={e.title} submit="Save" initial={initial} save={(v) => answer(updateComplianceItemAction(id, toInput(v)))}>
+        {(v, set) => (
+          <>
+            <Fields options={options} v={v} set={set} />
+            <div className="fin-row" data-wide>
+              <div className="chat-press">
+                {e.status !== "renewing" && <ActButton label="We are renewing it" act={() => answer(markRenewingAction(id))} />}
+                <ActButton label="Put away" sure="Put this paper away? Its reminders stop." act={() => answer(archiveComplianceItemAction(id))} />
+              </div>
             </div>
-          ) : (
-            <span className="text-[11px] text-ink-3">Edit at source</span>
-          )}
-          {error && <div className="text-[11px] text-danger">{error}</div>}
-        </td>
-      </tr>
-      {id && mode === "renew" && (
-        <tr><td colSpan={6}>
-          <form className="flex flex-wrap items-end gap-3 p-3" onSubmit={(ev) => { ev.preventDefault(); run(() => markRenewedAction(id, newExpiry, newRef), () => setMode("none")); }}>
-            <Field label="New expiry" required><input type="date" className={inputCls} value={newExpiry} onChange={(x) => setNewExpiry(x.target.value)} required /></Field>
-            <Field label="New reference (optional)"><input className={inputCls} value={newRef} onChange={(x) => setNewRef(x.target.value)} /></Field>
-            <Button type="submit" disabled={pending}>Save renewal</Button>
-          </form>
-        </td></tr>
-      )}
-      {id && mode === "edit" && (
-        <tr><td colSpan={6}>
-          <ItemForm initial={initial} options={options} pending={pending} error={error} submitLabel="Save changes"
-            onSubmit={(v) => run(() => updateComplianceItemAction(id, v), () => setMode("none"))} />
-        </td></tr>
-      )}
+          </>
+        )}
+      </FormButton>
     </>
+  );
+}
+
+/** Shows another villa at once, without a button. */
+export function VillaPick({ value, villas, category }: { value: string; villas: { id: string; label: string }[]; category: string }) {
+  const router = useRouter();
+  return (
+    <select
+      className="later-pick"
+      aria-label="Villa"
+      value={value}
+      onChange={(e) => {
+        const q = new URLSearchParams({ ...(e.target.value && { villa: e.target.value }), ...(category && { category }) }).toString();
+        router.push(`/dashboard/compliance${q ? `?${q}` : ""}`);
+      }}
+    >
+      <option value="">All villas</option>
+      <option value="company">The whole company</option>
+      {villas.map((v) => (
+        <option key={v.id} value={v.id}>
+          {v.label}
+        </option>
+      ))}
+    </select>
   );
 }

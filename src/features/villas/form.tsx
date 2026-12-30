@@ -30,6 +30,19 @@ export interface VillaFormDefaults {
   coordinates?: string;
 }
 
+const VILLA_STATUS = {
+  ready: "Ready",
+  available: "Free",
+  occupied: "Guests inside",
+  checkout_pending: "Guests leave",
+  cleaning: "Being cleaned",
+  inspection: "Being checked",
+  maintenance_blocked: "Closed for repairs",
+  owner_stay: "The owner stays",
+  out_of_service: "Not in use",
+  archived: "Archived",
+};
+
 export function VillaForm({
   mode,
   projects,
@@ -104,7 +117,7 @@ export function VillaForm({
               ))}
             </select>
           </Field>
-          <Field label="Unit code" required error={errs.unitCode?.[0]}>
+          <Field label="Number of the villa" required error={errs.unitCode?.[0]}>
             <input
               name="unitCode"
               required
@@ -116,7 +129,7 @@ export function VillaForm({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <Field label="Slug" required error={errs.slug?.[0]}>
+          <Field label="Name in links" required error={errs.slug?.[0]}>
             <input
               name="slug"
               required
@@ -125,7 +138,7 @@ export function VillaForm({
               placeholder="enso-s5"
             />
           </Field>
-          <Field label="Display name" error={errs.name?.[0]}>
+          <Field label="Name" error={errs.name?.[0]}>
             <input
               name="name"
               defaultValue={v.name ?? ""}
@@ -136,22 +149,11 @@ export function VillaForm({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <Field label="Status" required error={errs.status?.[0]} hint="Operational state · archived hides from boards">
+          <Field label="Status" required error={errs.status?.[0]} hint="An archived villa is hidden from the lists">
             <select name="status" defaultValue={v.status ?? "ready"} className={selectCls}>
-              {[
-                "ready",
-                "available",
-                "occupied",
-                "checkout_pending",
-                "cleaning",
-                "inspection",
-                "maintenance_blocked",
-                "owner_stay",
-                "out_of_service",
-                "archived",
-              ].map((s) => (
+              {Object.entries(VILLA_STATUS).map(([s, label]) => (
                 <option key={s} value={s}>
-                  {s.replace(/_/g, " ")}
+                  {label}
                 </option>
               ))}
             </select>
@@ -181,7 +183,7 @@ export function VillaForm({
 
         {!basicOnly && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <Field label="Villa area · m²" hint="Used to split the service charge">
+          <Field label="Villa area, m²" hint="Used to split the service charge">
             <input
               name="builtAreaSqm"
               type="number"
@@ -191,7 +193,7 @@ export function VillaForm({
               className={inputCls}
             />
           </Field>
-          <Field label="Land area · m²">
+          <Field label="Land area, m²">
             <input
               name="landAreaSqm"
               type="number"
@@ -201,7 +203,7 @@ export function VillaForm({
               className={inputCls}
             />
           </Field>
-          <Field label="Pool area · m²">
+          <Field label="Pool area, m²">
             <input
               name="poolAreaSqm"
               type="number"
@@ -218,31 +220,31 @@ export function VillaForm({
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {!basicOnly && (
-          <Field label="View type">
+          <Field label="View">
             <input
               name="viewType"
               defaultValue={v.viewType ?? ""}
               className={inputCls}
-              placeholder="ocean / rice_field / jungle / garden"
+              placeholder="Ocean, rice field, jungle, garden"
             />
           </Field>
           )}
           <Field
-            label="Management model"
+            label="How the income is shared"
             required
-            hint="individual = one owner · pooled = shared yield · hybrid = villa-specific revenue with shared costs"
+            hint="Shared pool: all villas of the project divide the income. Mixed: own income, shared costs."
           >
             <select
               name="managementModel"
               defaultValue={v.managementModel ?? "individual"}
               className={selectCls}
             >
-              <option value="individual">Individual</option>
-              <option value="pooled">Pooled</option>
-              <option value="hybrid">Hybrid</option>
+              <option value="individual">The villa keeps its own income</option>
+              <option value="pooled">Shared pool</option>
+              <option value="hybrid">Mixed</option>
             </select>
           </Field>
-          <Field label="Current nightly rate · USD">
+          <Field label="Price per night, USD">
             <input
               name="currentNightlyRateUsd"
               type="number"
@@ -256,7 +258,7 @@ export function VillaForm({
 
         {!basicOnly && (
           <Field
-            label="Location · lat, lng"
+            label="Place on the map"
             hint="In Google Maps, right-click the villa and click the coordinates to copy them, then paste here. A Google Maps link also works. Leave empty to clear."
             error={errs.coordinates?.[0]}
           >

@@ -465,10 +465,15 @@ export async function listCheckinCheckoutRequests(opts?: {
       r: checkinCheckoutRequests,
       bookingCode: bookings.bookingCode,
       villaCode: villas.unitCode,
+      guestName: guests.fullName,
+      checkIn: bookings.checkIn,
+      checkOut: bookings.checkOut,
+      bookedVillaId: bookings.villaId,
     })
     .from(checkinCheckoutRequests)
     .leftJoin(bookings, eq(bookings.id, checkinCheckoutRequests.bookingId))
-    .leftJoin(villas, eq(villas.id, checkinCheckoutRequests.villaId))
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
+    .leftJoin(villas, eq(villas.id, bookings.villaId))
     .where(filters.length ? and(...filters) : undefined)
     .orderBy(desc(checkinCheckoutRequests.createdAt))
     .limit(opts?.limit ?? 100);
@@ -476,8 +481,11 @@ export async function listCheckinCheckoutRequests(opts?: {
     id: r.r.id,
     bookingId: r.r.bookingId,
     bookingCode: r.bookingCode ?? null,
-    villaId: r.r.villaId,
+    villaId: r.bookedVillaId ?? r.r.villaId,
     villaCode: r.villaCode ?? null,
+    guestName: r.guestName,
+    checkIn: r.checkIn,
+    checkOut: r.checkOut,
     requestType: r.r.requestType,
     requestedTime: r.r.requestedTime?.toISOString() ?? null,
     status: r.r.status,

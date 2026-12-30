@@ -1,159 +1,114 @@
-import { humanize, showDate } from "@/lib/display";
 import Link from "next/link";
-import { Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { Forbidden } from "@/components/ui/state";
 import { AttentionRowActions } from "@/components/attention/attention-row-actions";
+import { age, MATTER, URGENCY } from "@/components/attention/words";
+import { FigureStrip, StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { Forbidden } from "@/components/ui/state";
+import { ATTENTION_KINDS, filterByKind, type AttentionKind } from "@/features/attention/attention-pure";
+import { loadAttentionInbox, loadHiddenItems } from "@/features/attention/attention-store";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
-import { loadAttentionInbox, loadHiddenItems } from "@/features/attention/attention-store";
-import {
-  ATTENTION_KINDS,
-  KIND_LABEL,
-  filterByKind,
-  type AttentionKind,
-  type Severity,
-} from "@/features/attention/attention-pure";
+import { showDate } from "@/lib/display";
 import { formatMoneyMinor } from "@/lib/money";
 
 export const metadata = { title: "Needs attention" };
 export const dynamic = "force-dynamic";
 
-const SEV_TONE: Record<Severity, "danger" | "warn" | "gold" | "soft"> = {
-  critical: "danger",
-  high: "warn",
-  medium: "gold",
-  low: "soft",
-};
-
-export default async function AttentionPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ kind?: string; hidden?: string }>;
-}) {
+export default async function AttentionPage({ searchParams }: { searchParams: Promise<{ kind?: string; hidden?: string }> }) {
   const ctx = await getCurrentUserContext();
   if (ctx.mode !== "demo" && !ctx.isInternal) {
-    return <Forbidden title="Internal access only" reason="The attention inbox is for the team." homeHref="/dashboard" homeLabel="Back to dashboard" />;
+    return <Forbidden title="Only for the team" reason="This list is for people who work here." homeHref="/dashboard" homeLabel="Home" />;
   }
   const sp = await searchParams;
   const kind = (ATTENTION_KINDS as readonly string[]).includes(sp.kind ?? "") ? (sp.kind as AttentionKind) : null;
   const showHidden = sp.hidden === "1";
   const organizationId = await requireOrgId();
   const userId = ctx.appUser?.id ?? null;
-
   const money = hasPermission(ctx, "finance.read");
   const sight = { payments: hasPermission(ctx, "direct_booking.deposit.read"), money, balances: hasPermission(ctx, "bookings.write") };
   const inbox = await loadAttentionInbox(organizationId, userId, sight);
   const hiddenItems = showHidden && userId ? await loadHiddenItems(organizationId, userId, sight) : [];
   const shown = filterByKind(inbox.visible, kind);
-  const amounts = money || inbox.visible.some((i) => i.moneyMinor !== null);
-  const chip = (k: AttentionKind | null, label: string, n: number) => {
-    const active = k === kind;
-    return (
-      <Link
-        key={k ?? "all"}
-        href={k ? `/dashboard/attention?kind=${k}` : "/dashboard/attention"}
-        className={`rounded-full border px-3 py-1 text-xs ${active ? "border-accent bg-accent text-white" : "border-line-soft text-ink-2"}`}
-      >
-        {label} <span className="num">{n}</span>
-      </Link>
-    );
-  };
+  const now = inbox.visible.filter((i) => i.severity === "critical" || i.severity === "high").length;
+  const oldest = Math.max(0, ...inbox.visible.map((i) => i.ageDays));
+  const kinds = ATTENTION_KINDS.filter((k) => (inbox.counts[k] ?? 0) > 0);
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Overview</Link> / <span>Needs attention</span>
-          </div>
-          <h1>Needs attention</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Open issues pulled live from your statements, payouts, bookings, operations and inboxes, ranked by
-            severity and age{money ? " and money at stake" : ""}. Snooze or dismiss per item — it comes back if the item changes.
-          </p>
-        </div>
-      </div>
-
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard", label: "Home" }} title="Needs attention" lead="Matters that wait for a person, the most urgent first. A hidden one comes back by itself if something in it changes." />
       {inbox.failedSources.length > 0 && (
-        <p className="text-xs text-danger">
-          Some sources could not be read and are missing from this list: {inbox.failedSources.join(", ")}.
+        <p className="case-none text-danger" role="alert">{`Part of the list could not be read: ${inbox.failedSources.join(", ")}. Reload the page.`}</p>
+      )}
+      {inbox.visible.length === 0 ? (
+        <WorkEmpty photo="villa-pool" title="Nothing waits for you">
+          Late repairs, unpaid bookings and letters without an answer appear here by themselves.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "To deal with today", value: now, sub: `of ${inbox.visible.length} in the list` }}
+            rest={[
+              { label: "Different matters", value: kinds.length },
+              { label: "The oldest waits", value: oldest === 1 ? "1 day" : `${oldest} days`, tone: oldest > 7 ? "danger" : undefined },
+              ...(inbox.hiddenCount ? [{ label: "Hidden or put off", value: inbox.hiddenCount }] : []),
+            ]}
+          />
+          <WorkCard title={kind ? MATTER[kind] : "All matters"} count={shown.length}>
+            {kinds.length > 1 && (
+              <nav className="chips-line" aria-label="Kinds of matters">
+                <Link href="/dashboard/attention" aria-current={kind ? undefined : "page"}>
+                  All
+                </Link>
+                {kinds.map((k) => (
+                  <Link key={k} href={`/dashboard/attention?kind=${k}`} aria-current={k === kind ? "page" : undefined}>
+                    {MATTER[k]} <b>{inbox.counts[k]}</b>
+                  </Link>
+                ))}
+              </nav>
+            )}
+            <ul className="stays launch">
+              {shown.map((i) => (
+                <li key={i.key}>
+                  <div className="who">
+                    <Link href={i.href}>{i.title}</Link>
+                    <small>{MATTER[i.kind]}</small>
+                  </div>
+                  <div className="said">
+                    {i.detail}
+                    <small>{[`Waits ${age(i.ageDays)}`, i.moneyMinor !== null && i.currency && formatMoneyMinor(i.moneyMinor, i.currency)].filter(Boolean).join(", ")}</small>
+                  </div>
+                  <StateDot tone={URGENCY[i.severity].tone}>{URGENCY[i.severity].label}</StateDot>
+                  <div className="acts">
+                    <AttentionRowActions kind={i.kind} entityId={i.entityId} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </WorkCard>
+        </>
+      )}
+      {inbox.hiddenCount > 0 && !showHidden && (
+        <p className="case-none pick-file">
+          <Link href="/dashboard/attention?hidden=1">{`Show what is hidden or put off, ${inbox.hiddenCount}`}</Link>
         </p>
       )}
-
-      <div className="flex flex-wrap gap-2">
-        {chip(null, "All", inbox.visible.length)}
-        {ATTENTION_KINDS.filter((k) => (inbox.counts[k] ?? 0) > 0).map((k) => chip(k, KIND_LABEL[k], inbox.counts[k] ?? 0))}
-      </div>
-
-      {shown.length === 0 ? (
-        <Card padding="default">
-          <p className="empty-note">
-            Nothing needs attention right now{kind ? " in this category" : ""}.
-          </p>
-        </Card>
-      ) : (
-        <Card padding="none" overflowHidden>
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Severity</th>
-                <th scope="col">Issue</th>
-                <th scope="col">Type</th>
-                {amounts && <th scope="col" className="num">At stake</th>}
-                <th scope="col" className="num">Age</th>
-                <th scope="col" />
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((i) => (
-                <tr key={i.key}>
-                  <td><HandoffBadge tone={SEV_TONE[i.severity]}>{humanize(i.severity)}</HandoffBadge></td>
-                  <td>
-                    <Link href={i.href} className="row-title">{i.title}</Link>
-                    <div className="text-xs text-ink-3">{i.detail}</div>
-                  </td>
-                  <td className="text-sm text-ink-2">{KIND_LABEL[i.kind]}</td>
-                  {amounts && <td className="num">{i.moneyMinor !== null && i.currency ? formatMoneyMinor(i.moneyMinor, i.currency) : "—"}</td>}
-                  <td className="num">{i.ageDays}d</td>
-                  <td><AttentionRowActions kind={i.kind} entityId={i.entityId} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
-
-      <div className="text-xs text-ink-3">
-        {inbox.hiddenCount > 0 ? (
-          <Link href={showHidden ? "/dashboard/attention" : "/dashboard/attention?hidden=1"} className="underline">
-            {showHidden ? "Hide" : "Show"} {inbox.hiddenCount} snoozed / dismissed
-          </Link>
-        ) : (
-          "No snoozed or dismissed items."
-        )}
-      </div>
-
-      {showHidden && hiddenItems.length > 0 && (
-        <Card padding="none" overflowHidden>
-          <table className="data">
-            <tbody>
-              {hiddenItems.map((i) => (
-                <tr key={i.key}>
-                  <td>
-                    <Link href={i.href} className="row-title">{i.title}</Link>
-                    <div className="text-xs text-ink-3">{KIND_LABEL[i.kind]}</div>
-                  </td>
-                  <td className="text-xs text-ink-3">
-                    {i.state.action === "dismissed"
-                      ? "Dismissed"
-                      : `Snoozed until ${showDate(i.state.snoozedUntil)}`}
-                  </td>
-                  <td><AttentionRowActions kind={i.kind} entityId={i.entityId} hidden /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+      {showHidden && (
+        <WorkCard title="Hidden or put off" count={hiddenItems.length}>
+          <ul className="stays launch">
+            {hiddenItems.map((i) => (
+              <li key={i.key} data-past>
+                <div className="who">
+                  <Link href={i.href}>{i.title}</Link>
+                  <small>{MATTER[i.kind]}</small>
+                </div>
+                <div className="said">{i.detail}</div>
+                <StateDot tone="quiet">{i.state.action === "dismissed" ? "Hidden" : `Until ${showDate(i.state.snoozedUntil)}`}</StateDot>
+                <div className="acts">
+                  <AttentionRowActions kind={i.kind} entityId={i.entityId} hidden />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </WorkCard>
       )}
     </div>
   );

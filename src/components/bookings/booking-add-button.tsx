@@ -25,8 +25,8 @@ export function BookingAddButton({
     <ModalFirstAddButton
       label={label}
       variant="accent"
-      modalTitle="New manual booking"
-      modalDescription="Record a booking that arrived outside an OTA — direct, agent referral, or in-person request. Fees follow the channel default; override per booking when needed."
+      modalTitle="New booking"
+      modalDescription="For a stay that did not come from a platform by itself: a direct guest, an agent, a call."
       formComponent={BookingForm}
       formProps={{
         mode: "create" as const,

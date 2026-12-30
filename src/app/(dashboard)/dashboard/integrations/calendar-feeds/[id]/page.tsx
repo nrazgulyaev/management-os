@@ -1,154 +1,63 @@
-import { humanize, showDate, showMoment } from "@/lib/display";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Kpi, Card, HandoffBadge } from "@/components/dashboard/primitives";
-import { DbStatusNotice } from "@/components/admin/db-status";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
-import { FeedStatusPill, CalendarConflictPill } from "@/components/integrations/feed-status-pill";
+import { FigureStrip, StateDot, WorkCard, WorkHead } from "@/components/dashboard/work-page";
+import { linkState, moment } from "@/components/integrations/calendar-link-rows";
+import { EventRows } from "@/components/integrations/event-rows";
 import { FeedActions } from "@/components/integrations/feed-actions";
-import { EventActions } from "@/components/integrations/event-actions";
-import {
-  getCalendarFeedById,
-  listCalendarEvents,
-} from "@/features/integrations/calendar-sync/services";
+import { CopyFieldButton } from "@/components/villas/copy-field-button";
+import { getCalendarFeedById, listCalendarEvents } from "@/features/integrations/calendar-sync/services";
 import { notFoundUnlessUuid } from "@/lib/route-params";
-import { APP_TIME_ZONE } from "@/lib/timezone";
+import { baliDate } from "@/lib/stay-dates";
 
-export const metadata = { title: "Calendar feed" };
+export const metadata = { title: "Calendar link" };
 export const dynamic = "force-dynamic";
 
-export default async function CalendarFeedDetail({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function CalendarFeedDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
   const feed = await getCalendarFeedById(id);
   if (!feed) notFound();
   const events = await listCalendarEvents({ feedId: id, limit: 200 });
+  const today = baliDate();
+  const ahead = events.filter((e) => e.checkOut >= today).sort((a, b) => a.checkIn.localeCompare(b.checkIn));
+  const past = events.filter((e) => e.checkOut < today).sort((a, b) => b.checkIn.localeCompare(a.checkIn));
+  const state = linkState(feed);
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/integrations">Integrations</Link> /{" "}
-            <Link href="/dashboard/integrations/calendar-feeds">
-              Calendar feeds
-            </Link>{" "}
-            / <span>{feed.feedName}</span>
-          </div>
-          <h1>{feed.feedName}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {feed.feedType.replace(/_/g, " ")}
-          </p>
-        </div>
-        <div className="actions">
-          <FeedActions id={feed.id} status={feed.status} />
-        </div>
-      </div>
-      <DbStatusNotice />
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi label="Status" value={<FeedStatusPill status={feed.status} />} />
-        <Kpi label="Villa" value={feed.villaCode ?? "—"} />
-        <Kpi label="Project" value={feed.projectName ?? "—"} />
-        <Kpi label="Channel" value={feed.channelName ?? "—"} />
-        <Kpi label="Events" value={String(feed.eventCount)} />
-        <Kpi
-          label="Sync interval"
-          value={`${feed.syncIntervalMinutes} min`}
-        />
-        <Kpi
-          label="Last sync"
-          value={feed.lastSyncedAt ? showMoment(feed.lastSyncedAt) : "—"}
-        />
-        <Kpi
-          label="Last success"
-          value={feed.lastSuccessAt ? showMoment(feed.lastSuccessAt) : "—"}
-        />
-      </div>
-
-      {feed.lastError && (
-        <div>
-          <h2 className="section-title">Error</h2>
-          <Card padding="default">
-            <div className="text-sm text-ink whitespace-pre-line">
-              {feed.lastError}
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/integrations/calendar-feeds", label: "Manage links" }} title={feed.feedName} lead={[feed.villaCode, feed.projectName, feed.channelName].filter(Boolean).join(", ")} actions={<FeedActions id={feed.id} status={feed.status} />} />
+      <FigureStrip
+        lead={{ label: "The link", value: state.label, sub: feed.lastSuccessAt ? `read ${moment(feed.lastSuccessAt)}` : "never read" }}
+        rest={[
+          { label: "Stays in it", value: feed.eventCount, sub: `${ahead.length} ahead` },
+          { label: "We read it every", value: feed.syncIntervalMinutes < 60 ? `${feed.syncIntervalMinutes} min` : `${+(feed.syncIntervalMinutes / 60).toFixed(1)} h` },
+          { label: "Last try", value: feed.lastSyncedAt ? moment(feed.lastSyncedAt) : "Never", tone: feed.lastError ? "danger" : undefined },
+        ]}
+      />
+      <WorkCard title="Address of the calendar" note="Only the team sees it">
+        <ul className="stays launch">
+          <li>
+            <div className="who">
+              <b>{feed.channelName ?? "Calendar"}</b>
             </div>
-          </Card>
-        </div>
+            <div className="said">
+              {feed.feedUrl}
+              {feed.lastError && <small className="text-danger">{feed.lastError}</small>}
+            </div>
+            <StateDot tone={state.tone}>{state.label}</StateDot>
+            <div className="acts">
+              <CopyFieldButton label="the address" value={feed.feedUrl} />
+            </div>
+          </li>
+        </ul>
+      </WorkCard>
+      <WorkCard title="Stays ahead" count={ahead.length || undefined}>
+        {ahead.length === 0 ? <p className="case-none">None in this calendar. Press “Read it now” to look again.</p> : <EventRows events={ahead} named={false} />}
+      </WorkCard>
+      {past.length > 0 && (
+        <WorkCard title="Past" count={past.length}>
+          <EventRows events={past.slice(0, 30)} named={false} />
+        </WorkCard>
       )}
-
-      <div>
-        <h2 className="section-title">Feed URL</h2>
-        <Card padding="default">
-          <div className="font-mono text-[11px] text-ink-secondary break-all">
-            {feed.feedUrl}
-          </div>
-          <p className="text-[11px] text-ink-tertiary mt-2">
-            Feed URLs may carry vendor secrets — visible only to internal staff.
-          </p>
-        </Card>
-      </div>
-
-      <div>
-        <h2 className="section-title">Imported events</h2>
-        {events.length === 0 ? (
-          <p className="rounded-md border border-dashed border-line-soft bg-muted/20 px-5 py-6 text-sm text-ink-tertiary">
-            No events yet. Click &quot;Sync now&quot; to fetch.
-          </p>
-        ) : (
-          <Table>
-            <THead>
-              <TR>
-                <TH>Summary</TH>
-                <TH>Check-in → check-out</TH>
-                <TH>Status</TH>
-                <TH>Conflict</TH>
-                <TH>Booking</TH>
-                <TH>Action</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {events.map((e) => (
-                <TR key={e.id}>
-                  <TD className="text-sm">
-                    <div className="text-ink truncate max-w-[260px]">
-                      {e.externalSummary ?? <span className="text-ink-tertiary">—</span>}
-                    </div>
-                    <div className="text-[10px] text-ink-tertiary font-mono truncate max-w-[260px]">
-                      {e.externalUid}
-                    </div>
-                  </TD>
-                  <TD className="font-mono tabular-nums text-xs">
-                    {showDate(e.checkIn)} → {showDate(e.checkOut)}
-                  </TD>
-                  <TD>
-                    <HandoffBadge tone={e.status === "active" ? "info" : "soft"}>
-                      {humanize(e.status)}
-                    </HandoffBadge>
-                  </TD>
-                  <TD>
-                    <CalendarConflictPill status={e.conflictStatus} />
-                  </TD>
-                  <TD className="text-xs">
-                    {e.bookingCode ? (
-                      <span className="font-mono">{e.bookingCode}</span>
-                    ) : (
-                      <span className="text-ink-tertiary">unbooked</span>
-                    )}
-                  </TD>
-                  <TD>
-                    <EventActions id={e.id} hasBooking={Boolean(e.bookingId)} />
-                  </TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        )}
-      </div>
     </div>
   );
 }

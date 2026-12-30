@@ -1,16 +1,12 @@
 import * as React from "react";
 import Link from "next/link";
-import { PageHeader } from "@/components/ui/page-header";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Button } from "@/components/ui/button";
+import { WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
 
 /**
  * Block 08 — the canonical "Forbidden" render for a gated cabinet route.
  *
- * Block 01 owns the underlying primitive (`<EmptyState variant="restricted">`);
- * this is the cabinet-shaped wrapper around it so every gated page denies
- * access the SAME way: a clean, branded panel — never a crash, never a
- * silent leak. Pages call:
+ * Every gated page denies access the SAME way: never a crash, never a silent
+ * leak. Pages call:
  *
  *   const { allowed } = await requireCabinetAccess("finance");
  *   if (!allowed) return <CabinetGate cabinet="Finance" />;
@@ -29,30 +25,24 @@ export function CabinetGate({
   reason?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-8">
-      <PageHeader
-        eyebrow="Access control"
-        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: cabinet }]}
-        title={cabinet}
-      />
-      <EmptyState
-        variant="restricted"
-        title={`You don't have access to ${cabinet}`}
-        body={
-          reason ??
-          "Your role isn't permitted to view this cabinet. An organisation admin can grant access in the role-access matrix."
-        }
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard", label: "Home" }} title={cabinet} />
+      <WorkEmpty
+        photo="villa-hillside"
+        title="This page is closed for your role"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="secondary">
-              <Link href="/dashboard">Back to dashboard</Link>
-            </Button>
-            <Button asChild variant="ghost">
-              <Link href="/dashboard/settings/roles/matrix">Role access matrix</Link>
-            </Button>
-          </div>
+          <>
+            <Link href="/dashboard" className="btn btn-primary">
+              Go home
+            </Link>
+            <Link href="/dashboard/settings/roles/matrix" className="btn btn-ghost">
+              Who sees what
+            </Link>
+          </>
         }
-      />
+      >
+        {reason ?? "The person who manages your team can open it for you."}
+      </WorkEmpty>
     </div>
   );
 }

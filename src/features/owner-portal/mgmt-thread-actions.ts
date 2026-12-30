@@ -45,14 +45,14 @@ export async function loadOwnerThreadForMgmtAction(
   threadId: string,
 ): Promise<MgmtThreadResult> {
   if (!(await canManageEntity("owner"))) {
-    return { ok: false, error: "Not authorised." };
+    return { ok: false, error: "Your role does not open letters from owners." };
   }
   if (!idSchema.safeParse(threadId).success) {
-    return { ok: false, error: "Invalid thread." };
+    return { ok: false, error: "This letter is no longer here. Reload the page." };
   }
   try {
     const thread = await getOwnerThreadForMgmt(threadId);
-    if (!thread) return { ok: false, error: "Conversation not found." };
+    if (!thread) return { ok: false, error: "This letter is no longer here. Reload the page." };
     return { ok: true, thread };
   } catch (err) {
     return {
@@ -104,10 +104,10 @@ export async function generateOwnerReplyDraftAction(
   threadId: string,
 ): Promise<DraftResult> {
   if (!(await canManageEntity("owner"))) {
-    return { ok: false, error: "Not authorised." };
+    return { ok: false, error: "Your role does not open letters from owners." };
   }
   if (!idSchema.safeParse(threadId).success) {
-    return { ok: false, error: "Invalid thread." };
+    return { ok: false, error: "This letter is no longer here. Reload the page." };
   }
 
   let thread: MgmtOwnerThreadDetail | null;
@@ -119,11 +119,11 @@ export async function generateOwnerReplyDraftAction(
       error: err instanceof Error ? err.message : "Could not load conversation.",
     };
   }
-  if (!thread) return { ok: false, error: "Conversation not found." };
+  if (!thread) return { ok: false, error: "This letter is no longer here. Reload the page." };
 
   const convo = thread.messages.filter((m) => m.actorKind !== "system");
   if (convo.length === 0) {
-    return { ok: false, error: "No messages to draft from yet." };
+    return { ok: false, error: "There is nothing to answer yet." };
   }
 
   const context = await getOwnerGroundingContext(thread.ownerId).catch(() => ({
@@ -176,10 +176,10 @@ export async function postMgmtThreadReplyAction(
   content: string,
 ): Promise<MgmtThreadResult> {
   if (!(await canManageEntity("owner"))) {
-    return { ok: false, error: "Not authorised." };
+    return { ok: false, error: "Your role does not open letters from owners." };
   }
   if (!idSchema.safeParse(threadId).success) {
-    return { ok: false, error: "Invalid thread." };
+    return { ok: false, error: "This letter is no longer here. Reload the page." };
   }
   const parsed = replySchema.safeParse(content);
   if (!parsed.success) {
@@ -205,7 +205,7 @@ export async function postMgmtThreadReplyAction(
       ),
     )
     .limit(1);
-  if (!exists) return { ok: false, error: "Conversation not found." };
+  if (!exists) return { ok: false, error: "This letter is no longer here. Reload the page." };
 
   const me = await getCurrentAppUser();
 
@@ -245,7 +245,7 @@ export async function postMgmtThreadReplyAction(
   revalidatePath("/owner/inbox");
 
   const thread = await getOwnerThreadForMgmt(threadId);
-  if (!thread) return { ok: false, error: "Reply sent, but reload failed." };
+  if (!thread) return { ok: false, error: "The answer is sent. Reload the page to see it." };
   return { ok: true, thread };
 }
 
@@ -257,14 +257,14 @@ export async function setOwnerThreadStatusAction(
   status: string,
 ): Promise<MgmtThreadResult> {
   if (!(await canManageEntity("owner"))) {
-    return { ok: false, error: "Not authorised." };
+    return { ok: false, error: "Your role does not open letters from owners." };
   }
   if (!idSchema.safeParse(threadId).success) {
-    return { ok: false, error: "Invalid thread." };
+    return { ok: false, error: "This letter is no longer here. Reload the page." };
   }
   const parsedStatus = statusSchema.safeParse(status);
   if (!parsedStatus.success) {
-    return { ok: false, error: "Invalid status." };
+    return { ok: false, error: "Choose one of the states." };
   }
 
   const db = getDb();
@@ -283,7 +283,7 @@ export async function setOwnerThreadStatusAction(
     )
     .returning({ id: ownerThreads.id });
   if (updated.length === 0) {
-    return { ok: false, error: "Conversation not found." };
+    return { ok: false, error: "This letter is no longer here. Reload the page." };
   }
 
   await recordAuditEvent({
@@ -296,6 +296,6 @@ export async function setOwnerThreadStatusAction(
 
   revalidatePath(DASHBOARD_PATH);
   const thread = await getOwnerThreadForMgmt(threadId);
-  if (!thread) return { ok: false, error: "Updated, but reload failed." };
+  if (!thread) return { ok: false, error: "Saved. Reload the page to see it." };
   return { ok: true, thread };
 }

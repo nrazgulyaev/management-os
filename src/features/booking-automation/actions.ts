@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, ne } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { bookings } from "@/lib/db/schema/bookings";
@@ -187,7 +187,7 @@ export async function runBookingAutomationForRecentBookingsAction(
     .select({ id: bookings.id })
     .from(bookings)
     .where(eq(bookings.organizationId, organizationId))
-    .orderBy(bookings.createdAt)
+    .orderBy(desc(bookings.createdAt))
     .limit(50);
   for (const b of recent) {
     await runBookingAutomationForBooking(b.id);

@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { WorkHead } from "@/components/dashboard/work-page";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { GuestForm } from "@/features/guests/form";
 import { getGuestById } from "@/features/guests/services";
@@ -24,40 +24,28 @@ export default async function EditGuestPage({
   if (!guest) notFound();
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/bookings">Bookings</Link> /{" "}
-            <Link href="/dashboard/guests">Guests</Link> /{" "}
-            <span>{guest.fullName}</span>
-          </div>
-          <h1>Edit guest</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            Update the guest&apos;s contacts. Every change is recorded.
-          </p>
-        </div>
-      </div>
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/guests", label: "Guests" }} title={guest.fullName} lead="How to reach the guest. Every change is written down." />
       <DbStatusNotice />
       {canManage ? (
-        <GuestForm
-          mode="edit"
-          defaults={{
-            id: guest.id,
-            fullName: guest.fullName,
-            email: guest.email,
-            phone: guest.phone,
-            nationality: guest.nationality,
-            preferredLanguage: guest.preferredLanguage,
-            whatsapp: guest.whatsapp,
-            status: guest.status,
-          }}
-          cancelHref="/dashboard/guests"
-        />
+        <div className="sheet-form">
+          <GuestForm
+            mode="edit"
+            defaults={{
+              id: guest.id,
+              fullName: guest.fullName,
+              email: guest.email,
+              phone: guest.phone,
+              nationality: guest.nationality,
+              preferredLanguage: guest.preferredLanguage,
+              whatsapp: guest.whatsapp,
+              status: guest.status,
+            }}
+            cancelHref="/dashboard/guests"
+          />
+        </div>
       ) : (
-        <p className="text-[13px] text-ink-3">
-          You do not have permission to edit guests.
-        </p>
+        <p className="case-none">You can look at guests, but not change them.</p>
       )}
     </div>
   );

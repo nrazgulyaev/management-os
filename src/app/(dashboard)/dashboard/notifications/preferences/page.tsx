@@ -1,144 +1,87 @@
-import { humanize } from "@/lib/display";
-import Link from "next/link";
-import { Card, Kpi } from "@/components/dashboard/primitives";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { TableEmpty } from "@/components/ui/table-empty";
+import { StateDot, WorkCard } from "@/components/dashboard/work-page";
+import { NoteHead } from "@/components/notifications/note-head";
+import { PreferenceForm } from "@/components/notifications/preference-form";
 import { SelfPreferenceForm } from "@/components/notifications/self-preference-form";
-import { PreferenceAddButton } from "@/components/notifications/preference-add-button";
-import { PreferenceEditButton } from "@/components/notifications/preference-edit-button";
-import { listNotificationPreferences } from "@/features/notifications/services";
+import { CHANNEL, about } from "@/components/notifications/words";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { listAppUsers } from "@/features/auth/users-service";
+import { listNotificationPreferences } from "@/features/notifications/services";
+import { listOwners } from "@/features/owners/services";
+import { MGMT_STAFF_ROLES } from "@/features/team/product-staff-roles";
+import { roleName } from "@/features/team/role-name";
+import { safeQuery } from "@/lib/development/safe-query";
 
-export const metadata = { title: "Notification preferences" };
+export const metadata = { title: "What to send" };
 export const dynamic = "force-dynamic";
 
+const time = (t: string | null) => t?.slice(0, 5) ?? "";
+
 export default async function NotificationPreferencesPage() {
-  const rows = await listNotificationPreferences();
-  const ctx = await getCurrentUserContext();
-  const canManage = hasPermission(ctx, "notifications.manage");
-  const enabledCount = rows.filter((p) => p.enabled).length;
-  const quietHoursCount = rows.filter(
-    (p) => p.quietHoursStart || p.quietHoursEnd,
-  ).length;
+  const canManage = hasPermission(await getCurrentUserContext(), "notifications.manage");
+  const [rules, users, owners] = await Promise.all([
+    canManage ? listNotificationPreferences() : [],
+    canManage ? safeQuery("notifications.users", listAppUsers(), []) : [],
+    canManage ? safeQuery("notifications.owners", listOwners(), []) : [],
+  ]);
+  const lists = {
+    users: users.map((u) => ({ id: u.id, label: u.fullName })),
+    owners: owners.map((o) => ({ id: o.id, label: o.displayName })),
+    roles: MGMT_STAFF_ROLES.flatMap((r) => (r.internalRole ? [{ id: r.internalRole, label: r.label }] : [])),
+  };
+
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/notifications">Notifications</Link> /{" "}
-            <span>Preferences</span>
-          </div>
-          <h1>Notification preferences</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Per-user / per-owner / per-role channel preferences. Quiet-hours
-            support opt-out windows. Most-specific row wins (you &gt; owner
-            &gt; role &gt; global).
-          </p>
-        </div>
-        {canManage && (
-          <div className="actions">
-            <PreferenceAddButton />
-          </div>
-        )}
-      </div>
-
+    <div className="work">
+      <NoteHead on="/dashboard/notifications/preferences" title="What to send" lead="Choose what the system writes to you, where, and when it must not disturb you." />
       <DbStatusNotice />
-
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-[18px]">
-        <Kpi label="Preferences" value={String(rows.length)} sub="configured" />
-        <Kpi
-          label="Enabled"
-          value={String(enabledCount)}
-          tone={enabledCount > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="With quiet hours"
-          value={String(quietHoursCount)}
-        />
-      </div>
-
-      <div className="card card-pad mb-[18px]">
-        <div className="gs-card-h">
-          <h3>Your preference</h3>
-          <span className="meta">Channel and quiet hours</span>
-        </div>
+      <WorkCard title="For you">
         <SelfPreferenceForm />
-      </div>
-
-      <Card padding="none" overflowHidden>
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Scope</th>
-              <th scope="col">Channel</th>
-              <th scope="col">Template</th>
-              <th scope="col">Enabled</th>
-              <th scope="col">Quiet hours</th>
-              {canManage && (
-                <th scope="col" className="text-right">
-                  Actions
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <TableEmpty colSpan={canManage ? 6 : 5}>
-                No preferences yet. Messages in the app are always on; other channels are off.
-              </TableEmpty>
-            ) : (
-              rows.map((p) => (
-                <tr key={p.id}>
-                  <td className="text-[12px]">
-                    {p.appUserName ? (
-                      <span>User · {p.appUserName}</span>
-                    ) : p.ownerId ? (
-                      <span>Owner · {p.ownerId.slice(0, 8)}</span>
-                    ) : p.roleKey ? (
-                      <span>Role · {p.roleKey}</span>
-                    ) : (
-                      <span className="text-ink-4">Global</span>
-                    )}
-                  </td>
-                  <td>
-                    <span className="badge">{humanize(p.channel)}</span>
-                  </td>
-                  <td className="mono text-[11px]">{p.templateKey}</td>
-                  <td>
-                    <span
-                      className={`badge ${p.enabled ? "badge-ok" : "badge-soft"}`}
-                    >
-                      {p.enabled ? "on" : "off"}
-                    </span>
-                  </td>
-                  <td className="mono text-[11px] text-ink-3">
-                    {p.quietHoursStart || p.quietHoursEnd
-                      ? `${p.quietHoursStart ?? "—"} → ${p.quietHoursEnd ?? "—"}`
-                      : "—"}
-                  </td>
-                  {canManage && (
-                    <td className="text-right">
-                      <PreferenceEditButton
-                        row={{
-                          id: p.id,
-                          appUserId: p.appUserId,
-                          ownerId: p.ownerId,
-                          roleKey: p.roleKey,
-                          channel: p.channel,
-                          templateKey: p.templateKey,
-                          enabled: p.enabled,
-                          quietHoursStart: p.quietHoursStart,
-                          quietHoursEnd: p.quietHoursEnd,
+      </WorkCard>
+      {canManage && (
+        <WorkCard title="Rules for the others" count={rules.length || undefined} aside={<PreferenceForm label="New rule" className="btn" {...lists} />}>
+          {rules.length === 0 ? (
+            <p className="case-none">No rules yet. Messages here in the system always come. Email and the rest come only when a rule allows them.</p>
+          ) : (
+            <ul className="stays launch">
+              {rules.map((r) => {
+                const owner = owners.find((o) => o.id === r.ownerId);
+                return (
+                  <li key={r.id}>
+                    <div className="who">
+                      <b>{r.appUserName ?? (r.ownerId ? (owner?.displayName ?? "An owner") : r.roleKey ? roleName(r.roleKey) : "Everyone")}</b>
+                      <small>{CHANNEL[r.channel] ?? r.channel}</small>
+                    </div>
+                    <div className="said">
+                      {about(r.templateKey)}
+                      {(r.quietHoursStart || r.quietHoursEnd) && <small>{`Quiet from ${time(r.quietHoursStart) || "evening"} until ${time(r.quietHoursEnd) || "morning"}`}</small>}
+                    </div>
+                    <StateDot tone={r.enabled ? "ok" : "quiet"}>{r.enabled ? "Sent" : "Not sent"}</StateDot>
+                    <div className="acts">
+                      <PreferenceForm
+                        label="Change"
+                        className="btn btn-sm btn-ghost"
+                        {...lists}
+                        initial={{
+                          id: r.id,
+                          who: r.appUserId ? "user" : r.ownerId ? "owner" : r.roleKey ? "role" : "global",
+                          appUserId: r.appUserId ?? "",
+                          ownerId: r.ownerId ?? "",
+                          roleKey: r.roleKey ?? "",
+                          channel: r.channel,
+                          templateKey: r.templateKey,
+                          enabled: r.enabled ? "true" : "false",
+                          quietHoursStart: time(r.quietHoursStart),
+                          quietHoursEnd: time(r.quietHoursEnd),
                         }}
                       />
-                    </td>
-                  )}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </Card>
-    </>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </WorkCard>
+      )}
+    </div>
   );
 }

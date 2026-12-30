@@ -1,13 +1,17 @@
 import { notFound, redirect } from "next/navigation";
 import { sql } from "drizzle-orm";
-import { DigestDetailView } from "@/components/digests/digest-detail-view";
+import Link from "next/link";
+import { WorkHead } from "@/components/dashboard/work-page";
+import { MarkdownRenderer } from "@/components/markdown-renderer";
+import { markDigestAsReadAction } from "@/features/digests/actions";
 import { requireDb, rowsOf } from "@/lib/db/client";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { getCurrentUserContext } from "@/features/auth/permissions";
 import { getDigestByIdForCurrentUser } from "@/features/digests/queries";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Digest detail" };
+export const metadata = { title: "Letter about the day" };
 export const dynamic = "force-dynamic";
 
 export default async function MgmtDigestDetailPage({
@@ -41,11 +45,32 @@ export default async function MgmtDigestDetailPage({
   }
 
   return (
-    <DigestDetailView
-      digest={digest}
-      basePath="/dashboard/digests"
-      isSuperAdmin={ctx.isSuperAdmin}
-      platformAgentId={platformAgentId}
-    />
+    <div className="work">
+      <WorkHead
+        crumb={{ href: "/dashboard/digests", label: "Letters about the day" }}
+        title={digest.title}
+        lead={stayMoment(digest.createdAt)}
+        actions={
+          <>
+            {platformAgentId && (
+              <Link className="btn btn-ghost" href={`/platform/agents/${platformAgentId}?tab=runs#${digest.relatedRunId}`}>
+                How it was written
+              </Link>
+            )}
+            {!digest.readAt && (
+              <form action={markDigestAsReadAction}>
+                <input type="hidden" name="id" value={digest.id} />
+                <button type="submit" className="btn btn-primary">
+                  I have read it
+                </button>
+              </form>
+            )}
+          </>
+        }
+      />
+      <section className="work-card day-letter">
+        <MarkdownRenderer body={digest.body} />
+      </section>
+    </div>
   );
 }

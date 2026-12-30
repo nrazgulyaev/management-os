@@ -442,7 +442,7 @@ test("client components do not reference SECURITY_ENCRYPTION_SECRET", () => {
   const candidates = [
     "src/components/security/mfa-buttons.tsx",
     "src/components/security/mfa-verify-form.tsx",
-    "src/components/security/job-lock-buttons.tsx",
+    "src/components/jobs/job-buttons.tsx",
   ];
   for (const c of candidates) {
     const body = readFileSync(join(repoRoot, c), "utf-8");

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { SectionHeading } from "@/components/dashboard/primitives";
+import { WorkHead } from "@/components/dashboard/work-page";
 import { DbStatusNotice } from "@/components/admin/db-status";
 import { ProjectForm } from "@/features/projects/form";
 import { getProjectBySlug } from "@/features/projects/services";
@@ -18,31 +18,29 @@ export default async function EditProjectPage({
   if (!project) notFound();
 
   return (
-    <div className="flex flex-col gap-8">
-      <SectionHeading
-        eyebrow={`Portfolio · projects · ${project.name} · edit`}
-        title={`Edit · ${project.name}`}
-        subtitle="Updates produce an audit event with before / after diff."
-      />
+    <div className="work">
+      <WorkHead crumb={{ href: `/dashboard/projects/${project.slug}`, label: project.name }} title="Change the project" lead="The history of the project keeps who changed what." />
       <DbStatusNotice />
-      <ProjectForm
-        mode="edit"
-        defaults={{
-          id: project.id,
-          slug: project.slug,
-          name: project.name,
-          concept: project.concept,
-          location: project.location,
-          area: project.area,
-          description: project.description,
-          status: project.status,
-          managementStatus: project.managementStatus,
-          totalVillas: project.totalVillas,
-          targetHandoverDate: project.targetHandoverDate,
-          leaseholdUntil: project.leaseholdUntil,
-        }}
-        cancelHref={`/dashboard/projects/${project.slug}`}
-      />
+      <div className="sheet-form">
+        <ProjectForm
+          mode="edit"
+          defaults={{
+            id: project.id,
+            slug: project.slug,
+            name: project.name,
+            concept: project.concept,
+            location: project.location,
+            area: project.area,
+            description: project.description,
+            status: project.status,
+            managementStatus: project.managementStatus,
+            totalVillas: project.totalVillas,
+            targetHandoverDate: project.targetHandoverDate,
+            leaseholdUntil: project.leaseholdUntil,
+          }}
+          cancelHref={`/dashboard/projects/${project.slug}`}
+        />
+      </div>
     </div>
   );
 }

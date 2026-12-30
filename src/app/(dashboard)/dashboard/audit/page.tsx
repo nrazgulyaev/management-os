@@ -1,168 +1,107 @@
-import { humanize } from "@/lib/display";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { SourceBadge } from "@/components/ui/source-badge";
+import Link from "next/link";
 import { DbStatusNotice } from "@/components/admin/db-status";
-import { listAuditEvents } from "@/features/audit/services";
-import { requireCabinetAccess } from "@/features/keystone/access";
+import { changes, did, pageOf, thing } from "@/components/audit/words";
+import { FigureStrip, WorkCard, WorkEmpty, WorkHead, WorkLinks } from "@/components/dashboard/work-page";
 import { CabinetGate } from "@/components/keystone/cabinet-gate";
+import { listAuditEvents, type AuditRow } from "@/features/audit/services";
+import { requireCabinetAccess } from "@/features/keystone/access";
+import { baliDate, stayDay } from "@/lib/stay-dates";
+import { APP_TIME_ZONE } from "@/lib/timezone";
 
-export const metadata = { title: "Audit log" };
+export const metadata = { title: "Who did what" };
 export const dynamic = "force-dynamic";
 
-/** Handoff `.badge` tone class per action class (mgmt-p3 audit mockup). */
-const actionBadge: Record<string, string> = {
-  create: "badge-ok",
-  update: "",
-  archive: "badge-warn",
-  unarchive: "badge-ok",
-};
+const LIMIT = 200;
+const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", minute: "2-digit" });
 
-function classify(
-  action: string,
-): "create" | "update" | "archive" | "unarchive" | "other" {
-  if (action.endsWith(".create")) return "create";
-  if (action.endsWith(".archive") || action.endsWith(".end")) return "archive";
-  if (action.endsWith(".unarchive")) return "unarchive";
-  if (action.endsWith(".update") || action.endsWith(".status.update")) return "update";
-  return "other";
+type Line = AuditRow & { times: number };
+
+/** The same step by the same person again and again is one line with a count. */
+function byDay(events: AuditRow[]): [string, Line[]][] {
+  const days = new Map<string, Line[]>();
+  for (const e of events) {
+    const day = baliDate(new Date(e.createdAt));
+    const lines = days.get(day) ?? [];
+    if (!days.has(day)) days.set(day, lines);
+    const last = lines.at(-1);
+    if (last && last.action === e.action && last.entityType === e.entityType && last.actorUserId === e.actorUserId) last.times++;
+    else lines.push({ ...e, times: 1 });
+  }
+  return [...days];
 }
 
-export default async function AuditPage() {
+export default async function AuditPage({ searchParams }: { searchParams: Promise<{ who?: string }> }) {
   const { allowed } = await requireCabinetAccess("audit");
   if (!allowed) return <CabinetGate cabinet="Audit log" />;
-  const events = await listAuditEvents({ limit: 200 });
-  const source = events[0]?.source ?? "mock";
-
-  const since24 = Date.now() - 86_400_000;
-  const events24h = events.filter(
-    (e) => new Date(e.createdAt).getTime() >= since24,
-  ).length;
-  const financeWrites = events.filter((e) => e.action.startsWith("finance.")).length;
-  const aiInvocations = events.filter((e) => e.action.startsWith("ai.")).length;
-  const actors = new Set(
-    events.map((e) => e.actorName ?? e.actorEmail).filter(Boolean),
-  ).size;
+  const { who } = await searchParams;
+  const all = await listAuditEvents({ limit: LIMIT });
+  const events = who === "people" ? all.filter((e) => e.actorName) : who === "system" ? all.filter((e) => !e.actorName) : all;
+  const today = baliDate();
+  const people = new Map<string, number>();
+  for (const e of all) if (e.actorName) people.set(e.actorName, (people.get(e.actorName) ?? 0) + 1);
+  const busiest = [...people].sort((a, b) => b[1] - a[1])[0];
 
   return (
-    <>
-      <div className="section-heading flex items-end gap-[18px]">
-        <div className="flex-1 min-w-0">
-          <div className="eyebrow label">Company history</div>
-          <h1>Activity log</h1>
-          <p>
-            Every important change to projects, villas, owners, bookings, channels, guests and documents. The latest 200 are shown.
-          </p>
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          <SourceBadge source={source} />
-        </div>
-      </div>
-
-      <div className="gs-kpis">
-        <div className="kpi">
-          <div className="label">Events · 24h</div>
-          <div className="v">{events24h}</div>
-          <div className="sub">{events.length} visible</div>
-        </div>
-        <div className={`kpi${financeWrites > 0 ? " ok" : ""}`}>
-          <div className="label">Finance writes</div>
-          <div className="v">{financeWrites}</div>
-          <div className="sub">signed mutations</div>
-        </div>
-        <div className="kpi">
-          <div className="label">AI invocations</div>
-          <div className="v">{aiInvocations}</div>
-          <div className="sub">agent + copilot</div>
-        </div>
-        <div className="kpi gold">
-          <div className="label">Distinct actors</div>
-          <div className="v">{actors}</div>
-          <div className="sub">users + system</div>
-        </div>
-      </div>
-
+    <div className="work">
+      <WorkHead crumb={{ href: "/dashboard/settings", label: "Settings" }} title="Who did what" lead="Every change in bookings, money, villas and access. Nobody can edit or delete these records." />
       <DbStatusNotice />
-
-      <div className="card card-pad mt-[18px]">
-        <div className="gs-card-h">
-          <h3>Recent activity</h3>
-          <span className="meta">{events.length} ENTRIES</span>
-        </div>
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">When</th>
-              <th scope="col">Actor</th>
-              <th scope="col">Action</th>
-              <th scope="col">Entity</th>
-              <th scope="col">Summary</th>
-            </tr>
-          </thead>
-          <tbody>
-            {events.length === 0 ? (
-              <TableEmpty colSpan={5}>No audit events yet.</TableEmpty>
-            ) : (
-              events.map((e) => {
-                const c = classify(e.action);
-                const badgeClass = actionBadge[c] ?? "";
-                const after = (e.after ?? null) as Record<string, unknown> | null;
-                const before = (e.before ?? null) as Record<string, unknown> | null;
-                const summary =
-                  c === "archive"
-                    ? "Archived"
-                    : c === "create"
-                      ? `Created ${e.entityType}`
-                      : c === "update"
-                        ? Object.keys({ ...(before ?? {}), ...(after ?? {}) })
-                            .filter((k) => before?.[k] !== after?.[k])
-                            .slice(0, 3)
-                            .map((k) => `${k}`)
-                            .join(", ") || "Updated"
-                        : (e.metadata as Record<string, unknown> | null)?.note?.toString() ??
-                          "—";
-
-                return (
-                  <tr key={e.id}>
-                    <td className="mono text-[11px] text-ink-3 whitespace-nowrap">
-                      {new Date(e.createdAt).toLocaleString("en-GB", {
-                        day: "2-digit",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        timeZone: "UTC",
-                      })}
-                    </td>
-                    <td>
-                      {e.actorName ? (
-                        <div className="flex flex-col">
-                          <span className="text-[13px] text-ink">{e.actorName}</span>
-                          <span className="text-[11px] text-ink-4">{e.actorEmail}</span>
-                        </div>
-                      ) : (
-                        <span className="text-[12px] text-ink-3">System</span>
-                      )}
-                    </td>
-                    <td>
-                      <span className={`badge ${badgeClass}`.trim()}>{humanize(e.action)}</span>
-                    </td>
-                    <td className="text-[13px] text-ink-2">
-                      {humanize(e.entityType)}
-                      {e.entityId && (
-                        <span className="ml-2 mono text-[11px] text-ink-4">
-                          {e.entityId.slice(0, 8)}…
-                        </span>
-                      )}
-                    </td>
-                    <td className="text-[12px] text-ink-3 truncate max-w-[420px]">
-                      {summary as string}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
-    </>
+      {all.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="No records yet">
+          The first change anybody makes appears here.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Changes today", value: all.filter((e) => baliDate(new Date(e.createdAt)) === today).length, sub: all.length === LIMIT ? `the last ${LIMIT} are below` : `${all.length} in all` }}
+            rest={[
+              { label: "People", value: people.size, sub: busiest && `${busiest[0]} most of all` },
+              { label: "Money", value: all.filter((e) => /finance|payout|statement|expense|payment|fee/.test(e.action + e.entityType)).length, sub: "changes in finance" },
+              { label: "By the system", value: all.filter((e) => !e.actorName).length },
+            ]}
+          />
+          <nav className="work-seg site-seg" aria-label="Whose changes">
+            {[
+              [undefined, "All"],
+              ["people", "People"],
+              ["system", "The system"],
+            ].map(([k, label]) => (
+              <Link key={label} href={k ? `/dashboard/audit?who=${k}` : "/dashboard/audit"} aria-current={(who === "people" || who === "system" ? who : undefined) === k ? "page" : undefined}>
+                {label}
+              </Link>
+            ))}
+          </nav>
+          {events.length === 0 && <p className="case-none">Nothing like this in the last records.</p>}
+          {byDay(events).map(([day, lines]) => (
+            <WorkCard key={day} title={day === today ? "Today" : stayDay(day)}>
+              <ul className="stays runs done-by">
+                {lines.map((e) => {
+                  const page = pageOf(e.entityType, e.entityId);
+                  return (
+                    <li key={e.id}>
+                      <div className="who">
+                        <b>{e.actorName ?? "The system"}</b>
+                      </div>
+                      <div className="said">
+                        {did(e.action)}: {page ? <Link href={page}>{thing(e.entityType).toLowerCase()}</Link> : thing(e.entityType).toLowerCase()}
+                        <small>{e.times === 1 && changes(e.before, e.after)}</small>
+                      </div>
+                      <span className="at">{e.times > 1 && `${e.times} times`}</span>
+                      <span className="at">{clock(e.createdAt)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </WorkCard>
+          ))}
+          <WorkLinks
+            label="Next to it"
+            links={[
+              { href: "/dashboard/security/auth", label: "Who signs in" },
+              { href: "/dashboard/settings/team", label: "Team" },
+            ]}
+          />
+        </>
+      )}
+    </div>
   );
 }

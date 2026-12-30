@@ -28,6 +28,16 @@ export interface BookingFormDefaults {
   notes?: string | null;
 }
 
+const STATUS_WORDS = {
+  confirmed: "Confirmed",
+  tentative: "Held, not confirmed",
+  inquiry: "Only asked",
+  checked_in: "In the villa",
+  checked_out: "Left",
+  cancelled: "Cancelled",
+  no_show: "Did not arrive",
+};
+
 export function BookingForm({
   mode,
   villas,
@@ -110,13 +120,13 @@ export function BookingForm({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <Field label="Channel">
+          <Field label="Booked through">
             <select
               name="channelId"
               defaultValue={v.channelId ?? ""}
               className={selectCls}
             >
-              <option value="">Direct (none)</option>
+              <option value="">Directly with us</option>
               {channels.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.label}
@@ -140,13 +150,13 @@ export function BookingForm({
           </Field>
         </div>
 
-        <Field label="Source reference" error={errs.sourceReference?.[0]}>
+        <Field label="Number on the platform" error={errs.sourceReference?.[0]}>
           <input
             name="sourceReference"
             defaultValue={v.sourceReference ?? ""}
             maxLength={160}
             className={inputCls}
-            placeholder="Channel confirmation / OTA reservation no."
+            placeholder="From Airbnb, Booking.com and others"
           />
         </Field>
 
@@ -175,17 +185,9 @@ export function BookingForm({
               defaultValue={v.status ?? "confirmed"}
               className={selectCls}
             >
-              {[
-                "inquiry",
-                "tentative",
-                "confirmed",
-                "checked_in",
-                "checked_out",
-                "cancelled",
-                "no_show",
-              ].map((s) => (
+              {Object.entries(STATUS_WORDS).map(([s, label]) => (
                 <option key={s} value={s}>
-                  {s.replace("_", " ")}
+                  {label}
                 </option>
               ))}
             </select>
@@ -222,7 +224,7 @@ export function BookingForm({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          <Field label="Gross amount" required error={errs.grossAmount?.[0]}>
+          <Field label="Price of the stay" required error={errs.grossAmount?.[0]}>
             <input
               type="number"
               name="grossAmount"
@@ -243,7 +245,7 @@ export function BookingForm({
               className={inputCls}
             />
           </Field>
-          <Field label="Channel fee">
+          <Field label="Fee of the platform">
             <input
               type="number"
               name="channelFeeAmount"
@@ -253,7 +255,7 @@ export function BookingForm({
               className={inputCls}
             />
           </Field>
-          <Field label="Payment fee">
+          <Field label="Fee of the bank or card">
             <input
               type="number"
               name="paymentFeeAmount"

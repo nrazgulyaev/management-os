@@ -98,3 +98,100 @@
   .year-line .lvl { left: -56px; font-size: 16px; }
   .year-line li:nth-child(even) { display: none; }
 }
+
+/* Photos of a villa: the first one is its face, so it takes four places */
+.villa-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 190px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.villa-pics li { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 18px; background: var(--t-canvas); }
+.villa-pics li:first-child { grid-area: 1 / 1 / span 2 / span 2; }
+.villa-pics img { width: 100%; height: 100%; object-fit: cover; }
+.villa-pics .btn { position: absolute; right: 8px; bottom: 8px; border: 0; background: color-mix(in srgb, var(--t-paper) 92%, transparent); }
+@media (hover: hover) { .villa-pics .btn { opacity: 0; } .villa-pics li:hover .btn, .villa-pics .btn:focus-visible { opacity: 1; } }
+
+.stays.launch > li { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr) 150px 260px; padding: 16px 0; }
+.stays.launch > li > * { grid-area: auto; }
+.stays.launch .who b { font-family: var(--t-display); font-size: 19px; font-weight: 400; }
+.stays.launch .said { min-width: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; color: var(--t-ink-2); }
+.stays.launch .said small { display: block; font-size: 13.5px; color: var(--t-ink-3); }
+.stays.launch .acts { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.stays.copies > li { align-items: start; }
+.stays.copies .said { max-height: 150px; overflow-y: auto; white-space: pre-wrap; scrollbar-width: thin; }
+.on-platform { display: inline-flex; align-items: center; gap: 12px; }
+@media (max-width: 1080px) {
+  .stays.launch > li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; }
+  .stays.launch > li > .said { grid-column: 1 / -1; grid-row: 2; }
+  .stays.launch > li > .acts { grid-column: 1 / -1; justify-content: flex-start; }
+  .stays.launch .acts > .btn-ghost:first-child { margin-left: -12px; }
+  .stays.launch > li > .acts:empty { display: none; }
+}
+
+/* Two weeks of all villas: one bar for each stay */
+.two-weeks { position: relative; overflow-x: auto; margin: 0 -8px; padding: 0 8px 4px; scrollbar-width: thin; }
+.two-weeks ul { margin: 0; padding: 0; list-style: none; }
+.two-weeks :is(.days, li) { display: grid; grid-template-columns: 230px repeat(14, minmax(46px, 1fr)); align-items: center; min-width: 880px; }
+.two-weeks .days span { padding-bottom: 10px; font-size: 13px; text-align: center; color: var(--t-ink-3); }
+.two-weeks .days b { display: block; font-family: var(--t-display); font-size: 21px; font-weight: 400; color: var(--t-ink); }
+.two-weeks .days [data-off] b { color: var(--t-ink-3); }
+.two-weeks li { min-height: 74px; border-top: 1px solid var(--t-line-soft); }
+.two-weeks .villa { position: sticky; left: -8px; z-index: 2; display: flex; align-items: center; gap: 14px; grid-area: 1 / 1; height: 100%; background: var(--t-paper); }
+.two-weeks .villa .desk-thumb { flex: none; width: 58px; height: 48px; }
+.two-weeks .villa a { font-family: var(--t-display); font-size: 19px; color: var(--t-ink); }
+.two-weeks .villa a:hover { color: var(--t-accent-deep); }
+.two-weeks .villa small { display: block; font-size: 13.5px; color: var(--t-ink-3); }
+.two-weeks .taken { grid-row: 1; height: 42px; margin: 0 3px; padding: 0 14px; border-radius: 21px; font-size: 14px; line-height: 42px; }
+.two-weeks .taken > span:first-child { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.two-weeks .taken[data-from] { margin-left: 0; border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+.two-weeks .taken[data-on] { margin-right: 0; border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+.two-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--t-ink-2); }
+.two-key li { display: flex; align-items: center; gap: 8px; }
+.two-key li::before { content: ""; width: 20px; height: 10px; border-radius: 5px; background: var(--kind); }
+:is(.two-weeks, .two-key, .night-grid) { --k-guest: var(--t-second); --k-owner: color-mix(in srgb, var(--t-second) 26%, var(--t-paper)); --k-work: color-mix(in srgb, var(--t-gold, #c99a4b) 42%, var(--t-paper)); --k-closed: color-mix(in srgb, var(--t-accent) 34%, var(--t-paper)); }
+:is(.two-weeks, .two-key, .night-grid) [data-kind="guest"] { --kind: var(--k-guest); --on: #fff; }
+:is(.two-weeks, .two-key, .night-grid) [data-kind="owner"] { --kind: var(--k-owner); --on: var(--t-ink); }
+:is(.two-weeks, .two-key, .night-grid) [data-kind="work"] { --kind: var(--k-work); --on: var(--t-ink); }
+:is(.two-weeks, .two-key, .night-grid) [data-kind="closed"] { --kind: var(--k-closed); --on: var(--t-ink); }
+:is(.two-weeks, .two-key, .night-grid) [data-kind="clash"] { --kind: var(--t-accent); --on: #fff; }
+.two-weeks .taken { background: var(--kind); color: var(--on); }
+.two-weeks a.taken { z-index: 1; }
+@media (max-width: 640px) { .two-weeks :is(.days, li) { grid-template-columns: 116px repeat(14, 50px); min-width: 0; width: max-content; } .two-weeks .villa .desk-thumb { display: none; } }
+
+/* One villa, night by night */
+.night-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.night-grid .wd { padding: 0 14px; border: 0; background: none; font-size: 13.5px; color: var(--t-ink-3); }
+.night-grid li:not(.wd) { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-height: 92px; padding: 12px 14px; border-radius: 18px; background: var(--kind, var(--t-canvas)); font-size: 14px; line-height: 1.3; color: var(--on, var(--t-ink-2)); }
+.night-grid b { font-family: var(--t-display); font-size: 21px; font-weight: 400; color: var(--on, var(--t-ink)); }
+.night-grid a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) {
+  .night-grid { gap: 4px; }
+  .night-grid .wd { padding: 0 4px; font-size: 12px; }
+  .night-grid li:not(.wd) { min-height: 72px; padding: 8px 6px; border-radius: 12px; font-size: 11px; overflow-wrap: anywhere; }
+  .night-grid b { font-size: 17px; }
+}
+
+/* Shares: one bar for each villa, cut by owner */
+.split { display: flex; gap: 3px; height: 14px; overflow: hidden; border-radius: 7px; background: color-mix(in srgb, var(--t-second) 12%, var(--t-paper)); }
+.split i { background: var(--t-second); }
+.split i:nth-child(2) { background: color-mix(in srgb, var(--t-second) 58%, var(--t-paper)); }
+.split i:nth-child(3) { background: color-mix(in srgb, var(--t-second) 36%, var(--t-paper)); }
+.split i:nth-child(n + 4) { background: var(--t-second-weak); }
+.split[data-wrong] i { background: var(--t-accent-fill); }
+.shares { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.shares > li { display: flex; flex-direction: column; gap: 16px; }
+.shares header { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+.shares header .desk-thumb { width: 72px; height: 58px; }
+.work .shares h2 { margin: 0; font-family: var(--t-display); font-size: 23px; font-weight: 400; line-height: 1.2; color: var(--t-ink); }
+.shares header small { font-size: 14px; color: var(--t-ink-3); }
+.shares header > b { font-family: var(--t-display); font-size: 26px; font-weight: 400; color: var(--t-ink); }
+.shares header > b[data-wrong] { color: var(--t-accent-deep); }
+.shares dl { margin: 0; }
+.shares dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto 36px; align-items: center; gap: 10px; min-height: 46px; border-top: 1px solid var(--t-line-soft); font-size: 15px; }
+.shares dl > div:first-child { border-top: 0; }
+.shares dt a { font-weight: 600; color: var(--t-ink); }
+.shares dt a:hover { color: var(--t-accent-deep); }
+.shares dt small { display: block; font-size: 13.5px; color: var(--t-ink-3); }
+.shares dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--t-ink); }
+.shares .say { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--t-accent-deep); }
+
+/* Villas that a developer hands over */
+.handed { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.handed .fin-form { margin-top: 18px; }
+.handed-acts { margin-top: 20px; }

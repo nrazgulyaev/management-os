@@ -96,7 +96,7 @@ export default async function BookingSiteSettingsPage() {
                     : "Connect and test a payment account first. Until then a guest sends a request and your team answers."}
                 </p>
                 <div className="ways">
-                  <Link href="/dashboard/payments/providers">Payment accounts</Link>
+                  <Link href="/dashboard/payments">Payment accounts</Link>
                 </div>
                 {canSwitch && (rules.account || tools.onlinePayments) && (
                   <div className="set-go">

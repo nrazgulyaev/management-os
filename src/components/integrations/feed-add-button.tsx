@@ -22,7 +22,7 @@ export function CalendarFeedAddButton({
   return (
     <ModalFirstAddButton
       label={label}
-      modalTitle="Add a calendar feed"
+      modalTitle="New calendar link"
       modalDescription="Paste the calendar address from Airbnb, Booking.com, Vrbo or any other site."
       formComponent={CalendarFeedForm}
       formProps={{ villas, channels, cancelHref }}

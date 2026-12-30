@@ -28,10 +28,10 @@ export interface CheckinCheckoutRequestBookingOption {
  * Follows the Modal-First contract (`onSuccess`/`onCancel`).
  */
 const REQUEST_TYPES: { value: string; label: string }[] = [
-  { value: "early_checkin", label: "Early check-in" },
-  { value: "late_checkout", label: "Late check-out" },
-  { value: "expected_checkout_time", label: "Expected checkout time" },
-  { value: "early_checkout_notice", label: "Early checkout notice" },
+  { value: "early_checkin", label: "Come earlier" },
+  { value: "late_checkout", label: "Leave later" },
+  { value: "expected_checkout_time", label: "Tells when they leave" },
+  { value: "early_checkout_notice", label: "Leaves before the last day" },
 ];
 
 export function CheckinCheckoutRequestForm({
@@ -58,7 +58,7 @@ export function CheckinCheckoutRequestForm({
     <form action={submitAction}>
       <input type="hidden" name="villaId" value={villaId} />
       <FormShell
-        title="New request"
+        
         footer={
           <>
             {onCancel && (
@@ -66,7 +66,7 @@ export function CheckinCheckoutRequestForm({
                 Cancel
               </Button>
             )}
-            <SubmitButton>Create request</SubmitButton>
+            <SubmitButton>Save the request</SubmitButton>
           </>
         }
       >
@@ -85,7 +85,7 @@ export function CheckinCheckoutRequestForm({
             className={selectCls}
           >
             <option value="" disabled>
-              Select booking…
+              Choose the booking
             </option>
             {bookings.map((b) => (
               <option key={b.id} value={b.id}>
@@ -95,10 +95,10 @@ export function CheckinCheckoutRequestForm({
           </select>
         </Field>
 
-        <Field label="Request type" required error={errs.requestType?.[0]}>
+        <Field label="What the guest asks" required error={errs.requestType?.[0]}>
           <select name="requestType" required defaultValue="" className={selectCls}>
             <option value="" disabled>
-              Select type…
+              Choose
             </option>
             {REQUEST_TYPES.map((t) => (
               <option key={t.value} value={t.value}>
@@ -109,16 +109,16 @@ export function CheckinCheckoutRequestForm({
         </Field>
 
         <Field
-          label="Requested time"
+          label="Day and time"
           error={errs.requestedTime?.[0]}
-          hint="When the guest wants the early check-in / late check-out (optional)."
+          hint="Bali time. Leave it empty if the guest did not say."
         >
           <input type="datetime-local" name="requestedTime" className={inputCls} />
         </Field>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <MoneyInput
-            label="Fee"
+            label="Price for the guest"
             name="feeAmountMinor"
             currency={currency}
             error={errs.feeAmountMinor?.[0]}
@@ -140,15 +140,15 @@ export function CheckinCheckoutRequestForm({
         </div>
 
         <Field
-          label="Guest message"
+          label="In the guest's words"
           error={errs.guestMessage?.[0]}
-          hint="Optional note from / for the guest."
+          hint="Leave it empty if there is nothing to add."
         >
           <textarea
             name="guestMessage"
             rows={3}
             className={textareaCls}
-            placeholder="e.g. Guest requests 10am late checkout, flight at 2pm."
+            placeholder="The flight is at 2 pm"
           />
         </Field>
       </FormShell>

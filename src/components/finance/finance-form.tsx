@@ -139,8 +139,9 @@ export function FormButton<V extends object>({
 }
 
 /** One press, no form. Asks first when `sure` is given. */
-export function ActButton({ label, busyLabel, className = "btn btn-ghost btn-sm", sure, act }: { label: string; busyLabel?: string; className?: string; sure?: string; act: () => Promise<Result> }) {
-  const { busy, error, run } = useSave();
+export function ActButton({ label, busyLabel, className = "btn btn-ghost btn-sm", sure, done, act }: { label: string; busyLabel?: string; className?: string; sure?: string; done?: string; act: () => Promise<Result> }) {
+  const [ready, setReady] = React.useState(false);
+  const { busy, error, run } = useSave(() => setReady(true));
   return (
     <span className="fin-act">
       <button
@@ -153,6 +154,7 @@ export function ActButton({ label, busyLabel, className = "btn btn-ghost btn-sm"
       >
         {busy ? (busyLabel ?? "Saving…") : label}
       </button>
+      {done && ready && !busy && !error && <span role="status">{done}</span>}
       <Problem>{error}</Problem>
     </span>
   );
