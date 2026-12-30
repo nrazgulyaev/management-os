@@ -181,7 +181,7 @@ export async function getManagementPnl(periodMonth: string): Promise<ManagementP
                     'Management cost')              AS label,
            COALESCE(st.role_label, el.expense_type) AS category,
            CASE WHEN el.payroll_run_id IS NOT NULL THEN 'payroll' ELSE 'expense' END AS source,
-           COALESCE(SUM(el.amount_minor), 0)::text  AS cost_minor,
+           COALESCE(SUM(el.amount_minor - COALESCE(sc.charged, 0)), 0)::text AS cost_minor,
            COUNT(*)::text                            AS line_count
       FROM expense_lines el
       LEFT JOIN villas v ON v.id = el.villa_id
@@ -189,13 +189,20 @@ export async function getManagementPnl(periodMonth: string): Promise<ManagementP
       LEFT JOIN projects pp ON pp.id = el.project_id
       LEFT JOIN payroll_runs pr ON pr.id = el.payroll_run_id
       LEFT JOIN staff st ON st.id = el.staff_id
+      -- What owners paid through the service charge is not our cost.
+      LEFT JOIN LATERAL (
+        SELECT SUM(x.charged_minor) AS charged
+          FROM service_charge_run_expenses x
+          JOIN service_charge_runs r ON r.id = x.run_id AND r.cancelled_at IS NULL
+         WHERE x.expense_line_id = el.id
+      ) sc ON true
      WHERE el.cost_bearer = 'management'
        AND el.status = 'posted'
        AND date_trunc('month', el.expense_date)::date = ${periodMonth}::date
        AND COALESCE(pv.organization_id, pp.organization_id, pr.organization_id)
            = ${orgId}::uuid
      GROUP BY 1, 2, 3
-     ORDER BY SUM(el.amount_minor) DESC
+     ORDER BY SUM(el.amount_minor - COALESCE(sc.charged, 0)) DESC
      LIMIT 100
   `);
       return {

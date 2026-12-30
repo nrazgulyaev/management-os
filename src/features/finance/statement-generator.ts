@@ -35,6 +35,7 @@ import { getStatementSettings, type StatementSettings } from "./statement-settin
 import { resolveOwnerCommissionAsOf } from "@/features/owners/commission-rates";
 import { ownerRules } from "@/features/owner-taxes/queries";
 import { rulesOf, taxOf } from "@/features/owner-taxes/pure";
+import { billedLines, inCurrency, notInServiceCharge } from "@/features/service-charge/statement";
 import { requireOrgId } from "@/features/auth/require-org";
 import { resolveOrCreatePeriod } from "./statement-generation";
 import { ownedRow, orgOfProject, orgOfVilla } from "@/lib/tenancy/row-owner";
@@ -437,6 +438,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             gte(expenseLines.expenseDate, periodStart),
             lte(expenseLines.expenseDate, upTo),
             eq(expenseLines.ownerChargeable, true),
+            notInServiceCharge(),
           ),
         )
     : [];
@@ -454,6 +456,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             lte(expenseLines.expenseDate, upTo),
             eq(expenseLines.allocationScope, "project_pool"),
             eq(expenseLines.ownerChargeable, true),
+            notInServiceCharge(),
           ),
         )
     : [];
@@ -800,6 +803,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
              AND el.status = 'posted'
              AND el.owner_chargeable = true
              AND el.cost_bearer IN ('owner','shared_pool')
+             AND ${notInServiceCharge(sql`el.id`)}
              AND date_trunc('month', el.expense_date)::date = ${periodMonth}::date
              AND el.expense_date <= ${upTo}::date
            ORDER BY el.expense_date ASC
@@ -872,6 +876,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
                AND el.owner_chargeable = true
                AND el.allocation_scope = 'project_pool'
                AND el.cost_bearer = 'shared_pool'
+               AND ${notInServiceCharge(sql`el.id`)}
                AND date_trunc('month', el.expense_date)::date = ${periodMonth}::date
                AND el.expense_date <= ${upTo}::date
              ORDER BY el.expense_date ASC
@@ -1305,6 +1310,27 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
       category: "owner_tax",
       description: `${rule.name} · ${rule.percent}% of ${rule.base === "gross" ? "gross" : "income after costs"}`,
       amount_minor: -magnitude,
+      currency,
+      owner_visible: true,
+    });
+  }
+
+  // Service charge (migration 0285): the issued bill of each villa. The owner pays it
+  // whether the villa is rented or not, so it comes after our fee and the owner's taxes
+  // and lowers neither of their bases.
+  for (const l of await billedLines(db, input.organizationId, villaIds, periodStart, upTo)) {
+    const inStatement = inCurrency(l.amountMinor, l.currency, currency, fxUsdToIdr);
+    if (inStatement === null) return { ok: false, reason: "service_charge_currency" };
+    const amount = applyVillaShare(inStatement, l.villaId);
+    if (amount === 0n) continue;
+    totalExpensesMinor += amount;
+    pushLine({
+      line_type: "expense",
+      source_table: "service_charge_bills",
+      source_id: l.billId,
+      category: l.category,
+      description: l.description,
+      amount_minor: -amount,
       currency,
       owner_visible: true,
     });
