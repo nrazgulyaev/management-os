@@ -51,12 +51,13 @@ test("cleaner, gardener and guard work in the phone app only", () => {
   assert.equal(isFieldOnly({ mode: "demo", roles: [] }), false);
 });
 
-test("general manager runs everything but salaries, owner statements and access of others", () => {
+test("general manager sees salaries but changes none; no owner statements and access of others", () => {
   const menu = menuOf("operations_manager");
-  for (const h of ["/dashboard/bookings", "/dashboard/channels", "/dashboard/procurement/orders", "/dashboard/inventory/suppliers", "/dashboard/documents", "/dashboard/finance/expenses", "/dashboard/utilities/readings"]) assert.ok(menu.includes(h), h);
-  for (const h of ["/dashboard/payroll", "/dashboard/finance/statements", "/dashboard/settings", "/dashboard/audit"]) assert.ok(!menu.includes(h), h);
+  for (const h of ["/dashboard/bookings", "/dashboard/channels", "/dashboard/procurement/orders", "/dashboard/inventory/suppliers", "/dashboard/documents", "/dashboard/finance/expenses", "/dashboard/payroll", "/dashboard/utilities/readings"]) assert.ok(menu.includes(h), h);
+  for (const h of ["/dashboard/finance/statements", "/dashboard/settings", "/dashboard/audit"]) assert.ok(!menu.includes(h), h);
   assert.ok(hasPermission(as("operations_manager"), "finance.record_expense"));
-  assert.ok(!hasPermission(as("operations_manager"), "finance.approve_payout"));
+  for (const p of ["finance.write", "finance.approve_payout"]) assert.ok(!hasPermission(as("operations_manager"), p), p);
+  assert.equal(accessKeyFor("/dashboard/payroll/new"), "finance.write");
 });
 
 test("accountant prepares and records; money leaves only with the owner's approval", () => {

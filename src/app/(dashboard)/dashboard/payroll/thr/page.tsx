@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FigureStrip, StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { listStaff } from "@/features/payroll/services";
 import { sheetTotal, thrSheet, type ThrSheet } from "@/features/payroll/sheet";
@@ -18,6 +19,7 @@ const inDays = (n: number) => (n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${
 export default async function ThrPage() {
   const organizationId = await requireOrgId();
   const today = baliDate();
+  const edits = hasPermission(await getCurrentUserContext(), "finance.write");
   const staff = (await listStaff()).filter((s) => s.active);
   const used = THR_HOLIDAYS.filter((h) => staff.some((s) => s.thrHoliday === h));
   const all = await Promise.all(used.map((h) => thrSheet(organizationId, h, today)));
@@ -35,7 +37,7 @@ export default async function ThrPage() {
         title="THR"
         lead="The yearly holiday allowance: a month's pay after a year of work, a share of it before that. The law wants it paid at least 7 days before the holiday."
         actions={
-          <Link href="/dashboard/payroll/benefits" className="btn btn-ghost">
+          edits && <Link href="/dashboard/payroll/benefits" className="btn btn-ghost">
             Who gets which holiday
           </Link>
         }
@@ -44,7 +46,7 @@ export default async function ThrPage() {
         <WorkEmpty
           title="Choose a holiday for each person"
           actions={
-            <Link href={staff.length > 0 ? "/dashboard/payroll/benefits" : "/dashboard/payroll/new"} className="btn btn-primary">
+            edits && <Link href={staff.length > 0 ? "/dashboard/payroll/benefits" : "/dashboard/payroll/new"} className="btn btn-primary">
               {staff.length > 0 ? "Choose holidays" : "Add a person"}
             </Link>
           }
@@ -72,9 +74,9 @@ export default async function ThrPage() {
                 No holiday chosen for {unset.slice(0, 4).map((s) => s.fullName).join(", ")}
                 {unset.length > 4 && ` and ${unset.length - 4} more`}. Their THR is not counted.
               </p>
-              <Link href="/dashboard/payroll/benefits" className="btn btn-primary">
+              {edits && <Link href="/dashboard/payroll/benefits" className="btn btn-primary">
                 Choose holidays
-              </Link>
+              </Link>}
             </section>
           )}
           {known.map((s) =>
@@ -90,13 +92,13 @@ export default async function ThrPage() {
                 sheet={s}
                 title={`${s.label.replace(/^THR, /, "")}, pay by ${stayDay(s.payBy)}`}
                 post="Post THR"
-                aside={<HolidayDate holiday={s.holiday} name={THR_HOLIDAY_NAMES[s.holiday]} year={Number(s.date.slice(0, 4))} date={s.date} />}
+                aside={edits && <HolidayDate holiday={s.holiday} name={THR_HOLIDAY_NAMES[s.holiday]} year={Number(s.date.slice(0, 4))} date={s.date} />}
               />
             ),
           )}
           {unknown.map((u) => (
-            <WorkCard key={u.holiday} title={`${THR_HOLIDAY_NAMES[u.holiday]} ${u.year}`} note="Enter the date once the government announces it, and the amounts will appear here.">
-              <HolidayDate holiday={u.holiday} name={THR_HOLIDAY_NAMES[u.holiday]} year={u.year} date={null} />
+            <WorkCard key={u.holiday} title={`${THR_HOLIDAY_NAMES[u.holiday]} ${u.year}`} note={edits ? "Enter the date once the government announces it, and the amounts will appear here." : "The date is not announced yet."}>
+              {edits && <HolidayDate holiday={u.holiday} name={THR_HOLIDAY_NAMES[u.holiday]} year={u.year} date={null} />}
             </WorkCard>
           ))}
         </>

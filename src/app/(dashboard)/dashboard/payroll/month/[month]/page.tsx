@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { FigureStrip, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { addMonths, monthName, readMonth } from "@/features/finance/month-pure";
 import { withStatutory } from "@/features/payroll/month-pure";
@@ -17,6 +18,7 @@ export default async function PayMonthPage({ params }: { params: Promise<{ month
   const sheet = await salarySheet(await requireOrgId(), month);
   if (sheet.run) redirect(`/dashboard/payroll/runs/${sheet.run.id}`);
   const { slips, settings } = sheet;
+  const edits = hasPermission(await getCurrentUserContext(), "finance.write");
   const currency = slips[0]?.member.currency ?? "IDR";
   const same = slips.filter((s) => s.member.currency === currency);
   const add = (of: (s: (typeof same)[number]) => bigint) => same.reduce((a, s) => a + of(s), 0n);
@@ -29,7 +31,7 @@ export default async function PayMonthPage({ params }: { params: Promise<{ month
       <WorkHead
         crumb={{ href: "/dashboard/payroll", label: "Payroll" }}
         title={`Pay for ${monthName(month)}`}
-        lead="Check everyone's pay, correct what is needed, then post it."
+        lead={edits ? "Check everyone's pay, correct what is needed, then post it." : "Everyone's pay for the month, not posted yet."}
         actions={
           <nav className="work-step" aria-label="Month">
             <Link href={`/dashboard/payroll/month/${addMonths(month, -1)}`} aria-label="Previous month">
@@ -56,7 +58,7 @@ export default async function PayMonthPage({ params }: { params: Promise<{ month
               { label: "Income tax", value: shortMoney(add((s) => s.amounts.pph21), currency), sub: "PPh21" },
             ]}
           />
-          {bare > 0 && (
+          {edits && bare > 0 && (
             <section className="fin-notice">
               <p>
                 {bare === slips.length ? "BPJS and tax are not set up yet." : `${bare} of ${slips.length} people have no BPJS or tax.`} Pay for them is posted without contributions.
@@ -66,7 +68,7 @@ export default async function PayMonthPage({ params }: { params: Promise<{ month
               </Link>
             </section>
           )}
-          {month.endsWith("-12") && deducted > 0n && (
+          {edits && month.endsWith("-12") && deducted > 0n && (
             <section className="fin-notice">
               <p>
                 In December PPh21 is recounted for the whole year. This page counts it as an ordinary month: take the final figure from your accountant and type it in.

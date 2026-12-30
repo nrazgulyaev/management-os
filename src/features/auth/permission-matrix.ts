@@ -119,7 +119,7 @@ export const ROLE_CAPABILITIES: Record<string, RoleKey[]> = {
   "finance.read": ["super_admin", "director", "finance_manager", "accountant", "operations_manager"],
   "finance.write": ["super_admin", "director", "finance_manager", "accountant"],
   // Salaries of the whole team: narrower than finance on purpose.
-  "payroll.read": ["super_admin", "director", "finance_manager", "accountant"],
+  "payroll.read": ["super_admin", "director", "operations_manager", "finance_manager", "accountant"],
   // Entering a cost with its receipt, without the rest of the ledger.
   "finance.record_expense": ["super_admin", "director", "finance_manager", "accountant", "operations_manager"],
   // Drafts only: approving and sending stay with finance.issue_statement.

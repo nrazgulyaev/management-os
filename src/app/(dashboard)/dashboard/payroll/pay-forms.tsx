@@ -21,7 +21,7 @@ function Said({ state, ok }: { state: ActionResult | null; ok?: string }) {
 }
 
 /** Opens the pay sheet of the chosen month. */
-export function OpenMonth({ month: first }: { month: string }) {
+export function OpenMonth({ month: first, label }: { month: string; label: string }) {
   const router = useRouter();
   const [month, setMonth] = useState(first);
   return (
@@ -36,7 +36,7 @@ export function OpenMonth({ month: first }: { month: string }) {
         <span className="sr-only">Month to pay</span>
         <input type="month" required value={month} onChange={(e) => setMonth(e.target.value)} className="input" />
       </label>
-      <button className="btn btn-primary">Check and post</button>
+      <button className="btn btn-primary">{label}</button>
     </form>
   );
 }
@@ -55,8 +55,9 @@ export interface PayRow {
   takes?: PayCell;
 }
 
-function Cell({ cell, label, id }: { cell?: PayCell; label: string; id: string }) {
+function Cell({ cell, label, id, readOnly }: { cell?: PayCell; label: string; id: string; readOnly?: boolean }) {
   if (!cell) return <td aria-hidden />;
+  if (readOnly) return <td>{cell.typed || cell.calculated}</td>;
   return (
     <td>
       <input name={cell.name} form={id} inputMode="decimal" autoComplete="off" aria-label={label} placeholder={cell.calculated} defaultValue={cell.typed} data-typed={cell.typed ? "" : undefined} />
@@ -65,7 +66,7 @@ function Cell({ cell, label, id }: { cell?: PayCell; label: string; id: string }
 }
 
 /** One person's amounts: grey ones are counted, anything typed takes their place. */
-export function PayEditor({ sheet, staffId, rows, note, changed, thr }: { sheet: SheetRefProps; staffId: string; rows: PayRow[]; note: string; changed: boolean; thr?: boolean }) {
+export function PayEditor({ sheet, staffId, rows, note, changed, thr, readOnly }: { sheet: SheetRefProps; staffId: string; rows: PayRow[]; note: string; changed: boolean; thr?: boolean; readOnly?: boolean }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(savePayEditsAction, null);
   const id = `pay-${staffId}`;
   return (
@@ -85,13 +86,13 @@ export function PayEditor({ sheet, staffId, rows, note, changed, thr }: { sheet:
                 {r.label}
                 {r.hint && <small>{r.hint}</small>}
               </th>
-              <Cell cell={r.adds} label={`${r.label}, the employer pays`} id={id} />
-              <Cell cell={r.takes} label={`${r.label}, taken from pay`} id={id} />
+              <Cell cell={r.adds} label={`${r.label}, the employer pays`} id={id} readOnly={readOnly} />
+              <Cell cell={r.takes} label={`${r.label}, taken from pay`} id={id} readOnly={readOnly} />
             </tr>
           ))}
         </tbody>
       </table>
-      <form action={action} id={id}>
+      {!readOnly && <form action={action} id={id}>
         <RefFields sheet={sheet} />
         <input type="hidden" name="staffId" value={staffId} />
         <label>
@@ -110,7 +111,7 @@ export function PayEditor({ sheet, staffId, rows, note, changed, thr }: { sheet:
           )}
           <Said state={state} ok="Saved." />
         </div>
-      </form>
+      </form>}
     </div>
   );
 }

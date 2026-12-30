@@ -28,7 +28,7 @@ export interface StaffRoleOption {
 /** The first seven make up a small villa company; the rest are for bigger teams. */
 export const MGMT_STAFF_ROLES: readonly StaffRoleOption[] = [
   { key: "company_admin", label: "Company administrator", description: "The head of the company: sees and changes everything, approves payouts, adds staff.", internalRole: "super_admin", cabinetRole: "admin", adminOnly: true },
-  { key: "operations_manager", label: "General manager", description: "Runs the villas: bookings, tasks, repairs, purchases, suppliers and platforms. Does not see salaries.", internalRole: "operations_manager", cabinetRole: null },
+  { key: "operations_manager", label: "General manager", description: "Runs the villas: bookings, tasks, repairs, purchases, suppliers and platforms. Sees salaries, does not change them.", internalRole: "operations_manager", cabinetRole: null },
   { key: "accountant", label: "Accountant", description: "Expenses, taxes, salaries and purchases. Prepares owner statements; the administrator approves them.", internalRole: "accountant", cabinetRole: null },
   { key: "concierge", label: "Concierge / reception", description: "Check-in, check-out, guest requests, services and messages.", internalRole: "concierge", cabinetRole: null },
   { key: "housekeeper", label: "Cleaner", description: "Phone app only: today's villas, checklists, photos.", internalRole: "housekeeper", cabinetRole: null },
