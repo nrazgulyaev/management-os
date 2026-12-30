@@ -7,6 +7,7 @@ import {
   quoteDynamicCalendar,
   quoteDynamicStay,
 } from "@/features/dynamic-pricing/services";
+import { askPlatformsNow } from "@/features/integrations/calendar-sync/fresh";
 import { loadOccupancyFacts, withVillaLock } from "@/features/availability/occupancy";
 import { villaNights } from "@/features/availability/villa-availability";
 import { enumerateStayNights } from "@/features/dynamic-pricing/quote-pure";
@@ -316,6 +317,7 @@ export async function createPartnerInquiry(args: {
     const expiresAt = defaultHoldExpiry(INQUIRY_HOLD_MINUTES);
     const holdCode = `HLD-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     const ruleSetId = quote.ruleSet.id;
+    await askPlatformsNow(body.villa_id);
     const hold = await withVillaLock(body.villa_id, async (tx) => {
       const avail = await assertHoldDatesStillAvailable(
         body.villa_id, body.check_in, body.check_out, undefined, undefined, tx,

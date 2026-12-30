@@ -79,10 +79,11 @@ export function usePhotoSync(drive: boolean) {
   return { summary, uploading, signedOut, retry };
 }
 
-export function PhotoSyncStatus({ drive = false }: { drive?: boolean }) {
+export function PhotoSyncStatus({ drive = false, lang = "en" }: { drive?: boolean; lang?: "id" | "en" }) {
   const { summary, uploading, signedOut, retry } = usePhotoSync(drive);
   if (summary.total === 0) return null;
-  const plural = (n: number) => `${n} photo${n === 1 ? "" : "s"}`;
+  const id = lang === "id";
+  const plural = (n: number) => (id ? `${n} foto` : `${n} photo${n === 1 ? "" : "s"}`);
   return (
     <div
       role="status"
@@ -95,11 +96,16 @@ export function PhotoSyncStatus({ drive = false }: { drive?: boolean }) {
           <CloudUpload className="w-3.5 h-3.5" strokeWidth={1.75} />
         )}
         {uploading
-          ? `Uploading ${plural(summary.waiting)}…`
+          ? id
+            ? `Mengirim ${plural(summary.waiting)}…`
+            : `Uploading ${plural(summary.waiting)}…`
           : summary.failed > 0
-            ? `${plural(summary.failed)} failed to upload` +
-              (summary.waiting > 0 ? `, ${summary.waiting} waiting` : "")
-            : `${plural(summary.waiting)} waiting to upload`}
+            ? id
+              ? `${plural(summary.failed)} gagal terkirim` + (summary.waiting > 0 ? `, ${summary.waiting} menunggu` : "")
+              : `${plural(summary.failed)} failed to upload` + (summary.waiting > 0 ? `, ${summary.waiting} waiting` : "")
+            : id
+              ? `${plural(summary.waiting)} menunggu sinyal`
+              : `${plural(summary.waiting)} waiting to upload`}
       </span>
       {summary.failed > 0 && !uploading && (
         <button
@@ -108,7 +114,7 @@ export function PhotoSyncStatus({ drive = false }: { drive?: boolean }) {
           className="inline-flex items-center gap-1 min-h-[32px] px-2 rounded border border-line-soft text-ink hover:bg-muted/30"
         >
           <RefreshCw className="w-3 h-3" strokeWidth={1.75} />
-          Retry
+          {id ? "Coba lagi" : "Retry"}
         </button>
       )}
       {signedOut && !uploading && summary.waiting > 0 && <SignInToSync />}

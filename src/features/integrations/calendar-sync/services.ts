@@ -1,7 +1,7 @@
 import "server-only";
 
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import { findVillaConflicts } from "@/features/availability/occupancy";
+import { findVillaConflicts, type DbExecutor } from "@/features/availability/occupancy";
 import { getDb } from "@/lib/db/client";
 import { requireOrgId } from "@/features/auth/require-org";
 import {
@@ -261,8 +261,8 @@ export async function detectBookingConflicts(
   checkIn: string,
   checkOut: string,
   excludeBookingId?: string,
+  db: DbExecutor | null = getDb(),
 ): Promise<OverlappingBooking[]> {
-  const db = getDb();
   if (!db) return [];
   const ids = (
     await findVillaConflicts(db, {

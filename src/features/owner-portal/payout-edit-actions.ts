@@ -2,14 +2,31 @@
 
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
-import { createHash, randomInt } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
+import { auditEvents } from "@/lib/db/schema/audit";
 import { payoutMethods } from "@/lib/db/schema/ownership";
+import { getOrgBranding } from "@/lib/branding/branding-queries";
+import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requireOwnerWrite } from "@/features/owner-portal/require-owner-write";
+import { getCurrentOwnerContext, getOwnerOrgId } from "@/features/owner-portal/owner-context";
 import { recordAuditEvent } from "@/features/audit/services";
+import { isEmailConfigured, sendEmail } from "@/features/email/email-service";
+import { payoutCode } from "@/features/email/templates";
+import { decryptFromStorage, encryptForStorage } from "@/features/security-baseline/crypto";
+import { lockOwner, type Tx } from "@/features/owner-balance/ledger";
+import {
+  CODE_ACTIONS,
+  CODE_TTL_SECONDS,
+  MAX_CODES_PER_HOUR,
+  judgeCode,
+  maskEmail,
+  type Challenge,
+  type CodeEvent,
+} from "@/features/owner-portal/payout-code-pure";
 import type {
   PayoutCodeState,
   PayoutEditView,
@@ -17,66 +34,58 @@ import type {
 } from "@/features/owner-portal/payout-edit-types";
 
 /**
- * 2FA-gated owner payout-method edit.
+ * Changing where an owner's money is sent, confirmed by a code from an email.
  *
- * Genuinely-missing surface: /owner/preferences showed the payout
- * method as a read-only row with a disabled "Change method" button
- * ("Editing requires 2FA"). The gate was never built. This wires it.
+ * The code goes to the address the owner SIGNS IN with. The contact email in
+ * the owner's profile is not used: it can be edited from the same session, so it
+ * would prove nothing. The code itself never goes back to the browser: the cookie
+ * holds it encrypted with the server's key, and the attempts are counted in the
+ * audit log (see judgeCode).
  *
- * No owner_2fa / verification-code table exists in the repo, so the
- * gate is a server-verified CONFIRMATION-STEP (per the build spec's
- * "else a confirm-step gate"): step 1 generates a 6-digit code, stores
- * only a salted hash + short expiry in an httpOnly, owner-scoped cookie,
- * and surfaces the code to the owner (no SMS/email transport is wired —
- * PSP/notification transports are deferred). Step 2 re-enters the code;
- * the bank change only commits when the hash + owner + expiry all match.
- * When real 2FA infra lands, swap the cookie store for it — the action
- * boundary is unchanged.
- *
- * Owner-scoped: requireOwnerWrite returns the only ownerId this session
- * may write for (impersonating super-admins are read-only); the cookie
- * is bound to that ownerId so a stolen code can't be replayed for
- * another owner. No money columns are touched — payout_methods only
- * stores routing metadata (masked tail), settlement stays manual.
+ * payout_methods only stores routing details with the last digits; transfers
+ * are made by hand.
  */
 
 const COOKIE_NAME = "__arconique_owner_payout_chal";
-const CODE_TTL_SECONDS = 600; // 10 minutes
-const HASH_SALT = "arconique.owner.payout.challenge.v1";
-/**
- * Brute-force guard: a 6-digit code is a 1-in-1,000,000 space, so without a
- * cap an attacker could try every code inside the 10-minute window. Cap the
- * wrong-code attempts per issued challenge; once exhausted the cookie is
- * burned and the owner must request a fresh code (which regenerates the
- * secret, resetting the space). 5 tries keeps the legit fat-finger UX while
- * making the search statistically hopeless.
- */
-const MAX_CODE_ATTEMPTS = 5;
 
-function hashChallenge(ownerId: string, code: string, expEpoch: number): string {
-  return createHash("sha256")
-    .update(`${HASH_SALT}:${ownerId}:${code}:${expEpoch}`)
-    .digest("hex");
+const cookieOptions = (maxAge: number) => ({
+  name: COOKIE_NAME,
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  maxAge,
+});
+
+function readChallenge(raw: string | undefined): Challenge | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(decryptFromStorage(raw)) as Challenge;
+  } catch {
+    return null;
+  }
 }
 
-function burnChallengeCookie(
-  store: Awaited<ReturnType<typeof cookies>>,
-): void {
-  store.set({
-    name: COOKIE_NAME,
-    value: "",
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
+/** The last hour of codes for this owner, newest first. Call with the owner locked. */
+async function codeEvents(tx: Tx, ownerId: string): Promise<CodeEvent[]> {
+  return tx
+    .select({ action: auditEvents.action, challenge: sql<string | null>`${auditEvents.metadata} ->> 'challenge'` })
+    .from(auditEvents)
+    .where(
+      and(
+        eq(auditEvents.entityType, "owner"),
+        eq(auditEvents.entityId, ownerId),
+        inArray(auditEvents.action, Object.values(CODE_ACTIONS)),
+        sql`${auditEvents.createdAt} > now() - interval '1 hour'`,
+      ),
+    )
+    .orderBy(desc(auditEvents.createdAt));
 }
 
-/** Pre-fill data for the edit form (no secrets — masked tail only). */
+/** Pre-fill data for the edit form (last digits only). */
 export async function getPayoutEditView(): Promise<PayoutEditView | null> {
-  const auth = await requireOwnerWrite();
-  if (!auth.ok) return null;
+  const owner = await getCurrentOwnerContext();
+  if (!owner) return null;
 
   const db = getDb();
   if (!db) return null;
@@ -90,103 +99,107 @@ export async function getPayoutEditView(): Promise<PayoutEditView | null> {
       accountLast4: payoutMethods.accountLast4,
     })
     .from(payoutMethods)
-    .where(eq(payoutMethods.ownerId, auth.ownerId))
+    .where(eq(payoutMethods.ownerId, owner.ownerId))
     .orderBy(desc(payoutMethods.isDefault), desc(payoutMethods.updatedAt))
     .limit(1);
 
   if (!row) {
-    return {
-      hasMethod: false,
-      methodType: "bank_intl",
-      currency: "USD",
-      accountLabel: "",
-      bankName: "",
-      maskedAccount: "••••0000",
-    };
+    return { hasMethod: false, methodType: "bank_intl", currency: "USD", accountLabel: "", bankName: "", last4: null };
   }
-
-  const mt =
-    row.methodType === "bank_idr" || row.methodType === "wise"
-      ? row.methodType
-      : "bank_intl";
-
   return {
     hasMethod: true,
-    methodType: mt,
+    methodType: row.methodType === "bank_idr" || row.methodType === "wise" ? row.methodType : "bank_intl",
     currency: row.currency,
     accountLabel: row.accountLabel,
     bankName: row.bankName ?? "",
-    maskedAccount: `••••${row.accountLast4 ?? "0000"}`,
+    last4: row.accountLast4,
   };
 }
 
-/**
- * Step 1 — request the confirmation code that gates the payout edit.
- * Stores only a hash + expiry in an owner-scoped httpOnly cookie.
- */
+/** Emails a code to the address the owner signs in with. */
 export async function requestPayoutEditCodeAction(): Promise<PayoutCodeState> {
   const auth = await requireOwnerWrite();
   if (!auth.ok) return { ok: false, error: auth.error };
+  const db = getDb();
+  if (!db) return { ok: false, error: "Database is not configured." };
 
-  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  const expEpoch = Math.floor(Date.now() / 1000) + CODE_TTL_SECONDS;
-  // Payload: ownerId.expEpoch.remainingAttempts.hash — remainingAttempts is
-  // the brute-force budget for THIS issued code and is decremented on each
-  // wrong guess (see updatePayoutMethodAction). It is not covered by the
-  // hash (it isn't a secret), but the cookie is httpOnly + owner-bound so a
-  // client can't tamper it to widen the budget.
-  const payload = `${auth.ownerId}.${expEpoch}.${MAX_CODE_ATTEMPTS}.${hashChallenge(
-    auth.ownerId,
-    code,
-    expEpoch,
-  )}`;
+  const [user, owner, organizationId] = await Promise.all([
+    getCurrentAppUser(),
+    getCurrentOwnerContext(),
+    getOwnerOrgId(auth.ownerId),
+  ]);
+  const to = user?.email ?? "";
+  if (!to.includes("@")) return { ok: false, error: "There is no email address on your sign-in. Ask your manager to add one." };
+  if (!isEmailConfigured()) {
+    return { ok: false, error: "The code can't be emailed at the moment. Write to your manager to change the account." };
+  }
 
-  const store = await cookies();
-  store.set({
-    name: COOKIE_NAME,
-    value: payload,
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: CODE_TTL_SECONDS,
+  const challenge: Challenge = {
+    purpose: "payout-code",
+    id: randomUUID(),
+    ownerId: auth.ownerId,
+    code: String(randomInt(0, 1_000_000)).padStart(6, "0"),
+    expires: Math.floor(Date.now() / 1000) + CODE_TTL_SECONDS,
+  };
+  const failed = "The code was not sent. Try again in a minute.";
+  let sealed: string;
+  try {
+    sealed = encryptForStorage(JSON.stringify(challenge)).ciphertext;
+  } catch (e) {
+    console.error("[payout-code] could not seal the code", e);
+    return { ok: false, error: failed };
+  }
+
+  const allowed = await db.transaction(async (tx) => {
+    await lockOwner(tx, auth.ownerId);
+    const asked = (await codeEvents(tx, auth.ownerId)).filter((e) => e.action === CODE_ACTIONS.requested).length;
+    if (asked >= MAX_CODES_PER_HOUR) return false;
+    await recordAuditEvent(
+      {
+        actorUserId: auth.appUserId,
+        organizationId,
+        action: CODE_ACTIONS.requested,
+        entityType: "owner",
+        entityId: auth.ownerId,
+        after: { expiresAt: challenge.expires },
+        metadata: { challenge: challenge.id },
+      },
+      { tx },
+    );
+    return true;
   });
+  if (!allowed) return { ok: false, error: "You have asked for too many codes. Try again in an hour." };
 
-  await recordAuditEvent({
-    actorUserId: auth.appUserId,
-    action: "owner.payout.edit_code_requested",
-    entityType: "owner",
-    entityId: auth.ownerId,
-    after: { expiresAt: expEpoch },
+  const brand = organizationId ? await getOrgBranding(organizationId) : null;
+  const mail = payoutCode({
+    firstName: owner?.ownerName.split(" ")[0] || "there",
+    code: challenge.code,
+    minutes: CODE_TTL_SECONDS / 60,
+    brandName: brand?.isCustom ? brand.displayName : null,
   });
+  const sent = await sendEmail({ to, organizationId: organizationId ?? undefined, ...mail });
+  if (!sent.ok) {
+    console.error("[payout-code] email failed", sent.reason);
+    return { ok: false, error: failed };
+  }
 
-  return { ok: true, demoCode: code, expiresInSeconds: CODE_TTL_SECONDS };
+  (await cookies()).set({ ...cookieOptions(CODE_TTL_SECONDS), value: sealed });
+  return { ok: true, sentTo: maskEmail(to) };
 }
 
 const saveSchema = z.object({
-  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code."),
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6 digits from the email."),
   methodType: z.enum(["bank_idr", "bank_intl", "wise"]),
-  currency: z.string().trim().min(3).max(3),
-  accountLabel: z.string().trim().min(2, "Add an account label.").max(120),
-  bankName: z.string().trim().max(120).optional().or(z.literal("")),
-  accountNumber: z
-    .string()
-    .trim()
-    .min(4, "Enter the account number.")
-    .max(40),
+  currency: z.string().trim().regex(/^[A-Za-z]{3}$/, "Enter the currency as three letters, such as USD."),
+  accountLabel: z.string().trim().min(2, "Enter the name on the account.").max(120),
+  bankName: z.string().trim().max(120),
+  accountNumber: z.string().trim().min(4, "Enter the account number.").max(40),
 });
 
-/**
- * Step 2 — verify the confirmation code and persist the new payout method.
- * Upserts the owner's default payout_methods row inside a guarded write.
- */
-export async function updatePayoutMethodAction(
-  _prev: PayoutSaveState,
-  formData: FormData,
-): Promise<PayoutSaveState> {
+/** Checks the code from the email and saves the owner's payout account. */
+export async function updatePayoutMethodAction(formData: FormData): Promise<PayoutSaveState> {
   const auth = await requireOwnerWrite();
   if (!auth.ok) return { ok: false, error: auth.error };
-
   const db = getDb();
   if (!db) return { ok: false, error: "Database is not configured." };
 
@@ -203,130 +216,58 @@ export async function updatePayoutMethodAction(
   }
   const d = parsed.data;
 
-  // Verify the confirmation-code gate (server-side, owner-bound).
   const store = await cookies();
-  const raw = store.get(COOKIE_NAME)?.value;
-  if (!raw) {
-    return { ok: false, error: "Your confirmation step expired — request a new code." };
-  }
-  const [cookieOwnerId, expStr, attemptsStr, cookieHash] = raw.split(".");
-  const expEpoch = Number(expStr);
-  const remainingAttempts = Number(attemptsStr);
-  if (
-    cookieOwnerId !== auth.ownerId ||
-    !Number.isFinite(expEpoch) ||
-    !Number.isFinite(remainingAttempts) ||
-    expEpoch < Math.floor(Date.now() / 1000)
-  ) {
-    return { ok: false, error: "Your confirmation step expired — request a new code." };
-  }
-  // Brute-force guard: if the budget for this challenge is already spent,
-  // invalidate it and force a fresh code instead of accepting another guess.
-  if (remainingAttempts <= 0) {
-    burnChallengeCookie(store);
-    await recordAuditEvent({
+  const challenge = readChallenge(store.get(COOKIE_NAME)?.value);
+  const organizationId = await getOwnerOrgId(auth.ownerId);
+  const details = {
+    methodType: d.methodType,
+    currency: d.currency.toUpperCase(),
+    accountLabel: d.accountLabel,
+    bankName: d.bankName || null,
+    accountLast4: d.accountNumber.replace(/\s+/g, "").slice(-4),
+  };
+
+  const verdict = await db.transaction(async (tx) => {
+    // One check at a time, so parallel guesses can't share an attempt.
+    await lockOwner(tx, auth.ownerId);
+    const result = judgeCode({
+      challenge,
+      ownerId: auth.ownerId,
+      typed: d.code,
+      nowSeconds: Math.floor(Date.now() / 1000),
+      events: await codeEvents(tx, auth.ownerId),
+    });
+    const event = {
       actorUserId: auth.appUserId,
-      action: "owner.payout.edit_code_locked",
+      organizationId,
       entityType: "owner",
       entityId: auth.ownerId,
-      after: { reason: "max_attempts_exhausted" },
-    });
-    return {
-      ok: false,
-      error: "Too many incorrect codes — request a new code to try again.",
+      metadata: { challenge: challenge?.id ?? null },
     };
-  }
-  if (hashChallenge(auth.ownerId, d.code, expEpoch) !== cookieHash) {
-    const left = remainingAttempts - 1;
-    if (left <= 0) {
-      // Last wrong guess — burn the cookie so the next attempt must start
-      // over with a freshly generated secret.
-      burnChallengeCookie(store);
-      await recordAuditEvent({
-        actorUserId: auth.appUserId,
-        action: "owner.payout.edit_code_locked",
-        entityType: "owner",
-        entityId: auth.ownerId,
-        after: { reason: "max_attempts_exhausted" },
-      });
-      return {
-        ok: false,
-        error: "Too many incorrect codes — request a new code to try again.",
-      };
+    if (!result.ok) {
+      if (result.countsAsWrong) await recordAuditEvent({ ...event, action: CODE_ACTIONS.wrong }, { tx });
+      return result;
     }
-    // Persist the decremented budget back to the cookie (same expiry).
-    store.set({
-      name: COOKIE_NAME,
-      value: `${auth.ownerId}.${expEpoch}.${left}.${cookieHash}`,
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: Math.max(1, expEpoch - Math.floor(Date.now() / 1000)),
-    });
-    return {
-      ok: false,
-      error: `That code didn't match. ${left} attempt${left === 1 ? "" : "s"} left.`,
-    };
-  }
 
-  const last4 = d.accountNumber.replace(/\s+/g, "").slice(-4);
-
-  // Upsert the owner's default payout method. We never persist the full
-  // account number — only the masked tail (settlement is manual; no PSP).
-  const [existing] = await db
-    .select({ id: payoutMethods.id })
-    .from(payoutMethods)
-    .where(
-      and(
-        eq(payoutMethods.ownerId, auth.ownerId),
-        eq(payoutMethods.isDefault, true),
-      ),
-    )
-    .orderBy(desc(payoutMethods.updatedAt))
-    .limit(1);
-
-  if (existing) {
-    await db
-      .update(payoutMethods)
-      .set({
-        methodType: d.methodType,
-        currency: d.currency.toUpperCase(),
-        accountLabel: d.accountLabel,
-        bankName: d.bankName ? d.bankName : null,
-        accountLast4: last4,
-        updatedAt: new Date(),
-      })
-      .where(eq(payoutMethods.id, existing.id));
-  } else {
-    await db.insert(payoutMethods).values({
-      ownerId: auth.ownerId,
-      methodType: d.methodType,
-      currency: d.currency.toUpperCase(),
-      accountLabel: d.accountLabel,
-      bankName: d.bankName ? d.bankName : null,
-      accountLast4: last4,
-      isDefault: true,
-    });
-  }
-
-  // Burn the challenge — single use.
-  burnChallengeCookie(store);
-
-  await recordAuditEvent({
-    actorUserId: auth.appUserId,
-    action: "owner.payout.update",
-    entityType: "owner",
-    entityId: auth.ownerId,
-    after: {
-      methodType: d.methodType,
-      currency: d.currency.toUpperCase(),
-      accountLabel: d.accountLabel,
-      accountLast4: last4,
-    },
+    const [existing] = await tx
+      .select({ id: payoutMethods.id })
+      .from(payoutMethods)
+      .where(and(eq(payoutMethods.ownerId, auth.ownerId), eq(payoutMethods.isDefault, true)))
+      .orderBy(desc(payoutMethods.updatedAt))
+      .limit(1);
+    if (existing) {
+      await tx.update(payoutMethods).set({ ...details, updatedAt: new Date() }).where(eq(payoutMethods.id, existing.id));
+    } else {
+      await tx.insert(payoutMethods).values({ ownerId: auth.ownerId, ...details, isDefault: true });
+    }
+    await recordAuditEvent({ ...event, action: CODE_ACTIONS.used, after: details }, { tx });
+    return result;
   });
+  if (!verdict.ok) return { ok: false, error: verdict.error };
 
+  store.set({ ...cookieOptions(0), value: "" });
   revalidatePath("/owner/preferences");
   revalidatePath("/owner/preferences/payout");
+  revalidatePath("/owner/balance");
   return { ok: true };
 }

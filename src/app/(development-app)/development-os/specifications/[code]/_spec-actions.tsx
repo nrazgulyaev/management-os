@@ -15,6 +15,7 @@
  * refreshes. Both live in a "use server" file so they're imported directly.
  */
 
+import { EntityModal } from "@/components/forms/entity-modal";
 import { askConfirm } from "@/components/ui/ask";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -148,14 +149,8 @@ export function SpecificationLifecycleActions({
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-xl rounded-lg border border-line-soft bg-surface p-5 shadow-lg max-h-[90vh] overflow-y-auto">
-            <h3 className="text-sm font-medium mb-1">Supersede specification</h3>
-            <p className="text-xs text-ink-tertiary mb-4">
-              Create the replacement spec. This spec will be marked inactive and
-              linked to the new one.
-            </p>
-            <form onSubmit={supersede} className="space-y-3">
+        <EntityModal open onClose={() => setShowModal(false)} title="Replace this specification" description="Create the new one. This one is switched off and points to it." size="lg">
+            <form onSubmit={supersede} className="pop-form">
               <div className="grid grid-cols-2 gap-3">
                 <label className="block text-sm">
                   <span className="text-ink-secondary">Spec code</span>
@@ -233,27 +228,26 @@ export function SpecificationLifecycleActions({
                   />
                 </label>
               </div>
-              {err && <p className="text-xs text-danger">{err}</p>}
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="submit"
-                  disabled={pending}
-                  className="text-xs px-3 py-1.5 rounded border bg-surface border-accent/30 text-ink hover:bg-muted/50 disabled:opacity-50"
-                >
-                  {pending ? "Superseding…" : "Create & supersede"}
-                </button>
-                <button
+              {err && <p className="pop-problem">{err}</p>}
+              <div className="pop-foot">
+<button
                   type="button"
                   disabled={pending}
                   onClick={() => setShowModal(false)}
-                  className="text-xs px-3 py-1.5 rounded border bg-surface border-line-soft text-ink-secondary hover:bg-muted/40 disabled:opacity-50"
+                  className="btn btn-secondary"
                 >
                   Cancel
                 </button>
-              </div>
+<button
+                  type="submit"
+                  disabled={pending}
+                  className="btn btn-primary"
+                >
+                  {pending ? "Replacing…" : "Create and replace"}
+                </button>
+</div>
             </form>
-          </div>
-        </div>
+        </EntityModal>
       )}
 
       {err && !showModal && <span className="text-[10px] text-danger">{err}</span>}

@@ -53,8 +53,8 @@ test("default job catalog ships the v7+v8A jobs with cron expressions", async ()
   ]) {
     assert.ok(keys.includes(required), `missing ${required}`);
   }
-  // calendar sync runs every 30 min, low-stock daily 7am
-  assert.equal(findJobDefinition("calendar_sync_active_feeds")?.scheduleCron, "*/30 * * * *");
+  // calendar sync runs every 5 min, low-stock daily 7am
+  assert.equal(findJobDefinition("calendar_sync_active_feeds")?.scheduleCron, "*/5 * * * *");
   assert.equal(findJobDefinition("scan_low_stock")?.scheduleCron, "0 7 * * *");
   // v8A enables the digest job; delivery worker also enabled.
   assert.equal(findJobDefinition("notification_digest_internal")?.enabled, true);

@@ -119,7 +119,7 @@ async function stuckStatements(db: Db, org: string) {
   );
 }
 
-/** Payout lines failed, or pending/approved and past their date / a week old. */
+/** Payout lines failed, asked for by the owner, or pending/approved and past their date / a week old. */
 async function stuckPayouts(db: Db, org: string, now: Date) {
   const today = baliDate(now);
   const rows = rowsOf<Row>(
@@ -128,6 +128,7 @@ async function stuckPayouts(db: Db, org: string, now: Date) {
              o.display_name || ' · payout ' || pl.status AS title,
              CASE
                WHEN pl.status = 'failed' THEN 'Payout failed'
+               WHEN pl.status = 'pending' AND pl.requested_at IS NOT NULL THEN 'The owner asks to withdraw this money'
                WHEN pl.scheduled_for IS NOT NULL AND pl.scheduled_for < ${today}::date THEN 'Past its scheduled date'
                ELSE 'Not paid after a week' END AS detail,
              floor(extract(epoch FROM (now() - coalesce(pl.scheduled_for::timestamptz, pl.updated_at))) / 86400)::int AS age_days,
@@ -139,6 +140,7 @@ async function stuckPayouts(db: Db, org: string, now: Date) {
         JOIN owners o ON o.id = pl.owner_id AND o.organization_id = ${org}
        WHERE pl.organization_id = ${org}
          AND (pl.status = 'failed'
+              OR (pl.status = 'pending' AND pl.requested_at IS NOT NULL)
               OR (pl.status IN ('pending', 'approved')
                   AND ((pl.scheduled_for IS NOT NULL AND pl.scheduled_for < ${today}::date)
                        OR pl.created_at < now() - interval '7 days')))

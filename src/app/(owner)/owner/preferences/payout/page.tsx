@@ -1,75 +1,39 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentOwnerContext } from "@/features/owner-portal/owner-context";
 import { getPayoutEditView } from "@/features/owner-portal/payout-edit-actions";
-import { SectionHeading } from "@/components/dashboard/primitives";
+import { listMyVillas } from "@/features/owner-portal/owner-portal-queries";
+import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import { OwnerPayoutEditForm } from "@/components/owner-portal/owner-payout-edit-form";
 
-/**
- * 2FA-gated payout-method edit route.
- *
- * Net-new functional surface: /owner/preferences previously rendered
- * the payout method as a read-only row with a disabled "Change method"
- * button ("Editing requires 2FA"). This route delivers that flow — a
- * confirmation-step gate (no owner_2fa table exists) before the bank
- * details change.
- *
- * Owner-session-scoped (getCurrentOwnerContext + getPayoutEditView,
- * which re-gates via requireOwnerWrite). The two underlying actions
- * audit-log and stay read-only under impersonation.
- */
+/** The account an owner's withdrawals go to. A change needs a code from the owner's email. */
 
-export const metadata = { title: "Edit payout method" };
+export const metadata = { title: "Payout account" };
 export const dynamic = "force-dynamic";
 
 export default async function OwnerPayoutEditPage() {
   const owner = await getCurrentOwnerContext();
   if (!owner) redirect("/dashboard");
-
-  const readOnly = owner.isImpersonating;
-  const current = await getPayoutEditView();
-
-  if (!current) {
-    return (
-      <div className="flex flex-col gap-6">
-        <SectionHeading title="Edit payout method" />
-        <p className="text-sm text-ink-secondary">
-          We couldn&rsquo;t load your payout details right now. Please try again.
-        </p>
-        <Link href="/owner/preferences" className="btn btn-ghost btn-sm self-start">
-          Back to settings
-        </Link>
-      </div>
-    );
-  }
+  const [current, villas] = await Promise.all([getPayoutEditView(), listMyVillas(owner.ownerId).catch(() => [])]);
+  const photos = await getVillaHeroUrls(villas.map((v) => v.villaId)).catch((): Record<string, string> => ({}));
+  const photo = Object.values(photos)[0] ?? "/os/bands/villa-pool.webp";
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="inbox-head">
-        <div className="ih-text">
-          <div className="ih-eyebrow">
-            <Link href="/owner/preferences" className="hover:text-terra">
-              Settings
-            </Link>{" "}
-            · Payout method
+    <div className="bal">
+      <div className="bal-top" data-single={current ? undefined : ""}>
+        <section className="bal-hero" style={{ backgroundImage: `url(${JSON.stringify(photo)})` }}>
+          <h1>Payout account</h1>
+          <div className="glass">
+            <strong>{current?.hasMethod ? (current.last4 ? `•••• ${current.last4}` : current.accountLabel) : "No account yet"}</strong>
+            <p>
+              {!current
+                ? "Your account can't be shown right now. Please try again later."
+                : current.hasMethod
+                  ? `${[current.bankName, current.accountLabel, current.currency].filter(Boolean).join(", ")}. Your withdrawals go here.`
+                  : "Add one, so that we know where to send your withdrawals."}
+            </p>
           </div>
-          <h1 className="ih-title">Edit payout method</h1>
-          <p className="ih-sub">
-            Update where your monthly statement payouts wire. This change is
-            gated by a confirmation step and recorded in your account audit log.
-          </p>
-        </div>
-      </header>
-
-      {readOnly && (
-        <p className="text-xs text-ink-secondary">
-          You&rsquo;re viewing as this owner — payout edits are disabled while
-          impersonating.
-        </p>
-      )}
-
-      <div className="max-w-2xl">
-        <OwnerPayoutEditForm current={current} disabled={readOnly} />
+        </section>
+        {current && <OwnerPayoutEditForm current={current} disabled={owner.isImpersonating} />}
       </div>
     </div>
   );

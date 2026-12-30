@@ -87,7 +87,7 @@ export async function createCalendarFeedAction(
       feedName: d.feedName,
       feedUrl: d.feedUrl,
       feedType: d.feedType,
-      syncIntervalMinutes: d.syncIntervalMinutes ?? 180,
+      syncIntervalMinutes: d.syncIntervalMinutes ?? 5,
       createdBy: me?.id ?? null,
       status: "active",
     })
@@ -163,7 +163,7 @@ export async function editCalendarFeedAction(
       feedName: d.feedName,
       feedUrl: d.feedUrl,
       feedType: d.feedType,
-      syncIntervalMinutes: d.syncIntervalMinutes ?? 180,
+      syncIntervalMinutes: d.syncIntervalMinutes ?? 5,
     })
     .where(
       and(

@@ -37,7 +37,7 @@ export const createCalendarFeedSchema = z.object({
       "URL must be a public address (private / loopback / metadata hosts are blocked)",
     ),
   feedType: feedTypeEnum.default("ical"),
-  syncIntervalMinutes: z.coerce.number().int().min(15).max(60 * 24).optional().default(180),
+  syncIntervalMinutes: z.coerce.number().int().min(5).max(60 * 24).optional().default(5),
   notes: optionalText,
 });
 

@@ -44,7 +44,7 @@ export const DEFAULT_JOB_DEFINITIONS: JobDefinitionSeed[] = [
     description:
       "Walks every active channel_calendar_feeds row and re-fetches the iCal source. Honours sync_interval_minutes per feed.",
     jobType: "calendar_sync",
-    scheduleCron: "*/30 * * * *",
+    scheduleCron: "*/5 * * * *",
     enabled: true,
     timeoutSeconds: 300,
     maxRetries: 1,

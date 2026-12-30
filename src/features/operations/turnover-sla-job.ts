@@ -5,6 +5,8 @@ import { getDb, rowsOf } from "@/lib/db/client";
 import { queueNotification } from "@/features/notifications/services";
 import { listJobOrganizationIds } from "@/features/jobs/per-org";
 import type { JobOutcome, JobRunHandle } from "@/features/jobs/runner";
+import { addDaysIso, baliDate } from "@/features/availability/villa-availability";
+import { applyCleaningPlan } from "./cleaning-plan";
 import { collectTurnoverSlaFlags } from "./turnover-sla-queries";
 import { slaDedupeKey, type TurnoverSlaFlag } from "./turnover-sla-pure";
 
@@ -48,12 +50,18 @@ export async function notifyTurnoverSlaForOrg(
   return { flagged: flags.length, notified };
 }
 
-/** Every 15 min: turn SLA breaches into ops notifications (the Attention inbox reads live, no job needed). */
+/** Every 15 min: give out the cleanings of today and tomorrow, then turn SLA breaches into ops notifications (the Attention inbox reads live, no job needed). */
 export async function runTurnoverSlaJob(_handle: JobRunHandle): Promise<JobOutcome> {
   const orgIds = await listJobOrganizationIds();
-  let flagged = 0, notified = 0, failed = 0;
+  let flagged = 0, notified = 0, failed = 0, given = 0;
   for (const org of orgIds) {
     try {
+      try {
+        const today = baliDate();
+        for (const day of [today, addDaysIso(today, 1)]) given += (await applyCleaningPlan(org, day)).given;
+      } catch (err) {
+        console.error(`[turnover-sla] cleaning plan of org ${org} failed:`, err);
+      }
       const r = await notifyTurnoverSlaForOrg(org);
       flagged += r.flagged;
       notified += r.notified;
@@ -64,7 +72,7 @@ export async function runTurnoverSlaJob(_handle: JobRunHandle): Promise<JobOutco
   }
   return {
     status: failed > 0 && failed === orgIds.length && orgIds.length > 0 ? "failed" : "success",
-    summary: `${flagged} turnover(s) at risk, ${notified} new alert(s), ${failed} org(s) failed.`,
-    metrics: { orgs: orgIds.length, flagged, notified, failed },
+    summary: `${flagged} turnover(s) at risk, ${notified} new alert(s), ${given} cleaning(s) given out, ${failed} org(s) failed.`,
+    metrics: { orgs: orgIds.length, flagged, notified, failed, given },
   };
 }
