@@ -392,8 +392,8 @@
 
 /* ---------- Purchases ----------------------------------------- */
 
-.stays.buys > li { grid-template-columns: 78px minmax(0, 1.5fr) minmax(0, 1fr) 130px minmax(120px, auto); }
-.stays.buys .sum { white-space: nowrap; }
+.stays.buys > li { grid-template-columns: 78px minmax(0, 1.5fr) minmax(0, 1fr) 130px 168px; }
+.stays.buys .sum { white-space: nowrap; text-align: right; }
 .stays.lines > li { grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 1.2fr); }
 .stays.lines > li > :last-child { justify-self: end; }
 .took { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }

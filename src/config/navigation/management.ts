@@ -103,11 +103,14 @@ export const MGMT_DASHBOARD_NAV: DashboardNavGroup[] = [
     icon: "pkg",
     items: [
       { href: "/dashboard/inventory", label: "Stock" },
+      { href: "/dashboard/inventory/equipment", label: "Villa equipment" },
+      { href: "/dashboard/procurement", label: "Purchases" },
       { href: "/dashboard/inventory/items", label: "Items" },
-      { href: "/dashboard/inventory/movements", label: "Movements" },
-      { href: "/dashboard/procurement/requests", label: "Purchase requests" },
-      { href: "/dashboard/procurement/orders", label: "Purchase orders" },
       { href: "/dashboard/inventory/suppliers", label: "Suppliers" },
+      { href: "/dashboard/inventory/prices", label: "Supplier prices" },
+      { href: "/dashboard/procurement/requests", label: "Purchase requests", more: true },
+      { href: "/dashboard/procurement/orders", label: "Purchase orders", more: true },
+      { href: "/dashboard/inventory/movements", label: "Movements", more: true },
     ],
   },
   {
