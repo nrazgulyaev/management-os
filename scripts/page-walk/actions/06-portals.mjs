@@ -33,7 +33,6 @@ await form("anon", `${stay}/services`, { category: { index: 1 }.index, title: "P
 await form("anon", `${stay}/check-in`, null, "stay check-in");
 await form("anon", `/book/hold/${fx.tokens.hold}`, { guestEmail: "pw@example.test", guestCount: 1, termsAccepted: true }, "public hold");
 await form("owner", "/owner/inbox/new", { subject: "PW question", body: "PW body" }, "owner message");
-await form("owner", "/owner/stays/new", { requestedStart: "2028-03-01", requestedEnd: "2028-03-05", guestsCount: 2, ownerId: 0, villaId: 1 }, "owner stay request");
 
 const c = await open("anon", `${stay}/concierge`);
 let before = await counts();

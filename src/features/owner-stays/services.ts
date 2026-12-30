@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/lib/db/client";
 import {
@@ -218,12 +218,14 @@ export async function getApplicableOwnerStayPolicy(
 // -----------------------------------------------------------------------------
 
 /**
- * Sum of `allowance_nights_applied` for an owner across approved /
- * completed requests in a given calendar year.
+ * Free nights an owner has taken in a calendar year. Requests that still wait
+ * for an answer count too, so two of them cannot both use the last free nights.
+ * With `villaId` only that villa counts: an agreement gives free nights per villa.
  */
 export async function calculateAllowanceUsage(
   ownerId: string,
   year: number,
+  villaId?: string,
 ): Promise<number> {
   const db = getDb();
   if (!db) return 0;
@@ -236,7 +238,8 @@ export async function calculateAllowanceUsage(
       and(
         eq(ownerStayRequests.ownerId, ownerId),
         eq(ownerStayRequests.allowanceYear, year),
-        inArray(ownerStayRequests.status, ["approved", "completed"]),
+        notInArray(ownerStayRequests.status, ["rejected", "cancelled"]),
+        villaId ? eq(ownerStayRequests.villaId, villaId) : undefined,
       ),
     );
   return Number(row?.total ?? 0);
@@ -318,7 +321,7 @@ export async function estimateOwnerStayRequest(input: {
 
   const policy = await getApplicableOwnerStayPolicy(input.villaId, v.projectId);
   const year = Number(input.requestedStart.slice(0, 4));
-  const alreadyApplied = await calculateAllowanceUsage(input.ownerId, year);
+  const alreadyApplied = await calculateAllowanceUsage(input.ownerId, year, policy?.villaId ? input.villaId : undefined);
   const quote = await quoteForRange({
     villaId: input.villaId,
     checkIn: input.requestedStart,
@@ -660,89 +663,6 @@ export async function getOwnerStayRequestByIdForOrg(
 // -----------------------------------------------------------------------------
 // Owner-portal choices — what owner_ids + villas can the current user see?
 // -----------------------------------------------------------------------------
-
-export interface OwnerPortalChoice {
-  ownerId: string;
-  ownerName: string;
-  villas: { id: string; unitCode: string; projectName: string | null }[];
-}
-
-/**
- * Used by the owner-portal "request a stay" form. Filters strictly to
- * owner_ids the current app_user holds an active grant on, and to villas
- * linked via `ownership_shares` so an owner only ever sees their own
- * villas in the picker.
- */
-export async function listOwnerPortalChoicesForCurrentUser(): Promise<
-  OwnerPortalChoice[]
-> {
-  const db = getDb();
-  if (!db) return [];
-  const me = await getCurrentAppUser();
-  if (!me) return [];
-  const grants = await db
-    .select({ ownerId: appUsersOwners.ownerId })
-    .from(appUsersOwners)
-    .where(
-      and(
-        eq(appUsersOwners.appUserId, me.id),
-        eq(appUsersOwners.status, "active"),
-      ),
-    );
-  if (grants.length === 0) return [];
-  const ownerIds = Array.from(new Set(grants.map((g) => g.ownerId)));
-
-  const ownerRows = await db
-    .select({ id: owners.id, displayName: owners.displayName })
-    .from(owners)
-    .where(inArray(owners.id, ownerIds))
-    .orderBy(asc(owners.displayName));
-
-  const villaRows = (await db.execute(sql`
-    SELECT s.owner_id AS "ownerId", v.id, v.unit_code AS "unitCode",
-           p.name AS "projectName"
-      FROM ownership_shares s
-      JOIN villas v ON v.id = s.villa_id
-      LEFT JOIN projects p ON p.id = v.project_id
-     WHERE s.owner_id IN (${sql.join(
-       ownerIds.map((id) => sql`${id}::uuid`),
-       sql`, `,
-     )})
-       AND s.status = 'active'
-     ORDER BY v.unit_code ASC
-  `)) as unknown as Array<{
-    ownerId: string;
-    id: string;
-    unitCode: string;
-    projectName: string | null;
-  }> & { rows?: Array<{
-    ownerId: string;
-    id: string;
-    unitCode: string;
-    projectName: string | null;
-  }> };
-  const flat = villaRows.rows ?? (villaRows as unknown as Array<{
-    ownerId: string;
-    id: string;
-    unitCode: string;
-    projectName: string | null;
-  }>);
-
-  const byOwner: Record<string, OwnerPortalChoice["villas"]> = {};
-  for (const v of flat) {
-    if (!byOwner[v.ownerId]) byOwner[v.ownerId] = [];
-    byOwner[v.ownerId].push({
-      id: v.id,
-      unitCode: v.unitCode,
-      projectName: v.projectName ?? null,
-    });
-  }
-  return ownerRows.map((o) => ({
-    ownerId: o.id,
-    ownerName: o.displayName,
-    villas: byOwner[o.id] ?? [],
-  }));
-}
 
 // -----------------------------------------------------------------------------
 // Equivalence groups

@@ -8,6 +8,9 @@ import { SourceBadge } from "@/components/ui/source-badge";
 import { Button } from "@/components/ui/button";
 import { ArchiveButton } from "@/components/admin/archive-button";
 import { Pencil, CalendarDays, ListChecks, Images } from "lucide-react";
+import { acOfVillas } from "@/features/villas/ac";
+import { acText } from "@/features/villas/ac-pure";
+import { getDb } from "@/lib/db/client";
 import { getVillaById } from "@/features/villas/services";
 import { archiveVillaAction, unarchiveVillaAction } from "@/features/villas/actions";
 import { notFoundUnlessUuid } from "@/lib/route-params";
@@ -33,6 +36,8 @@ export default async function VillaDetailPage({
   notFoundUnlessUuid(id);
   const villa = await getVillaById(id);
   if (!villa) notFound();
+  const db = getDb();
+  const ac = (db && villa.source === "db" ? (await acOfVillas(db, [villa.id])).get(villa.id) : undefined) ?? [];
 
   // External rental-demand signal for the villa's area (org-scoped lookup).
   let signalArea: Awaited<ReturnType<typeof getVillaArea>> = null;
@@ -123,9 +128,9 @@ export default async function VillaDetailPage({
       />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="Bedrooms" value={villa.bedrooms.toString()} />
+        <Stat label="Villa area" value={villa.builtAreaSqm ? `${villa.builtAreaSqm} m²` : "Not entered"} />
+        <Stat label="Air conditioners" value={acText(ac) ?? "Not counted"} />
         <Stat label="Bathrooms" value={villa.bathrooms?.toString() ?? "—"} />
-        <Stat label="Built area" value={villa.builtAreaSqm ? `${villa.builtAreaSqm} m²` : "—"} />
         <Stat label="Land area" value={villa.landAreaSqm ? `${villa.landAreaSqm} m²` : "—"} />
       </div>
 

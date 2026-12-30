@@ -12,7 +12,7 @@ import { recordCrmActivity } from "@/features/crm-activity/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { canManageEntity } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
-import { createOwnerSchema } from "./schema";
+import { createOwnerSchema, ownerTypeEnum } from "./schema";
 import type { ActionResult } from "@/features/projects/actions";
 import { ownerCommissionRates } from "@/lib/db/schema/owner-commission-rates";
 import { loadOwnerCommission } from "./commission-rates";
@@ -84,35 +84,23 @@ export async function createOwnerAction(
 }
 
 /* ------------------------------------------------------------------ *
- * Onboard-owner wizard — full persistence (defect-3 fix).
+ * New owner: who they are and which villas are theirs.
  *
- * The 3-step OnboardOwnerModal collects identity (step 1), commission %
- * (step 2) and villa assignment + portal invite (step 3). The old launcher
- * forwarded ONLY the identity fields to createOwnerAction and silently
- * dropped commission / villaIds / invitePortal. This single action persists
- * everything that has a home, in one org-scoped flow, and returns the new
- * owner id so the client can navigate.
- *
- *   - identity     → owners row (status 'onboarding')
- *   - commissionPct→ owners.commission_pct (fraction; migration 0169)
- *   - villaIds     → one active ownership_shares row per villa, org-stamped
- *                    and refused if the villa is not in the caller's org
- *   - invitePortal → honest audit-only invite record (the real portal grant
- *                    lands via Domain-2 team_invitations.owner_id, mig 0168)
+ * The owner starts as "onboarding" and becomes active when their agreement is
+ * confirmed; our fee comes from that agreement (features/owner-agreements).
  * ------------------------------------------------------------------ */
 
 const onboardOwnerInput = z.object({
   displayName: z.string().min(2).max(160),
   legalName: z.string().max(200).optional().default(""),
   email: z.string().email().optional().or(z.literal("")),
-  taxResidency: z.string().max(80).optional().default(""),
-  commissionPct: z.coerce.number().min(0).max(100),
+  phone: z.string().max(40).optional().default(""),
+  type: ownerTypeEnum.default("individual"),
   villaIds: z.array(z.string().uuid()).max(200).default([]),
-  invitePortal: z.boolean().default(false),
 });
 
 export async function onboardOwnerAction(
-  input: z.infer<typeof onboardOwnerInput>,
+  input: z.input<typeof onboardOwnerInput>,
 ): Promise<ActionResult & { ownerId?: string }> {
   if (!(await canManageEntity("owner"))) {
     return { ok: false, error: "Not authorised." };
@@ -121,7 +109,7 @@ export async function onboardOwnerAction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: "Please review the form and correct the highlighted fields.",
+      error: parsed.error.flatten().fieldErrors.email ? "Check the email address." : "Write the owner's name.",
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
@@ -156,78 +144,36 @@ export async function onboardOwnerAction(
         error: "One or more selected villas are not available in your organisation.",
       };
     }
+    const [taken] = await db
+      .select({ code: villas.unitCode })
+      .from(ownershipShares)
+      .innerJoin(villas, eq(villas.id, ownershipShares.villaId))
+      .where(and(inArray(ownershipShares.villaId, villaIds), eq(ownershipShares.status, "active")))
+      .limit(1);
+    if (taken) {
+      return { ok: false, error: `${taken.code} already has an owner. For a shared villa, add the owner first and then their share under Ownership shares.` };
+    }
   }
 
-  const commissionFraction = (d.commissionPct / 100).toFixed(4);
-
-  const [ownerRow] = await db
-    .insert(owners)
-    .values({
-      organizationId,
-      type: "individual",
-      displayName: d.displayName,
-      legalName: d.legalName && d.legalName !== "" ? d.legalName : null,
-      email: d.email && d.email !== "" ? d.email : null,
-      taxResidency: d.taxResidency && d.taxResidency !== "" ? d.taxResidency : null,
-      status: "onboarding",
-      commissionPct: commissionFraction,
-    })
-    .returning({ id: owners.id });
-
-  await recordAuditEvent({
-    actorUserId: me?.id ?? null,
-    action: "owner.create",
-    entityType: "owner",
-    entityId: ownerRow.id,
-    after: {
-      displayName: d.displayName,
-      email: d.email || null,
-      commissionPct: commissionFraction,
-      villaCount: validVillas.length,
-    },
+  const ownerId = await db.transaction(async (tx) => {
+    const [owner] = await tx
+      .insert(owners)
+      .values({ organizationId, type: d.type, displayName: d.displayName, legalName: nullable(d.legalName), email: nullable(d.email), phone: nullable(d.phone), status: "onboarding" })
+      .returning({ id: owners.id });
+    if (validVillas.length > 0) {
+      await tx.insert(ownershipShares).values(
+        validVillas.map((v) => ({ ownerId: owner.id, organizationId, villaId: v.id, projectId: v.projectId, sharePercent: "100", model: "individual", startsOn: todayInAppTimeZone(), status: "active" })),
+      );
+    }
+    await recordAuditEvent(
+      { organizationId, actorUserId: me?.id ?? null, action: "owner.create", entityType: "owner", entityId: owner.id, after: { displayName: d.displayName, email: d.email || null, villaIds } },
+      { tx },
+    );
+    return owner.id;
   });
 
-  // One active villa-direct ownership_share per assigned villa, org-stamped.
-  const today = new Date().toISOString().slice(0, 10);
-  for (const v of validVillas) {
-    const [shareRow] = await db
-      .insert(ownershipShares)
-      .values({
-        ownerId: ownerRow.id,
-        organizationId,
-        villaId: v.id,
-        projectId: v.projectId,
-        sharePercent: "100",
-        model: "individual",
-        startsOn: today,
-        status: "active",
-      })
-      .returning({ id: ownershipShares.id });
-    await recordAuditEvent({
-      actorUserId: me?.id ?? null,
-      action: "share.create",
-      entityType: "ownership_share",
-      entityId: shareRow.id,
-      after: { ownerId: ownerRow.id, villaId: v.id, sharePercent: 100, source: "onboard_wizard" },
-    });
-  }
-
-  // Honest portal-invite intent — recorded as an audit event (same path the
-  // owner-card "Invite to portal" uses). NOT a fake success: the real grant
-  // is issued through the Domain-2 invitation flow.
-  if (d.invitePortal) {
-    await recordAuditEvent({
-      actorUserId: me?.id ?? null,
-      action: "owner.portal_invite",
-      entityType: "owner",
-      entityId: ownerRow.id,
-      after: { email: d.email || null, source: "onboard_wizard" },
-    });
-  }
-
-  revalidatePath("/dashboard/owners");
-  revalidatePath(`/dashboard/owners/${ownerRow.id}`);
-  return { ok: true, ownerId: ownerRow.id };
+  revalidatePath("/dashboard/owners", "layout");
+  return { ok: true, ownerId };
 }
 
 export async function updateOwnerAction(

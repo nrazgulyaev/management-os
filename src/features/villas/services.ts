@@ -22,11 +22,11 @@ export interface VillaListItem {
   managementModel: "individual" | "pooled" | "hybrid";
   currentNightlyRateUsd: number | null;
   ownerVisible: boolean;
+  builtAreaSqm: number | null;
 }
 
 export interface VillaDetail extends VillaListItem {
   bathrooms: number | null;
-  builtAreaSqm: number | null;
   landAreaSqm: number | null;
   poolAreaSqm: number | null;
   viewType: string | null;
@@ -59,6 +59,7 @@ function fromMock(): WithSource<VillaListItem>[] {
           : "hybrid",
     currentNightlyRateUsd: Math.round(v.adr / 100_000_000),
     ownerVisible: true,
+    builtAreaSqm: null,
   }));
 }
 
@@ -89,6 +90,7 @@ export async function listVillas(opts?: { projectId?: string }): Promise<WithSou
       managementModel: villas.managementModel,
       rate: villas.currentNightlyRateUsd,
       ownerVisible: villas.ownerVisible,
+      builtAreaSqm: villas.builtAreaSqm,
     })
     .from(villas)
     .innerJoin(projects, eq(projects.id, villas.projectId))
@@ -111,6 +113,7 @@ export async function listVillas(opts?: { projectId?: string }): Promise<WithSou
     managementModel: r.managementModel as VillaListItem["managementModel"],
     currentNightlyRateUsd: toNumber(r.rate),
     ownerVisible: r.ownerVisible,
+    builtAreaSqm: toNumber(r.builtAreaSqm),
   }));
 }
 

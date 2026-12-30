@@ -22,9 +22,12 @@ export function useSave(onDone?: () => void) {
   return { busy, error, setError, run };
 }
 
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
+
+/** Comes into view by itself: in a long form it would otherwise appear below the fold. */
 export function Problem({ children }: { children: string | null }) {
   return children ? (
-    <p role="alert" className="fin-problem">
+    <p role="alert" className="fin-problem" ref={intoView}>
       {children}
     </p>
   ) : null;

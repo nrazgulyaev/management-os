@@ -74,12 +74,7 @@ export default async function OwnerVillaDetailPage({
         location={villa.location}
         feat={
           villa.bedrooms > 0
-            ? villa.amenities.length > 0
-              ? `A ${villa.bedrooms}-bedroom retreat with ${villa.amenities
-                  .slice(0, 3)
-                  .join(", ")
-                  .toLowerCase()}.`
-              : `A ${villa.bedrooms}-bedroom retreat.`
+            ? `${villa.bedrooms} ${villa.bedrooms === 1 ? "bedroom" : "bedrooms"}`
             : undefined
         }
         amenities={villa.amenities}
@@ -154,6 +149,9 @@ export default async function OwnerVillaDetailPage({
             Photos, listing copy, pricing, amenities — reach the team and they&rsquo;ll handle it.
           </p>
         </div>
+        <Link href={`/owner/calendar?villa=${villa.id}`} className="btn btn-secondary btn-sm">
+          Calendar and own stay
+        </Link>
         <Link href="/owner/inbox" className="btn btn-secondary btn-sm">
           Message mgmt
         </Link>

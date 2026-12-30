@@ -190,6 +190,7 @@ export * from "./payout-matching";
 export * from "./booking-site";
 export * from "./booking-trips";
 export * from "./owner-taxes";
+export * from "./owner-agreements";
 export * from "./service-charge";
 export * from "./villa-pools";
 export * from "./cleaning";

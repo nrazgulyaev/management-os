@@ -11,7 +11,6 @@ import {
 } from "@/lib/db/schema/owner-stays";
 import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { villas, projects } from "@/lib/db/schema/projects";
-import { ownershipShares } from "@/lib/db/schema/ownership";
 import { appUsersOwners } from "@/lib/db/schema/access-grants";
 import {
   findVillaConflicts,
@@ -28,16 +27,10 @@ import {
   archiveOwnerStayPolicySchema,
   createEquivalenceGroupSchema,
   createOwnerStayPolicySchema,
-  createOwnerStayRequestSchema,
   ownerStayIdSchema,
   reviewOwnerStayRequestSchema,
 } from "./schema";
 import {
-  calculateOwnerStayCharges,
-  estimateOwnerStayRequest,
-} from "./services";
-import {
-  queueOwnerStayNotification,
   queueOwnerStayStatusChangedNotification,
 } from "./notifications";
 import type { ActionResult } from "@/features/projects/actions";
@@ -346,151 +339,6 @@ async function ensureOwnerGrant(
     )
     .limit(1);
   return !!row;
-}
-
-export async function createOwnerStayRequestAction(
-  _prev: ActionResult | null,
-  formData: FormData,
-): Promise<ActionResult & { requestId?: string }> {
-  await requirePermission("owner_stay.write");
-  const raw = Object.fromEntries(formData.entries());
-  const parsed = createOwnerStayRequestSchema.safeParse({
-    ownerId: raw.ownerId,
-    villaId: raw.villaId,
-    requestedStart: raw.requestedStart,
-    requestedEnd: raw.requestedEnd,
-    guestsCount: raw.guestsCount ? Number(raw.guestsCount) : null,
-    purpose: raw.purpose || null,
-  });
-  if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." };
-  }
-  const db = getDb();
-  if (!db) return { ok: false, error: "Database is not configured." };
-  const me = await getCurrentAppUser();
-
-  // Owner must be granted for this app_user — RLS enforces this too, but
-  // we check up-front so the UI gets a clean error.
-  const grantOk = await ensureOwnerGrant(me?.id ?? null, parsed.data.ownerId);
-  if (!grantOk) {
-    return {
-      ok: false,
-      error: "You don't have an active grant on this owner.",
-    };
-  }
-
-  // Only a villa the owner holds an active share in can be requested.
-  const [share] = await db
-    .select({ id: ownershipShares.id })
-    .from(ownershipShares)
-    .where(
-      and(
-        eq(ownershipShares.ownerId, parsed.data.ownerId),
-        eq(ownershipShares.villaId, parsed.data.villaId),
-        eq(ownershipShares.status, "active"),
-      ),
-    )
-    .limit(1);
-  if (!share) return { ok: false, error: "Villa not found." };
-
-  const [v] = await db
-    .select({
-      id: villas.id,
-      projectId: villas.projectId,
-      organizationId: projects.organizationId,
-    })
-    .from(villas)
-    .innerJoin(projects, eq(projects.id, villas.projectId))
-    .where(eq(villas.id, parsed.data.villaId))
-    .limit(1);
-  if (!v) return { ok: false, error: "Villa not found." };
-
-  // Estimate snapshot at request time. Owner sees the same shape on detail.
-  const ctx = await estimateOwnerStayRequest({
-    ownerId: parsed.data.ownerId,
-    villaId: parsed.data.villaId,
-    requestedStart: parsed.data.requestedStart,
-    requestedEnd: parsed.data.requestedEnd,
-  });
-  const charges = calculateOwnerStayCharges(ctx.estimate);
-
-  // Status routing:
-  //   - guest-booking conflict → requires_relocation (if policy allows
-  //     relocation) else pending_admin_approval.
-  //   - other-block conflict   → pending_admin_approval.
-  //   - policy.requiresApproval → pending_admin_approval.
-  //   - else → requested (will need admin approve to materialise).
-  let status: string = "requested";
-  let relocationRequired = false;
-  if (ctx.hasGuestBookingConflict) {
-    relocationRequired = true;
-    status = ctx.policy?.relocationAllowed
-      ? "requires_relocation"
-      : "pending_admin_approval";
-  } else if (ctx.hasAnyConflict) {
-    status = "pending_admin_approval";
-  } else if (ctx.policy?.requiresApproval) {
-    status = "pending_admin_approval";
-  }
-
-  const year = Number(parsed.data.requestedStart.slice(0, 4));
-
-  const [row] = await db
-    .insert(ownerStayRequests)
-    .values({
-      organizationId: v.organizationId,
-      ownerId: parsed.data.ownerId,
-      requestedByAppUserId: me?.id ?? null,
-      villaId: parsed.data.villaId,
-      projectId: v.projectId,
-      requestedStart: parsed.data.requestedStart,
-      requestedEnd: parsed.data.requestedEnd,
-      guestsCount: parsed.data.guestsCount ?? null,
-      purpose: parsed.data.purpose ?? null,
-      status,
-      relocationRequired,
-      relocationPossible: relocationRequired ? null : true,
-      estimatedGrossRevenueMinor: charges.estimatedGrossRevenueMinor,
-      estimatedManagementCompensationMinor:
-        charges.estimatedManagementCompensationMinor,
-      estimatedOperationalCostMinor: charges.estimatedOperationalCostMinor,
-      estimatedTotalOwnerChargeMinor: charges.estimatedTotalOwnerChargeMinor,
-      currency: charges.currency,
-      allowanceYear: year,
-      allowanceNightsApplied: charges.allowanceNightsApplied,
-      billableNights: charges.billableNights,
-    })
-    .returning({ id: ownerStayRequests.id });
-
-  await recordAuditEvent({
-    actorUserId: me?.id ?? null,
-    action: "owner_stay.request.create",
-    entityType: "owner_stay_request",
-    entityId: row!.id,
-    after: {
-      ownerId: parsed.data.ownerId,
-      villaId: parsed.data.villaId,
-      status,
-      hasGuestBookingConflict: ctx.hasGuestBookingConflict,
-    },
-  });
-
-  // V9C — owner-facing notifications (best-effort).
-  try {
-    await queueOwnerStayNotification(row!.id, "owner_stay.request_received");
-    if (status === "requires_relocation") {
-      await queueOwnerStayNotification(
-        row!.id,
-        "owner_stay.relocation_pending",
-      );
-    }
-  } catch {
-    // Never block request creation on a notification queue failure.
-  }
-
-  revalidatePath("/owner/stays");
-  revalidatePath("/dashboard/owner-stays");
-  return { ok: true, requestId: row!.id };
 }
 
 export async function cancelOwnerStayRequestAction(
