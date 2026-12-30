@@ -116,7 +116,7 @@ export const AUTH_PLATFORMS: Record<string, AuthPlatform> = {
   },
   subscription: {
     dataProduct: "subscription",
-    wordmarkSub: "Arconique",
+    wordmarkSub: "Website",
     domain: "os.arconique.com",
     badge: "Sign in",
     headPre: "Choose your ",
