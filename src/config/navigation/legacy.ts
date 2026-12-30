@@ -22,6 +22,7 @@ import {
   Plug,
   Activity,
   BellRing,
+  WashingMachine,
 } from "lucide-react";
 import {
   developmentUrl,
@@ -345,6 +346,7 @@ export const ownerNav: NavItem[] = [
 
 export const fieldNav: NavItem[] = [
   { href: "/field", label: "Today", icon: ClipboardList },
+  { href: "/field/linen", label: "Laundry", icon: WashingMachine },
   { href: "/field/inventory", label: "Inventory", icon: Package },
   { href: "/field/tasks/demo", label: "Demo", icon: ShieldCheck },
 ];

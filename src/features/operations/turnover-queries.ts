@@ -79,11 +79,12 @@ export async function getTodaysTurnovers(): Promise<TurnoverRow[]> {
 }
 
 /** Maps the board-ready rows to <TurnoverBoard>'s card shape. */
-export function toTurnoverCards(rows: TurnoverRow[], photos: Record<string, string> = {}): TurnoverCard[] {
+export function toTurnoverCards(rows: TurnoverRow[], photos: Record<string, string> = {}, work: Record<string, TurnoverCard["work"]> = {}): TurnoverCard[] {
   return rows.map((r) => ({
     id: r.id,
     villaCode: r.villaCode,
     photo: photos[r.villaId],
+    work: work[r.villaId],
     guestCheckOut: r.checkOut ?? "—",
     guestCheckIn: r.checkIn ?? undefined,
     status: r.status,

@@ -84,7 +84,7 @@ export function PurchaseOrderForm({
             </select>
           </Field>
         </div>
-        <Field label="Currency"><input name="currency" maxLength={3} className={inputCls + " uppercase"} placeholder="USD" /></Field>
+        <Field label="Currency"><input name="currency" maxLength={3} className={inputCls + " uppercase"} defaultValue="IDR" /></Field>
         <Field label="Notes"><textarea name="notes" rows={3} className={textareaCls} /></Field>
       </FormShell>
     </form>

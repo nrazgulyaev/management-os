@@ -22,7 +22,7 @@ export interface ItemOption {
 export function PurchaseRequestLineForm({
   requestId,
   items,
-  currency = "USD",
+  currency = "IDR",
   onSuccess,
   onCancel,
 }: {

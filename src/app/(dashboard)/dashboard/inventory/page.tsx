@@ -118,8 +118,8 @@ export default async function InventoryHomePage() {
       />
       <DbStatusNotice />
       {items.length === 0 && orders.length === 0 ? (
-        <WorkEmpty photo="villa-hillside" title="The store is empty" actions={itemButton}>
-          Add the things you buy again and again. For each one you set the amount at which it is time to order, and this page tells you when.
+        <WorkEmpty photo="villa-hillside" title="The store is empty" actions={<><Link className="btn btn-accent" href="/dashboard/inventory/equipment">Equip the villas</Link>{itemButton}</>}>
+          Start with the list of what every villa must have, or add the things you buy again and again. For each one you set the amount at which it is time to order, and this page tells you when.
         </WorkEmpty>
       ) : (
         <>
@@ -201,6 +201,9 @@ export default async function InventoryHomePage() {
           <WorkLinks
             label="More about stock"
             links={[
+              { href: "/dashboard/inventory/equipment", label: "Villa equipment" },
+              { href: "/dashboard/procurement", label: "Purchases" },
+              { href: "/dashboard/inventory/prices", label: "Supplier prices" },
               { href: "/dashboard/inventory/stock", label: "Stock by place" },
               { href: "/dashboard/inventory/counts", label: "Counts" },
               { href: "/dashboard/inventory/suppliers", label: "Suppliers" },

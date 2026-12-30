@@ -84,6 +84,12 @@ export async function createSignedDownloadUrl(
   };
 }
 
+/** The bytes of a stored file. Null when it is not there or storage is not configured. */
+export async function readStoredFile(path: string): Promise<Uint8Array | null> {
+  const { data } = (await getSupabaseAdmin()?.storage.from(ATTACHMENT_BUCKET).download(path)) ?? { data: null };
+  return data ? new Uint8Array(await data.arrayBuffer()) : null;
+}
+
 /**
  * Best-effort delete — the row in `task_attachments` is the source of truth;
  * if storage hasn't been wired we just skip.

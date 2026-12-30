@@ -73,6 +73,9 @@ export default async function HousekeepingPage({ searchParams }: { searchParams:
         lead="Turnovers, deep cleans and checks of the common areas."
         actions={
           <>
+            <Link href="/dashboard/operations/linen" className="btn btn-secondary btn-sm">
+              Linen
+            </Link>
             <Link href="/dashboard/operations/turnovers" className="btn btn-secondary btn-sm">
               Turnover board
             </Link>

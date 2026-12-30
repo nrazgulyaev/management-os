@@ -1,3 +1,8 @@
+import { taskHours } from "@/components/field/villa-visit";
+import { CleanerPicker } from "@/components/operations/cleaning/buttons";
+import { ReportPanel } from "@/components/operations/cleaning/report-panel";
+import { stayDay } from "@/lib/stay-dates";
+import { loadCleaningReports } from "@/features/operations/cleaning-report";
 import { humanize } from "@/lib/display";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -16,7 +21,7 @@ import {
   getTaskChecklist,
   listChecklistTemplates,
 } from "@/features/operations/services";
-import { listChecklistPhotos, listTaskAttachments } from "@/features/attachments/services";
+import { listTaskAttachments } from "@/features/attachments/services";
 import { mapPoolAll } from "@/lib/db/map-pool";
 import {
   listInventoryItems,
@@ -65,7 +70,9 @@ export default async function OperationTaskDetail({
       () => (canManage ? listAppUsers() : Promise.resolve([])),
     ] as const, 4);
 
-  const itemPhotos = checklist ? await safeQuery("task.checklist-photos", listChecklistPhotos(id), {} as Record<string, string[]>) : {};
+  const report =
+    task.category === "housekeeping" ? await safeQuery("task.cleaning-report", requireOrgId().then(async (org) => (await loadCleaningReports(org, [id], { links: true }))[id] ?? null), null) : null;
+  const hours = taskHours(task);
   const sharable = canApprove ? await safeQuery("task.owner-photos", listSharablePhotos(await requireOrgId(), id), null) : null;
   const ownerPhotos =
     sharable &&
@@ -100,52 +107,67 @@ export default async function OperationTaskDetail({
         )}
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi label="Status" value={<TaskStatusPill status={task.status} />} />
-        <Kpi label="Priority" value={<PriorityPill priority={task.priority} />} />
-        <Kpi
-          label="Villa"
-          value={
-            task.villaCode ? (
-              <span className="font-mono tabular-nums text-ink">{task.villaCode}</span>
+      {report ? (
+        <ReportPanel
+          report={report}
+          villa={task.villaCode}
+          planned={[task.scheduledFor ? stayDay(task.scheduledFor) : null, hours ? `${hours.start} to ${hours.end}` : null, task.priority === "urgent" ? "Urgent" : null].filter(Boolean).join(", ") || null}
+          cleaner={
+            hasPermission(ctx, "operations.assign") && task.villaId && ["open", "scheduled", "blocked"].includes(task.status) ? (
+              <CleanerPicker taskId={task.id} villa={task.villaCode ?? "this villa"} current={task.assignedTo} label={task.assignedToName ?? "Choose a cleaner"} />
             ) : (
-              <span className="text-ink-tertiary">—</span>
+              (task.assignedToName ?? "Nobody yet")
             )
           }
         />
-        <Kpi
-          label="Assignee"
-          value={
-            canManage ? (
-              <TaskAssignControl
-                taskId={task.id}
-                currentAssignedTo={task.assignedTo}
-                currentName={task.assignedToName}
-                staff={staff.map((u) => ({ id: u.id, name: u.fullName }))}
-              />
-            ) : (
-              task.assignedToName ?? (
-                <span className="text-ink-tertiary">Unassigned</span>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Kpi label="Status" value={<TaskStatusPill status={task.status} />} />
+          <Kpi label="Priority" value={<PriorityPill priority={task.priority} />} />
+          <Kpi
+            label="Villa"
+            value={
+              task.villaCode ? (
+                <span className="font-mono tabular-nums text-ink">{task.villaCode}</span>
+              ) : (
+                <span className="text-ink-tertiary">—</span>
               )
-            )
-          }
-        />
-        <Kpi
-          label="Scheduled"
-          value={task.scheduledFor ?? <span className="text-ink-tertiary">—</span>}
-        />
-        <Kpi
-          label="Estimated"
-          value={
-            task.estimatedMinutes ? `${task.estimatedMinutes} min` : <span className="text-ink-tertiary">—</span>
-          }
-        />
-        <Kpi label="Source" value={humanize(task.taskSource)} />
-        <Kpi
-          label="Started"
-          value={task.startedAt ? task.startedAt.slice(0, 16).replace("T", " ") : <span className="text-ink-tertiary">—</span>}
-        />
-      </div>
+            }
+          />
+          <Kpi
+            label="Assignee"
+            value={
+              canManage ? (
+                <TaskAssignControl
+                  taskId={task.id}
+                  currentAssignedTo={task.assignedTo}
+                  currentName={task.assignedToName}
+                  staff={staff.map((u) => ({ id: u.id, name: u.fullName }))}
+                />
+              ) : (
+                task.assignedToName ?? (
+                  <span className="text-ink-tertiary">Unassigned</span>
+                )
+              )
+            }
+          />
+          <Kpi
+            label="Scheduled"
+            value={task.scheduledFor ?? <span className="text-ink-tertiary">—</span>}
+          />
+          <Kpi
+            label="Estimated"
+            value={
+              task.estimatedMinutes ? `${task.estimatedMinutes} min` : <span className="text-ink-tertiary">—</span>
+            }
+          />
+          <Kpi label="Source" value={humanize(task.taskSource)} />
+          <Kpi
+            label="Started"
+            value={task.startedAt ? task.startedAt.slice(0, 16).replace("T", " ") : <span className="text-ink-tertiary">—</span>}
+          />
+        </div>
+      )}
 
       {task.description && (
         <div>
@@ -161,7 +183,7 @@ export default async function OperationTaskDetail({
       <div>
         <h2 className="section-title">Checklist</h2>
         {checklist ? (
-          <ChecklistRunner checklist={checklist} canApprove={canApprove} variant="internal" photos={itemPhotos} />
+          <ChecklistRunner checklist={checklist} canApprove={canApprove} variant="internal" />
         ) : canManage ? (
           <ChecklistFromTemplateForm
             taskId={task.id}
