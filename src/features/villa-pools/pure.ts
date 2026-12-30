@@ -55,7 +55,7 @@ export function poolNorm(all: Membership[], poolId: string, perWeek: number, mon
 const OWNING = new Set([
   "utilities", "electricity", "water", "internet", "gas", "utility_payment",
   "pool", "garden", "pest_control", "security", "staff_allocation",
-  "maintenance", "repair", "capex", "renovation",
+  "maintenance", "repair", "capex", "renovation", "equipment",
 ]);
 export const isOwningCost = (type: string, capitalized = false) => capitalized || OWNING.has(type);
 

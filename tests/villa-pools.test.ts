@@ -41,7 +41,7 @@ test("our fee is taken from what is left after platforms, tax and guest costs, n
   // 100 income, 15 platforms, 10 tax, 5 guest costs: 20% of 70.
   assert.equal(feeBaseMinor({ grossMinor: 100n, platformMinor: 15n, taxMinor: 10n, guestCostsMinor: 5n }), 70n);
   assert.equal(feeBaseMinor({ grossMinor: 0n, platformMinor: 0n, taxMinor: 0n, guestCostsMinor: 5n }), 0n);
-  assert.ok(isOwningCost("repair") && isOwningCost("electricity") && isOwningCost("cleaning", true));
+  assert.ok(isOwningCost("equipment") && isOwningCost("repair") && isOwningCost("electricity") && isOwningCost("cleaning", true));
   assert.ok(!isOwningCost("cleaning") && !isOwningCost("toiletries") && !isOwningCost("laundry"));
 });
 
