@@ -87,3 +87,8 @@
   .care-save .btn { flex: 1; justify-content: center; }
   .care-pop { inset: auto 12px 12px !important; width: auto !important; }
 }
+.care-commons { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 40px; }
+.care-commons label { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 14px 0; border-top: 1px solid var(--t-line-soft); }
+.care-commons b { min-width: 0; font-family: var(--t-display); font-size: 21px; font-weight: 400; }
+.care-commons select { flex: none; min-width: 168px; min-height: 44px; padding: 0 14px; border: 1px solid var(--t-line-strong); border-radius: 12px; background: var(--t-paper); font-size: 15px; color: var(--t-ink); }
+.care-commons select:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 1px; }

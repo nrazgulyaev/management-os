@@ -140,7 +140,7 @@ export default async function FieldTaskDetail({
             </div>
           )}
           <h1>{task.villaCode ?? fieldPhrase(lang, task.title)}</h1>
-          {task.villaCode && <p>{fieldPhrase(lang, task.title)}</p>}
+          {(task.villaCode || task.projectName) && <p>{task.villaCode ? fieldPhrase(lang, task.title) : task.projectName}</p>}
           {hours && <p className="hours">{`${hours.start} – ${hours.end}`}</p>}
           {villa && waiting && <VillaVisit villa={villa} lang={lang} />}
         </header>
