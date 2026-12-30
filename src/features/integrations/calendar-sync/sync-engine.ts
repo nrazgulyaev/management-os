@@ -5,10 +5,11 @@ import {
   unavailableMessage,
   unavailableReason,
   withVillaLock,
+  type DbExecutor,
 } from "@/features/availability/occupancy";
 import { differenceInCalendarDays } from "date-fns";
-import { and, desc, eq, gt, isNull, lt, ne } from "drizzle-orm";
-import { getDb } from "@/lib/db/client";
+import { and, desc, eq, gt, inArray, isNull, lt, ne } from "drizzle-orm";
+import { getDb, requireDb } from "@/lib/db/client";
 import {
   bookingConflicts,
   channelCalendarEvents,
@@ -19,14 +20,20 @@ import { villaCalendarBlocks } from "@/lib/db/schema/availability";
 import { villas, projects } from "@/lib/db/schema/projects";
 import { assertPublicUrl } from "@/lib/net/safe-url";
 import { bookingDatesToBlockRange } from "@/features/availability/calendar";
-import { syncBookingCalendarBlock } from "@/features/availability/services";
+import { resyncBookingCalendarBlock, syncBookingCalendarBlock } from "@/features/availability/services";
 import { runBookingAutomationForBooking } from "@/features/booking-automation/services";
+import { baliDate } from "@/features/availability/villa-availability";
+import { recordAuditEvent } from "@/features/audit/services";
+import { moveTasks } from "@/features/bookings/move";
+import { queueNotification } from "@/features/notifications/services";
+import { logger } from "@/lib/observability/logger";
 import { detectBookingConflicts } from "./services";
 import { parseIcsCalendar, type IcsRawEvent } from "./ical";
 import { externalBookingCode, isUniqueViolation } from "./external-booking-code";
 import {
   classifyParsedFeed,
   eventShouldBlock,
+  hasVanished,
   isOwnExportUid,
 } from "./sync-policy";
 
@@ -66,7 +73,7 @@ const MAX_REDIRECTS = 3;
  * every hop (OTA / Google calendar export links commonly redirect; plain
  * `redirect: "error"` made such feeds permanently fail).
  */
-export async function fetchIcsText(rawUrl: string): Promise<string> {
+export async function fetchIcsText(rawUrl: string, timeoutMs = 15_000): Promise<string> {
   let current = rawUrl;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     await assertPublicUrl(current);
@@ -77,7 +84,7 @@ export async function fetchIcsText(rawUrl: string): Promise<string> {
         Accept: "text/calendar, text/plain;q=0.9, */*;q=0.5",
       },
       redirect: "manual",
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.get("location");
@@ -101,7 +108,7 @@ function emptyResult(feedId: string, error?: string): SyncFeedResult {
  * detect conflicts, update the feed's sync metadata. Never throws for
  * fetch / parse problems — they come back in `error`.
  */
-export async function syncCalendarFeed(feedId: string): Promise<SyncFeedResult> {
+export async function syncCalendarFeed(feedId: string, timeoutMs?: number): Promise<SyncFeedResult> {
   const db = getDb();
   if (!db) return emptyResult(feedId, "DB not configured");
 
@@ -129,7 +136,7 @@ export async function syncCalendarFeed(feedId: string): Promise<SyncFeedResult> 
 
   let icsText: string;
   try {
-    icsText = await fetchIcsText(feed.feedUrl);
+    icsText = await fetchIcsText(feed.feedUrl, timeoutMs);
   } catch (e) {
     const message = e instanceof Error ? e.message : "fetch failed";
     await markError(message);
@@ -155,44 +162,66 @@ export async function syncCalendarFeed(feedId: string): Promise<SyncFeedResult> 
     return emptyResult(feedId, message);
   }
 
+  const known = new Map(
+    (
+      await db
+        .select()
+        .from(channelCalendarEvents)
+        .where(eq(channelCalendarEvents.feedId, feed.id))
+    ).map((e) => [e.externalUid, e]),
+  );
   const seenUids = new Set<string>();
+  const same: string[] = [];
   let inserted = 0;
   let updated = 0;
   let conflicts = 0;
 
   for (const ev of events) {
+    if (seenUids.has(ev.uid)) continue;
     seenUids.add(ev.uid);
-    const result = await upsertEventForFeed(feed, ev);
+    const old = known.get(ev.uid);
+    // Most stays are the same as five minutes ago: one write for all of them.
+    if (
+      old &&
+      old.status !== "cancelled" &&
+      old.checkIn === ev.dtStart &&
+      old.checkOut === ev.dtEnd &&
+      old.externalSummary === (ev.summary ?? null) &&
+      old.externalDescription === (ev.description ?? null) &&
+      old.externalLocation === (ev.location ?? null)
+    ) {
+      same.push(old.id);
+      continue;
+    }
+    const result = await upsertEventForFeed(feed, ev, now);
     if (result === "inserted") inserted++;
     if (result === "updated") updated++;
     if (result === "conflict") conflicts++;
+  }
+  if (same.length > 0) {
+    await db
+      .update(channelCalendarEvents)
+      .set({ lastSeenAt: now })
+      .where(inArray(channelCalendarEvents.id, same));
   }
 
   // Cancel events that vanished from the feed (also when the feed is now empty).
   let cancelled = 0;
   if (verdict.cancelVanished) {
-    const existing = await db
-      .select({
-        id: channelCalendarEvents.id,
-        externalUid: channelCalendarEvents.externalUid,
-      })
-      .from(channelCalendarEvents)
-      .where(
-        and(
-          eq(channelCalendarEvents.feedId, feed.id),
-          ne(channelCalendarEvents.status, "cancelled"),
-        ),
-      );
-    for (const row of existing) {
-      if (seenUids.has(row.externalUid)) continue;
+    for (const row of known.values()) {
+      if (row.status === "cancelled" || seenUids.has(row.externalUid)) continue;
+      if (!hasVanished(row.lastSeenAt, feed.lastSuccessAt, now)) continue;
       await db
         .update(channelCalendarEvents)
-        .set({ status: "cancelled", updatedAt: now })
+        .set({ status: "cancelled", conflictStatus: "none", conflictNotes: null, updatedAt: now })
         .where(eq(channelCalendarEvents.id, row.id));
+      await closeConflicts(db, row.id);
       await reconcileEventBlock(row.id);
+      await reportBookingLeftBehind(feed, row);
       cancelled++;
     }
   }
+  await settleFeed(feed, [...seenUids]);
 
   const warning =
     parsed.errors.length > 0
@@ -225,71 +254,115 @@ export async function syncCalendarFeed(feedId: string): Promise<SyncFeedResult> 
 }
 
 type FeedRow = typeof channelCalendarFeeds.$inferSelect;
+type EventRow = typeof channelCalendarEvents.$inferSelect;
+type Stay = Pick<EventRow, "externalUid" | "externalSummary" | "checkIn" | "checkOut">;
 
+/**
+ * Write one new or changed stay. Under the villa lock: a booking made here at the
+ * same moment either sees the closed nights, or is seen by the conflict check.
+ */
 async function upsertEventForFeed(
   feed: FeedRow,
   ev: IcsRawEvent,
+  now: Date,
 ): Promise<"inserted" | "updated" | "conflict"> {
-  const db = getDb();
-  if (!db) return "updated";
-  const now = new Date();
-
-  const [existing] = await db
-    .select()
-    .from(channelCalendarEvents)
-    .where(
-      and(
-        eq(channelCalendarEvents.feedId, feed.id),
-        eq(channelCalendarEvents.externalUid, ev.uid),
-      ),
-    )
-    .limit(1);
-
-  if (existing) {
-    const datesChanged =
-      existing.checkIn !== ev.dtStart || existing.checkOut !== ev.dtEnd;
-    const reactivated = existing.status === "cancelled";
-    await db
-      .update(channelCalendarEvents)
-      .set({
-        externalSummary: ev.summary ?? null,
-        externalDescription: ev.description ?? null,
-        externalLocation: ev.location ?? null,
-        checkIn: ev.dtStart,
-        checkOut: ev.dtEnd,
-        rawIcs: ev.raw,
-        lastSeenAt: now,
-        updatedAt: now,
-        status: reactivated ? "active" : existing.status,
-      })
-      .where(eq(channelCalendarEvents.id, existing.id));
-    await reconcileEventBlock(existing.id);
-    if (datesChanged || reactivated) {
-      const hit = await scoreConflict(existing.id, feed, ev, existing.bookingId);
-      return hit ? "conflict" : "updated";
-    }
-    return "updated";
-  }
-
-  const [inserted] = await db
-    .insert(channelCalendarEvents)
-    .values({
-      organizationId: feed.organizationId,
-      feedId: feed.id,
-      externalUid: ev.uid,
+  const done = await withVillaLock(feed.villaId, async (tx) => {
+    const values = {
       externalSummary: ev.summary ?? null,
       externalDescription: ev.description ?? null,
       externalLocation: ev.location ?? null,
       checkIn: ev.dtStart,
       checkOut: ev.dtEnd,
       rawIcs: ev.raw,
-      status: "active",
-    })
-    .returning({ id: channelCalendarEvents.id });
+      lastSeenAt: now,
+    };
+    // Read again inside the lock: another run of the same feed may have written it.
+    const [existing] = await tx
+      .select()
+      .from(channelCalendarEvents)
+      .where(
+        and(
+          eq(channelCalendarEvents.feedId, feed.id),
+          eq(channelCalendarEvents.externalUid, ev.uid),
+        ),
+      )
+      .limit(1);
+    if (!existing) {
+      const [row] = await tx
+        .insert(channelCalendarEvents)
+        .values({
+          ...values,
+          organizationId: feed.organizationId,
+          feedId: feed.id,
+          externalUid: ev.uid,
+          status: "active",
+        })
+        .returning();
+      await reconcileEventBlock(row.id, tx);
+      return { result: "inserted" as const, ...(await scoreConflict(tx, feed, row)), moved: null };
+    }
 
-  await reconcileEventBlock(inserted.id);
-  const conflict = await scoreConflict(inserted.id, feed, ev, null);
-  return conflict ? "conflict" : "inserted";
+    const reactivated = existing.status === "cancelled";
+    const [row] = await tx
+      .update(channelCalendarEvents)
+      .set({ ...values, updatedAt: now, status: reactivated ? "active" : existing.status })
+      .where(eq(channelCalendarEvents.id, existing.id))
+      .returning();
+    const datesChanged = existing.checkIn !== row.checkIn || existing.checkOut !== row.checkOut;
+    if (!datesChanged && !reactivated) return { result: "updated" as const, hit: false, news: null, moved: null };
+    // "Change it on the platform, and the calendar follows."
+    const moved = datesChanged ? await followPlatform(tx, feed, row) : null;
+    await reconcileEventBlock(row.id, tx);
+    return { result: "updated" as const, ...(await scoreConflict(tx, feed, row)), moved };
+  });
+  if (done.moved) await resyncBookingCalendarBlock(done.moved);
+  await announce(feed, done.news);
+  return done.hit ? "conflict" : done.result;
+}
+
+/**
+ * The guest changed the dates on the platform: the booking made from the stay
+ * gets the same dates when they are free. Returns the booking that was moved.
+ * When it cannot follow, the new nights stay closed and a conflict is opened.
+ */
+async function followPlatform(tx: DbExecutor, feed: FeedRow, ev: EventRow): Promise<string | null> {
+  if (!ev.bookingId) return null;
+  const [b] = await tx.select().from(bookings).where(eq(bookings.id, ev.bookingId)).limit(1);
+  // Moved to another villa here: a person decides what the new dates mean.
+  if (!b || b.villaId !== feed.villaId) return null;
+  if (b.checkIn === ev.checkIn && b.checkOut === ev.checkOut) return null;
+  const mayMove =
+    ["inquiry", "tentative", "confirmed"].includes(b.status) ||
+    (b.status === "checked_in" && b.checkIn === ev.checkIn);
+  if (!mayMove) return null;
+  const inTheWay = await findVillaConflicts(tx, {
+    villaId: feed.villaId,
+    from: ev.checkIn,
+    to: ev.checkOut,
+    exclude: { bookingId: b.id, blockSourceId: ev.id },
+  });
+  if (inTheWay.length > 0) return null;
+  const after = {
+    checkIn: ev.checkIn,
+    checkOut: ev.checkOut,
+    nights: Math.max(1, differenceInCalendarDays(new Date(ev.checkOut), new Date(ev.checkIn))),
+  };
+  await tx.update(bookings).set({ ...after, updatedAt: new Date() }).where(eq(bookings.id, b.id));
+  await moveTasks(tx, b.organizationId, b, { villaId: b.villaId, ...after });
+  await recordAuditEvent(
+    {
+      organizationId: b.organizationId,
+      actorUserId: null,
+      action: "booking.dates.follow_platform",
+      entityType: "booking",
+      entityId: b.id,
+      before: { checkIn: b.checkIn, checkOut: b.checkOut },
+      after,
+      metadata: { feed: feed.feedName },
+    },
+    { tx: tx as never },
+  );
+  return b.id;
 }
 
 /**
@@ -299,24 +372,22 @@ async function upsertEventForFeed(
  * double booking (severity critical).
  */
 async function scoreConflict(
-  eventId: string,
+  tx: DbExecutor,
   feed: FeedRow,
-  ev: IcsRawEvent,
-  ownBookingId: string | null,
-): Promise<boolean> {
-  const db = getDb();
-  if (!db) return false;
-
-  const bookingOverlaps = await detectBookingConflicts(
+  ev: Stay & Pick<EventRow, "id" | "bookingId">,
+  /** False = only close what is over; a row a person settled is not opened again. */
+  mayOpen = true,
+): Promise<{ hit: boolean; news: News | null }> {
+  const [booking] = await detectBookingConflicts(
     feed.villaId,
-    ev.dtStart,
-    ev.dtEnd,
-    ownBookingId ?? undefined,
+    ev.checkIn,
+    ev.checkOut,
+    ev.bookingId ?? undefined,
+    tx,
   );
 
-  const crossChannel = await db
+  const [sibling] = await tx
     .select({
-      id: channelCalendarEvents.id,
       checkIn: channelCalendarEvents.checkIn,
       checkOut: channelCalendarEvents.checkOut,
       feedName: channelCalendarFeeds.feedName,
@@ -334,56 +405,200 @@ async function scoreConflict(
         eq(channelCalendarEvents.status, "active"),
         // A sibling already turned into a booking is caught by (a).
         isNull(channelCalendarEvents.bookingId),
-        lt(channelCalendarEvents.checkIn, ev.dtEnd),
-        gt(channelCalendarEvents.checkOut, ev.dtStart),
+        lt(channelCalendarEvents.checkIn, ev.checkOut),
+        gt(channelCalendarEvents.checkOut, ev.checkIn),
       ),
     )
     .limit(1);
 
-  if (bookingOverlaps.length === 0 && crossChannel.length === 0) {
-    await db
+  if (!booking && !sibling) {
+    await tx
       .update(channelCalendarEvents)
       .set({ conflictStatus: "none", conflictNotes: null })
-      .where(eq(channelCalendarEvents.id, eventId));
-    return false;
+      .where(eq(channelCalendarEvents.id, ev.id));
+    await closeConflicts(tx, ev.id);
+    return { hit: false, news: null };
   }
 
-  const booking = bookingOverlaps[0];
-  const sibling = crossChannel[0];
-  const notes = booking
-    ? `Overlaps booking ${booking.bookingCode} (${booking.checkIn} → ${booking.checkOut})`
-    : `Overlaps ${sibling!.feedName} reservation (${sibling!.checkIn} → ${sibling!.checkOut}) — possible double booking across channels`;
+  if (!mayOpen) return { hit: true, news: null };
 
-  await db
+  await tx
     .update(channelCalendarEvents)
-    .set({ conflictStatus: "overlap", conflictNotes: notes })
-    .where(eq(channelCalendarEvents.id, eventId));
+    .set({
+      conflictStatus: "overlap",
+      conflictNotes: booking
+        ? `Overlaps booking ${booking.bookingCode} (${booking.checkIn} → ${booking.checkOut})`
+        : `Overlaps ${sibling.feedName} reservation (${sibling.checkIn} → ${sibling.checkOut}) — possible double booking across channels`,
+    })
+    .where(eq(channelCalendarEvents.id, ev.id));
+  const news = await openConflict(tx, feed, {
+    eventId: ev.id,
+    bookingId: booking?.id ?? null,
+    conflictType: "overlap",
+    severity: booking ? "warning" : "critical",
+    description: booking
+      ? `Calendar event "${ev.externalSummary ?? ev.externalUid}" (${ev.checkIn} → ${ev.checkOut}) overlaps existing booking ${booking.bookingCode}.`
+      : `"${feed.feedName}" reservation ${ev.checkIn} → ${ev.checkOut} overlaps a ${sibling.feedName} reservation (${sibling.checkIn} → ${sibling.checkOut}). Two channels may have sold the same nights.`,
+  });
+  return { hit: true, news };
+}
 
-  // One open conflict row per event.
-  const [existingConflict] = await db
+interface News {
+  conflictId: string;
+  title: string;
+  body: string;
+}
+
+/** One unsettled conflict row per event. Returns what the team should hear, once. */
+async function openConflict(
+  tx: DbExecutor,
+  feed: FeedRow,
+  c: {
+    eventId: string;
+    bookingId: string | null;
+    conflictType: "overlap" | "channel_mismatch";
+    severity: "warning" | "critical";
+    description: string;
+  },
+): Promise<News | null> {
+  const [open] = await tx
     .select({ id: bookingConflicts.id })
     .from(bookingConflicts)
     .where(
       and(
-        eq(bookingConflicts.calendarEventId, eventId),
-        eq(bookingConflicts.status, "open"),
+        eq(bookingConflicts.calendarEventId, c.eventId),
+        ne(bookingConflicts.status, "resolved"),
       ),
     )
     .limit(1);
-  if (!existingConflict) {
-    await db.insert(bookingConflicts).values({
+  if (open) return null;
+  const [row] = await tx
+    .insert(bookingConflicts)
+    .values({
       organizationId: feed.organizationId,
       villaId: feed.villaId,
-      bookingId: booking?.id ?? null,
-      calendarEventId: eventId,
-      conflictType: "overlap",
-      severity: booking ? "warning" : "critical",
-      description: booking
-        ? `Calendar event "${ev.summary ?? ev.uid}" (${ev.dtStart} → ${ev.dtEnd}) overlaps existing booking ${booking.bookingCode}.`
-        : `"${feed.feedName}" reservation ${ev.dtStart} → ${ev.dtEnd} overlaps a ${sibling!.feedName} reservation (${sibling!.checkIn} → ${sibling!.checkOut}). Two channels may have sold the same nights.`,
+      bookingId: c.bookingId,
+      calendarEventId: c.eventId,
+      conflictType: c.conflictType,
+      severity: c.severity,
+      description: c.description,
+    })
+    .returning({ id: bookingConflicts.id });
+  return {
+    conflictId: row.id,
+    title: c.conflictType === "overlap" ? "Two stays on the same nights" : "A platform no longer has a stay",
+    body: c.description,
+  };
+}
+
+/** The nights are clear again, so nobody has to decide anything. */
+async function closeConflicts(tx: DbExecutor, eventId: string): Promise<void> {
+  await tx
+    .update(bookingConflicts)
+    .set({ status: "resolved", resolvedAt: new Date(), updatedAt: new Date() })
+    .where(
+      and(
+        eq(bookingConflicts.calendarEventId, eventId),
+        inArray(bookingConflicts.status, ["open", "acknowledged"]),
+      ),
+    );
+}
+
+async function announce(feed: FeedRow, news: News | null): Promise<void> {
+  if (!news || !feed.organizationId) return;
+  try {
+    await queueNotification({
+      recipientType: "role",
+      organizationId: feed.organizationId,
+      channel: "in_app",
+      templateKey: "calendar.conflict",
+      title: news.title,
+      body: news.body,
+      dedupeKey: `calendar-conflict:${news.conflictId}`,
+      payload: { conflictId: news.conflictId, role: "booking_manager" },
+      priority: "high",
     });
+  } catch (err) {
+    logger.error("calendar conflict not announced", { area: "calendar.sync", conflictId: news.conflictId, error: err instanceof Error ? err.message : "unknown" });
   }
-  return true;
+}
+
+/**
+ * A stay left the platform but its booking is still here. A link carries no word
+ * of why, so the booking is never cancelled by itself: a person looks first.
+ */
+async function reportBookingLeftBehind(feed: FeedRow, ev: EventRow): Promise<void> {
+  if (!ev.bookingId || ev.checkOut <= baliDate()) return;
+  const db = requireDb();
+  const [b] = await db
+    .select({ id: bookings.id, code: bookings.bookingCode, status: bookings.status })
+    .from(bookings)
+    .where(eq(bookings.id, ev.bookingId))
+    .limit(1);
+  if (!b || !["inquiry", "tentative", "confirmed"].includes(b.status)) return;
+  await announce(
+    feed,
+    await openConflict(db, feed, {
+      eventId: ev.id,
+      bookingId: b.id,
+      conflictType: "channel_mismatch",
+      severity: "warning",
+      description: `${feed.feedName} no longer has the stay ${ev.checkIn} → ${ev.checkOut} behind booking ${b.code}. If the guest cancelled there, cancel the booking here and its nights go back on sale.`,
+    }),
+  );
+}
+
+/**
+ * What changed on our side since the last run: a block that does not match its
+ * stay any more, and conflicts that people have cleared by moving or cancelling.
+ */
+async function settleFeed(feed: FeedRow, seenUids: string[]): Promise<void> {
+  const db = requireDb();
+  const rows = await db
+    .select({
+      e: channelCalendarEvents,
+      booking: { checkIn: bookings.checkIn, checkOut: bookings.checkOut, status: bookings.status, villaId: bookings.villaId },
+      blockId: villaCalendarBlocks.id,
+    })
+    .from(channelCalendarEvents)
+    .leftJoin(bookings, eq(bookings.id, channelCalendarEvents.bookingId))
+    .leftJoin(
+      villaCalendarBlocks,
+      and(
+        eq(villaCalendarBlocks.sourceType, CHANNEL_EVENT_BLOCK_SOURCE),
+        eq(villaCalendarBlocks.sourceId, channelCalendarEvents.id),
+        eq(villaCalendarBlocks.status, "active"),
+      ),
+    )
+    .where(eq(channelCalendarEvents.feedId, feed.id));
+  const seen = new Set(seenUids);
+  for (const { e, booking, blockId } of rows) {
+    const should = eventShouldBlock({
+      eventStatus: e.status,
+      booking: coveringBooking(booking, feed.villaId, e),
+      feedStatus: feed.status,
+      checkIn: e.checkIn,
+      checkOut: e.checkOut,
+    });
+    if (should !== (blockId !== null)) await reconcileEventBlock(e.id);
+    if (e.status === "active" && e.conflictStatus === "overlap" && seen.has(e.externalUid)) {
+      await withVillaLock(feed.villaId, (tx) => scoreConflict(tx, feed, e, false));
+    }
+    if (e.status === "cancelled" && booking && ["cancelled", "no_show"].includes(booking.status)) {
+      await closeConflicts(db, e.id);
+    }
+  }
+}
+
+/** The nights this event's own booking takes, if it still takes any. */
+function coveringBooking(
+  b: { checkIn: string; checkOut: string; status: string; villaId: string } | null,
+  villaId: string,
+  ev: { checkIn: string; checkOut: string },
+): { checkIn: string; checkOut: string } | null {
+  if (!b || b.status === "cancelled" || b.status === "no_show") return null;
+  // The guest was moved to another villa here, so these nights are free on purpose.
+  return b.villaId === villaId ? b : ev;
 }
 
 /**
@@ -391,15 +606,14 @@ async function scoreConflict(
  * (idempotent): create / update an active `channel_hold` block while the event
  * holds dates, cancel it otherwise.
  */
-export async function reconcileEventBlock(eventId: string): Promise<void> {
-  const db = getDb();
+export async function reconcileEventBlock(eventId: string, executor?: DbExecutor): Promise<void> {
+  const db = executor ?? getDb();
   if (!db) return;
 
   const [row] = await db
     .select({
       id: channelCalendarEvents.id,
       status: channelCalendarEvents.status,
-      bookingId: channelCalendarEvents.bookingId,
       checkIn: channelCalendarEvents.checkIn,
       checkOut: channelCalendarEvents.checkOut,
       summary: channelCalendarEvents.externalSummary,
@@ -408,12 +622,14 @@ export async function reconcileEventBlock(eventId: string): Promise<void> {
       feedName: channelCalendarFeeds.feedName,
       feedOrg: channelCalendarFeeds.organizationId,
       villaId: channelCalendarFeeds.villaId,
+      booking: { checkIn: bookings.checkIn, checkOut: bookings.checkOut, status: bookings.status, villaId: bookings.villaId },
     })
     .from(channelCalendarEvents)
     .innerJoin(
       channelCalendarFeeds,
       eq(channelCalendarFeeds.id, channelCalendarEvents.feedId),
     )
+    .leftJoin(bookings, eq(bookings.id, channelCalendarEvents.bookingId))
     .where(eq(channelCalendarEvents.id, eventId))
     .limit(1);
   if (!row) return;
@@ -433,7 +649,7 @@ export async function reconcileEventBlock(eventId: string): Promise<void> {
 
   const shouldBlock = eventShouldBlock({
     eventStatus: row.status,
-    bookingId: row.bookingId,
+    booking: coveringBooking(row.booking, row.villaId, row),
     feedStatus: row.feedStatus,
     checkIn: String(row.checkIn),
     checkOut: String(row.checkOut),
@@ -469,8 +685,10 @@ export async function reconcileEventBlock(eventId: string): Promise<void> {
     .where(eq(villas.id, row.villaId))
     .limit(1);
 
-  try {
-    await db.insert(villaCalendarBlocks).values({
+  // Another run may have made it a moment ago (partial unique source index): fine.
+  await db
+    .insert(villaCalendarBlocks)
+    .values({
       organizationId: row.feedOrg ?? row.eventOrg,
       villaId: row.villaId,
       projectId: villaRow?.projectId ?? null,
@@ -484,11 +702,8 @@ export async function reconcileEventBlock(eventId: string): Promise<void> {
       status: "active",
       ownerVisible: false,
       guestVisible: false,
-    });
-  } catch (err) {
-    // A concurrent sync created it first (partial unique source index) — fine.
-    if (!isUniqueViolation(err)) throw err;
-  }
+    })
+    .onConflictDoNothing();
 }
 
 /** Reconcile the blocks of every event of a feed (archive / resume). */

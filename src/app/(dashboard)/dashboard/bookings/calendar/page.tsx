@@ -18,6 +18,7 @@ import { getCurrentUserContext, hasPermission } from "@/features/auth/permission
 import { requireOrgId } from "@/features/auth/require-org";
 import { getWorkTools, NO_TOOLS } from "@/features/workspace/tools";
 import { LiveCalendarPage } from "@/components/calendar/live-calendar-page";
+import { RefreshOnCalendarChange } from "@/components/calendar/use-calendar-changes";
 import { ToolSwitch } from "@/components/calendar/tool-switch";
 import { safeQuery } from "@/lib/development/safe-query";
 
@@ -127,6 +128,7 @@ export default async function BookingsCalendarPage({
 
   return (
     <div className="work">
+      <RefreshOnCalendarChange />
       <WorkHead
         crumb={{ href: "/dashboard/bookings", label: "Bookings" }}
         title="Calendar"

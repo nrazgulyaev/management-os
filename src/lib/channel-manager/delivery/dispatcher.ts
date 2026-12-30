@@ -50,7 +50,8 @@ export interface DispatchTotals {
   needsPerson: number;
 }
 
-export async function dispatchDue(opts: { until: number; transportFor?: TransportFor }): Promise<DispatchTotals> {
+/** With `villaIds` only those villas are looked at. */
+export async function dispatchDue(opts: { until: number; transportFor?: TransportFor; villaIds?: string[] }): Promise<DispatchTotals> {
   const totals: DispatchTotals = { villas: 0, sent: 0, observed: 0, failed: 0, needsPerson: 0 };
   // Rows that ran out of attempts during an outage are asked again every hour, so
   // the queue empties by itself once the other side is back. Refusals are not.
@@ -58,7 +59,7 @@ export async function dispatchDue(opts: { until: number; transportFor?: Transpor
     update channel_outbox set status = 'pending', finished_at = null
      where status = 'needs_person' and next_attempt_at <= now() and kind in ('availability', 'rates', 'restrictions')`);
   while (Date.now() < opts.until) {
-    const batch = await claimVillas(4);
+    const batch = await claimVillas(4, opts.villaIds);
     if (batch.length === 0) break;
     // Villas do not depend on each other; a slow one must not hold up the rest.
     await Promise.all(
@@ -84,7 +85,7 @@ export async function dispatchDue(opts: { until: number; transportFor?: Transpor
 }
 
 /** Villas with something due, oldest first. Stopped ones keep their rows and wait. */
-async function claimVillas(limit: number): Promise<Claimed[]> {
+async function claimVillas(limit: number, only?: string[]): Promise<Claimed[]> {
   const db = requireDb();
   const token = randomUUID();
   const ids = rowsOf<{ id: string }>(
@@ -95,6 +96,7 @@ async function claimVillas(limit: number): Promise<Claimed[]> {
            from channel_villa_links l
            join channel_transport_accounts a on a.id = l.account_id
           where (l.lease_until is null or l.lease_until < now())
+            ${only ? sql`and l.villa_id in (${sql.join(only.map((id) => sql`${id}::uuid`), sql`, `)})` : sql``}
             and l.sending_stopped_at is null and a.sending_stopped_at is null and a.status <> 'disabled'
             and exists (select 1 from channel_outbox o
                          where o.villa_id = l.villa_id and o.status = 'pending' and o.next_attempt_at <= now()

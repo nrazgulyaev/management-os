@@ -588,35 +588,6 @@ export async function getOwnerDashboardKpis(ownerId: string): Promise<OwnerDashb
   };
 }
 
-export interface DistributionsSummary {
-  ytdDistributedUsdMinor: bigint;
-  statementsCount: number;
-  rows: OwnerStatementRow[];
-}
-
-export async function listMyDistributions(ownerId: string): Promise<DistributionsSummary> {
-  // Distributions = statements where the payout was actually made. The mgmt
-  // lifecycle marks that with status 'paid' (the old filter used a
-  // non-existent 'sent' status and surfaced nothing).
-  const rows = await listMyStatements(ownerId, { statusFilter: "paid", limit: 50 });
-  // Build the YTD boundary in UTC. The previous `new Date(year, 0, 1)` used the
-  // server's *local* time for Jan 1, so `.toISOString()` could shift it back to
-  // Dec 31 of the prior year in any UTC-negative timezone — which then pulled
-  // last December's paid distribution into this year's YTD total. period_month
-  // is already a UTC date string, so compare against a UTC-anchored Jan 1.
-  const yearStart = new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1))
-    .toISOString()
-    .slice(0, 10);
-  const ytd = rows
-    .filter((r) => r.periodMonth >= yearStart)
-    .reduce((s, r) => s + r.netToOwnerUsdMinor, 0n);
-  return {
-    ytdDistributedUsdMinor: ytd,
-    statementsCount: rows.length,
-    rows,
-  };
-}
-
 // =============================================================================
 // Sprint OWNER-PORTAL-1B — Owner stay quota tracking.
 // Reads from existing owner_stay_policies + owner_stay_requests schema.

@@ -23,6 +23,7 @@
     "src/features/guest-stays/access-log.ts",
     "src/features/guest-stays/rate-limit.ts",
     "src/features/guest-stays/verification-actions.ts",
+    "src/features/integrations/calendar-sync/fresh.ts",
     "src/features/investor-portal/impersonation-actions.ts",
     "src/features/jobs/calendar-sync-job.ts",
     "src/features/jobs/locks.ts",

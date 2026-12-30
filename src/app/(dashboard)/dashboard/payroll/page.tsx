@@ -1,19 +1,17 @@
 import Link from "next/link";
 import { FigureStrip, StateDot, WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
-import { getPayrollSummary, listPayrollRuns, listStaff } from "@/features/payroll/services";
+import { getOrgPayrollSettings, getPayrollSummary, listPayrollRuns, listStaff } from "@/features/payroll/services";
+import { THR_HOLIDAY_NAMES } from "@/features/payroll/thr-pure";
+import { sheetTotal, thrSheet, type ThrSheet } from "@/features/payroll/sheet";
+import { requireOrgId } from "@/features/auth/require-org";
+import { THR_HOLIDAYS, type ThrHoliday } from "@/lib/db/schema/payroll";
 import { baliDate, stayDay } from "@/lib/stay-dates";
-import { RunPayroll } from "./run-payroll";
+import { money, shortMoney } from "./money";
+import { OpenMonth } from "./pay-forms";
 import { StaffRowActions } from "./staff-row-actions";
 
 export const metadata = { title: "Payroll" };
 export const dynamic = "force-dynamic";
-
-function money(minor: bigint, currency: string): string {
-  return `${currency} ${(Number(minor) / 100).toLocaleString("en-GB", { maximumFractionDigits: 0 })}`;
-}
-
-const shortMoney = (minor: bigint, currency: string) =>
-  `${currency} ${new Intl.NumberFormat("en-GB", { notation: "compact", maximumFractionDigits: 1 }).format(Number(minor) / 100).toUpperCase()}`;
 
 const PAID_BY: Record<string, string> = { owner: "Owners pay", management: "The company pays", shared_pool: "Shared between villas" };
 
@@ -21,6 +19,12 @@ function howPaid(s: { compMode: string; assignmentCount: number }): string {
   if (s.compMode === "per_service") return "No monthly pay";
   if (s.compMode === "per_villa_fixed") return `Per villa, ${s.assignmentCount} ${s.assignmentCount === 1 ? "villa" : "villas"}`;
   return "Monthly salary";
+}
+
+function bpjsOf(s: { compMode: string; statutoryEnabled: boolean; bpjsHealth: boolean; bpjsWork: boolean; bpjsPension: boolean }, on: boolean): string | false {
+  if (s.compMode === "per_service") return false;
+  const has = [s.bpjsHealth, s.bpjsWork, s.bpjsPension].filter(Boolean).length;
+  return !on || !s.statutoryEnabled || has === 0 ? "no BPJS" : has === 3 ? "BPJS" : "part of BPJS";
 }
 
 const initials = (name: string) =>
@@ -32,8 +36,15 @@ const initials = (name: string) =>
     .toUpperCase();
 
 export default async function PayrollPage() {
-  const [staff, runs, summary] = await Promise.all([listStaff(), listPayrollRuns(), getPayrollSummary()]);
-  const month = baliDate().slice(0, 7);
+  const [staff, runs, summary, settings] = await Promise.all([listStaff(), listPayrollRuns(), getPayrollSummary(), getOrgPayrollSettings()]);
+  const organizationId = await requireOrgId();
+  const statutory = settings?.statutoryEnabled ?? false;
+  const today = baliDate();
+  const month = today.slice(0, 7);
+  const holidays = THR_HOLIDAYS.filter((h) => staff.some((s) => s.active && s.thrHoliday === h));
+  const thr = (await Promise.all(holidays.map((h) => thrSheet(organizationId, h, today))))
+    .filter((t): t is ThrSheet => t.date !== null)
+    .sort((a, b) => a.date.localeCompare(b.date));
   const currency = summary.currency ?? "IDR";
   const active = staff.filter((s) => s.active);
   // Sums in different currencies are never added up: the strip shows the main one.
@@ -42,7 +53,7 @@ export default async function PayrollPage() {
   const total = cost();
   const owners = cost("owner");
   const others = [...new Set(active.filter((s) => s.currency !== currency && s.monthlyCostMinor > 0n).map((s) => s.currency))];
-  const paid = runs.some((r) => String(r.periodMonth).slice(0, 7) === month);
+  const paid = runs.some((r) => r.kind === "salary" && String(r.periodMonth).slice(0, 7) === month);
   const people = [...staff].sort((a, b) => Number(b.active) - Number(a.active));
 
   return (
@@ -54,8 +65,11 @@ export default async function PayrollPage() {
         actions={
           staff.length > 0 && (
             <>
-              <Link href="/dashboard/payroll/settings" className="btn btn-ghost">
-                Taxes and insurance
+              <Link href="/dashboard/payroll/thr" className="btn btn-ghost">
+                THR
+              </Link>
+              <Link href="/dashboard/payroll/benefits" className="btn btn-ghost">
+                BPJS and THR for people
               </Link>
               <Link href="/dashboard/payroll/new" className="btn btn-ghost">
                 Add a person
@@ -72,7 +86,7 @@ export default async function PayrollPage() {
         <>
           <FigureStrip
             lead={{
-              label: "Every month",
+              label: "Every month, before BPJS",
               value: shortMoney(total, currency),
               share: total > 0n ? Number((owners * 1000n) / total) / 1000 : 0,
               sub: `${shortMoney(owners, currency)} of it owners pay${others.length > 0 ? `, plus pay in ${others.join(", ")}` : ""}`,
@@ -98,7 +112,7 @@ export default async function PayrollPage() {
                     <div className="when">
                       <b>{PAID_BY[s.costBearer] ?? s.costBearer}</b>
                       <small>
-                        {[howPaid(s), s.statutoryEnabled && "with BPJS and tax", s.endedOn && `until ${stayDay(String(s.endedOn))}`].filter(Boolean).join(", ")}
+                        {[howPaid(s), bpjsOf(s, statutory), s.thrHoliday && `THR for ${THR_HOLIDAY_NAMES[s.thrHoliday as ThrHoliday]}`, s.endedOn && `until ${stayDay(String(s.endedOn))}`].filter(Boolean).join(", ")}
                       </small>
                     </div>
                     <div className="sum">{s.compMode === "per_service" ? "Per job" : money(s.monthlyCostMinor, s.currency)}</div>
@@ -108,11 +122,12 @@ export default async function PayrollPage() {
               </ul>
             </WorkCard>
 
+            <div className="pay-side">
             <WorkCard title="Paid months" count={runs.length}>
               <div className="pay-now">
                 {paid && <StateDot tone="ok">This month is already posted</StateDot>}
-                <RunPayroll defaultMonth={month} />
-                <p className="case-none">Each month can be posted once. The amounts go to Expenses and to owner statements.</p>
+                <OpenMonth month={month} />
+                <p className="case-none">You see everyone&apos;s pay with BPJS and tax and can correct any amount before it goes to Expenses and owner statements.</p>
               </div>
               {runs.length > 0 && (
                 <ul className="orders">
@@ -128,6 +143,24 @@ export default async function PayrollPage() {
                 </ul>
               )}
             </WorkCard>
+            <WorkCard title="THR" aside={<Link href="/dashboard/payroll/thr" className="btn btn-ghost btn-sm">Open THR</Link>}>
+              {thr.length === 0 ? (
+                <p className="case-text">
+                  The holiday allowance is counted once you <Link href="/dashboard/payroll/benefits">choose a holiday for each person</Link>.
+                </p>
+              ) : (
+                <ul className="orders">
+                  {thr.map((t) => (
+                    <li key={t.holiday} data-late={!t.run && t.payBy < today ? "" : undefined}>
+                      <Link href="/dashboard/payroll/thr">{t.label.replace(/^THR, /, "")}</Link>
+                      <span>{shortMoney(t.run?.totalMinor ?? sheetTotal(t.slips, "IDR"), "IDR")}</span>
+                      <small>{t.run ? "posted" : `${t.slips.length} ${t.slips.length === 1 ? "person" : "people"}, pay by ${stayDay(t.payBy)}`}</small>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </WorkCard>
+            </div>
           </div>
         </>
       )}

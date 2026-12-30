@@ -68,8 +68,10 @@
 @import "../styles/theme-pages.css";
 @import "../styles/theme-home.css";
 @import "../styles/theme-work.css";
+@import "../styles/theme-balance.css";
 @import "../styles/theme-cleaning.css";
 @import "../styles/theme-case.css";
+@import "../styles/theme-autopilot.css";
 @import "../styles/theme-checkin.css";
 @import "../styles/theme-care.css";
 @import "../styles/theme-finance.css";

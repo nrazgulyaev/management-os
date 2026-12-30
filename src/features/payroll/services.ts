@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   staff,
@@ -164,8 +164,8 @@ export async function listPayrollRuns(): Promise<PayrollRun[]> {
   return db
     .select()
     .from(payrollRuns)
-    .where(eq(payrollRuns.organizationId, organizationId))
-    .orderBy(desc(payrollRuns.periodMonth));
+    .where(and(eq(payrollRuns.organizationId, organizationId), ne(payrollRuns.status, "voided")))
+    .orderBy(desc(payrollRuns.periodMonth), payrollRuns.kind);
 }
 
 /** Aggregate counters for the page header KPIs (org-scoped). */
@@ -190,7 +190,7 @@ export async function getPayrollSummary(): Promise<{
   const [runs] = await db
     .select({ c: sql<number>`count(*)::int` })
     .from(payrollRuns)
-    .where(eq(payrollRuns.organizationId, organizationId));
+    .where(and(eq(payrollRuns.organizationId, organizationId), ne(payrollRuns.status, "voided")));
   return {
     activeStaffCount: active.length,
     monthlyRunRateMinor,
@@ -271,6 +271,7 @@ export function toStatutorySettings(row: OrgPayrollSettings | null): StatutorySe
     kesehatanEmployerPct: Number(row.kesehatanEmployerPct),
     kesehatanEmployeePct: Number(row.kesehatanEmployeePct),
     kesehatanCapMinor: row.kesehatanCapMinor,
+    kesehatanFloorMinor: row.kesehatanFloorMinor,
     pph21Enabled: row.pph21Enabled,
     noNpwpSurchargePct: Number(row.noNpwpSurchargePct),
   };
@@ -304,12 +305,14 @@ export interface PayslipRow {
   terCategory: string | null;
   netTakeHomeMinor: bigint;
   totalEmployerCostMinor: bigint;
+  /** Names of the amounts typed by hand. */
+  editedFields: string[];
+  note: string | null;
 }
 
 /**
- * Statutory payslips for a run — the payslip view source. Org-scoped: the run
- * must belong to the caller's org or this returns []. Only rows where statutory
- * was actually computed exist; runs with no statutory staff return [].
+ * Payslips for a run. Org-scoped: the run must belong to the caller's org or this
+ * returns []. Runs posted before migration 0265 have them only for people with BPJS or tax.
  */
 export async function listRunPayslips(runId: string): Promise<PayslipRow[]> {
   const db = getDb();
@@ -359,5 +362,7 @@ export async function listRunPayslips(runId: string): Promise<PayslipRow[]> {
     terCategory: r.p.terCategory,
     netTakeHomeMinor: r.p.netTakeHomeMinor,
     totalEmployerCostMinor: r.p.totalEmployerCostMinor,
+    editedFields: r.p.editedFields,
+    note: r.p.note,
   }));
 }

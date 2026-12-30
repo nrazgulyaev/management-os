@@ -87,6 +87,11 @@ const MODALS: ModalCase[] = [
     route: "/dashboard/direct-bookings/offers",
     triggerTestId: "offer-add-trigger",
   },
+  {
+    name: "Record owner balance entry",
+    route: "/dashboard/finance/balances",
+    triggerTestId: "owner-balance-entry-add-trigger",
+  },
 ];
 
 function attachErrorCapture(page: Page): { errors: string[] } {

@@ -21,6 +21,7 @@ export interface OrgPayrollSettingsDefaults {
   kesehatanEmployerPct: number;
   kesehatanEmployeePct: number;
   kesehatanCapMinor: bigint;
+  kesehatanFloorMinor: bigint;
   pph21Enabled: boolean;
   noNpwpSurchargePct: number;
   currency: string;
@@ -147,14 +148,14 @@ export function OrgPayrollSettingsForm({
             name="jpCapMinor"
             currency={defaults.currency}
             defaultValue={defaults.jpCapMinor}
-            hint="Rp11,086,300 eff. March 2026."
+            hint="Rp11,086,300 since March 2026. BPJS changes it every March."
           />
         </div>
 
         <h3 className="text-[13px] font-medium text-ink mt-2 mb-0">
           BPJS Kesehatan (health) — capped wage base
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <PctField
             label="Kesehatan employer"
             name="kesehatanEmployerPct"
@@ -171,6 +172,13 @@ export function OrgPayrollSettingsForm({
             currency={defaults.currency}
             defaultValue={defaults.kesehatanCapMinor}
             hint="Rp12,000,000."
+          />
+          <MoneyInput
+            label="Lowest wage counted (UMK)"
+            name="kesehatanFloorMinor"
+            currency={defaults.currency}
+            defaultValue={defaults.kesehatanFloorMinor}
+            hint="Minimum wage of your regency. Bali 2027: Badung 4,900,000, Denpasar 4,787,251, Gianyar 4,651,719.23, Tabanan 4,589,011.78, the rest 4,559,287. Enter 0 if a lower wage may be used."
           />
         </div>
 

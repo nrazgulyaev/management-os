@@ -47,10 +47,12 @@ export function isFeedDue(
     const wait = Math.min(feed.syncIntervalMinutes, ERROR_RETRY_MAX_MINUTES);
     return minutesSince(feed.lastSyncedAt) >= wait;
   }
-  return minutesSince(feed.lastSuccessAt) >= feed.syncIntervalMinutes;
+  // The job starts on the minute and finishes a feed some seconds later. Without
+  // the slack a 5 minute feed would miss every second run.
+  return minutesSince(feed.lastSuccessAt) >= feed.syncIntervalMinutes - 1;
 }
 
-/** A feed is "stale" when it has not succeeded for two intervals (or ever). */
+/** A feed is "stale" when it has not succeeded for two intervals, at least half an hour (or ever). */
 export function feedHealth(
   feed: FeedScheduleState,
   now: Date,
@@ -58,7 +60,7 @@ export function feedHealth(
   if (feed.status === "paused" || feed.status === "archived") return "paused";
   if (!feed.lastSuccessAt) return "never";
   const minutes = (now.getTime() - feed.lastSuccessAt.getTime()) / 60_000;
-  return minutes > feed.syncIntervalMinutes * 2 ? "stale" : "healthy";
+  return minutes > Math.max(30, feed.syncIntervalMinutes * 2) ? "stale" : "healthy";
 }
 
 export interface ParsedFeedSummary {
@@ -105,7 +107,8 @@ export function excludedFeedTypesFor(channel: string | null | undefined): string
 
 export interface EventBlockState {
   eventStatus: string;
-  bookingId: string | null;
+  /** The booking made from this event, when it still takes nights. */
+  booking: { checkIn: string; checkOut: string } | null;
   feedStatus: string;
   checkIn: string;
   checkOut: string;
@@ -113,15 +116,33 @@ export interface EventBlockState {
 
 /**
  * Should an imported event hold the villa in `villa_calendar_blocks`?
- * Active, not yet turned into a booking (the booking mirrors itself), feed not
- * archived, and a non-empty date range. Paused feeds keep their last-known
+ * Active, its nights not already taken by the booking made from it, feed not
+ * archived, and a non-empty date range. When the guest changed the dates on the
+ * platform, or the booking was cancelled only here, the platform still holds the
+ * nights, so they stay closed until both sides agree. Paused feeds keep their last-known
  * blocks — pausing stops fetching, it does not free the dates.
  */
 export function eventShouldBlock(s: EventBlockState): boolean {
   return (
     s.eventStatus === "active" &&
-    !s.bookingId &&
+    !(s.booking && s.booking.checkIn <= s.checkIn && s.booking.checkOut >= s.checkOut) &&
     s.feedStatus !== "archived" &&
     s.checkOut > s.checkIn
+  );
+}
+
+/** A stay missing from one answer may be a hiccup of the platform. */
+export const VANISH_GRACE_MINUTES = 4;
+
+/**
+ * Has a stay really left the feed? Only when the previous good answer did not
+ * have it either, and some minutes have passed. Freeing nights five minutes late
+ * costs nothing; freeing them by mistake sells them twice.
+ */
+export function hasVanished(lastSeenAt: Date, lastSuccessAt: Date | null, now: Date): boolean {
+  return (
+    lastSuccessAt !== null &&
+    lastSeenAt.getTime() < lastSuccessAt.getTime() &&
+    now.getTime() - lastSeenAt.getTime() >= VANISH_GRACE_MINUTES * 60_000
   );
 }
