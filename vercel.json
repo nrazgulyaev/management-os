@@ -635,7 +635,7 @@
       "requestMethod": "GET"
     },
     "warm-routes": {
-      "schedule": "0 14 * * *",
+      "schedule": "2-59/5 * * * *",
       "timezone": "Asia/Makassar",
       "path": "/api/cron/warm-routes",
       "requestMethod": "GET"
