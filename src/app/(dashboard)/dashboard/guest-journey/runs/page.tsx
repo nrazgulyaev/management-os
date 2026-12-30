@@ -1,148 +1,58 @@
-import { humanize, showMoment } from "@/lib/display";
-import Link from "next/link";
-import { TableEmpty } from "@/components/ui/table-empty";
-import { Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
+import { StateDot, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { RUN_STATE, stateOf, whySaid } from "@/components/guest-journey/words";
 import { listGuestJourneyRuns } from "@/features/guest-journey/services";
+import { stayMoment } from "@/lib/stay-dates";
+import { Filter, JourneyHead, StayCell, photosOf } from "@/components/guest-journey/journey-parts";
 
-export const metadata = { title: "Journey runs" };
+export const metadata = { title: "Guest journey history" };
 export const dynamic = "force-dynamic";
 
-const RUN_STATUSES = ["pending", "executed", "skipped", "failed"] as const;
-type RunStatus = (typeof RUN_STATUSES)[number];
+const SHOW = [
+  { key: "", label: "Everything" },
+  { key: "pending", label: "Coming" },
+  { key: "executed", label: "Done" },
+  { key: "skipped", label: "Skipped" },
+  { key: "failed", label: "Did not work" },
+] as const;
+type Status = Exclude<(typeof SHOW)[number]["key"], "">;
 
-const STATUS_FILTERS: { label: string; status?: RunStatus }[] = [
-  { label: "All", status: undefined },
-  { label: "Pending", status: "pending" },
-  { label: "Executed", status: "executed" },
-  { label: "Skipped", status: "skipped" },
-  { label: "Failed", status: "failed" },
-];
-
-export default async function JourneyRunsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string }>;
-}) {
+export default async function JourneyRunsPage({ searchParams }: { searchParams: Promise<{ show?: string; status?: string }> }) {
   const sp = await searchParams;
-  const status = RUN_STATUSES.includes(sp.status as RunStatus)
-    ? (sp.status as RunStatus)
-    : undefined;
-  const runs = await listGuestJourneyRuns({ status, limit: 200 });
-  const executedCount = runs.filter(({ run }) => run.status === "executed").length;
-  const failedCount = runs.filter(({ run }) => run.status === "failed").length;
-  const skippedCount = runs.filter(({ run }) => run.status === "skipped").length;
+  const tab = SHOW.find((s) => s.key === (sp.show ?? sp.status)) ?? SHOW[0];
+  const rows = await listGuestJourneyRuns({ status: (tab.key || undefined) as Status | undefined, limit: 100 });
+  const photos = await photosOf(rows);
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/guest-journey">Guest journey</Link> /{" "}
-            <span>Runs</span>
-          </div>
-          <h1>Journey run log</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            One row per booking and rule. Nothing is sent twice.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2 mb-[18px]">
-        {STATUS_FILTERS.map((f) => (
-          <Link
-            key={f.label}
-            href={f.status ? `?status=${f.status}` : "?"}
-            className={
-              (status ?? "") === (f.status ?? "")
-                ? "btn btn-accent btn-sm"
-                : "btn btn-secondary btn-sm"
-            }
-          >
-            {f.label}
-          </Link>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-[18px]">
-        <Kpi label="Runs · in view" value={String(runs.length)} />
-        <Kpi
-          label="Executed"
-          value={String(executedCount)}
-          tone={executedCount > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="Skipped"
-          value={String(skippedCount)}
-          tone={skippedCount > 0 ? "warn" : undefined}
-        />
-        <Kpi
-          label="Failed"
-          value={String(failedCount)}
-          tone={failedCount > 0 ? "danger" : undefined}
-        />
-      </div>
-
-      <div className="card p-0 overflow-hidden">
-        <table className="data">
-          <thead>
-            <tr>
-              <th scope="col">Booking</th>
-              <th scope="col">Rule</th>
-              <th scope="col">Scheduled for</th>
-              <th scope="col">Executed</th>
-              <th scope="col">Status</th>
-              <th scope="col">Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {runs.length === 0 ? (
-              <TableEmpty colSpan={6}>
-                No runs yet. Create suggestions for a booking or wait for the next run.
-              </TableEmpty>
-            ) : (
-              runs.map(({ run, rule, bookingCode }) => (
-                <tr key={run.id}>
-                  <td className="mono text-[11px] text-ink-3">
-                    {bookingCode ?? run.bookingId?.slice(0, 8) ?? "—"}
-                  </td>
-                  <td className="text-[12px]">
-                    {rule?.name ?? "—"}
-                    {rule?.ruleKey && (
-                      <div className="mono text-[10px] text-ink-4">
-                        {rule.ruleKey}
-                      </div>
-                    )}
-                  </td>
-                  <td className="mono text-[11px] text-ink-3">
-                    {showMoment(run.scheduledFor)}
-                  </td>
-                  <td className="mono text-[11px] text-ink-3">
-                    {showMoment(run.executedAt)}
-                  </td>
-                  <td>
-                    <Badge
-                      tone={
-                        run.status === "executed"
-                          ? "success"
-                          : run.status === "failed"
-                            ? "danger"
-                            : run.status === "skipped"
-                              ? "warning"
-                              : "neutral"
-                      }
-                    >
-                      {humanize(run.status)}
-                    </Badge>
-                  </td>
-                  <td className="text-[12px] text-ink-4">
-                    {run.skipReason ?? run.errorMessage ?? "—"}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </>
+    <div className="work">
+      <JourneyHead on="/runs" title="History" lead="What each rule did for each guest. Nobody gets the same thing twice." />
+      {rows.length === 0 && !tab.key ? (
+        <WorkEmpty photo="villa-pool-2" title="Nothing has happened yet">
+          When a rule is on and a booking comes near, its steps appear here.
+        </WorkEmpty>
+      ) : (
+        <WorkCard title={tab.label} count={rows.length} aside={<Filter label="Which steps" now={tab.key} options={[...SHOW]} />}>
+          {rows.length === 0 ? (
+            <p className="case-none">Nothing here.</p>
+          ) : (
+            <ul className="stays alarms offers">
+              {rows.map((r) => {
+                const state = stateOf(RUN_STATE, r.run.status);
+                const at = r.run.executedAt ?? r.run.scheduledFor;
+                return (
+                  <li key={r.run.id}>
+                    <StayCell row={r} bookingId={r.run.bookingId} photos={photos} />
+                    <div className="said">
+                      {r.rule?.name ?? "A rule that was removed"}
+                      <small>{whySaid(r.run.skipReason ?? r.run.errorMessage)}</small>
+                    </div>
+                    <StateDot tone={state.tone}>{state.label}</StateDot>
+                    <span className="acts at">{at ? stayMoment(at) : "No date yet"}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </WorkCard>
+      )}
+    </div>
   );
 }

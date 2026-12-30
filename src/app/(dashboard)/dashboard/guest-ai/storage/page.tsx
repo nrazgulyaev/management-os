@@ -1,213 +1,106 @@
-import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
-import { Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
-import {
-  ValidateBucketButton,
-  StripPendingButton,
-  CleanupStaleButton,
-} from "@/components/guest-ai/storage-action-buttons";
-import { getGuestRequestAttachmentStorageHealth } from "@/features/guest-ai-concierge/storage-bucket";
+import { FigureStrip, StateDot, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { ChatHead } from "@/components/guest-ai/chat-parts";
+import { CleanupStaleButton, StripPendingButton, ValidateBucketButton } from "@/components/guest-ai/storage-action-buttons";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { listFailedMetadata } from "@/features/guest-ai-concierge/attachment-cleanup";
+import { getGuestRequestAttachmentStorageHealth, type CheckOutcome } from "@/features/guest-ai-concierge/storage-bucket";
+import { stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Guest concierge storage" };
+export const metadata = { title: "Files from guest chats" };
 export const dynamic = "force-dynamic";
 
-const TONES: Record<
-  string,
-  "neutral" | "info" | "warning" | "success" | "danger"
-> = {
-  ok: "success",
-  unknown: "neutral",
-  warning: "warning",
-  failed: "danger",
-};
+const LEAD = "Photos and papers that guests and your team send in chats. Hidden data, such as the place where a photo was taken, is removed first.";
 
 export default async function StorageHealthPage() {
   const { safeList } = await import("@/features/system/db-health");
-  const [healthResult, failedMetadataResult] = await Promise.all([
-    safeList("guest_ai_storage.health", async () => [
-      await getGuestRequestAttachmentStorageHealth(),
-    ]),
+  const [healthResult, failedResult, ctx] = await Promise.all([
+    safeList("guest_ai_storage.health", async () => [await getGuestRequestAttachmentStorageHealth()]),
     safeList("guest_ai_storage.failed_metadata", () => listFailedMetadata(20)),
+    getCurrentUserContext(),
   ]);
   const health = healthResult.value[0];
-  const failedMetadata = failedMetadataResult.value;
-  if (!health) {
+  const failed = failedResult.value;
+  if (!health)
     return (
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/guest-stays">Guest stays</Link> /{" "}
-            <Link href="/dashboard/guest-ai">Concierge AI</Link> /{" "}
-            <span>Storage</span>
-          </div>
-          <h1>Storage health</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Database not reachable or migrations pending.
-          </p>
-        </div>
+      <div className="work">
+        <ChatHead on="/dashboard/guest-ai/storage" title="Files" lead={LEAD} />
+        <WorkEmpty title="The files do not answer">Open the page again in a minute.</WorkEmpty>
       </div>
     );
-  }
-  return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/guest-stays">Guest stays</Link> /{" "}
-            <Link href="/dashboard/guest-ai">Concierge AI</Link> /{" "}
-            <span>Storage</span>
-          </div>
-          <h1>Storage health</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Bucket / signed URL / metadata-strip / cleanup status for guest
-            concierge attachments. Bucket name: guest-request-attachments.
-            The bucket must be PRIVATE and accessed only via short-lived
-            signed URLs.
-          </p>
-        </div>
-        <div className="actions">
-          <span className="mono text-[11px] text-ink-4 tabular-nums">
-            Last checked{" "}
-            {showMoment(new Date(health.checkedAt)
-              )}
-          </span>
-        </div>
-      </div>
 
-      <h2 className="display text-[22px] font-normal mb-3.5">
-        Storage bucket health
-      </h2>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi
-          label="Bucket exists"
-          value={health.bucketExists}
-          tone={health.bucketExists !== "ok" ? "danger" : "success"}
-        />
-        <Kpi
-          label="Private"
-          value={health.bucketPrivate}
-          tone={health.bucketPrivate === "failed" ? "danger" : undefined}
-        />
-        <Kpi
-          label="Signed upload"
-          value={health.signedUploadWorks}
-          tone={health.signedUploadWorks === "failed" ? "danger" : undefined}
-        />
-        <Kpi
-          label="Signed download"
-          value={health.signedDownloadWorks}
-        />
-      </div>
-      {health.notes.length > 0 && (
-        <ul className="card mt-4 px-5 py-[14px] text-[11px] text-ink-3 list-disc list-inside space-y-1">
-          {health.notes.map((n, i) => (
-            <li key={i}>{n}</li>
+  const canRun = hasPermission(ctx, "guest_ai.handoff.attachments.write");
+  const checks: [string, string, CheckOutcome][] = [
+    ["Place for files", "Where the files are kept", health.bucketExists],
+    ["Closed from strangers", "A file opens only from the chat, for a short time", health.bucketPrivate],
+    ["Sending a file", "A guest or your team adds one", health.signedUploadWorks],
+    // The probe asks for a file that does not exist, so a plain "no" here is expected.
+    ["Opening a file", "Checked for real when the first file is opened", health.signedDownloadWorks === "warning" ? "ok" : health.signedDownloadWorks],
+  ];
+  const broken = checks.filter(([, , s]) => s === "failed").length;
+
+  return (
+    <div className="work">
+      <ChatHead on="/dashboard/guest-ai/storage" title="Files" lead={LEAD} />
+      <FigureStrip
+        lead={{ label: "Files in chats", value: broken ? "Need a look" : health.bucketExists === "ok" ? "All fine" : "Not checked", sub: `checked ${stayMoment(health.checkedAt)}` }}
+        rest={[
+          { label: "Wait for a check", value: String(health.pendingMetadata), sub: "checked by themselves" },
+          { label: "Did not pass", value: String(health.failedMetadata), sub: health.failedMetadata ? "hidden from guests" : "nothing is hidden", tone: health.failedMetadata ? "danger" : undefined },
+          { label: "Not finished", value: String(health.pendingAttachments), sub: "uploads on their way" },
+        ]}
+      />
+      {failed.length > 0 && (
+        <WorkCard title="Did not pass" count={failed.length} note="The guest does not see these files. Open the request and ask to send them again">
+          <ul className="money-lines">
+            {failed.map((f) => (
+              <li key={f.id}>
+                <div>
+                  <b>{f.fileName}</b>
+                  <small>{[f.metadataError, stayMoment(f.createdAt)].filter(Boolean).join(", ")}</small>
+                </div>
+                <Link className="btn btn-ghost btn-sm" href={`/dashboard/guest-ai/handoffs/${f.handoffId}`}>
+                  Open the request
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </WorkCard>
+      )}
+      <WorkCard title="How it works now" aside={canRun && <span className="chat-press"><ValidateBucketButton /></span>}>
+        <ul className="money-lines">
+          {checks.map(([name, note, s]) => (
+            <li key={name}>
+              <div>
+                <b>{name}</b>
+                <small>{note}</small>
+              </div>
+              <StateDot tone={s === "ok" ? "ok" : s === "failed" ? "danger" : s === "warning" ? "warn" : "quiet"}>
+                {s === "ok" ? "Works" : s === "failed" ? "Does not work" : s === "warning" ? "Look at it" : "Not checked"}
+              </StateDot>
+            </li>
           ))}
         </ul>
-      )}
-      <div className="mt-4">
-        <ValidateBucketButton />
-      </div>
-
-      <h2 className="display text-[22px] font-normal mt-8 mb-3.5">
-        Attachment processing
-      </h2>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi
-          label="Pending uploads"
-          value={String(health.pendingAttachments)}
-        />
-        <Kpi
-          label="Pending metadata strip"
-          value={String(health.pendingMetadata)}
-          tone={health.pendingMetadata > 0 ? "warn" : undefined}
-        />
-        <Kpi
-          label="Failed metadata"
-          value={String(health.failedMetadata)}
-          tone={health.failedMetadata > 0 ? "danger" : undefined}
-        />
-        <Kpi
-          label="Stale pending (>24h)"
-          value={String(health.stalePending)}
-          tone={health.stalePending > 0 ? "warn" : undefined}
-        />
-      </div>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <StripPendingButton />
-        <CleanupStaleButton />
-      </div>
-
-      <div className="mt-8 mb-3.5">
-        <h2 className="display text-[22px] font-normal">
-          Recent failed metadata strips ({failedMetadata.length})
-        </h2>
-        <p className="text-[13px] text-ink-3 mt-1 max-w-[760px]">
-          Each row tried to strip EXIF/text chunks and failed. The attachment
-          is hidden from the guest until an operator triages it.
-        </p>
-      </div>
-      {failedMetadata.length === 0 ? (
-        <p className="card px-5 py-[18px] text-sm text-ink-4">
-          No failed strips. 🎉
-        </p>
-      ) : (
-        <div className="card p-0 overflow-hidden">
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">When</th>
-                <th scope="col">File</th>
-                <th scope="col">MIME</th>
-                <th scope="col">Error</th>
-                <th scope="col" />
-              </tr>
-            </thead>
-            <tbody>
-              {failedMetadata.map((f) => (
-                <tr key={f.id} className="align-top">
-                  <td className="mono text-[11px] text-ink-4 tabular-nums whitespace-nowrap">
-                    {showMoment(new Date(f.createdAt)
-                      )}
-                  </td>
-                  <td className="text-[12px]">{f.fileName}</td>
-                  <td className="mono text-[11px] text-ink-3">
-                    {humanize(f.mimeType)}
-                  </td>
-                  <td className="text-[11px] text-[var(--danger)] max-w-md break-words">
-                    {f.metadataError ?? "(unknown)"}
-                  </td>
-                  <td className="num">
-                    <Link
-                      href={`/dashboard/guest-ai/handoffs/${f.handoffId}`}
-                      className="btn btn-ghost btn-sm"
-                    >
-                      Open handoff
-                    </Link>
-                  </td>
-                </tr>
+        {health.notes.length > 0 && (
+          <details className="chat-tech">
+            <summary>For the person who looks after the system</summary>
+            <ul>
+              {health.notes.map((n) => (
+                <li key={n}>{n}</li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          </details>
+        )}
+        <div className="chat-press">
+          <p className="case-none">Files are checked and unfinished uploads are removed every day. You can do it now.</p>
+          {canRun && (
+            <>
+              <StripPendingButton />
+              <CleanupStaleButton />
+            </>
+          )}
         </div>
-      )}
-
-      <div className="mt-8 mb-3.5">
-        <h2 className="display text-[22px] font-normal">
-          Daily clean-up
-        </h2>
-        <p className="text-[13px] text-ink-3 mt-1 max-w-[760px]">
-          Unfinished uploads are removed every 24 hours. Use the button above to do it now.
-        </p>
-      </div>
-      <div className="card px-5 py-[18px] text-sm flex items-center gap-3">
-        <Badge tone={TONES[health.bucketExists]}>Every day</Badge>
-        <span className="text-ink-3">
-          Removes uploads that were not finished within 24 hours.
-        </span>
-      </div>
-    </>
+      </WorkCard>
+    </div>
   );
 }

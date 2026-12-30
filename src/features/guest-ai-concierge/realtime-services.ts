@@ -71,18 +71,18 @@ export async function seedGuestCursor(
   if (!db) return cursor;
   const [agg] = await db
     .select({
-      lastReplyAt: sql<Date | null>`max(${guestAiHandoffReplies.createdAt})`,
+      lastReplyAt: sql<Date | null>`max(${guestAiHandoffReplies.createdAt})`.mapWith(guestAiHandoffReplies.createdAt),
       lastAttachmentChangeAt: sql<Date | null>`(
         SELECT max(coalesce(${guestAiHandoffReplyAttachments.uploadedAt}, ${guestAiHandoffReplyAttachments.createdAt}))
           FROM ${guestAiHandoffReplyAttachments}
          WHERE ${guestAiHandoffReplyAttachments.handoffId} = ${handoffId}
-      )`,
+      )`.mapWith(guestAiHandoffReplies.createdAt),
       lastReceiptAt: sql<Date | null>`(
         SELECT max(${guestAiHandoffReplyReads.readAt})
           FROM ${guestAiHandoffReplyReads}
          WHERE ${guestAiHandoffReplyReads.handoffId} = ${handoffId}
-      )`,
-      lastHandoffUpdatedAt: sql<Date | null>`max(coalesce(${guestAiHandoffs.acknowledgedAt}, ${guestAiHandoffs.resolvedAt}, ${guestAiHandoffs.createdAt}))`,
+      )`.mapWith(guestAiHandoffReplies.createdAt),
+      lastHandoffUpdatedAt: sql<Date | null>`max(coalesce(${guestAiHandoffs.acknowledgedAt}, ${guestAiHandoffs.resolvedAt}, ${guestAiHandoffs.createdAt}))`.mapWith(guestAiHandoffs.createdAt),
     })
     .from(guestAiHandoffReplies)
     .leftJoin(

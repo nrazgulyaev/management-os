@@ -39,7 +39,7 @@ export async function rateLimitHandoff(args: {
     .select({
       total: sql<number>`count(*)`,
       urgent: sql<number>`count(*) filter (where ${guestAiHandoffs.priority} = 'urgent')`,
-      oldest: sql<Date | null>`min(${guestAiHandoffs.createdAt})`,
+      oldest: sql<Date | null>`min(${guestAiHandoffs.createdAt})`.mapWith(guestAiHandoffs.createdAt),
     })
     .from(guestAiHandoffs)
     .where(

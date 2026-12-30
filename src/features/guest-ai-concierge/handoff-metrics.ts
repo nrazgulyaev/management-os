@@ -9,7 +9,7 @@ import {
   type GuestAiHandoff,
 } from "@/lib/db/schema/guest-ai-concierge";
 import { villas } from "@/lib/db/schema/projects";
-import { bookings } from "@/lib/db/schema/bookings";
+import { bookings, guests } from "@/lib/db/schema/bookings";
 import {
   calculateHandoffSlaMetrics,
   groupHandoffMetricsByPriority,
@@ -38,8 +38,11 @@ export interface HandoffMetricsView {
     id: string;
     handoffType: HandoffType;
     priority: HandoffPriority;
+    villaId: string | null;
     villaCode: string | null;
     bookingCode: string | null;
+    guestName: string | null;
+    guestSummary: string;
     createdAt: Date;
     ageSec: number;
   }>;
@@ -83,12 +86,15 @@ export async function getHandoffMetricsView(opts?: {
   const rows = await db
     .select({
       h: guestAiHandoffs,
+      villaId: villas.id,
       villaCode: villas.unitCode,
       bookingCode: bookings.bookingCode,
+      guestName: guests.fullName,
     })
     .from(guestAiHandoffs)
     .leftJoin(bookings, eq(bookings.id, guestAiHandoffs.bookingId))
     .leftJoin(villas, eq(villas.id, bookings.villaId))
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
     .where(handoffOwnedByOrg(organizationId))
     .orderBy(desc(guestAiHandoffs.createdAt))
     .limit(opts?.limit ?? 1000);
@@ -131,8 +137,11 @@ export async function getHandoffMetricsView(opts?: {
       id: r.h.id,
       handoffType: r.h.handoffType as HandoffType,
       priority: r.h.priority as HandoffPriority,
+      villaId: r.villaId ?? null,
       villaCode: r.villaCode ?? null,
       bookingCode: r.bookingCode ?? null,
+      guestName: r.guestName ?? null,
+      guestSummary: r.h.guestSummary,
       createdAt: r.h.createdAt,
       ageSec: Math.floor(
         (now.getTime() - r.h.createdAt.getTime()) / 1000,

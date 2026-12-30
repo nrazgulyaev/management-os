@@ -89,7 +89,7 @@ export async function createGuestJourneyRuleAction(
     })
     .onConflictDoNothing({ target: guestJourneyRules.ruleKey })
     .returning({ id: guestJourneyRules.id });
-  if (!row) return { ok: false, error: "Rule key already in use." };
+  if (!row) return { ok: false, error: "That did not work. Try again." };
   await recordAuditEvent({
     actorUserId: me?.id ?? null,
     action: "guest_journey.rule.create",
@@ -402,7 +402,7 @@ export async function generateJourneySuggestionsForBookingAction(
     entityId: parsed.data.bookingId,
     after: { created: out.created },
   });
-  revalidatePath("/dashboard/guest-journey/suggestions");
+  revalidatePath("/dashboard/guest-journey");
   return { ok: true, created: out.created };
 }
 
@@ -575,7 +575,7 @@ export async function dismissGuestJourneySuggestionAdminAction(
     entityType: "guest_journey_suggestion",
     entityId: owned.id,
   });
-  revalidatePath("/dashboard/guest-journey/suggestions");
+  revalidatePath("/dashboard/guest-journey");
   return { ok: true };
 }
 

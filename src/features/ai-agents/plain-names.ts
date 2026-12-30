@@ -25,3 +25,22 @@ export const ASSISTANT_WORDS: Record<ConfigurableAgentKey, { name: string; does:
   qs_cost_analyst: { name: "Building cost analyst", does: "Where a construction project may go over budget", group: "build" },
   procurement_analyst: { name: "Supplier price analyst", does: "Compares quotes and warns when prices drift apart", group: "build" },
 };
+
+/** Work done by the system's own assistants, outside the list a company can switch. */
+const OTHER_NAMES: Record<string, string> = {
+  operations_copilot: "Day briefing",
+  cleaning_notes: "Cleaning notes",
+  cleaning_photo_check: "Cleaning photo check",
+  concierge_commitments: "Promises to guests",
+  statement_anomaly_detector: "Statement check",
+  owner_concierge: "Owner messages helper",
+};
+
+/** The name people know, whatever key the work was saved under. */
+export function assistantName(key: string): string {
+  const k = key.replace(/-/g, "_");
+  if (k in ASSISTANT_WORDS) return ASSISTANT_WORDS[k as ConfigurableAgentKey].name;
+  if (OTHER_NAMES[k]) return OTHER_NAMES[k];
+  const plain = k.replace(/_/g, " ");
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
+}

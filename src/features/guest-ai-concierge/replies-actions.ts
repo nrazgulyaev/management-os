@@ -241,12 +241,12 @@ export async function createStaffHandoffReplyAction(
     .limit(1);
   // Never post a staff/guest-visible reply into another org's thread.
   if (!handoff) {
-    return { ok: false, error: "Handoff not found." };
+    return { ok: false, error: "This request is not here any more." };
   }
   if (!canStaffReply(handoff.status as HandoffStatus)) {
     return {
       ok: false,
-      error: "This handoff is cancelled — replies are no longer accepted.",
+      error: "The guest took this request back, so it takes no more replies.",
     };
   }
 

@@ -92,6 +92,9 @@ interface DispatchOutcome {
   notificationQueueId?: string;
 }
 
+/** 14:00 and 11:00 in Bali, written as UTC hours. */
+const BALI_STAY_HOURS = { defaultCheckInHourUtc: 6, defaultCheckOutHourUtc: 3 };
+
 export async function ensureJourneyRunsForBooking(
   bookingId: string,
 ): Promise<{ created: number; updated: number; skipped: number }> {
@@ -111,6 +114,7 @@ export async function ensureJourneyRunsForBooking(
     status: booking.status,
     bookingCreatedAt: booking.bookingCreatedAt,
     stayTokenIssuedAt: stayToken?.createdAt ?? null,
+    ...BALI_STAY_HOURS,
   };
 
   // TENANCY: only materialize runs for rules in the BOOKING's org. The booking
@@ -284,6 +288,7 @@ export async function runGuestJourneyRuleForBooking(
     status: booking.status,
     bookingCreatedAt: booking.bookingCreatedAt,
     stayTokenIssuedAt: stayToken?.createdAt ?? null,
+    ...BALI_STAY_HOURS,
   };
   const shape = ruleToShape(rule);
   if (!ruleAppliesToBooking(shape, ctx)) {

@@ -1,201 +1,84 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
-import {
-  Kpi,
-  Card,
-  HandoffBadge,
-} from "@/components/dashboard/primitives";
-import {
-  getConciergeKpis,
-  listConciergeSessionsForCabinet,
-  listConciergeHandoffsForCabinet,
-  listSafetyEventsForCabinet,
-} from "@/features/guest-ai-concierge/concierge-cabinet-queries";
+import { FigureStrip, StateDot, WorkCard, WorkEmpty } from "@/components/dashboard/work-page";
+import { CHATS, ChatHead, GuestCell, photosOf } from "@/components/guest-ai/chat-parts";
+import { ANSWERS, askSaid, askState } from "@/components/guest-ai/words";
+import { getConciergeKpis, listConciergeHandoffsForCabinet, listConciergeSessionsForCabinet, listSafetyEventsForCabinet } from "@/features/guest-ai-concierge/concierge-cabinet-queries";
+import { safeQuery } from "@/lib/development/safe-query";
+import { stayMoment } from "@/lib/stay-dates";
 import { ConciergeWorkspace } from "./_concierge-workspace";
-import { APP_TIME_ZONE } from "@/lib/timezone";
 
-/**
- * Sprint TASK-6-DATA-PART-2 — Mgmt OS Concierge cabinet live wiring.
- *
- * Five mock arrays replaced with live reads in
- * `src/features/guest-ai-concierge/concierge-cabinet-queries.ts`.
- *
- * DEMO-2 doesn't seed concierge data — sessions / messages / handoffs
- * / safety events all empty. The cabinet renders as a clear
- * "ready for guests to start messaging" state rather than synthetic
- * activity. Once guests message via WhatsApp / direct chat, every
- * panel populates automatically.
- *
- * NOTE: the "AI Memory" panel and the header "Templates" control were
- * removed — no per-guest concierge memory model and no reusable
- * reply-template model exist yet (project_ai_memory is the dev-OS
- * agents' project knowledge, not guest facts). Re-add each only once
- * its table + writer ship, so we never advertise a non-existent
- * feature. Likewise the CSAT KPI was dropped — there is no guest
- * feedback-collection source to back it.
- */
-
-export const metadata = { title: "Concierge AI" };
+export const metadata = { title: "Concierge" };
 export const dynamic = "force-dynamic";
 
-function fmtTime(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-GB", { timeZone: APP_TIME_ZONE,
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 export default async function ConciergePage() {
-  const [kpis, sessions, handoffs, safety] = await Promise.all([
-    getConciergeKpis().catch(() => null),
-    listConciergeSessionsForCabinet(6).catch(() => []),
-    listConciergeHandoffsForCabinet(5).catch(() => []),
-    listSafetyEventsForCabinet(5).catch(() => []),
+  const [kpis, sessions, asks, unanswered] = await Promise.all([
+    safeQuery("concierge.kpis", getConciergeKpis(), { activeSessions: 0, messagesToday: 0, handoffsOpen: 0, refusalsToday: 0 }),
+    safeQuery("concierge.sessions", listConciergeSessionsForCabinet(12), []),
+    safeQuery("concierge.handoffs", listConciergeHandoffsForCabinet(5), []),
+    safeQuery("concierge.safety", listSafetyEventsForCabinet(5), []),
   ]);
+  const photos = await photosOf([...sessions, ...asks]);
 
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard">Dashboard</Link> / <span>Concierge · inbox</span>
-          </div>
-          <h1>Concierge AI</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[720px]">
-            {kpis ? `${kpis.activeSessions} active · ${kpis.handoffsOpen} handoffs. ` : ""}
-            Multilingual replies on WhatsApp, in-stay portal and email — escalates only
-            what truly needs you, with an audit log per reply.
-          </p>
-        </div>
-        <div className="actions">
-          <Link
-            href="/dashboard/guest-ai/handoffs"
-            className="btn btn-primary btn-sm"
-          >
-            Review handoffs · {kpis?.handoffsOpen ?? 0}
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-[18px]">
-        <Kpi
-          label="Active sessions"
-          value={kpis && kpis.activeSessions > 0 ? String(kpis.activeSessions) : "—"}
-          sub={kpis && kpis.activeSessions > 0 ? "live" : "none active"}
-          tone={kpis && kpis.activeSessions > 0 ? "success" : undefined}
-        />
-        <Kpi
-          label="Messages · today"
-          value={kpis && kpis.messagesToday > 0 ? String(kpis.messagesToday) : "—"}
-          sub="across channels"
-        />
-        <Kpi
-          label="Refusals · today"
-          value={kpis && kpis.refusalsToday > 0 ? String(kpis.refusalsToday) : "—"}
-          sub="marked for a safety check"
-        />
-        <Kpi
-          label="Handoffs queued"
-          value={kpis && kpis.handoffsOpen > 0 ? String(kpis.handoffsOpen) : "—"}
-          sub={kpis && kpis.handoffsOpen > 0 ? "open" : "all clear"}
-          tone={kpis && kpis.handoffsOpen > 0 ? "accent" : undefined}
-        />
-      </div>
-
-      {/* 2-up: request inbox + live transcript with staff composer */}
-      <ConciergeWorkspace sessions={sessions} />
-
-      <h2 className="display text-[30px] mt-8 mb-3.5 font-normal">Needs your reply</h2>
-      <Card padding="none" overflowHidden className="mb-[18px]">
-        {handoffs.length === 0 ? (
-          <p className="empty-note">
-            No handoffs queued. Sessions that the AI cannot resolve surface
-            here automatically with priority + assignment context.
-          </p>
-        ) : (
-          <table className="data">
-            <thead>
-              <tr>
-                <th scope="col">Session</th>
-                <th scope="col">Villa</th>
-                <th scope="col">Guest</th>
-                <th scope="col">What</th>
-                <th scope="col">Priority</th>
-                <th scope="col">Status</th>
-                <th scope="col">Age</th>
-              </tr>
-            </thead>
-            <tbody>
-              {handoffs.map((h) => (
-                <tr
-                  key={h.id}
-                  className={h.priority === "urgent" ? "handoff-urgent" : ""}
-                >
-                  <td className="mono text-[11px] text-ink-3">
-                    {h.sessionId ? h.sessionId.slice(0, 8) : "—"}
-                  </td>
-                  <td className="mono">{h.villaCode ?? "—"}</td>
-                  <td>{h.guestName ?? "—"}</td>
-                  <td className="max-w-[380px] text-[13px]">{h.summary}</td>
-                  <td>
-                    {h.priority === "urgent" ? (
-                      <HandoffBadge tone="danger">Urgent</HandoffBadge>
-                    ) : h.priority === "warn" ? (
-                      <HandoffBadge tone="warn">Warn</HandoffBadge>
-                    ) : (
-                      <HandoffBadge>{humanize(h.priority)}</HandoffBadge>
-                    )}
-                  </td>
-                  <td>
-                    <HandoffBadge>{humanize(h.status)}</HandoffBadge>
-                  </td>
-                  <td className="mono">{fmtTime(h.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
-
-      {/* Safety events */}
-      <div className="mb-[18px]">
-        <Card padding="none" overflowHidden>
-          <div className="px-[18px] py-3.5 border-b border-line-soft">
-            <h3 className="display-sm">Safety events · last 24h</h3>
-            <div className="label mt-1">
-              Projected from message safety flags
-            </div>
-          </div>
-          {safety.length === 0 ? (
-            <p className="empty-note">
-              No safety events. Anomalies (refused requests, sensitive
-              disclosures, lock-attempt patterns) surface here in real time.
-            </p>
-          ) : (
-            <ul className="safety-list">
-              {safety.map((e) => (
-                <li key={e.id} className="safety-row">
-                  <span
-                    className={
-                      "safety-dot" + (e.riskLevel === "warn" ? " is-warn" : "")
-                    }
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[13px] font-medium">{e.eventLabel}</div>
-                    <div className="mono text-[10.5px] text-ink-4">
-                      {e.villaCode ?? "—"} · {fmtTime(e.occurredAt)}
-                    </div>
-                    <div className="text-[12px] text-ink-3 mt-0.5">{e.note}</div>
-                  </div>
-                </li>
-              ))}
-            </ul>
+    <div className="work">
+      <ChatHead on={CHATS} title="Concierge" lead="The assistant answers guests in their language and calls you when a person is needed." />
+      {sessions.length === 0 ? (
+        <WorkEmpty photo="villa-courtyard" title="No guest has written yet">
+          A conversation starts when a guest writes on the stay page. You read it here and can answer yourself at any moment.
+        </WorkEmpty>
+      ) : (
+        <>
+          <FigureStrip
+            lead={{ label: "Asked for us", value: String(kpis.handoffsOpen), sub: kpis.handoffsOpen ? "still open" : "nobody waits" }}
+            rest={[
+              { label: "Chats going on", value: String(kpis.activeSessions) },
+              { label: "Messages today", value: String(kpis.messagesToday) },
+              { label: "Did not answer today", value: String(kpis.refusalsToday), sub: "door codes, private details and the like" },
+            ]}
+          />
+          <ConciergeWorkspace sessions={sessions} photos={photos} />
+          {asks.length > 0 && (
+            <WorkCard title="Asked for us" count={kpis.handoffsOpen} aside={<Link href="/dashboard/guest-ai/handoffs">All requests</Link>}>
+              <ul className="stays alarms offers">
+                {asks.map((h) => {
+                  const state = askState(h);
+                  return (
+                    <li key={h.id}>
+                      <GuestCell row={h} href={`/dashboard/guest-ai/handoffs/${h.id}`} photos={photos} />
+                      <div className="said">
+                        <span>{h.summary}</span>
+                        <small>{askSaid(h.handoffType)}</small>
+                      </div>
+                      <StateDot tone={state.tone}>{state.label}</StateDot>
+                      <span className="acts at">{stayMoment(h.createdAt)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </WorkCard>
           )}
-        </Card>
-      </div>
-    </>
+          {unanswered.length > 0 && (
+            <WorkCard title="The assistant held back" note="In the last 24 hours">
+              <ul className="money-lines">
+                {unanswered.map((e) => (
+                  <li key={e.id}>
+                    <div>
+                      <b>
+                        <Link href={`/dashboard/guest-ai/sessions/${e.sessionId}`}>{ANSWERS[e.eventLabel] ?? "Look at this answer"}</Link>
+                      </b>
+                      <small>{e.note}</small>
+                    </div>
+                    <span>
+                      {e.villaCode}
+                      <small>{stayMoment(e.occurredAt)}</small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </WorkCard>
+          )}
+        </>
+      )}
+    </div>
   );
 }

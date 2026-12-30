@@ -42,7 +42,7 @@ export async function rateLimitGuestReply(args: {
   const [perHandoff] = await db
     .select({
       c: sql<number>`count(*)`,
-      oldest: sql<Date | null>`min(${guestAiHandoffReplies.createdAt})`,
+      oldest: sql<Date | null>`min(${guestAiHandoffReplies.createdAt})`.mapWith(guestAiHandoffReplies.createdAt),
     })
     .from(guestAiHandoffReplies)
     .where(
@@ -65,7 +65,7 @@ export async function rateLimitGuestReply(args: {
   const [perToken] = await db
     .select({
       c: sql<number>`count(*)`,
-      oldest: sql<Date | null>`min(${guestAiHandoffReplies.createdAt})`,
+      oldest: sql<Date | null>`min(${guestAiHandoffReplies.createdAt})`.mapWith(guestAiHandoffReplies.createdAt),
     })
     .from(guestAiHandoffReplies)
     .innerJoin(

@@ -247,7 +247,8 @@ export interface TokenUsageView {
     assistantKey: string;
     runs: number;
     totalTokens: number;
-    costUsdMinor: bigint;
+    /** Dollars, not cents: one answer costs a part of a cent. */
+    costUsd: number;
   }>;
 }
 
@@ -318,7 +319,31 @@ export async function getTokenUsageView(): Promise<TokenUsageView> {
       assistantKey: r.assistantKey,
       runs: Number(r.runs ?? 0),
       totalTokens: Number(r.totalTokens ?? 0),
-      costUsdMinor: usdNumericToMinor(r.costUsd),
+      costUsd: Number(r.costUsd) || 0,
     })),
+  };
+}
+
+/** What the assistants did lately, from the same list the "What they did" page shows. */
+export async function getAnswerStats(): Promise<{ month: number; notDone: number; costUsd: number; byKey: Record<string, number> }> {
+  const none = { month: 0, notDone: 0, costUsd: 0, byKey: {} };
+  const db = getDb();
+  const orgId = db ? await requireOrgId().catch(() => null) : null;
+  if (!db || !orgId) return none;
+  const rows = await db
+    .select({
+      key: aiAssistantRuns.assistantKey,
+      n: sql<number>`count(*)::int`,
+      bad: sql<number>`(count(*) filter (where ${aiAssistantRuns.status} in ('failed', 'blocked')))::int`,
+      cost: sql<string>`coalesce(sum(${aiAssistantRuns.totalCostUsd}), 0)::text`,
+    })
+    .from(aiAssistantRuns)
+    .where(and(gte(aiAssistantRuns.createdAt, new Date(Date.now() - 30 * 86_400_000)), aiRunOwnedByOrg(orgId)))
+    .groupBy(aiAssistantRuns.assistantKey);
+  return {
+    month: rows.reduce((n, r) => n + r.n, 0),
+    notDone: rows.reduce((n, r) => n + r.bad, 0),
+    costUsd: rows.reduce((n, r) => n + Number(r.cost), 0),
+    byKey: Object.fromEntries(rows.map((r) => [r.key, r.n])),
   };
 }

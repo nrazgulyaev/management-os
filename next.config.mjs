@@ -131,7 +131,11 @@ const STAGE_10_C_REDIRECTS = [
   { source: "/dashboard/system/job-runs", destination: "/dashboard/jobs/runs" },
   { source: "/dashboard/system/jobs", destination: "/dashboard/jobs" },
   // Villa guides — entire namespace was migrated to /guest-* surfaces
-  { source: "/dashboard/villa-guides/concierge-ai", destination: "/dashboard/guest-ai" },
+  { source: "/dashboard/villa-guides/concierge-ai", destination: "/dashboard/guest-ai/sessions" },
+  // One answer has one page, whichever list it was opened from.
+  { source: "/dashboard/ai/:agentCode/outputs/:id", destination: "/dashboard/ai/runs/:id" },
+  // The hub showed the same chats as the list.
+  { source: "/dashboard/guest-ai", destination: "/dashboard/guest-ai/sessions" },
   { source: "/dashboard/villa-guides/concierge-ai/attachments", destination: "/dashboard/guest-ai/storage" },
   { source: "/dashboard/villa-guides/concierge-ai/handoff-sla", destination: "/dashboard/guest-ai/handoffs/metrics" },
   { source: "/dashboard/villa-guides/concierge-ai/handoffs", destination: "/dashboard/guest-ai/handoffs" },
@@ -147,6 +151,7 @@ const STAGE_10_C_REDIRECTS = [
   { source: "/dashboard/security/login-attempts", destination: "/dashboard/security/events" },
   { source: "/dashboard/security/mfa", destination: "/dashboard/security/auth" },
   { source: "/dashboard/security/cameras/new", destination: "/dashboard/security/cameras" },
+  { source: "/dashboard/guest-journey/suggestions", destination: "/dashboard/guest-journey" },
   { source: "/dashboard/maintenance-intelligence/plans", destination: "/dashboard/maintenance-intelligence" },
   { source: "/dashboard/maintenance-intelligence/plans/new", destination: "/dashboard/maintenance-intelligence" },
   { source: "/dashboard/maintenance-intelligence/windows", destination: "/dashboard/maintenance-intelligence" },

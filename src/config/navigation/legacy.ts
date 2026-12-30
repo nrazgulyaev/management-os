@@ -206,7 +206,6 @@ export const dashboardNav: NavGroup[] = [
       { href: "/dashboard/guest-journey", label: "Overview", icon: Sparkles },
       { href: "/dashboard/guest-journey/rules", label: "Rules" },
       { href: "/dashboard/guest-journey/runs", label: "Runs" },
-      { href: "/dashboard/guest-journey/suggestions", label: "Suggestions" },
       { href: "/dashboard/guest-journey/reviews", label: "Review requests" },
     ],
   },

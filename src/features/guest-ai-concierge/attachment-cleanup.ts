@@ -22,7 +22,7 @@ import { deleteStorageObject } from "./attachments-storage";
  * Attachments whose handoff has no booking (handoffs.booking_id is nullable)
  * cannot be org-attributed and are intentionally excluded from a scoped sweep.
  */
-function attachmentIdsForOrg(
+export function attachmentIdsForOrg(
   db: NonNullable<ReturnType<typeof getDb>>,
   orgId: string,
 ) {

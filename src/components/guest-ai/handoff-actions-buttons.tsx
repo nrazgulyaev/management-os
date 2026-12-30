@@ -1,76 +1,48 @@
 "use client";
 
-import { useActionState } from "react";
-import {
-  acknowledgeHandoffAction,
-  resolveHandoffAction,
-  archiveSessionAction,
-} from "@/features/guest-ai-concierge/handoff-actions";
+import { ActButton, FormButton, Row } from "@/components/finance/finance-form";
+import { Textarea } from "@/components/ui/textarea";
+import { acknowledgeHandoffAction, archiveSessionAction, resolveHandoffAction, type AdminActionResult } from "@/features/guest-ai-concierge/handoff-actions";
 
+const send = (act: (prev: AdminActionResult | null, data: FormData) => Promise<AdminActionResult>, values: Record<string, string>) => {
+  const data = new FormData();
+  for (const [k, v] of Object.entries(values)) data.set(k, v);
+  return act(null, data);
+};
+
+/** The guest sees at once that somebody took it. */
 export function AcknowledgeHandoffButton({ id }: { id: string }) {
-  const [state, dispatch] = useActionState(acknowledgeHandoffAction, null);
-  return (
-    <form action={dispatch} className="inline-flex items-center gap-2">
-      <input type="hidden" name="id" value={id} />
-      <button
-        type="submit"
-        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90"
-      >
-        Acknowledge
-      </button>
-      {state?.ok && <span className="text-xs text-success">Done.</span>}
-      {state && !state.ok && (
-        <span className="text-xs text-danger">{state.error}</span>
-      )}
-    </form>
-  );
+  return <ActButton label="We are on it" busyLabel="Telling the guest…" className="btn btn-primary" act={() => send(acknowledgeHandoffAction, { id })} />;
 }
 
-export function ResolveHandoffForm({ id }: { id: string }) {
-  const [state, dispatch] = useActionState(resolveHandoffAction, null);
+export function ResolveHandoffButton({ id, primary }: { id: string; primary: boolean }) {
   return (
-    <form
-      action={dispatch}
-      className="rounded-md border border-line-soft bg-canvas p-3 flex flex-col gap-2"
+    <FormButton
+      label="Mark as done"
+      className={primary ? "btn btn-primary" : "btn btn-ghost"}
+      title="Is it done?"
+      description="The guest gets a note that the request is closed."
+      submit="Mark as done"
+      size="sm"
+      initial={{ note: "" }}
+      save={(v) => send(resolveHandoffAction, { id, note: v.note.trim() })}
     >
-      <input type="hidden" name="id" value={id} />
-      <input
-        name="note"
-        maxLength={500}
-        placeholder="Resolution note (optional)"
-        className="h-9 px-3 rounded-sm border border-line-soft bg-surface text-xs"
-      />
-      <div className="flex items-center gap-2">
-        <button
-          type="submit"
-          className="h-9 px-4 rounded-full border border-line-soft hover:border-line-strong text-xs"
-        >
-          Mark resolved
-        </button>
-        {state?.ok && <span className="text-xs text-success">Resolved.</span>}
-        {state && !state.ok && (
-          <span className="text-xs text-danger">{state.error}</span>
-        )}
-      </div>
-    </form>
+      {(v, set) => (
+        <Row label="A last word to the guest" hint="The guest reads this. Leave it empty to send only the note." wide>
+          <Textarea rows={3} maxLength={500} value={v.note} onChange={(e) => set({ note: e.target.value })} />
+        </Row>
+      )}
+    </FormButton>
   );
 }
 
 export function ArchiveSessionButton({ id }: { id: string }) {
-  const [state, dispatch] = useActionState(archiveSessionAction, null);
   return (
-    <form action={dispatch} className="inline-flex items-center gap-2">
-      <input type="hidden" name="id" value={id} />
-      <button
-        type="submit"
-        className="h-9 px-4 rounded-full border border-line-soft hover:border-line-strong text-xs"
-      >
-        Archive session
-      </button>
-      {state?.ok && <span className="text-xs text-success">Archived.</span>}
-      {state && !state.ok && (
-        <span className="text-xs text-danger">{state.error}</span>
-      )}
-    </form>
+    <ActButton
+      label="Move to the archive"
+      className="btn btn-ghost"
+      sure="Move this chat to the archive? The next message from the guest starts a new chat."
+      act={() => send(archiveSessionAction, { id })}
+    />
   );
 }

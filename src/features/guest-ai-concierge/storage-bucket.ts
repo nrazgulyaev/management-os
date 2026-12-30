@@ -1,10 +1,12 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { guestAiHandoffReplyAttachments } from "@/lib/db/schema/guest-ai-concierge";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { requireOrgId } from "@/features/auth/require-org";
+import { attachmentIdsForOrg } from "./attachment-cleanup";
 import { ATTACHMENT_BUCKET } from "./attachments-pure";
 
 /**
@@ -174,7 +176,9 @@ async function fetchAttachmentCounts(): Promise<{
       failedMetadata: sql<number>`count(*) filter (where ${guestAiHandoffReplyAttachments.metadataStatus} = 'failed')`,
       stalePending: sql<number>`count(*) filter (where ${guestAiHandoffReplyAttachments.uploadStatus} = 'pending' and ${guestAiHandoffReplyAttachments.createdAt} < now() - interval '24 hours')`,
     })
-    .from(guestAiHandoffReplyAttachments);
+    .from(guestAiHandoffReplyAttachments)
+    // Only this company's files: other companies share the table.
+    .where(inArray(guestAiHandoffReplyAttachments.id, attachmentIdsForOrg(db, await requireOrgId())));
   return {
     pendingAttachments: Number(agg?.pendingAttachments ?? 0),
     pendingMetadata: Number(agg?.pendingMetadata ?? 0),

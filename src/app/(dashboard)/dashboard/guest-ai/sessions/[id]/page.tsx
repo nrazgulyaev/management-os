@@ -1,252 +1,143 @@
-import { humanize, showMoment } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Kpi } from "@/components/dashboard/primitives";
-import { Badge } from "@/components/ui/badge";
-import { getAdminSessionDetail } from "@/features/guest-ai-concierge/services";
-import { listHandoffsForSession } from "@/features/guest-ai-concierge/handoff-services";
+import { StateDot, WorkCard } from "@/components/dashboard/work-page";
+import { CHATS } from "@/components/guest-ai/chat-parts";
 import { ArchiveSessionButton } from "@/components/guest-ai/handoff-actions-buttons";
+import { ANSWERS, askSaid, askState } from "@/components/guest-ai/words";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { listHandoffsForSession } from "@/features/guest-ai-concierge/handoff-services";
+import { getAdminSessionDetail } from "@/features/guest-ai-concierge/services";
 import { notFoundUnlessUuid } from "@/lib/route-params";
+import { stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "Concierge AI session" };
+export const metadata = { title: "Guest chat" };
 export const dynamic = "force-dynamic";
 
-const SAFETY_TONES: Record<
-  string,
-  "neutral" | "info" | "warning" | "success" | "danger"
-> = {
-  ok: "success",
-  refused: "warning",
-  redacted: "info",
-  error: "danger",
-};
-
-export default async function SessionDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function SessionDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
-  const [detail, handoffs] = await Promise.all([
-    getAdminSessionDetail(id),
-    listHandoffsForSession(id),
-  ]);
+  const [detail, asks, ctx] = await Promise.all([getAdminSessionDetail(id), listHandoffsForSession(id), getCurrentUserContext()]);
   if (!detail.session) notFound();
   const { session, messages, runs } = detail;
-
-  const totalInputTokens = messages.reduce(
-    (acc, m) => acc + (m.inputTokens ?? 0),
-    0,
-  );
-  const totalOutputTokens = messages.reduce(
-    (acc, m) => acc + (m.outputTokens ?? 0),
-    0,
-  );
+  const live = session.status === "active";
+  const name = session.guestName ?? "Guest without a name";
+  const failed = runs.filter((r) => r.status === "failed").length;
+  const used = messages.reduce((n, m) => n + (m.inputTokens ?? 0) + (m.outputTokens ?? 0), 0);
 
   return (
-    <>
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/guest-stays">Guest stays</Link> /{" "}
-            <Link href="/dashboard/guest-ai">Concierge AI</Link> /{" "}
-            <Link href="/dashboard/guest-ai/sessions">Sessions</Link> /{" "}
-            <span>{session.tokenPrefix ?? session.id.slice(0, 8)}</span>
+    <div className="work case-page">
+      <nav className="case-crumb" aria-label="Where you are">
+        <Link href={CHATS}>Concierge</Link>
+        <Link href="/dashboard/guest-ai/sessions">All chats</Link>
+        <span>{name}</span>
+      </nav>
+      <section className="case">
+        <div className="body">
+          <div className="top">
+            <div>
+              <h1>{name}</h1>
+              <p>
+                <StateDot tone={live ? "ok" : "quiet"}>{live ? "Going on" : "In the archive"}</StateDot>
+              </p>
+            </div>
+            <div className="sum">
+              <b>
+                {session.messageCount} {session.messageCount === 1 ? "message" : "messages"}
+              </b>
+              <span>{session.lastMessageAt ? `last ${stayMoment(session.lastMessageAt)}` : "nothing written yet"}</span>
+            </div>
           </div>
-          <h1>Session · {session.tokenPrefix ?? session.id.slice(0, 8)}…</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[760px]">
-            Booking {session.bookingCode ?? "—"} · {session.messageCount}{" "}
-            messages
-          </p>
+          <dl className="case-facts">
+            <div>
+              <dt>Villa</dt>
+              <dd>{session.villaCode ?? "Not known"}</dd>
+            </div>
+            <div>
+              <dt>Booking</dt>
+              <dd>{session.bookingId ? <Link href={`/dashboard/bookings/${session.bookingId}`}>{session.bookingCode ?? "Open"}</Link> : "Not known"}</dd>
+            </div>
+            <div>
+              <dt>Started</dt>
+              <dd>{stayMoment(session.startedAt)}</dd>
+            </div>
+            <div>
+              <dt>Did not answer</dt>
+              <dd>{messages.filter((m) => m.safetyStatus === "refused").length || "Answered everything"}</dd>
+            </div>
+          </dl>
+          {live && hasPermission(ctx, "guest_ai.manage") && (
+            <div className="acts">
+              <ArchiveSessionButton id={session.id} />
+            </div>
+          )}
         </div>
-        <div className="actions">
-          <Badge tone={session.status === "active" ? "success" : "neutral"}>
-            {humanize(session.status)}
-          </Badge>
-          {session.status === "active" && (
-            <ArchiveSessionButton id={session.id} />
+      </section>
+
+      <div className="chat-page">
+        <WorkCard title="Conversation">
+          {messages.length === 0 ? (
+            <p className="case-none">Nothing written yet.</p>
+          ) : (
+            <ol className="talk">
+              {messages.map((m) =>
+                m.role === "system" ? (
+                  <li key={m.id} data-note>
+                    {m.content}
+                  </li>
+                ) : (
+                  <li key={m.id} data-them={m.role === "user" || undefined}>
+                    <small>
+                      <b>{m.role === "user" ? name : m.model === "staff" ? "Our team" : "Assistant"}</b> {stayMoment(m.createdAt)}
+                    </small>
+                    <p>{m.content}</p>
+                    {ANSWERS[m.safetyStatus] && <small className="after">{ANSWERS[m.safetyStatus]}</small>}
+                  </li>
+                ),
+              )}
+            </ol>
+          )}
+        </WorkCard>
+        <div className="chat-side">
+          <WorkCard title="Asked for us" count={asks.length || undefined}>
+            {asks.length === 0 ? (
+              <p className="case-none">The assistant managed by itself.</p>
+            ) : (
+              <ul className="chat-asks">
+                {asks.map((h) => {
+                  const state = askState(h);
+                  return (
+                    <li key={h.id}>
+                      <Link href={`/dashboard/guest-ai/handoffs/${h.id}`}>{h.guestSummary}</Link>
+                      <small>
+                        {askSaid(h.handoffType)}, {stayMoment(h.createdAt)}
+                      </small>
+                      <StateDot tone={state.tone}>{state.label}</StateDot>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </WorkCard>
+          {runs.length > 0 && (
+            <WorkCard title="The assistant's work">
+              <dl className="case-facts chat-facts">
+                <div>
+                  <dt>Answers written</dt>
+                  <dd>{runs.length}</dd>
+                </div>
+                <div>
+                  <dt>Did not come</dt>
+                  <dd>{failed || "None"}</dd>
+                </div>
+                <div>
+                  <dt>Tokens used</dt>
+                  <dd>{used.toLocaleString("en-US")}</dd>
+                </div>
+              </dl>
+            </WorkCard>
           )}
         </div>
       </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-[18px]">
-        <Kpi label="Input tokens" value={totalInputTokens.toLocaleString()} />
-        <Kpi label="Output tokens" value={totalOutputTokens.toLocaleString()} />
-        <Kpi
-          label="Started"
-          value={
-            <span className="mono text-[15px]">
-              {showMoment(new Date(session.startedAt)
-                )}
-            </span>
-          }
-        />
-        <Kpi
-          label="Last message"
-          value={
-            <span className="mono text-[15px]">
-              {session.lastMessageAt
-                ? showMoment(new Date(session.lastMessageAt)
-                    )
-                : "—"}
-            </span>
-          }
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-[18px]">
-        <div className="lg:col-span-2 flex flex-col gap-[18px]">
-          <div>
-            <h2 className="display text-[22px] font-normal mb-3.5">
-              Transcript · {messages.length} entries
-            </h2>
-            <ol className="card p-0 overflow-hidden divide-y divide-[var(--line-soft,var(--line))]">
-              {messages.length === 0 && (
-                <li className="px-4 py-4 text-xs text-ink-4">
-                  No messages yet.
-                </li>
-              )}
-              {messages.map((m) => (
-                <li key={m.id} className="px-4 py-3 flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between text-[11px] text-ink-4">
-                    <span className="mono uppercase tracking-[0.16em]">
-                      {humanize(m.role)}
-                    </span>
-                    <span className="mono tabular-nums">
-                      {showMoment(new Date(m.createdAt)
-                        )}
-                    </span>
-                  </div>
-                  <div className="text-sm whitespace-pre-wrap">
-                    {m.content}
-                  </div>
-                  <div className="flex items-center gap-2 text-[10px] text-ink-4">
-                    <Badge
-                      tone={SAFETY_TONES[m.safetyStatus] ?? "neutral"}
-                    >
-                      {humanize(m.safetyStatus)}
-                    </Badge>
-                    {m.model && <span>{m.model}</span>}
-                    {m.latencyMs !== null && (
-                      <span>· {m.latencyMs}ms</span>
-                    )}
-                    {m.inputTokens !== null && (
-                      <span>
-                        · {m.inputTokens}/{m.outputTokens ?? 0} tok
-                      </span>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-[18px]">
-          <div>
-            <h2 className="display text-[22px] font-normal mb-3.5">
-              Handoffs · {handoffs.length} from this session
-            </h2>
-            {handoffs.length === 0 ? (
-              <p className="card px-4 py-3 text-xs text-ink-4">
-                None yet.
-              </p>
-            ) : (
-              <ol className="card p-0 overflow-hidden divide-y divide-[var(--line-soft,var(--line))]">
-                {handoffs.map((h) => (
-                  <li
-                    key={h.id}
-                    className="px-4 py-3 flex flex-col gap-1 text-xs"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="mono text-[10px] text-ink-4">
-                        {showMoment(new Date(h.createdAt)
-                          )}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Badge
-                          tone={
-                            h.priority === "urgent"
-                              ? "danger"
-                              : h.priority === "high"
-                                ? "warning"
-                                : "info"
-                          }
-                        >
-                          {humanize(h.priority)}
-                        </Badge>
-                        <Badge
-                          tone={
-                            h.status === "resolved"
-                              ? "success"
-                              : h.status === "acknowledged"
-                                ? "warning"
-                                : "info"
-                          }
-                        >
-                          {h.status.replace("_", " ")}
-                        </Badge>
-                      </span>
-                    </div>
-                    <span className="text-ink-3">
-                      {humanize(h.handoffType)} · {h.guestSummary.slice(0, 80)}
-                    </span>
-                    <Link
-                      href={`/dashboard/guest-ai/handoffs/${h.id}`}
-                      className="text-xs hover:text-terra underline underline-offset-4 self-start"
-                    >
-                      Open
-                    </Link>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-
-          <div>
-            <h2 className="display text-[22px] font-normal mb-3.5">
-              Runs · {runs.length} model runs
-            </h2>
-            <ol className="card p-0 overflow-hidden divide-y divide-[var(--line-soft,var(--line))]">
-              {runs.length === 0 && (
-                <li className="px-4 py-4 text-xs text-ink-4">
-                  No runs yet.
-                </li>
-              )}
-              {runs.map((r) => (
-                <li key={r.id} className="px-4 py-3 flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between text-[11px] text-ink-4">
-                    <span className="mono uppercase tracking-[0.16em]">
-                      {humanize(r.status)}
-                    </span>
-                    <span className="mono tabular-nums">
-                      {showMoment(new Date(r.startedAt)
-                        )}
-                    </span>
-                  </div>
-                  <div className="text-xs text-ink-3">
-                    {r.model ?? "—"}
-                  </div>
-                  {Array.isArray(r.allowedContextKeys) && (
-                    <div className="mono text-[10px] text-ink-4">
-                      keys:{" "}
-                      {(r.allowedContextKeys as unknown[])
-                        .filter((v): v is string => typeof v === "string")
-                        .join(", ")}
-                    </div>
-                  )}
-                  {r.errorMessage && (
-                    <div className="text-[10px] text-[var(--danger)]">
-                      {r.errorMessage.slice(0, 200)}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </div>
-        </div>
-      </div>
-    </>
+    </div>
   );
 }

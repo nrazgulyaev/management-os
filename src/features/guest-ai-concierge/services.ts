@@ -12,7 +12,8 @@ import {
   type GuestAiConciergeSession,
 } from "@/lib/db/schema/guest-ai-concierge";
 import { guestStayTokens } from "@/lib/db/schema/guest-stays";
-import { bookings } from "@/lib/db/schema/bookings";
+import { bookings, guests } from "@/lib/db/schema/bookings";
+import { villas } from "@/lib/db/schema/projects";
 
 /**
  * Token-scoped: ensure an active session exists for the given stay
@@ -194,7 +195,12 @@ export async function recordRun(input: RecordRunInput): Promise<void> {
 export interface AdminSessionRow extends GuestAiConciergeSession {
   tokenPrefix: string | null;
   bookingCode: string | null;
+  villaId: string | null;
+  villaCode: string | null;
+  guestName: string | null;
   messageCount: number;
+  /** The newest message, whoever wrote it. */
+  lastText: string | null;
 }
 
 export async function listAdminSessions(opts?: {
@@ -221,6 +227,14 @@ export async function listAdminSessions(opts?: {
       s: guestAiConciergeSessions,
       tokenPrefix: guestStayTokens.tokenPrefix,
       bookingCode: bookings.bookingCode,
+      villaId: villas.id,
+      villaCode: villas.unitCode,
+      guestName: guests.fullName,
+      lastText: sql<string | null>`(
+        SELECT m.content FROM guest_ai_concierge_messages m
+         WHERE m.session_id = ${guestAiConciergeSessions.id} AND m.role <> 'system'
+         ORDER BY m.created_at DESC LIMIT 1
+      )`,
       messageCount: sql<number>`coalesce(${counts.c}, 0)`.as("message_count"),
     })
     .from(guestAiConciergeSessions)
@@ -232,6 +246,8 @@ export async function listAdminSessions(opts?: {
       bookings,
       eq(bookings.id, guestAiConciergeSessions.bookingId),
     )
+    .leftJoin(villas, eq(villas.id, bookings.villaId))
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
     .leftJoin(counts, eq(counts.sessionId, guestAiConciergeSessions.id))
     .where(
       and(
@@ -247,6 +263,10 @@ export async function listAdminSessions(opts?: {
     ...r.s,
     tokenPrefix: r.tokenPrefix ?? null,
     bookingCode: r.bookingCode ?? null,
+    villaId: r.villaId ?? null,
+    villaCode: r.villaCode ?? null,
+    guestName: r.guestName ?? null,
+    lastText: r.lastText ?? null,
     messageCount: Number(r.messageCount ?? 0),
   }));
 }
@@ -264,6 +284,14 @@ export async function getAdminSessionDetail(id: string): Promise<{
       s: guestAiConciergeSessions,
       tokenPrefix: guestStayTokens.tokenPrefix,
       bookingCode: bookings.bookingCode,
+      villaId: villas.id,
+      villaCode: villas.unitCode,
+      guestName: guests.fullName,
+      lastText: sql<string | null>`(
+        SELECT m.content FROM guest_ai_concierge_messages m
+         WHERE m.session_id = ${guestAiConciergeSessions.id} AND m.role <> 'system'
+         ORDER BY m.created_at DESC LIMIT 1
+      )`,
       messageCount: sql<number>`(
         SELECT count(*) FROM ${guestAiConciergeMessages}
          WHERE ${guestAiConciergeMessages.sessionId} = ${guestAiConciergeSessions.id}
@@ -278,6 +306,8 @@ export async function getAdminSessionDetail(id: string): Promise<{
       bookings,
       eq(bookings.id, guestAiConciergeSessions.bookingId),
     )
+    .leftJoin(villas, eq(villas.id, bookings.villaId))
+    .leftJoin(guests, eq(guests.id, bookings.guestId))
     .where(
       and(
         eq(guestAiConciergeSessions.id, id),
@@ -300,6 +330,10 @@ export async function getAdminSessionDetail(id: string): Promise<{
       ...row.s,
       tokenPrefix: row.tokenPrefix ?? null,
       bookingCode: row.bookingCode ?? null,
+      villaId: row.villaId ?? null,
+      villaCode: row.villaCode ?? null,
+      guestName: row.guestName ?? null,
+      lastText: row.lastText ?? null,
       messageCount: Number(row.messageCount ?? 0),
     },
     messages,

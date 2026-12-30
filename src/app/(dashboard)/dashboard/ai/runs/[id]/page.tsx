@@ -1,173 +1,146 @@
-import { humanize } from "@/lib/display";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { HandoffBadge } from "@/components/dashboard/primitives";
-import { getAssistantRunDetail } from "@/features/ai/operations-copilot/service";
-import { notFoundUnlessUuid } from "@/lib/route-params";
+import { StateDot, WorkCard } from "@/components/dashboard/work-page";
+import { asked, came, dollars, ended } from "@/components/ai/words";
 import { DataView } from "@/components/ui/data-view";
+import { getRunPayload } from "@/features/ai-agents/agent-detail-queries";
+import { assistantName } from "@/features/ai-agents/plain-names";
+import { getAssistantRunDetail } from "@/features/ai/operations-copilot/service";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
+import { notFoundUnlessUuid } from "@/lib/route-params";
+import { stayMoment } from "@/lib/stay-dates";
 
-export const metadata = { title: "AI run detail" };
+export const metadata = { title: "Answer of an assistant" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONES: Record<
-  string,
-  "soft" | "info" | "warn" | "ok" | "danger"
-> = {
-  succeeded: "ok",
-  fallback: "soft",
-  failed: "danger",
-  running: "info",
-  blocked: "danger",
-  success: "ok",
+/** What the assistant looked at, in the words of the menu. */
+const LOOKED: Record<string, string> = {
+  getOperationsMetrics: "Figures of the day",
+  listOperationTasks: "Tasks of the team",
+  listBookingConflicts: "Double bookings",
+  listLowStockItems: "Things running low",
+  listJobRuns: "Automatic jobs",
+  listCalendarFeeds: "Calendar links",
+  listServiceRequests: "Requests of guests",
+  listMaintenanceTickets: "Repairs",
 };
 
-export default async function AIRunDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function AIRunDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   notFoundUnlessUuid(id);
-  const { run, toolCalls } = await getAssistantRunDetail(id);
+  const [{ run, toolCalls }, money, ctx] = await Promise.all([getAssistantRunDetail(id), getRunPayload(id).catch(() => null), getCurrentUserContext()]);
   if (!run) notFound();
+  const name = assistantName(run.assistantKey);
+  const state = ended(run.status);
+  const question = asked(run.inputSummary);
+  const answer = came(run.outputSummary);
+  const opened = toolCalls.filter((c) => c.status === "success").length;
+  const canSave = hasPermission(ctx, "ai.run");
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="page-header">
-        <div className="left">
-          <div className="crumb">
-            <Link href="/dashboard/ai">AI assistants</Link> /{" "}
-            <Link href="/dashboard/ai/runs">Runs</Link> /{" "}
-            <span>{run.id.slice(0, 8)}</span>
+    <div className="work case-page">
+      <nav className="case-crumb" aria-label="Where you are">
+        <Link href="/dashboard/ai">Assistants</Link>
+        <Link href="/dashboard/ai/runs">What they did</Link>
+        <span>{name}</span>
+      </nav>
+      <section className="case">
+        <div className="body">
+          <div className="top">
+            <div>
+              <h1>{name}</h1>
+              <p>
+                <StateDot tone={state.tone}>{state.label}</StateDot>
+              </p>
+            </div>
+            <div className="sum">
+              <b>{stayMoment(run.createdAt)}</b>
+              <span>{run.runType === "scheduled" ? "by itself, on schedule" : "asked by a person"}</span>
+            </div>
           </div>
-          <h1>{`Run ${run.id.slice(0, 8)}`}</h1>
-          <p className="text-[13px] text-ink-3 mt-2 max-w-[680px]">
-            {`Assistant: ${run.assistantKey} · Trigger: ${humanize(run.runType)}`}
-          </p>
-        </div>
-      </div>
-
-      <div>
-        <h2 className="section-title">Run</h2>
-        <div className="rounded-md border border-line-soft bg-surface p-5 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-          <Field label="Status">
-            <HandoffBadge tone={STATUS_TONES[run.status] ?? "soft"}>
-              {humanize(run.status)}
-            </HandoffBadge>
-          </Field>
-          <Field label="Model" value={run.model ?? "—"} />
-          <Field
-            label="Latency"
-            value={run.latencyMs != null ? `${run.latencyMs} ms` : "—"}
-          />
-          <Field
-            label="Tokens"
-            value={
-              run.totalTokens != null
-                ? `${run.totalTokens} (${run.promptTokens ?? 0}p + ${run.completionTokens ?? 0}c)`
-                : "—"
-            }
-          />
-          <Field
-            label="Started"
-            value={run.createdAt.slice(0, 19).replace("T", " ")}
-          />
-          <Field
-            label="Finished"
-            value={run.finishedAt?.slice(0, 19).replace("T", " ") ?? "—"}
-          />
-          {run.errorMessage && (
-            <div className="md:col-span-4">
-              <div className="text-[11px] uppercase tracking-widest text-ink-tertiary">
-                Error
-              </div>
-              <p className="text-sm text-danger mt-1">{run.errorMessage}</p>
+          <dl className="case-facts">
+            <div>
+              <dt>Cost</dt>
+              <dd>{money?.totalCostUsd != null ? dollars(Number(money.totalCostUsd)) : "Not counted"}</dd>
+            </div>
+            <div>
+              <dt>Took</dt>
+              <dd>{run.latencyMs === null ? "Not measured" : run.latencyMs < 1000 ? "Under a second" : `${Math.round(run.latencyMs / 1000)} s`}</dd>
+            </div>
+            <div>
+              <dt>Looked at</dt>
+              <dd>{opened === 0 ? "Only the question" : `${opened} ${opened === 1 ? "list" : "lists"} of yours`}</dd>
+            </div>
+          </dl>
+          {canSave && (
+            <div className="acts">
+              <a className="btn btn-accent" href={`/api/ai/output/${run.id}/pdf`}>
+                Save as PDF
+              </a>
             </div>
           )}
         </div>
-      </div>
-
-      <div>
-        <h2 className="section-title">Prompt</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <CodeBlock label="Input summary" body={run.inputSummary ?? "—"} />
-          <CodeBlock label="Output summary" body={run.outputSummary ?? "—"} />
-        </div>
-      </div>
-
-      <div>
-        <h2 className="section-title">Tool calls</h2>
-        <p className="text-[13px] text-ink-3 mb-2.5 max-w-[680px]">
-          {`${toolCalls.length} dispatch${toolCalls.length === 1 ? "" : "es"}`} —
-          read-only allowlist. Calls outside the allowlist are recorded with
-          status=&apos;blocked&apos; and never reach the database.
-        </p>
-        {toolCalls.length === 0 ? (
-          <p className="text-sm text-ink-tertiary">
-            No tool calls. The model produced its answer without retrieval.
-          </p>
-        ) : (
-          <div className="rounded-md border border-line-soft bg-surface overflow-hidden">
-            <ul className="divide-y divide-line-soft">
+      </section>
+      <div className={toolCalls.length > 0 ? "chat-page" : "case-stack"}>
+        <WorkCard title="Answer">
+          {answer || question ? (
+            <ul className="talk">
+              {question && (
+                <li>
+                  <small>
+                    <b>Question</b>
+                  </small>
+                  <p>{question}</p>
+                </li>
+              )}
+              {answer && (
+                <li data-them="">
+                  <small>
+                    <b>{name}</b>
+                  </small>
+                  <p>{answer}</p>
+                </li>
+              )}
+            </ul>
+          ) : (
+            <p className="case-none">No text was saved for this answer.</p>
+          )}
+          {state.tone === "danger" && !answer && <p className="case-none">The assistant did not manage it. Ask again a little later.</p>}
+          <details className="chat-tech">
+            <summary>For the person who looks after the system</summary>
+            <ul>
+              <li>Model: {run.model ?? "not saved"}</li>
+              <li>
+                Tokens: {run.totalTokens === null ? "not counted" : `${run.totalTokens.toLocaleString("en-US")} (question ${(run.promptTokens ?? 0).toLocaleString("en-US")}, answer ${(run.completionTokens ?? 0).toLocaleString("en-US")})`}
+              </li>
+              <li>Number: {run.id}</li>
+              {run.errorMessage && <li>Error: {run.errorMessage}</li>}
+              {canSave && (
+                <li>
+                  <a href={`/api/ai/output/${run.id}/json`}>Save as a data file</a>
+                </li>
+              )}
+            </ul>
+          </details>
+        </WorkCard>
+        {toolCalls.length > 0 && (
+          <WorkCard title="Looked at" count={toolCalls.length}>
+            <ul className="chat-asks">
               {toolCalls.map((c) => (
-                <li key={c.id} className="p-4">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <HandoffBadge tone={STATUS_TONES[c.status] ?? "soft"}>
-                      {humanize(c.status)}
-                    </HandoffBadge>
-                    <span className="text-sm text-ink font-medium">
-                      {c.toolName}
-                    </span>
-                    <span className="text-[11px] text-ink-tertiary tabular-nums">
-                      {c.createdAt.slice(11, 19)}
-                    </span>
-                  </div>
-                  {c.errorMessage && (
-                    <p className="text-xs text-danger mt-1.5">
-                      {c.errorMessage}
-                    </p>
-                  )}
-                  {c.inputJson != null && (
-                    <DataView value={c.inputJson} />
+                <li key={c.id}>
+                  <b>{LOOKED[c.toolName] ?? "Something else"}</b>
+                  {c.status !== "success" && <StateDot tone={ended(c.status).tone}>{c.status === "blocked" ? "Not allowed, saw nothing" : "Did not open"}</StateDot>}
+                  {c.inputJson != null && Object.keys(c.inputJson as object).length > 0 && (
+                    <small>
+                      <DataView value={c.inputJson} />
+                    </small>
                   )}
                 </li>
               ))}
             </ul>
-          </div>
+          </WorkCard>
         )}
       </div>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  value,
-  children,
-}: {
-  label: string;
-  value?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-widest text-ink-tertiary">
-        {label}
-      </div>
-      <div className="mt-1">{children ?? <span>{value}</span>}</div>
-    </div>
-  );
-}
-
-function CodeBlock({ label, body }: { label: string; body: string }) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-widest text-ink-tertiary mb-1.5">
-        {label}
-      </div>
-      <pre className="text-xs bg-muted/30 rounded-sm p-3 overflow-x-auto whitespace-pre-wrap break-words text-ink-secondary">
-        {body}
-      </pre>
     </div>
   );
 }

@@ -1,96 +1,72 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import * as React from "react";
+import { ActButton } from "@/components/finance/finance-form";
 import { validateGuestRequestAttachmentBucketAction } from "@/features/guest-ai-concierge/storage-bucket-actions";
 import { runMetadataStripPendingAction } from "@/features/guest-ai-concierge/metadata-strip-actions";
 import { runAttachmentCleanupAction } from "@/features/guest-ai-concierge/attachment-cleanup-actions";
 
-export function ValidateBucketButton() {
-  const [isPending, startTransition] = useTransition();
-  const [message, setMessage] = useState<string | null>(null);
+type Said = { ok: true; said: string } | { ok: false; error: string };
+
+function Press({ label, busyLabel, act }: { label: string; busyLabel: string; act: () => Promise<Said> }) {
+  const [said, setSaid] = React.useState<string | null>(null);
   return (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        disabled={isPending}
-        onClick={() => {
-          setMessage(null);
-          startTransition(async () => {
-            const out = await validateGuestRequestAttachmentBucketAction();
-            if (out.ok) {
-              setMessage(
-                `Bucket: ${out.health.bucketExists}, private: ${out.health.bucketPrivate}, signed upload: ${out.health.signedUploadWorks}.`,
-              );
-            } else {
-              setMessage(out.error);
-            }
-          });
+    <>
+      <ActButton
+        label={label}
+        busyLabel={busyLabel}
+        className="btn btn-ghost"
+        act={async () => {
+          setSaid(null);
+          const res = await act();
+          if (res.ok) setSaid(res.said);
+          return res;
         }}
-        className="h-9 px-4 rounded-full bg-accent text-ink-inverse text-xs font-medium hover:bg-accent/90 disabled:opacity-50"
-      >
-        {isPending ? "Checking…" : "Validate bucket"}
-      </button>
-      {message && <span className="text-[11px] text-ink-tertiary">{message}</span>}
-    </div>
+      />
+      {said && <span role="status">{said}</span>}
+    </>
+  );
+}
+
+const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
+
+export function ValidateBucketButton() {
+  return (
+    <Press
+      label="Check now"
+      busyLabel="Checking…"
+      act={async () => {
+        const out = await validateGuestRequestAttachmentBucketAction();
+        return out.ok ? { ok: true, said: "Checked just now." } : out;
+      }}
+    />
   );
 }
 
 export function StripPendingButton() {
-  const [isPending, startTransition] = useTransition();
-  const [message, setMessage] = useState<string | null>(null);
   return (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        disabled={isPending}
-        onClick={() => {
-          setMessage(null);
-          startTransition(async () => {
-            const out = await runMetadataStripPendingAction();
-            if (out.ok) {
-              setMessage(
-                `Scanned ${out.scanned} · stripped ${out.succeeded} · failed ${out.failed} · warnings ${out.warnings}.`,
-              );
-            } else {
-              setMessage(out.error);
-            }
-          });
-        }}
-        className="h-9 px-4 rounded-full border border-line-soft hover:border-line-strong text-xs"
-      >
-        {isPending ? "Stripping…" : "Strip pending metadata"}
-      </button>
-      {message && <span className="text-[11px] text-ink-tertiary">{message}</span>}
-    </div>
+    <Press
+      label="Check waiting files"
+      busyLabel="Checking…"
+      act={async () => {
+        const out = await runMetadataStripPendingAction();
+        if (!out.ok) return out;
+        return { ok: true, said: out.scanned === 0 ? "Nothing is waiting." : `${files(out.succeeded)} ready${out.failed ? `, ${files(out.failed)} did not pass` : ""}.` };
+      }}
+    />
   );
 }
 
 export function CleanupStaleButton() {
-  const [isPending, startTransition] = useTransition();
-  const [message, setMessage] = useState<string | null>(null);
   return (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        disabled={isPending}
-        onClick={() => {
-          setMessage(null);
-          startTransition(async () => {
-            const out = await runAttachmentCleanupAction();
-            if (out.ok) {
-              setMessage(
-                `Scanned ${out.outcome.scanned} · deleted ${out.outcome.deleted} · failed ${out.outcome.failed}.`,
-              );
-            } else {
-              setMessage(out.error);
-            }
-          });
-        }}
-        className="h-9 px-4 rounded-full border border-line-soft hover:border-line-strong text-xs"
-      >
-        {isPending ? "Cleaning…" : "Cleanup stale pending"}
-      </button>
-      {message && <span className="text-[11px] text-ink-tertiary">{message}</span>}
-    </div>
+    <Press
+      label="Remove unfinished uploads"
+      busyLabel="Removing…"
+      act={async () => {
+        const out = await runAttachmentCleanupAction();
+        if (!out.ok) return out;
+        return { ok: true, said: out.outcome.scanned === 0 ? "Nothing to remove." : `${files(out.outcome.deleted)} removed.` };
+      }}
+    />
   );
 }

@@ -89,7 +89,7 @@ export function AutomationBuilder({ options, value }: { options: BuilderOptions;
 
   return (
     <form
-      className="flex flex-col gap-4 max-w-[720px]"
+      className="sheet-form recipe"
       // Submitting by hand keeps what was typed when the answer is an error.
       onSubmit={(e) => {
         e.preventDefault();
@@ -98,12 +98,12 @@ export function AutomationBuilder({ options, value }: { options: BuilderOptions;
       }}
     >
       {value && <input type="hidden" name="id" value={value.id} />}
-      <div className="card px-4 py-4 flex flex-col gap-3">
+      <div className="work-card">
         <Label text="Name">
-          <Input name="name" required maxLength={120} defaultValue={value?.name} className="min-h-11" />
+          <Input name="name" required maxLength={120} defaultValue={value?.name} />
         </Label>
         <Label text="When this happens">
-          <Select name="event" value={event} onChange={(e) => setEvent(e.target.value as AutomationEvent)} className="min-h-11">
+          <Select name="event" value={event} onChange={(e) => setEvent(e.target.value as AutomationEvent)}>
             {AUTOMATION_EVENTS.map((e) => (
               <option key={e} value={e}>
                 {EVENT_LABEL[e]}
@@ -113,21 +113,21 @@ export function AutomationBuilder({ options, value }: { options: BuilderOptions;
         </Label>
       </div>
 
-      <div className="card px-4 py-4 flex flex-col gap-3">
-        <h2 className="text-sm font-medium">Wait</h2>
+      <div className="work-card">
+        <h2>Wait</h2>
         <Label text="How to time it">
-          <Select name="delayMode" value={mode} onChange={(e) => setMode(e.target.value)} className="min-h-11">
+          <Select name="delayMode" value={mode} onChange={(e) => setMode(e.target.value)}>
             <option value="offset">So long before or after</option>
             <option value="clock">At a time of day</option>
           </Select>
         </Label>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <Label text={mode === "clock" ? "Days" : "How long (0 = right away)"}>
-            <Input name="value" type="number" min={0} defaultValue={d.value} className="min-h-11" />
+          <Label text={mode === "clock" ? "Days" : "How long, 0 means right away"}>
+            <Input name="value" type="number" min={0} defaultValue={d.value} />
           </Label>
           {mode === "offset" && (
             <Label text="Unit">
-              <Select name="unit" defaultValue={d.unit} className="min-h-11">
+              <Select name="unit" defaultValue={d.unit}>
                 <option value="minutes">minutes</option>
                 <option value="hours">hours</option>
                 <option value="days">days</option>
@@ -135,34 +135,35 @@ export function AutomationBuilder({ options, value }: { options: BuilderOptions;
             </Label>
           )}
           <Label text="Before or after">
-            <Select key={String(isDatedEvent(event))} name="direction" defaultValue={isDatedEvent(event) ? d.direction : "after"} className="min-h-11">
+            <Select key={String(isDatedEvent(event))} name="direction" defaultValue={isDatedEvent(event) ? d.direction : "after"}>
               {isDatedEvent(event) && <option value="before">before</option>}
               <option value="after">after</option>
             </Select>
           </Label>
           {mode === "clock" && (
             <Label text="Bali time">
-              <Input name="time" type="time" defaultValue={d.time} className="min-h-11" />
+              <Input name="time" type="time" defaultValue={d.time} />
             </Label>
           )}
         </div>
-        <p className="text-xs text-ink-3">Check-in and check-out use the villa&apos;s times, then your turnover policy, then 14:00 and 11:00.</p>
+        <p className="case-none">Check-in and check-out use the villa&apos;s times, then your turnover policy, then 14:00 and 11:00.</p>
       </div>
 
-      <div className="card px-4 py-4 flex flex-col gap-3">
-        <h2 className="text-sm font-medium">Only if (leave empty for every booking)</h2>
+      <div className="work-card">
+        <h2>Only for these bookings</h2>
+        <p className="case-none">Leave it empty for every booking.</p>
         <Checks legend="Villas" name="villaIds" chosen={value?.conditions.villaIds} items={options.villas.map((v) => ({ value: v.id, label: v.name }))} />
         <Checks legend="Booked through" name="channels" chosen={value?.conditions.channels} items={options.channels.map((c) => ({ value: c.key, label: c.name }))} />
         <Checks legend="Guest's language" name="languages" chosen={value?.conditions.languages} items={options.languages.map((l) => ({ value: l, label: l }))} />
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           <Label text="Nights, at least">
-            <Input name="minNights" type="number" min={1} defaultValue={value?.conditions.minNights} className="min-h-11" />
+            <Input name="minNights" type="number" min={1} defaultValue={value?.conditions.minNights} />
           </Label>
           <Label text="Nights, at most">
-            <Input name="maxNights" type="number" min={1} defaultValue={value?.conditions.maxNights} className="min-h-11" />
+            <Input name="maxNights" type="number" min={1} defaultValue={value?.conditions.maxNights} />
           </Label>
           <Label text="Guest">
-            <Select name="guest" defaultValue={value?.conditions.guest ?? "any"} className="min-h-11">
+            <Select name="guest" defaultValue={value?.conditions.guest ?? "any"}>
               <option value="any">any guest</option>
               <option value="new">first stay</option>
               <option value="returning">returning</option>
@@ -172,9 +173,9 @@ export function AutomationBuilder({ options, value }: { options: BuilderOptions;
         </div>
       </div>
 
-      <div className="card px-4 py-4 flex flex-col gap-3">
+      <div className="work-card">
         <Label text="Then">
-          <Select name="action" value={action} onChange={(e) => setAction(e.target.value as ActionType)} className="min-h-11">
+          <Select name="action" value={action} onChange={(e) => setAction(e.target.value as ActionType)}>
             <option value="send_message">Send the guest a message</option>
             <option value="create_task">Create a task</option>
             <option value="notify_team">Tell the team</option>
@@ -184,7 +185,7 @@ export function AutomationBuilder({ options, value }: { options: BuilderOptions;
           <>
             {options.templates.length > 0 && (
               <Label text="Saved template">
-                <Select name="templateId" value={template} onChange={(e) => setTemplate(e.target.value)} className="min-h-11">
+                <Select name="templateId" value={template} onChange={(e) => setTemplate(e.target.value)}>
                   <option value="">Write the text here</option>
                   {options.templates.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -200,21 +201,21 @@ export function AutomationBuilder({ options, value }: { options: BuilderOptions;
               </Label>
             )}
             <Label text="Does it ask for a time?">
-              <Select name="asks" defaultValue={value?.config.asks ?? ""} className="min-h-11">
+              <Select name="asks" defaultValue={value?.config.asks ?? ""}>
                 <option value="">No</option>
                 <option value="arrival">Yes, when the guest arrives</option>
                 <option value="departure">Yes, when the guest leaves</option>
               </Select>
             </Label>
-            <p className="text-xs text-ink-3">
+            <p className="case-none">
               A question about a time goes out in the guest&apos;s language, is skipped when the time is known, and the answer appears next to the booking.
             </p>
-            <p className="text-xs text-ink-3">Sent in the guest&apos;s existing conversation. Codes and passwords are not allowed.</p>
+            <p className="case-none">Sent in the guest&apos;s existing conversation. Codes and passwords are not allowed.</p>
           </>
         )}
         {action !== "send_message" && (
           <Label text={action === "create_task" ? "Task title" : "Title"}>
-            <Input name="title" maxLength={200} defaultValue={value?.config.title} className="min-h-11" />
+            <Input name="title" maxLength={200} defaultValue={value?.config.title} />
           </Label>
         )}
         {action === "notify_team" && (
@@ -222,30 +223,30 @@ export function AutomationBuilder({ options, value }: { options: BuilderOptions;
             <Label text="Details">
               <Textarea name="body" rows={3} maxLength={1000} defaultValue={value?.config.body} />
             </Label>
-            <p className="text-xs text-ink-3">Goes to operations and property managers as an in-app notification.</p>
+            <p className="case-none">Goes to operations and property managers as an in-app notification.</p>
           </>
         )}
         {action === "create_task" && (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Label text="Type">
-              <Select name="category" defaultValue={value?.config.category ?? "housekeeping"} className="min-h-11">
-                <option value="housekeeping">housekeeping</option>
-                <option value="inspection">inspection</option>
-                <option value="maintenance">maintenance</option>
-                <option value="guest_request">guest request</option>
-                <option value="admin">admin</option>
+              <Select name="category" defaultValue={value?.config.category ?? "housekeeping"}>
+                <option value="housekeeping">Cleaning</option>
+                <option value="inspection">Check</option>
+                <option value="maintenance">Repair</option>
+                <option value="guest_request">Guest's request</option>
+                <option value="admin">Office</option>
               </Select>
             </Label>
             <Label text="Priority">
-              <Select name="priority" defaultValue={value?.config.priority ?? "normal"} className="min-h-11">
-                <option value="low">low</option>
-                <option value="normal">normal</option>
-                <option value="high">high</option>
-                <option value="urgent">urgent</option>
+              <Select name="priority" defaultValue={value?.config.priority ?? "normal"}>
+                <option value="low">Can wait</option>
+                <option value="normal">Usual</option>
+                <option value="high">Important</option>
+                <option value="urgent">Urgent</option>
               </Select>
             </Label>
             <Label text="Assign to">
-              <Select name="assigneeId" defaultValue={value?.config.assigneeId ?? ""} className="min-h-11">
+              <Select name="assigneeId" defaultValue={value?.config.assigneeId ?? ""}>
                 <option value="">nobody yet</option>
                 {options.staff.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -256,7 +257,7 @@ export function AutomationBuilder({ options, value }: { options: BuilderOptions;
             </Label>
           </div>
         )}
-        <p className="text-xs text-ink-3 break-words">
+        <p className="case-none">
           Words we fill in from the booking: {Object.keys(PLACEHOLDERS).map((k) => `{${k}}`).join("  ")}
         </p>
       </div>
@@ -267,10 +268,9 @@ export function AutomationBuilder({ options, value }: { options: BuilderOptions;
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={pending} className="btn btn-accent min-h-11">
+        <button type="submit" disabled={pending} className="btn btn-primary">
           {pending ? "Saving…" : "Save draft and preview"}
         </button>
-        <span className="text-xs text-ink-3">Nothing is sent until you switch it on from the preview.</span>
       </div>
     </form>
   );
