@@ -42,6 +42,8 @@ const expenses = sql`
   left join payroll_runs pr on pr.id = e.payroll_run_id`;
 const expenseOrg = sql`coalesce(pv.organization_id, pp.organization_id, pr.organization_id)`;
 const ours = sql`e.status = 'posted' and e.cost_bearer = 'management'`;
+/** What owners paid through an issued service charge is not our cost. */
+const carried = sql`(e.amount_minor - coalesce((select sum(x.charged_minor) from service_charge_run_expenses x join service_charge_runs r on r.id = x.run_id and r.cancelled_at is null where x.expense_line_id = e.id), 0))`;
 const cleaned = sql`e.status = 'posted' and e.import_key like 'pool:clean:%'`;
 
 export async function ourProfit(organizationId: string, month: string): Promise<OurProfit> {
@@ -62,10 +64,10 @@ export async function ourProfit(organizationId: string, month: string): Promise<
        where ${expenseOrg} = ${organizationId}::uuid and ${cleaned} and e.currency = 'IDR' and e.expense_date >= ${start}::date and e.expense_date < ${end}::date`),
     db.execute(sql`
       select e.payroll_run_id is not null as salary, coalesce(st.full_name, e.expense_type) as label, coalesce(st.role_label, '') as role,
-             sum(e.amount_minor)::text as amount, count(*)::int as n
+             sum(${carried})::text as amount, count(*)::int as n
         from ${expenses} left join staff st on st.id = e.staff_id
        where ${expenseOrg} = ${organizationId}::uuid and ${ours} and e.currency = 'IDR' and e.expense_date >= ${start}::date and e.expense_date < ${end}::date
-       group by 1, 2, 3 order by sum(e.amount_minor) desc`),
+       group by 1, 2, 3 having sum(${carried}) <> 0 order by sum(${carried}) desc`),
     db.execute(sql`
       select ((select count(*) from ${expenses} where ${expenseOrg} = ${organizationId}::uuid and ${ours} and e.currency <> 'IDR' and e.expense_date >= ${start}::date and e.expense_date < ${end}::date)
             + (select count(*) from owner_statements s where s.organization_id = ${organizationId}::uuid and s.period_month = ${start}::date and s.currency <> 'IDR' and ${live}))::int as n`),
@@ -74,7 +76,7 @@ export async function ourProfit(organizationId: string, month: string): Promise<
         select s.period_month::date as m, s.management_fee_minor as earned, 0::bigint as spent from owner_statements s
          where s.organization_id = ${organizationId}::uuid and s.currency = 'IDR' and ${live} and s.period_month >= ${from}::date and s.period_month < ${end}::date
         union all
-        select date_trunc('month', e.expense_date)::date, case when e.cost_bearer = 'management' then 0 else e.amount_minor end, case when e.cost_bearer = 'management' then e.amount_minor else 0 end
+        select date_trunc('month', e.expense_date)::date, case when e.cost_bearer = 'management' then 0 else e.amount_minor end, case when e.cost_bearer = 'management' then ${carried} else 0 end
           from ${expenses}
          where ${expenseOrg} = ${organizationId}::uuid and ((${ours}) or (${cleaned})) and e.currency = 'IDR' and e.expense_date >= ${from}::date and e.expense_date < ${end}::date
       ) x group by 1`),

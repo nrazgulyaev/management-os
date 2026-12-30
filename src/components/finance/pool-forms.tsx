@@ -28,11 +28,11 @@ interface Terms {
   cleaningsPerWeek: string;
   extraCleaning: string;
 }
-function TermRows({ v, set }: { v: Terms; set: (part: Partial<Terms>) => void }) {
+function TermRows({ v, set, fixed }: { v: Terms; set: (part: Partial<Terms>) => void; fixed?: boolean }) {
   return (
     <>
-      <Row label="Cleanings a week for each villa" hint="Already paid for in the Service Charge.">
-        <input value={v.cleaningsPerWeek} inputMode="decimal" onChange={(e) => set({ cleaningsPerWeek: e.target.value })} required />
+      <Row label="Cleanings a week for each villa" hint={fixed ? "Set in the service charge of the complex." : "If the complex bills a service charge, the number set there is used."}>
+        <input value={v.cleaningsPerWeek} inputMode="decimal" disabled={fixed} onChange={(e) => set({ cleaningsPerWeek: e.target.value })} required />
       </Row>
       <Row label="Price of one cleaning above that, IDR" hint="Split between the pool every month. Leave empty to charge nothing.">
         <input value={v.extraCleaning} inputMode="numeric" placeholder="250,000" onChange={(e) => set({ extraCleaning: e.target.value })} />
@@ -80,7 +80,7 @@ export function CreatePoolButton({ label, className, villas, busy, today, start 
   );
 }
 
-export function EditPoolButton({ poolId, terms }: { poolId: string; terms: Terms }) {
+export function EditPoolButton({ poolId, terms, normInCharge }: { poolId: string; terms: Terms; normInCharge: boolean }) {
   return (
     <FormButton label="Edit" className="btn btn-ghost" title={terms.name} description="A new price or norm applies to months that have no approved statement yet." submit="Save" initial={terms} save={(v) => editPoolAction({ poolId, ...v })}>
       {(v, set) => (
@@ -88,7 +88,7 @@ export function EditPoolButton({ poolId, terms }: { poolId: string; terms: Terms
           <Row label="Name" wide>
             <input value={v.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} required />
           </Row>
-          <TermRows v={v} set={set} />
+          <TermRows v={v} set={set} fixed={normInCharge} />
         </>
       )}
     </FormButton>

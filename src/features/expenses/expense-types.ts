@@ -14,6 +14,8 @@ export const EXPENSE_TYPES: Record<string, string> = {
   pest_control: "Pest control",
   maintenance: "Maintenance",
   repair: "Repairs",
+  damage: "Damage",
+  extra_service: "Services for the owner",
   capex: "Large purchases",
   renovation: "Renovation",
   linen_replacement: "New linen",

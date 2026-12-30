@@ -35,6 +35,7 @@ import { getStatementSettings } from "./statement-settings";
 import { resolveOwnerCommissionAsOf } from "@/features/owners/commission-rates";
 import { ownerPaysTax, ownerRules } from "@/features/owner-taxes/queries";
 import { rulesOf, taxOf } from "@/features/owner-taxes/pure";
+import { billedLines, inCurrency, notInServiceCharge } from "@/features/service-charge/statement";
 import { equalPart, feeBaseMinor, isOwningCost, membersOn, poolOn } from "@/features/villa-pools/pure";
 import { memberships, postPoolExtras } from "@/features/villa-pools/queries";
 import { requireOrgId } from "@/features/auth/require-org";
@@ -375,6 +376,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             gte(expenseLines.expenseDate, periodStart),
             lte(expenseLines.expenseDate, upTo),
             eq(expenseLines.ownerChargeable, true),
+            notInServiceCharge(),
           ),
         )
     : [];
@@ -392,6 +394,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
             lte(expenseLines.expenseDate, upTo),
             eq(expenseLines.allocationScope, "project_pool"),
             eq(expenseLines.ownerChargeable, true),
+            notInServiceCharge(),
           ),
         )
     : [];
@@ -793,6 +796,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
              AND el.status = 'posted'
              AND el.owner_chargeable = true
              AND el.cost_bearer IN ('owner','shared_pool')
+             AND ${notInServiceCharge(sql`el.id`)}
              AND date_trunc('month', el.expense_date)::date = ${periodMonth}::date
              AND el.expense_date <= ${upTo}::date
            ORDER BY el.expense_date ASC
@@ -867,6 +871,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
                AND el.owner_chargeable = true
                AND el.allocation_scope = 'project_pool'
                AND el.cost_bearer = 'shared_pool'
+               AND ${notInServiceCharge(sql`el.id`)}
                AND date_trunc('month', el.expense_date)::date = ${periodMonth}::date
                AND el.expense_date <= ${upTo}::date
              ORDER BY el.expense_date ASC
@@ -1321,6 +1326,27 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
     });
   }
 
+  // Service charge (migration 0285): the issued bill of each villa. The owner pays it
+  // whether the villa is rented or not, so it comes after our fee and the owner's taxes
+  // and lowers neither of their bases.
+  for (const l of await billedLines(db, input.organizationId, villaIds, periodStart, upTo)) {
+    const inStatement = inCurrency(l.amountMinor, l.currency, currency, fxUsdToIdr);
+    if (inStatement === null) return { ok: false, reason: "service_charge_currency" };
+    const amount = applyVillaShare(inStatement, l.villaId);
+    if (amount === 0n) continue;
+    totalExpensesMinor += amount;
+    pushLine({
+      line_type: "expense",
+      source_table: "service_charge_bills",
+      source_id: l.billId,
+      category: l.category,
+      description: l.description,
+      amount_minor: -amount,
+      currency,
+      owner_visible: true,
+    });
+  }
+
   // MONEY-CORRECTNESS — canonical ledger net (mirrors statement-generation.ts):
   // deductions are stored as positive magnitudes and SUBTRACTED. The prior code
   // SUMMED them, adding positive expenses/fees/taxes to the payout → overpaying
@@ -1600,7 +1626,7 @@ export async function generateOwnerStatement(input: GenerateInput): Promise<Gene
 
 /**
  * Whose statement a month needs: an owner of a villa with a stay that began in it, or
- * with costs the owner pays. A villa nobody rented still has bills, and without a
+ * with costs the owner pays, or with a service charge bill. A villa nobody rented still has bills, and without a
  * statement they would never reach the owner's balance.
  */
 export async function listStatementTargets(
@@ -1625,6 +1651,8 @@ export async function listStatementTargets(
                                  OR (e.project_id = v.project_id AND e.allocation_scope = 'project_pool' AND e.cost_bearer = 'shared_pool'))
                             AND e.status = 'posted' AND e.owner_chargeable
                             AND date_trunc('month', e.expense_date)::date = ${periodMonth}::date)
+              OR EXISTS (SELECT 1 FROM service_charge_bills c JOIN service_charge_runs r ON r.id = c.run_id
+                          WHERE c.villa_id = v.id AND r.cancelled_at IS NULL AND r.month = ${periodMonth}::date)
               -- a stay in another villa of its pool, or a cost of the pool, while it was a member
               OR EXISTS (SELECT 1 FROM villa_pool_members me
                           WHERE me.villa_id = v.id

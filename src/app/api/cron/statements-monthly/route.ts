@@ -1,3 +1,4 @@
+import { villasAwaitingBill } from "@/features/service-charge/statement";
 import { NextResponse, type NextRequest } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { sql } from "drizzle-orm";
@@ -95,6 +96,7 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
       const periodId = await resolveOrCreatePeriod(db, org.id, periodMonth);
       await postPoolExtras(db, org.id, periodMonth);
       const rows = await listStatementTargets(db, org.id, periodMonth);
+      const awaitingBill = await villasAwaitingBill(db, org.id, periodMonth);
       const result: RunResult = {
         organizationId: org.id,
         organizationName: org.name,
@@ -117,7 +119,7 @@ async function runOnce(periodMonth: string): Promise<RunResult[]> {
           result.generated++;
 
           // EMAIL-1-CRON: optional auto-approve + auto-send.
-          if (shouldAutoApprove()) {
+          if (shouldAutoApprove() && !awaitingBill.has(t.villa_id)) {
             await db
               .update(ownerStatements)
               .set({

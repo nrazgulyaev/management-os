@@ -198,7 +198,7 @@ export default async function PoolsPage({ searchParams }: { searchParams: Promis
                     </p>
                     {canEdit && (
                       <div className="acts">
-                        <EditPoolButton poolId={p.id} terms={{ name: p.name, cleaningsPerWeek: String(p.cleaningsPerWeek), extraCleaning: p.extraCleaningMinor === null ? "" : (p.extraCleaningMinor / 100n).toString() }} />
+                        <EditPoolButton poolId={p.id} normInCharge={p.normInCharge} terms={{ name: p.name, cleaningsPerWeek: String(p.cleaningsPerWeek), extraCleaning: p.extraCleaningMinor === null ? "" : (p.extraCleaningMinor / 100n).toString() }} />
                         <PoolVillasButton poolId={p.id} name={p.name} villas={villas.filter((v) => v.projectId === p.projectId)} busy={busy(p.id)} current={inPools.filter((m) => m.poolId === p.id).map((m) => m.villaId)} today={today} />
                       </div>
                     )}
