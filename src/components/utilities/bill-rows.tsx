@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { StateDot } from "@/components/dashboard/work-page";
-import { billSaid, isOpenBill, kindName } from "@/features/utilities/words";
+import { billSaid, isOpenBill, kindName, type Bearer } from "@/features/utilities/words";
 import { formatMoneyMinor } from "@/lib/money";
 import { baliDate, stayDay } from "@/lib/stay-dates";
 import { CancelBillButton, PayBillButton } from "./bill-forms";
@@ -10,7 +10,7 @@ export interface BillRow {
   utilityAccountId: string;
   utilityType: string | null;
   place: string;
-  shared: boolean;
+  bearer: Bearer;
   dueDate: string;
   amountMinor: number | null;
   currency: string;
@@ -46,7 +46,7 @@ export function BillRows({ bills, today, canPay, canWrite, own = false }: { bill
             <StateDot tone={state.tone}>{state.label}</StateDot>
             {open && (canPay || canWrite) && (
               <div className="row-acts">
-                {canPay && <PayBillButton id={b.id} amountMinor={b.amountMinor} currency={b.currency} today={today} shared={b.shared} />}
+                {canPay && <PayBillButton id={b.id} amountMinor={b.amountMinor} currency={b.currency} today={today} bearer={b.bearer} />}
                 {canWrite && <CancelBillButton id={b.id} />}
               </div>
             )}

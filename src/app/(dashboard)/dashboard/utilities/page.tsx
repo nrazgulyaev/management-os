@@ -19,7 +19,7 @@ export default async function UtilitiesHub() {
   const { accounts, photos, today } = result.value[0] ?? { accounts: [] as AccountNow[], photos: {}, today: baliDate() };
   const me = await getCurrentUserContext();
   const bills = accounts
-    .flatMap((a) => a.bills.filter(isOpenBill).map((b) => ({ ...b, utilityType: a.utilityType, place: a.place, shared: !a.villaId, paidAt: null, notes: null, inExpenses: false })))
+    .flatMap((a) => a.bills.filter(isOpenBill).map((b) => ({ ...b, utilityType: a.utilityType, place: a.place, bearer: a.bearer, paidAt: null, notes: null, inExpenses: false })))
     .sort((x, y) => x.dueDate.localeCompare(y.dueDate));
   const late = bills.filter((b) => billSaid(b, today).label === "Late").length;
   const troubled = accounts.filter((a) => accountTrouble(a)).sort((x, y) => accountTrouble(x)!.rank - accountTrouble(y)!.rank);

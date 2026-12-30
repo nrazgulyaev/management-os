@@ -190,6 +190,8 @@ export const utilityAccounts = pgTable(
     providerName: text("provider_name"),
     accountNumber: text("account_number"),
     tokenMeter: boolean("token_meter").notNull().default(false),
+    /** Only matters without a villa: common areas are the owners' cost, the office is ours. */
+    serves: text("serves").$type<"common" | "office">().notNull().default("common"),
     billingCycleDay: integer("billing_cycle_day"),
     currency: text("currency").notNull().default("IDR"),
     averageMonthlyCostMinor: bigint("average_monthly_cost_minor", {

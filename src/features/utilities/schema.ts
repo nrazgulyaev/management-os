@@ -23,6 +23,7 @@ export const createUtilityAccountSchema = z.object({
   providerName: z.string().max(160).optional().nullable(),
   accountNumber: z.string().max(80).optional().nullable(),
   tokenMeter: z.boolean().optional().default(false),
+  serves: z.enum(["common", "office"]).optional(),
   billingCycleDay: z.number().int().min(1).max(31).optional().nullable(),
   currency: z.string().length(3).default("IDR"),
   averageMonthlyCostMinor: z.number().int().nonnegative().optional().nullable(),

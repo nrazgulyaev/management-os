@@ -23,6 +23,7 @@ export function UtilityAccountForm({ account, villas = [], projects = [], onSucc
   const [prepaid, setPrepaid] = React.useState(account?.tokenMeter ?? false);
   const [currency, setCurrency] = React.useState(account?.currency ?? "IDR");
   const [kind, id] = place.split(":");
+  const shared = account ? !account.villaId && Boolean(account.projectId) : kind === "project";
   const where: Record<string, string> = account ? { id: account.id } : { villaId: kind === "villa" ? id! : "", projectId: kind === "project" ? id! : "" };
   return (
     <Sheet
@@ -55,6 +56,14 @@ export function UtilityAccountForm({ account, villas = [], projects = [], onSucc
                 </option>
               ))}
             </optgroup>
+          </select>
+        </Field>
+      )}
+      {shared && (
+        <Field label="Who uses it" required>
+          <select name="serves" defaultValue={account?.serves ?? "common"} className={selectCls}>
+            <option value="common">Common areas, the owners share the bills</option>
+            <option value="office">Our office, our company pays the bills</option>
           </select>
         </Field>
       )}

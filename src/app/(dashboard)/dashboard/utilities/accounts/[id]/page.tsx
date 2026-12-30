@@ -65,7 +65,7 @@ export default async function UtilityAccountPage({ params }: { params: Promise<{
   const left = readings.find((r) => r.balanceMinor !== null && r.readingType !== "bill_amount") ?? null;
   const level = classifyUtilityBalance(left?.balanceMinor ?? null, account);
 
-  const bills = reminders.map((b) => ({ ...b, place, shared: !account.villaId, inExpenses: Boolean(b.linkedExpenseLineId) }));
+  const bills = reminders.map((b) => ({ ...b, place, inExpenses: Boolean(b.linkedExpenseLineId) }));
   const toPay = bills.filter(isOpenBill).sort((x, y) => x.dueDate.localeCompare(y.dueDate));
   const done = bills.filter((b) => !isOpenBill(b));
   const late = toPay.filter((b) => billSaid(b, today).label === "Late").length;
@@ -164,7 +164,7 @@ export default async function UtilityAccountPage({ params }: { params: Promise<{
           <section>
             <h2>{account.villaId ? "Villa" : "Shared by"}</h2>
             <b>{account.villaId ? <Link href={`/dashboard/villas/${account.villaId}`}>{place}</Link> : place}</b>
-            {!account.villaId && <p>Its bills are expenses of the company, not of one villa.</p>}
+            {!account.villaId && <p>{`${account.serves === "office" ? "For our office. " : account.projectId ? "For the common areas. " : ""}${account.bearer === "shared" ? "The owners share its bills through the service charge." : "Our company pays its bills."}`}</p>}
           </section>
           <section>
             <h2>Company</h2>

@@ -15,6 +15,7 @@ import { recordAuditEvent } from "@/features/audit/services";
 import { getCurrentAppUser } from "@/features/auth/current-user";
 import { requirePermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
+import { bearerColumns } from "@/features/expenses/expense-types";
 import {
   classifyUtilityBalance,
   balanceLevelToRiskType,
@@ -30,7 +31,8 @@ import {
 import type { ActionResult } from "@/features/projects/actions";
 import { formatMoneyMinor } from "@/lib/money";
 import { baliDate } from "@/lib/stay-dates";
-import { kindName } from "./words";
+import { officeInCharge } from "./services";
+import { billBearer, expenseTypeOf, kindName } from "./words";
 
 const seen = () => revalidatePath("/dashboard/utilities", "layout");
 
@@ -46,6 +48,7 @@ function parseAccountForm(form: FormData) {
     utilityType: raw.utilityType,
     providerName: raw.providerName || null,
     accountNumber: raw.accountNumber || null,
+    serves: raw.serves || undefined,
     tokenMeter: raw.tokenMeter === "on" || raw.tokenMeter === "true",
     billingCycleDay: raw.billingCycleDay ? Number(raw.billingCycleDay) : null,
     currency: raw.currency || "IDR",
@@ -105,7 +108,7 @@ export async function createUtilityAccountAction(
 
   const [row] = await db
     .insert(utilityAccounts)
-    .values({ organizationId, ...place, ...accountFields(parsed.data) })
+    .values({ organizationId, ...place, ...accountFields(parsed.data), serves: place.villaId ? "common" : (parsed.data.serves ?? "common") })
     .returning({ id: utilityAccounts.id });
 
   await recordAuditEvent({
@@ -135,9 +138,9 @@ export async function updateUtilityAccountAction(_prev: ActionResult | null, for
   const mine = and(eq(utilityAccounts.id, parsed.data.id), eq(utilityAccounts.organizationId, organizationId));
   const [before] = await db.select().from(utilityAccounts).where(mine).limit(1);
   if (!before) return { ok: false, error: "This account is not in your company." };
-  const after = accountFields(parsed.data);
+  const after = { ...accountFields(parsed.data), serves: before.villaId ? before.serves : (parsed.data.serves ?? before.serves) };
   await db.update(utilityAccounts).set({ ...after, updatedAt: new Date() }).where(mine);
-  await recordAuditEvent({ actorUserId: me?.id ?? null, action: "utilities.account.update", entityType: "utility_account", entityId: before.id, before: { utilityType: before.utilityType, accountNumber: before.accountNumber, tokenMeter: before.tokenMeter }, after: { utilityType: after.utilityType, accountNumber: after.accountNumber, tokenMeter: after.tokenMeter } });
+  await recordAuditEvent({ actorUserId: me?.id ?? null, action: "utilities.account.update", entityType: "utility_account", entityId: before.id, before: { utilityType: before.utilityType, serves: before.serves, accountNumber: before.accountNumber, tokenMeter: before.tokenMeter }, after: { utilityType: after.utilityType, serves: after.serves, accountNumber: after.accountNumber, tokenMeter: after.tokenMeter } });
   seen();
   return { ok: true };
 }
@@ -413,6 +416,8 @@ export async function markUtilityPaymentPaidAction(
     .where(and(eq(utilityAccounts.id, reminder.utilityAccountId), eq(utilityAccounts.organizationId, organizationId)))
     .limit(1);
 
+  const bearer = account ? billBearer(account, (await officeInCharge(organizationId)).has(`${account.projectId}:${account.utilityType}`)) : "company";
+
   // First the bill is taken, then the expense is written, together: two quick
   // presses must not leave two expenses.
   const pay = (withExpense: boolean) =>
@@ -430,14 +435,12 @@ export async function markUtilityPaymentPaidAction(
           villaId: account.villaId,
           projectId: account.projectId,
           bookingId: null,
-          expenseType: "utility_payment",
+          expenseType: expenseTypeOf(account.utilityType),
           description: [kindName(account.utilityType), account.providerName, account.accountNumber].filter(Boolean).join(", "),
           amountMinor: BigInt(amountMinor),
           currency: reminder.currency,
           expenseDate: paidOn,
-          // A shared account has no villa to charge: the company pays it, and the
-          // service charge brings it back from the owners.
-          ...(account.villaId ? { allocationScope: "villa", ownerChargeable: true } : { allocationScope: "company", costBearer: "management", ownerChargeable: false }),
+          ...bearerColumns(bearer),
           status: "posted",
           createdBy: me?.id ?? null,
         })

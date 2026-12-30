@@ -23,7 +23,6 @@ export default async function UtilityBills() {
   const row = (b: (typeof open)[number]) => ({
     ...b,
     place: (b.villaId && names.get(b.villaId)) || b.villaCode || b.projectName || "Shared",
-    shared: !b.villaId,
     inExpenses: Boolean(b.linkedExpenseLineId),
   });
   const today = baliDate();

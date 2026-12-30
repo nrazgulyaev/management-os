@@ -18,6 +18,19 @@ export const kindUnit = (type: string | null | undefined) => (type && KINDS[type
 /** An account with a meter that somebody has to read. Internet and the like only have bills. */
 export const hasMeter = (a: { utilityType: string; tokenMeter: boolean }) => a.tokenMeter || Boolean(KINDS[a.utilityType]?.unit);
 
+export type Bearer = "owner" | "shared" | "company";
+/**
+ * Who carries a paid bill. Common areas of a complex are the owners' cost: the service
+ * charge takes them. Our office is our own cost, unless its meter is in that charge too.
+ */
+export function billBearer(a: { villaId: string | null; projectId: string | null; serves: "common" | "office" }, officeInCharge: boolean): Bearer {
+  if (a.villaId) return "owner";
+  if (!a.projectId) return "company";
+  return a.serves === "common" || officeInCharge ? "shared" : "company";
+}
+/** The kind of expense a bill becomes. The service charge matches meters and bills by it. */
+export const expenseTypeOf = (utilityType: string) => (["electricity", "water", "gas", "internet", "security"].includes(utilityType) ? utilityType : "utilities");
+
 export const amountSaid = (value: number, type: string | null | undefined) => `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${kindUnit(type)}`;
 
 export function billSaid(bill: { status: string; dueDate: string }, today: string): { label: string; tone: Tone } {

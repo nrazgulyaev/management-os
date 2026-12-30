@@ -5,6 +5,7 @@ import { ActButton } from "@/components/direct-booking/act-button";
 import { MoneyInput } from "@/components/finance/money-input";
 import { ModalFirstAddButton } from "@/components/ui/primitives/modal-first-add-button";
 import { cancelUtilityBillAction, createUtilityPaymentReminderAction, markUtilityPaymentPaidAction } from "@/features/utilities/actions";
+import type { Bearer } from "@/features/utilities/words";
 import { Sheet, type SheetProps } from "./sheet";
 
 function BillForm({ accountId, currency, usualMinor, dueDate, onSuccess, onCancel }: { accountId: string; currency: string; usualMinor: number | null; dueDate: string } & SheetProps) {
@@ -36,13 +37,19 @@ function PayForm({ id, amountMinor, currency, today, onSuccess, onCancel }: { id
   );
 }
 
-export function PayBillButton(props: { id: string; amountMinor: number | null; currency: string; today: string; shared: boolean }) {
-  const { shared, ...form } = props;
+const INTO: Record<Bearer, string> = {
+  owner: "It goes into the expenses of the villa.",
+  shared: "It goes into the shared expenses of the complex, which the service charge divides between the owners.",
+  company: "It goes into the expenses of our company, the owners do not pay it.",
+};
+
+export function PayBillButton(props: { id: string; amountMinor: number | null; currency: string; today: string; bearer: Bearer }) {
+  const { bearer, ...form } = props;
   return (
     <ModalFirstAddButton
       label="It is paid"
       modalTitle="The bill is paid"
-      modalDescription={shared ? "It goes into the expenses of the company. No money is sent from here." : "It goes into the expenses of the villa. No money is sent from here."}
+      modalDescription={`${INTO[bearer]} No money is sent from here.`}
       formComponent={PayForm}
       formProps={form}
       variant="secondary"

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   utilityAccounts,
@@ -8,7 +8,9 @@ import {
   utilityPaymentReminders,
 } from "@/lib/db/schema/maintenance-intelligence";
 import { villas, projects as projectsTable } from "@/lib/db/schema/projects";
+import { serviceChargeItems } from "@/lib/db/schema/service-charge";
 import { requireOrgId } from "@/features/auth/require-org";
+import { billBearer, type Bearer } from "./words";
 
 export interface UtilityAccountRow {
   id: string;
@@ -20,6 +22,9 @@ export interface UtilityAccountRow {
   providerName: string | null;
   accountNumber: string | null;
   tokenMeter: boolean;
+  serves: "common" | "office";
+  /** Who carries its bills once they are paid. */
+  bearer: Bearer;
   billingCycleDay: number | null;
   currency: string;
   averageMonthlyCostMinor: number | null;
@@ -43,6 +48,7 @@ export async function listUtilityAccounts(opts?: {
   if (opts?.utilityType)
     filters.push(eq(utilityAccounts.utilityType, opts.utilityType));
   if (opts?.status) filters.push(eq(utilityAccounts.status, opts.status));
+  const office = await officeInCharge(organizationId);
   const rows = await db
     .select({
       a: utilityAccounts,
@@ -64,6 +70,8 @@ export async function listUtilityAccounts(opts?: {
     providerName: r.a.providerName,
     accountNumber: r.a.accountNumber,
     tokenMeter: r.a.tokenMeter,
+    serves: r.a.serves,
+    bearer: billBearer(r.a, office.has(`${r.a.projectId}:${r.a.utilityType}`)),
     billingCycleDay: r.a.billingCycleDay,
     currency: r.a.currency,
     averageMonthlyCostMinor: r.a.averageMonthlyCostMinor,
@@ -81,6 +89,7 @@ export async function getUtilityAccountById(
   const db = getDb();
   if (!db) return null;
   const organizationId = await requireOrgId();
+  const office = await officeInCharge(organizationId);
   const [r] = await db
     .select({
       a: utilityAccounts,
@@ -108,6 +117,8 @@ export async function getUtilityAccountById(
     providerName: r.a.providerName,
     accountNumber: r.a.accountNumber,
     tokenMeter: r.a.tokenMeter,
+    serves: r.a.serves,
+    bearer: billBearer(r.a, office.has(`${r.a.projectId}:${r.a.utilityType}`)),
     billingCycleDay: r.a.billingCycleDay,
     currency: r.a.currency,
     averageMonthlyCostMinor: r.a.averageMonthlyCostMinor,
@@ -320,6 +331,15 @@ export async function listOrgUtilityBills(opts: {
     }));
 }
 
+/** Office meters the owners pay for through the service charge, as `complex:utility`. */
+export async function officeInCharge(organizationId: string): Promise<Set<string>> {
+  const rows = await getDb()!
+    .select({ projectId: serviceChargeItems.projectId, utility: serviceChargeItems.meterUtility })
+    .from(serviceChargeItems)
+    .where(and(eq(serviceChargeItems.organizationId, organizationId), eq(serviceChargeItems.source, "meter"), eq(serviceChargeItems.meterServes, "office"), eq(serviceChargeItems.charge, "included"), isNull(serviceChargeItems.archivedAt)));
+  return new Set(rows.map((r) => `${r.projectId}:${r.utility}`));
+}
+
 export async function listUtilityPaymentReminders(opts?: {
   status?: string | string[];
   utilityAccountId?: string;
@@ -342,11 +362,14 @@ export async function listUtilityPaymentReminders(opts?: {
     filters.push(
       eq(utilityPaymentReminders.utilityAccountId, opts.utilityAccountId),
     );
+  const office = await officeInCharge(organizationId);
   const rows = await db
     .select({
       r: utilityPaymentReminders,
       villaCode: villas.unitCode,
       utilityType: utilityAccounts.utilityType,
+      projectId: utilityAccounts.projectId,
+      serves: utilityAccounts.serves,
       projectName: projectsTable.name,
     })
     .from(utilityPaymentReminders)
@@ -366,6 +389,7 @@ export async function listUtilityPaymentReminders(opts?: {
     villaCode: r.villaCode ?? null,
     utilityType: r.utilityType ?? null,
     projectName: r.projectName ?? null,
+    bearer: billBearer({ villaId: r.r.villaId, projectId: r.projectId, serves: r.serves ?? "common" }, office.has(`${r.projectId}:${r.utilityType}`)),
     dueDate: r.r.dueDate as unknown as string,
     amountMinor: r.r.amountMinor,
     currency: r.r.currency,
