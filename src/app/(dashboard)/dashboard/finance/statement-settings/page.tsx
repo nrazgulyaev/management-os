@@ -46,6 +46,7 @@ export default async function StatementSettingsPage() {
     mgmtMode: r.mgmtMode,
     mgmtPct: Number(r.mgmtPct),
     mgmtLabel: r.mgmtLabel,
+    mgmtBase: r.mgmtBase,
     revenueSource: r.revenueSource,
     statementCurrency: r.statementCurrency,
   }));

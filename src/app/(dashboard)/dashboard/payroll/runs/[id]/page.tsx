@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { eq, and } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { payrollRuns } from "@/lib/db/schema/payroll";
+import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { FigureStrip, WorkCard, WorkHead } from "@/components/dashboard/work-page";
 import { listRunExpenseLines, listRunPayslips } from "@/features/payroll/services";
@@ -35,6 +36,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
   const run = await getRun(id);
   if (!run) notFound();
 
+  const edits = hasPermission(await getCurrentUserContext(), "finance.write");
   const [lines, payslips] = await Promise.all([listRunExpenseLines(id), listRunPayslips(id)]);
   const currency = run.currency;
 
@@ -61,14 +63,14 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
         crumb={{ href: "/dashboard/payroll", label: "Payroll" }}
         title={run.label}
         lead={thr ? "What the allowance cost and what each person took home." : "What this month cost and what each person took home."}
-        actions={open ? undefined : <ReopenRun id={run.id} />}
+        actions={open || !edits ? undefined : <ReopenRun id={run.id} />}
       />
       {open && (
         <section className="fin-notice">
-          <p>This posting was opened for changes, its lines no longer count. Post it again to replace it.</p>
-          <Link href={thr ? "/dashboard/payroll/thr" : `/dashboard/payroll/month/${run.periodMonth.slice(0, 7)}`} className="btn btn-primary">
+          <p>This posting was opened for changes, its lines no longer count{edits ? ". Post it again to replace it." : " until the accountant posts it again."}</p>
+          {edits && <Link href={thr ? "/dashboard/payroll/thr" : `/dashboard/payroll/month/${run.periodMonth.slice(0, 7)}`} className="btn btn-primary">
             Check and post
-          </Link>
+          </Link>}
         </section>
       )}
       <FigureStrip

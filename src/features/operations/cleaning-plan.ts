@@ -413,7 +413,7 @@ export async function followBoard(organizationId: string, villaId: string, day: 
 }
 
 /** A cleaner's problem reaches everybody who can solve it. Never stops the report itself. */
-export async function tellManagers(i: { organizationId: string; taskId: string; key: string; title: string; body: string }) {
+export async function tellManagers(i: { organizationId: string; taskId?: string; key: string; title: string; body: string; href?: string }) {
   for (const role of ["housekeeping_supervisor", "operations_manager", "property_manager"]) {
     try {
       await queueNotification({
@@ -424,8 +424,8 @@ export async function tellManagers(i: { organizationId: string; taskId: string; 
         body: i.body,
         priority: "high",
         recipientType: "role",
-        payload: { recipientRole: role, taskId: i.taskId, href: `/dashboard/operations/housekeeping/${i.taskId}` },
-        dedupeKey: `cleaning-problem:${i.taskId}:${i.key}:${role}`,
+        payload: { recipientRole: role, taskId: i.taskId, href: i.href ?? `/dashboard/operations/housekeeping/${i.taskId}` },
+        dedupeKey: `cleaning-problem:${i.taskId ?? "site"}:${i.key}:${role}`,
       });
     } catch (e) {
       console.warn("[cleaning-plan] notification failed", e);

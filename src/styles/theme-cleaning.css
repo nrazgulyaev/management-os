@@ -198,6 +198,32 @@
 .fl-ask .why button { min-height: 60px; padding: 0 20px; border: 2px solid transparent; border-radius: 20px; background: var(--t-paper); font-size: 18px; font-weight: 500; text-align: left; color: var(--t-ink); }
 .fl-ask .why [aria-pressed="true"] { border-color: var(--t-accent); background: var(--t-accent-weak); }
 .fl-ask textarea { width: 100%; margin: 12px 0; padding: 14px 18px; border: 0; border-radius: 20px; background: var(--t-paper); font: inherit; font-size: 17px; color: var(--t-ink); }
+
+/* A report from the site, and the guard's list of guests. */
+.fl-form { display: flex; flex-direction: column; gap: 14px; }
+.fl-form :is(h1, h2), .fl-gate h2 { margin: 0; font-family: var(--t-display); font-weight: 400; color: var(--t-ink); }
+.fl-form h1 { font-size: 34px; }
+.fl-form h2, .fl-gate h2 { font-size: 27px; }
+.fl-form .why { display: flex; flex-direction: column; gap: 8px; }
+.fl-form .places { display: flex; flex-wrap: wrap; gap: 8px; }
+.fl-form button:not(.fl-big) { min-height: 58px; padding: 0 20px; border: 2px solid transparent; border-radius: 20px; background: var(--t-paper); font-size: 18px; font-weight: 500; text-align: left; color: var(--t-ink); }
+.fl-form [aria-pressed="true"]:not(.fl-big) { border-color: var(--t-accent); background: var(--t-accent-weak); }
+.fl-form button:focus-visible { outline: 3px solid var(--t-second); outline-offset: 2px; }
+.fl-form textarea { width: 100%; padding: 14px 18px; border: 0; border-radius: 20px; background: var(--t-paper); font: inherit; font-size: 17px; color: var(--t-ink); }
+.fl-form .hurry { display: flex; align-items: center; gap: 14px; min-height: 56px; font-size: 18px; color: var(--t-ink); }
+.fl-form .hurry input { width: 28px; height: 28px; accent-color: var(--t-accent); }
+.fl-gate h2 span { color: var(--t-ink-3); }
+.fl-gate > p { margin: 8px 0 0; font-size: 17px; color: var(--t-ink-3); }
+.fl-gate ul { display: flex; flex-direction: column; margin: 12px 0 0; padding: 4px 20px; border-radius: 24px; background: var(--t-paper); list-style: none; }
+.fl-gate ul:empty { display: none; }
+.fl-gate li { display: grid; grid-template-columns: minmax(64px, auto) minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 76px; padding: 10px 0; }
+.fl-gate li + li { border-top: 1px solid var(--t-line); }
+.fl-gate li b { font-family: var(--t-display); font-size: 25px; font-weight: 400; color: var(--t-ink); }
+.fl-gate li span { font-size: 17px; line-height: 1.25; color: var(--t-ink); overflow-wrap: anywhere; }
+.fl-gate li small { display: block; margin-top: 2px; font-size: 15px; color: var(--t-ink-3); }
+.fl-gate li em { font-size: 20px; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--t-ink); }
+.fl-gate [data-done] em { font-size: 15px; color: var(--t-second); }
+
 .fl-second { width: 100%; min-height: 60px; padding: 0 20px; border: 2px solid var(--t-line-strong); border-radius: 22px; background: var(--t-paper); font-size: 19px; font-weight: 600; color: var(--t-ink); }
 .fl-second:focus-visible, .fl-notes .mic:focus-visible, .linen button:focus-visible { outline: 3px solid var(--t-second); outline-offset: 2px; }
 .fl-next .pic em { justify-self: start; align-self: start; margin: 7px; padding: 3px 10px; border-radius: 999px; background: var(--t-accent); font-size: 13px; font-style: normal; font-weight: 600; }

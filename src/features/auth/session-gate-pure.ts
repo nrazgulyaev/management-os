@@ -35,6 +35,20 @@ export function hasSupabaseSessionCookie(cookieNames: readonly string[], expecte
 }
 
 /**
+ * Our own keep-warm sweep (features/jobs/warm-routes-job.ts). Without this the
+ * wall answered it with a redirect, so no page behind sign-in was ever warmed.
+ * Skipping the cookie check gives it nothing: the layouts still find no signed-in user
+ * and redirect.
+ */
+export function isWarmUpRequest(
+  method: string,
+  headers: { get(name: string): string | null },
+  secret: string | undefined,
+): boolean {
+  return method === "HEAD" && Boolean(secret) && headers.get("x-warm-up") === "1" && headers.get("authorization") === `Bearer ${secret}`;
+}
+
+/**
  * Validates a post-login `next` target: only same-origin, absolute paths
  * inside the app (no `//host`, no `/\host`, no scheme, no control chars),
  * so the login form cannot be turned into an open redirect.

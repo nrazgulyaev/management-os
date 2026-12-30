@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { WorkCard, WorkEmpty, WorkHead } from "@/components/dashboard/work-page";
+import { CommonAreasForm } from "@/components/villa-care/common-areas-form";
 import { CareRulesForm } from "@/components/villa-care/care-rules-form";
 import { getCurrentUserContext, hasPermission } from "@/features/auth/permissions";
 import { requireOrgId } from "@/features/auth/require-org";
 import { getNext14NightsTimeline } from "@/features/bookings/bookings-cabinet-queries";
 import { getVillaHeroUrls } from "@/features/owner-portal/get-owner-insights";
 import type { CareRules } from "@/features/villa-care/actions";
+import { listCommonAreas } from "@/features/villa-care/common-areas";
 import { listCarePlans } from "@/features/villa-care/board";
 import { CARE, CARE_KINDS } from "@/features/villa-care/care-plan";
 import { daysOf } from "@/features/villa-care/rhythm";
@@ -21,7 +23,7 @@ export default async function VillaCarePage() {
   const organizationId = await requireOrgId();
   const ctx = await getCurrentUserContext();
   const db = getDb();
-  const [villas, plans] = await Promise.all([getNext14NightsTimeline(baliDate(), 1), db ? listCarePlans(db, organizationId) : []]);
+  const [villas, plans, complexes] = await Promise.all([getNext14NightsTimeline(baliDate(), 1), db ? listCarePlans(db, organizationId) : [], db ? listCommonAreas(db, organizationId) : []]);
   const photos = await getVillaHeroUrls(villas.map((v) => v.villaId)).catch((): Record<string, string> => ({}));
 
   const rules = Object.fromEntries(
@@ -60,9 +62,16 @@ export default async function VillaCarePage() {
           Once a villa is here, choose how often its AC, pool and garden need work.
         </WorkEmpty>
       ) : hasPermission(ctx, "maintenance_intelligence.write") ? (
+        <>
+        {complexes.length > 0 && (
+          <WorkCard title="Common areas" note="The gardener gets a task on the phone at 08:00. A visit nobody started moves to the next day.">
+            <CommonAreasForm complexes={complexes.map((c) => ({ id: c.id, name: c.name, everyDays: c.everyDays ?? 1 }))} />
+          </WorkCard>
+        )}
         <WorkCard title="Rules for all villas" note="Take the tick off where a villa has no pool or garden.">
           <CareRulesForm initial={rules} villas={villas.map((v) => ({ id: v.villaId, code: v.villaCode, name: v.villaName, photo: photos[v.villaId] }))} />
         </WorkCard>
+        </>
       ) : (
         <WorkEmpty title="Your role cannot change these rules">Ask the operations manager to change how often the villas are looked after.</WorkEmpty>
       )}

@@ -340,7 +340,7 @@ export async function resolveDisputeAndReissue(
 }
 
 export async function generateAllForPeriod(periodMonth: string): Promise<ActionResult & { count?: number }> {
-  await requirePermission("finance.issue_statement");
+  await requirePermission("finance.prepare_statement");
   try {
     // CRON-CONVERGENCE: bulk monthly generation now runs the CANONICAL engine
     // (reproduce-cron config) per (owner, villa) — byte-exact with the legacy
@@ -358,7 +358,7 @@ export async function regenerateStatement(
   villaId: string,
   periodMonth: string,
 ): Promise<ActionResult> {
-  await requirePermission("finance.issue_statement");
+  await requirePermission("finance.prepare_statement");
   try {
     const orgId = await requireOrgId();
     // CRON-CONVERGENCE: regenerate via the canonical engine (reproduce-cron

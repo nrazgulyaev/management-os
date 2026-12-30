@@ -24,6 +24,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import {
   hasSupabaseSessionCookie,
   isProtectedAppPath,
+  isWarmUpRequest,
   loginRedirectPath,
 } from "@/features/auth/session-gate-pure";
 import { uiProductForPath } from "@/features/auth/ui-product-pure";
@@ -401,7 +402,8 @@ function routeRequest(request: NextRequest): NextResponse {
     !hasSupabaseSessionCookie(
       request.cookies.getAll().map((c) => c.name),
       sessionCookieName(hostname),
-    )
+    ) &&
+    !isWarmUpRequest(request.method, request.headers, process.env.CRON_SECRET)
   ) {
     return NextResponse.redirect(
       new URL(loginRedirectPath(pathname, request.nextUrl.search), request.url),

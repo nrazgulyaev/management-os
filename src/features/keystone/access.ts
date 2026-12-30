@@ -25,11 +25,13 @@ import "server-only";
 
 import {
   getCurrentUserContext,
+  hasPermission,
   type CurrentUserContext,
 } from "@/features/auth/permissions";
 import {
   MATRIX_CABINETS,
   effectiveAccess,
+  isPermissionKey,
   type OverrideMap,
 } from "./matrix";
 import { getRoleAccessOverrides } from "./services";
@@ -86,6 +88,7 @@ export async function resolveCabinetAccess(
   const canSee = (cabinetKey: string): boolean => {
     // Cabinets not modelled in the matrix are always visible (the matrix
     // is a curated subset; gate only what the grid actually covers).
+    if (isPermissionKey(cabinetKey)) return hasPermission(ctx, cabinetKey);
     if (!CABINET_KEYS.has(cabinetKey)) return true;
     if (PLATFORM_ONLY_CABINETS.has(cabinetKey)) return false;
     // A cabinet is visible if ANY of the user's roles has effective access.

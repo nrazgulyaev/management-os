@@ -13,7 +13,7 @@ export interface OwnerBalance {
 }
 
 /** Expense types that count as the villa's monthly bills. */
-export const BILL_TYPES = ["utilities", "electricity", "water", "internet", "gas", "utility_payment"] as const;
+export const BILL_TYPES = ["utilities", "electricity", "water", "internet", "gas", "utility_payment", "service_charge"] as const;
 
 /** What a statement should have put on the balance in its present state. */
 export function statementCredit(s: { status: string; ownerState: string; netPayoutMinor: bigint }): bigint {

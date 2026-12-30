@@ -14,6 +14,9 @@ import type { ActionResult } from "@/features/projects/actions";
 export interface ExpenseFormProps {
   villas: { id: string; label: string }[];
   projects: { id: string; label: string }[];
+  pools: { id: string; label: string }[];
+  /** Opened from a pool's page. */
+  poolId?: string;
   /** Today in Bali. */
   today: string;
   onSuccess?: () => void;
@@ -22,14 +25,15 @@ export interface ExpenseFormProps {
 
 const BEARER_HINT: Record<Bearer, string> = {
   owner: "Goes into this owner's statement.",
+  pool: "Split equally between the villas that are in the pool on that day.",
   shared: "Split between the owners of the complex.",
   company: "Lowers our own profit. Owners do not see it.",
 };
 
-export function ExpenseForm({ villas, projects, today, onSuccess, onCancel }: ExpenseFormProps) {
+export function ExpenseForm({ villas, projects, pools, poolId, today, onSuccess, onCancel }: ExpenseFormProps) {
   const { state, submitAction, pending } = useModalOrRouteForm<ActionResult>(createExpenseLineAction, { onSuccess });
   const [currency, setCurrency] = React.useState("IDR");
-  const [bearer, setBearer] = React.useState<Bearer>("owner");
+  const [bearer, setBearer] = React.useState<Bearer>(poolId ? "pool" : "owner");
   const [villa, setVilla] = React.useState("");
   const errs = state && !state.ok ? (state.fieldErrors ?? {}) : {};
   return (
@@ -56,11 +60,11 @@ export function ExpenseForm({ villas, projects, today, onSuccess, onCancel }: Ex
           </div>
         )}
         <Field label="What for" required error={errs.description?.[0]}>
-          <input name="description" required maxLength={280} className={inputCls} placeholder="New pump for the pool" />
+          <input name="description" required maxLength={280} className={inputCls} placeholder={poolId ? "Shampoo and soap" : "New pump for the pool"} />
         </Field>
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <Field label="Kind of expense" required error={errs.expenseType?.[0]}>
-            <select name="expenseType" defaultValue="maintenance" className={selectCls}>
+            <select name="expenseType" defaultValue={poolId ? "toiletries" : "maintenance"} className={selectCls}>
               {Object.entries(EXPENSE_TYPES).map(([k, name]) => (
                 <option key={k} value={k}>
                   {name}
@@ -81,14 +85,26 @@ export function ExpenseForm({ villas, projects, today, onSuccess, onCancel }: Ex
           </Field>
           <Field label="Who pays" required hint={BEARER_HINT[bearer]}>
             <select name="bearer" value={bearer} onChange={(e) => setBearer(e.target.value as Bearer)} className={selectCls}>
-              {BEARER_KEYS.map((k) => (
+              {BEARER_KEYS.filter((k) => k !== "pool" || pools.length > 0).map((k) => (
                 <option key={k} value={k}>
                   {BEARERS[k]}
                 </option>
               ))}
             </select>
           </Field>
-          {bearer !== "shared" && (
+          {bearer === "pool" && (
+            <Field label="Pool" required>
+              <select name="poolId" defaultValue={poolId ?? (pools.length === 1 ? pools[0]!.id : "")} required className={selectCls}>
+                <option value="">Choose a pool</option>
+                {pools.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {(bearer === "owner" || bearer === "company") && (
             <Field label="Villa" required={bearer === "owner"}>
               <select name="villaId" value={villa} onChange={(e) => setVilla(e.target.value)} required={bearer === "owner"} className={selectCls}>
                 <option value="">{bearer === "owner" ? "Choose a villa" : "Not for one villa"}</option>

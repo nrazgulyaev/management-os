@@ -48,6 +48,7 @@ interface OverrideRow {
   mgmtMode: string;
   mgmtPct: number;
   mgmtLabel: string;
+  mgmtBase: "gross" | "net";
   revenueSource: string;
   statementCurrency: string;
 }
@@ -68,7 +69,7 @@ interface DeductionRow {
 const MODE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "off", label: "Off — never include" },
   { value: "ledger", label: "Ledger — read posted finance lines" },
-  { value: "formula", label: "Formula — compute % of gross" },
+  { value: "formula", label: "Formula: a percentage" },
 ];
 
 const REVENUE_SOURCE_OPTIONS: Array<{ value: string; label: string }> = [
@@ -131,6 +132,7 @@ interface SettingsValues {
   mgmtMode: string;
   mgmtPct: number;
   mgmtLabel: string;
+  mgmtBase: "gross" | "net";
   revenueSource: string;
   statementCurrency: string;
 }
@@ -291,7 +293,7 @@ function SettingsFields({
         <span className="text-label">Management fee</span>
         <Field
           label="Management-fee mode"
-          hint="Ledger reads posted management-fee lines (today's behavior). Formula charges a % of gross revenue. Off suppresses the fee entirely."
+          hint="Ledger reads posted management-fee lines (today's behavior). Formula charges a % of all income or of net income. Off suppresses the fee entirely."
         >
           <select
             name="mgmtMode"
@@ -309,7 +311,7 @@ function SettingsFields({
         {mgmtMode === "formula" && (
           <Field
             label="Management-fee percentage"
-            hint="Default percent of gross revenue (0–100) charged as the management fee, used for owners with no commission of their own. An owner's commission (Owners → Edit commission) takes priority. Applied only in Formula mode."
+            hint="Default percent (0–100) charged as the management fee, used for owners with no commission of their own. An owner's commission (Owners → Edit commission) takes priority. Applied only in Formula mode."
             error={errs.mgmtPct?.[0]}
           >
             <input
@@ -323,8 +325,21 @@ function SettingsFields({
             />
           </Field>
         )}
-        {mgmtMode !== "formula" && (
-          <input type="hidden" name="mgmtPct" value={values.mgmtPct} />
+        {mgmtMode === "formula" ? (
+          <Field
+            label="Taken from"
+            hint="Net income leaves out platform fees, the tax above, costs of a rental pool, and cleaning, laundry and supplies for guests. Repairs, large purchases, utilities and other costs of owning the villa do not lower it."
+          >
+            <select name="mgmtBase" defaultValue={values.mgmtBase} className={selectCls}>
+              <option value="gross">All income</option>
+              <option value="net">Net income</option>
+            </select>
+          </Field>
+        ) : (
+          <>
+            <input type="hidden" name="mgmtPct" value={values.mgmtPct} />
+            <input type="hidden" name="mgmtBase" value={values.mgmtBase} />
+          </>
         )}
         <Field
           label="Management fee label"
@@ -455,6 +470,7 @@ const OVERRIDE_DEFAULTS: SettingsValues = {
   mgmtMode: "formula",
   mgmtPct: 20,
   mgmtLabel: "Management fee",
+  mgmtBase: "gross",
   revenueSource: "bookings",
   statementCurrency: "IDR",
 };
